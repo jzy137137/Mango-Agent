@@ -1,0 +1,275 @@
+# ModelLens
+
+**ModelLens** 是一个固件静态分析原型：以 IDA 反编译出的数据流链为主对象，用确定性规则收敛候选，再用大模型做歧义链的证据取证和解释。
+
+它不是“把模型当裁判”，而是：
+
+```text
+规则负责收敛
+模型负责取证
+函数级过滤负责最终候选
+动态负责验证
+```
+
+---
+
+## 1. 两种运行模式
+
+### 模式 A：无模型（规则模式）
+
+```mermaid
+flowchart TD
+    A[固件 rootfs] --> B[攻击面扫描 surface_scan]
+    B --> C[危险符号 xref]
+    C --> D[333 个候选函数]
+    D --> E[IDA 反编译]
+    E --> F[flow_analysis 找链]
+    F --> G[evidence_adapter 补证据]
+    G --> H[rule_gate 规则门]
+    H --> I[函数级 keep]
+    I --> J[form/from + 非 config 过滤]
+    J --> K[dynamic-queue]
+```
+
+特点：
+
+- 确定性、可复现；
+- 不依赖模型 API；
+- 输出的是 keep 函数及其代表链；
+- 动态执行尚未接入。
+
+### 模式 B：有模型（取证模式）
+
+```mermaid
+flowchart TD
+    A[规则门 remaining ambiguous chains] --> B[构造 packet / prompt]
+    B --> C{LLM 判断}
+    C -->|需要证据| D[调用注册工具]
+    D --> E[工具结果写入 evidence ledger]
+    E --> B
+    C -->|输出 facts| F[fact validation / SOP]
+    F --> G[controller review status]
+    G --> H[keep_rules / function_keep]
+    H --> I[form/from + 非 config]
+    I --> J[dynamic-queue]
+```
+
+模型只处理：
+
+```text
+rule_gate 没有 demote 的歧义链
+```
+
+模型输出：
+
+```text
+input_controlled
+propagation
+guard_effective
+shell_execution / capacity
+reachable
+```
+
+每个 definite 事实必须带：
+
+```text
+evidence_id + statement
+```
+
+模型可以返回：
+
+```json
+{"action":"tools","requests":[
+  {"tool":"decompile","args":{"address":"0x2ba8c"}},
+  {"tool":"callees","args":{"address":"0x2ba8c"}}
+]}
+```
+
+工具执行后，证据进入账本，模型再判断。
+
+---
+
+## 2. 为什么模型不直接定 keep
+
+模型目前仍有：
+
+```text
+unknown
+误判 guard
+漏 wrapper
+采样波动
+```
+
+因此最终 keep 不交给模型：
+
+```text
+rule_gate          → 链级 keep / demoted
+function_keep      → 函数级 keep
+form/from + config → 最终过滤
+```
+
+模型只影响：
+
+```text
+review_status
+evidence ledger
+missing evidence
+解释文本
+```
+
+这保证：
+
+```text
+模型答错，不会直接把候选集带偏
+```
+
+---
+
+## 3. 当前流程的输入输出
+
+### 输入
+
+```text
+固件 rootfs
+ELF（当前以 httpd 为主）
+```
+
+### 中间产物
+
+```text
+候选函数
+source → propagation → sink 链
+via / sink_args / guard / memory_write
+端点证据
+鉴权证据
+数据流参考
+```
+
+### 输出
+
+```text
+report.json
+report.md
+keep.json
+dynamic-queue.json
+```
+
+`keep.json`：
+
+```json
+{
+  "function": "formWriteFacMac",
+  "address": "0x451a8",
+  "decision": "keep",
+  "representative": {
+    "source_api": "sub_2BA8C",
+    "sink": "doSystemCmd",
+    "via": "v2"
+  },
+  "features": {
+    "endpoint_mapped": true,
+    "auth_status": "unprotected",
+    "source_provenance": "external_wrapper",
+    "guard_with_via": false
+  }
+}
+```
+
+`dynamic-queue.json`：
+
+```json
+[
+  {
+    "function": "formWriteFacMac",
+    "address": "0x451a8",
+    "chain_index": 0,
+    "source": "sub_2BA8C",
+    "sink": "doSystemCmd",
+    "via": "v2"
+  }
+]
+```
+
+---
+
+## 4. 当前 AC15 结果
+
+```text
+候选函数：333
+有链函数：134
+过滤前 keep：93
+过滤后 keep：27
+目标覆盖：20/24
+动态队列：27
+```
+
+说明：
+
+- `form/from + 非 config` 是为了压缩范围；
+- 这不是 24/24 或 25/25；
+- 剩余 4 个目标需要在后续版本补链/补特征；
+- 动态执行尚未开始。
+
+---
+
+## 5. 目录
+
+```text
+agent.py                 主 CLI / MCP 工具入口
+study_pipeline.py        单函数分析主流程
+flow_analysis.py         IDA 伪代码 may-flow 链提取
+evidence_adapter.py      端点/鉴权/数据流证据适配
+reference_labels.py      只用于评测的参考标签
+rule_gate.py             链级确定性规则门
+keep_rules.py            链级 keep/demoted
+function_keep.py         函数级 keep、特征、动态队列
+evidence.py              证据账本
+controller.py            事实/SOP 到 review status
+firmware_scan.py         攻击面扫描入口
+surface_scan/            攻击面扫描实现
+triage.py                分诊
+cve_verification.py      CVE 名称核查
+dynamic_rules.py         动态规则（预留）
+dynamic_runner.py        动态执行器（预留）
+```
+
+---
+
+## 6. 快速运行
+
+```powershell
+python agent.py study <binary> --address 0x451a8 --depth 2
+```
+
+开启模型：
+
+```powershell
+python agent.py study <binary> --address 0x451a8 --depth 2 --model
+```
+
+前提：
+
+```text
+IDA MCP 可用
+模型 API 可用
+config.json 已配置
+```
+
+复制 `config.example.json` 为 `config.json`，填入自己的 IDA 地址和模型配置。
+
+---
+
+## 7. 当前限制
+
+```text
+动态执行未接通
+fromAdvSetLanip 仍无链
+目标覆盖 20/24
+模型 facts 尚未回灌到 keep 规则
+```
+
+---
+
+## 8. Attribution
+
+本项目的链提取方法参考了 `hhd-yry/fwmap` 的 M3 思路，规则门和部分证据适配在其基础上改写。上游许可见 `NOTICE.md`。

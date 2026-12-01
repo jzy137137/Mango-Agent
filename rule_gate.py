@@ -1,0 +1,102 @@
+"""Port of fwmap m3flow._rule_check to Study chains (fields: via, arguments)."""
+import re
+
+FMT_INDEX = {"printf": 0, "fprintf": 1, "syslog": 1, "vprintf": 0, "vfprintf": 1}
+BUF_FMT = {"sprintf", "vsprintf"}
+BOUNDED = {"snprintf", "vsnprintf", "memmove"}
+DST_ARG0 = {"strcpy", "strcat", "sprintf", "vsprintf", "strncpy",
+            "snprintf", "vsnprintf", "memcpy", "memmove", "strlcpy", "strlcat"}
+_CONST_LEN = re.compile(r"(?:-?(?:0x[0-9a-fA-F]+|\d+)|sizeof\s*\(.*\))")
+
+
+def _numeric_only(fmt):
+    fmt = str(fmt or "").strip()
+    if not fmt.startswith('"') or "%n" in fmt:
+        return False
+    specs = re.findall(r"%[-+ #0]*\d*(?:\.\d+)?(?:hh|h|ll|l|z|j|t)?([a-zA-Z%])", fmt)
+    return bool(specs) and all(spec in "diouxXc%" for spec in specs)
+
+
+def _contains(expression, variable):
+    return bool(variable) and bool(re.search(rf"\b{re.escape(variable)}\b", str(expression or "")))
+
+
+def classify(chain):
+    sink = chain.get("sink", {})
+    api = str(sink.get("api") or "")
+    args = [str(arg) for arg in (sink.get("arguments") or [])]
+    via = str(sink.get("via") or "")
+    if not via and args:
+        index = sink.get("argument_index")
+        if isinstance(index, int) and 0 <= index < len(args):
+            via = args[index]
+    via = re.sub(r"^\([^)]*\)\s*", "", via.strip())
+
+    if api in DST_ARG0 and via and args:
+        in_dst = _contains(args[0], via)
+        in_src = any(_contains(arg, via) for arg in args[1:])
+        if in_dst and not in_src:
+            return "demoted", "taint-in-destination"
+
+    write = chain.get("memory_write") or {}
+
+    if api == "sscanf" and via and args:
+        in_input = _contains(args[0], via)
+        in_dest = any(_contains(arg, via) for arg in args[2:])
+        if in_input and not in_dest:
+            return "demoted", "sscanf-input-not-destination"
+        if len(args) >= 2 and _numeric_only(args[1]):
+            return "demoted", "numeric-format-only"
+
+    if api == "strncpy":
+        if len(args) < 3 or _CONST_LEN.fullmatch(args[2].strip()):
+            return "demoted", "bounded-copy"
+
+    if api in {"memcpy", "memmove", "strncpy"} and len(args) >= 3:
+        length = args[2].strip()
+        if _CONST_LEN.fullmatch(length) and re.search(rf"\*\s*{re.escape(length)}\b", args[0]):
+            return "demoted", "fixed-record-copy"
+
+    if api in BOUNDED:
+        return "demoted", "bounded-copy"
+
+    guard = str(chain.get("guard") or "")
+    if str(sink.get("sink_category") or "") == "bof" and guard and via and via != "inline":
+        for line in guard.split("\x00"):
+            if "strlen" not in line or not _contains(line, via):
+                continue
+            if (re.search(r"<\s*(0x[0-9a-fA-F]+|\d+)", line)
+                    and not re.search(r">\s*(0x[0-9a-fA-F]+|\d+)", line)):
+                continue
+            return "demoted", "length-checked"
+
+    if via and len(args) >= 2 and _contains(args[0], via):
+        others = args[1:]
+        if all(arg.strip().startswith('"') or re.fullmatch(r"-?0x[0-9a-fA-F]+|-?\d+", arg.strip())
+               for arg in others):
+            return "demoted", "literal-only-args"
+
+    if api in BUF_FMT and len(args) >= 2:
+        fmt = args[1].strip()
+        if not fmt.startswith('"'):
+            return "ambiguous", ""
+        if _numeric_only(fmt):
+            return "demoted", "numeric-format-only"
+        if via:
+            index = next((i for i, arg in enumerate(args) if _contains(arg, via)), -1)
+            if index >= 2:
+                conversions = re.findall(
+                    r"%[-+ #0]*\d*(?:\.\d+)?(?:hh|h|ll|l|z|j|t)?([a-zA-Z%])", fmt)
+                field = index - 2
+                if field < len(conversions) and conversions[field] in "diouxXc%":
+                    return "demoted", "numeric-format-arg"
+        return "ambiguous", ""
+
+    preferred = FMT_INDEX.get(api)
+    if preferred is not None and via and args:
+        index = next((i for i, arg in enumerate(args) if _contains(arg, via)), -1)
+        if index >= 0 and index != preferred:
+            return "demoted", "taint-not-in-format"
+        if index < 0:
+            return "demoted", "via-not-in-sink-args"
+    return "ambiguous", ""

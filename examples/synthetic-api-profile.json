@@ -1,0 +1,67 @@
+{
+  "schema": "fwmap-inspired-api-profile/1",
+  "return_sources": [
+    "get_setting"
+  ],
+  "weak_sources": [
+    "get_setting"
+  ],
+  "configuration_sources": [],
+  "out_sources": {},
+  "sinks": {},
+  "copies": {},
+  "returns_argument": {},
+  "inferred_sources": [
+    {
+      "function": "get_setting",
+      "function_address": "0x1000",
+      "call_sites": 3,
+      "distinct_string_arguments": [
+        "lang",
+        "theme",
+        "units"
+      ],
+      "evidence": [
+        {
+          "caller": "read_theme",
+          "caller_address": "0x2000",
+          "string_arguments": [
+            "theme"
+          ]
+        },
+        {
+          "caller": "read_lang",
+          "caller_address": "0x2100",
+          "string_arguments": [
+            "lang"
+          ]
+        },
+        {
+          "caller": "read_units",
+          "caller_address": "0x2200",
+          "string_arguments": [
+            "units"
+          ]
+        }
+      ],
+      "confidence": "weak",
+      "reason": "Repeated calls with distinct string keys resemble a private getter; input controllability is unverified"
+    }
+  ],
+  "sink_wrapper_hints": [],
+  "scan": {
+    "functions_seen": 4,
+    "call_sites_seen": 7,
+    "decompile_failures": 0,
+    "cancelled_or_capped": false,
+    "thresholds": {
+      "min_calls": 3,
+      "min_distinct_strings": 2
+    }
+  },
+  "limitations": [
+    "Call-site string patterns are hints, not proof of HTTP input",
+    "Sink wrapper callers are reported as hints; Mango must trace arguments into the real sink",
+    "Indirect calls and unresolved names may be missed"
+  ]
+}
