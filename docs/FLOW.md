@@ -11,14 +11,15 @@ flowchart LR
     E --> F[规则门]
     F --> G[函数级 keep]
     G --> H[过滤]
-    H --> I[dynamic-queue]
 
     F -->|有模型| J[模型取证]
     J --> K[evidence ledger]
     K --> G
+    H --> I[dynamic-queue]
+    I --> DYN[动态验证]
 ```
 
-模型不改变 `G/H/I` 的规则，只改变链的 `review_status`。
+模型不改变 `G/H/I` 的规则，只改变链的 `review_status`。动态验证只消费 `dynamic-queue` 里的 keep 代表链。
 
 ## 2. 单函数细节
 
@@ -92,3 +93,39 @@ unresolved 证据不足，无法判断
 ```
 
 `dynamic-queue` 只包含 `keep`。
+
+## 6. 动态验证
+
+```mermaid
+flowchart TD
+    A[dynamic-queue] --> B[读取 keep 代表链]
+    B --> C[生成 PoC/请求]
+    C --> D{有 qemu/chroot?}
+    D -->|没有| E[not-run：只生成 PoC]
+    D -->|有| F[起服务 + 对照组 GET /]
+    F --> G{对照组正常?}
+    G -->|否| H[env-broken：整轮未验证]
+    G -->|是| I[逐条发载荷]
+    I --> J{崩溃/命令副产物?}
+    J -->|是| K[dynamic_crash / dynamic_confirmed]
+    J -->|否| L[dynamic_no_crash]
+    I --> M{服务没起来?}
+    M -->|是| N[no-listener：未验证]
+```
+
+动态结论：
+
+```text
+dynamic_confirmed   命令执行证据
+dynamic_crash       崩溃证据
+dynamic_unverified  环境/服务/错误页导致未验证
+dynamic_no_crash    全部 no-crash
+```
+
+硬规则：
+
+```text
+no-listener 不是 no-crash
+对照组崩了 → env-broken
+no-crash 不是安全证明
+```

@@ -36,7 +36,7 @@ flowchart TD
 - 确定性、可复现；
 - 不依赖模型 API；
 - 输出的是 keep 函数及其代表链；
-- 动态执行尚未接入。
+- 动态模块已接入；Windows 上没有 qemu-user 时只生成 PoC，Linux + qemu-user-static 才执行。
 
 ### 模式 B：有模型（取证模式）
 
@@ -152,6 +152,8 @@ report.json
 report.md
 keep.json
 dynamic-queue.json
+dynamic.json
+dynamic.md
 ```
 
 `keep.json`：
@@ -208,7 +210,8 @@ dynamic-queue.json
 - `form/from + 非 config` 是为了压缩范围；
 - 这不是 24/24 或 25/25；
 - 剩余 4 个目标需要在后续版本补链/补特征；
-- 动态执行尚未开始。
+- 动态模块已接入，但本机 Windows 没有 qemu-user，默认只生成 PoC；
+- 动态执行需要在 Linux + qemu-user-static/chroot 上跑。
 
 ---
 
@@ -229,8 +232,9 @@ firmware_scan.py         攻击面扫描入口
 surface_scan/            攻击面扫描实现
 triage.py                分诊
 cve_verification.py      CVE 名称核查
-dynamic_rules.py         动态规则（预留）
-dynamic_runner.py        动态执行器（预留）
+dynamic_rules.py         动态判定规则
+dynamic_runner.py        动态执行器
+poc_build.py             Study 链 → PoC/请求
 ```
 
 ---
@@ -247,12 +251,27 @@ python agent.py study <binary> --address 0x451a8 --depth 2
 python agent.py study <binary> --address 0x451a8 --depth 2 --model
 ```
 
+静态跑完直接接动态：
+
+```powershell
+python agent.py study <binary> --address 0x451a8 --depth 2 --model `
+  --dynamic --rootfs <rootfs> --port 80
+```
+
+对已有 Study 目录单独跑动态：
+
+```powershell
+python agent.py dyn <study-dir> --rootfs <rootfs> --port 80
+python agent.py dyn <study-dir> --dry-run
+```
+
 前提：
 
 ```text
 IDA MCP 可用
 模型 API 可用
 config.json 已配置
+动态执行需要 Linux + qemu-user-static / chroot
 ```
 
 复制 `config.example.json` 为 `config.json`，填入自己的 IDA 地址和模型配置。
@@ -262,10 +281,11 @@ config.json 已配置
 ## 7. 当前限制
 
 ```text
-动态执行未接通
+Windows 上没有 qemu-user，只能生成 PoC，状态 not-run
 fromAdvSetLanip 仍无链
 目标覆盖 20/24
 模型 facts 尚未回灌到 keep 规则
+动态还没在 Linux 上做完整回归
 ```
 
 ---

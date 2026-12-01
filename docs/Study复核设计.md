@@ -4,7 +4,7 @@
 
 在 Study 本体中增加一个已有候选的复核入口。审阅者选定一条候选和相应的保存证据后，模型回答具体的代码问题，规则自动核查证据引用、事实归属和冲突。人工主要处理规则无法判定的分歧，并用一批固定标注样例验收改版效果。
 
-新版沿用 fwmap 的分工，由模型提交事实、规则决定哪些事实可以采用。LLift 提供针对具体使用位置提问的思路，DeBinVul 提供对反编译样本做对照评估的思路。FirmTaint 是固件二进制分析与模型复核分工的相关工作，引用依据为公开摘要。
+新版沿用“模型提交事实、规则决定哪些事实可以采用”的分工。LLift 提供针对具体使用位置提问的思路，DeBinVul 提供对反编译样本做对照评估的思路。FirmTaint 是固件二进制分析与模型复核分工的相关工作，引用依据为公开摘要。
 
 ## 输入和输出
 
@@ -54,13 +54,13 @@
 - Study 现有的事实提取和人工证据展示在 `study_pipeline.py`，引用核对和结论规则在 `fact_rules.py`。
 - 批次状态核对和人工对照统计在 `evaluate_study.py`。
 - Fusion 现有的 Study 结果读取在 `fusion/study_plugin.py`。
-- [fwmap 判定](../fwmap/fwmap-main/fwmap/agent/judge.py) · [LLift 论文](https://www.cs.ucr.edu/~zhiyunq/pub/oopsla24_llift.pdf) · [DeBinVul 论文](https://arxiv.org/html/2411.04981v1) · [FirmTaint 摘要](https://ieeexplore.ieee.org/abstract/document/11733700)
+- [上游参考实现](https://github.com/hhd-yry/fwmap) · [LLift 论文](https://www.cs.ucr.edu/~zhiyunq/pub/oopsla24_llift.pdf) · [DeBinVul 论文](https://arxiv.org/html/2411.04981v1) · [FirmTaint 摘要](https://ieeexplore.ieee.org/abstract/document/11733700)
 
 ## 使用入口
 
-在 Fusion 第二页选择「Study 分析」并点击「复核已有证据」。选定报告中的一条链和对应语句，填写复核问题，预览后确认提交。复核使用 Mango Agent 本体配置的模型。结果窗口显示保存位置，人工结论可另行填写和保存。
+在 Fusion 第二页选择「Study 分析」并点击「复核已有证据」。选定报告中的一条链和对应语句，填写复核问题，预览后确认提交。复核使用 ModelLens 本体配置的模型。结果窗口显示保存位置，人工结论可另行填写和保存。
 
-本体的 `study_review.py` 提供报告读取、证据预览、模型提交和人工确认。复核记录独立保存在 Mango Agent 的 `runs/study-reviews` 中，包含模型意见、规则核对结果和人工结论。
+本体的 `study_review.py` 提供报告读取、证据预览、模型提交和人工确认。复核记录独立保存在 ModelLens 的 `runs/study-reviews` 中，包含模型意见、规则核对结果和人工结论。
 
 ### 使用 Ghidra 保存的证据测试
 
