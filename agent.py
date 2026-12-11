@@ -103,11 +103,16 @@ def save_json(path, value):
     tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(path)
 
-def http_json(url, payload, timeout, key=None, local=False):
+def http_json(url, payload, timeout, key=None, local=False, proxy=None):
     headers = {"Content-Type": "application/json"}
     if key:
         headers["Authorization"] = "Bearer " + key
-    opener = build_opener(ProxyHandler({})) if local else build_opener()
+    if local:
+        opener = build_opener(ProxyHandler({}))
+    elif proxy:
+        opener = build_opener(ProxyHandler({"http": proxy, "https": proxy}))
+    else:
+        opener = build_opener()
     req = Request(url, json.dumps(payload).encode("utf-8"), headers)
     try:
         with opener.open(req, timeout=timeout) as res:
@@ -425,7 +430,8 @@ def model_request(config, messages, **options):
         payload['messages'] = [dict(m) for m in payload['messages']]
         payload['messages'].insert(0, {'role': 'system',
             'content': 'Return strictly valid JSON matching the requested schema.'})
-    reply = http_json(base + '/chat/completions', payload, config['timeout_seconds'], key=key)
+    reply = http_json(base + '/chat/completions', payload, config['timeout_seconds'], key=key,
+                      proxy=config.get('llm_proxy') or None)
     choice = reply['choices'][0]
     if choice.get('finish_reason') == 'length':
         raise RuntimeError('模型输出被截断，请增加输出 token 限制或关闭思考模式')
