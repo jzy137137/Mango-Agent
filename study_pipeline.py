@@ -582,6 +582,38 @@ class Pipeline:
         text = '\n'.join(lines)
         return text[:self.config.get('max_evidence_chars', 12000)]
 
+    def _constrain_focused(self, chain, field, value):
+        """Deterministic guards for one-fact answers; model cannot overclaim."""
+        source = chain.get('source', {})
+        sink = chain.get('sink', {})
+        api = str(source.get('api') or '')
+        kind = str(source.get('kind') or '')
+        if field == 'input_controlled':
+            if kind == 'external_input_candidate' and api.lower().startswith(('sub_', 'fun_')):
+                return 'unknown', 'wrapper_source_unresolved'
+            if kind in {'controllability_unverified', 'unknown'}:
+                return 'unknown', 'source_provenance_unresolved'
+            if kind == 'configuration_unverified' and value == 'yes':
+                return 'unknown', 'configuration_source_not_http'
+        elif field == 'propagation' and value == 'yes':
+            args = sink.get('arguments') or []
+            via = str(sink.get('via') or '')
+            if not via or not any(via in str(arg) for arg in args):
+                return 'unknown', 'via_not_in_sink_args'
+        elif field == 'guard_effective' and value == 'yes':
+            if not chain.get('guard'):
+                return 'unknown', 'no_path_guard_evidence'
+        elif field == 'shell_execution' and value == 'yes':
+            if sink.get('api') not in fact_rules.COMMAND_SINKS:
+                return 'unknown', 'sink_not_command_execution'
+        elif field == 'write_exceeds_capacity' and value == 'yes':
+            if sink.get('api') not in fact_rules.MEMORY_SINKS:
+                return 'unknown', 'sink_not_memory_write'
+        elif field == 'reachable' and value == 'yes':
+            if not any(m.get('mapping_status') == 'found' for m in self.mappings):
+                return 'unknown', 'endpoint_not_mapped'
+        return value, ''
+
     def model_facts_focused(self, chain):
         """One question at a time, fixed evidence catalog, citations required."""
         fields = fact_rules.fields_for(chain)
@@ -633,9 +665,14 @@ class Pipeline:
                 }}}
                 validated = fact_rules.validate(response, list(self.functions.values()),
                                                 (field,), observed=observed)
-                facts[field] = {'value': validated[field]['value'],
-                                'citations': validated[field]['citations'],
-                                'missing': answer.get('missing') or []}
+                value = validated[field]['value']
+                value, constraint = self._constrain_focused(chain, field, value)
+                citations = validated[field]['citations'] if not constraint else []
+                missing = list(answer.get('missing') or [])
+                if constraint:
+                    missing.append(constraint)
+                facts[field] = {'value': value, 'citations': citations,
+                                'missing': missing}
                 agent.save_json(self.folder / f'focused-response-{number}.json',
                                 {'field': field, 'answer': answer, 'validated': facts[field]})
             except Exception as exc:
