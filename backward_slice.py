@@ -11,6 +11,7 @@ import chain_schema
 from flow_analysis import RETURN_SOURCES, SINKS, split_args, statements
 
 ASSIGN = re.compile(r"(?<![=!<>])\b([A-Za-z_]\w*)\s*=(?!=)\s*(.+)$", re.S)
+WRAPPER = re.compile(r"\b((?:sub|FUN)_[0-9A-Fa-f]+)\s*\(")
 IDENT = re.compile(r"\b[A-Za-z_]\w*\b")
 KEYWORDS = {
     "if", "else", "for", "while", "do", "switch", "return", "goto", "sizeof",
@@ -82,6 +83,12 @@ def slice_sink(code, sink_statement, sink_api, argument_index):
                       "statement": index, "code": rows[index]["code"]}
             source_index = index
             break
+        wrapper = WRAPPER.search(expression)
+        if wrapper:
+            source = {"api": wrapper.group(1), "kind": "external_wrapper_unresolved",
+                      "statement": index, "code": rows[index]["code"]}
+            source_index = index
+            break
         queue.extend(_variables(expression) - visited)
     if not source or source_index is None:
         return {"status": "unresolved", "missing": ["source_not_found"],
@@ -104,6 +111,8 @@ def slice_sink(code, sink_statement, sink_api, argument_index):
     })
     chain["status"] = "complete" if chain_schema.validate(chain) else "unresolved"
     chain["missing"] = list(chain.get("missing_schema_fields") or [])
+    if source.get("kind") == "external_wrapper_unresolved":
+        chain["missing"].append("wrapper_origin_unresolved")
     return chain
 
 
