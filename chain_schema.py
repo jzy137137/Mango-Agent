@@ -40,9 +40,6 @@ def normalize(chain):
     for field in REQUIRED_SOURCE_FIELDS:
         if source.get(field) in (None, ""):
             missing.append("source." + field)
-    write = chain.get("memory_write") or {}
-    if sink.get("sink_category") in {"bof"} and not write:
-        missing.append("memory_write")
     out = dict(chain)
     out.update({"schema": SCHEMA, "source": source, "sink": sink,
                 "missing_schema_fields": missing})
