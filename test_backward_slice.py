@@ -1,0 +1,49 @@
+import unittest
+
+import backward_slice
+
+
+DIRECT = '''
+void handler(void *a1) {
+  char *v2 = websGetVar(a1, "mac", "");
+  doSystemCmd("cfm mac %s", v2);
+}
+'''
+
+
+class TestBackwardSlice(unittest.TestCase):
+    def test_direct_source_reaches_sink(self):
+        rows = backward_slice.slice_function(DIRECT, only_api="doSystemCmd")
+        self.assertTrue(rows)
+        complete = [row for row in rows if row.get("status") == "complete"]
+        self.assertTrue(complete)
+        self.assertEqual(complete[0]["source"]["api"], "websGetVar")
+        self.assertEqual(complete[0]["sink"]["via"], "v2")
+
+    def test_constant_is_unresolved(self):
+        code = '''
+        void handler(void *a1) {
+          char *v2 = "fixed";
+          doSystemCmd("x %s", v2);
+        }
+        '''
+        rows = backward_slice.slice_function(code, only_api="doSystemCmd")
+        self.assertTrue(rows)
+        self.assertEqual(rows[0]["status"], "unresolved")
+
+    def test_guard_is_recorded(self):
+        code = '''
+        void handler(void *a1) {
+          char *v2 = websGetVar(a1, "mac", "");
+          if (strlen(v2) > 64) return;
+          doSystemCmd("x %s", v2);
+        }
+        '''
+        rows = backward_slice.slice_function(code, only_api="doSystemCmd")
+        complete = [row for row in rows if row.get("status") == "complete"]
+        self.assertTrue(complete)
+        self.assertTrue(complete[0]["sink"]["guard_lines"])
+
+
+if __name__ == "__main__":
+    unittest.main()
