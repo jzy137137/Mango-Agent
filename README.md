@@ -253,6 +253,30 @@ dynamic.md
 - 动态模块已接入，但本机 Windows 没有 qemu-user，默认只生成 PoC；
 - 动态执行需要在 Linux + qemu-user-static/chroot 上跑。
 
+### CVE 适用性
+
+名称命中不等于适用。`cve_applicability.py` 先判断产品身份，再比较版本：
+
+```text
+matched           产品与版本均匹配
+product_mismatch  产品身份不匹配
+out_of_range      产品匹配，版本不在范围内
+needs_check       缺版本/CPE 信息，待核对
+not_covered       本次数据未覆盖
+```
+
+AC15 15.03.05.19 的 27 个 keep 函数：
+
+```text
+matched：8
+out_of_range：12
+product_mismatch：7
+needs_check：0
+not_covered：0
+```
+
+名称命中 27/27，但版本适用只有 8/27。
+
 ---
 
 ## 5. 目录
