@@ -25,8 +25,30 @@ def _variables(expression):
 
 
 def _call_args(code, name):
-    match = re.search(rf"\b{re.escape(name)}\s*\(([^;]*)\)", code)
-    return split_args(match.group(1)) if match else []
+    match = re.search(rf"\b{re.escape(name)}\s*\(", code)
+    if not match:
+        return []
+    start = match.end() - 1
+    depth, quote, escaped = 0, "", False
+    for index in range(start, len(code)):
+        char = code[index]
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = ""
+            continue
+        if char in {'"', "'"}:
+            quote = char
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return split_args(code[start + 1:index])
+    return []
 
 
 def _kind(source_api):
@@ -48,8 +70,9 @@ def _category(api):
     return "bof"
 
 
-def slice_sink(code, sink_statement, sink_api, argument_index):
+def slice_sink(code, sink_statement, sink_api, argument_index, source_apis=None):
     """Slice one sink argument. Returns a canonical chain or unresolved dict."""
+    source_apis = source_apis or {}
     shape, rows = statements(code)
     if sink_statement < 0 or sink_statement >= len(rows):
         return {"status": "unresolved", "missing": ["sink_statement_out_of_range"]}
@@ -80,6 +103,13 @@ def slice_sink(code, sink_statement, sink_api, argument_index):
         direct = next((api for api in RETURN_SOURCES if re.search(rf"\b{re.escape(api)}\s*\(", expression)), None)
         if direct:
             source = {"api": direct, "kind": _kind(direct),
+                      "statement": index, "code": rows[index]["code"]}
+            source_index = index
+            break
+        helper = next((name for name in source_apis
+                       if re.search(rf"\b{re.escape(name)}\s*\(", expression)), None)
+        if helper:
+            source = {"api": helper, "kind": source_apis[helper],
                       "statement": index, "code": rows[index]["code"]}
             source_index = index
             break
@@ -116,8 +146,9 @@ def slice_sink(code, sink_statement, sink_api, argument_index):
     return chain
 
 
-def slice_function(code, only_api=None):
+def slice_function(code, only_api=None, source_apis=None):
     """Slice every sink occurrence in a function, deduplicated by sink statement."""
+    source_apis = source_apis or {}
     shape, rows = statements(code)
     results, seen = [], set()
     for index, row in enumerate(rows):
@@ -133,5 +164,6 @@ def slice_function(code, only_api=None):
                 if key in seen:
                     continue
                 seen.add(key)
-                results.append(slice_sink(code, index, api, argument_index))
+                results.append(slice_sink(code, index, api, argument_index,
+                                          source_apis=source_apis))
     return results
