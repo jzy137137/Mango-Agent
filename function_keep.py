@@ -87,9 +87,9 @@ def build(chains, reviews, function, address, context=None):
     }
     if result["decision"] == "keep" and context.get("handler_only"):
         name = str(function).lower()
-        if not name.startswith(("form", "from")):
+        if not name.startswith(("form", "from")) and not result["features"]["endpoint_mapped"]:
             result["decision"] = "filtered"
-            result["filter_reason"] = "not-form/from-handler"
+            result["filter_reason"] = "not-form/from-handler-and-no-endpoint"
         elif result["features"]["source_provenance"] == "config":
             result["decision"] = "filtered"
             result["filter_reason"] = "config-source"
