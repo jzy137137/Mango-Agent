@@ -44,6 +44,19 @@ class TestBackwardSlice(unittest.TestCase):
         self.assertTrue(complete)
         self.assertTrue(complete[0]["sink"]["guard_lines"])
 
+    def test_wrapper_is_partial_source(self):
+        code = '''
+        void handler(void *a1) {
+          char *v2 = sub_2BA8C(a1, "mac", "");
+          doSystemCmd("x %s", v2);
+        }
+        '''
+        rows = backward_slice.slice_function(code, only_api="doSystemCmd")
+        complete = [row for row in rows if row.get("status") == "complete"]
+        self.assertTrue(complete)
+        self.assertEqual(complete[0]["source"]["api"], "sub_2BA8C")
+        self.assertIn("wrapper_origin_unresolved", complete[0]["missing"])
+
 
 if __name__ == "__main__":
     unittest.main()
