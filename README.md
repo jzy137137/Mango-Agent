@@ -112,6 +112,19 @@ definite answer 必须引用 evidence_id + statement
 没有证据只能答 unknown
 ```
 
+确定性约束：
+
+```text
+source 是 wrapper/表 → input_controlled = unknown
+source 是 config → 不允许 input_controlled = yes
+端点未映射 → reachable = unknown
+非命令 sink → shell_execution = unknown
+非内存 sink → write_exceeds_capacity = unknown
+via 不在 sink 参数 → propagation = unknown
+```
+
+这样模型不会把“wrapper 来源未证明”答成 no，也不会把“端点未映射”答成 yes。
+
 这样模型不会用“整体印象”同时影响五个判断。
 
 ---
