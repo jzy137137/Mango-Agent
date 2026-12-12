@@ -285,6 +285,8 @@ not_covered：0
 agent.py                 主 CLI / MCP 工具入口
 study_pipeline.py        单函数分析主流程
 flow_analysis.py         IDA 伪代码 may-flow 链提取
+backward_slice.py        sink 驱动反向 def-use 切片（原型）
+chain_schema.py          链的 canonical 字段契约
 evidence_adapter.py      端点/鉴权/数据流证据适配
 reference_labels.py      只用于评测的参考标签
 rule_gate.py             链级确定性规则门
