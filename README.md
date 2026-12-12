@@ -277,6 +277,18 @@ not_covered：0
 
 名称命中 27/27，但版本适用只有 8/27。
 
+### 观察包 / verdict / fwbench
+
+```text
+observation.py  构建/校验/attach 离线观察包
+verdict.py      候选 / CVE 适用候选 / 已观察 / 已排除 / 未分析
+health.py       健康摘要和缺口
+fwbench.py      固定用例评测
+components.py   从 rootfs 读组件和版本
+```
+
+观察包不执行固件；VM/host 产出 payload 后打包。
+
 ---
 
 ## 5. 目录

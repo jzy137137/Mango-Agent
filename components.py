@@ -100,6 +100,17 @@ def _binary_version(root):
     return []
 
 
+def device_context(rootfs, vendor=None, products=None):
+    """Build the context consumed by cve_applicability."""
+    data = discover(rootfs)
+    versions = [item["version"] for item in data["components"]
+                if item["source"].startswith("bin/") and item["version"].count(".") == 3]
+    return {"vendor": vendor or "",
+            "products": list(products or []),
+            "version": versions[0] if versions else "",
+            "components": data["components"]}
+
+
 def discover(root):
     components, seen = [], set()
     for rel in OS_FILES:

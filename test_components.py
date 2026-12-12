@@ -38,9 +38,12 @@ class TestComponents(unittest.TestCase):
             (root / "bin").mkdir()
             (root / "bin/httpd").write_bytes(b"V15.03.05.19 0.0.0.0 192.168.0.1")
             data = components.discover(str(root))
+            context = components.device_context(str(root), vendor="tenda",
+                                                products=["ac15", "ac15_firmware"])
         versions = {item["version"] for item in data["components"]}
         self.assertIn("15.03.05.19", versions)
         self.assertNotIn("0.0.0.0", versions)
+        self.assertEqual(context["version"], "15.03.05.19")
 
 
 if __name__ == "__main__":
