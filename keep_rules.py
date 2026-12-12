@@ -15,7 +15,9 @@ def classify(chain):
     if kind == "demoted":
         return "demoted", reason
     if sink not in DANGEROUS:
-        return "unresolved", "sink-not-in-keep-set"
+        m3 = chain.get("m3") or {}
+        if not m3.get("induced_sink"):
+            return "unresolved", "sink-not-in-keep-set"
     if not chain.get("source", {}).get("api"):
         return "unresolved", "source-missing"
     return "keep", ""
