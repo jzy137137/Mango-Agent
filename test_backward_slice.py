@@ -57,6 +57,20 @@ class TestBackwardSlice(unittest.TestCase):
         self.assertEqual(complete[0]["source"]["api"], "sub_2BA8C")
         self.assertIn("wrapper_origin_unresolved", complete[0]["missing"])
 
+    def test_injected_helper_source(self):
+        code = '''
+        void handler(void *a1) {
+          char *v2 = initIpAddrInfo(a1, "lanIp");
+          doSystemCmd("x %s", v2);
+        }
+        '''
+        rows = backward_slice.slice_function(
+            code, only_api="doSystemCmd",
+            source_apis={"initIpAddrInfo": "external_helper_unresolved"})
+        complete = [row for row in rows if row.get("status") == "complete"]
+        self.assertTrue(complete)
+        self.assertEqual(complete[0]["source"]["api"], "initIpAddrInfo")
+
 
 if __name__ == "__main__":
     unittest.main()
