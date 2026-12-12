@@ -87,6 +87,33 @@ evidence_id + statement
 
 工具执行后，证据进入账本，模型再判断。
 
+### 单事实取证模式
+
+开启：
+
+```json
+"focused_facts": true
+```
+
+模型不再一次回答五类事实，而是每个事实单独提问：
+
+```text
+input_controlled
+propagation
+guard_effective
+shell_execution / capacity
+reachable
+```
+
+每次只给固定证据目录，要求：
+
+```text
+definite answer 必须引用 evidence_id + statement
+没有证据只能答 unknown
+```
+
+这样模型不会用“整体印象”同时影响五个判断。
+
 ---
 
 ## 2. 为什么模型不直接定 keep

@@ -555,7 +555,102 @@ class Pipeline:
             result['missing'].append('no_direct_api_or_table_origin')
         return result
 
+    def _focused_evidence(self, chain):
+        anchors = [chain.get('source', {}).get('location', {}), chain.get('sink', {})]
+        anchors += chain.get('propagation', [])
+        wanted = {item.get('evidence_id') for item in anchors if item.get('evidence_id')}
+        wanted.add(self.body(self.address)['evidence_id'])
+        lines = []
+        for function in self.functions.values():
+            if function.get('evidence_id') not in wanted:
+                continue
+            try:
+                _, rows = statements(function.get('code', ''))
+            except ValueError:
+                continue
+            for row in rows[:40]:
+                code = ' '.join(str(row.get('code', '')).split())
+                lines.append(f"[{function['evidence_id']}:{row['index']}] {code}")
+        endpoint_text = '; '.join(
+            f"{m.get('endpoint')} -> {m.get('handler')} ({m.get('mapping_status')})"
+            for m in self.mappings[:8])
+        if endpoint_text:
+            lines.append('[endpoint] ' + endpoint_text)
+        auth = self.auth_evidence or {}
+        if auth:
+            lines.append('[auth] ' + str(auth.get('evidence') or auth.get('status') or 'unknown'))
+        text = '\n'.join(lines)
+        return text[:self.config.get('max_evidence_chars', 12000)]
+
+    def model_facts_focused(self, chain):
+        """One question at a time, fixed evidence catalog, citations required."""
+        fields = fact_rules.fields_for(chain)
+        observed = fact_rules.catalog(list(self.functions.values()))
+        evidence = self._focused_evidence(chain)
+        questions = {
+            'input_controlled': '这个 source 的值是否来自外部 HTTP/网络输入？',
+            'propagation': '这个 source 的值是否真的传播到了 sink？',
+            'guard_effective': 'sink 之前的检查是否真的限制了这个 via 的写入/执行？',
+            'shell_execution': '这个 sink 是否真的执行 shell 命令？',
+            'write_exceeds_capacity': '这次写入是否可能超过目标缓冲区容量？',
+            'reachable': '这个 handler 是否通过端点/入口可达？',
+        }
+        facts = {}
+        for field in fields:
+            if self.state['model_requests'] >= self.state['max_model_requests']:
+                facts[field] = {'value': 'unknown', 'citations': [],
+                                'missing': ['model_budget_exhausted']}
+                continue
+            self.state['model_requests'] += 1
+            number = self.state['model_requests']
+            prompt = (
+                '只回答一个事实问题，不要输出漏洞结论。\n'
+                f'问题：{questions.get(field, field)}\n'
+                f'链：source={chain.get("source", {}).get("api")} '
+                f'via={chain.get("sink", {}).get("via")} '
+                f'sink={chain.get("sink", {}).get("api")}\n'
+                f'证据目录（只能引用这些编号）：\n{evidence}\n'
+                '输出严格 JSON：'
+                '{"answer":"yes|no|unknown","citations":[{"evidence_id":"E0001","statement":0}],'
+                '"missing":["还缺什么"]}\n'
+                '规则：definite answer 必须有 citations；没有证据只能 unknown。'
+            )
+            messages = [
+                {'role': 'system', 'content': 'You answer exactly one evidence question. Return JSON only.'},
+                {'role': 'user', 'content': prompt},
+            ]
+            agent.save_json(self.folder / f'focused-request-{number}.json',
+                            {'field': field, 'messages': messages})
+            try:
+                raw = agent.model_request(self.config, messages)
+                start, end = raw.find('{'), raw.rfind('}')
+                if start < 0 or end < start:
+                    raise ValueError('model did not return a JSON object')
+                answer = json.loads(raw[start:end + 1])
+                response = {'facts': {field: {
+                    'value': answer.get('answer', 'unknown'),
+                    'citations': answer.get('citations') or [],
+                }}}
+                validated = fact_rules.validate(response, list(self.functions.values()),
+                                                (field,), observed=observed)
+                facts[field] = {'value': validated[field]['value'],
+                                'citations': validated[field]['citations'],
+                                'missing': answer.get('missing') or []}
+                agent.save_json(self.folder / f'focused-response-{number}.json',
+                                {'field': field, 'answer': answer, 'validated': facts[field]})
+            except Exception as exc:
+                facts[field] = {'value': 'unknown', 'citations': [],
+                                'missing': ['focused_model_error']}
+                agent.save_json(self.folder / f'focused-error-{number}.json',
+                                {'field': field, 'error': str(exc)})
+        facts['_consensus'] = {'samples': 1, 'agreement': 1.0,
+                               'minimum_agreement': 1.0,
+                               'rule': 'one focused question per fact'}
+        return facts
+
     def model_facts(self, chain):
+        if self.config.get('focused_facts'):
+            return self.model_facts_focused(chain)
         fields = fact_rules.fields_for(chain)
         feedback = []
         attempts = 0
