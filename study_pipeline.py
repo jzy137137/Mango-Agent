@@ -6,6 +6,7 @@ import re
 import uuid
 import time
 import agent
+import backward_slice
 from flow_analysis import Extractor, masked, split_args, statements
 import endpoint_analysis
 import page_endpoint_analysis
@@ -1017,6 +1018,55 @@ class Pipeline:
         agent.save_json(self.folder / 'fact-reviews.json', self.reviews)
         self.save()
 
+    def backward_chains(self):
+        """Run sink-driven backward slicing on the primary function body."""
+        body = self.body(self.address)
+        result = []
+        for item in backward_slice.slice_function(body.get('code', '')):
+            if item.get('status') != 'complete':
+                continue
+            source, sink = item.get('source') or {}, item.get('sink') or {}
+            if not source.get('api') or not sink.get('api') or not sink.get('via'):
+                continue
+            evidence_id = body['evidence_id']
+            result.append({
+                'source': {**source,
+                           'function_address': self.address,
+                           'evidence_id': evidence_id,
+                           'index': source.get('statement'),
+                           'location': {'function_address': self.address,
+                                        'evidence_id': evidence_id,
+                                        'index': source.get('statement')}},
+                'sink': {**sink,
+                         'function_address': self.address,
+                         'evidence_id': evidence_id,
+                         'index': sink.get('statement'),
+                         'location': {'function_address': self.address,
+                                      'evidence_id': evidence_id,
+                                      'index': sink.get('statement')}},
+                'propagation': item.get('propagation') or [],
+                'guard': item.get('guard') or '',
+                'memory_write': item.get('memory_write') or {},
+                'chain_engine': 'backward',
+            })
+        return result
+
+    def merge_chain_engines(self, chains):
+        engine = self.config.get('chain_engine', 'may_flow')
+        if engine not in {'hybrid', 'backward'}:
+            return chains
+        extra = self.backward_chains()
+        if engine == 'backward':
+            return extra
+        seen = {(c.get('source', {}).get('api'), c.get('sink', {}).get('api'),
+                 c.get('sink', {}).get('via')) for c in chains}
+        for chain in extra:
+            key = (chain['source']['api'], chain['sink']['api'], chain['sink']['via'])
+            if key not in seen:
+                seen.add(key)
+                chains.append(chain)
+        return chains
+
     def run(self, routes=(), use_model=False):
         try:
             model_block = None
@@ -1060,6 +1110,7 @@ class Pipeline:
             if not self.engine.chains or ambiguous:
                 self.analyze_upstream_callers(self.config.get('study_max_callers', 4))
             flow = self.engine.result()
+            flow['chains'] = self.merge_chain_engines(flow['chains'])
             label_path = self.config.get('reference_label_path')
             if label_path:
                 try:
