@@ -10,6 +10,8 @@ import re
 import chain_schema
 from flow_analysis import RETURN_SOURCES, SINKS, split_args, statements
 
+CONST_LENGTH = re.compile(r"^(?:0x[0-9a-fA-F]+|\d+)$")
+
 ASSIGN = re.compile(r"(?<![=!<>])\b([A-Za-z_]\w*)\s*=(?!=)\s*(.+)$", re.S)
 WRAPPER = re.compile(r"\b((?:sub|FUN)_[0-9A-Fa-f]+)\s*\(")
 IDENT = re.compile(r"\b[A-Za-z_]\w*\b")
@@ -130,6 +132,14 @@ def slice_sink(code, sink_statement, sink_api, argument_index, source_apis=None)
         if ("if" in text or "strlen" in text) and via and via in text:
             kind = "upper_bound" if re.search(r">\s*(0x[\da-fA-F]+|\d+)", text) else "check"
             guard.append({"statement": index, "text": text, "via": via, "kind": kind})
+    memory_write = {}
+    if sink_api in {"memcpy", "strncpy", "strncat", "snprintf", "memmove"}:
+        length = args[2].strip() if len(args) >= 3 else ""
+        memory_write = {
+            "destination": args[0].strip() if args else "",
+            "length": length,
+            "bounded": bool(CONST_LENGTH.fullmatch(length)),
+        }
     chain = chain_schema.normalize({
         "source": source,
         "propagation": [{"via": name} for name in sorted(visited)],
@@ -138,6 +148,7 @@ def slice_sink(code, sink_statement, sink_api, argument_index, source_apis=None)
                  "sink_category": _category(sink_api), "statement": sink_statement,
                  "code": row["code"]},
         "guard": "\x00".join(item["text"] for item in guard),
+        "memory_write": memory_write,
     })
     chain["status"] = "complete" if chain_schema.validate(chain) else "unresolved"
     chain["missing"] = list(chain.get("missing_schema_fields") or [])
