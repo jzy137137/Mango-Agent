@@ -100,6 +100,9 @@ def build(chains, reviews, function, address, context=None):
         if read_only:
             result["decision"] = "filtered"
             result["filter_reason"] = "read-only-getter"
+    if result["decision"] == "keep" and context.get("target_allowed") is False:
+        result["decision"] = "filtered"
+        result["filter_reason"] = "not-in-target-manifest"
     return result
 
 

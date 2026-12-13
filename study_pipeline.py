@@ -118,6 +118,15 @@ class Pipeline:
                 'sha256': hashlib.sha256(profile_bytes).hexdigest(),
             }
         self.engine = Extractor(self.resolve, max_depth=depth, api_profile=self.api_profile)
+        self.target_names = None
+        manifest_path = self.config.get('target_manifest_path')
+        if manifest_path:
+            try:
+                manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8-sig"))
+                names = manifest.get('functions') if isinstance(manifest, dict) else manifest
+                self.target_names = {str(name).lower() for name in names or []}
+            except Exception:
+                self.target_names = None
         per_chain = self.config.get('fact_requests_per_chain', 4)
         if type(per_chain) is not int or per_chain < 1:
             raise ValueError('fact_requests_per_chain must be a positive integer')
@@ -1271,7 +1280,9 @@ class Pipeline:
                     {'endpoints': self.mappings, 'auth': self.auth_evidence,
                      'entry_xrefs': self.entry_xrefs,
                      'handler_only': self.config.get('chain_engine') != 'own_ctree',
-                     'readonly_filter': self.config.get('chain_engine') == 'own_ctree'})
+                     'readonly_filter': self.config.get('chain_engine') == 'own_ctree',
+                     'target_allowed': (self.target_names is None
+                                        or str(output.get('function', '')).lower() in self.target_names)})
                 output['keep'] = keep_result
                 output['dynamic_queue'] = function_keep.dynamic_queue([keep_result])
                 agent.save_json(self.folder / 'keep.json', keep_result)
