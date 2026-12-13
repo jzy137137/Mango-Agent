@@ -95,7 +95,8 @@ class TestAgent(unittest.TestCase):
             report = agent.read_json(Path(folder)/'report.json')
             self.assertEqual(report['dynamic_validation'],'not_performed')
             self.assertEqual(report['review']['status'],'insufficient_evidence')
-            self.assertNotIn('synthetic-not-a-secret',(Path(folder)/'state.json').read_text())
+            self.assertNotIn('synthetic-not-a-secret',
+                             (Path(folder)/'state.json').read_text(encoding='utf-8'))
 
     def test_wrong_binary_rejected(self):
         with self.assertRaises(ValueError):
