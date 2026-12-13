@@ -7,6 +7,7 @@ agent_layer/
 ├── gate.py       模型工具请求的确定性闸门
 ├── memory.py     按二进制 SHA-256 的跨运行事实记忆
 ├── task.py       版本化的 agent-task/1 任务对象
+├── route.py      规则优先的 agent-route/1 路由器
 ├── tests/        纯合成数据的回归测试
 └── README.md     本文档
 ```
@@ -210,6 +211,7 @@ batch 还要求：
 - `actor=model`：模型提议、重试、输出无法解析；
 - `actor=gate`：全部拒绝、部分拒绝、重试再拒；
 - `actor=program`：执行、接受 finish、拒绝决策、重试失败。
+- `actor=router`：路由选择或要求澄清（`route.audit` 写入）。
 
 `report.md` 生成"## 决策轨迹"表格，`report.json` 带 `trajectory` 数组。
 这样每个动作都能回答"是谁定的"。
@@ -336,3 +338,73 @@ python -m unittest discover -p "test_*.py"
 - 轨迹：model / gate / program 的步骤顺序、报告表格；
 - 范围：CSV 解析、地址校验、再次 apply 不被旧 allowlist 拒绝、报告显示；
 - 记忆：合并计数、幂等、写失败不影响运行、`past_runs` 进入 packet。
+- 路由：显式/规则/模糊澄清、预算收敛、capability、模型草案不越权、`apply_to_state`。
+
+---
+
+## 14. 路由 Agent（M2）
+
+`route.py` 是单 Agent 前面的能力选择层，**只做规划，不执行工具**：
+
+```text
+自然语言任务 → 规则打分 → workflow + tool_allowlist + limits → agent-route/1
+                                   ↓ 规则不确定
+                            模型只生成 route 草案
+                                   ↓
+                  程序校验：未知 workflow / 越权工具 / 超预算全部拒绝
+```
+
+### 14.1 路由对象
+
+```json
+{
+  "schema": "agent-route/1",
+  "workflow": "batch_candidate_review",
+  "goal": "批量检查所有 system 调用",
+  "focus": "cmdi",
+  "binary": "fw.elf",
+  "address": null,
+  "results": null,
+  "scope_addresses": [],
+  "tool_allowlist": ["decompile", "callers", "xrefs"],
+  "limits": {"max_rounds": 6, "max_tool_calls": 16},
+  "confidence": "high",
+  "source": "rule",
+  "reason": "规则匹配 ...",
+  "requires_user_input": [],
+  "candidates": [],
+  "adjustments": []
+}
+```
+
+### 14.2 三个 workflow
+
+| workflow | 入口 | 必需输入 | 工具范围 |
+|---|---|---|---|
+| `candidate_review` | `review` | `--results` 或 `--address` | 只读核心工具 |
+| `autonomous_static_analysis` | `explore` | `--binary` | 核心工具 + `functions` / `string_page` |
+| `batch_candidate_review` | `batch` | `--binary` | 只读核心工具（不含目录枚举） |
+
+`mango` 和插件工具属于 `local_execute`，默认不属于任何 workflow；模型草案也不能把它们加进来。
+
+### 14.3 规则优先
+
+- 显式 `--workflow` 直接使用；
+- 有 `--results` / `--address` 强倾向 `candidate_review`；
+- “批量 / 每个 / 所有”等词倾向 `batch_candidate_review`；
+- “自主 / 探索 / 寻找 / 扫描”等词倾向 `autonomous_static_analysis`；
+- 分数并列、过低或缺少必需输入 → `requires_user_input`，不硬猜；
+- 只有规则不确定时才调用模型草案；草案只能选 workflow / focus / reason，
+  工具范围和预算由程序按 registry 填，超出配置上限的预算会被收敛。
+
+### 14.4 CLI
+
+```powershell
+python agent.py route "批量检查所有 system 调用" --binary fw.elf
+python agent.py route "审查候选" --results mango.json
+python agent.py route "帮我看看" --binary fw.elf --model
+```
+
+`--model` 需要先配置模型；规则置信度高时不会调用模型。当前 `route` 只输出计划，
+不启动分析；`route.apply_to_state()` 已提供把计划写入 state/task/limits 的入口，
+供后续 dispatch 使用。

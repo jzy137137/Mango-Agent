@@ -15,6 +15,7 @@ from credentials import load_key
 from external_tool import ExternalTool, external_limits
 from agent_layer import memory as agent_memory
 from agent_layer import task as agent_task
+from agent_layer import route as agent_route
 
 ROOT = Path(__file__).resolve().parent
 SCHEMA = "mango-review/1"
@@ -350,7 +351,7 @@ def validate_finish(decision, state):
                     and int(e['args']['address'], 16) == int(address, 16) for e in state['evidence']):
                 raise ValueError('A supported/contradicted batch outcome requires caller pseudocode')
 
-ACTOR_LABELS = {'model': '模型', 'gate': '闸门', 'program': '程序'}
+ACTOR_LABELS = {'model': '模型', 'gate': '闸门', 'program': '程序', 'router': '路由'}
 
 
 def note(state, actor, action, summary, **extra):
@@ -442,9 +443,13 @@ def report(run_dir, state):
     candidate = state.get('candidate')
     autonomous = state.get('analysis_kind') == 'autonomous'
     task = state.get('task') or {}
+    route = state.get('route') or {}
     title = '固件自主静态分析（待人工核验）' if autonomous else 'Mango 固件候选路径审查'
     lines = ['# ' + title, '', f'- 运行状态：{state["status"]}',
              f'- 模式：{state["mode"]}', f'- 二进制 SHA256：{state["binary_sha256"]}']
+    if route.get('workflow'):
+        lines.append(f'- 路由：{route["workflow"]}'
+                     f'（{route.get("source")}，{route.get("confidence")}）')
     if task.get('workflow'):
         lines.append(f'- 工作流：{task["workflow"]}')
     if autonomous:
@@ -496,6 +501,7 @@ def report(run_dir, state):
               "analysis_kind": state.get('analysis_kind', 'review'), 'task': state.get('task'),
               'workflow': (state.get('task') or {}).get('workflow'),
               'task_schema': (state.get('task') or {}).get('schema'),
+              'route': state.get('route'),
               'limits': state.get('limits'),
               'manual_verification': 'pending',
               "dynamic_validation": "not_performed", "binary_sha256": state["binary_sha256"],
@@ -826,6 +832,18 @@ def main():
     analyze.add_argument("binary")
     analyze.add_argument("--category", choices=["cmdi", "overflow"], default="cmdi")
     analyze.add_argument("--timeout", type=int, help='默认使用本地 mango_timeout_seconds')
+    router = sub.add_parser('route', help='把自然语言任务解析为 agent-route/1，不执行工具')
+    router.add_argument('task')
+    router.add_argument('--binary')
+    router.add_argument('--address')
+    router.add_argument('--results')
+    router.add_argument('--workflow', choices=sorted(agent_route.WORKFLOWS))
+    router.add_argument('--focus', choices=['cmdi', 'overflow', 'general'])
+    router.add_argument('--scope', help='任务范围地址，逗号分隔')
+    router.add_argument('--max-rounds', type=int)
+    router.add_argument('--max-tools', type=int)
+    router.add_argument('--model', action='store_true',
+                        help='规则不确定时允许模型生成 route 草案（程序仍会校验）')
     args = p.parse_args()
     if args.command in {'tools', 'plugin'}:
         from plugin_system import PluginRegistry, write_template
@@ -842,6 +860,21 @@ def main():
     if args.command == 'scan':
         from firmware_scan import scan_firmware
         scan_firmware(args.rootfs, args.top, args.max_size, args.interactive, args.config)
+        return
+    if args.command == 'route':
+        config = read_json(args.config) if args.model else {}
+        draft = None
+        if args.model:
+            def draft(prompt):
+                messages = [{'role': 'system', 'content': prompt},
+                            {'role': 'user', 'content': 'Return one agent-route/1 JSON object.'}]
+                return parse_decision(model_request(config, messages))
+        planned = agent_route.plan(
+            args.task, binary=args.binary, address=args.address, results=args.results,
+            workflow=args.workflow, focus=args.focus, scope_addresses=args.scope,
+            max_rounds=args.max_rounds, max_tool_calls=args.max_tools,
+            config=config, draft=draft)
+        print(json.dumps(planned, ensure_ascii=False, indent=2))
         return
     config = read_json(args.config)
     if args.command == 'study':
