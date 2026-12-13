@@ -21,6 +21,7 @@ import reference_labels
 import evidence as evidence_ledger
 import controller
 import rule_gate
+import keep_rules
 import function_keep
 
 REVIEWED_PROFILES = Path(__file__).resolve().parent / 'data' / 'reviewed-profiles'
@@ -1173,7 +1174,13 @@ class Pipeline:
             if not self.engine.chains or ambiguous:
                 self.analyze_upstream_callers(self.config.get('study_max_callers', 4))
             flow = self.engine.result()
-            if self.config.get('chain_engine') == 'm3_local':
+            if self.config.get('chain_engine') == 'consensus':
+                hybrid = self.merge_chain_engines(flow['chains'])
+                local = self.local_m3_chains()
+                hybrid_ok = bool(hybrid) and any(keep_rules.classify(c)[0] == 'keep' for c in hybrid)
+                local_ok = bool(local) and any(keep_rules.classify(c)[0] == 'keep' for c in local)
+                flow['chains'] = local if (hybrid_ok and local_ok) else []
+            elif self.config.get('chain_engine') == 'm3_local':
                 flow['chains'] = self.local_m3_chains()
             elif self.m3_chains:
                 flow['chains'] = self.authoritative_m3_chains()
@@ -1313,7 +1320,7 @@ class Pipeline:
                     output['function'], output['address'],
                     {'endpoints': self.mappings, 'auth': self.auth_evidence,
                      'entry_xrefs': self.entry_xrefs,
-                     'handler_only': (self.config.get('chain_engine') != 'm3_local'
+                     'handler_only': (self.config.get('chain_engine') not in {'m3_local', 'consensus'}
                                       and not bool(self.m3_chains))})
                 output['keep'] = keep_result
                 output['dynamic_queue'] = function_keep.dynamic_queue([keep_result])
