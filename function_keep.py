@@ -93,6 +93,13 @@ def build(chains, reviews, function, address, context=None):
         elif result["features"]["source_provenance"] == "config":
             result["decision"] = "filtered"
             result["filter_reason"] = "config-source"
+    if result["decision"] == "keep" and context.get("readonly_filter"):
+        name = str(function).lower()
+        read_only = (name.startswith(("formget", "fromget", "asp"))
+                     or (name.startswith("get") and name != "getparentcontrolinfo"))
+        if read_only:
+            result["decision"] = "filtered"
+            result["filter_reason"] = "read-only-getter"
     return result
 
 
