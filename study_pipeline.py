@@ -7,7 +7,9 @@ import uuid
 import time
 import agent
 import backward_slice
+import candidate_scope
 import ctree_taint
+import function_judge
 from flow_analysis import Extractor, masked, split_args, statements
 import endpoint_analysis
 import page_endpoint_analysis
@@ -127,6 +129,8 @@ class Pipeline:
                 self.target_names = {str(name).lower() for name in names or []}
             except Exception:
                 self.target_names = None
+        self.candidate_scope = candidate_scope.load(
+            self.config.get('candidate_scope_path'))
         per_chain = self.config.get('fact_requests_per_chain', 4)
         if type(per_chain) is not int or per_chain < 1:
             raise ValueError('fact_requests_per_chain must be a positive integer')
@@ -1282,7 +1286,25 @@ class Pipeline:
                      'handler_only': self.config.get('chain_engine') != 'own_ctree',
                      'readonly_filter': self.config.get('chain_engine') == 'own_ctree',
                      'target_allowed': (self.target_names is None
-                                        or str(output.get('function', '')).lower() in self.target_names)})
+                                        or str(output.get('function', '')).lower() in self.target_names),
+                     'candidate_allowed': candidate_scope.allows(
+                         self.candidate_scope, self.address, output.get('function'))})
+                judge_context = dict(self.config)
+                judge_context['candidate_allowed'] = candidate_scope.allows(
+                    self.candidate_scope, self.address, output.get('function'))
+                judgment = function_judge.evaluate(keep_result, flow['chains'], judge_context)
+                keep_result['judge'] = judgment
+                if keep_result['decision'] == 'keep' and judgment['decision'] != 'keep':
+                    keep_result['decision'] = judgment['decision']
+                    keep_result['filter_reason'] = 'function-judge'
+                if keep_result['decision'] == 'keep' and self.config.get('entry_chain_filter', True):
+                    try:
+                        import entry_chain
+                        if not entry_chain.reachable(self.ida, output['function'], output['address']):
+                            keep_result['decision'] = 'filtered'
+                            keep_result['filter_reason'] = 'no-entry-chain'
+                    except Exception:
+                        pass
                 output['keep'] = keep_result
                 output['dynamic_queue'] = function_keep.dynamic_queue([keep_result])
                 agent.save_json(self.folder / 'keep.json', keep_result)

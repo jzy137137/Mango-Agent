@@ -13,7 +13,10 @@ ASSIGN = re.compile(r"^\s*([A-Za-z_]\w*)\s*=\s*(.+)$")
 CALL = re.compile(r"\b([A-Za-z_]\w*)\s*\(")
 CONTROL = re.compile(r"[\x00-\x1f]")
 IDENT = re.compile(r"\b[A-Za-z_]\w*\b")
-CONST_LEN = re.compile(r"^(?:0x[0-9a-fA-F]+|\d+)$")
+CONST_LEN = re.compile(r"^(?:0x[0-9a-fA-F]+|\d+)[uUlL]{0,3}$")
+CI_CALL = re.compile(r"\b(doSystemCmd|system|popen)\s*\(")
+BOF_CALL = re.compile(r"\b(strcpy|strcat|sprintf|vsprintf|memcpy|strncpy|"
+                      r"sscanf|fprintf|printf|snprintf)\s*\(")
 KEYWORDS = {"if", "else", "for", "while", "do", "switch", "return", "goto",
             "sizeof", "int", "char", "void", "unsigned", "signed", "short",
             "long", "const", "struct", "BYTE", "DWORD", "WORD"}
@@ -35,6 +38,11 @@ def _source_in(rhs):
 
 def _variables(text):
     return {name for name in IDENT.findall(str(text or "")) if name not in KEYWORDS}
+
+
+def _source_param(rhs):
+    match = re.search(r'"([^"\\]{1,64})"', str(rhs or ""))
+    return match.group(1) if match else ""
 
 
 def _category(sink):
@@ -68,6 +76,70 @@ def _wrapper_target(ida, name, cache=None, depth=3):
     return None
 
 
+def _param_names(code):
+    """Parameter names of a decompiled function, in call order (a1, a2, ...)."""
+    first = next((line for line in str(code or "").splitlines() if line.strip()), "")
+    match = re.search(r"\(([^)]*)\)", first)
+    if not match:
+        return []
+    inner = match.group(1).strip()
+    if not inner or inner == "void":
+        return []
+    parts, depth, current = [], 0, ""
+    for char in inner:
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        if char == "," and depth == 0:
+            parts.append(current)
+            current = ""
+        else:
+            current += char
+    parts.append(current)
+    names = []
+    for part in parts:
+        tokens = re.findall(r"[A-Za-z_]\w*", part)
+        names.append(tokens[-1] if tokens else "")
+    return names
+
+
+def _decompile_text(ida, name):
+    """Wrapper pseudocode, cached on the IDA handle for the whole run."""
+    cache = getattr(ida, "_ctree_decompile_cache", None)
+    if cache is None:
+        cache = {}
+        ida._ctree_decompile_cache = cache
+    if name in cache:
+        return cache[name]
+    text = ""
+    try:
+        function = ida.execute("function_by_name", {"name": name})
+        address = function.get("address") if isinstance(function, dict) else function
+        if address:
+            body = ida.execute("decompile", {"address": address})
+            text = body.get("code", "") if isinstance(body, dict) else str(body or "")
+    except Exception:
+        text = ""
+    cache[name] = text
+    return text
+
+
+def _verify_induced_sink(ida, wrapper, index, category):
+    """fwmap's induced-sink check: the wrapper has a sink of this kind, but does
+    the tainted argument actually reach it? True / False / None (cannot tell)."""
+    code = _decompile_text(ida, wrapper)
+    names = _param_names(code)
+    if index >= len(names) or not names[index]:
+        return None
+    calls = CI_CALL if category == "ci" else BOF_CALL
+    lines = [line for line in code.splitlines() if calls.search(line)]
+    if not lines:
+        return None
+    parameter = names[index]
+    return any(re.search(rf"\b{re.escape(parameter)}\b", line) for line in lines)
+
+
 def analyze(ida, address, wrapper_cache=None):
     wrapper_cache = wrapper_cache if wrapper_cache is not None else {}
     info = ida.execute("decompiler_info", {"address": address})
@@ -87,10 +159,20 @@ def analyze(ida, address, wrapper_cache=None):
             assignments.setdefault(match.group(1), []).append(
                 {"rhs": match.group(2), "line": index, "address": line.get("address")})
 
-    def resolve(name, stack=()):
+    def resolve(name, stack=(), before=None):
         if name in stack or name not in assignments:
             return None
-        for definition in assignments[name]:
+        definitions = assignments[name]
+        if isinstance(before, int):
+            # The definition that reaches the sink is the last one before it;
+            # an earlier assignment may have been overwritten (fwmap's
+            # "reassigned" check). Fall back to all definitions when the
+            # decompiler gave no line numbers.
+            earlier = [item for item in definitions
+                       if isinstance(item.get("line"), int) and item["line"] < before]
+            if earlier:
+                definitions = earlier
+        for definition in reversed(definitions):
             rhs = definition["rhs"]
             source = _source_in(rhs)
             if source:
@@ -100,7 +182,7 @@ def analyze(ida, address, wrapper_cache=None):
                         if source.lower().startswith(("sub_", "fun_")) else "external_direct",
                         "propagation": list(stack) + [name]}
             for dep in _variables(rhs):
-                result = resolve(dep, tuple(stack) + (name,))
+                result = resolve(dep, tuple(stack) + (name,), before)
                 if result:
                     return result
         return None
@@ -125,7 +207,7 @@ def analyze(ida, address, wrapper_cache=None):
                 names.append(arg["lvar"])
             names.extend(name for name in _variables(text) if name not in names)
             for via in names:
-                source = resolve(via)
+                source = resolve(via, before=sink_line)
                 if not source:
                     continue
                 guard = []
@@ -141,14 +223,33 @@ def analyze(ida, address, wrapper_cache=None):
                     memory_write = {"destination": args[0].get("text", ""),
                                     "length": length,
                                     "bounded": bool(CONST_LEN.fullmatch(length))}
+                # The value that reaches the sink may first be narrowed to an
+                # integer (atoi/strtol); then a numeric format cannot carry an
+                # arbitrary string. Record it so the chain rules can use it.
+                numeric = False
+                for step in (source.get("propagation") or [])[:-1]:
+                    for definition in assignments.get(step, []):
+                        if re.search(r"\b(?:atoi|strtol|strtoul|atol)\s*\(", definition["rhs"]):
+                            numeric = True
+                            break
+                    if numeric:
+                        break
                 out.append({
                     "source": {"api": source["api"], "kind": source["kind"],
-                               "index": source.get("line"), "code": source["rhs"]},
+                               "index": source.get("line"), "code": source["rhs"],
+                               "source_param": _source_param(source["rhs"]),
+                               "weak": source["kind"] == "external_wrapper_unresolved"},
                     "sink": {"api": actual,
                              "arguments": [item.get("text", "") for item in args],
                              "argument_index": argument_index, "via": via,
                              "sink_category": _category(actual), "code": "",
-                             "wrapper": sink if actual != sink else ""},
+                             "wrapper": sink if actual != sink else "",
+                             "induced_sink": actual != sink},
+                    "induced_source": source["kind"] == "external_wrapper_unresolved",
+                    "numeric_narrowed": numeric,
+                    "sink_verified": (_verify_induced_sink(ida, sink, argument_index,
+                                                          _category(actual))
+                                      if actual != sink else None),
                     "propagation": [{"via": name} for name in source["propagation"]],
                     "guard": "\x00".join(guard),
                     "memory_write": memory_write,

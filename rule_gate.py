@@ -6,7 +6,9 @@ BUF_FMT = {"sprintf", "vsprintf"}
 BOUNDED = {"snprintf", "vsnprintf", "memmove"}
 DST_ARG0 = {"strcpy", "strcat", "sprintf", "vsprintf", "strncpy",
             "snprintf", "vsnprintf", "memcpy", "memmove", "strlcpy", "strlcat"}
-_CONST_LEN = re.compile(r"(?:-?(?:0x[0-9a-fA-F]+|\d+)|sizeof\s*\(.*\))")
+# C integer suffixes are part of constant lengths in decompiler output: 0x200u,
+# 8UL, 10L. Without them a fixed-size strncpy looked unbounded.
+_CONST_LEN = re.compile(r"(?:-?(?:0x[0-9a-fA-F]+|\d+)[uUlL]{0,3}|sizeof\s*\(.*\))")
 
 
 def _numeric_only(fmt):
@@ -25,6 +27,10 @@ def classify(chain):
     sink = chain.get("sink", {})
     api = str(sink.get("api") or "")
     args = [str(arg) for arg in (sink.get("arguments") or [])]
+    # An induced sink's arguments belong to the wrapper call, not to the inner
+    # API, so argument positions (format string, destination) cannot be read
+    # from them; judging positions here demotes real wrapper chains.
+    induced = bool(sink.get("wrapper"))
     via = str(sink.get("via") or "")
     if not via and args:
         index = sink.get("argument_index")
@@ -37,6 +43,12 @@ def classify(chain):
         in_src = any(_contains(arg, via) for arg in args[1:])
         if in_dst and not in_src:
             return "demoted", "taint-in-destination"
+
+    # The value was narrowed to an integer before the sink (atoi/strtol), so a
+    # numeric format cannot carry an arbitrary string into the buffer/command.
+    if chain.get("numeric_narrowed") and api in {"sprintf", "printf", "fprintf",
+                                                 "doSystemCmd", "snprintf", "sscanf"}:
+        return "demoted", "numeric-narrowed-source"
 
     write = chain.get("memory_write") or {}
 
@@ -76,7 +88,7 @@ def classify(chain):
                for arg in others):
             return "demoted", "literal-only-args"
 
-    if api in BUF_FMT and len(args) >= 2:
+    if api in BUF_FMT and len(args) >= 2 and not induced:
         fmt = args[1].strip()
         if not fmt.startswith('"'):
             return "ambiguous", ""
@@ -93,10 +105,19 @@ def classify(chain):
         return "ambiguous", ""
 
     preferred = FMT_INDEX.get(api)
-    if preferred is not None and via and args:
+    if preferred is not None and via and args and not induced:
         index = next((i for i, arg in enumerate(args) if _contains(arg, via)), -1)
         if index >= 0 and index != preferred:
             return "demoted", "taint-not-in-format"
         if index < 0:
             return "demoted", "via-not-in-sink-args"
+
+    # A literal format on a console/log sink writes text, not a fixed buffer;
+    # user data in a %s position is log noise, not a memory-safety bug.
+    if api in {"printf", "fprintf", "syslog"} and args and via:
+        fmt_index = FMT_INDEX.get(api, 0)
+        if fmt_index < len(args):
+            fmt = args[fmt_index].strip()
+            if fmt.startswith('"') and not _contains(fmt, via):
+                return "demoted", "literal-format-console"
     return "ambiguous", ""
