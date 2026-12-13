@@ -1270,7 +1270,7 @@ class Pipeline:
                     output['function'], output['address'],
                     {'endpoints': self.mappings, 'auth': self.auth_evidence,
                      'entry_xrefs': self.entry_xrefs,
-                     'handler_only': True})
+                     'handler_only': self.config.get('chain_engine') != 'own_ctree'})
                 output['keep'] = keep_result
                 output['dynamic_queue'] = function_keep.dynamic_queue([keep_result])
                 agent.save_json(self.folder / 'keep.json', keep_result)

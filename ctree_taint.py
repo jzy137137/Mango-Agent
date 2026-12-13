@@ -39,6 +39,9 @@ def analyze(ida, address):
         match = ASSIGN.match(text)
         if match:
             assignments.setdefault(match.group(1), (index, match.group(2)))
+    for event in events.get("events") or []:
+        if event.get("event") == "assign" and event.get("lvar") and event.get("rhs"):
+            assignments[event["lvar"]] = (None, event["rhs"])
     out = []
     for event in events.get("events") or []:
         if event.get("event") != "call":
@@ -47,8 +50,12 @@ def analyze(ida, address):
         if sink not in SINKS:
             continue
         call_index = event.get("address")
-        for arg in event.get("args") or []:
+        for argument_index, arg in enumerate(event.get("args") or []):
             via = arg.get("lvar")
+            expression = arg.get("text") or ""
+            if not via:
+                via = next((name for name in lvars if re.search(
+                    rf"\b{re.escape(name)}\b", expression)), "")
             if not via:
                 continue
             definition = assignments.get(via)
@@ -59,10 +66,11 @@ def analyze(ida, address):
             if not source:
                 continue
             guard = []
-            for line in lines[line_index + 1:]:
-                text = line.get("text", "")
-                if re.search(r"\b(?:if|switch|while|for)\b", text) and via in text:
-                    guard.append(text.strip())
+            if isinstance(line_index, int):
+                for line in lines[line_index + 1:]:
+                    text = line.get("text", "")
+                    if re.search(r"\b(?:if|switch|while|for)\b", text) and via in text:
+                        guard.append(text.strip())
             category = "ci" if sink in {"doSystemCmd", "system", "popen"} else "bof"
             out.append({
                 "source": {"api": source,
@@ -70,8 +78,9 @@ def analyze(ida, address):
                            else "external_direct",
                            "index": line_index,
                            "code": rhs},
-                "sink": {"api": sink, "arguments": [arg.get("lvar", "")],
-                         "argument_index": 0, "via": via,
+                "sink": {"api": sink,
+                         "arguments": [item.get("text", "") for item in (event.get("args") or [])],
+                         "argument_index": argument_index, "via": via,
                          "sink_category": category, "code": ""},
                 "guard": "\x00".join(guard),
                 "memory_write": {},
