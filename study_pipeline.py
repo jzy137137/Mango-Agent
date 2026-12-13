@@ -7,6 +7,7 @@ import uuid
 import time
 import agent
 import backward_slice
+import ctree_taint
 from flow_analysis import Extractor, masked, split_args, statements
 import endpoint_analysis
 import page_endpoint_analysis
@@ -1071,6 +1072,23 @@ class Pipeline:
                 chains.append(chain)
         return chains
 
+    def ctree_chains(self):
+        body = self.body(self.address)
+        evidence_id = body.get('evidence_id', 'CTREE')
+        rows = []
+        for chain in ctree_taint.analyze(self.ida, str(self.address)):
+            for side in ('source', 'sink'):
+                item = chain.get(side) or {}
+                item.setdefault('function_address', self.address)
+                item.setdefault('evidence_id', evidence_id)
+                item.setdefault('index', None)
+                item.setdefault('location', {'function_address': self.address,
+                                            'evidence_id': evidence_id,
+                                            'index': None})
+                chain[side] = item
+            rows.append(chain)
+        return rows
+
     def run(self, routes=(), use_model=False):
         try:
             model_block = None
@@ -1114,7 +1132,10 @@ class Pipeline:
             if not self.engine.chains or ambiguous:
                 self.analyze_upstream_callers(self.config.get('study_max_callers', 4))
             flow = self.engine.result()
-            flow['chains'] = self.merge_chain_engines(flow['chains'])
+            if self.config.get('chain_engine') == 'own_ctree':
+                flow['chains'] = self.ctree_chains()
+            else:
+                flow['chains'] = self.merge_chain_engines(flow['chains'])
             label_path = self.config.get('reference_label_path')
             if label_path:
                 try:
