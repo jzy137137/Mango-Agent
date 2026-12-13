@@ -13,6 +13,10 @@ agent_layer/
 入口仍然是仓库根目录的 `agent.py`。规则链（`study_pipeline.py`、`rule_gate.py`、
 `keep_rules.py`、`function_keep.py`、`fact_rules.py`）不在这里，也不由这里修改。
 
+更上层的单 Agent 任务对象、工具路由和报告协议设计见
+[`docs/单Agent与工具路由开发设计.md`](../docs/单Agent与工具路由开发设计.md)；
+本文只描述当前已经落地的 agent 层实现，两者不重复。
+
 ---
 
 ## 1. 一句话原则

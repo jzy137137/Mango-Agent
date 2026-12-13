@@ -178,7 +178,8 @@ request_packet → 模型决策 → 闸门（工具/地址/去重）→ 证据�
 - 结论只能引用成功证据；失败请求不能作为证据。
 
 闸门、跨运行记忆、决策轨迹和 `--tools` / `--scope` 的实现与设计见
-[agent_layer/README.md](agent_layer/README.md)。
+[agent_layer/README.md](agent_layer/README.md)；任务对象、工具路由和报告协议见
+[docs/单Agent与工具路由开发设计.md](docs/单Agent与工具路由开发设计.md)。
 
 ---
 
