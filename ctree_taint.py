@@ -41,7 +41,35 @@ def _category(sink):
     return "ci" if sink in {"doSystemCmd", "system", "popen"} else "bof"
 
 
-def analyze(ida, address):
+def _wrapper_target(ida, name, cache=None, depth=3):
+    """Resolve a wrapper call to the dangerous API it reaches (one level)."""
+    cache = cache if cache is not None else {}
+    if name in cache:
+        return cache[name]
+    cache[name] = None
+    if depth <= 0:
+        return None
+    try:
+        function = ida.execute("function_by_name", {"name": name})
+        events = ida.execute("def_use", {"address": function["address"]})
+    except Exception:
+        return None
+    for event in events.get("events") or []:
+        if event.get("event") != "call":
+            continue
+        callee = clean_name(event.get("callee"))
+        if callee in SINKS:
+            cache[name] = callee
+            return callee
+        nested = _wrapper_target(ida, callee, cache, depth - 1)
+        if nested:
+            cache[name] = nested
+            return nested
+    return None
+
+
+def analyze(ida, address, wrapper_cache=None):
+    wrapper_cache = wrapper_cache if wrapper_cache is not None else {}
     info = ida.execute("decompiler_info", {"address": address})
     events = ida.execute("def_use", {"address": address})
     lines = info.get("lines") or []
@@ -82,8 +110,11 @@ def analyze(ida, address):
         if event.get("event") != "call":
             continue
         sink = clean_name(event.get("callee"))
+        actual = sink
         if sink not in SINKS:
-            continue
+            actual = _wrapper_target(ida, sink, wrapper_cache)
+            if not actual:
+                continue
         args = event.get("args") or []
         sink_line = next((index for index, line in enumerate(lines)
                           if sink in line.get("text", "")), None)
@@ -105,7 +136,7 @@ def analyze(ida, address):
                         if re.search(r"\b(?:if|switch|while|for)\b", body) and via in body:
                             guard.append(body.strip())
                 memory_write = {}
-                if sink in {"memcpy", "strncpy", "strncat", "memmove"} and len(args) >= 3:
+                if actual in {"memcpy", "strncpy", "strncat", "memmove"} and len(args) >= 3:
                     length = (args[2].get("text") or "").strip()
                     memory_write = {"destination": args[0].get("text", ""),
                                     "length": length,
@@ -113,10 +144,11 @@ def analyze(ida, address):
                 out.append({
                     "source": {"api": source["api"], "kind": source["kind"],
                                "index": source.get("line"), "code": source["rhs"]},
-                    "sink": {"api": sink,
+                    "sink": {"api": actual,
                              "arguments": [item.get("text", "") for item in args],
                              "argument_index": argument_index, "via": via,
-                             "sink_category": _category(sink), "code": ""},
+                             "sink_category": _category(actual), "code": "",
+                             "wrapper": sink if actual != sink else ""},
                     "propagation": [{"via": name} for name in source["propagation"]],
                     "guard": "\x00".join(guard),
                     "memory_write": memory_write,

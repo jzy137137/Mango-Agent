@@ -6,7 +6,7 @@ fwmap keep labels at inference.
 import rule_gate
 
 DANGEROUS = {"doSystemCmd", "system", "popen", "strcpy", "strcat", "strncpy",
-             "sprintf", "sscanf", "printf", "memcpy"}
+             "sprintf", "sscanf", "printf", "fprintf", "vfprintf", "memcpy"}
 
 
 def classify(chain):
