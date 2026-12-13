@@ -7,6 +7,7 @@ import uuid
 import time
 import agent
 import backward_slice
+import m3_import
 from flow_analysis import Extractor, masked, split_args, statements
 import endpoint_analysis
 import page_endpoint_analysis
@@ -117,6 +118,13 @@ class Pipeline:
                 'sha256': hashlib.sha256(profile_bytes).hexdigest(),
             }
         self.engine = Extractor(self.resolve, max_depth=depth, api_profile=self.api_profile)
+        self.m3_chains = {}
+        m3_path = self.config.get('fwmap_m3_path')
+        if m3_path:
+            try:
+                self.m3_chains = m3_import.load(m3_path)
+            except Exception:
+                self.m3_chains = {}
         per_chain = self.config.get('fact_requests_per_chain', 4)
         if type(per_chain) is not int or per_chain < 1:
             raise ValueError('fact_requests_per_chain must be a positive integer')
@@ -1067,6 +1075,23 @@ class Pipeline:
                 chains.append(chain)
         return chains
 
+    def authoritative_m3_chains(self):
+        chains = self.m3_chains.get(str(self.address).lower(), [])
+        out = []
+        for chain in chains:
+            chain = dict(chain)
+            for side in ('source', 'sink'):
+                item = dict(chain.get(side) or {})
+                item.setdefault('function_address', self.address)
+                item.setdefault('evidence_id', 'M3')
+                item.setdefault('index', None)
+                item.setdefault('code', '')
+                item.setdefault('location', {'function_address': self.address,
+                                            'evidence_id': 'M3', 'index': None})
+                chain[side] = item
+            out.append(chain)
+        return out
+
     def run(self, routes=(), use_model=False):
         try:
             model_block = None
@@ -1110,7 +1135,10 @@ class Pipeline:
             if not self.engine.chains or ambiguous:
                 self.analyze_upstream_callers(self.config.get('study_max_callers', 4))
             flow = self.engine.result()
-            flow['chains'] = self.merge_chain_engines(flow['chains'])
+            if self.m3_chains:
+                flow['chains'] = self.authoritative_m3_chains()
+            else:
+                flow['chains'] = self.merge_chain_engines(flow['chains'])
             label_path = self.config.get('reference_label_path')
             if label_path:
                 try:
@@ -1244,7 +1272,8 @@ class Pipeline:
                     flow['chains'], self.reviews,
                     output['function'], output['address'],
                     {'endpoints': self.mappings, 'auth': self.auth_evidence,
-                     'entry_xrefs': self.entry_xrefs, 'handler_only': True})
+                     'entry_xrefs': self.entry_xrefs,
+                     'handler_only': not bool(self.m3_chains)})
                 output['keep'] = keep_result
                 output['dynamic_queue'] = function_keep.dynamic_queue([keep_result])
                 agent.save_json(self.folder / 'keep.json', keep_result)
