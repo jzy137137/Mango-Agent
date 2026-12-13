@@ -71,6 +71,19 @@ class TestBackwardSlice(unittest.TestCase):
         self.assertTrue(complete)
         self.assertEqual(complete[0]["source"]["api"], "initIpAddrInfo")
 
+    def test_constant_length_is_bounded(self):
+        code = '''
+        void handler(void *a1) {
+          char *v2 = websGetVar(a1, "mac", "");
+          char dst[16];
+          memcpy(dst, v2, 8);
+        }
+        '''
+        rows = backward_slice.slice_function(code, only_api="memcpy")
+        complete = [row for row in rows if row.get("status") == "complete"]
+        self.assertTrue(complete)
+        self.assertTrue(complete[0]["memory_write"]["bounded"])
+
 
 if __name__ == "__main__":
     unittest.main()
