@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 from urllib.request import Request, build_opener, ProxyHandler
 from credentials import load_key
 from external_tool import ExternalTool, external_limits
+from agent_layer import memory as agent_memory
 
 ROOT = Path(__file__).resolve().parent
 SCHEMA = "mango-review/1"
@@ -60,6 +61,8 @@ If unable to resolve questions, finish with insufficient_evidence.'''
 
 TOOLS = {
     "decompile": ("decompile_function", {"address"}),
+    "decompiler_info": ("get_decompiler_info", {"address"}),
+    "def_use": ("get_def_use", {"address"}),
     "callers": ("get_callers", {"address"}),
     "callees": ("get_callees", {"address"}),
     "xrefs": ("get_xrefs_to", {"address"}),
@@ -273,6 +276,15 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
     plugin_descriptions = state.get('plugin_descriptions', [])
     if plugin_descriptions:
         instructions += '\nAdditional registered plugins (invoke only when useful): ' + json.dumps(plugin_descriptions, ensure_ascii=False)
+    scope_lines = []
+    if state.get('tool_allowlist'):
+        scope_lines.append('This run only allows these tools: ' + ', '.join(state['tool_allowlist'])
+                           + '. Any other tool is refused by the program; do not propose it.')
+    if state.get('scope_addresses'):
+        scope_lines.append('Task scope addresses (usable directly, no lookup needed): '
+                           + ', '.join(state['scope_addresses']) + '.')
+    if scope_lines:
+        instructions += '\n' + '\n'.join(scope_lines)
     return {"instructions": instructions, "candidate": state.get("candidate"),
             'successful_evidence_ids': [e['id'] for e in state['evidence'] if e.get('ok')],
             'failed_request_ids_do_not_cite': [e['id'] for e in state['evidence'] if not e.get('ok')],
@@ -284,6 +296,7 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
             "tool_calls_remaining": config["max_tool_calls"] - state["tool_calls"],
             "observations": list(reversed(observed)), "omitted_evidence_ids": omitted,
             "previous_model_decision": state.get("last_decision"),
+            "past_runs": agent_memory.hint(state, config),
             "protocol_feedback": state.get("protocol_feedback", [])[-3:]}
 
 def parse_decision(text):
@@ -336,6 +349,55 @@ def validate_finish(decision, state):
                     and int(e['args']['address'], 16) == int(address, 16) for e in state['evidence']):
                 raise ValueError('A supported/contradicted batch outcome requires caller pseudocode')
 
+ACTOR_LABELS = {'model': '模型', 'gate': '闸门', 'program': '程序'}
+
+
+def note(state, actor, action, summary, **extra):
+    """Append one trajectory entry: who decided this step and what happened."""
+    entry = {'step': len(state.setdefault('trajectory', [])) + 1,
+             'round': state.get('round', 0), 'actor': actor, 'action': action,
+             'summary': str(summary)[:300], 'time': time.time()}
+    entry.update(extra)
+    state['trajectory'].append(entry)
+    return entry
+
+
+def brief(decision):
+    """One-line description of a model decision for the trajectory."""
+    if not isinstance(decision, dict):
+        return '无法解析的模型输出'
+    action = decision.get('action')
+    if action == 'tools':
+        requests = decision.get('requests') or []
+        names = ', '.join(str(item.get('tool')) for item in requests if isinstance(item, dict))
+        return '请求工具：' + (names or '（空）')
+    if action == 'finish':
+        return '提交结论：' + str(decision.get('status'))
+    return '未知动作：' + str(action)
+
+
+def run_requests(state, requests, ida, config):
+    """Execute one decision's tool requests after the agent gate. Consumes no round."""
+    if not isinstance(requests, list) or not 1 <= len(requests) <= 4:
+        raise ValueError("Request 1..4 tools per round")
+    from agent_layer import gate as agent_gate
+    rejected = dict(agent_gate.enforce(state, requests, ida, config))
+    for item in rejected.values():
+        state.setdefault('protocol_feedback', []).append(dict(item, error='gate_rejected'))
+    if rejected:
+        note(state, 'gate', 'partial_reject',
+             '; '.join(f"{item.get('tool')} -> {item.get('reason')}" for item in rejected.values()),
+             rejected=[item.get('tool') for item in rejected.values()])
+    for index, request in enumerate(requests):
+        if index in rejected:
+            continue
+        if not isinstance(request, dict):
+            raise ValueError('Each tool request must be an object')
+        outcome = record(state, request["tool"], request["args"], str(request.get("reason", "")), ida, config)
+        if outcome.get('error'):
+            state.setdefault('protocol_feedback', []).append(outcome)
+
+
 def apply_decision(state, decision, ida, config):
     state["round"] += 1
     state["last_decision"] = decision
@@ -343,16 +405,10 @@ def apply_decision(state, decision, ida, config):
         validate_finish(decision, state)
         state["review"] = decision
         state["status"] = "completed"
+        note(state, 'program', 'accepted_finish', brief(decision))
     elif decision.get("action") == "tools":
-        requests = decision.get("requests")
-        if not isinstance(requests, list) or not 1 <= len(requests) <= 4:
-            raise ValueError("Request 1..4 tools per round")
-        for request in requests:
-            if not isinstance(request, dict):
-                raise ValueError('Each tool request must be an object')
-            outcome = record(state, request["tool"], request["args"], str(request.get("reason", "")), ida, config)
-            if outcome.get('error'):
-                state.setdefault('protocol_feedback', []).append(outcome)
+        run_requests(state, decision.get("requests"), ida, config)
+        note(state, 'program', 'executed', brief(decision))
     else:
         raise ValueError("Expected action tools or finish")
 
@@ -372,7 +428,15 @@ def report(run_dir, state):
         candidate = candidate or {}
         lines += [f'- 汇点：{candidate.get("sink", {}).get("function")} @ {candidate.get("sink", {}).get("ins_addr")}',
                   f'- Mango 原始排名：{candidate.get("rank")}（不是漏洞概率）']
-    lines += ['- 动态验证：未执行', '- 人工核验：待完成', '', '## 审查意见', '',
+    lines += ['- 动态验证：未执行', '- 人工核验：待完成', '']
+    if state.get('tool_allowlist') or state.get('scope_addresses'):
+        lines += ['## 本次范围', '']
+        if state.get('tool_allowlist'):
+            lines.append('- 允许工具：' + ', '.join(state['tool_allowlist']))
+        if state.get('scope_addresses'):
+            lines.append('- 任务范围地址：' + ', '.join(state['scope_addresses']))
+        lines.append('')
+    lines += ['## 审查意见', '',
              str(review.get("status", "pending_model / 等待模型")), '',
              review.get("summary", "尚未获得有效模型审查结论。"), '', '## 结论引用', '']
     for item in review.get("evidence", []):
@@ -384,6 +448,16 @@ def report(run_dir, state):
                   f'- 位置：{finding["address"]}', f'- 静态状态：{finding["status"]}']
         lines += [f'- {e["id"]}: {e["claim"]}' for e in finding['evidence']]
         lines += ['- 待核实：' + str(x) for x in finding['missing_evidence']]
+    trajectory = state.get('trajectory') or []
+    if trajectory:
+        lines += ['', '## 决策轨迹', '',
+                  '每一步标明是谁定的：模型提议、闸门拦截、程序执行或拒绝。', '',
+                  '| 步 | 轮 | 谁定的 | 动作 | 说明 |', '|---:|---:|---|---|---|']
+        for entry in trajectory:
+            actor = ACTOR_LABELS.get(entry.get('actor'), str(entry.get('actor')))
+            summary = str(entry.get('summary', '')).replace('|', '/').replace('\n', ' ')
+            lines.append(f"| {entry.get('step', '')} | {entry.get('round', '')} | {actor} | "
+                         f"{entry.get('action', '')} | {summary} |")
     lines += ['', '## 工具调用记录', '']
     for e in state["evidence"]:
         lines.append(f'- {e["id"]}: {e["tool"]} {e["args"]}; 成功={e["ok"]}; {e["reason"]}')
@@ -394,7 +468,8 @@ def report(run_dir, state):
               "mode": state["mode"], "candidate": candidate, "review": review,
               "analysis_kind": state.get('analysis_kind', 'review'), 'task': state.get('task'),
               'manual_verification': 'pending',
-              "dynamic_validation": "not_performed", "binary_sha256": state["binary_sha256"]})
+              "dynamic_validation": "not_performed", "binary_sha256": state["binary_sha256"],
+              "trajectory": trajectory})
 
 def persist(run_dir, state, config):
     save_json(run_dir / "state.json", state)
@@ -475,19 +550,60 @@ def model_decision(state, config, run_dir=None):
     return parse_decision(raw)
 
 def run_loop(run_dir, state, ida, config):
+    from agent_layer import gate as agent_gate
     while state["status"] != "completed" and state["round"] < config["max_rounds"]:
         try:
             decision = model_decision(state, config, run_dir)
         except (ValueError, KeyError, TypeError) as exc:
             state['round'] += 1
             state.setdefault('protocol_feedback', []).append(str(exc))
+            note(state, 'model', 'unparsed', str(exc))
             persist(run_dir, state, config)
             continue
         save_json(run_dir / f'model-round-{state["round"] + 1}.json', decision)
+        note(state, 'model', 'propose', brief(decision))
         try:
             apply_decision(state, decision, ida, config)
+        except agent_gate.GateRejected as exc:
+            # The model proposed nothing runnable. Hand the reasons back once before
+            # spending the round, so a small model gets a chance to correct itself.
+            state.setdefault('protocol_feedback', []).extend(exc.feedback())
+            state['gate_blocked'] = True
+            note(state, 'gate', 'rejected',
+                 '; '.join(f"{item.get('tool')} -> {item.get('reason')}" for item in exc.rejections),
+                 rejected=[item.get('tool') for item in exc.rejections])
+            if state.get('gate_retry_round') != state['round']:
+                state['gate_retry_round'] = state['round']
+                state['gate_retries'] = 0
+            if state['gate_retries'] < config.get('agent_gate_retries', 1):
+                state['gate_retries'] += 1
+                try:
+                    retry = model_decision(state, config, run_dir)
+                    save_json(run_dir / f'model-round-{state["round"]}-gate-retry.json', retry)
+                    note(state, 'model', 'retry', brief(retry))
+                    if retry.get('action') == 'tools':
+                        run_requests(state, retry.get('requests'), ida, config)
+                        state['gate_blocked'] = False
+                        note(state, 'program', 'executed', brief(retry))
+                    elif retry.get('action') == 'finish':
+                        validate_finish(retry, state)
+                        state['review'] = retry
+                        state['status'] = 'completed'
+                        state['gate_blocked'] = False
+                        note(state, 'program', 'accepted_finish', brief(retry))
+                    else:
+                        state.setdefault('protocol_feedback', []).append('Expected action tools or finish')
+                except agent_gate.GateRejected as retry_exc:
+                    state.setdefault('protocol_feedback', []).extend(retry_exc.feedback())
+                    note(state, 'gate', 'retry_rejected',
+                         '; '.join(f"{item.get('tool')} -> {item.get('reason')}"
+                                   for item in retry_exc.rejections))
+                except (ValueError, KeyError, TypeError) as retry_exc:
+                    state.setdefault('protocol_feedback', []).append(str(retry_exc))
+                    note(state, 'program', 'retry_failed', str(retry_exc))
         except (ValueError, KeyError, TypeError) as exc:
             state.setdefault("protocol_feedback", []).append(str(exc))
+            note(state, 'program', 'rejected_decision', str(exc))
             if decision.get('action') == 'finish':
                 state['rejected_finish'] = {'decision': decision, 'validation_error': str(exc)}
         persist(run_dir, state, config)
@@ -495,7 +611,8 @@ def run_loop(run_dir, state, ida, config):
         state["status"] = "budget_exhausted"
         state["review"] = {"status": "insufficient_evidence", "summary": "达到查询/轮次上限，未完成结论。",
                            "evidence": [], "missing_evidence": ["需要人工继续审查"], "next_steps": []}
-        persist(run_dir, state, config)
+    agent_memory.remember(state, config)
+    persist(run_dir, state, config)
 
 def bind_tools(ida, state, config, run_dir):
     ida.expected_sha256 = state['binary_sha256']
@@ -514,7 +631,8 @@ def bind_tools(ida, state, config, run_dir):
         ida.mango = None
 
 
-def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_root=None):
+def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_root=None,
+                      allowlist=None, scope=None):
     binary = Path(binary).resolve(strict=True)
     with binary.open('rb') as stream:
         if stream.read(4) != b'\x7fELF':
@@ -531,6 +649,11 @@ def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_r
              'task': {'focus': focus, 'goal': '自主查询静态证据，生成待人工核验的风险候选'},
              'candidate': None, 'round': 0, 'tool_calls': 0, 'seen': [], 'evidence': []}
     bind_tools(ida, state, config, run_dir)
+    from agent_layer import gate as agent_gate
+    agent_gate.apply_scope(state,
+                           allowlist if allowlist is not None else config.get('agent_tool_allowlist'),
+                           scope if scope is not None else config.get('agent_scope_addresses'),
+                           ida=ida)
     persist(run_dir, state, config)
     for tool in ('functions', 'string_page'):
         record(state, tool, {'offset': 0, 'count': 30}, '自主分析初始目录，不使用 Mango 告警', ida, config)
@@ -548,6 +671,7 @@ def run_api(run_dir, state, ida, config):
     except Exception as exc:
         state['status'] = 'model_error'
         state['error'] = str(exc)
+        agent_memory.remember(state, config)
         persist(run_dir, state, config)
         raise
 
@@ -614,6 +738,8 @@ def main():
     review.add_argument('--binary', help='Bind the same ELF for model-selected Mango calls')
     review.add_argument("--candidate", type=int, default=0)
     review.add_argument("--mode", choices=["api", "handoff"], default="handoff")
+    review.add_argument('--tools', help='本次只允许模型调用的工具名，逗号分隔')
+    review.add_argument('--scope', help='任务范围地址（十六进制），逗号分隔；范围内地址可直接使用')
     explore = sub.add_parser('explore', help='不依赖 Mango 告警，使用 IDA 自主静态分析')
     explore.add_argument('binary')
     explore.add_argument('--focus', choices=['cmdi', 'overflow', 'general'], default='cmdi')
@@ -622,6 +748,8 @@ def main():
     explore.add_argument('--task', default='', help='本次自定义分析任务，最多4000字符')
     explore.add_argument('--max-rounds', type=int, help='本次模型决策轮数')
     explore.add_argument('--max-tools', type=int, help='本次工具查询预算')
+    explore.add_argument('--tools', help='本次只允许模型调用的工具名，逗号分隔')
+    explore.add_argument('--scope', help='任务范围地址（十六进制），逗号分隔；范围内地址可直接使用')
     batch = sub.add_parser('batch', help='收集危险符号引用，按调用者函数逐项静态分析')
     batch.add_argument('binary')
     batch.add_argument('--focus', choices=['cmdi', 'overflow', 'general'], default='cmdi')
@@ -815,7 +943,8 @@ def main():
                 if value < 1:
                     raise ValueError(name + ' must be positive')
                 config[name] = value
-        run_dir, state = start_exploration(args.binary, args.focus, args.mode, ida, config, args.allow_mango)
+        run_dir, state = start_exploration(args.binary, args.focus, args.mode, ida, config, args.allow_mango,
+                                           allowlist=args.tools, scope=args.scope)
         if args.task:
             state['task']['goal'] = args.task
         state['limits'] = {'max_rounds': config['max_rounds'], 'max_tool_calls': config['max_tool_calls']}
@@ -834,6 +963,7 @@ def main():
         apply_decision(state, parse_decision(read_json(args.response)), ida, config)
         if state["round"] >= config["max_rounds"] and state["status"] != "completed":
             state["status"] = "budget_exhausted"
+        agent_memory.remember(state, config)
         persist(run_dir, state, config)
     else:
         data = load_results(args.results or config["results"])
@@ -855,6 +985,11 @@ def main():
                 raise ValueError('Bound binary does not match review SHA256')
             state['bound_binary'] = str(binary)
         bind_tools(ida, state, config, run_dir)
+        from agent_layer import gate as agent_gate
+        agent_gate.apply_scope(state,
+                               args.tools if args.tools is not None else config.get('agent_tool_allowlist'),
+                               args.scope if args.scope is not None else config.get('agent_scope_addresses'),
+                               ida=ida)
         save_json(run_dir / "mango-original.json", data)
         initial = record(state, "decompile", {"address": state["candidate"]["sink"]["ins_addr"]},
                "初始获取危险调用所在函数", ida, config)

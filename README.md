@@ -163,6 +163,23 @@ missing evidence
 模型答错，不会直接把候选集带偏
 ```
 
+### Agent 层（review / explore 循环）
+
+`review --mode api`、`explore --mode api` 和 `batch` 的 legacy 路径共用一个有界取证循环：
+
+```text
+request_packet → 模型决策 → 闸门（工具/地址/去重）→ 证据账本 → finish 校验 → 报告
+```
+
+三条确定性边界：
+
+- 模型只能提议，不能执行工具，也不决定 keep；
+- 工具必须在本次 allowlist 内，地址必须来自本轮成功证据或任务范围；
+- 结论只能引用成功证据；失败请求不能作为证据。
+
+闸门、跨运行记忆、决策轨迹和 `--tools` / `--scope` 的实现与设计见
+[agent_layer/README.md](agent_layer/README.md)。
+
 ---
 
 ## 3. 当前流程的输入输出
@@ -295,6 +312,7 @@ components.py   从 rootfs 读组件和版本
 
 ```text
 agent.py                 主 CLI / MCP 工具入口
+agent_layer/             agent 层：闸门、跨运行记忆、设计文档与测试
 study_pipeline.py        单函数分析主流程
 flow_analysis.py         IDA 伪代码 may-flow 链提取
 backward_slice.py        sink 驱动反向 def-use 切片（原型）
