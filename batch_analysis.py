@@ -9,6 +9,8 @@ import time
 import uuid
 
 import agent
+from agent_layer import gate as agent_gate
+from agent_layer import task as agent_task
 
 SINKS = {
     'cmdi': ['system', 'popen', 'doSystemCmd', 'doSystem', 'CsteSystem', 'twsystem', 'execve'],
@@ -524,6 +526,7 @@ def analyze(folder, batch, ida, config, max_candidates=None):
         remaining = batch['limits']['total_tools'] - counts(batch)['total_tools']
         child_dir = folder / 'candidates' / candidate['id']
         path = child_dir / 'state.json'
+        resumed = path.is_file()
         if remaining <= 0 and not path.is_file():
             batch['status'] = 'total_budget_exhausted'
             persist(folder, batch)
@@ -547,22 +550,27 @@ def analyze(folder, batch, ida, config, max_candidates=None):
             persist(folder, batch)
             quota -= 1
             continue
-        if path.is_file():
+        if resumed:
             state = agent.read_json(path)
             current_config = dict(config, **state['limits'])
             current_config['max_tool_calls'] = min(current_config['max_tool_calls'], state['tool_calls'] + max(0, remaining))
         else:
             child_dir.mkdir(parents=True, exist_ok=True)
             current_config = child_config(config, batch, remaining)
+            limits = {'max_rounds': current_config['max_rounds'],
+                      'max_tool_calls': current_config['max_tool_calls']}
             state = {'schema': agent.SCHEMA, 'analysis_kind': 'autonomous', 'status': 'pending_model',
                      'mode': 'api', 'bound_binary': batch['binary'], 'binary_sha256': batch['binary_sha256'],
                      'ida_metadata': batch['ida_metadata'], 'allow_mango': False,
                      'candidate': {'id': candidate['id'], 'function': candidate['function'],
                                    'references': candidate['references']},
                      'batch_candidate': True,
-                     'task': {'focus': batch['focus'], 'goal': batch['task']},
-                     'limits': {'max_rounds': current_config['max_rounds'],
-                                'max_tool_calls': current_config['max_tool_calls']},
+                     'task': agent_task.build(goal=batch['task'], focus=batch['focus'],
+                                              workflow='batch_candidate_review',
+                                              binary=batch['binary'],
+                                              address=candidate['function']['address'],
+                                              limits=limits),
+                     'limits': limits,
                      'round': 0, 'tool_calls': 0, 'seen': [], 'evidence': []}
             agent.persist(child_dir, state, current_config)
             agent.record(state, 'decompile', {'address': candidate['function']['address']},
@@ -575,6 +583,10 @@ def analyze(folder, batch, ida, config, max_candidates=None):
         state['status'] = 'pending_model'
         state.pop('error', None)
         agent.bind_tools(ida, state, current_config, child_dir)
+        if not resumed:
+            agent_gate.apply_scope(
+                state, current_config.get('agent_tool_allowlist'),
+                current_config.get('agent_scope_addresses'), ida=ida)
         ida.evidence_checkpoint = lambda current, dest=child_dir, cfg=current_config: agent.persist(dest, current, cfg)
         try:
             agent.run_api(child_dir, state, ida, current_config)

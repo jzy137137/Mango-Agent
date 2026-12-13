@@ -14,6 +14,7 @@ from urllib.request import Request, build_opener, ProxyHandler
 from credentials import load_key
 from external_tool import ExternalTool, external_limits
 from agent_layer import memory as agent_memory
+from agent_layer import task as agent_task
 
 ROOT = Path(__file__).resolve().parent
 SCHEMA = "mango-review/1"
@@ -412,15 +413,41 @@ def apply_decision(state, decision, ida, config):
     else:
         raise ValueError("Expected action tools or finish")
 
+
+def apply_handoff(state, decision, ida, config):
+    """Apply one externally supplied handoff decision.
+
+    ``resume`` used to call ``apply_decision`` directly, so a decision whose
+    requests were all refused raised ``GateRejected`` out of ``main`` and left
+    no feedback or persisted state. Returning the rejection lets the CLI persist
+    it and keep the run recoverable.
+    """
+    from agent_layer import gate as agent_gate
+
+    note(state, 'model', 'propose', brief(decision))
+    try:
+        apply_decision(state, decision, ida, config)
+    except agent_gate.GateRejected as exc:
+        state.setdefault('protocol_feedback', []).extend(exc.feedback())
+        state['gate_blocked'] = True
+        note(state, 'gate', 'rejected',
+             '; '.join(f"{item.get('tool')} -> {item.get('reason')}" for item in exc.rejections),
+             rejected=[item.get('tool') for item in exc.rejections])
+        return exc
+    return None
+
+
 def report(run_dir, state):
     review = state.get("review", {})
     candidate = state.get('candidate')
     autonomous = state.get('analysis_kind') == 'autonomous'
+    task = state.get('task') or {}
     title = '固件自主静态分析（待人工核验）' if autonomous else 'Mango 固件候选路径审查'
     lines = ['# ' + title, '', f'- 运行状态：{state["status"]}',
              f'- 模式：{state["mode"]}', f'- 二进制 SHA256：{state["binary_sha256"]}']
+    if task.get('workflow'):
+        lines.append(f'- 工作流：{task["workflow"]}')
     if autonomous:
-        task = state.get('task') or {}
         lines += [f'- 目标：{state.get("bound_binary")}', f'- 分析方向：{task.get("focus")}',
                   f'- 分析任务：{task.get("goal")}',
                   '- 入口：不使用已有 Mango 告警；仅在有界查询范围内寻找风险线索。']
@@ -467,6 +494,9 @@ def report(run_dir, state):
     save_json(run_dir / "report.json", {"schema": SCHEMA, "status": state["status"],
               "mode": state["mode"], "candidate": candidate, "review": review,
               "analysis_kind": state.get('analysis_kind', 'review'), 'task': state.get('task'),
+              'workflow': (state.get('task') or {}).get('workflow'),
+              'task_schema': (state.get('task') or {}).get('schema'),
+              'limits': state.get('limits'),
               'manual_verification': 'pending',
               "dynamic_validation": "not_performed", "binary_sha256": state["binary_sha256"],
               "trajectory": trajectory})
@@ -577,8 +607,10 @@ def run_loop(run_dir, state, ida, config):
                 state['gate_retries'] = 0
             if state['gate_retries'] < config.get('agent_gate_retries', 1):
                 state['gate_retries'] += 1
+                retry = None
                 try:
                     retry = model_decision(state, config, run_dir)
+                    state['last_decision'] = retry
                     save_json(run_dir / f'model-round-{state["round"]}-gate-retry.json', retry)
                     note(state, 'model', 'retry', brief(retry))
                     if retry.get('action') == 'tools':
@@ -601,6 +633,9 @@ def run_loop(run_dir, state, ida, config):
                 except (ValueError, KeyError, TypeError) as retry_exc:
                     state.setdefault('protocol_feedback', []).append(str(retry_exc))
                     note(state, 'program', 'retry_failed', str(retry_exc))
+                    if isinstance(retry, dict) and retry.get('action') == 'finish':
+                        state['rejected_finish'] = {'decision': retry,
+                                                    'validation_error': str(retry_exc)}
         except (ValueError, KeyError, TypeError) as exc:
             state.setdefault("protocol_feedback", []).append(str(exc))
             note(state, 'program', 'rejected_decision', str(exc))
@@ -643,11 +678,16 @@ def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_r
     run_dir = (Path(run_root) if run_root else ROOT / 'runs') / (
         'explore-' + time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:6])
     run_dir.mkdir(parents=True)
+    limits = {'max_rounds': config.get('max_rounds', 6),
+              'max_tool_calls': config.get('max_tool_calls', 16)}
     state = {'schema': SCHEMA, 'analysis_kind': 'autonomous', 'status': 'pending_model',
              'mode': mode, 'bound_binary': str(binary), 'binary_sha256': sha256,
              'ida_metadata': metadata, 'allow_mango': allow_mango,
-             'task': {'focus': focus, 'goal': '自主查询静态证据，生成待人工核验的风险候选'},
-             'candidate': None, 'round': 0, 'tool_calls': 0, 'seen': [], 'evidence': []}
+             'task': agent_task.build(goal='自主查询静态证据，生成待人工核验的风险候选',
+                                      focus=focus, workflow='autonomous_static_analysis',
+                                      binary=str(binary), limits=limits),
+             'limits': limits, 'candidate': None, 'round': 0, 'tool_calls': 0,
+             'seen': [], 'evidence': []}
     bind_tools(ida, state, config, run_dir)
     from agent_layer import gate as agent_gate
     agent_gate.apply_scope(state,
@@ -948,6 +988,7 @@ def main():
         if args.task:
             state['task']['goal'] = args.task
         state['limits'] = {'max_rounds': config['max_rounds'], 'max_tool_calls': config['max_tool_calls']}
+        state['task']['limits'] = dict(state['limits'])
         persist(run_dir, state, config)
         print('Run directory:', run_dir, flush=True)
         if args.mode == 'api':
@@ -960,9 +1001,15 @@ def main():
             raise ValueError("Run already completed or round budget exhausted")
         check_identity({"sha256": state["binary_sha256"]}, ida.metadata())
         bind_tools(ida, state, config, run_dir)
-        apply_decision(state, parse_decision(read_json(args.response)), ida, config)
-        if state["round"] >= config["max_rounds"] and state["status"] != "completed":
-            state["status"] = "budget_exhausted"
+        decision = parse_decision(read_json(args.response))
+        rejected = apply_handoff(state, decision, ida, config)
+        if rejected is None:
+            if state["round"] >= config["max_rounds"] and state["status"] != "completed":
+                state["status"] = "budget_exhausted"
+        else:
+            state["status"] = ("budget_exhausted" if state["round"] >= config["max_rounds"]
+                               else "pending_model")
+            print("Gate rejected handoff:", rejected)
         agent_memory.remember(state, config)
         persist(run_dir, state, config)
     else:
@@ -984,6 +1031,13 @@ def main():
             if hashlib.sha256(binary.read_bytes()).hexdigest() != state['binary_sha256'].lower():
                 raise ValueError('Bound binary does not match review SHA256')
             state['bound_binary'] = str(binary)
+        state['limits'] = {'max_rounds': config['max_rounds'],
+                           'max_tool_calls': config['max_tool_calls']}
+        state['task'] = agent_task.build(
+            goal='审查 Mango 候选路径', focus='general', workflow='candidate_review',
+            binary=state.get('bound_binary'),
+            address=(state['candidate'].get('sink') or {}).get('ins_addr'),
+            limits=state['limits'])
         bind_tools(ida, state, config, run_dir)
         from agent_layer import gate as agent_gate
         agent_gate.apply_scope(state,
