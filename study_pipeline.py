@@ -8,6 +8,7 @@ import time
 import agent
 import backward_slice
 import m3_import
+import m3_local
 from flow_analysis import Extractor, masked, split_args, statements
 import endpoint_analysis
 import page_endpoint_analysis
@@ -722,8 +723,6 @@ class Pipeline:
             ' Follow evidence_context.source_provenance.classification: external_direct means a direct request API;'
             ' config means a configuration source; table_unresolved means a generic table whose origin is not yet proven;'
             ' unknown means the wrapper could not be resolved. Never answer input_controlled=yes for table_unresolved/unknown.'
-            ' If chain.reference_label exists, it is the authoritative fwmap verdict; do not invent a different verdict.'
-            ' Explain its weak/reason/missing_evidence and only add model_notes when you disagree.'
             ' Check actual external control, propagation, effective protection, shell interpretation and reachability.'
             ' If more evidence is needed you may return {"action":"tools","requests":[{"tool":"xrefs","args":{"address":"0x..."},"reason":"..."}]}.'
             ' Allowed tools: decompile(address), function_by_name(name), function_at(address), callers(address), callees(address), xrefs(address), strings(query), fwmap_m2(), fwmap_auth(), fwmap_m3().'
@@ -745,6 +744,10 @@ class Pipeline:
             ' Explicitly separate: (1) evidence supporting the fact, (2) evidence contradicting it, '
             '(3) evidence that is missing, and (4) the path/use-site condition that would make the '
             'finding reachable. A caller or registration is only a condition to check, never proof by itself.')
+        if self.config.get('reference_label_in_prompt', False):
+            facts_prompt += (
+                ' If chain.reference_label exists, it is the authoritative fwmap verdict; do not invent a different verdict.'
+                ' Explain its weak/reason/missing_evidence and only add model_notes when you disagree.')
 
         def post_constraints(value):
             sink = value.get('sink', {})
@@ -826,6 +829,8 @@ class Pipeline:
             # contain competing IDA line numbers and must not duplicate this catalog.
             compact_chain = dict(chain)
             compact_chain.pop('evidence_gap_ids', None)
+            if not self.config.get('reference_label_in_prompt', False):
+                compact_chain.pop('reference_label', None)
             source_location = chain.get('source', {}).get('location', {})
             sink_location = chain.get('sink', {})
             path_steps = []
@@ -1075,20 +1080,53 @@ class Pipeline:
                 chains.append(chain)
         return chains
 
+    def attach_statement_evidence(self, chain):
+        body = self.body(self.address)
+        evidence_id = body.get('evidence_id', 'M3')
+        try:
+            _, rows = statements(body.get('code', ''))
+        except ValueError:
+            rows = []
+        for side, key in (('sink', 'api'), ('source', 'api')):
+            item = chain.get(side) or {}
+            api = str(item.get(key) or '')
+            via = str((chain.get('sink') or {}).get('via') or '') if side == 'sink' else ''
+            match = None
+            for row in rows:
+                code = row.get('code', '')
+                if api and api in code and (not via or via in code):
+                    match = row
+                    break
+            if match:
+                item['function_address'] = self.address
+                item['evidence_id'] = evidence_id
+                item['index'] = match['index']
+                item['code'] = match['code']
+                item['location'] = {'function_address': self.address,
+                                    'evidence_id': evidence_id,
+                                    'index': match['index']}
+            chain[side] = item
+        return chain
+
+    def local_m3_chains(self):
+        body = self.body(self.address)
+        profile = self.config.get('m3_profile_path')
+        rows = m3_local.analyze(
+            self.functions.get(self.address, {}).get('name', str(self.address)),
+            str(self.address), body.get('code', ''), profile)
+        out = []
+        for row in rows:
+            chain = m3_import.to_chain(row)
+            self.attach_statement_evidence(chain)
+            out.append(chain)
+        return out
+
     def authoritative_m3_chains(self):
         chains = self.m3_chains.get(str(self.address).lower(), [])
         out = []
         for chain in chains:
             chain = dict(chain)
-            for side in ('source', 'sink'):
-                item = dict(chain.get(side) or {})
-                item.setdefault('function_address', self.address)
-                item.setdefault('evidence_id', 'M3')
-                item.setdefault('index', None)
-                item.setdefault('code', '')
-                item.setdefault('location', {'function_address': self.address,
-                                            'evidence_id': 'M3', 'index': None})
-                chain[side] = item
+            self.attach_statement_evidence(chain)
             out.append(chain)
         return out
 
@@ -1135,7 +1173,9 @@ class Pipeline:
             if not self.engine.chains or ambiguous:
                 self.analyze_upstream_callers(self.config.get('study_max_callers', 4))
             flow = self.engine.result()
-            if self.m3_chains:
+            if self.config.get('chain_engine') == 'm3_local':
+                flow['chains'] = self.local_m3_chains()
+            elif self.m3_chains:
                 flow['chains'] = self.authoritative_m3_chains()
             else:
                 flow['chains'] = self.merge_chain_engines(flow['chains'])
@@ -1273,7 +1313,8 @@ class Pipeline:
                     output['function'], output['address'],
                     {'endpoints': self.mappings, 'auth': self.auth_evidence,
                      'entry_xrefs': self.entry_xrefs,
-                     'handler_only': not bool(self.m3_chains)})
+                     'handler_only': (self.config.get('chain_engine') != 'm3_local'
+                                      and not bool(self.m3_chains))})
                 output['keep'] = keep_result
                 output['dynamic_queue'] = function_keep.dynamic_queue([keep_result])
                 agent.save_json(self.folder / 'keep.json', keep_result)
