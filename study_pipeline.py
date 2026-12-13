@@ -9,6 +9,7 @@ import agent
 import backward_slice
 import m3_import
 import m3_local
+import m3_backend
 from flow_analysis import Extractor, masked, split_args, statements
 import endpoint_analysis
 import page_endpoint_analysis
@@ -126,6 +127,17 @@ class Pipeline:
             try:
                 self.m3_chains = m3_import.load(m3_path)
             except Exception:
+                self.m3_chains = {}
+        elif self.config.get('chain_engine') == 'm3_ghidra':
+            try:
+                cache = self.config.get('m3_cache_path') or str(Path(folder) / 'm3-flow.json')
+                generated = m3_backend.ensure_flow(
+                    self.binary, cache,
+                    self.config.get('fwmap_root', ''),
+                    self.config.get('ghidra_home', ''))
+                self.m3_chains = m3_import.load(generated)
+            except Exception as exc:
+                self.m3_chain_error = str(exc)
                 self.m3_chains = {}
         per_chain = self.config.get('fact_requests_per_chain', 4)
         if type(per_chain) is not int or per_chain < 1:
@@ -1090,6 +1102,13 @@ class Pipeline:
             rows = []
         for side, key in (('sink', 'api'), ('source', 'api')):
             item = chain.get(side) or {}
+            item.setdefault('function_address', self.address)
+            item.setdefault('evidence_id', evidence_id)
+            item.setdefault('index', None)
+            item.setdefault('code', '')
+            item.setdefault('location', {'function_address': self.address,
+                                        'evidence_id': evidence_id,
+                                        'index': None})
             api = str(item.get(key) or '')
             via = str((chain.get('sink') or {}).get('via') or '') if side == 'sink' else ''
             match = None
