@@ -405,6 +405,24 @@ python agent.py route "审查候选" --results mango.json
 python agent.py route "帮我看看" --binary fw.elf --model
 ```
 
-`--model` 需要先配置模型；规则置信度高时不会调用模型。当前 `route` 只输出计划，
-不启动分析；`route.apply_to_state()` 已提供把计划写入 state/task/limits 的入口，
-供后续 dispatch 使用。
+`--model` 需要先配置模型；规则置信度高时不会调用模型。`route` 本身只输出计划，
+不启动分析。把计划写入文件后，用 `--route` 交给对应工作流执行：
+
+```powershell
+python agent.py route "批量检查所有 system 调用" --binary fw.elf --write runs\route.json
+python agent.py batch fw.elf --route runs\route.json
+
+python agent.py route "审查候选" --results mango.json --write runs\review-route.json
+python agent.py review --results mango.json --candidate 0 --route runs\review-route.json
+
+python agent.py route "自主寻找命令注入" --binary fw.elf --write runs\explore-route.json
+python agent.py explore fw.elf --route runs\explore-route.json
+```
+
+执行入口会先校验 route 的 workflow、binary/results 是否匹配，再把 task、limits、
+tool_allowlist、scope_addresses 写入运行状态；batch 会把 route 预算收敛到每个候选的
+`rounds_per_candidate` / `tools_per_candidate`。`--route` 不能和 `--tools` / `--scope` /
+`--task` / `--max-rounds` / `--max-tools` 同时使用。
+
+`candidate_review` 目前要求有 `--results`；只有地址的候选复核需要走 study 工作流，
+该 dispatch 尚未接入。

@@ -1,6 +1,11 @@
 """Rule-first router checks. All tasks and model drafts are synthetic."""
+import argparse
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
+import agent
 from agent_layer import route
 
 
@@ -87,6 +92,41 @@ class TestCapabilitiesAndValidation(unittest.TestCase):
         self.assertEqual(state['tool_allowlist'], value['tool_allowlist'])
         self.assertEqual(state['limits'], value['limits'])
         self.assertEqual(state['trajectory'][0]['actor'], 'router')
+
+
+class TestRouteFiles(unittest.TestCase):
+    def test_load_round_trips_a_planned_route(self):
+        value = route.plan('批量检查', binary='fw.elf', config=CONFIG)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'route.json'
+            path.write_text(json.dumps(value), encoding='utf-8')
+            loaded = route.load(path)
+        self.assertEqual(loaded['workflow'], 'batch_candidate_review')
+        self.assertEqual(loaded['limits'], CONFIG)
+
+    def test_load_rejects_missing_or_bad_file(self):
+        with self.assertRaises(route.RouteError):
+            route.load('does-not-exist.json')
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'route.json'
+            path.write_text('{"schema": "wrong"}', encoding='utf-8')
+            with self.assertRaises(route.RouteError):
+                route.load(path)
+
+    def test_command_route_checks_workflow_and_conflicts(self):
+        value = route.plan('批量检查', binary='fw.elf', config=CONFIG)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'route.json'
+            path.write_text(json.dumps(value), encoding='utf-8')
+            args = argparse.Namespace(route=str(path), tools=None, scope=None)
+            self.assertEqual(agent.command_route(
+                args, CONFIG, 'batch_candidate_review')['workflow'],
+                'batch_candidate_review')
+            with self.assertRaises(ValueError):
+                agent.command_route(args, CONFIG, 'autonomous_static_analysis')
+            args.tools = 'decompile'
+            with self.assertRaises(ValueError):
+                agent.command_route(args, CONFIG, 'batch_candidate_review')
 
 
 class TestModelDraft(unittest.TestCase):

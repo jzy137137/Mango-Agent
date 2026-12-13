@@ -438,6 +438,21 @@ def apply_handoff(state, decision, ida, config):
     return None
 
 
+def command_route(args, config, expected_workflow):
+    """Load and validate a ``--route`` file for one workflow command."""
+    path = getattr(args, 'route', None)
+    if not path:
+        return None
+    route = agent_route.load(path)
+    if route.get('workflow') != expected_workflow:
+        raise ValueError(f'route workflow must be {expected_workflow}, '
+                         f'got {route.get("workflow")}')
+    if getattr(args, 'tools', None) or getattr(args, 'scope', None):
+        raise ValueError('--route cannot be combined with --tools/--scope')
+    agent_route.validate(route, config=config)
+    return route
+
+
 def report(run_dir, state):
     review = state.get("review", {})
     candidate = state.get('candidate')
@@ -786,6 +801,7 @@ def main():
     review.add_argument("--mode", choices=["api", "handoff"], default="handoff")
     review.add_argument('--tools', help='本次只允许模型调用的工具名，逗号分隔')
     review.add_argument('--scope', help='任务范围地址（十六进制），逗号分隔；范围内地址可直接使用')
+    review.add_argument('--route', help='agent-route/1 JSON；workflow 必须是 candidate_review')
     explore = sub.add_parser('explore', help='不依赖 Mango 告警，使用 IDA 自主静态分析')
     explore.add_argument('binary')
     explore.add_argument('--focus', choices=['cmdi', 'overflow', 'general'], default='cmdi')
@@ -796,6 +812,7 @@ def main():
     explore.add_argument('--max-tools', type=int, help='本次工具查询预算')
     explore.add_argument('--tools', help='本次只允许模型调用的工具名，逗号分隔')
     explore.add_argument('--scope', help='任务范围地址（十六进制），逗号分隔；范围内地址可直接使用')
+    explore.add_argument('--route', help='agent-route/1 JSON；workflow 必须是 autonomous_static_analysis')
     batch = sub.add_parser('batch', help='收集危险符号引用，按调用者函数逐项静态分析')
     batch.add_argument('binary')
     batch.add_argument('--focus', choices=['cmdi', 'overflow', 'general'], default='cmdi')
@@ -812,6 +829,7 @@ def main():
     batch.add_argument('--dynamic', action='store_true', help='每个候选静态完成后接着做动态验证（需 Linux+qemu）')
     batch.add_argument('--rootfs', help='动态验证用的解包 rootfs')
     batch.add_argument('--port', type=int, default=80, help='动态验证的服务端口')
+    batch.add_argument('--route', help='agent-route/1 JSON；workflow 必须是 batch_candidate_review')
     continuing = sub.add_parser('batch-resume', help='从批量运行目录继续，跳过已处理项')
     continuing.add_argument('run_dir')
     continuing.add_argument('--max-candidates', type=int, help='本次最多继续处理多少项')
@@ -844,6 +862,7 @@ def main():
     router.add_argument('--max-tools', type=int)
     router.add_argument('--model', action='store_true',
                         help='规则不确定时允许模型生成 route 草案（程序仍会校验）')
+    router.add_argument('--write', help='把 route JSON 写到指定文件，供 --route 使用')
     args = p.parse_args()
     if args.command in {'tools', 'plugin'}:
         from plugin_system import PluginRegistry, write_template
@@ -874,6 +893,12 @@ def main():
             workflow=args.workflow, focus=args.focus, scope_addresses=args.scope,
             max_rounds=args.max_rounds, max_tool_calls=args.max_tools,
             config=config, draft=draft)
+        if args.write:
+            target = Path(args.write)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps(planned, ensure_ascii=False, indent=2),
+                              encoding='utf-8')
+            print('Route written:', target, file=sys.stderr)
         print(json.dumps(planned, ensure_ascii=False, indent=2))
         return
     config = read_json(args.config)
@@ -923,14 +948,36 @@ def main():
         import batch_analysis
         ida = IDA(config)
         if args.command == 'batch':
+            route = command_route(args, config, 'batch_candidate_review')
+            if route:
+                if route.get('binary'):
+                    if Path(route['binary']).resolve() != Path(args.binary).resolve():
+                        raise ValueError('route binary does not match the positional binary')
+                if args.task and args.task != route['goal']:
+                    raise ValueError('route goal does not match --task')
+                config.update(route['limits'])
+                config['agent_tool_allowlist'] = route['tool_allowlist']
+                config['agent_scope_addresses'] = route['scope_addresses']
+                focus, task = route['focus'], route['goal']
+            else:
+                focus, task = args.focus, args.task
+            if route and args.method != 'legacy':
+                raise ValueError('--route batch workflow requires --method legacy')
             if args.dynamic and args.method != 'study':
                 raise ValueError('--dynamic 需要配合 --method study（legacy 流程没有 keep 队列）')
             limits = batch_analysis.settings(config, max_candidates=args.max_candidates,
                 rounds_per_candidate=args.rounds_per_candidate, tools_per_candidate=args.tools_per_candidate,
                 discovery_tools=args.discovery_tools, total_tools=args.total_tools)
+            if route:
+                limits['rounds_per_candidate'] = min(
+                    limits['rounds_per_candidate'], route['limits']['max_rounds'])
+                limits['tools_per_candidate'] = min(
+                    limits['tools_per_candidate'], route['limits']['max_tool_calls'])
             folder, batch = batch_analysis.prepare(
-                args.binary, args.focus, args.task, config, ida, limits, args.sink, run_root=args.run_dir)
+                args.binary, focus, task, config, ida, limits, args.sink, run_root=args.run_dir)
             batch['analysis_method'] = args.method
+            if route:
+                batch['route'] = route
             if args.dynamic:
                 batch['dynamic'] = {'enabled': True, 'rootfs': args.rootfs,
                                     'port': args.port}
@@ -1011,14 +1058,29 @@ def main():
     if args.command == 'explore':
         if not isinstance(args.task, str) or len(args.task) > 4000:
             raise ValueError('Task must be at most 4000 characters')
+        route = command_route(args, config, 'autonomous_static_analysis')
+        if route:
+            if args.task or args.max_rounds is not None or args.max_tools is not None:
+                raise ValueError('--route cannot be combined with --task/--max-rounds/--max-tools')
+            if args.allow_mango:
+                raise ValueError('--route cannot enable --allow-mango')
+            if route.get('binary'):
+                if Path(route['binary']).resolve() != Path(args.binary).resolve():
+                    raise ValueError('route binary does not match the positional binary')
+            config.update(route['limits'])
         for name, value in [('max_rounds', args.max_rounds), ('max_tool_calls', args.max_tools)]:
             if value is not None:
                 if value < 1:
                     raise ValueError(name + ' must be positive')
                 config[name] = value
-        run_dir, state = start_exploration(args.binary, args.focus, args.mode, ida, config, args.allow_mango,
-                                           allowlist=args.tools, scope=args.scope)
-        if args.task:
+        focus = route['focus'] if route else args.focus
+        allowlist = route['tool_allowlist'] if route else args.tools
+        scope = route['scope_addresses'] if route else args.scope
+        run_dir, state = start_exploration(args.binary, focus, args.mode, ida, config, args.allow_mango,
+                                           allowlist=allowlist, scope=scope)
+        if route:
+            agent_route.apply_to_state(state, route, note=note)
+        elif args.task:
             state['task']['goal'] = args.task
         state['limits'] = {'max_rounds': config['max_rounds'], 'max_tool_calls': config['max_tool_calls']}
         state['task']['limits'] = dict(state['limits'])
@@ -1046,6 +1108,22 @@ def main():
         agent_memory.remember(state, config)
         persist(run_dir, state, config)
     else:
+        route = command_route(args, config, 'candidate_review')
+        if route:
+            if route.get('results'):
+                if args.results and (Path(args.results).resolve()
+                                     != Path(route['results']).resolve()):
+                    raise ValueError('route results do not match --results')
+                args.results = route['results']
+            if route.get('binary'):
+                if args.binary and (Path(args.binary).resolve()
+                                    != Path(route['binary']).resolve()):
+                    raise ValueError('route binary does not match --binary')
+                args.binary = route['binary']
+            if not args.results and not route.get('results'):
+                raise ValueError('candidate_review route without --results '
+                                 'needs the study workflow, not wired yet')
+            config.update(route['limits'])
         data = load_results(args.results or config["results"])
         if not 0 <= args.candidate < len(data["closures"]):
             raise ValueError("Candidate index out of range; use list")
@@ -1072,11 +1150,14 @@ def main():
             address=(state['candidate'].get('sink') or {}).get('ins_addr'),
             limits=state['limits'])
         bind_tools(ida, state, config, run_dir)
-        from agent_layer import gate as agent_gate
-        agent_gate.apply_scope(state,
-                               args.tools if args.tools is not None else config.get('agent_tool_allowlist'),
-                               args.scope if args.scope is not None else config.get('agent_scope_addresses'),
-                               ida=ida)
+        if route:
+            agent_route.apply_to_state(state, route, note=note)
+        else:
+            from agent_layer import gate as agent_gate
+            agent_gate.apply_scope(state,
+                                   args.tools if args.tools is not None else config.get('agent_tool_allowlist'),
+                                   args.scope if args.scope is not None else config.get('agent_scope_addresses'),
+                                   ida=ida)
         save_json(run_dir / "mango-original.json", data)
         initial = record(state, "decompile", {"address": state["candidate"]["sink"]["ins_addr"]},
                "初始获取危险调用所在函数", ida, config)
