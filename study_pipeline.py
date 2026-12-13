@@ -7,9 +7,6 @@ import uuid
 import time
 import agent
 import backward_slice
-import m3_import
-import m3_local
-import m3_backend
 from flow_analysis import Extractor, masked, split_args, statements
 import endpoint_analysis
 import page_endpoint_analysis
@@ -22,7 +19,6 @@ import reference_labels
 import evidence as evidence_ledger
 import controller
 import rule_gate
-import keep_rules
 import function_keep
 
 REVIEWED_PROFILES = Path(__file__).resolve().parent / 'data' / 'reviewed-profiles'
@@ -121,24 +117,6 @@ class Pipeline:
                 'sha256': hashlib.sha256(profile_bytes).hexdigest(),
             }
         self.engine = Extractor(self.resolve, max_depth=depth, api_profile=self.api_profile)
-        self.m3_chains = {}
-        m3_path = self.config.get('fwmap_m3_path')
-        if m3_path:
-            try:
-                self.m3_chains = m3_import.load(m3_path)
-            except Exception:
-                self.m3_chains = {}
-        elif self.config.get('chain_engine') == 'm3_ghidra':
-            try:
-                cache = self.config.get('m3_cache_path') or str(Path(folder) / 'm3-flow.json')
-                generated = m3_backend.ensure_flow(
-                    self.binary, cache,
-                    self.config.get('fwmap_root', ''),
-                    self.config.get('ghidra_home', ''))
-                self.m3_chains = m3_import.load(generated)
-            except Exception as exc:
-                self.m3_chain_error = str(exc)
-                self.m3_chains = {}
         per_chain = self.config.get('fact_requests_per_chain', 4)
         if type(per_chain) is not int or per_chain < 1:
             raise ValueError('fact_requests_per_chain must be a positive integer')
@@ -1093,63 +1071,6 @@ class Pipeline:
                 chains.append(chain)
         return chains
 
-    def attach_statement_evidence(self, chain):
-        body = self.body(self.address)
-        evidence_id = body.get('evidence_id', 'M3')
-        try:
-            _, rows = statements(body.get('code', ''))
-        except ValueError:
-            rows = []
-        for side, key in (('sink', 'api'), ('source', 'api')):
-            item = chain.get(side) or {}
-            item.setdefault('function_address', self.address)
-            item.setdefault('evidence_id', evidence_id)
-            item.setdefault('index', None)
-            item.setdefault('code', '')
-            item.setdefault('location', {'function_address': self.address,
-                                        'evidence_id': evidence_id,
-                                        'index': None})
-            api = str(item.get(key) or '')
-            via = str((chain.get('sink') or {}).get('via') or '') if side == 'sink' else ''
-            match = None
-            for row in rows:
-                code = row.get('code', '')
-                if api and api in code and (not via or via in code):
-                    match = row
-                    break
-            if match:
-                item['function_address'] = self.address
-                item['evidence_id'] = evidence_id
-                item['index'] = match['index']
-                item['code'] = match['code']
-                item['location'] = {'function_address': self.address,
-                                    'evidence_id': evidence_id,
-                                    'index': match['index']}
-            chain[side] = item
-        return chain
-
-    def local_m3_chains(self):
-        body = self.body(self.address)
-        profile = self.config.get('m3_profile_path')
-        rows = m3_local.analyze(
-            self.functions.get(self.address, {}).get('name', str(self.address)),
-            str(self.address), body.get('code', ''), profile)
-        out = []
-        for row in rows:
-            chain = m3_import.to_chain(row)
-            self.attach_statement_evidence(chain)
-            out.append(chain)
-        return out
-
-    def authoritative_m3_chains(self):
-        chains = self.m3_chains.get(str(self.address).lower(), [])
-        out = []
-        for chain in chains:
-            chain = dict(chain)
-            self.attach_statement_evidence(chain)
-            out.append(chain)
-        return out
-
     def run(self, routes=(), use_model=False):
         try:
             model_block = None
@@ -1193,18 +1114,7 @@ class Pipeline:
             if not self.engine.chains or ambiguous:
                 self.analyze_upstream_callers(self.config.get('study_max_callers', 4))
             flow = self.engine.result()
-            if self.config.get('chain_engine') == 'consensus':
-                hybrid = self.merge_chain_engines(flow['chains'])
-                local = self.local_m3_chains()
-                hybrid_ok = bool(hybrid) and any(keep_rules.classify(c)[0] == 'keep' for c in hybrid)
-                local_ok = bool(local) and any(keep_rules.classify(c)[0] == 'keep' for c in local)
-                flow['chains'] = local if (hybrid_ok and local_ok) else []
-            elif self.config.get('chain_engine') == 'm3_local':
-                flow['chains'] = self.local_m3_chains()
-            elif self.m3_chains:
-                flow['chains'] = self.authoritative_m3_chains()
-            else:
-                flow['chains'] = self.merge_chain_engines(flow['chains'])
+            flow['chains'] = self.merge_chain_engines(flow['chains'])
             label_path = self.config.get('reference_label_path')
             if label_path:
                 try:
@@ -1339,8 +1249,7 @@ class Pipeline:
                     output['function'], output['address'],
                     {'endpoints': self.mappings, 'auth': self.auth_evidence,
                      'entry_xrefs': self.entry_xrefs,
-                     'handler_only': (self.config.get('chain_engine') not in {'m3_local', 'consensus'}
-                                      and not bool(self.m3_chains))})
+                     'handler_only': True})
                 output['keep'] = keep_result
                 output['dynamic_queue'] = function_keep.dynamic_queue([keep_result])
                 agent.save_json(self.folder / 'keep.json', keep_result)
