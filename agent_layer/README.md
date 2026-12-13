@@ -8,6 +8,7 @@ agent_layer/
 ├── memory.py     按二进制 SHA-256 的跨运行事实记忆
 ├── task.py       版本化的 agent-task/1 任务对象
 ├── route.py      规则优先的 agent-route/1 路由器
+├── evaluation.py 固定场景的路由协议评估
 ├── tests/        纯合成数据的回归测试
 └── README.md     本文档
 ```
@@ -339,6 +340,7 @@ python -m unittest discover -p "test_*.py"
 - 范围：CSV 解析、地址校验、再次 apply 不被旧 allowlist 拒绝、报告显示；
 - 记忆：合并计数、幂等、写失败不影响运行、`past_runs` 进入 packet。
 - 路由：显式/规则/模糊澄清、预算收敛、capability、模型草案不越权、`apply_to_state`。
+- 评估：固定场景路由正确率、澄清率、工具面收敛、local_execute 违规为 0。
 
 ---
 
@@ -426,3 +428,34 @@ tool_allowlist、scope_addresses 写入运行状态；batch 会把 route 预算�
 
 `candidate_review` 目前要求有 `--results`；只有地址的候选复核需要走 study 工作流，
 该 dispatch 尚未接入。
+
+---
+
+## 15. 路由评估（M4）
+
+`evaluation.py` 用固定场景比较“无路由单 Agent”和“路由 + 单 Agent”的协议差异，
+不连接 IDA 或模型，也不评估真实漏洞质量：
+
+```powershell
+python -m agent_layer.evaluation
+python -m agent_layer.evaluation --json --write runs\router-eval.json
+```
+
+当前基线（8 个场景）：
+
+```text
+route correct: 8/8
+focus correct: 8/8
+executable: 6
+clarification required: 2
+baseline tool surface: 11
+avg tool reduction (executable): 1.33
+local_execute violations: 0
+```
+
+对比口径：
+
+- baseline：不给 workflow，允许全部 11 个内置只读工具，预算用全局上限；
+- routed：使用 `agent-route/1` 的 workflow 工具面和收敛后的预算；
+- 指标：路由正确率、focus 正确率、可执行率、澄清数、工具面收敛、`local_execute` 违规数；
+- 这只能证明路由协议没有越权或明显跑偏，不能替代真实固件的 keep/证据回归。

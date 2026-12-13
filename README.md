@@ -370,6 +370,12 @@ python agent.py route "自主寻找命令注入" --binary <elf> --write runs\rou
 python agent.py explore <elf> --route runs\route.json
 ```
 
+路由协议评估（不需要 IDA/模型）：
+
+```powershell
+python -m agent_layer.evaluation
+```
+
 对已有 Study 目录单独跑动态：
 
 ```powershell
