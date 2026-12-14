@@ -343,6 +343,31 @@ accurate：用 plan（4/4，11.6s）
 
 因此 plan 仍只算实验策略，默认 balanced 无 plan 仍是保守选择。
 
+### wrapper 提示的小实验
+
+失败分析发现 `formSetIptv` 的链里出现了 `sub_B00FC` / `sub_B02E8` 包装函数，
+模型常常因为 `function_at` 未观察地址被拒而停在 `insufficient_evidence`。
+
+现在 `request_packet` 会在 extract_chains 结果里看到未解析 wrapper 时提醒：
+
+```text
+先 function_by_name(wrapper)，再 decompile 返回地址；
+不要对未观察地址调用 function_at。
+```
+
+balanced 复跑 4 个 cmdi：
+
+```text
+formWriteFacMac：insufficient（被 wrapper/flow 线索分散）
+formSetSambaConf：supported
+formsetUsbUnload：supported
+formSetIptv：supported
+→ 3 / 4
+```
+
+`formSetIptv` 被补上了，但 `formWriteFacMac` 又漏了。说明提示只能局部改善，
+还没有解决方差；下一步要让 nudge 更克制，并修复模型对 `entry_role` 参数的误用。
+
 ### 第三轮重复：仍然不稳定
 
 再跑一轮 4 个 cmdi 真值：

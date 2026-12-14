@@ -377,6 +377,34 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
         instructions += ('\nYou have not used the local analysis tools yet. Before more low-level '
                          'queries, call extract_chains/classify_source/entry_role on the candidate '
                          'functions; a supported finding needs chain and reachability evidence.')
+    resolved_names = set()
+    wrappers = set()
+    for evidence in state.get('evidence') or []:
+        if not evidence.get('ok'):
+            continue
+        args = evidence.get('args') or {}
+        if evidence.get('tool') in {'function_by_name', 'classify_source', 'entry_role'}:
+            resolved_names.add(str(args.get('name') or ''))
+        if evidence.get('tool') != 'extract_chains':
+            continue
+        result = evidence.get('result') or {}
+        for chain in result.get('chains') or []:
+            for side in ('source', 'sink'):
+                node = chain.get(side) if isinstance(chain, dict) else None
+                if not isinstance(node, dict):
+                    continue
+                wrapper = node.get('wrapper')
+                if wrapper:
+                    wrappers.add(str(wrapper))
+                api = str(node.get('api') or '')
+                if api.startswith('sub_'):
+                    wrappers.add(api)
+    pending = sorted(name for name in wrappers if name and name not in resolved_names)
+    if pending:
+        instructions += ('\nUnresolved chain wrapper(s): ' + ', '.join(pending[:6]) +
+                         '. Call function_by_name(name) for a wrapper first, then decompile the '
+                         'returned address. function_at on an unobserved address is rejected; '
+                         'wrapper semantics must be checked before finishing.')
     return {"instructions": instructions, "candidate": state.get("candidate"),
             'successful_evidence_ids': [e['id'] for e in state['evidence'] if e.get('ok')],
             'failed_request_ids_do_not_cite': [e['id'] for e in state['evidence'] if not e.get('ok')],
