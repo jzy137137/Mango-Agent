@@ -55,7 +55,8 @@ def summarize(results):
     return summary
 
 
-def run_one(binary, case, objective, timeout, max_rounds=None, max_tools=None):
+def run_one(binary, case, objective, timeout, max_rounds=None, max_tools=None,
+            escalate=False):
     focus = case.get('focus') or 'cmdi'
     if focus == 'cmdi':
         task = (f"只分析 seed 指定的函数 {case['name']} {case['address']}，"
@@ -70,6 +71,8 @@ def run_one(binary, case, objective, timeout, max_rounds=None, max_tools=None):
         cmd += ['--max-rounds', str(max_rounds)]
     if max_tools is not None:
         cmd += ['--max-tools', str(max_tools)]
+    if escalate:
+        cmd.append('--escalate')
     started = time.monotonic()
     proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True,
                           encoding='utf-8', errors='replace', timeout=timeout)
@@ -103,6 +106,7 @@ def main(argv=None):
     parser.add_argument('--timeout', type=int, default=900)
     parser.add_argument('--max-rounds', type=int)
     parser.add_argument('--max-tools', type=int)
+    parser.add_argument('--escalate', action='store_true')
     parser.add_argument('--limit', type=int)
     parser.add_argument('--output', default='runs/agent-cve35-eval.json')
     args = parser.parse_args(argv)
@@ -117,7 +121,7 @@ def main(argv=None):
               flush=True)
         try:
             result = run_one(binary, case, args.objective, args.timeout,
-                             args.max_rounds, args.max_tools)
+                             args.max_rounds, args.max_tools, args.escalate)
         except subprocess.TimeoutExpired:
             result = {'case': case['name'], 'address': case['address'],
                       'truth': case.get('truth'), 'label': case.get('label'),

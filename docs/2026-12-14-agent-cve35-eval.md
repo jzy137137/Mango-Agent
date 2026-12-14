@@ -233,11 +233,50 @@ first pass：balanced 6 轮/16 工具
 0 / 5 supported
 ```
 
+### 第三轮 full escalation
+
+直接运行：
+
+```powershell
+python -m agent_layer.cve35_eval --objective balanced --escalate
+```
+
+结果：
+
+```text
+supported：32 / 35（91.4%）
+cmdi：4 / 4
+overflow：28 / 31
+```
+
+仍漏：
+
+```text
+formQuickIndex
+formSetSafeWanWebMan
+fromNatStaticSetting
+```
+
+三轮 escalation 平均：
+
+```text
+第 1 轮：30 / 35
+第 2 轮：31 / 35
+第 3 轮：32 / 35
+平均：31 / 35 = 88.6%
+```
+
+5 个非真值在 escalation 下仍是：
+
+```text
+0 / 5 supported
+```
+
 ### 当前口径
 
 ```text
 纯 balanced：27/35、29/35
-balanced + escalation：30/35、31/35
+balanced + escalation：30/35、31/35、32/35
 目标：三轮平均 ≥30/35
-状态：已接近/达到，但还需要第三轮 escalation 结果
+状态：达到（平均 31/35 = 88.6%）
 ```
