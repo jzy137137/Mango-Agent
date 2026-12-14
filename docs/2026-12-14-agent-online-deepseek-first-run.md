@@ -95,7 +95,35 @@ route tool_allowlist 已包含 extract_chains / classify_source / entry_role
 但这一轮在模型第 5 次请求时连续 3 次连接失败，状态变成 `model_error`，没有走到 finish。  
 失败记录在 `network-events.json`，当前 DeepSeek/代理不可用，属于外部连接问题，不是 agent 逻辑问题。
 
-## 6. 这轮暴露的问题
+## 6. 第四轮：8 轮 / 24 工具，完成
+
+代理问题定位后，直接连接 DeepSeek 可用（Windows 系统代理 7897 的 TLS 握手坏了，直连正常）。
+代码改为：`llm_proxy` 为空时显式绕过系统代理直连；`test-model` 恢复 `connected`。
+
+运行目录：`runs/explore-20261214-134752-11040a`
+
+```text
+route：autonomous_static_analysis（rule, high）
+round：6
+tool_calls：21
+status：completed
+```
+
+模型实际调用：
+
+- `extract_chains(0x3d818)`、`extract_chains(0xa6378)`
+- `entry_role("sub_3D6E0")`、`entry_role("TendaTelnet")`、`entry_role("sub_A620C")`
+- `callers(0x4f82c)`、`callers(0xa620c)` 交叉确认可达性
+- 低层 `decompile` / `xrefs` / `strings` 作为补充
+
+最终给出两个 finding，均为 `insufficient_evidence`：
+
+1. `TendaTelnet`：`GetValue("lan.ip")` 拼入 `doSystemCmd("telnetd -b %s &")`，handler 可达，但配置来源外部可控性未证明；
+2. `sub_A620C`：`GetValue("usb.samba.user")` 经 `sprintf` 拼入 `system`，但 `entry_role` 判定 unreachable。
+
+这轮模型没有调用 `classify_source`，说明提示词/行为仍有波动；但 `extract_chains` / `entry_role` 已经稳定进入发现流程。
+
+## 7. 这轮暴露的问题
 
 1. **链引擎不认 `GetValue` 这类配置来源**  
    `extract_chains` 在两处都返回 0 条链；模型只能把它当作“规则链未确认”，无法得到配置来源的链证据。  
@@ -111,9 +139,9 @@ route tool_allowlist 已包含 extract_chains / classify_source / entry_role
 4. **`next_steps` 缺失导致最后一轮被拒**  
    已改为可选，默认空列表；这是协议容错，不改变证据要求。
 
-## 7. 下一步
+## 8. 下一步
 
-1. 网络恢复后重跑这一条 route，确认能完成 finish；
+1. 让 `classify_source` 稳定被调用（这一轮模型又漏掉了），必要时加协议约束；
 2. M1–M4 agent 层已经合入 `agent/online-deepseek`，继续补 route 与本地工具的组合测试；
 3. 给 `extract_chains` 补上配置来源/`GetValue` 的链证据，或明确返回“规则引擎不支持该来源”的结构化原因；
 4. 用同样的在线 DeepSeek 方式跑 `candidate_review` / `batch`，对比纯规则和 agent 的发现差异；

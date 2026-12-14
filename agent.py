@@ -126,7 +126,7 @@ def http_json(url, payload, timeout, key=None, local=False, proxy=None):
     headers = {"Content-Type": "application/json"}
     if key:
         headers["Authorization"] = "Bearer " + key
-    if local:
+    if local or proxy == 'direct':
         opener = build_opener(ProxyHandler({}))
     elif proxy:
         opener = build_opener(ProxyHandler({"http": proxy, "https": proxy}))
@@ -314,6 +314,12 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                            + ', '.join(state['scope_addresses']) + '.')
     if scope_lines:
         instructions += '\n' + '\n'.join(scope_lines)
+    local_used = {e.get('tool') for e in state.get('evidence') or [] if e.get('ok')}
+    if (state.get('analysis_kind') == 'autonomous' and state.get('tool_calls', 0) >= 2
+            and not (local_used & set(LOCAL_TOOLS))):
+        instructions += ('\nYou have not used the local analysis tools yet. Before more low-level '
+                         'queries, call extract_chains/classify_source/entry_role on the candidate '
+                         'functions; a supported finding needs chain and reachability evidence.')
     return {"instructions": instructions, "candidate": state.get("candidate"),
             'successful_evidence_ids': [e['id'] for e in state['evidence'] if e.get('ok')],
             'failed_request_ids_do_not_cite': [e['id'] for e in state['evidence'] if not e.get('ok')],
@@ -588,7 +594,7 @@ def model_request(config, messages, **options):
         payload['messages'].insert(0, {'role': 'system',
             'content': 'Return strictly valid JSON matching the requested schema.'})
     reply = http_json(base + '/chat/completions', payload, config['timeout_seconds'], key=key,
-                      proxy=config.get('llm_proxy') or None)
+                      proxy=config.get('llm_proxy') or 'direct')
     choice = reply['choices'][0]
     if choice.get('finish_reason') == 'length':
         raise RuntimeError('模型输出被截断，请增加输出 token 限制或关闭思考模式')
@@ -912,7 +918,8 @@ def main():
         scan_firmware(args.rootfs, args.top, args.max_size, args.interactive, args.config)
         return
     if args.command == 'route':
-        config = read_json(args.config) if args.model else {}
+        config = (read_json(args.config)
+                  if args.model or Path(args.config).is_file() else {})
         draft = None
         if args.model:
             def draft(prompt):
