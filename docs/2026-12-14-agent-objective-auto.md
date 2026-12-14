@@ -223,6 +223,24 @@ candidate_queue / classify_source / extract_chains / entry_role
 
 这仍然是 **有限动作集上的穷举**，不是对所有可能工具序列的数学全局最优。
 
+#### plan 对照结果（negative）
+
+在 4 个 cmdi 真值上跑 `--plan`：
+
+| objective | 无 plan 命中 | 有 plan 命中 | 无 plan 平均耗时 | 有 plan 平均耗时 |
+|---|---:|---:|---:|---:|
+| `balanced` | 4 / 4 | **2 / 4** | 10.5s | 11.0s |
+| `accurate` | 3 / 4 | **2 / 4** | 16.8s | 16.8s |
+
+这轮 plan 没有带来收益，反而下降了。原因是：
+
+- planner 推荐的路径偏向 `classify_source → extract_chains → entry_role`；
+- 没有把 `decompile` / `callers` 的深度复核放进建议；
+- 模型比较听话地跟着建议走，`formSetIptv` 这种需要继续看下游包装函数的候选反而被提前收束。
+
+所以 `--plan` 目前标记为**实验功能**，不作为默认。  
+这也说明“全局最优”不能只看静态工具成本，还要考虑模型执行策略带来的行为偏差。
+
 还没有的：
 
 ```text

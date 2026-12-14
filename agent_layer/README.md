@@ -309,6 +309,9 @@ python agent.py explore <elf> --task "完整复核命令注入" --objective accu
 callers / mango_focused / mango_full` 的动作子集上穷举，给模型一条成本感知的
 建议路径。它仍是**有限动作集上的 bounded search**，不是所有工具序列的数学全局最优。
 
+注意：当前 pilot 里 `--plan` 的命中率低于不加 plan 的自由选择，建议只作为实验开关，
+不要默认启用。
+
 也可用配置项 `agent_tool_allowlist` / `agent_scope_addresses`。规则：
 
 - 未知工具名在 CLI 阶段直接报错，不静默丢弃；
@@ -544,3 +547,12 @@ avg seconds
 ```
 
 当前 pilot 结果和限制见 `docs/2026-12-14-agent-objective-auto.md`。
+
+评估结果还可以回灌到成本模型：
+
+```python
+from agent_layer import cost_model
+estimates = cost_model.fit_from_file('runs/agent-objective-cmdi.json')
+```
+
+得到每档的实际平均耗时、工具数和 cmdi 命中率，作为后续估算的依据。

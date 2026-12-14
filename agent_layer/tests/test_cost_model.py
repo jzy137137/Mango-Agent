@@ -32,6 +32,18 @@ class TestCostModel(unittest.TestCase):
         self.assertEqual(objective, 'balanced')
         self.assertLessEqual(chosen['seconds'], 12)
 
+    def test_fit_uses_observed_runs(self):
+        results = [
+            {'objective': 'fast', 'label': 'cmdi', 'review_status': 'supported',
+             'seconds': 10, 'tool_calls': 6},
+            {'objective': 'fast', 'label': 'cmdi', 'review_status': 'insufficient_evidence',
+             'seconds': 12, 'tool_calls': 8},
+        ]
+        fitted = cost_model.fit(results)
+        self.assertEqual(fitted['fast']['seconds'], 11.0)
+        self.assertEqual(fitted['fast']['tool_calls'], 7.0)
+        self.assertEqual(fitted['fast']['coverage'], 0.5)
+
 
 if __name__ == '__main__':
     unittest.main()

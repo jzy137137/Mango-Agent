@@ -7,6 +7,9 @@ sequences.
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 PROFILE_COSTS = {
     'fast': {'seconds': 8.9, 'tool_calls': 6.5, 'coverage': 0.55},
     'balanced': {'seconds': 10.5, 'tool_calls': 9.0, 'coverage': 0.70},
@@ -31,10 +34,45 @@ STRATEGIES = (
 
 
 def estimate(objective):
+    return _estimate(objective, PROFILE_COSTS)
+
+
+def _estimate(objective, costs):
     try:
-        return dict(PROFILE_COSTS[objective])
+        return dict(costs[objective])
     except KeyError:
         raise ValueError('unknown objective') from None
+
+
+def fit(results):
+    """Build empirical seconds/tool/coverage estimates from evaluation results."""
+    groups = {}
+    for result in results:
+        objective = result.get('objective')
+        if objective not in PROFILE_COSTS:
+            continue
+        row = groups.setdefault(objective, {'seconds': [], 'tool_calls': [],
+                                            'cmdi_runs': 0, 'cmdi_supported': 0})
+        row['seconds'].append(float(result.get('seconds') or 0))
+        row['tool_calls'].append(int(result.get('tool_calls') or 0))
+        if result.get('label') == 'cmdi':
+            row['cmdi_runs'] += 1
+            row['cmdi_supported'] += int(result.get('review_status') == 'supported')
+    fitted = {}
+    for objective, row in groups.items():
+        count = max(1, len(row['seconds']))
+        fitted[objective] = {
+            'seconds': round(sum(row['seconds']) / count, 1),
+            'tool_calls': round(sum(row['tool_calls']) / count, 1),
+            'coverage': round(row['cmdi_supported'] / max(1, row['cmdi_runs']), 2),
+        }
+    return fitted
+
+
+def fit_from_file(path):
+    payload = json.loads(Path(path).read_text(encoding='utf-8-sig'))
+    results = payload.get('results', payload) if isinstance(payload, dict) else payload
+    return fit(results)
 
 
 def choose_strategy(objective='balanced', time_budget=None, allow_mango=False):

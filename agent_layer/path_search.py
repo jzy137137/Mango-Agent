@@ -18,6 +18,9 @@ ACTIONS = {
 }
 ORDER = tuple(ACTIONS)
 REQUIRED = {'extract_chains', 'entry_role'}
+# One model decision round costs more than the tool itself. This keeps the
+# planner from pretending a three-tool plan costs only a few seconds.
+MODEL_STEP_SECONDS = 2.0
 
 
 def search(objective='balanced', time_budget=None, allow_mango=False, seeded=False):
@@ -32,7 +35,8 @@ def search(objective='balanced', time_budget=None, allow_mango=False, seeded=Fal
             continue
         if any(ACTIONS[name]['requires_mango'] and not allow_mango for name in selected):
             continue
-        seconds = sum(ACTIONS[name]['seconds'] for name in selected)
+        seconds = (sum(ACTIONS[name]['seconds'] for name in selected)
+                   + len(selected) * MODEL_STEP_SECONDS)
         if time_budget is not None and seconds > time_budget:
             continue
         coverage = min(1.0, sum(ACTIONS[name]['coverage'] for name in selected))

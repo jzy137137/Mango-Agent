@@ -53,13 +53,15 @@ def summarize(results):
     return summary
 
 
-def run_one(binary, case, objective, timeout):
+def run_one(binary, case, objective, timeout, plan=False):
     task = (f"只分析 seed 指定的函数 {case['name']} {case['address']}，"
             f"判断是否存在命令注入；按 objective 控制取证深度；"
             f"证据不足就 insufficient；最后给一个 finding。")
     cmd = [sys.executable, '-X', 'utf8', str(ROOT / 'agent.py'), 'auto', task,
            '--binary', binary, '--focus', 'cmdi', '--seed', case['address'],
            '--objective', objective]
+    if plan:
+        cmd.append('--plan')
     started = time.monotonic()
     proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True,
                           encoding='utf-8', errors='replace', timeout=timeout)
@@ -67,7 +69,7 @@ def run_one(binary, case, objective, timeout):
     run_dir = parse_run_dir(proc.stdout)
     result = {
         'case': case['name'], 'address': case['address'], 'label': case.get('label'),
-        'objective': objective, 'returncode': proc.returncode, 'seconds': elapsed,
+        'objective': objective, 'plan': plan, 'returncode': proc.returncode, 'seconds': elapsed,
         'run_dir': str(run_dir) if run_dir else None,
     }
     if run_dir and (run_dir / 'state.json').exists():
@@ -92,6 +94,7 @@ def main(argv=None):
     parser.add_argument('--objectives', nargs='+',
                         default=['fast', 'balanced', 'accurate', 'maximum'])
     parser.add_argument('--timeout', type=int, default=900, help='seconds per run')
+    parser.add_argument('--plan', action='store_true', help='enable bounded path planning')
     parser.add_argument('--output', default='runs/agent-objective-pilot.json')
     args = parser.parse_args(argv)
 
@@ -104,7 +107,7 @@ def main(argv=None):
         for case in spec['cases']:
             print(f"[{objective}] {case['name']} {case['address']} ...", flush=True)
             try:
-                result = run_one(binary, case, objective, args.timeout)
+                result = run_one(binary, case, objective, args.timeout, args.plan)
             except subprocess.TimeoutExpired:
                 result = {'case': case['name'], 'address': case['address'],
                           'label': case.get('label'), 'objective': objective,
@@ -113,7 +116,7 @@ def main(argv=None):
             print(f"  -> {result.get('status')} / {result.get('review_status')} "
                   f"rounds={result.get('round')} tools={result.get('tool_calls')}", flush=True)
     payload = {'cases': args.cases, 'binary': binary,
-               'objectives': args.objectives, 'results': results,
+               'objectives': args.objectives, 'plan': args.plan, 'results': results,
                'summary': summarize(results)}
     output = Path(args.output)
     if not output.is_absolute():
