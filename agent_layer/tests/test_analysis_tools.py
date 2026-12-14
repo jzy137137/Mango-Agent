@@ -71,14 +71,41 @@ class TestLocalAnalysisTools(unittest.TestCase):
             return {}
 
         with patch.object(self.ida, 'rpc', side_effect=rpc):
-            result = self.ida.execute('candidate_queue', {'focus': 'cmdi'})
+            result = self.ida.execute(
+                'candidate_queue', {'focus': 'cmdi', 'offset': 0, 'count': 10})
         self.assertEqual(result['count'], 1)
+        self.assertEqual(result['returned'], 1)
+        self.assertIsNone(result['next_offset'])
         self.assertEqual(result['candidates'][0]['address'], '0x2000')
         self.assertIn('system', result['candidates'][0]['sinks'])
 
     def test_candidate_queue_rejects_unknown_focus(self):
         with self.assertRaises(ValueError):
-            self.ida.execute('candidate_queue', {'focus': 'unknown'})
+            self.ida.execute('candidate_queue',
+                             {'focus': 'unknown', 'offset': 0, 'count': 10})
+
+    def test_candidate_queue_paginates(self):
+        def rpc(method, params=None):
+            if method == 'get_function_by_name':
+                name = params.get('name')
+                if name == 'system':
+                    return {'address': '0x1000', 'name': name}
+                if name == 'caller_a':
+                    return {'address': '0x2000', 'name': name}
+                if name == 'caller_b':
+                    return {'address': '0x4000', 'name': name}
+                return {'address': '0x3000', 'name': name}
+            if method == 'get_xrefs_to':
+                if params.get('address') == '0x1000':
+                    return [{'function': {'address': '0x2000', 'name': 'caller_a'}}]
+                return [{'function': {'address': '0x4000', 'name': 'caller_b'}}]
+            return {}
+
+        with patch.object(self.ida, 'rpc', side_effect=rpc):
+            result = self.ida.execute(
+                'candidate_queue', {'focus': 'cmdi', 'offset': 0, 'count': 1})
+        self.assertEqual(result['returned'], 1)
+        self.assertIsNotNone(result['next_offset'])
 
     def test_classify_source_and_entry_role(self):
         with patch.object(analysis_tools.source_catalog, 'classify',

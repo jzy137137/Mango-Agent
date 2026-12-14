@@ -198,7 +198,35 @@ formwritefacmac → CVE-2024-2812
 `entry_role` 找到并支持一个已知 CVE 函数的候选链。它只说明“这一条样例有效”，
 不代表整个 35 个 CVE 的召回/精确率已经达标。
 
-## 9. 这轮暴露的问题
+## 9. 候选队列覆盖：333 个候选，35/35 真值
+
+`candidate_queue` 改成 `offset / count` 分页后，新增覆盖检查：
+
+```powershell
+python -m agent_layer.candidate_coverage --truth data/truth-ac15.json
+```
+
+当前 AC15 结果：
+
+```text
+cmdi 队列：72
+overflow 队列：294
+合并去重：333
+truth：35
+hit：35
+missing：0
+```
+
+这也是一个实际修复：
+
+- 之前 `candidate_queue` 只返回前 60 个，只命中 11/35；
+- 分页后能拿全 333 个候选，35 个 CVE 真值函数全部在队列里；
+- 模型可以用 `next_offset` 继续翻页，不会一次被 300 条结果淹没。
+
+下一步可以在这个全集上抽样跑 agent，看“候选在不在队列里”之外，
+agent 能不能把候选判成正确的 review 状态。
+
+## 10. 这轮暴露的问题
 
 1. **链引擎不认 `GetValue` 这类配置来源**  
    `extract_chains` 在两处都返回 0 条链；模型只能把它当作“规则链未确认”，无法得到配置来源的链证据。  
@@ -214,7 +242,7 @@ formwritefacmac → CVE-2024-2812
 4. **`next_steps` 缺失导致最后一轮被拒**  
    已改为可选，默认空列表；这是协议容错，不改变证据要求。
 
-## 10. 下一步
+## 11. 下一步
 
 1. 用 `candidate_queue` 做 35 个 CVE 真值的候选覆盖检查，再跑小规模在线对比；
 2. 继续验证 `classify_source` 的稳定性，必要时加协议约束；

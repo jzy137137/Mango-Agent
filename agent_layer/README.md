@@ -10,6 +10,7 @@ agent_layer/
 ├── task.py       版本化的 agent-task/1 任务对象
 ├── route.py      规则优先的 agent-route/1 路由器
 ├── evaluation.py 固定场景的路由协议评估
+├── candidate_coverage.py 候选队列对 AC15 真值的覆盖检查
 ├── tests/        纯合成数据的回归测试
 └── README.md     本文档
 ```
@@ -49,7 +50,7 @@ agent_layer/
 | `extract_chains(address)` | 运行当前链引擎，返回链证据；0 链时附带 `source_classes` | `statement_taint` / `ctree_taint` |
 | `classify_source(name)` | 判断被调函数是请求 API、配置 API 还是未知 | `source_catalog` |
 | `entry_role(name)` | 判断函数是 handler、handler_callee 还是 unreachable | `entry_chain` |
-| `candidate_queue(focus)` | 枚举 cmdi/overflow 危险符号的调用者，作为候选起点 | `batch_analysis` 的 sink 集合 |
+| `candidate_queue(focus, offset, count)` | 分页枚举 cmdi/overflow 危险符号的调用者，作为候选起点 | `batch_analysis` 的 sink 集合 |
 
 这些工具仍然经过 `gate.py` 的工具白名单、地址来源、去重和预算检查；结果写入证据账本，
 只能作为证据，不能直接修改 keep。模型每轮最多请求 4 个工具；如果只有调用点地址，
@@ -479,3 +480,21 @@ local_execute violations: 0
 - routed：使用 `agent-route/1` 的 workflow 工具面和收敛后的预算；
 - 指标：路由正确率、focus 正确率、可执行率、澄清数、工具面收敛、`local_execute` 违规数；
 - 这只能证明路由协议没有越权或明显跑偏，不能替代真实固件的 keep/证据回归。
+
+### 15.1 候选队列覆盖
+
+```powershell
+python -m agent_layer.candidate_coverage --truth data/truth-ac15.json
+```
+
+当前 AC15 结果：
+
+```text
+candidate_count: 333
+truth_count: 35
+hit_count: 35
+missing_count: 0
+```
+
+`candidate_queue(focus, offset, count)` 是分页的；覆盖脚本会按 `next_offset`
+一直翻到最后一页，再从 cmdi / overflow 两个队列合并去重。

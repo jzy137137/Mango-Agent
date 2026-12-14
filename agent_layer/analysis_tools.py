@@ -21,7 +21,7 @@ TOOLS = {
     'extract_chains': {'address'},
     'classify_source': {'name'},
     'entry_role': {'name'},
-    'candidate_queue': {'focus'},
+    'candidate_queue': {'focus', 'offset', 'count'},
 }
 CALL = re.compile(r'\b([A-Za-z_]\w*)\s*\(')
 KNOWN_SOURCES = frozenset(source_catalog.REQUEST_APIS) | frozenset(source_catalog.CONFIG_APIS)
@@ -100,6 +100,13 @@ def _candidate_queue(ida, args):
     import batch_analysis
 
     focus = str(args['focus'])
+    try:
+        offset = int(args['offset'])
+        count = int(args['count'])
+    except (TypeError, ValueError):
+        raise ValueError('offset and count must be integers') from None
+    if offset < 0 or not 1 <= count <= 100:
+        raise ValueError('offset must be >=0 and count must be 1..100')
     if focus == 'general':
         names = sorted({name for group in batch_analysis.SINKS.values() for name in group})
     elif focus in batch_analysis.SINKS:
@@ -155,9 +162,13 @@ def _candidate_queue(ida, args):
             })
             if sink_name not in row['sinks']:
                 row['sinks'].append(sink_name)
-    rows = sorted(candidates.values(), key=lambda item: int(item['address'], 16))[:60]
+    rows = sorted(candidates.values(), key=lambda item: int(item['address'], 16))
+    page = rows[offset:offset + count]
     return {'tool': 'candidate_queue', 'focus': focus,
-            'count': len(rows), 'candidates': rows}
+            'offset': offset, 'count': len(rows),
+            'returned': len(page),
+            'next_offset': offset + len(page) if offset + len(page) < len(rows) else None,
+            'candidates': page}
 
 
 def execute(ida, tool, args):

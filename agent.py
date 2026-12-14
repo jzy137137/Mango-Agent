@@ -63,8 +63,8 @@ extract_chains(address) runs the current chain engine on one function;
 it also reports source_classes when it recognizes request/config helpers;
 classify_source(name) classifies a called function as request/config/unknown;
 entry_role(name) reports handler / handler_callee / unreachable.
-candidate_queue(focus) lists callers of cmdi/overflow dangerous symbols so you can
-start from real candidate functions instead of random functions.
+candidate_queue(focus, offset, count) lists callers of cmdi/overflow dangerous symbols;
+start at offset=0, count=40 and request the next page when next_offset is not null.
 When a candidate function is identified, call extract_chains(address) for its chain evidence
 and entry_role(name) for reachability before claiming a supported finding. Decompilation alone
 is not a substitute for the project's chain analysis.
