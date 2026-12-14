@@ -24,7 +24,9 @@ import json
 import re
 
 ADDRESS_TOOLS = frozenset({"decompile", "decompiler_info", "def_use", "callers",
-                           "callees", "xrefs", "function_at", "extract_chains"})
+                           "callees", "xrefs", "function_at", "extract_chains",
+                           "map_endpoints", "auth_profile", "flow_chains",
+                           "backward_slices"})
 HEX = re.compile(r"0[xX][0-9a-fA-F]+")
 
 

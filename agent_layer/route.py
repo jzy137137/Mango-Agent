@@ -21,7 +21,8 @@ MAX_GOAL = 4000
 
 CORE_TOOLS = ('decompile', 'decompiler_info', 'def_use', 'callers', 'callees',
               'xrefs', 'function_by_name', 'function_at', 'strings',
-              'extract_chains', 'classify_source', 'entry_role')
+              'extract_chains', 'classify_source', 'entry_role',
+              'map_endpoints', 'auth_profile', 'flow_chains', 'backward_slices')
 DISCOVERY_TOOLS = ('functions', 'string_page')
 # candidate_queue belongs to discovery, not candidate review/batch child runs.
 AUTONOMOUS_EXTRA = ('candidate_queue',)
@@ -67,6 +68,10 @@ TOOL_CAPABILITIES = {
     'extract_chains': ('chain_analysis', 'read_only'),
     'classify_source': ('source_classification', 'read_only'),
     'entry_role': ('reachability', 'read_only'),
+    'map_endpoints': ('endpoint', 'read_only'),
+    'auth_profile': ('auth', 'read_only'),
+    'flow_chains': ('flow_analysis', 'read_only'),
+    'backward_slices': ('backward_slice', 'read_only'),
     'candidate_queue': ('discover', 'read_only'),
     'functions': ('discover', 'read_only'),
     'string_page': ('discover', 'read_only'),

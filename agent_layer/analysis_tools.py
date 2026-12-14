@@ -10,8 +10,12 @@ from __future__ import annotations
 
 import re
 
+import auth_catalog
+import backward_slice
 import ctree_taint
+import endpoint_analysis
 import entry_chain
+import flow_analysis
 import source_catalog
 import statement_taint
 
@@ -22,6 +26,10 @@ TOOLS = {
     'classify_source': {'name'},
     'entry_role': {'name'},
     'candidate_queue': {'focus', 'offset', 'count'},
+    'map_endpoints': {'address'},
+    'auth_profile': {'address'},
+    'flow_chains': {'address'},
+    'backward_slices': {'address'},
 }
 CALL = re.compile(r'\b([A-Za-z_]\w*)\s*\(')
 KNOWN_SOURCES = frozenset(source_catalog.REQUEST_APIS) | frozenset(source_catalog.CONFIG_APIS)
@@ -171,6 +179,81 @@ def _candidate_queue(ida, args):
             'candidates': page}
 
 
+def _function_body(ida, address):
+    body = ida.execute('decompile', {'address': address})
+    code = body.get('code') if isinstance(body, dict) else body
+    if not isinstance(code, str) or not code:
+        raise ValueError('decompile did not return a function body')
+    name = str(address)
+    try:
+        function = ida.execute('function_at', {'address': address})
+        if isinstance(function, dict) and function.get('name'):
+            name = str(function['name'])
+    except Exception:
+        pass
+    return {'address': str(address), 'name': name, 'code': code,
+            'evidence_id': str(address)}
+
+
+def _resolve_symbol(ida, name):
+    target = ida.execute('function_by_name', {'name': name})
+    if not isinstance(target, dict) or not target.get('address'):
+        return None
+    return {'address': str(target['address']), 'name': str(target.get('name') or name)}
+
+
+def _map_endpoints(ida, args):
+    function = _function_body(ida, args['address'])
+    rows = endpoint_analysis.extract(
+        function, lambda name: _resolve_symbol(ida, name))
+    return {'tool': 'map_endpoints', 'address': function['address'],
+            'count': len(rows), 'endpoints': rows[:50]}
+
+
+def _auth_profile(ida, args):
+    function = _function_body(ida, args['address'])
+    return {'tool': 'auth_profile', 'address': function['address'],
+            'auth': auth_catalog.find(function['code'])}
+
+
+def _backward_slices(ida, args):
+    function = _function_body(ida, args['address'])
+    rows = backward_slice.slice_function(function['code'])
+    if not isinstance(rows, list):
+        raise ValueError('backward_slice returned a non-list result')
+    return {'tool': 'backward_slices', 'address': function['address'],
+            'count': len(rows), 'slices': rows[:20]}
+
+
+def _flow_chains(ida, args):
+    function = _function_body(ida, args['address'])
+    cache = {function['address']: function}
+
+    def resolve(name):
+        target = _resolve_symbol(ida, name)
+        if not target:
+            return None
+        if target['address'] not in cache:
+            cache[target['address']] = _function_body(ida, target['address'])
+        return cache[target['address']]
+
+    config = getattr(ida, 'config', None) or {}
+    engine = flow_analysis.Extractor(
+        resolve,
+        max_depth=int(config.get('flow_max_depth', 3)),
+        max_functions=int(config.get('flow_max_functions', 24)))
+    engine.analyze(function)
+    result = engine.result()
+    chains = result.get('chains') if isinstance(result, dict) else []
+    if not isinstance(chains, list):
+        raise ValueError('flow engine returned a non-list chain result')
+    breakpoints = result.get('breakpoints') if isinstance(result, dict) else []
+    return {'tool': 'flow_chains', 'address': function['address'],
+            'count': len(chains), 'chains': chains[:20],
+            'breakpoint_count': len(breakpoints) if isinstance(breakpoints, list) else 0,
+            'limitations': result.get('limitations', []) if isinstance(result, dict) else []}
+
+
 def execute(ida, tool, args):
     """Run one local analysis tool and return a JSON-serializable result."""
     if tool == 'extract_chains':
@@ -181,4 +264,12 @@ def execute(ida, tool, args):
         return _entry_role(ida, args)
     if tool == 'candidate_queue':
         return _candidate_queue(ida, args)
+    if tool == 'map_endpoints':
+        return _map_endpoints(ida, args)
+    if tool == 'auth_profile':
+        return _auth_profile(ida, args)
+    if tool == 'flow_chains':
+        return _flow_chains(ida, args)
+    if tool == 'backward_slices':
+        return _backward_slices(ida, args)
     raise ValueError('Unknown local analysis tool: ' + str(tool))

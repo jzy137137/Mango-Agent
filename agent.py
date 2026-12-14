@@ -65,6 +65,10 @@ classify_source(name) classifies a called function as request/config/unknown;
 entry_role(name) reports handler / handler_callee / unreachable.
 candidate_queue(focus, offset, count) lists callers of cmdi/overflow dangerous symbols;
 start at offset=0, count=40 and request the next page when next_offset is not null.
+map_endpoints(address) extracts websFormDefine/websUrlHandlerDefine endpoint mappings;
+auth_profile(address) reports whether this handler contains an auth check;
+flow_chains(address) runs the bounded may-flow engine on the function;
+backward_slices(address) slices dangerous sink arguments back to their sources.
 When a candidate function is identified, call extract_chains(address) for its chain evidence
 and entry_role(name) for reachability before claiming a supported finding. Decompilation alone
 is not a substitute for the project's chain analysis.

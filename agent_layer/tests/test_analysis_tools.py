@@ -84,6 +84,47 @@ class TestLocalAnalysisTools(unittest.TestCase):
             self.ida.execute('candidate_queue',
                              {'focus': 'unknown', 'offset': 0, 'count': 10})
 
+    def test_endpoint_auth_flow_and_backward_adapters(self):
+        code = ('void synthetic() {\n'
+                'websFormDefine("/goform/x", handler);\n'
+                'websSecurityHandler(a1);\n'
+                'strcpy(dest, src);\n'
+                '}')
+
+        def rpc(method, params=None):
+            if method == 'decompile_function':
+                return code
+            if method == 'get_function_by_address':
+                return {'address': '0x1000', 'name': 'synthetic'}
+            if method == 'get_function_by_name':
+                return {'address': '0x2000', 'name': params.get('name')}
+            return {}
+
+        class FakeExtractor:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def analyze(self, function):
+                self.function = function
+
+            def result(self):
+                return {'chains': [{'sink': {'api': 'system'}}], 'breakpoints': [],
+                        'limitations': ['synthetic']}
+
+        with patch.object(self.ida, 'rpc', side_effect=rpc):
+            endpoints = self.ida.execute('map_endpoints', {'address': '0x1000'})
+            auth = self.ida.execute('auth_profile', {'address': '0x1000'})
+            with patch.object(analysis_tools.backward_slice, 'slice_function',
+                              return_value=[{'sink': {'api': 'strcpy'}}]):
+                backward = self.ida.execute('backward_slices', {'address': '0x1000'})
+            with patch.object(analysis_tools.flow_analysis, 'Extractor', FakeExtractor):
+                flow = self.ida.execute('flow_chains', {'address': '0x1000'})
+        self.assertEqual(endpoints['count'], 1)
+        self.assertEqual(endpoints['endpoints'][0]['handler'], 'handler')
+        self.assertIsNotNone(auth['auth'])
+        self.assertEqual(backward['slices'][0]['sink']['api'], 'strcpy')
+        self.assertEqual(flow['count'], 1)
+
     def test_candidate_queue_paginates(self):
         def rpc(method, params=None):
             if method == 'get_function_by_name':
@@ -153,7 +194,9 @@ class TestLocalAnalysisTools(unittest.TestCase):
         config = {'max_evidence_chars': 1000, 'max_rounds': 3,
                   'max_tool_calls': 5, 'agent_memory_hints': False}
         packet = agent.request_packet(state, config)
-        for name in ('extract_chains', 'classify_source', 'entry_role', 'candidate_queue'):
+        for name in ('extract_chains', 'classify_source', 'entry_role',
+                     'candidate_queue', 'map_endpoints', 'auth_profile',
+                     'flow_chains', 'backward_slices'):
             self.assertIn(name, packet['instructions'])
 
     def test_autonomous_packet_nudges_unused_local_tools(self):
