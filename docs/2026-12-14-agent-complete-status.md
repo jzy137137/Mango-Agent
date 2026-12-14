@@ -1,0 +1,186 @@
+# Agent 开发状态与验收（2026-12-14）
+
+## 目标
+
+把在线 DeepSeek Agent 做成独立的挖漏主线：模型在受控预算和证据闸门下，
+主动调用已有分析工具，完成候选发现、取证、语义判断和结论生成；
+不替代规则 keep。
+
+## 已完成
+
+### 1. 工具覆盖（19 个默认只读工具）
+
+```text
+IDA 低层：
+decompile / decompiler_info / def_use / callers / callees / xrefs
+function_by_name / function_at / strings / functions / string_page
+
+已有分析能力：
+extract_chains（附 source_classes）
+classify_source
+entry_role
+candidate_queue（分页）
+map_endpoints（endpoint_analysis）
+auth_profile（auth_catalog）
+flow_chains（flow_analysis）
+backward_slices（backward_slice）
+```
+
+这些工具都是 adapter/wrapper，调用已有模块，不重写分析算法。
+
+### 2. Agent 入口与循环
+
+```text
+auto(task, --binary, --objective, --seed, --plan, --allow-mango)
+explore / review / batch
+```
+
+每轮：
+
+```text
+模型提议 → gate 检查 → 执行工具 → 证据账本 → 下一轮
+```
+
+每轮最多 4 个工具请求；失败请求不可引用。
+
+### 3. 预算与速度控制
+
+```text
+fast       4 轮 / 12 工具
+balanced   6 轮 / 16 工具
+accurate   8 轮 / 24 工具
+maximum   10 轮 / 32 工具
+```
+
+- `--time-budget`：预算不足时降档；
+- `--plan`：有限动作集路径规划，当前只对 `accurate` 生效；
+- Mango：显式 `--allow-mango`，支持 focused/concise 和 partial；
+- review/batch objective 已接入并做过验证。
+
+### 4. 运行指标
+
+`state.json` 和报告记录：
+
+```text
+elapsed_seconds
+time_to_first_evidence_seconds
+model_rounds
+tool_calls
+failed_tool_calls
+human_interventions
+```
+
+API 模式人工介入为 0。
+
+### 5. 测试
+
+```text
+276 tests OK
+```
+
+## 已验证的在线结果
+
+### 新工具覆盖
+
+对 `formSetSambaConf @ 0xa5528` 使用 accurate + plan：
+
+```text
+status：completed
+round：7
+tool_calls：17
+review：supported
+```
+
+模型实际调用了：
+
+```text
+map_endpoints
+auth_profile
+flow_chains
+backward_slices
+extract_chains
+classify_source
+entry_role
+```
+
+### 4 个 cmdi 真值
+
+单轮：
+
+```text
+balanced：4 / 4
+accurate + plan：4 / 4
+```
+
+三轮重复：
+
+```text
+balanced：4/4、3/4、2/4 → 9/12
+accurate + plan：4/4、2/4、3/4 → 9/12
+```
+
+### 非真值
+
+```text
+balanced：0 / 5 supported
+accurate：0 / 5 supported
+```
+
+### Mango
+
+```text
+完整 cmdi：30 分钟超时，partial 82 条候选
+focused + concise + 300s：partial 30 条候选
+```
+
+### review / batch
+
+```text
+review fast：2 轮 / 5 工具，insufficient_evidence
+batch collect-only：72 候选，3 轮 / 8 工具
+batch online：2 个候选，1 contradicted + 1 insufficient_evidence
+```
+
+## 验收对照
+
+| 验收项 | 状态 |
+|---|---|
+| 模型主动调用已有工具 | 已完成，在线验证 |
+| endpoint/auth/flow/backward 接入 | 已完成 |
+| API 模式人工介入为 0 | 已完成（指标） |
+| review/batch objective | 已验证 |
+| Mango focused/concise/partial | 已验证 |
+| 四档 objective + 4 cmdi | 已完成单轮、三轮重复 |
+| 误报控制 | pilot 非真值 0/5 |
+| 稳定召回 | **未达标**：三轮 9/12，单次波动大 |
+| 真正的全局最优路径 | **未完成**：目前是有限动作集规划 |
+| 真正的学习型成本模型 | **未完成**：目前是经验估算/回灌 |
+| 与纯规则/人工的 A/B | **未完成** |
+| 规则 keep 不被模型修改 | 保持 |
+| 测试/文档 | 276 tests，文档已补 |
+| GitHub | 待推送 |
+
+## 当前结论
+
+```text
+功能闭环已经完成；
+工具覆盖和主动调用已有在线证据；
+速度和人工介入已有指标；
+但召回稳定性、真值对照和最终规则合流仍未达标。
+```
+
+当前默认策略：
+
+```text
+balanced，无 plan，不开 Mango
+high-value：accurate + plan
+Mango：仅显式 --allow-mango
+```
+
+## 下一步
+
+1. 重复 4+5，至少 5 次，分析 `formSetIptv` 漏报；
+2. 固定温度/重试/停止策略，降低运行方差；
+3. 做纯规则 vs Agent 同批对照；
+4. 评估 agent findings 是否需要进入 rule keep；
+5. 最后推 GitHub。
