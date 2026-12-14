@@ -39,7 +39,8 @@ def summarize(results):
         label = result.get('label') or 'unknown'
         bucket = summary.setdefault(label, {'runs': 0, 'supported': 0,
                                             'insufficient': 0, 'contradicted': 0,
-                                            'unparsed': 0, 'seconds': 0.0})
+                                            'unparsed': 0, 'seconds': 0.0,
+                                            'setup_seconds': 0.0})
         bucket['runs'] += 1
         status = result.get('status')
         if status in {'supported', 'insufficient_evidence', 'contradicted'}:
@@ -48,17 +49,21 @@ def summarize(results):
         else:
             bucket['unparsed'] += 1
         bucket['seconds'] += float(result.get('seconds') or 0)
+        bucket['setup_seconds'] += float(result.get('setup_seconds') or 0)
     for bucket in summary.values():
         bucket['avg_seconds'] = round(bucket['seconds'] / max(1, bucket['runs']), 1)
+        bucket['avg_setup_seconds'] = round(bucket['setup_seconds'] / max(1, bucket['runs']), 1)
     return summary
 
 
 def run_one(config, ida, case, timeout):
     from agent import model_request, model_settings
 
+    setup_started = time.monotonic()
     model_settings(config)
     function = ida.execute('function_at', {'address': case['address']})
     code_result = ida.execute('decompile', {'address': case['address']})
+    setup_seconds = round(time.monotonic() - setup_started, 1)
     code = code_result.get('code') if isinstance(code_result, dict) else code_result
     if not isinstance(code, str):
         raise ValueError('decompile did not return text')
@@ -87,6 +92,7 @@ def run_one(config, ida, case, timeout):
         'evidence': parsed.get('evidence', []),
         'missing_evidence': parsed.get('missing_evidence', []),
         'seconds': elapsed,
+        'setup_seconds': setup_seconds,
     }
 
 
