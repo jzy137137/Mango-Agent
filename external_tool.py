@@ -62,12 +62,7 @@ class ExternalTool:
                 raise ValueError('Target must be an ELF file')
             if hashlib.sha256(self.binary.read_bytes()).hexdigest() != self.expected:
                 raise ValueError('Bound target SHA256 mismatch')
-            cmd = [self.config['mango_python'], '-m', 'argument_resolver.analysis.mango',
-                   str(self.binary), '--category', category, '--results', str(target)]
-            if sink:
-                cmd += ['--sink', sink]
-            if concise:
-                cmd.append('--concise')
+            cmd = self._command(category, sink, concise, target)
             save_json(target / 'invocation.json', {'command': cmd, 'timeout': timeout,
                                                    'sha256': self.expected})
             env = dict(os.environ, PYTHONUTF8='1', PYTHONUNBUFFERED='1',
@@ -129,3 +124,12 @@ class ExternalTool:
         if result.get('sha256', '').lower() != self.expected.lower():
             return None
         return result
+
+    def _command(self, category, sink, concise, target):
+        cmd = [self.config['mango_python'], '-m', 'argument_resolver.analysis.mango',
+               str(self.binary), '--category', category, '--results', str(target)]
+        if sink:
+            cmd += ['--sink', sink]
+        if concise:
+            cmd.append('--concise')
+        return cmd

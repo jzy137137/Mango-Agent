@@ -308,7 +308,8 @@ class TestExternalToolPartial(unittest.TestCase):
             binary.write_bytes(b'\x7fELF-SYNTHETIC')
             sha = hashlib.sha256(binary.read_bytes()).hexdigest()
             config = {'mango_timeout_seconds': 10, 'mango_max_timeout_seconds': 20,
-                      'max_mango_calls': 1}
+                      'max_mango_calls': 1, 'mango_python': 'python',
+                      'mango_source': 'synthetic-source'}
             tool = external_tool.ExternalTool(config, binary, sha, Path(folder))
             target = Path(folder) / 'mango-partial'
             target.mkdir()
@@ -320,6 +321,10 @@ class TestExternalToolPartial(unittest.TestCase):
                 json.dumps({'sha256': 'wrong', 'closures': [{'rank': 1}]}),
                 encoding='utf-8')
             self.assertIsNone(tool._partial_result(target, 'cmdi'))
+            command = tool._command('cmdi', 'doSystemCmd', True, target)
+        self.assertIn('--sink', command)
+        self.assertIn('doSystemCmd', command)
+        self.assertIn('--concise', command)
 
 
 class TestJsonModeCompatibility(unittest.TestCase):

@@ -88,6 +88,16 @@ treat partial candidates as hypotheses, not a complete run
 
 这样下一次 Mango 超时时，模型至少能拿到部分候选，再用静态工具复核，不会完全空手。
 
+同时 Mango 工具支持收窄调用：
+
+```text
+mango(category, timeout_seconds, sink?, concise?)
+```
+
+- `sink`：只分析指定危险函数，例如 `doSystemCmd`；
+- `concise=true`：减少输出，优先速度；
+- 这两个参数都是可选的，不传就保持原来的完整分析。
+
 ## 还没解决
 
 - Mango 全量分析仍然很慢；
