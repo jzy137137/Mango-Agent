@@ -306,6 +306,24 @@ balanced：不用 plan（4/4，10.5s）
 accurate：用 plan（4/4，11.6s）
 ```
 
+### 4+5 重复结果：方差很大
+
+用 `data/agent-objective-4plus5.json` 又重复了一轮：
+
+| 配置 | 第一轮 cmdi | 重复轮 cmdi | 非真值 | 平均耗时 |
+|---|---:|---:|---:|---:|
+| `balanced` 无 plan | 4 / 4 | 3 / 4 | 0 / 5 | 12.1s |
+| `accurate` + plan | 4 / 4 | 2 / 4 | 0 / 5 | 12.8s |
+
+两轮都出现 `formSetIptv` 漏报；accurate plan 第二轮还漏了
+`formWriteFacMac`。这说明：
+
+- 单次 4/4 不能当成稳定结论；
+- plan v3 的收益在这轮没有复现；
+- 目前更可靠的结论是“非真值不容易误报”，而不是“真值稳定全中”。
+
+因此 plan 仍只算实验策略，默认 balanced 无 plan 仍是保守选择。
+
 还没有的：
 
 ```text
