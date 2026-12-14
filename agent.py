@@ -618,6 +618,8 @@ def report(run_dir, state):
     if route.get('workflow'):
         lines.append(f'- 路由：{route["workflow"]}'
                      f'（{route.get("source")}，{route.get("confidence")}）')
+    if state.get('escalated_from'):
+        lines.append(f'- 升级自：{state["escalated_from"]}')
     if task.get('workflow'):
         lines.append(f'- 工作流：{task["workflow"]}')
     if autonomous:
@@ -1001,6 +1003,8 @@ def main():
                          help='本次期望的 wall-clock 秒数；低于 profile 估算时自动降档')
     explore.add_argument('--plan', action='store_true',
                          help='用有限动作集搜索并给模型一条成本感知的建议路径')
+    explore.add_argument('--escalate', action='store_true',
+                         help='API 运行未 supported 时，用更大预算复跑一次')
     auto = sub.add_parser('auto', help='一条命令：任务 → explore；通过 objective 控制速度和证据深度')
     auto.add_argument('task')
     auto.add_argument('--binary', required=True)
@@ -1011,6 +1015,8 @@ def main():
                       help='本次期望的 wall-clock 秒数；低于 profile 估算时自动降档')
     auto.add_argument('--plan', action='store_true',
                       help='用有限动作集搜索并给模型一条成本感知的建议路径')
+    auto.add_argument('--escalate', action='store_true',
+                      help='API 运行未 supported 时，用更大预算复跑一次')
     auto.add_argument('--allow-mango', action='store_true', help='显式允许模型调用 Mango')
     auto.add_argument('--max-rounds', type=int)
     auto.add_argument('--max-tools', type=int)
@@ -1347,6 +1353,25 @@ def main():
         print('Run directory:', run_dir, flush=True)
         if args.mode == 'api':
             run_api(run_dir, state, ida, config)
+            if (getattr(args, 'escalate', False)
+                    and (state.get('review') or {}).get('status') != 'supported'
+                    and state.get('status') != 'model_error'):
+                first_dir = run_dir
+                escalated = dict(config)
+                escalated['max_rounds'] = max(escalated.get('max_rounds', 6), 8)
+                escalated['max_tool_calls'] = max(escalated.get('max_tool_calls', 16), 24)
+                run_dir, state = start_exploration(
+                    args.binary, focus, args.mode, ida, escalated, args.allow_mango,
+                    allowlist=allowlist, scope=scope, seeds=args.seed, objective=objective)
+                if args.task:
+                    state['task']['goal'] = args.task
+                state['limits'] = {'max_rounds': escalated['max_rounds'],
+                                   'max_tool_calls': escalated['max_tool_calls']}
+                state['task']['limits'] = dict(state['limits'])
+                state['escalated_from'] = str(first_dir)
+                persist(run_dir, state, escalated)
+                print('Escalated run directory:', run_dir, flush=True)
+                run_api(run_dir, state, ida, escalated)
     elif args.command == "resume":
         run_dir = Path(args.run_dir).resolve(strict=True)
         state = read_json(run_dir / "state.json")

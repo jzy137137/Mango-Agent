@@ -55,7 +55,7 @@ def summarize(results):
     return summary
 
 
-def run_one(binary, case, objective, timeout):
+def run_one(binary, case, objective, timeout, max_rounds=None, max_tools=None):
     focus = case.get('focus') or 'cmdi'
     if focus == 'cmdi':
         task = (f"只分析 seed 指定的函数 {case['name']} {case['address']}，"
@@ -66,6 +66,10 @@ def run_one(binary, case, objective, timeout):
     cmd = [sys.executable, '-X', 'utf8', str(ROOT / 'agent.py'), 'auto', task,
            '--binary', binary, '--focus', focus, '--seed', case['address'],
            '--objective', objective]
+    if max_rounds is not None:
+        cmd += ['--max-rounds', str(max_rounds)]
+    if max_tools is not None:
+        cmd += ['--max-tools', str(max_tools)]
     started = time.monotonic()
     proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True,
                           encoding='utf-8', errors='replace', timeout=timeout)
@@ -97,6 +101,8 @@ def main(argv=None):
     parser.add_argument('--binary')
     parser.add_argument('--objective', default='balanced')
     parser.add_argument('--timeout', type=int, default=900)
+    parser.add_argument('--max-rounds', type=int)
+    parser.add_argument('--max-tools', type=int)
     parser.add_argument('--limit', type=int)
     parser.add_argument('--output', default='runs/agent-cve35-eval.json')
     args = parser.parse_args(argv)
@@ -110,7 +116,8 @@ def main(argv=None):
         print(f"[{index}/{len(cases)}] {case['name']} {case['address']} ({case.get('label')}) ...",
               flush=True)
         try:
-            result = run_one(binary, case, args.objective, args.timeout)
+            result = run_one(binary, case, args.objective, args.timeout,
+                             args.max_rounds, args.max_tools)
         except subprocess.TimeoutExpired:
             result = {'case': case['name'], 'address': case['address'],
                       'truth': case.get('truth'), 'label': case.get('label'),

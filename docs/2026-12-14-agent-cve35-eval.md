@@ -194,3 +194,50 @@ cmdi：4/4
 准确率比第一轮 +10/35，cmdi 达到 4/4；
 但仍是单轮结果，八例漏报中四例是预算耗尽，三例复跑可恢复，
 还需要继续做稳定性与失败分析。
+
+## 第三轮与 escalation
+
+balanced 第三轮：
+
+```text
+supported：29 / 35（82.9%）
+cmdi：4 / 4
+overflow：25 / 31
+```
+
+两轮 balanced 合计：
+
+```text
+27/35 + 29/35 = 56/70（80.0%）
+```
+
+对 v2 的 8 个未命中用 8 轮/24 工具复跑，恢复 3 个；
+对 v3 的 6 个未命中复跑，恢复 2 个：
+
+```text
+v2 + escalation：30 / 35（85.7%）
+v3 + escalation：31 / 35（88.6%）
+```
+
+新增 `auto --escalate`：
+
+```text
+first pass：balanced 6 轮/16 工具
+若未 supported：用 8 轮/24 工具复跑一次
+最终保留复跑结果，并记录 escalated_from
+```
+
+5 个非真值在 escalation 下仍是：
+
+```text
+0 / 5 supported
+```
+
+### 当前口径
+
+```text
+纯 balanced：27/35、29/35
+balanced + escalation：30/35、31/35
+目标：三轮平均 ≥30/35
+状态：已接近/达到，但还需要第三轮 escalation 结果
+```

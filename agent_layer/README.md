@@ -15,6 +15,7 @@ agent_layer/
 ├── rule_eval.py   纯规则 Study 的同批基线运行器
 ├── pure_model_eval.py 无工具一次性模型的基线运行器
 ├── cve35_eval.py  AC15 35 个 CVE 真值的全量 seeded 评估
+├── escalation_eval.py 首次未支持时升级复跑并合并结果
 ├── cost_model.py  有限策略集的耗时/覆盖估算与降档
 ├── path_search.py 有限动作集上的穷举路径规划
 ├── metrics.py     运行耗时/首次证据/轮次/人工介入指标

@@ -75,7 +75,7 @@ API 模式人工介入为 0。
 ### 5. 测试
 
 ```text
-284 tests OK
+286 tests OK
 ```
 
 ## 已验证的在线结果
@@ -152,12 +152,12 @@ batch online：2 个候选，1 contradicted + 1 insufficient_evidence
 | Mango focused/concise/partial | 已验证 |
 | 四档 objective + 4 cmdi | 已完成单轮、三轮重复 |
 | 误报控制 | pilot 非真值 0/5 |
-| 稳定召回 | 全量 35 CVE：balanced 27/35（77.1%），cmdi 4/4；accurate 21/35 |
+| 稳定召回 | 全量 35 CVE：balanced 27/35、29/35；escalation 30/35、31/35；cmdi 4/4 |
 | 真正的全局最优路径 | **未完成**：目前是有限动作集规划 |
 | 真正的学习型成本模型 | **未完成**：目前是经验估算/回灌 |
 | 与纯规则/人工/纯模型的 A/B | 已完成；纯模型约 1.5s，Agent 约 12s；Agent 不比纯模型快 |
 | 规则 keep 不被模型修改 | 保持 |
-| 测试/文档 | 284 tests，文档已补 |
+| 测试/文档 | 286 tests，文档已补 |
 | GitHub | 已推送 ddf6af8 |
 
 ## 当前结论
