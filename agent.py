@@ -304,7 +304,9 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
         instructions += (f'\nAdditional tool: mango(category, timeout_seconds). category is cmdi or overflow; '
                          f'timeout_seconds integer 1..{maximum}, recommended {default}. '
                          f'At most {budget} calls. Expensive static analysis of the bound binary only. '
-                         'Results are unverified candidates. Choose only when useful.')
+                         'Results are unverified candidates. Choose only when useful. '
+                         'A timed-out call may return partial=true; treat partial candidates as '
+                         'hypotheses, not a complete run.')
     plugin_descriptions = state.get('plugin_descriptions', [])
     if plugin_descriptions:
         instructions += '\nAdditional registered plugins (invoke only when useful): ' + json.dumps(plugin_descriptions, ensure_ascii=False)

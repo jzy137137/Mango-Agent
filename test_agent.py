@@ -1,4 +1,5 @@
 """Protocol and safety regression checks. ALL code/model observations here are synthetic."""
+import hashlib
 import json
 import tempfile
 import threading
@@ -8,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import agent
+import external_tool
 
 class TestAgent(unittest.TestCase):
     def setUp(self):
@@ -278,6 +280,27 @@ class TestAgent(unittest.TestCase):
             self.assertEqual(state['round'], 1)
             self.assertEqual(state['tool_calls'], 2)
             self.assertEqual(len(agent.read_json(run_dir / 'network-events.json')), 1)
+
+class TestExternalToolPartial(unittest.TestCase):
+    def test_partial_result_requires_matching_sha_and_closures(self):
+        with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder:
+            binary = Path(folder) / 'synthetic.elf'
+            binary.write_bytes(b'\x7fELF-SYNTHETIC')
+            sha = hashlib.sha256(binary.read_bytes()).hexdigest()
+            config = {'mango_timeout_seconds': 10, 'mango_max_timeout_seconds': 20,
+                      'max_mango_calls': 1}
+            tool = external_tool.ExternalTool(config, binary, sha, Path(folder))
+            target = Path(folder) / 'mango-partial'
+            target.mkdir()
+            (target / 'cmdi_results.json').write_text(
+                json.dumps({'sha256': sha, 'closures': [{'rank': 1}]}), encoding='utf-8')
+            self.assertEqual(tool._partial_result(target, 'cmdi')['closures'],
+                             [{'rank': 1}])
+            (target / 'cmdi_results.json').write_text(
+                json.dumps({'sha256': 'wrong', 'closures': [{'rank': 1}]}),
+                encoding='utf-8')
+            self.assertIsNone(tool._partial_result(target, 'cmdi'))
+
 
 class TestJsonModeCompatibility(unittest.TestCase):
     def test_json_mode_adds_instruction_without_mutating_caller(self):

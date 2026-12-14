@@ -69,6 +69,18 @@ class ExternalTool:
                                        capture_output=True, timeout=15)
                     proc.kill()
                     proc.wait(timeout=15)
+                    partial = self._partial_result(target, category)
+                    if partial:
+                        status['status'] = 'partial'
+                        status['partial'] = True
+                        return {
+                            'analysis': partial,
+                            'partial': True,
+                            'timeout': True,
+                            'log_directory': str(target),
+                            'notice': ('Mango timed out; partial static candidates only; '
+                                       'treat them as hypotheses, not a complete run'),
+                        }
                     status['status'] = 'timeout'
                     raise RuntimeError('Mango timed out')
             status['exit_code'] = code
@@ -88,3 +100,19 @@ class ExternalTool:
         finally:
             status['finished_at'] = time.time()
             save_json(target / 'status.json', status)
+
+    def _partial_result(self, target, category):
+        """Use a result file written before timeout only if it is self-consistent."""
+        from agent import load_results
+        path = target / (category + '_results.json')
+        if not path.exists():
+            return None
+        try:
+            result = load_results(path)
+        except Exception:
+            return None
+        if not isinstance(result, dict) or not result.get('closures'):
+            return None
+        if result.get('sha256', '').lower() != self.expected.lower():
+            return None
+        return result
