@@ -43,6 +43,22 @@ class TestLocalAnalysisTools(unittest.TestCase):
         self.assertEqual(result['requested_address'], '0x2010')
         self.assertEqual(result['address'], '0x2000')
 
+    def test_extract_chains_reports_known_source_classes(self):
+        def rpc(method, params=None):
+            if method == 'get_function_by_address':
+                return {'address': '0x1000'}
+            if method == 'decompile_function':
+                return {'code': 'GetValue("lan.ip", v2);'}
+            return {}
+
+        with patch.object(self.ida, 'rpc', side_effect=rpc), \
+                patch.object(analysis_tools.statement_taint, 'analyze',
+                             return_value=[]), \
+                patch.object(analysis_tools.source_catalog, 'classify',
+                             return_value='config_api'):
+            result = self.ida.execute('extract_chains', {'address': '0x1000'})
+        self.assertEqual(result['source_classes'], {'GetValue': 'config_api'})
+
     def test_classify_source_and_entry_role(self):
         with patch.object(analysis_tools.source_catalog, 'classify',
                           return_value='request_api') as classify:

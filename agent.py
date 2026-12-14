@@ -60,6 +60,7 @@ decompile(address), callers(address), callees(address), xrefs(address),
 function_by_name(name), function_at(address), strings(query).
 Additional analysis tools (read-only, may be slower):
 extract_chains(address) runs the current chain engine on one function;
+it also reports source_classes when it recognizes request/config helpers;
 classify_source(name) classifies a called function as request/config/unknown;
 entry_role(name) reports handler / handler_callee / unreachable.
 When a candidate function is identified, call extract_chains(address) for its chain evidence

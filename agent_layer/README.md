@@ -46,13 +46,17 @@ agent_layer/
 
 | 工具 | 作用 | 背后模块 |
 |---|---|---|
-| `extract_chains(address)` | 对一个函数运行当前链引擎，返回规则链证据 | `statement_taint` / `ctree_taint` |
+| `extract_chains(address)` | 运行当前链引擎，返回链证据；0 链时附带 `source_classes` | `statement_taint` / `ctree_taint` |
 | `classify_source(name)` | 判断被调函数是请求 API、配置 API 还是未知 | `source_catalog` |
 | `entry_role(name)` | 判断函数是 handler、handler_callee 还是 unreachable | `entry_chain` |
 
 这些工具仍然经过 `gate.py` 的工具白名单、地址来源、去重和预算检查；结果写入证据账本，
 只能作为证据，不能直接修改 keep。模型每轮最多请求 4 个工具；如果只有调用点地址，
 先 `function_at` 再 `extract_chains`/`entry_role`。
+
+`extract_chains` 的 `source_classes` 会把函数里识别到的 `GetValue` / `websGetVar`
+等 helper 标成 `config_api` / `request_api` / `request_getter`，帮助模型区分配置值和
+请求值；它仍然是证据，不是最终结论。
 
 ---
 

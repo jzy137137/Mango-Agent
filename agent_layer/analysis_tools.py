@@ -8,6 +8,8 @@ evidence, never a final keep decision.
 """
 from __future__ import annotations
 
+import re
+
 import ctree_taint
 import entry_chain
 import source_catalog
@@ -20,6 +22,8 @@ TOOLS = {
     'classify_source': {'name'},
     'entry_role': {'name'},
 }
+CALL = re.compile(r'\b([A-Za-z_]\w*)\s*\(')
+KNOWN_SOURCES = frozenset(source_catalog.REQUEST_APIS) | frozenset(source_catalog.CONFIG_APIS)
 
 
 def _engine(ida):
@@ -45,9 +49,37 @@ def _extract_chains(ida, args):
         raise ValueError(f'extract_chains does not support chain_engine={engine!r}')
     if not isinstance(rows, list):
         raise ValueError('analysis engine returned a non-list chain result')
+    source_classes = _source_classes(ida, address, rows)
     return {'tool': 'extract_chains', 'address': address,
             'requested_address': requested, 'engine': engine,
-            'count': len(rows), 'chains': rows}
+            'count': len(rows), 'chains': rows,
+            'source_classes': source_classes}
+
+
+def _source_classes(ida, address, chains):
+    """Classify source helpers when the engine cannot name them itself."""
+    names = set()
+    for chain in chains:
+        source = chain.get('source') if isinstance(chain, dict) else None
+        api = source.get('api') if isinstance(source, dict) else None
+        if api:
+            names.add(str(api))
+    if not names:
+        try:
+            body = ida.execute('decompile', {'address': address})
+        except Exception:
+            body = None
+        code = body.get('code') if isinstance(body, dict) else body
+        if not isinstance(code, str):
+            code = str(code or '')
+        names = set(CALL.findall(code)) & KNOWN_SOURCES
+    result = {}
+    for name in sorted(names)[:12]:
+        try:
+            result[name] = source_catalog.classify(ida, name)
+        except Exception:
+            continue
+    return result
 
 
 def _classify_source(ida, args):

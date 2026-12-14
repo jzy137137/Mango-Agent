@@ -123,7 +123,43 @@ status：completed
 
 这轮模型没有调用 `classify_source`，说明提示词/行为仍有波动；但 `extract_chains` / `entry_role` 已经稳定进入发现流程。
 
-## 7. 这轮暴露的问题
+## 7. 第五轮：source_classes 让模型修正结论
+
+运行目录：`runs/explore-20261214-140118-e3ce82`
+
+```text
+status：completed
+round：6
+tool_calls：22
+```
+
+这轮 `extract_chains` 已经开始返回 `source_classes`：
+
+```text
+extract_chains(0x61934)
+→ sub_2BA8C: request_getter
+```
+
+模型据此把 `formSetSpeedWan` 判断为：
+
+```text
+请求参数 → sprintf → bof 类 sink
+doSystemCmd 的实参是常量/整型
+→ cmdi 不支持（contradicted）
+```
+
+另一个候选 `TendaTelnet`：
+
+```text
+GetValue("lan.ip") → doSystemCmd("telnetd -b %s &")
+GetValue 是 config_api，不是 HTTP 请求源
+→ 外部可控性未证实（insufficient_evidence）
+```
+
+这一轮模型同时用到了 `classify_source`、`extract_chains`、`entry_role`，
+并且会根据 `source_classes` 修正自己最初过宽的 cmdi 假设。
+
+## 8. 这轮暴露的问题
 
 1. **链引擎不认 `GetValue` 这类配置来源**  
    `extract_chains` 在两处都返回 0 条链；模型只能把它当作“规则链未确认”，无法得到配置来源的链证据。  
@@ -139,7 +175,7 @@ status：completed
 4. **`next_steps` 缺失导致最后一轮被拒**  
    已改为可选，默认空列表；这是协议容错，不改变证据要求。
 
-## 8. 下一步
+## 9. 下一步
 
 1. 让 `classify_source` 稳定被调用（这一轮模型又漏掉了），必要时加协议约束；
 2. M1–M4 agent 层已经合入 `agent/online-deepseek`，继续补 route 与本地工具的组合测试；
