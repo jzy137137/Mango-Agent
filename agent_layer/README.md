@@ -14,6 +14,7 @@ agent_layer/
 ├── objective_eval.py fast/balanced/accurate 的 seeded 对照运行器
 ├── cost_model.py  有限策略集的耗时/覆盖估算与降档
 ├── path_search.py 有限动作集上的穷举路径规划
+├── metrics.py     运行耗时/首次证据/轮次/人工介入指标
 ├── tests/        纯合成数据的回归测试
 └── README.md     本文档
 ```

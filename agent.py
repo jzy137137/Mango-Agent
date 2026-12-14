@@ -15,6 +15,7 @@ from credentials import load_key
 from external_tool import ExternalTool, external_limits
 from agent_layer import memory as agent_memory
 from agent_layer import analysis_tools
+from agent_layer import metrics as agent_metrics
 from agent_layer import task as agent_task
 from agent_layer import route as agent_route
 
@@ -569,6 +570,15 @@ def report(run_dir, state):
         lines += [f'- 汇点：{candidate.get("sink", {}).get("function")} @ {candidate.get("sink", {}).get("ins_addr")}',
                   f'- Mango 原始排名：{candidate.get("rank")}（不是漏洞概率）']
     lines += ['- 动态验证：未执行', '- 人工核验：待完成', '']
+    if state.get('metrics'):
+        m = state['metrics']
+        lines += ['## 运行指标', '',
+                  f'- 总耗时：{m.get("elapsed_seconds")}s',
+                  f'- 首次分析证据：{m.get("time_to_first_evidence_seconds")}s',
+                  f'- 模型轮次：{m.get("model_rounds")}',
+                  f'- 工具调用：{m.get("tool_calls")}',
+                  f'- 失败工具调用：{m.get("failed_tool_calls")}',
+                  f'- 人工介入：{m.get("human_interventions")}', '']
     if state.get('tool_allowlist') or state.get('scope_addresses'):
         lines += ['## 本次范围', '']
         if state.get('tool_allowlist'):
@@ -802,6 +812,7 @@ def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_r
               'max_tool_calls': config.get('max_tool_calls', 16)}
     state = {'schema': SCHEMA, 'analysis_kind': 'autonomous', 'status': 'pending_model',
              'mode': mode, 'bound_binary': str(binary), 'binary_sha256': sha256,
+             'started_at': time.time(),
              'ida_metadata': metadata, 'allow_mango': allow_mango,
              'objective': objective,
              'task': agent_task.build(goal=goal,
@@ -839,6 +850,9 @@ def run_api(run_dir, state, ida, config):
         agent_memory.remember(state, config)
         persist(run_dir, state, config)
         raise
+    finally:
+        state['metrics'] = agent_metrics.summarize(state)
+        persist(run_dir, state, config)
 
 
 def main():
@@ -1321,6 +1335,7 @@ def main():
         check_identity(data, metadata)
         state = {"schema": SCHEMA, "status": "pending_model", "mode": args.mode,
                  'analysis_kind': 'review', 'allow_mango': bool(args.binary),
+                 'started_at': time.time(),
                  'objective': objective,
                  "binary_sha256": data["sha256"], "ida_metadata": metadata,
                  "candidate": data["closures"][args.candidate], "round": 0,

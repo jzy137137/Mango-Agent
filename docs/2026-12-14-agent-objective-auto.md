@@ -242,6 +242,23 @@ candidate_queue / classify_source / extract_chains / entry_role
 
 这仍然是 **有限动作集上的穷举**，不是对所有可能工具序列的数学全局最优。
 
+### 运行指标
+
+API 运行现在会在 `state.json` 和报告中记录：
+
+```text
+elapsed_seconds
+time_to_first_evidence_seconds
+model_rounds
+tool_calls
+failed_tool_calls
+human_interventions
+```
+
+其中 API 模式的人工介入记为 0，handoff 模式记为 1。这样“调用工具更快”
+就有了可比较的指标，而不是只靠体感。首次证据指标不把启动时的
+`functions` / `string_page` 目录枚举算进去，只看第一次真正的分析工具结果。
+
 #### plan v1 对照结果（negative）
 
 在 4 个 cmdi 真值上跑 `--plan`：
