@@ -91,6 +91,23 @@ TOOLS = {
 }
 LOCAL_TOOLS = analysis_tools.TOOLS
 
+# Coarse execution profiles. They bound the loop; the model still chooses the
+# actual tool sequence from the evidence it sees.
+OBJECTIVE_PROFILES = {
+    'fast': {'max_rounds': 4, 'max_tool_calls': 12},
+    'balanced': {'max_rounds': 6, 'max_tool_calls': 16},
+    'accurate': {'max_rounds': 8, 'max_tool_calls': 24},
+}
+
+
+def apply_objective(config, objective):
+    """Apply one of the bounded time/accuracy profiles to a run config."""
+    profile = OBJECTIVE_PROFILES.get(objective)
+    if profile is None:
+        raise ValueError('objective must be fast, balanced or accurate')
+    config.update(profile)
+    return profile
+
 DISCOVERY_TOOLS = '''
 Additional read-only tools: functions(offset, count), string_page(offset, count).
 offset is a nonnegative integer, count an integer in 1..100. Follow next_offset for pagination.
@@ -307,6 +324,19 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          'Results are unverified candidates. Choose only when useful. '
                          'A timed-out call may return partial=true; treat partial candidates as '
                          'hypotheses, not a complete run.')
+    objective = state.get('objective')
+    if objective == 'fast':
+        instructions += ('\nObjective fast: prefer candidate_queue, extract_chains and entry_role; '
+                         'avoid broad decompile/callers work unless needed; finish as soon as the '
+                         'available evidence is enough for a bounded finding.')
+    elif objective == 'accurate':
+        instructions += ('\nObjective accurate: prefer complete source, chain and reachability '
+                         'evidence; do not call a finding supported without source classification '
+                         'and chain evidence; if Mango is enabled, use it only for high-value '
+                         'candidates and treat partial results as hypotheses.')
+    elif objective == 'balanced':
+        instructions += ('\nObjective balanced: balance evidence depth against round/tool budget; '
+                         'prefer the cheapest tool that can resolve the current question.')
     plugin_descriptions = state.get('plugin_descriptions', [])
     if plugin_descriptions:
         instructions += '\nAdditional registered plugins (invoke only when useful): ' + json.dumps(plugin_descriptions, ensure_ascii=False)
@@ -730,7 +760,7 @@ def bind_tools(ida, state, config, run_dir):
 
 
 def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_root=None,
-                      allowlist=None, scope=None, seeds=None):
+                      allowlist=None, scope=None, seeds=None, objective=None):
     binary = Path(binary).resolve(strict=True)
     with binary.open('rb') as stream:
         if stream.read(4) != b'\x7fELF':
@@ -752,6 +782,7 @@ def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_r
     state = {'schema': SCHEMA, 'analysis_kind': 'autonomous', 'status': 'pending_model',
              'mode': mode, 'bound_binary': str(binary), 'binary_sha256': sha256,
              'ida_metadata': metadata, 'allow_mango': allow_mango,
+             'objective': objective,
              'task': agent_task.build(goal=goal,
                                       focus=focus, workflow='autonomous_static_analysis',
                                       binary=str(binary), limits=limits),
@@ -867,6 +898,20 @@ def main():
     explore.add_argument('--route', help='agent-route/1 JSON；workflow 必须是 autonomous_static_analysis')
     explore.add_argument('--seed', action='append', default=[],
                          help='重点函数地址，可重复；启动时先 decompile 作为证据')
+    explore.add_argument('--objective', choices=sorted(OBJECTIVE_PROFILES),
+                         help='执行偏好：fast / balanced / accurate')
+    auto = sub.add_parser('auto', help='一条命令：任务 → explore；通过 objective 控制速度和证据深度')
+    auto.add_argument('task')
+    auto.add_argument('--binary', required=True)
+    auto.add_argument('--focus', choices=['cmdi', 'overflow', 'general'], default='cmdi')
+    auto.add_argument('--mode', choices=['api', 'handoff'], default='api')
+    auto.add_argument('--objective', choices=sorted(OBJECTIVE_PROFILES), default='balanced')
+    auto.add_argument('--allow-mango', action='store_true', help='显式允许模型调用 Mango')
+    auto.add_argument('--max-rounds', type=int)
+    auto.add_argument('--max-tools', type=int)
+    auto.add_argument('--tools')
+    auto.add_argument('--scope')
+    auto.add_argument('--seed', action='append', default=[])
     batch = sub.add_parser('batch', help='收集危险符号引用，按调用者函数逐项静态分析')
     batch.add_argument('binary')
     batch.add_argument('--focus', choices=['cmdi', 'overflow', 'general'], default='cmdi')
@@ -918,6 +963,11 @@ def main():
                         help='规则不确定时允许模型生成 route 草案（程序仍会校验）')
     router.add_argument('--write', help='把 route JSON 写到指定文件，供 --route 使用')
     args = p.parse_args()
+    if args.command == 'auto':
+        # `auto` is the one-command explore entry point; it never consumes a
+        # separate route file, so the task itself defines the workflow.
+        args.command = 'explore'
+        args.route = None
     if args.command in {'tools', 'plugin'}:
         from plugin_system import PluginRegistry, write_template
         if args.command == 'plugin' and args.plugin_action == 'init':
@@ -1123,6 +1173,11 @@ def main():
                 if Path(route['binary']).resolve() != Path(args.binary).resolve():
                     raise ValueError('route binary does not match the positional binary')
             config.update(route['limits'])
+        objective = getattr(args, 'objective', None)
+        if objective:
+            if route:
+                raise ValueError('--route cannot be combined with --objective')
+            apply_objective(config, objective)
         for name, value in [('max_rounds', args.max_rounds), ('max_tool_calls', args.max_tools)]:
             if value is not None:
                 if value < 1:
@@ -1132,7 +1187,8 @@ def main():
         allowlist = route['tool_allowlist'] if route else args.tools
         scope = route['scope_addresses'] if route else args.scope
         run_dir, state = start_exploration(args.binary, focus, args.mode, ida, config, args.allow_mango,
-                                           allowlist=allowlist, scope=scope, seeds=args.seed)
+                                           allowlist=allowlist, scope=scope, seeds=args.seed,
+                                           objective=objective)
         if route:
             agent_route.apply_to_state(state, route, note=note)
         elif args.task:

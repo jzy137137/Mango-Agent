@@ -280,9 +280,22 @@ batch 还要求：
 python agent.py explore <elf> --tools decompile,xrefs,callers --scope 0x451a8,0x2ba8c
 python agent.py review --results <json> --candidate 0 --tools decompile --scope 0x451a8
 python agent.py explore <elf> --seed 0x451a8 --seed 0x4f82c --task "重点复核这两个函数"
+python agent.py auto "找命令注入" --binary <elf> --objective fast
+python agent.py explore <elf> --task "完整复核命令注入" --objective accurate
 ```
 
 `--seed` 可重复；启动时先对每个重点函数做一次 `decompile` 取证，再把结果交给模型。
+
+`--objective` 只改变预算和提示倾向，不改变模型“自己选下一步工具”的机制：
+
+| objective | 轮数 | 工具数 | 倾向 |
+|---|---:|---:|---|
+| `fast` | 4 | 12 | 先用 `candidate_queue` / `extract_chains` / `entry_role`，尽快收束 |
+| `balanced` | 6 | 16 | 速度和证据深度折中 |
+| `accurate` | 8 | 24 | 更完整的来源、链、可达性证据 |
+
+`auto` 是 `explore` 的一条命令入口；Mango 这类完整工具仍要显式 `--allow-mango`，
+不会被 objective 自动打开。
 
 也可用配置项 `agent_tool_allowlist` / `agent_scope_addresses`。规则：
 

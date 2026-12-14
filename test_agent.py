@@ -169,6 +169,24 @@ class TestAgent(unittest.TestCase):
                 e['tool'] == 'decompile' and e['args'] == {'address': '0x2000'}
                 for e in state['evidence']))
 
+    def test_objective_profiles_bound_the_loop(self):
+        config = {}
+        agent.apply_objective(config, 'fast')
+        self.assertEqual(config, {'max_rounds': 4, 'max_tool_calls': 12})
+        agent.apply_objective(config, 'accurate')
+        self.assertEqual(config, {'max_rounds': 8, 'max_tool_calls': 24})
+        with self.assertRaises(ValueError):
+            agent.apply_objective(config, 'unknown')
+
+    def test_objective_is_added_to_the_packet(self):
+        state = {'evidence': [], 'round': 0, 'tool_calls': 0,
+                 'binary_sha256': 'synthetic', 'status': 'pending_model',
+                 'analysis_kind': 'autonomous', 'objective': 'fast'}
+        config = {'max_evidence_chars': 1000, 'max_rounds': 4,
+                  'max_tool_calls': 12, 'agent_memory_hints': False}
+        packet = agent.request_packet(state, config)
+        self.assertIn('Objective fast', packet['instructions'])
+
     def test_autonomous_http_model_and_ida_without_mango_results(self):
         with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder, patch.dict('os.environ', {'SYNTHETIC_TEST_KEY': 'synthetic-not-a-secret'}):
             self.ida.mango = object()  # previous run's capability must not leak into default-off exploration
