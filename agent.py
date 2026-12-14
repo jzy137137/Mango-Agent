@@ -63,6 +63,8 @@ entry_role(name) reports handler / handler_callee / unreachable.
 When a candidate function is identified, call extract_chains(address) for its chain evidence
 and entry_role(name) for reachability before claiming a supported finding. Decompilation alone
 is not a substitute for the project's chain analysis.
+For helper calls such as GetValue/websGetVar/GetVar, call classify_source(name) before treating
+the value as external input; config and request sources lead to different conclusions.
 Return at most 4 tool requests per round. If you only have a call-site address, call
 function_at(address) first; extract_chains and entry_role expect a function start/name.
 Use function_at to resolve a call-site address to its containing function before callers/callees.
