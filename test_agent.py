@@ -189,6 +189,16 @@ class TestAgent(unittest.TestCase):
         packet = agent.request_packet(state, config)
         self.assertIn('Objective fast', packet['instructions'])
 
+    def test_path_plan_is_added_to_the_packet(self):
+        state = {'evidence': [], 'round': 0, 'tool_calls': 0,
+                 'binary_sha256': 'synthetic', 'status': 'pending_model',
+                 'analysis_kind': 'autonomous',
+                 'path_plan': {'actions': ['candidate_queue', 'extract_chains']}}
+        config = {'max_evidence_chars': 1000, 'max_rounds': 4,
+                  'max_tool_calls': 12, 'agent_memory_hints': False}
+        packet = agent.request_packet(state, config)
+        self.assertIn('Bounded plan suggestion', packet['instructions'])
+
     def test_autonomous_http_model_and_ida_without_mango_results(self):
         with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder, patch.dict('os.environ', {'SYNTHETIC_TEST_KEY': 'synthetic-not-a-secret'}):
             self.ida.mango = object()  # previous run's capability must not leak into default-off exploration

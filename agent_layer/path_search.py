@@ -1,0 +1,58 @@
+"""Exhaustive planner over a small, explicit tool-action portfolio.
+
+This is a bounded global search over subsets of a fixed action set. It is not a
+search over every possible tool sequence or a learned policy; it gives the agent
+a cost-aware plan that it may follow or revise with new evidence.
+"""
+from __future__ import annotations
+
+ACTIONS = {
+    'candidate_queue': {'seconds': 1.5, 'coverage': 0.15, 'requires_mango': False},
+    'classify_source': {'seconds': 0.2, 'coverage': 0.20, 'requires_mango': False},
+    'extract_chains': {'seconds': 1.5, 'coverage': 0.35, 'requires_mango': False},
+    'entry_role': {'seconds': 0.2, 'coverage': 0.20, 'requires_mango': False},
+    'decompile': {'seconds': 0.5, 'coverage': 0.10, 'requires_mango': False},
+    'callers': {'seconds': 0.3, 'coverage': 0.10, 'requires_mango': False},
+    'mango_focused': {'seconds': 120.0, 'coverage': 0.40, 'requires_mango': True},
+    'mango_full': {'seconds': 1800.0, 'coverage': 0.50, 'requires_mango': True},
+}
+ORDER = tuple(ACTIONS)
+REQUIRED = {'extract_chains', 'entry_role'}
+
+
+def search(objective='balanced', time_budget=None, allow_mango=False, seeded=False):
+    """Enumerate all action subsets and return the best bounded plan."""
+    best = None
+    count = len(ORDER)
+    for mask in range(1 << count):
+        selected = {ORDER[index] for index in range(count) if mask & (1 << index)}
+        if not seeded and 'candidate_queue' not in selected:
+            continue
+        if not REQUIRED <= selected:
+            continue
+        if any(ACTIONS[name]['requires_mango'] and not allow_mango for name in selected):
+            continue
+        seconds = sum(ACTIONS[name]['seconds'] for name in selected)
+        if time_budget is not None and seconds > time_budget:
+            continue
+        coverage = min(1.0, sum(ACTIONS[name]['coverage'] for name in selected))
+        if objective == 'fast':
+            score = (-seconds, coverage)
+        elif objective in {'accurate', 'maximum'}:
+            score = (coverage, -seconds)
+        else:
+            score = (coverage / seconds if seconds else 0, coverage)
+        candidate = {'actions': [name for name in ORDER if name in selected],
+                     'seconds': round(seconds, 2),
+                     'coverage': round(coverage, 2),
+                     'objective': objective,
+                     'feasible': True,
+                     'score': score}
+        if best is None or candidate['score'] > best['score']:
+            best = candidate
+    if best is None:
+        return {'actions': [], 'seconds': 0.0, 'coverage': 0.0,
+                'objective': objective, 'feasible': False,
+                'reason': 'no action subset fits the budget'}
+    best.pop('score', None)
+    return best

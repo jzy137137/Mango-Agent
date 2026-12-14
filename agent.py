@@ -349,6 +349,11 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
     elif objective == 'balanced':
         instructions += ('\nObjective balanced: balance evidence depth against round/tool budget; '
                          'prefer the cheapest tool that can resolve the current question.')
+    plan = state.get('path_plan')
+    if plan and plan.get('actions'):
+        instructions += ('\nBounded plan suggestion: ' + ' -> '.join(plan['actions']) +
+                         '. Follow it when the evidence still fits; revise it if a tool '
+                         'contradicts the plan or a cheaper high-value query appears.')
     plugin_descriptions = state.get('plugin_descriptions', [])
     if plugin_descriptions:
         instructions += '\nAdditional registered plugins (invoke only when useful): ' + json.dumps(plugin_descriptions, ensure_ascii=False)
@@ -916,6 +921,8 @@ def main():
                          help='执行偏好：fast / balanced / accurate')
     explore.add_argument('--time-budget', type=float,
                          help='本次期望的 wall-clock 秒数；低于 profile 估算时自动降档')
+    explore.add_argument('--plan', action='store_true',
+                         help='用有限动作集搜索并给模型一条成本感知的建议路径')
     auto = sub.add_parser('auto', help='一条命令：任务 → explore；通过 objective 控制速度和证据深度')
     auto.add_argument('task')
     auto.add_argument('--binary', required=True)
@@ -924,6 +931,8 @@ def main():
     auto.add_argument('--objective', choices=sorted(OBJECTIVE_PROFILES), default='balanced')
     auto.add_argument('--time-budget', type=float,
                       help='本次期望的 wall-clock 秒数；低于 profile 估算时自动降档')
+    auto.add_argument('--plan', action='store_true',
+                      help='用有限动作集搜索并给模型一条成本感知的建议路径')
     auto.add_argument('--allow-mango', action='store_true', help='显式允许模型调用 Mango')
     auto.add_argument('--max-rounds', type=int)
     auto.add_argument('--max-tools', type=int)
@@ -1224,6 +1233,11 @@ def main():
             if route:
                 raise ValueError('--route cannot be combined with --objective')
             apply_objective(config, objective)
+        plan = None
+        if getattr(args, 'plan', False):
+            from agent_layer import path_search
+            plan = path_search.search(objective or 'balanced', time_budget,
+                                      bool(args.allow_mango), bool(args.seed))
         for name, value in [('max_rounds', args.max_rounds), ('max_tool_calls', args.max_tools)]:
             if value is not None:
                 if value < 1:
@@ -1235,6 +1249,8 @@ def main():
         run_dir, state = start_exploration(args.binary, focus, args.mode, ida, config, args.allow_mango,
                                            allowlist=allowlist, scope=scope, seeds=args.seed,
                                            objective=objective)
+        if plan is not None:
+            state['path_plan'] = plan
         if strategy:
             state['cost_strategy'] = strategy
         if route:

@@ -202,6 +202,27 @@ closures：30
 作为对照，之前完整 cmdi Mango 跑了 30 分钟并超时、留下 82 条候选。
 focused 模式没有完整跑完，但显著缩短了时间，并且 partial 结果可以继续使用。
 
+### bounded 路径搜索
+
+`auto` / `explore` 支持：
+
+```powershell
+python agent.py auto "找命令注入" --binary httpd `
+  --objective balanced --time-budget 15 --plan
+```
+
+`path_search.py` 会在有限动作集上穷举：
+
+```text
+candidate_queue / classify_source / extract_chains / entry_role
+/ decompile / callers / mango_focused / mango_full
+```
+
+按 objective 和 time budget 选一组动作，作为 packet 里的建议路径。
+模型可以按证据修正，不会被强制锁死。
+
+这仍然是 **有限动作集上的穷举**，不是对所有可能工具序列的数学全局最优。
+
 还没有的：
 
 ```text

@@ -13,6 +13,7 @@ agent_layer/
 ├── candidate_coverage.py 候选队列对 AC15 真值的覆盖检查
 ├── objective_eval.py fast/balanced/accurate 的 seeded 对照运行器
 ├── cost_model.py  有限策略集的耗时/覆盖估算与降档
+├── path_search.py 有限动作集上的穷举路径规划
 ├── tests/        纯合成数据的回归测试
 └── README.md     本文档
 ```
@@ -302,6 +303,11 @@ python agent.py explore <elf> --task "完整复核命令注入" --objective accu
 
 `auto` / `explore` 还支持 `--time-budget`；预算不足时由
 `agent_layer/cost_model.py` 在有限策略集里降档，而不是硬跑完整预算。
+
+加上 `--plan` 会再用 `path_search.py` 在
+`candidate_queue / classify_source / extract_chains / entry_role / decompile /
+callers / mango_focused / mango_full` 的动作子集上穷举，给模型一条成本感知的
+建议路径。它仍是**有限动作集上的 bounded search**，不是所有工具序列的数学全局最优。
 
 也可用配置项 `agent_tool_allowlist` / `agent_scope_addresses`。规则：
 
