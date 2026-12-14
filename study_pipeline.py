@@ -7,7 +7,9 @@ import uuid
 import time
 import agent
 import backward_slice
+import candidate_scope
 import ctree_taint
+import function_judge
 from flow_analysis import Extractor, masked, split_args, statements
 import endpoint_analysis
 import page_endpoint_analysis
@@ -127,6 +129,8 @@ class Pipeline:
                 self.target_names = {str(name).lower() for name in names or []}
             except Exception:
                 self.target_names = None
+        self.candidate_scope = candidate_scope.load(
+            self.config.get('candidate_scope_path'))
         per_chain = self.config.get('fact_requests_per_chain', 4)
         if type(per_chain) is not int or per_chain < 1:
             raise ValueError('fact_requests_per_chain must be a positive integer')
@@ -475,6 +479,35 @@ class Pipeline:
                                 {'function_address': info.get('address'),
                                  'function': info.get('name', '')}, str(exc))
 
+    def chain_missing_evidence(self, chain):
+        """What this chain has not proven yet (fwmap's missing_evidence field)."""
+        missing = []
+        source = chain.get('source') or {}
+        sink = chain.get('sink') or {}
+        write = chain.get('memory_write') or {}
+        if not source.get('api') or source.get('kind') in {'unknown', 'unresolved',
+                                                           'external_wrapper_unresolved'}:
+            missing.append('source-not-resolved-to-request-api')
+        if not source.get('source_param'):
+            missing.append('source-param-unknown')
+        if not chain.get('guard'):
+            missing.append('no-guard-evidence')
+        destination = write.get('destination')
+        capacity = (destination.get('capacity_bytes') if isinstance(destination, dict)
+                    else write.get('capacity'))
+        if sink.get('api') in {'strcpy', 'strcat', 'sprintf', 'vsprintf', 'memcpy',
+                               'strncpy', 'sscanf'} and not capacity:
+            missing.append('destination-capacity-unknown')
+        if chain.get('sink_verified') is False:
+            missing.append('induced-sink-unverified')
+        if not chain.get('ctree_call_address') and not isinstance(sink.get('index'), int):
+            missing.append('call-site-unresolved')
+        endpoint_mapped = any(str(m.get('handler_address', '')).lower() == str(self.address).lower()
+                              for m in (self.mappings or []) if isinstance(m, dict))
+        if not endpoint_mapped:
+            missing.append('endpoint-unmapped')
+        return missing
+
     def source_provenance(self, chain):
         """Deterministic source-origin SOP: direct API, config, wrapper, table."""
         source = chain.get('source', {})
@@ -579,19 +612,80 @@ class Pipeline:
                 _, rows = statements(function.get('code', ''))
             except ValueError:
                 continue
-            for row in rows[:40]:
+            anchors = [chain.get('source', {}).get('index'),
+                       chain.get('sink', {}).get('index')]
+            anchor_lines = [anchor + 1 for anchor in anchors if isinstance(anchor, int)]
+            for row in rows[:160]:
+                if anchor_lines:
+                    distance = min(abs(row.get('line', 0) - anchor) for anchor in anchor_lines)
+                    if distance > 14:
+                        continue
                 code = ' '.join(str(row.get('code', '')).split())
                 lines.append(f"[{function['evidence_id']}:{row['index']}] {code}")
+            # Array declarations carry the destination capacity; without them a
+            # capacity-exceeding write cannot be judged from the statement list.
+            declarations = []
+            for raw in str(function.get('code', '')).splitlines():
+                body = raw.split('*/')[-1].strip()
+                if re.match(r'(?:char|BYTE|_BYTE|unsigned char|__int8|int|short|__int16)\b', body) \
+                        and '[' in body and '(' not in body.split('[')[0]:
+                    declarations.append(' '.join(body.split()))
+            if declarations:
+                lines.append(f"[{function['evidence_id']}:decl] " + '; '.join(declarations[:20]))
         endpoint_text = '; '.join(
             f"{m.get('endpoint')} -> {m.get('handler')} ({m.get('mapping_status')})"
             for m in self.mappings[:8])
         if endpoint_text:
             lines.append('[endpoint] ' + endpoint_text)
+        source_api = str((chain.get('source') or {}).get('api') or '')
+        if source_api and self._looks_like_param_getter(source_api):
+            try:
+                getter = ' '.join(str(self.resolve(source_api).get('code') or '').split())
+                lines.append(f'[getter] {source_api} reads a request-object field and looks '
+                             f'the field name up: {getter[:700]}')
+            except Exception:
+                pass
         auth = self.auth_evidence or {}
         if auth:
             lines.append('[auth] ' + str(auth.get('evidence') or auth.get('status') or 'unknown'))
         text = '\n'.join(lines)
         return text[:self.config.get('max_evidence_chars', 12000)]
+
+    def _inferred_getter(self, api):
+        """A wrapper called with many distinct field-name literals is a getter."""
+        name = str(api or '').lower()
+        for item in self.inferred_apis or []:
+            if item.get('kind') != 'private_source_candidate':
+                continue
+            if str(item.get('function') or '').lower() != name:
+                continue
+            strings = item.get('distinct_string_arguments') or []
+            if int(item.get('call_sites') or 0) >= 3 and len(strings) >= 3:
+                return True
+        return self._looks_like_param_getter(api)
+
+    def _looks_like_param_getter(self, api):
+        """A wrapper that reads the request object and looks a name up in it."""
+        name = str(api or '')
+        if not re.match(r'^(?:sub|FUN)_', name, re.I):
+            return False
+        cache = getattr(self, '_getter_cache', None)
+        if cache is None:
+            cache = {}
+            self._getter_cache = cache
+        if name in cache:
+            return cache[name]
+        result = False
+        try:
+            code = str(self.resolve(name).get('code') or '')
+            # Request-object field access plus a call that takes the field name:
+            #   v6 = sub_1FBF4(*(_DWORD *)(a1 + 32), (const char *)a2);
+            result = bool(re.search(r'a1\s*\+\s*(?:0x[0-9a-fA-F]+|\d+)', code)) and bool(
+                re.search(r'\(\s*(?:const\s+)?char\s*\*\s*\)\s*a2\b', code))
+        except Exception:
+            result = False
+        cache[name] = result
+        return result
 
     def _constrain_focused(self, chain, field, value):
         """Deterministic guards for one-fact answers; model cannot overclaim."""
@@ -601,7 +695,8 @@ class Pipeline:
         kind = str(source.get('kind') or '')
         if field == 'input_controlled':
             if kind == 'external_input_candidate' and api.lower().startswith(('sub_', 'fun_')):
-                return 'unknown', 'wrapper_source_unresolved'
+                if not self._inferred_getter(api):
+                    return 'unknown', 'wrapper_source_unresolved'
             if kind in {'controllability_unverified', 'unknown'}:
                 return 'unknown', 'source_provenance_unresolved'
             if kind == 'configuration_unverified' and value == 'yes':
@@ -869,7 +964,9 @@ class Pipeline:
                                   and m.get('mapping_status') == 'found' for m in self.mappings)
             auth_checked = bool(getattr(self, 'fwmap_auth', None))
             m3_loaded = bool(getattr(self, 'fwmap_m3', None))
-            capacity = (write.get('destination') or {}).get('capacity_bytes')
+            destination = write.get('destination')
+            capacity = (destination.get('capacity_bytes') if isinstance(destination, dict)
+                        else write.get('capacity'))
             capacity_known = capacity is not None
             sop_missing = []
             if not endpoint_mapped:
@@ -1084,8 +1181,13 @@ class Pipeline:
     def ctree_chains(self):
         body = self.body(self.address)
         evidence_id = body.get('evidence_id', 'CTREE')
+        if self.config.get('chain_engine') == 'statement':
+            import statement_taint
+            source_rows = statement_taint.analyze(self.ida, str(self.address))
+        else:
+            source_rows = ctree_taint.analyze(self.ida, str(self.address))
         rows = []
-        for chain in ctree_taint.analyze(self.ida, str(self.address)):
+        for chain in source_rows:
             for side in ('source', 'sink'):
                 item = chain.get(side) or {}
                 item.setdefault('function_address', self.address)
@@ -1141,7 +1243,7 @@ class Pipeline:
             if not self.engine.chains or ambiguous:
                 self.analyze_upstream_callers(self.config.get('study_max_callers', 4))
             flow = self.engine.result()
-            if self.config.get('chain_engine') == 'own_ctree':
+            if self.config.get('chain_engine') in {'own_ctree', 'statement'}:
                 flow['chains'] = self.ctree_chains()
             else:
                 flow['chains'] = self.merge_chain_engines(flow['chains'])
@@ -1156,6 +1258,24 @@ class Pipeline:
                 except Exception as exc:
                     self.engine.gap('reference_label_import_failed', {'function_address': self.address}, str(exc))
             self.endpoints(routes, flow['chains'])
+            # Own M2-lite: being a registered handler is endpoint-mapping
+            # evidence, so fact grading can treat the candidate as reachable
+            # even when no fwmap M2 file is configured.
+            entry_position = {'role': 'unknown', 'via': ''}
+            try:
+                import entry_chain
+                handler_name = self.functions.get(self.address, {}).get('name', '')
+                entry_position = entry_chain.role(self.ida, handler_name, self.address)
+                if entry_position['role'] == 'handler':
+                    self.mappings.append({'endpoint': '(registered handler)',
+                                          'handler_address': self.address,
+                                          'handler_name': handler_name,
+                                          'mapping_status': 'found',
+                                          'source': 'registration'})
+            except Exception:
+                pass
+            for chain in flow['chains']:
+                chain['missing_evidence'] = self.chain_missing_evidence(chain)
             ordered = sorted(enumerate(flow['chains']), key=lambda item: (
                 item[1]['source']['kind'] != 'external_input_candidate',
                 item[1]['sink']['api'] in {'strncpy', 'memcpy'}))
@@ -1279,12 +1399,39 @@ class Pipeline:
                     output['function'], output['address'],
                     {'endpoints': self.mappings, 'auth': self.auth_evidence,
                      'entry_xrefs': self.entry_xrefs,
-                     'handler_only': self.config.get('chain_engine') != 'own_ctree',
-                     'readonly_filter': self.config.get('chain_engine') == 'own_ctree',
+                     'handler_only': self.config.get('chain_engine') not in {'own_ctree', 'statement'},
+                     'readonly_filter': self.config.get('chain_engine') in {'own_ctree', 'statement'},
                      'target_allowed': (self.target_names is None
-                                        or str(output.get('function', '')).lower() in self.target_names)})
+                                        or str(output.get('function', '')).lower() in self.target_names),
+                     'candidate_allowed': candidate_scope.allows(
+                         self.candidate_scope, self.address, output.get('function'))})
+                judge_context = dict(self.config)
+                judge_context['candidate_allowed'] = candidate_scope.allows(
+                    self.candidate_scope, self.address, output.get('function'))
+                judgment = function_judge.evaluate(keep_result, flow['chains'], judge_context)
+                keep_result['judge'] = judgment
+                if keep_result['decision'] == 'keep' and judgment['decision'] != 'keep':
+                    keep_result['decision'] = judgment['decision']
+                    keep_result['filter_reason'] = 'function-judge'
+                if keep_result['decision'] == 'keep' and self.config.get('entry_chain_filter', True):
+                    try:
+                        keep_result['entry_role'] = entry_position['role']
+                        keep_result['entry_via'] = entry_position['via']
+                        if entry_position['role'] == 'unreachable':
+                            keep_result['decision'] = 'filtered'
+                            keep_result['filter_reason'] = 'no-entry-chain'
+                    except Exception:
+                        pass
+                if keep_result['decision'] == 'keep' and not keep_result.get('confirmed'):
+                    # Kept chains exist, but none of them is a direct, verified
+                    # or command sink: keep it as a review candidate instead of
+                    # a confirmed finding.
+                    keep_result['decision'] = 'review'
+                    keep_result['filter_reason'] = 'no-confirmed-chain'
                 output['keep'] = keep_result
-                output['dynamic_queue'] = function_keep.dynamic_queue([keep_result])
+                output['dynamic_queue'] = function_keep.dynamic_queue(
+                    [keep_result], flow['chains'],
+                    self.config.get('dynamic_chains_per_function', 2))
                 agent.save_json(self.folder / 'keep.json', keep_result)
                 agent.save_json(self.folder / 'dynamic-queue.json', output['dynamic_queue'])
             except Exception as exc:
@@ -1301,7 +1448,9 @@ class Pipeline:
                 top_risk = top_priority['risk']
                 text += [f'> **最高优先级：链 {top_priority["chain_index"]} — {top_risk["level"]}（{top_risk["score"]}/100）**',
                          f'> 静态结论：{top_priority["status"]}。优先级只表示先核查，不等于漏洞确认。',
-                         f'> 路径：{top_chain["source"]["api"]} → {top_chain["sink"]["api"]}（{top_chain["sink"]["function"]} @ {top_chain["sink"]["function_address"]}）',
+                         f'> 路径：{top_chain["source"]["api"]} → {top_chain["sink"]["api"]}（'
+                         f'{top_chain["sink"].get("function") or output["function"]} @ '
+                         f'{top_chain["sink"].get("function_address")}）',
                          f'> 理由：{"；".join(top_risk.get("reasons", []))}', '']
             elif not flow['chains']:
                 text += ['本函数没有提取出可核验的数据流链；本轮没有向模型发起判断。',
@@ -1318,6 +1467,29 @@ class Pipeline:
                     f'- 工具动作：{self.state["tool_calls"]}；模型请求：{self.state["model_requests"]}',
                     '- 映射与访问条件分别记录，未执行动态验证。', '']
             text.extend(triage.markdown(triage_data))
+            if output.get('dynamic_queue'):
+                text += ['', '## 动态验证队列（按可利用性排序）', '',
+                         '函数级 keep 不能直接变成 PoC；下面是最值得先验证的链。', '',
+                         '| 链 | 源参数 | 汇 | 参数位 | 优先级 | 理由 |', '|---:|---|---|---:|---:|---|']
+                for item in output['dynamic_queue']:
+                    text.append(f"| {item.get('chain_index')} | {item.get('source_param') or '—'} | "
+                                f"{item.get('sink')} | {item.get('argument_index')} | "
+                                f"{item.get('priority')} | {', '.join(item.get('reasons') or [])} |")
+            chain_view = (output.get('keep') or {}).get('chain_view') or {}
+            if chain_view:
+                every = []
+                for key in ('kept', 'refuted', 'demoted', 'unresolved'):
+                    every.extend(chain_view.get(key) or [])
+                text += ['', '## 链级结论（全部链保留，降级不删除）', '',
+                         '函数级结论只是这张表的汇总；每条链都带着自己的结论、理由和缺失证据。', '',
+                         '| 链 | 来源 | 汇 | 参数位 | 结论 | 理由 | 缺失证据 |',
+                         '|---:|---|---|---:|---|---|---|']
+                for item in sorted(every, key=lambda entry: entry.get('chain_index', 0)):
+                    reason = str(item.get('reason') or '—').replace('|', '/')
+                    missing = ', '.join(item.get('missing_evidence') or []) or '—'
+                    text.append(f"| {item.get('chain_index')} | {item.get('source_api') or '—'} | "
+                                f"{item.get('sink') or '—'} | {item.get('argument_index')} | "
+                                f"{item.get('verdict')} | {reason} | {missing} |")
             if model_block:
                 text += ['模型账户余额不足，复核已暂停。恢复余额后可以从本次目录继续。', '']
             text.extend(manual_review_section(flow['chains'], self.reviews))

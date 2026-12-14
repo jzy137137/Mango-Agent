@@ -47,6 +47,59 @@ class TestFunctionKeep(unittest.TestCase):
             {"handler_only": True})
         self.assertEqual(result["decision"], "filtered")
 
+    def test_dynamic_queue_ranks_chain_level_candidates(self):
+        command = {"source": {"api": "sub_2BA8C", "kind": "external_wrapper_unresolved",
+                              "source_param": "cmdinput"},
+                   "sink": {"api": "doSystemCmd", "arguments": ['"echo %s"', "v"],
+                            "via": "v", "argument_index": 1, "sink_category": "ci"},
+                   "guard": "", "memory_write": {}}
+        copy = {"source": {"api": "sub_2BA8C", "kind": "external_wrapper_unresolved",
+                           "source_param": None},
+                "sink": {"api": "strcpy", "arguments": ["dst", "w"], "via": "w",
+                         "argument_index": 1, "sink_category": "bof"},
+                "guard": "", "memory_write": {"capacity": 64}}
+        result = function_keep.build([copy, command], [], "formX", "0x1000")
+        self.assertEqual(result["decision"], "keep")
+        queue = function_keep.dynamic_queue([result], [copy, command], limit=2)
+        self.assertEqual(len(queue), 2)
+        self.assertEqual(queue[0]["sink"], "doSystemCmd")
+        self.assertIn("command-sink", queue[0]["reasons"])
+        self.assertIn("named-request-parameter", queue[0]["reasons"])
+        self.assertEqual(queue[0]["source_param"], "cmdinput")
+        self.assertEqual(function_keep.dynamic_queue([result], [copy, command], limit=1)[0]["sink"],
+                         "doSystemCmd")
+
+    def test_chain_view_keeps_every_chain(self):
+        kept = chain("doSystemCmd", ["\"%s\"", "x"], "x")
+        demoted = chain("strcpy", ["dst", "other"], "dst")
+        demoted["missing_evidence"] = ["no-guard-evidence"]
+        result = function_keep.build([kept, demoted], [], "f", "0x1")
+        self.assertEqual(result["decision"], "keep")
+        self.assertEqual(result["kept_chain_indices"], [0])
+        self.assertEqual(result["retained_chain_indices"], [0, 1])
+        self.assertEqual(len(result["chain_view"]["kept"]), 1)
+        self.assertEqual(len(result["chain_view"]["demoted"]), 1)
+        self.assertEqual(result["chain_view"]["demoted"][0]["reason"], "taint-in-destination")
+        self.assertEqual(result["chain_view"]["demoted"][0]["missing_evidence"],
+                         ["no-guard-evidence"])
+
+    def test_confirmation_needs_direct_verified_or_command_chain(self):
+        direct = function_keep.build([chain("strcpy", ["dst", "src"], "src")], [], "f", "0x1")
+        self.assertTrue(direct["confirmed"])
+        command = function_keep.build([chain("doSystemCmd", ["\"%s\"", "src"], "src")],
+                                      [], "f", "0x1")
+        self.assertTrue(command["confirmed"])
+        wrapper = {"source": {"api": "sub_2BA8C", "kind": "external_input_candidate",
+                              "source_param": "x"},
+                   "sink": {"api": "strcpy", "arguments": ["dst", "src"], "via": "src",
+                            "argument_index": 1, "sink_category": "bof", "wrapper": "sub_WRAP"},
+                   "sink_verified": False, "guard": "", "memory_write": {}}
+        unverified = function_keep.build([wrapper], [], "f", "0x1")
+        self.assertEqual(unverified["decision"], "keep")
+        self.assertFalse(unverified["confirmed"])
+        verified = function_keep.build([dict(wrapper, sink_verified=True)], [], "f", "0x1")
+        self.assertTrue(verified["confirmed"])
+
 
 if __name__ == "__main__":
     unittest.main()

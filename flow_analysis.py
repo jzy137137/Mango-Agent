@@ -5,6 +5,7 @@ This implementation is independent and retains statement/evidence provenance for
 """
 import json
 import re
+import chain_schema
 from memory_model import field_reference, reference, destination, describe, scanf_fields
 
 IDENT = re.compile(r'\b[A-Za-z_]\w*\b')
@@ -582,8 +583,20 @@ class Extractor:
 
     def result(self):
         gaps = [dict(gap, id=f'G{i + 1:04d}') for i, gap in enumerate(self.breaks)]
+        unique, seen = [], set()
+        for chain in self.chains:
+            source = chain.get('source', {})
+            sink = chain.get('sink', {})
+            key = (source.get('api'), tuple(source.get('arguments') or []),
+                   sink.get('api'), sink.get('via'),
+                   sink.get('evidence_id'), sink.get('index'))
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(chain)
+        unique = [chain_schema.normalize(chain) for chain in unique]
         chains = [dict(chain, evidence_gap_ids=[gap['id'] for gap in gaps],
-                       gap_scope='see step-scoped rule filtering; unresolved control scope retained') for chain in self.chains]
+                       gap_scope='see step-scoped rule filtering; unresolved control scope retained') for chain in unique]
         return {'schema': 'ida-candidate-flow/1', 'chains': chains, 'breakpoints': gaps,
                 'functions': self.functions, 'method': 'bounded may-flow over pseudocode text',
                 'limitations': ['not CFG/path sensitive', 'no full pointer/heap alias analysis',

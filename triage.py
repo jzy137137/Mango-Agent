@@ -32,8 +32,11 @@ def _unbounded(chain):
         outputs = write.get('outputs', [])
         return any(item.get('unbounded_string') for item in outputs) or not outputs
     destination = write.get('destination') or {}
-    capacity = destination.get('capacity_bytes')
-    length = _constant(write.get('length_expression'))
+    if isinstance(destination, dict):
+        capacity = destination.get('capacity_bytes')
+    else:
+        capacity = write.get('capacity')
+    length = _constant(write.get('length_expression') or write.get('length'))
     if api in {'strcpy', 'strcat', 'sprintf', 'vsprintf', 'gets'}:
         return True
     if capacity is not None and length is not None:

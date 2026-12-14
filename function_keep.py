@@ -40,12 +40,20 @@ def build(chains, reviews, function, address, context=None):
         kind, reason = keep_rules.classify(chain)
         decisions.append({"chain_index": index, "decision": kind, "reason": reason})
     by_chain = {item["chain_index"]: item["review"] for item in reviews}
-    kept = [item for item in decisions if item["decision"] == "keep"]
+    # A chain the model refuted must not count as kept evidence, otherwise the
+    # fact layer can never change the function-level decision.
+    refuted = {item["chain_index"] for item in decisions
+               if by_chain.get(item["chain_index"], {}).get("status") == "contradicted"}
+    kept = [item for item in decisions
+            if item["decision"] == "keep" and item["chain_index"] not in refuted]
     demoted = [item for item in decisions if item["decision"] == "demoted"]
     unresolved = [item for item in decisions if item["decision"] == "unresolved"]
     if kept:
         representative = min(kept, key=lambda item: _rank(chains[item["chain_index"]]))["chain_index"]
         decision = "keep"
+    elif decisions and len(refuted) == len(decisions):
+        representative = min(range(len(chains)), key=lambda index: _rank(chains[index]))
+        decision = "demoted"
     elif demoted and len(demoted) == len(decisions):
         representative = min(range(len(chains)), key=lambda index: _rank(chains[index]))
         decision = "demoted"
@@ -85,6 +93,55 @@ def build(chains, reviews, function, address, context=None):
             "guard_present": bool(representative_chain and representative_chain.get("guard")),
         },
     }
+    if result["decision"] == "demoted" and decisions and len(refuted) == len(decisions):
+        result["filter_reason"] = "model-contradicted-at-chain-level"
+    # Chain-level view: every chain stays in the report with its own verdict,
+    # reason and missing evidence. The function decision above is only the
+    # aggregate of this view; demoting a chain never deletes it.
+    def _view(item):
+        index = item["chain_index"]
+        chain = chains[index] if isinstance(index, int) and 0 <= index < len(chains) else {}
+        source = chain.get("source") or {}
+        sink = chain.get("sink") or {}
+        review = by_chain.get(index) or {}
+        if index in refuted:
+            verdict = "refuted"
+            reason = str(review.get("reason") or item.get("reason") or "")
+        else:
+            verdict = item["decision"]
+            reason = item.get("reason") or ""
+        return {"chain_index": index, "verdict": verdict, "reason": reason,
+                "source_api": source.get("api"), "source_kind": source.get("kind"),
+                "source_param": source.get("source_param"),
+                "sink": sink.get("api"), "sink_args": sink.get("arguments"),
+                "argument_index": sink.get("argument_index"), "via": sink.get("via"),
+                "review_status": review.get("status"),
+                "memory_write": chain.get("memory_write") or {},
+                "missing_evidence": list(chain.get("missing_evidence") or [])}
+    view = [_view(item) for item in decisions]
+    result["chain_view"] = {
+        "kept": [item for item in view if item["verdict"] == "keep"],
+        "refuted": [item for item in view if item["verdict"] == "refuted"],
+        "demoted": [item for item in view if item["verdict"] == "demoted"],
+        "unresolved": [item for item in view if item["verdict"] == "unresolved"],
+    }
+    result["kept_chain_indices"] = [item["chain_index"] for item in result["chain_view"]["kept"]]
+    result["retained_chain_indices"] = [item["chain_index"] for item in view]
+    # A function is "confirmed" only when at least one kept chain is either a
+    # direct sink, a verified induced sink, or a command sink. Kept chains that
+    # are only unverified wrapper calls are not enough on their own.
+    def _confirms(item):
+        index = item["chain_index"]
+        chain = chains[index] if isinstance(index, int) and 0 <= index < len(chains) else {}
+        sink = chain.get("sink") or {}
+        if sink.get("api") in COMMAND:
+            return True
+        if not sink.get("wrapper"):
+            return True
+        return chain.get("sink_verified") is True
+    result["confirmed"] = any(_confirms(item) for item in result["chain_view"]["kept"])
+    for item in result["chain_view"]["kept"]:
+        item["confirms"] = _confirms(item)
     if result["decision"] == "keep" and context.get("handler_only"):
         name = str(function).lower()
         if not name.startswith(("form", "from")) and not result["features"]["endpoint_mapped"]:
@@ -106,19 +163,100 @@ def build(chains, reviews, function, address, context=None):
     return result
 
 
-def dynamic_queue(results):
+def _chain_priority(chain):
+    """How worth trying dynamically, and why (higher first)."""
+    sink = chain.get("sink") or {}
+    source = chain.get("source") or {}
+    write = chain.get("memory_write") or {}
+    api = str(sink.get("api") or "")
+    score, reasons = 0, []
+    if api in COMMAND:
+        score += 5
+        reasons.append("command-sink")
+    elif api in COPY:
+        score += 4
+        reasons.append("copy-sink")
+    elif api in FMT:
+        score += 2
+        reasons.append("format-sink")
+    if source.get("source_param"):
+        score += 2
+        reasons.append("named-request-parameter")
+    destination = write.get("destination")
+    capacity = (destination.get("capacity_bytes") if isinstance(destination, dict)
+                else write.get("capacity"))
+    if isinstance(capacity, int) and capacity <= 256:
+        score += 2
+        reasons.append("small-destination")
+    if chain.get("numeric_narrowed"):
+        score -= 4
+        reasons.append("numeric-source")
+    if chain.get("bounded_source"):
+        score -= 3
+        reasons.append("bounded-source")
+    if chain.get("taint_killed"):
+        score -= 5
+        reasons.append("taint-killed")
+    if chain.get("sink_verified") is False:
+        score -= 3
+        reasons.append("induced-sink-unverified")
+    if chain.get("guard"):
+        score -= 1
+    return score, reasons
+
+
+def dynamic_queue(results, chains=None, limit=2):
+    """Chain-level dynamic queue: a few best chains per kept function.
+
+    A function-level keep alone cannot be turned into a PoC; the queue carries
+    the concrete chain index, source parameter, sink arguments and why it was
+    ranked there. ``limit`` bounds how many chains per function are queued.
+    """
     queue = []
+    limit = max(1, int(limit or 1))
     for result in results:
         if result["decision"] != "keep":
             continue
-        queue.append({
-            "function": result["function"],
-            "address": result["address"],
-            "chain_index": result["representative_chain"],
-            "source": result["representative"]["source_api"],
-            "sink": result["representative"]["sink"],
-            "via": result["representative"]["via"],
-        })
+        ranked = []
+        if chains:
+            for item in result.get("chains") or []:
+                if item.get("decision") != "keep":
+                    continue
+                index = item.get("chain_index")
+                if not isinstance(index, int) or not 0 <= index < len(chains):
+                    continue
+                score, reasons = _chain_priority(chains[index])
+                ranked.append((score, reasons, index, chains[index]))
+            ranked.sort(key=lambda item: (-item[0], item[2]))
+        if not ranked:
+            representative = result.get("representative") or {}
+            queue.append({
+                "function": result["function"], "address": result["address"],
+                "chain_index": result["representative_chain"],
+                "source": representative.get("source_api"), "source_param": None,
+                "sink": representative.get("sink"), "sink_args": representative.get("sink_args"),
+                "argument_index": None, "via": representative.get("via"),
+                "priority": 0, "reasons": [],
+            })
+            continue
+        seen = set()
+        for score, reasons, index, chain in ranked:
+            sink = chain.get("sink") or {}
+            source = chain.get("source") or {}
+            key = (sink.get("api"), source.get("source_param"), sink.get("argument_index"))
+            if key in seen:
+                continue
+            seen.add(key)
+            queue.append({
+                "function": result["function"], "address": result["address"],
+                "chain_index": index,
+                "source": source.get("api"), "source_param": source.get("source_param"),
+                "sink": sink.get("api"), "sink_args": sink.get("arguments"),
+                "argument_index": sink.get("argument_index"), "via": sink.get("via"),
+                "priority": score, "reasons": reasons,
+            })
+            if len(seen) >= limit:
+                break
     return queue
 
 
