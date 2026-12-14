@@ -131,6 +131,25 @@ objective 控制预算/倾向
 
 目前这个 4 个 cmdi 样本上，`balanced` 是最稳的默认值。
 
+### 5 个非真值的补充对照
+
+对 5 个非真值函数，`balanced` / `accurate` 各跑一次：
+
+| objective | 非真值 supported | 平均轮次 | 平均工具 | 平均耗时 |
+|---|---:|---:|---:|---:|
+| `balanced` | 0 / 5 | 4.0 | 9.2 | 10.9s |
+| `accurate` | 0 / 5 | 2.2 | 6.4 | 8.9s |
+
+合并当前 pilot：
+
+```text
+balanced：4 / 4 cmdi，0 / 5 非真值
+accurate：3 / 4 cmdi，0 / 5 非真值
+```
+
+这不是完整精确率，但至少在这 9 个样例上没有出现“非真值被硬报 supported”。
+经验成本记录写在 `data/agent-objective-costs.json`。
+
 ### 成本模型与 time-budget
 
 新增 `agent_layer/cost_model.py`：
