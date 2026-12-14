@@ -198,6 +198,7 @@ class TestLocalAnalysisTools(unittest.TestCase):
                      'candidate_queue', 'map_endpoints', 'auth_profile',
                      'flow_chains', 'backward_slices'):
             self.assertIn(name, packet['instructions'])
+        self.assertIn('take a function NAME', packet['instructions'])
 
     def test_autonomous_packet_nudges_unused_local_tools(self):
         state = {'evidence': [], 'round': 2, 'tool_calls': 3,

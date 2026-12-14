@@ -368,6 +368,35 @@ formSetIptv：supported
 `formSetIptv` 被补上了，但 `formWriteFacMac` 又漏了。说明提示只能局部改善，
 还没有解决方差；下一步要让 nudge 更克制，并修复模型对 `entry_role` 参数的误用。
 
+### 参数提示与 balanced 复跑
+
+失败分析还发现模型把地址传给了 `entry_role`：
+
+```text
+entry_role({"address": "0x451a8"}) → 参数错误
+```
+
+提示词已经明确：
+
+```text
+classify_source(name), entry_role(name) 接收函数名，不接收地址
+```
+
+此后 balanced 连续两轮复跑 4 个 cmdi：
+
+```text
+r4：4 / 4
+r5：4 / 4
+```
+
+合并之前的三轮：
+
+```text
+balanced：4/4、3/4、2/4、4/4、4/4 → 17 / 20
+```
+
+这是正向信号，但还需要更多重复，不能只用两轮连续 4/4 就宣称稳定。
+
 ### 第三轮重复：仍然不稳定
 
 再跑一轮 4 个 cmdi 真值：

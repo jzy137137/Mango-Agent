@@ -324,8 +324,8 @@ accurate：用 plan（4/4，约 11.6s）
 `accurate --plan` 在 v3 中去掉了 seeded 场景的冗余 `candidate_queue`，比无 plan
 更快且命中更好；其他档位传入 `--plan` 会记录 `plan_skipped`，不会把建议路径发给模型。
 
-这还是 pilot；前三轮里 balanced 和 accurate plan 都是 9/12，
-没有稳定 4/4，plan 的收益没有复现。默认仍建议 balanced 无 plan。
+这还是 pilot；balanced 五轮 17/20，最近两轮都是 4/4，但早期有 3/4、2/4，
+仍有方差。默认仍建议 balanced 无 plan，继续重复确认。
 
 也可用配置项 `agent_tool_allowlist` / `agent_scope_addresses`。规则：
 
