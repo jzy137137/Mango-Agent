@@ -72,7 +72,30 @@
 
 这说明“模型主动查工具 → 根据工具结果调整结论”的闭环已经跑起来了。
 
-## 5. 这轮暴露的问题
+## 5. 第三轮：完整 agent 框架 + 路由 + 本地工具
+
+合并 M1–M4 后，用 `route` 生成计划，再用 `explore --route` 执行：
+
+```text
+运行目录：runs/explore-20261214-133740-c72234
+route：autonomous_static_analysis（rule, high）
+route tool_allowlist 已包含 extract_chains / classify_source / entry_role
+```
+
+模型在这一轮实际用了：
+
+- `classify_source("websGetVar")` → `request_api`
+- `classify_source("GetValue")` → `config_api`
+- `decompile(0xa620c)` 确认 `sub_A620C` 函数起点
+- `extract_chains(0xa620c)` → 0 条链
+- `entry_role("sub_A620C")` → `unreachable`
+
+这说明 `classify_source` 已经能帮模型把“配置来源”和“请求来源”分开。
+
+但这一轮在模型第 5 次请求时连续 3 次连接失败，状态变成 `model_error`，没有走到 finish。  
+失败记录在 `network-events.json`，当前 DeepSeek/代理不可用，属于外部连接问题，不是 agent 逻辑问题。
+
+## 6. 这轮暴露的问题
 
 1. **链引擎不认 `GetValue` 这类配置来源**  
    `extract_chains` 在两处都返回 0 条链；模型只能把它当作“规则链未确认”，无法得到配置来源的链证据。  
@@ -88,10 +111,10 @@
 4. **`next_steps` 缺失导致最后一轮被拒**  
    已改为可选，默认空列表；这是协议容错，不改变证据要求。
 
-## 6. 下一步
+## 7. 下一步
 
-1. 把 `classify_source` 也写进任务提示，验证模型能否用来源分类工具解释 `GetValue` 的来源；
-2. 合并 M1–M4 agent 层（`agent-task/1`、`agent-route/1`、dispatch、evaluation）到 clean 分支；
+1. 网络恢复后重跑这一条 route，确认能完成 finish；
+2. M1–M4 agent 层已经合入 `agent/online-deepseek`，继续补 route 与本地工具的组合测试；
 3. 给 `extract_chains` 补上配置来源/`GetValue` 的链证据，或明确返回“规则引擎不支持该来源”的结构化原因；
 4. 用同样的在线 DeepSeek 方式跑 `candidate_review` / `batch`，对比纯规则和 agent 的发现差异；
 5. 确认旧 `mango-agent` worktree 的清理方式（当前 `mango-sync` 依赖它的 `.git`，不能直接删除）。

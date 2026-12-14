@@ -259,6 +259,13 @@ class TestScope(unittest.TestCase):
             with self.assertRaises(ValueError):
                 agent_gate.normalize_addresses(bad)
 
+    def test_empty_route_scope_is_allowed(self):
+        state = make_state()
+        agent_gate.apply_scope(state, addresses=[])
+        self.assertEqual(state['scope_addresses'], [])
+        with self.assertRaises(ValueError):
+            agent_gate.normalize_addresses([])
+
     def test_applied_scope_narrows_tools_and_allows_scope_address(self):
         state = make_state()
         agent_gate.apply_scope(state, allowlist='decompile', addresses='0x451a8')

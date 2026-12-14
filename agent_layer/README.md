@@ -398,9 +398,9 @@ python -m unittest discover -p "test_*.py"
 
 | workflow | 入口 | 必需输入 | 工具范围 |
 |---|---|---|---|
-| `candidate_review` | `review` | `--results` 或 `--address` | 只读核心工具 |
-| `autonomous_static_analysis` | `explore` | `--binary` | 核心工具 + `functions` / `string_page` |
-| `batch_candidate_review` | `batch` | `--binary` | 只读核心工具（不含目录枚举） |
+| `candidate_review` | `review` | `--results` 或 `--address` | 只读核心工具（含链/来源/入口分析） |
+| `autonomous_static_analysis` | `explore` | `--binary` | 核心工具（含链/来源/入口）+ `functions` / `string_page` |
+| `batch_candidate_review` | `batch` | `--binary` | 只读核心工具（含链/来源/入口，不含目录枚举） |
 
 `mango` 和插件工具属于 `local_execute`，默认不属于任何 workflow；模型草案也不能把它们加进来。
 
@@ -463,14 +463,14 @@ route correct: 8/8
 focus correct: 8/8
 executable: 6
 clarification required: 2
-baseline tool surface: 11
+baseline tool surface: 14
 avg tool reduction (executable): 1.33
 local_execute violations: 0
 ```
 
 对比口径：
 
-- baseline：不给 workflow，允许全部 11 个内置只读工具，预算用全局上限；
+- baseline：不给 workflow，允许全部 14 个内置只读工具，预算用全局上限；
 - routed：使用 `agent-route/1` 的 workflow 工具面和收敛后的预算；
 - 指标：路由正确率、focus 正确率、可执行率、澄清数、工具面收敛、`local_execute` 违规数；
 - 这只能证明路由协议没有越权或明显跑偏，不能替代真实固件的 keep/证据回归。

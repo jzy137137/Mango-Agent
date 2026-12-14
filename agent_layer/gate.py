@@ -203,5 +203,8 @@ def apply_scope(state, allowlist=None, addresses=None, ida=None):
     if allowlist is not None:
         state["tool_allowlist"] = normalize_allowlist(allowlist, state, ida)
     if addresses is not None:
-        state["scope_addresses"] = normalize_addresses(addresses)
+        if isinstance(addresses, (list, tuple)) and not addresses:
+            state["scope_addresses"] = []
+        else:
+            state["scope_addresses"] = normalize_addresses(addresses)
     return state
