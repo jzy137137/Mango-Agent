@@ -88,6 +88,28 @@ formWriteFacMac 的 mac 请求参数
 objective 控制预算/倾向
 ```
 
+### 三档 objective 的 pilot 对比
+
+用 2 个 cmdi 真值 + 2 个非真值，每档跑一次：
+
+| objective | cmdi supported | 非真值 supported | 平均轮次 | 平均工具 | 平均耗时 |
+|---|---:|---:|---:|---:|---:|
+| `fast` | 1 / 2 | 0 / 2 | 3.0 | 7.5 | 8.8s |
+| `balanced` | 2 / 2 | 0 / 2 | 3.5 | 9.5 | 10.9s |
+| `accurate` | 2 / 2 | 0 / 2 | 6.25 | 13.75 | 15.6s |
+
+关键观察：
+
+- `fast` 在 `formSetIptv` 上 4 轮 / 9 工具后 `budget_exhausted`，漏掉了这个 cmdi；
+- `balanced` 用 15 个工具、15.7s 支持了 `formSetIptv`；
+- `accurate` 也支持了两个 cmdi，但没有增加命中，只增加了轮次和工具；
+- 两个非真值在三档下都没有被报成 supported。
+
+所以在这个 pilot 里，**`balanced` 的性价比最好**；`fast` 适合快速筛查，
+`accurate` 适合高价值候选的深度复核。
+
+这不是完整评估：只有 2 个 cmdi 真值、2 个非真值，每档只跑一次。
+
 还没有的：
 
 ```text
@@ -95,7 +117,7 @@ objective 控制预算/倾向
 2. 全局最优路径搜索：现在只是 bounded policy，不是数学最优
 3. review/batch 的 objective
 4. Mango 的 focused/concise 模式
-5. objective 与 truth 评估的完整对照
+5. 完整 4 个 cmdi 真值 + 5 个非真值的重复对照
 ```
 
 ## 结论
@@ -112,5 +134,5 @@ objective 控制预算/倾向
 “模型保证找到全局最优路径”
 ```
 
-下一步可以用 4 个 cmdi 真值 + 非真值比较 `fast` / `balanced` / `accurate`
-的命中率、轮次和耗时，再决定默认档位。
+下一步可以把样本扩到 4 个 cmdi 真值 + 5 个非真值，并重复 2–3 次，
+再决定默认档位。

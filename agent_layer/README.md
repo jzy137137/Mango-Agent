@@ -11,6 +11,7 @@ agent_layer/
 ├── route.py      规则优先的 agent-route/1 路由器
 ├── evaluation.py 固定场景的路由协议评估
 ├── candidate_coverage.py 候选队列对 AC15 真值的覆盖检查
+├── objective_eval.py fast/balanced/accurate 的 seeded 对照运行器
 ├── tests/        纯合成数据的回归测试
 └── README.md     本文档
 ```
@@ -514,3 +515,21 @@ missing_count: 0
 
 `candidate_queue(focus, offset, count)` 是分页的；覆盖脚本会按 `next_offset`
 一直翻到最后一页，再从 cmdi / overflow 两个队列合并去重。
+
+### 15.2 objective 对照
+
+```powershell
+python -m agent_layer.objective_eval --cases data/agent-objective-pilot.json
+```
+
+它会按 `fast` / `balanced` / `accurate` 逐例调用 `agent.py auto`，汇总：
+
+```text
+cmdi supported / total
+negative supported / total
+avg rounds
+avg tool calls
+avg seconds
+```
+
+当前 pilot 结果和限制见 `docs/2026-12-14-agent-objective-auto.md`。
