@@ -969,6 +969,8 @@ def main():
     analyze.add_argument("binary")
     analyze.add_argument("--category", choices=["cmdi", "overflow"], default="cmdi")
     analyze.add_argument("--timeout", type=int, help='默认使用本地 mango_timeout_seconds')
+    analyze.add_argument('--sink', help='只分析指定危险函数，例如 doSystemCmd')
+    analyze.add_argument('--concise', action='store_true', help='减少 Mango 输出，优先速度')
     router = sub.add_parser('route', help='把自然语言任务解析为 agent-route/1，不执行工具')
     router.add_argument('task')
     router.add_argument('--binary')
@@ -1179,8 +1181,13 @@ def main():
         binary = Path(args.binary).resolve(strict=True)
         from external_tool import ExternalTool
         tool = ExternalTool(config, binary, hashlib.sha256(binary.read_bytes()).hexdigest(), ROOT / 'runs')
-        result = tool.execute({'category': args.category,
-                               'timeout_seconds': args.timeout if args.timeout is not None else tool.default_timeout})
+        mango_args = {'category': args.category,
+                      'timeout_seconds': args.timeout if args.timeout is not None else tool.default_timeout}
+        if args.sink:
+            mango_args['sink'] = args.sink
+        if args.concise:
+            mango_args['concise'] = True
+        result = tool.execute(mango_args)
         print(result['log_directory'])
         return
     if args.command == "list":

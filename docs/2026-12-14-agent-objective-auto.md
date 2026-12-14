@@ -156,13 +156,57 @@ accurate + 12s → balanced
 
 这是**有限策略集上的成本选择**，不是对所有可能工具序列做数学全局最优搜索。
 
+### review / batch objective 验证
+
+`review` 用匹配当前 IDA 的 Mango 结果做了 handoff + 在线 fast：
+
+```text
+objective：fast
+limits：4 轮 / 12 工具
+status：completed
+round：2
+tool_calls：5
+review：insufficient_evidence
+```
+
+模型实际调用了 `classify_source`、`extract_chains`、`entry_role`、`callers`，
+没有因为“候选是 Mango 报的”就直接支持。
+
+`batch --collect-only --objective fast` 也验证通过：
+
+```text
+discovered：72
+rounds_per_candidate：3
+tools_per_candidate：8
+status：ready
+```
+
+说明 batch 的 objective 能落到每个候选的预算，不调用模型。
+
+### Mango focused / concise 验证
+
+```powershell
+python agent.py analyze <httpd> --category cmdi `
+  --sink doSystemCmd --concise --timeout 300
+```
+
+结果：
+
+```text
+status：partial
+partial：true
+closures：30
+耗时：约 5 分钟
+```
+
+作为对照，之前完整 cmdi Mango 跑了 30 分钟并超时、留下 82 条候选。
+focused 模式没有完整跑完，但显著缩短了时间，并且 partial 结果可以继续使用。
+
 还没有的：
 
 ```text
-1. review/batch 的 objective 在线验证
-2. Mango focused/concise 的在线验证
-3. 完整 4 个 cmdi + 5 个非真值的重复对照
-4. 真正的全局最优搜索（现在是有限策略集的 bounded search）
+1. 完整 4 个 cmdi + 5 个非真值的重复对照
+2. 真正的全局最优搜索（现在是有限策略集的 bounded search）
 ```
 
 ## 结论
