@@ -562,6 +562,7 @@ def analyze(folder, batch, ida, config, max_candidates=None):
             state = {'schema': agent.SCHEMA, 'analysis_kind': 'autonomous', 'status': 'pending_model',
                      'mode': 'api', 'bound_binary': batch['binary'], 'binary_sha256': batch['binary_sha256'],
                      'ida_metadata': batch['ida_metadata'], 'allow_mango': False,
+                     'objective': batch.get('objective'),
                      'candidate': {'id': candidate['id'], 'function': candidate['function'],
                                    'references': candidate['references']},
                      'batch_candidate': True,

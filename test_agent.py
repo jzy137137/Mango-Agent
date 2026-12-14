@@ -175,6 +175,8 @@ class TestAgent(unittest.TestCase):
         self.assertEqual(config, {'max_rounds': 4, 'max_tool_calls': 12})
         agent.apply_objective(config, 'accurate')
         self.assertEqual(config, {'max_rounds': 8, 'max_tool_calls': 24})
+        agent.apply_objective(config, 'maximum')
+        self.assertEqual(config, {'max_rounds': 10, 'max_tool_calls': 32})
         with self.assertRaises(ValueError):
             agent.apply_objective(config, 'unknown')
 

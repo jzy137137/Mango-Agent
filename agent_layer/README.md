@@ -12,6 +12,7 @@ agent_layer/
 ├── evaluation.py 固定场景的路由协议评估
 ├── candidate_coverage.py 候选队列对 AC15 真值的覆盖检查
 ├── objective_eval.py fast/balanced/accurate 的 seeded 对照运行器
+├── cost_model.py  有限策略集的耗时/覆盖估算与降档
 ├── tests/        纯合成数据的回归测试
 └── README.md     本文档
 ```
@@ -294,9 +295,13 @@ python agent.py explore <elf> --task "完整复核命令注入" --objective accu
 | `fast` | 4 | 12 | 先用 `candidate_queue` / `extract_chains` / `entry_role`，尽快收束 |
 | `balanced` | 6 | 16 | 速度和证据深度折中 |
 | `accurate` | 8 | 24 | 更完整的来源、链、可达性证据 |
+| `maximum` | 10 | 32 | 最高预算；当前 pilot 里不一定比 balanced 更准 |
 
 `auto` 是 `explore` 的一条命令入口；Mango 这类完整工具仍要显式 `--allow-mango`，
 不会被 objective 自动打开。
+
+`auto` / `explore` 还支持 `--time-budget`；预算不足时由
+`agent_layer/cost_model.py` 在有限策略集里降档，而不是硬跑完整预算。
 
 也可用配置项 `agent_tool_allowlist` / `agent_scope_addresses`。规则：
 

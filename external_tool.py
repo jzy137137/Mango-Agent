@@ -2,6 +2,7 @@
 import hashlib
 import os
 from pathlib import Path
+import re
 import subprocess
 import time
 import uuid
@@ -32,13 +33,21 @@ class ExternalTool:
 
     def execute(self, args):
         from agent import save_json, load_results
-        if not isinstance(args, dict) or set(args) != {'category', 'timeout_seconds'}:
-            raise ValueError('mango requires category and timeout_seconds only')
+        required = {'category', 'timeout_seconds'}
+        allowed = required | {'sink', 'concise'}
+        if not isinstance(args, dict) or not required <= set(args) <= allowed:
+            raise ValueError('mango requires category, timeout_seconds and optional sink/concise')
         category, timeout = args['category'], args['timeout_seconds']
+        sink = str(args.get('sink') or '').strip()
+        concise = args.get('concise', False)
         if category not in ('cmdi', 'overflow'):
             raise ValueError('Unsupported Mango category')
         if type(timeout) is not int or not 1 <= timeout <= self.max_timeout:
             raise ValueError(f'Mango timeout must be an integer in 1..{self.max_timeout}')
+        if sink and not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', sink):
+            raise ValueError('Mango sink must be a function name')
+        if type(concise) is not bool:
+            raise ValueError('Mango concise must be a boolean')
         if self.calls >= self.budget:
             raise ValueError('Mango query budget exhausted')
         self.calls += 1
@@ -55,6 +64,10 @@ class ExternalTool:
                 raise ValueError('Bound target SHA256 mismatch')
             cmd = [self.config['mango_python'], '-m', 'argument_resolver.analysis.mango',
                    str(self.binary), '--category', category, '--results', str(target)]
+            if sink:
+                cmd += ['--sink', sink]
+            if concise:
+                cmd.append('--concise')
             save_json(target / 'invocation.json', {'command': cmd, 'timeout': timeout,
                                                    'sha256': self.expected})
             env = dict(os.environ, PYTHONUTF8='1', PYTHONUNBUFFERED='1',

@@ -110,14 +110,59 @@ objective 控制预算/倾向
 
 这不是完整评估：只有 2 个 cmdi 真值、2 个非真值，每档只跑一次。
 
+### 四档 objective 在 4 个 cmdi 真值上的对比
+
+使用 `data/agent-objective-cmdi.json`，4 个 cmdi 真值，每档跑一次：
+
+| objective | cmdi supported | 平均轮次 | 平均工具 | 平均耗时 |
+|---|---:|---:|---:|---:|
+| `fast` | 3 / 4 | 2.25 | 6.5 | 8.9s |
+| `balanced` | **4 / 4** | 3.5 | 9.0 | 10.5s |
+| `accurate` | 3 / 4 | 5.25 | 8.5 | 16.8s |
+| `maximum` | 2 / 4 | 8.5 | 18.75 | 20.9s |
+
+这轮的结果很关键：
+
+- `balanced` 4/4，成本只比 `fast` 高一点；
+- `fast` 和 `accurate` 都漏了 `formSetIptv`；
+- `maximum` 预算更大，反而只命中 2/4；模型在更长预算下更容易停在
+  `insufficient_evidence`，不是“预算越大越准”；
+- 四档都出现了非单调现象，所以默认档位不能只看预算大小。
+
+目前这个 4 个 cmdi 样本上，`balanced` 是最稳的默认值。
+
+### 成本模型与 time-budget
+
+新增 `agent_layer/cost_model.py`：
+
+```text
+profile estimate: seconds / tool_calls / coverage
+strategy portfolio: quick_static / balanced_static / deep_static / maximum_static
+                    / mango_focused / mango_full
+```
+
+`auto` 和 `explore` 支持：
+
+```powershell
+python agent.py auto "找命令注入" --binary httpd `
+  --objective accurate --time-budget 12
+```
+
+当预算低于目标档位的估算时，会按有限策略集降档，例如：
+
+```text
+accurate + 12s → balanced
+```
+
+这是**有限策略集上的成本选择**，不是对所有可能工具序列做数学全局最优搜索。
+
 还没有的：
 
 ```text
-1. 真正的成本模型：模型不知道每个工具的耗时/召回率
-2. 全局最优路径搜索：现在只是 bounded policy，不是数学最优
-3. review/batch 的 objective
-4. Mango 的 focused/concise 模式
-5. 完整 4 个 cmdi 真值 + 5 个非真值的重复对照
+1. review/batch 的 objective 在线验证
+2. Mango focused/concise 的在线验证
+3. 完整 4 个 cmdi + 5 个非真值的重复对照
+4. 真正的全局最优搜索（现在是有限策略集的 bounded search）
 ```
 
 ## 结论
@@ -134,5 +179,5 @@ objective 控制预算/倾向
 “模型保证找到全局最优路径”
 ```
 
-下一步可以把样本扩到 4 个 cmdi 真值 + 5 个非真值，并重复 2–3 次，
-再决定默认档位。
+下一步是把 review/batch objective、Mango focused/concise 和 4+5 重复对照
+补齐，再决定默认档位。

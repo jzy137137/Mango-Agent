@@ -89,7 +89,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description='Compare fast/balanced/accurate on seeded cases.')
     parser.add_argument('--cases', default='data/agent-objective-pilot.json')
     parser.add_argument('--binary')
-    parser.add_argument('--objectives', nargs='+', default=['fast', 'balanced', 'accurate'])
+    parser.add_argument('--objectives', nargs='+',
+                        default=['fast', 'balanced', 'accurate', 'maximum'])
     parser.add_argument('--timeout', type=int, default=900, help='seconds per run')
     parser.add_argument('--output', default='runs/agent-objective-pilot.json')
     args = parser.parse_args(argv)

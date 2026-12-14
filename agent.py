@@ -97,6 +97,13 @@ OBJECTIVE_PROFILES = {
     'fast': {'max_rounds': 4, 'max_tool_calls': 12},
     'balanced': {'max_rounds': 6, 'max_tool_calls': 16},
     'accurate': {'max_rounds': 8, 'max_tool_calls': 24},
+    'maximum': {'max_rounds': 10, 'max_tool_calls': 32},
+}
+BATCH_OBJECTIVES = {
+    'fast': {'rounds_per_candidate': 3, 'tools_per_candidate': 8},
+    'balanced': {'rounds_per_candidate': 4, 'tools_per_candidate': 12},
+    'accurate': {'rounds_per_candidate': 6, 'tools_per_candidate': 18},
+    'maximum': {'rounds_per_candidate': 8, 'tools_per_candidate': 24},
 }
 
 
@@ -318,9 +325,10 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
     allow_mango = state.get('allow_mango', bool(state.get('bound_binary')))
     if allow_mango:
         default, maximum, budget = external_limits(config)
-        instructions += (f'\nAdditional tool: mango(category, timeout_seconds). category is cmdi or overflow; '
+        instructions += (f'\nAdditional tool: mango(category, timeout_seconds, sink?, concise?). category is cmdi or overflow; '
                          f'timeout_seconds integer 1..{maximum}, recommended {default}. '
                          f'At most {budget} calls. Expensive static analysis of the bound binary only. '
+                         f'Optional sink is a function name and concise=true reduces output/analysis. '
                          'Results are unverified candidates. Choose only when useful. '
                          'A timed-out call may return partial=true; treat partial candidates as '
                          'hypotheses, not a complete run.')
@@ -334,6 +342,10 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          'evidence; do not call a finding supported without source classification '
                          'and chain evidence; if Mango is enabled, use it only for high-value '
                          'candidates and treat partial results as hypotheses.')
+    elif objective == 'maximum':
+        instructions += ('\nObjective maximum: spend the full bounded budget on the highest-value '
+                         'candidate; require source, chain and reachability evidence; use Mango '
+                         'only if explicitly enabled; report missing evidence explicitly.')
     elif objective == 'balanced':
         instructions += ('\nObjective balanced: balance evidence depth against round/tool budget; '
                          'prefer the cheapest tool that can resolve the current question.')
@@ -885,6 +897,8 @@ def main():
     review.add_argument('--tools', help='本次只允许模型调用的工具名，逗号分隔')
     review.add_argument('--scope', help='任务范围地址（十六进制），逗号分隔；范围内地址可直接使用')
     review.add_argument('--route', help='agent-route/1 JSON；workflow 必须是 candidate_review')
+    review.add_argument('--objective', choices=sorted(OBJECTIVE_PROFILES),
+                        help='执行偏好：fast / balanced / accurate / maximum')
     explore = sub.add_parser('explore', help='不依赖 Mango 告警，使用 IDA 自主静态分析')
     explore.add_argument('binary')
     explore.add_argument('--focus', choices=['cmdi', 'overflow', 'general'], default='cmdi')
@@ -900,12 +914,16 @@ def main():
                          help='重点函数地址，可重复；启动时先 decompile 作为证据')
     explore.add_argument('--objective', choices=sorted(OBJECTIVE_PROFILES),
                          help='执行偏好：fast / balanced / accurate')
+    explore.add_argument('--time-budget', type=float,
+                         help='本次期望的 wall-clock 秒数；低于 profile 估算时自动降档')
     auto = sub.add_parser('auto', help='一条命令：任务 → explore；通过 objective 控制速度和证据深度')
     auto.add_argument('task')
     auto.add_argument('--binary', required=True)
     auto.add_argument('--focus', choices=['cmdi', 'overflow', 'general'], default='cmdi')
     auto.add_argument('--mode', choices=['api', 'handoff'], default='api')
     auto.add_argument('--objective', choices=sorted(OBJECTIVE_PROFILES), default='balanced')
+    auto.add_argument('--time-budget', type=float,
+                      help='本次期望的 wall-clock 秒数；低于 profile 估算时自动降档')
     auto.add_argument('--allow-mango', action='store_true', help='显式允许模型调用 Mango')
     auto.add_argument('--max-rounds', type=int)
     auto.add_argument('--max-tools', type=int)
@@ -929,6 +947,8 @@ def main():
     batch.add_argument('--rootfs', help='动态验证用的解包 rootfs')
     batch.add_argument('--port', type=int, default=80, help='动态验证的服务端口')
     batch.add_argument('--route', help='agent-route/1 JSON；workflow 必须是 batch_candidate_review')
+    batch.add_argument('--objective', choices=sorted(BATCH_OBJECTIVES),
+                       help='每个候选的执行偏好：fast / balanced / accurate / maximum')
     continuing = sub.add_parser('batch-resume', help='从批量运行目录继续，跳过已处理项')
     continuing.add_argument('run_dir')
     continuing.add_argument('--max-candidates', type=int, help='本次最多继续处理多少项')
@@ -1070,6 +1090,15 @@ def main():
                 raise ValueError('--route batch workflow requires --method legacy')
             if args.dynamic and args.method != 'study':
                 raise ValueError('--dynamic 需要配合 --method study（legacy 流程没有 keep 队列）')
+            objective = getattr(args, 'objective', None)
+            if objective:
+                if route:
+                    raise ValueError('--route cannot be combined with --objective')
+                profile = BATCH_OBJECTIVES[objective]
+                if args.rounds_per_candidate is None:
+                    args.rounds_per_candidate = profile['rounds_per_candidate']
+                if args.tools_per_candidate is None:
+                    args.tools_per_candidate = profile['tools_per_candidate']
             limits = batch_analysis.settings(config, max_candidates=args.max_candidates,
                 rounds_per_candidate=args.rounds_per_candidate, tools_per_candidate=args.tools_per_candidate,
                 discovery_tools=args.discovery_tools, total_tools=args.total_tools)
@@ -1083,6 +1112,8 @@ def main():
             batch['analysis_method'] = args.method
             if route:
                 batch['route'] = route
+            if objective:
+                batch['objective'] = objective
             if args.dynamic:
                 batch['dynamic'] = {'enabled': True, 'rootfs': args.rootfs,
                                     'port': args.port}
@@ -1174,6 +1205,14 @@ def main():
                     raise ValueError('route binary does not match the positional binary')
             config.update(route['limits'])
         objective = getattr(args, 'objective', None)
+        time_budget = getattr(args, 'time_budget', None)
+        strategy = None
+        if time_budget is not None:
+            if route:
+                raise ValueError('--route cannot be combined with --time-budget')
+            from agent_layer import cost_model
+            objective, strategy = cost_model.adjust_objective(
+                objective or 'balanced', time_budget, bool(args.allow_mango))
         if objective:
             if route:
                 raise ValueError('--route cannot be combined with --objective')
@@ -1189,6 +1228,8 @@ def main():
         run_dir, state = start_exploration(args.binary, focus, args.mode, ida, config, args.allow_mango,
                                            allowlist=allowlist, scope=scope, seeds=args.seed,
                                            objective=objective)
+        if strategy:
+            state['cost_strategy'] = strategy
         if route:
             agent_route.apply_to_state(state, route, note=note)
         elif args.task:
@@ -1235,6 +1276,11 @@ def main():
                 raise ValueError('candidate_review route without --results '
                                  'needs the study workflow, not wired yet')
             config.update(route['limits'])
+        objective = getattr(args, 'objective', None)
+        if objective:
+            if route:
+                raise ValueError('--route cannot be combined with --objective')
+            apply_objective(config, objective)
         data = load_results(args.results or config["results"])
         if not 0 <= args.candidate < len(data["closures"]):
             raise ValueError("Candidate index out of range; use list")
@@ -1242,6 +1288,7 @@ def main():
         check_identity(data, metadata)
         state = {"schema": SCHEMA, "status": "pending_model", "mode": args.mode,
                  'analysis_kind': 'review', 'allow_mango': bool(args.binary),
+                 'objective': objective,
                  "binary_sha256": data["sha256"], "ida_metadata": metadata,
                  "candidate": data["closures"][args.candidate], "round": 0,
                  "tool_calls": 0, "seen": [], "evidence": [],
