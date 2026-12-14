@@ -14,6 +14,7 @@ from urllib.request import Request, build_opener, ProxyHandler
 from credentials import load_key
 from external_tool import ExternalTool, external_limits
 from agent_layer import memory as agent_memory
+from agent_layer import analysis_tools
 
 ROOT = Path(__file__).resolve().parent
 SCHEMA = "mango-review/1"
@@ -55,6 +56,15 @@ lookup and code/call references; inspect actual argument construction before sup
 Available tools:
 decompile(address), callers(address), callees(address), xrefs(address),
 function_by_name(name), function_at(address), strings(query).
+Additional analysis tools (read-only, may be slower):
+extract_chains(address) runs the current chain engine on one function;
+classify_source(name) classifies a called function as request/config/unknown;
+entry_role(name) reports handler / handler_callee / unreachable.
+When a candidate function is identified, call extract_chains(address) for its chain evidence
+and entry_role(name) for reachability before claiming a supported finding. Decompilation alone
+is not a substitute for the project's chain analysis.
+Return at most 4 tool requests per round. If you only have a call-site address, call
+function_at(address) first; extract_chains and entry_role expect a function start/name.
 Use function_at to resolve a call-site address to its containing function before callers/callees.
 Request callers/xrefs to examine inputs and guards.
 If unable to resolve questions, finish with insufficient_evidence.'''
@@ -72,6 +82,7 @@ TOOLS = {
     "functions": ("list_functions", {"offset", "count"}),
     "string_page": ("list_strings", {"offset", "count"}),
 }
+LOCAL_TOOLS = analysis_tools.TOOLS
 
 DISCOVERY_TOOLS = '''
 Additional read-only tools: functions(offset, count), string_page(offset, count).
@@ -91,6 +102,7 @@ of candidates within the budget. This is bounded exploration, never a whole-bina
 For a finish decision, also include findings (a list, possibly empty). Each finding must have:
 title (Chinese), address (hex function address), status (supported|contradicted|insufficient_evidence),
 evidence (list of {id, claim}), missing_evidence (list of strings).
+Use extract_chains/entry_role for candidate functions before a supported finding.
 supported/contradicted findings need successful evidence. If no supported candidate was established,
 prefer insufficient_evidence; an empty findings list cannot establish that the program is safe.
 Summaries and findings are static hypotheses for manual verification, never confirmed vulnerabilities.
@@ -138,6 +150,7 @@ def http_json(url, payload, timeout, key=None, local=False, proxy=None):
 
 class IDA:
     def __init__(self, config):
+        self.config = config
         self.url = config["ida_url"]
         if urlparse(self.url).hostname not in {"127.0.0.1", "localhost", "::1"}:
             raise ValueError("IDA endpoint must be loopback")
@@ -165,6 +178,18 @@ class IDA:
         plugins = getattr(self, 'plugins', None)
         if plugins and tool in plugins.tools:
             return plugins.execute(tool, args)
+        if tool in LOCAL_TOOLS:
+            if not isinstance(args, dict) or set(args) != LOCAL_TOOLS[tool]:
+                raise ValueError("Unknown tool or invalid arguments")
+            if "address" in args:
+                validate_address(args['address'])
+            if "name" in args:
+                name = args['name']
+                if not isinstance(name, str) or not 1 <= len(name) <= 200:
+                    raise ValueError('Function name must contain 1..200 characters')
+            if getattr(self, 'expected_sha256', None):
+                check_identity({'sha256': self.expected_sha256}, self.metadata())
+            return analysis_tools.execute(self, tool, args)
         if tool not in TOOLS or not isinstance(args, dict) or set(args) != TOOLS[tool][1]:
             raise ValueError("Unknown tool or invalid arguments")
         if "address" in args:
@@ -315,9 +340,13 @@ def validate_finish(decision, state):
         raise ValueError("Invalid review status")
     if not isinstance(decision.get("summary"), str) or not decision["summary"].strip():
         raise ValueError("Missing summary")
-    for field in ["evidence", "missing_evidence", "next_steps"]:
+    for field in ["evidence", "missing_evidence"]:
         if not isinstance(decision.get(field), list):
             raise ValueError("Missing list: " + field)
+    if decision.get("next_steps") is None:
+        decision["next_steps"] = []
+    elif not isinstance(decision["next_steps"], list):
+        raise ValueError("Missing list: next_steps")
     valid = {e["id"] for e in state["evidence"] if e.get("ok")}
     for item in decision["evidence"]:
         if not isinstance(item, dict) or item.get("id") not in valid or not isinstance(item.get("claim"), str):

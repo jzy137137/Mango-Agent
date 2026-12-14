@@ -107,6 +107,12 @@ class TestAgent(unittest.TestCase):
             agent.validate_finish({'status':'supported','summary':'x','evidence':[{'id':'FAKE','claim':'x'}],
                                    'missing_evidence':[],'next_steps':[]},self.state)
 
+    def test_finish_allows_omitted_next_steps(self):
+        decision = {'status': 'insufficient_evidence', 'summary': 'x',
+                    'evidence': [], 'missing_evidence': []}
+        agent.validate_finish(decision, self.state)
+        self.assertEqual(decision['next_steps'], [])
+
     def test_mutation_tool_rejected(self):
         with self.assertRaises(ValueError):
             self.ida.execute('rename_function',{'address':'0x1000'})

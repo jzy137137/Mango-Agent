@@ -6,6 +6,7 @@
 agent_layer/
 ├── gate.py       模型工具请求的确定性闸门
 ├── memory.py     按二进制 SHA-256 的跨运行事实记忆
+├── analysis_tools.py 把现有语句/ctree/来源/入口分析暴露成只读工具
 ├── tests/        纯合成数据的回归测试
 └── README.md     本文档
 ```
@@ -35,6 +36,20 @@ agent_layer/
 - 决策轨迹中"模型提议"的那一步。
 
 最终 keep 仍由 `rule_gate` / `keep_rules` / `function_keep` 决定，模型答错不会直接把候选集带偏。
+
+## 1.1 模型可以主动调用的本地分析工具
+
+除了 IDA 低层工具，agent 循环还可以调用三个已有分析模块：
+
+| 工具 | 作用 | 背后模块 |
+|---|---|---|
+| `extract_chains(address)` | 对一个函数运行当前链引擎，返回规则链证据 | `statement_taint` / `ctree_taint` |
+| `classify_source(name)` | 判断被调函数是请求 API、配置 API 还是未知 | `source_catalog` |
+| `entry_role(name)` | 判断函数是 handler、handler_callee 还是 unreachable | `entry_chain` |
+
+这些工具仍然经过 `gate.py` 的工具白名单、地址来源、去重和预算检查；结果写入证据账本，
+只能作为证据，不能直接修改 keep。模型每轮最多请求 4 个工具；如果只有调用点地址，
+先 `function_at` 再 `extract_chains`/`entry_role`。
 
 ---
 

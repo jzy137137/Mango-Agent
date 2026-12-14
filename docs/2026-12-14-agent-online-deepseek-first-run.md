@@ -1,0 +1,97 @@
+# Agent 在线 DeepSeek 首轮验证记录
+
+> 日期：2026-12-14  
+> 分支：`agent/online-deepseek`（基于 `codex/statement-taint` 的干净 worktree）  
+> 目标：验证“模型在挖漏过程中主动调用已有分析工具”，而不是只做最后 fact 校验。
+
+## 1. 这轮改了什么
+
+在 `mango-sync` 的 clean 分支上新增了三个只读本地分析工具，并接入 agent 循环：
+
+| 工具 | 作用 | 背后模块 |
+|---|---|---|
+| `extract_chains(address)` | 对一个函数运行当前链引擎 | `statement_taint` / `ctree_taint` |
+| `classify_source(name)` | 分类请求 API / 配置 API / 未知 | `source_catalog` |
+| `entry_role(name)` | handler / handler_callee / unreachable | `entry_chain` |
+
+配套修改：
+
+- `agent.IDA.execute()` 识别本地工具，仍然走地址校验、SHA256 校验和证据账本；
+- `agent_layer/gate.py` 把本地工具加入 known tools，并把 `extract_chains` 加入地址来源检查；
+- 提示词明确要求：对候选函数先 `extract_chains`，再 `entry_role`，不能只靠 `decompile` 下结论；
+- 提示词限制每轮最多 4 个工具请求；只有调用点地址时先 `function_at`；
+- `validate_finish` 允许省略 `next_steps`（默认空列表），避免最后一个有效结论因为格式小问题被白白拒掉；
+- `extract_chains` 会先尝试把调用点地址解析到函数起点，再运行链引擎。
+
+## 2. 环境
+
+- DeepSeek：`https://api.deepseek.com` / `deepseek-chat`，走本地 7897 代理；
+- IDA：`http://127.0.0.1:13337/mcp`，当前加载 AC15 `httpd`；
+- 目标：`D:\chatgpt\ac15-reference\squashfs-root\bin\httpd`；
+- 配置和 DPAPI key 从旧的 `mango-agent` 复制到 `mango-sync`（均为 gitignore，不提交）。
+
+## 3. 第一次运行：没有主动用本地工具
+
+运行目录：`runs/explore-20261214-132958-ebe328`
+
+- 4 轮，10 次工具调用；
+- 模型只用了 `functions` / `string_page` / `xrefs` / `function_by_name` / `decompile`；
+- 找到 `TendaTelnet` 和 `sub_A620C` 两个命令注入线索；
+- 最后一轮提交 `finish`，但缺 `next_steps`，被协议拒绝，状态 `budget_exhausted`。
+
+结论：只把工具写进提示词还不够，模型会优先走熟悉的低层查询；需要更明确的流程指令和协议容错。
+
+## 4. 第二次运行：模型主动调用已有工具
+
+运行目录：`runs/explore-20261214-133050-1788a5`
+
+任务明确要求：对候选函数先 `extract_chains`，再 `entry_role`，不要只靠 `decompile`。
+
+- 6 轮，13 次工具调用；
+- 模型调用：
+  - `extract_chains(0xa6378)`、`entry_role("sub_A620C")`
+  - `extract_chains(0x4f8ec)`、`entry_role("TendaTelnet")`
+- 其中一轮请求了 5 个工具，被 1–4 限制拒绝；模型下一轮改成 4 个，继续执行；
+- 最终状态：`completed`，结论 `insufficient_evidence`。
+
+模型给出的两个候选：
+
+1. `TendaTelnet` @ `0x4f8ec`  
+   `GetValue("lan.ip", v2)` → `doSystemCmd("telnetd -b %s &", v2)`，未转义；  
+   `entry_role` 判定为 `handler` 可达；但 `extract_chains` 返回 0 条链。
+
+2. `sub_A620C` @ `0xa6378`  
+   `GetValue("usb.samba.user", s)` → `sprintf(..., s)` → `system(v2)`；  
+   `entry_role` 判定 `unreachable`；`extract_chains` 也返回 0 条链。
+
+模型没有把这两个点报成 supported，而是明确写了：
+
+- 配置来源是否可由外部写入未取证；
+- `doSystemCmd` 实现是否真的转发给 shell 未取证；
+- `sub_A620C` 可达性不支持。
+
+这说明“模型主动查工具 → 根据工具结果调整结论”的闭环已经跑起来了。
+
+## 5. 这轮暴露的问题
+
+1. **链引擎不认 `GetValue` 这类配置来源**  
+   `extract_chains` 在两处都返回 0 条链；模型只能把它当作“规则链未确认”，无法得到配置来源的链证据。  
+   这是规则层/来源分类的缺口，不是 agent 的错。
+
+2. **调用点地址和函数起点不一致**  
+   模型拿 `xrefs` 返回的调用点地址直接调 `extract_chains`；这次 `function_at` 返回的仍是调用点地址，没有真正回到 `0x4f82c`。  
+   本地工具已经尝试解析，但 IDA 插件的 `function_at` 行为需要再核对。
+
+3. **每轮 5 个请求被拒**  
+   1–4 的限制是硬约束，模型会偶尔超；提示词已加“最多 4 个”，后续还要看是否稳定。
+
+4. **`next_steps` 缺失导致最后一轮被拒**  
+   已改为可选，默认空列表；这是协议容错，不改变证据要求。
+
+## 6. 下一步
+
+1. 把 `classify_source` 也写进任务提示，验证模型能否用来源分类工具解释 `GetValue` 的来源；
+2. 合并 M1–M4 agent 层（`agent-task/1`、`agent-route/1`、dispatch、evaluation）到 clean 分支；
+3. 给 `extract_chains` 补上配置来源/`GetValue` 的链证据，或明确返回“规则引擎不支持该来源”的结构化原因；
+4. 用同样的在线 DeepSeek 方式跑 `candidate_review` / `batch`，对比纯规则和 agent 的发现差异；
+5. 确认旧 `mango-agent` worktree 的清理方式（当前 `mango-sync` 依赖它的 `.git`，不能直接删除）。

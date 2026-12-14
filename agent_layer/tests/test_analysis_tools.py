@@ -1,0 +1,97 @@
+"""Synthetic checks for local analysis tools exposed to the agent loop."""
+import unittest
+from unittest.mock import patch
+
+import agent
+from agent_layer import analysis_tools, gate
+
+
+class FakeIDA:
+    def __init__(self):
+        self.config = {'chain_engine': 'statement'}
+        self.plugins = None
+        self.mango = None
+        self.expected_sha256 = None
+
+
+class TestLocalAnalysisTools(unittest.TestCase):
+    def setUp(self):
+        self.ida = agent.IDA({
+            'ida_url': 'http://127.0.0.1:1/mcp',
+            'timeout_seconds': 1,
+            'chain_engine': 'statement',
+        })
+
+    def test_extract_chains_uses_current_engine(self):
+        chains = [{'source': {'api': 'websGetVar'}, 'sink': {'api': 'system'}}]
+        with patch.object(self.ida, 'rpc', return_value={'address': '0x1000'}), \
+                patch.object(analysis_tools.statement_taint, 'analyze',
+                             return_value=chains) as analyze:
+            result = self.ida.execute('extract_chains', {'address': '0x1000'})
+        analyze.assert_called_once_with(self.ida, '0x1000')
+        self.assertEqual(result['engine'], 'statement')
+        self.assertEqual(result['count'], 1)
+        self.assertEqual(result['chains'], chains)
+
+    def test_extract_chains_resolves_a_call_site_to_function_start(self):
+        chains = [{'sink': {'api': 'system'}}]
+        with patch.object(self.ida, 'rpc', return_value={'address': '0x2000'}), \
+                patch.object(analysis_tools.statement_taint, 'analyze',
+                             return_value=chains) as analyze:
+            result = self.ida.execute('extract_chains', {'address': '0x2010'})
+        analyze.assert_called_once_with(self.ida, '0x2000')
+        self.assertEqual(result['requested_address'], '0x2010')
+        self.assertEqual(result['address'], '0x2000')
+
+    def test_classify_source_and_entry_role(self):
+        with patch.object(analysis_tools.source_catalog, 'classify',
+                          return_value='request_api') as classify:
+            result = self.ida.execute('classify_source', {'name': 'websGetVar'})
+        self.assertEqual(result['classification'], 'request_api')
+        classify.assert_called_once_with(self.ida, 'websGetVar')
+
+        with patch.object(analysis_tools.entry_chain, 'role',
+                          return_value={'role': 'handler', 'via': 'formSet'}) as role:
+            result = self.ida.execute('entry_role', {'name': 'formSet'})
+        self.assertEqual(result['role']['role'], 'handler')
+        role.assert_called_once_with(self.ida, 'formSet', depth=1)
+
+    def test_invalid_arguments_are_rejected(self):
+        with self.assertRaises(ValueError):
+            self.ida.execute('extract_chains', {'address': '0x1000', 'extra': 1})
+        with self.assertRaises(ValueError):
+            self.ida.execute('extract_chains', {'address': '-0x1'})
+        with self.assertRaises(ValueError):
+            self.ida.execute('classify_source', {'name': ''})
+        with self.assertRaises(ValueError):
+            self.ida.execute('entry_role', {'name': 123})
+
+    def test_gate_recognizes_local_tools(self):
+        state = {
+            'tool_calls': 0, 'seen': [],
+            'evidence': [{'id': 'E0001', 'ok': True, 'tool': 'decompile',
+                          'args': {'address': '0x1000'},
+                          'result': {'address': '0x1000', 'code': 'x'}}],
+        }
+        ida = FakeIDA()
+        config = {'max_tool_calls': 5, 'agent_gate': True}
+        self.assertIsNone(gate.check_request(
+            state, {'tool': 'extract_chains', 'args': {'address': '0x1000'}},
+            ida, config))
+        rejection = gate.check_request(
+            state, {'tool': 'extract_chains', 'args': {'address': '0xdead'}},
+            ida, config)
+        self.assertEqual(rejection['reason'], 'address_not_observed')
+
+    def test_prompt_mentions_analysis_tools(self):
+        state = {'evidence': [], 'round': 0, 'tool_calls': 0,
+                 'binary_sha256': 'synthetic', 'status': 'pending_model'}
+        config = {'max_evidence_chars': 1000, 'max_rounds': 3,
+                  'max_tool_calls': 5, 'agent_memory_hints': False}
+        packet = agent.request_packet(state, config)
+        for name in ('extract_chains', 'classify_source', 'entry_role'):
+            self.assertIn(name, packet['instructions'])
+
+
+if __name__ == '__main__':
+    unittest.main()

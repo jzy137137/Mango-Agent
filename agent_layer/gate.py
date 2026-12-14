@@ -24,7 +24,7 @@ import json
 import re
 
 ADDRESS_TOOLS = frozenset({"decompile", "decompiler_info", "def_use", "callers",
-                           "callees", "xrefs", "function_at"})
+                           "callees", "xrefs", "function_at", "extract_chains"})
 HEX = re.compile(r"0[xX][0-9a-fA-F]+")
 
 
@@ -86,7 +86,7 @@ def known_tools(state, ida, respect_allowlist=True):
     never be applied (the old allowlist would reject the new names)."""
     import agent
 
-    tools = set(agent.TOOLS)
+    tools = set(agent.TOOLS) | set(getattr(agent, "LOCAL_TOOLS", {}))
     plugins = getattr(ida, "plugins", None)
     if plugins is not None:
         tools |= set(getattr(plugins, "tools", {}) or {})
@@ -164,7 +164,8 @@ def normalize_allowlist(values, state=None, ida=None):
     if not names:
         raise ValueError("工具范围必须是非空的工具名列表")
     known = (known_tools(state or {}, ida, respect_allowlist=False)
-             if ida is not None else (set(agent.TOOLS) | {"mango"}))
+             if ida is not None
+             else (set(agent.TOOLS) | set(getattr(agent, "LOCAL_TOOLS", {})) | {"mango"}))
     unknown = [name for name in names if name not in known]
     if unknown:
         raise ValueError("未知工具：" + ", ".join(sorted(unknown)) +
