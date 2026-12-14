@@ -223,7 +223,7 @@ candidate_queue / classify_source / extract_chains / entry_role
 
 这仍然是 **有限动作集上的穷举**，不是对所有可能工具序列的数学全局最优。
 
-#### plan 对照结果（negative）
+#### plan v1 对照结果（negative）
 
 在 4 个 cmdi 真值上跑 `--plan`：
 
@@ -240,6 +240,29 @@ candidate_queue / classify_source / extract_chains / entry_role
 
 所以 `--plan` 目前标记为**实验功能**，不作为默认。  
 这也说明“全局最优”不能只看静态工具成本，还要考虑模型执行策略带来的行为偏差。
+
+#### plan v2：加入 callers/decompile 后
+
+planner 改成 balanced/accurate 也必须考虑 `callers` / `decompile`，
+并把提示从“按顺序执行”改成“当检查清单，可偏离”。
+
+| objective | 无 plan 命中 | plan v2 命中 | 无 plan 平均耗时 | plan v2 平均耗时 |
+|---|---:|---:|---:|---:|
+| `balanced` | 4 / 4 | 3 / 4 | 10.5s | 13.3s |
+| `accurate` | 3 / 4 | **4 / 4** | 16.8s | 20.2s |
+
+这版结果说明：
+
+- plan 对 `accurate` 有帮助，补回了 `formSetIptv`；
+- 但对 `balanced` 仍然有害，说明计划约束会压掉一部分自由探索；
+- 不是所有 objective 都适合 plan。
+
+当前建议：
+
+```text
+balanced：默认不用 --plan
+accurate：高价值候选可以试 --plan
+```
 
 还没有的：
 

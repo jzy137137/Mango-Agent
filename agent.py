@@ -352,8 +352,8 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
     plan = state.get('path_plan')
     if plan and plan.get('actions'):
         instructions += ('\nBounded plan suggestion: ' + ' -> '.join(plan['actions']) +
-                         '. Follow it when the evidence still fits; revise it if a tool '
-                         'contradicts the plan or a cheaper high-value query appears.')
+                         '. Use it as a starting checklist, not a fixed order: deviate whenever '
+                         'the current function needs deeper wrapper, caller or decompile evidence.')
     plugin_descriptions = state.get('plugin_descriptions', [])
     if plugin_descriptions:
         instructions += '\nAdditional registered plugins (invoke only when useful): ' + json.dumps(plugin_descriptions, ensure_ascii=False)

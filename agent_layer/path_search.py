@@ -17,21 +17,30 @@ ACTIONS = {
     'mango_full': {'seconds': 1800.0, 'coverage': 0.50, 'requires_mango': True},
 }
 ORDER = tuple(ACTIONS)
-REQUIRED = {'extract_chains', 'entry_role'}
 # One model decision round costs more than the tool itself. This keeps the
 # planner from pretending a three-tool plan costs only a few seconds.
 MODEL_STEP_SECONDS = 2.0
+
+
+def required_actions(objective, seeded):
+    required = {'extract_chains', 'entry_role'}
+    if objective != 'fast':
+        required.add('callers')
+        required.add('classify_source')
+    if not seeded:
+        required.add('candidate_queue')
+        required.add('decompile')
+    return required
 
 
 def search(objective='balanced', time_budget=None, allow_mango=False, seeded=False):
     """Enumerate all action subsets and return the best bounded plan."""
     best = None
     count = len(ORDER)
+    required = required_actions(objective, seeded)
     for mask in range(1 << count):
         selected = {ORDER[index] for index in range(count) if mask & (1 << index)}
-        if not seeded and 'candidate_queue' not in selected:
-            continue
-        if not REQUIRED <= selected:
+        if not required <= selected:
             continue
         if any(ACTIONS[name]['requires_mango'] and not allow_mango for name in selected):
             continue
