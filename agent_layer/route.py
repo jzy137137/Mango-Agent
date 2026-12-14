@@ -23,6 +23,8 @@ CORE_TOOLS = ('decompile', 'decompiler_info', 'def_use', 'callers', 'callees',
               'xrefs', 'function_by_name', 'function_at', 'strings',
               'extract_chains', 'classify_source', 'entry_role')
 DISCOVERY_TOOLS = ('functions', 'string_page')
+# candidate_queue belongs to discovery, not candidate review/batch child runs.
+AUTONOMOUS_EXTRA = ('candidate_queue',)
 _HEX = re.compile(r'^(?:0[xX])?[0-9a-fA-F]{1,16}$')
 
 WORKFLOWS = {
@@ -37,7 +39,7 @@ WORKFLOWS = {
         'entrypoint': 'explore',
         'description': '不依赖已有告警，自主发现某类静态风险线索',
         'requires_any': ('binary',),
-        'tool_allowlist': CORE_TOOLS + DISCOVERY_TOOLS,
+        'tool_allowlist': CORE_TOOLS + DISCOVERY_TOOLS + AUTONOMOUS_EXTRA,
         'default_focus': 'cmdi',
     },
     'batch_candidate_review': {
@@ -65,6 +67,7 @@ TOOL_CAPABILITIES = {
     'extract_chains': ('chain_analysis', 'read_only'),
     'classify_source': ('source_classification', 'read_only'),
     'entry_role': ('reachability', 'read_only'),
+    'candidate_queue': ('discover', 'read_only'),
     'functions': ('discover', 'read_only'),
     'string_page': ('discover', 'read_only'),
     'mango': ('external_static_analysis', 'local_execute'),

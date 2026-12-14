@@ -159,7 +159,46 @@ GetValue 是 config_api，不是 HTTP 请求源
 这一轮模型同时用到了 `classify_source`、`extract_chains`、`entry_role`，
 并且会根据 `source_classes` 修正自己最初过宽的 cmdi 假设。
 
-## 8. 这轮暴露的问题
+## 8. 第六轮：candidate_queue 找到已知 CVE 函数
+
+运行目录：`runs/explore-20261214-142259-b05836`
+
+```text
+status：completed
+round：6
+tool_calls：17
+```
+
+这一轮让模型先用 `candidate_queue('cmdi')` 取调用者队列，再分析前几个候选。
+模型实际调用：
+
+```text
+candidate_queue('cmdi')
+classify_source('GetValue') / classify_source('sub_2BA8C')
+extract_chains(0x4f82c) / extract_chains(0x451a8)
+entry_role('formWriteFacMac') / entry_role('TendaTelnet')
+callers(...)
+```
+
+关键结果：
+
+| 函数 | 结论 | 依据 |
+|---|---|---|
+| `formWriteFacMac` @ `0x451a8` | **supported** | `sub_2BA8C` 判定为 `request_getter`，`extract_chains` 得到 mac 请求参数 → `doSystemCmd("cfm mac %s")` 的链，`entry_role` 为 handler |
+| `TendaTelnet` @ `0x4f82c` | insufficient_evidence | `GetValue` 判定为 `config_api`，配置值不是直接请求源 |
+| `formMfgTest` @ `0x4478c` | contradicted | `doSystemCmd` 参数是硬编码常量 |
+
+`formWriteFacMac` 正好在 AC15 的 35 个 CVE 真值函数里：
+
+```text
+formwritefacmac → CVE-2024-2812
+```
+
+这是第一次由 agent 主动用 `candidate_queue` + `classify_source` + `extract_chains` +
+`entry_role` 找到并支持一个已知 CVE 函数的候选链。它只说明“这一条样例有效”，
+不代表整个 35 个 CVE 的召回/精确率已经达标。
+
+## 9. 这轮暴露的问题
 
 1. **链引擎不认 `GetValue` 这类配置来源**  
    `extract_chains` 在两处都返回 0 条链；模型只能把它当作“规则链未确认”，无法得到配置来源的链证据。  
@@ -175,10 +214,10 @@ GetValue 是 config_api，不是 HTTP 请求源
 4. **`next_steps` 缺失导致最后一轮被拒**  
    已改为可选，默认空列表；这是协议容错，不改变证据要求。
 
-## 9. 下一步
+## 10. 下一步
 
-1. 让 `classify_source` 稳定被调用（这一轮模型又漏掉了），必要时加协议约束；
-2. M1–M4 agent 层已经合入 `agent/online-deepseek`，继续补 route 与本地工具的组合测试；
+1. 用 `candidate_queue` 做 35 个 CVE 真值的候选覆盖检查，再跑小规模在线对比；
+2. 继续验证 `classify_source` 的稳定性，必要时加协议约束；
 3. 给 `extract_chains` 补上配置来源/`GetValue` 的链证据，或明确返回“规则引擎不支持该来源”的结构化原因；
 4. 用同样的在线 DeepSeek 方式跑 `candidate_review` / `batch`，对比纯规则和 agent 的发现差异；
 5. 确认旧 `mango-agent` worktree 的清理方式（当前 `mango-sync` 依赖它的 `.git`，不能直接删除）。

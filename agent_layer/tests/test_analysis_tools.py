@@ -59,6 +59,27 @@ class TestLocalAnalysisTools(unittest.TestCase):
             result = self.ida.execute('extract_chains', {'address': '0x1000'})
         self.assertEqual(result['source_classes'], {'GetValue': 'config_api'})
 
+    def test_candidate_queue_deduplicates_callers(self):
+        def rpc(method, params=None):
+            if method == 'get_function_by_name':
+                name = params.get('name')
+                return {'address': '0x2000' if name == 'synthetic_caller' else '0x1000',
+                        'name': name}
+            if method == 'get_xrefs_to':
+                return [{'function': {'address': '0x2000', 'name': 'synthetic_caller'}},
+                        {'function': {'address': '0x2000', 'name': 'synthetic_caller'}}]
+            return {}
+
+        with patch.object(self.ida, 'rpc', side_effect=rpc):
+            result = self.ida.execute('candidate_queue', {'focus': 'cmdi'})
+        self.assertEqual(result['count'], 1)
+        self.assertEqual(result['candidates'][0]['address'], '0x2000')
+        self.assertIn('system', result['candidates'][0]['sinks'])
+
+    def test_candidate_queue_rejects_unknown_focus(self):
+        with self.assertRaises(ValueError):
+            self.ida.execute('candidate_queue', {'focus': 'unknown'})
+
     def test_classify_source_and_entry_role(self):
         with patch.object(analysis_tools.source_catalog, 'classify',
                           return_value='request_api') as classify:
@@ -105,7 +126,7 @@ class TestLocalAnalysisTools(unittest.TestCase):
         config = {'max_evidence_chars': 1000, 'max_rounds': 3,
                   'max_tool_calls': 5, 'agent_memory_hints': False}
         packet = agent.request_packet(state, config)
-        for name in ('extract_chains', 'classify_source', 'entry_role'):
+        for name in ('extract_chains', 'classify_source', 'entry_role', 'candidate_queue'):
             self.assertIn(name, packet['instructions'])
 
     def test_autonomous_packet_nudges_unused_local_tools(self):

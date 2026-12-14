@@ -21,6 +21,7 @@ TOOLS = {
     'extract_chains': {'address'},
     'classify_source': {'name'},
     'entry_role': {'name'},
+    'candidate_queue': {'focus'},
 }
 CALL = re.compile(r'\b([A-Za-z_]\w*)\s*\(')
 KNOWN_SOURCES = frozenset(source_catalog.REQUEST_APIS) | frozenset(source_catalog.CONFIG_APIS)
@@ -94,6 +95,71 @@ def _entry_role(ida, args):
             'role': entry_chain.role(ida, name, depth=1)}
 
 
+def _candidate_queue(ida, args):
+    """List callers of dangerous symbols, reusing batch discovery's sink sets."""
+    import batch_analysis
+
+    focus = str(args['focus'])
+    if focus == 'general':
+        names = sorted({name for group in batch_analysis.SINKS.values() for name in group})
+    elif focus in batch_analysis.SINKS:
+        names = list(batch_analysis.SINKS[focus])
+    else:
+        raise ValueError('focus must be cmdi, overflow or general')
+
+    candidates = {}
+    resolved = {}
+    for sink_name in names:
+        try:
+            sink = ida.execute('function_by_name', {'name': sink_name})
+        except Exception:
+            continue
+        address = sink.get('address') if isinstance(sink, dict) else None
+        if not address:
+            continue
+        try:
+            refs = ida.execute('xrefs', {'address': address})
+        except Exception:
+            continue
+        if not isinstance(refs, list):
+            continue
+        for ref in refs:
+            function = ref.get('function') if isinstance(ref, dict) else None
+            if not isinstance(function, dict) or not function.get('address'):
+                continue
+            raw = str(function['address'])
+            name = str(function.get('name') or '')
+            cache_key = name or raw
+            if cache_key not in resolved:
+                start = None
+                if name:
+                    try:
+                        found = ida.execute('function_by_name', {'name': name})
+                        if isinstance(found, dict):
+                            start = found.get('address')
+                    except Exception:
+                        start = None
+                if not start:
+                    try:
+                        found = ida.execute('function_at', {'address': raw})
+                        if isinstance(found, dict):
+                            start = found.get('address')
+                    except Exception:
+                        start = None
+                resolved[cache_key] = str(start or raw)
+            key = resolved[cache_key]
+            row = candidates.setdefault(key, {
+                'address': key,
+                'name': name,
+                'sinks': [],
+            })
+            if sink_name not in row['sinks']:
+                row['sinks'].append(sink_name)
+    rows = sorted(candidates.values(), key=lambda item: int(item['address'], 16))[:60]
+    return {'tool': 'candidate_queue', 'focus': focus,
+            'count': len(rows), 'candidates': rows}
+
+
 def execute(ida, tool, args):
     """Run one local analysis tool and return a JSON-serializable result."""
     if tool == 'extract_chains':
@@ -102,4 +168,6 @@ def execute(ida, tool, args):
         return _classify_source(ida, args)
     if tool == 'entry_role':
         return _entry_role(ida, args)
+    if tool == 'candidate_queue':
+        return _candidate_queue(ida, args)
     raise ValueError('Unknown local analysis tool: ' + str(tool))

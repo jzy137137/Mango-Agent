@@ -49,6 +49,7 @@ agent_layer/
 | `extract_chains(address)` | 运行当前链引擎，返回链证据；0 链时附带 `source_classes` | `statement_taint` / `ctree_taint` |
 | `classify_source(name)` | 判断被调函数是请求 API、配置 API 还是未知 | `source_catalog` |
 | `entry_role(name)` | 判断函数是 handler、handler_callee 还是 unreachable | `entry_chain` |
+| `candidate_queue(focus)` | 枚举 cmdi/overflow 危险符号的调用者，作为候选起点 | `batch_analysis` 的 sink 集合 |
 
 这些工具仍然经过 `gate.py` 的工具白名单、地址来源、去重和预算检查；结果写入证据账本，
 只能作为证据，不能直接修改 keep。模型每轮最多请求 4 个工具；如果只有调用点地址，
@@ -403,7 +404,7 @@ python -m unittest discover -p "test_*.py"
 | workflow | 入口 | 必需输入 | 工具范围 |
 |---|---|---|---|
 | `candidate_review` | `review` | `--results` 或 `--address` | 只读核心工具（含链/来源/入口分析） |
-| `autonomous_static_analysis` | `explore` | `--binary` | 核心工具（含链/来源/入口）+ `functions` / `string_page` |
+| `autonomous_static_analysis` | `explore` | `--binary` | 核心工具（含链/来源/入口）+ `functions` / `string_page` / `candidate_queue` |
 | `batch_candidate_review` | `batch` | `--binary` | 只读核心工具（含链/来源/入口，不含目录枚举） |
 
 `mango` 和插件工具属于 `local_execute`，默认不属于任何 workflow；模型草案也不能把它们加进来。
@@ -467,14 +468,14 @@ route correct: 8/8
 focus correct: 8/8
 executable: 6
 clarification required: 2
-baseline tool surface: 14
-avg tool reduction (executable): 1.33
+baseline tool surface: 15
+avg tool reduction (executable): 2.00
 local_execute violations: 0
 ```
 
 对比口径：
 
-- baseline：不给 workflow，允许全部 14 个内置只读工具，预算用全局上限；
+- baseline：不给 workflow，允许全部 15 个内置只读工具，预算用全局上限；
 - routed：使用 `agent-route/1` 的 workflow 工具面和收敛后的预算；
 - 指标：路由正确率、focus 正确率、可执行率、澄清数、工具面收敛、`local_execute` 违规数；
 - 这只能证明路由协议没有越权或明显跑偏，不能替代真实固件的 keep/证据回归。
