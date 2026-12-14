@@ -279,7 +279,10 @@ batch 还要求：
 ```powershell
 python agent.py explore <elf> --tools decompile,xrefs,callers --scope 0x451a8,0x2ba8c
 python agent.py review --results <json> --candidate 0 --tools decompile --scope 0x451a8
+python agent.py explore <elf> --seed 0x451a8 --seed 0x4f82c --task "重点复核这两个函数"
 ```
+
+`--seed` 可重复；启动时先对每个重点函数做一次 `decompile` 取证，再把结果交给模型。
 
 也可用配置项 `agent_tool_allowlist` / `agent_scope_addresses`。规则：
 

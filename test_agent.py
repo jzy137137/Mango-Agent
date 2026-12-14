@@ -150,13 +150,22 @@ class TestAgent(unittest.TestCase):
                 self.assertNotIn(b'dummy-key-for-test-only', path.read_bytes())
                 self.assertEqual(credentials.load_key('NONEXISTENT_MANGO_TEST_KEY'), 'dummy-key-for-test-only')
 
-    def start_synthetic_exploration(self, folder, mode='api'):
+    def start_synthetic_exploration(self, folder, mode='api', seeds=None):
         import hashlib
         binary = Path(folder) / 'synthetic.elf'
         binary.write_bytes(b'\x7fELF-SYNTHETIC-FIXTURE-NOT-EXECUTABLE')
         self.sha = hashlib.sha256(binary.read_bytes()).hexdigest()
         self.config.update(max_rounds=5, max_tool_calls=8, results='DOES-NOT-EXIST.json')
-        return agent.start_exploration(binary, 'cmdi', mode, self.ida, self.config, run_root=folder)
+        return agent.start_exploration(binary, 'cmdi', mode, self.ida, self.config,
+                                       run_root=folder, seeds=seeds)
+
+    def test_exploration_seed_is_recorded(self):
+        with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder:
+            run_dir, state = self.start_synthetic_exploration(folder, seeds=['0x2000'])
+            self.assertIn('重点函数：0x2000', state['task']['goal'])
+            self.assertTrue(any(
+                e['tool'] == 'decompile' and e['args'] == {'address': '0x2000'}
+                for e in state['evidence']))
 
     def test_autonomous_http_model_and_ida_without_mango_results(self):
         with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder, patch.dict('os.environ', {'SYNTHETIC_TEST_KEY': 'synthetic-not-a-secret'}):

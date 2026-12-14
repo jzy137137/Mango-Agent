@@ -728,7 +728,7 @@ def bind_tools(ida, state, config, run_dir):
 
 
 def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_root=None,
-                      allowlist=None, scope=None):
+                      allowlist=None, scope=None, seeds=None):
     binary = Path(binary).resolve(strict=True)
     with binary.open('rb') as stream:
         if stream.read(4) != b'\x7fELF':
@@ -739,12 +739,18 @@ def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_r
     run_dir = (Path(run_root) if run_root else ROOT / 'runs') / (
         'explore-' + time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:6])
     run_dir.mkdir(parents=True)
+    seeds = list(dict.fromkeys(str(value) for value in (seeds or ())))
+    for address in seeds:
+        validate_address(address)
+    goal = '自主查询静态证据，生成待人工核验的风险候选'
+    if seeds:
+        goal += '；重点函数：' + ', '.join(seeds)
     limits = {'max_rounds': config.get('max_rounds', 6),
               'max_tool_calls': config.get('max_tool_calls', 16)}
     state = {'schema': SCHEMA, 'analysis_kind': 'autonomous', 'status': 'pending_model',
              'mode': mode, 'bound_binary': str(binary), 'binary_sha256': sha256,
              'ida_metadata': metadata, 'allow_mango': allow_mango,
-             'task': agent_task.build(goal='自主查询静态证据，生成待人工核验的风险候选',
+             'task': agent_task.build(goal=goal,
                                       focus=focus, workflow='autonomous_static_analysis',
                                       binary=str(binary), limits=limits),
              'limits': limits, 'candidate': None, 'round': 0, 'tool_calls': 0,
@@ -763,6 +769,10 @@ def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_r
         state.update(status='ida_error', error='IDA initial function/string queries failed')
         persist(run_dir, state, config)
         raise RuntimeError('IDA initial discovery failed; see ' + str(run_dir))
+    for address in seeds:
+        record(state, 'decompile', {'address': address},
+               '重点函数初始取证（--seed）', ida, config)
+        persist(run_dir, state, config)
     return run_dir, state
 
 
@@ -853,6 +863,8 @@ def main():
     explore.add_argument('--tools', help='本次只允许模型调用的工具名，逗号分隔')
     explore.add_argument('--scope', help='任务范围地址（十六进制），逗号分隔；范围内地址可直接使用')
     explore.add_argument('--route', help='agent-route/1 JSON；workflow 必须是 autonomous_static_analysis')
+    explore.add_argument('--seed', action='append', default=[],
+                         help='重点函数地址，可重复；启动时先 decompile 作为证据')
     batch = sub.add_parser('batch', help='收集危险符号引用，按调用者函数逐项静态分析')
     batch.add_argument('binary')
     batch.add_argument('--focus', choices=['cmdi', 'overflow', 'general'], default='cmdi')
@@ -1118,7 +1130,7 @@ def main():
         allowlist = route['tool_allowlist'] if route else args.tools
         scope = route['scope_addresses'] if route else args.scope
         run_dir, state = start_exploration(args.binary, focus, args.mode, ida, config, args.allow_mango,
-                                           allowlist=allowlist, scope=scope)
+                                           allowlist=allowlist, scope=scope, seeds=args.seed)
         if route:
             agent_route.apply_to_state(state, route, note=note)
         elif args.task:
