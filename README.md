@@ -355,6 +355,27 @@ python agent.py study <binary> --address 0x451a8 --depth 2 --model `
   --dynamic --rootfs <rootfs> --port 80
 ```
 
+路由规划（当前只输出 `agent-route/1`，不执行分析）：
+
+```powershell
+python agent.py route "批量检查所有 system 调用" --binary <elf>
+python agent.py route "审查候选" --results <mango-results.json>
+python agent.py route "帮我看看" --binary <elf> --model
+```
+
+把 route 写入文件后交给对应工作流：
+
+```powershell
+python agent.py route "自主寻找命令注入" --binary <elf> --write runs\route.json
+python agent.py explore <elf> --route runs\route.json
+```
+
+路由协议评估（不需要 IDA/模型）：
+
+```powershell
+python -m agent_layer.evaluation
+```
+
 对已有 Study 目录单独跑动态：
 
 ```powershell

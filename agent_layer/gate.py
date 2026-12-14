@@ -73,7 +73,16 @@ def scope_addresses(state):
         if number is not None:
             scope.add(number)
     candidate = state.get("candidate") or {}
-    for value in (candidate.get("address"), (candidate.get("sink") or {}).get("ins_addr")):
+    if not isinstance(candidate, dict):
+        candidate = {}
+    values = [candidate.get("address"), (candidate.get("sink") or {}).get("ins_addr")]
+    function = candidate.get("function") or {}
+    if isinstance(function, dict):
+        values.append(function.get("address"))
+    for reference in candidate.get("references") or []:
+        if isinstance(reference, dict):
+            values.extend((reference.get("address"), reference.get("sink_address")))
+    for value in values:
         number = _normalize(value)
         if number is not None:
             scope.add(number)

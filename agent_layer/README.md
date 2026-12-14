@@ -7,6 +7,9 @@ agent_layer/
 ├── gate.py       模型工具请求的确定性闸门
 ├── memory.py     按二进制 SHA-256 的跨运行事实记忆
 ├── analysis_tools.py 把现有语句/ctree/来源/入口分析暴露成只读工具
+├── task.py       版本化的 agent-task/1 任务对象
+├── route.py      规则优先的 agent-route/1 路由器
+├── evaluation.py 固定场景的路由协议评估
 ├── tests/        纯合成数据的回归测试
 └── README.md     本文档
 ```
@@ -60,7 +63,37 @@ agent_layer/
 | `agent.py review` | Mango closure；先反编译 sink 所在函数 | `--mode api` 走 |
 | `agent.py explore` | 先列 `functions` / `string_page` 建立目录，不依赖 Mango 告警 | `--mode api` 走 |
 | `agent.py batch`（legacy） | 父账本按危险符号 xref 收集候选；每个候选子 state 先反编译调用者 | 走 |
-| `agent.py resume` | handoff 模式，人工提供一条 decision | 不走；直接 `apply_decision` |
+| `agent.py resume` | handoff 模式，人工提供一条 decision | 不走循环；经 `apply_handoff` 校验并持久化 |
+
+### 2.1 任务对象 `agent-task/1`
+
+每次运行在 `state['task']` 保存版本化任务，而不是只从 CLI 参数临时拼：
+
+```json
+{
+  "schema": "agent-task/1",
+  "goal": "检查外部输入是否能到达命令执行",
+  "focus": "cmdi",
+  "workflow": "autonomous_static_analysis",
+  "binary": "firmware.elf",
+  "address": null,
+  "scope_addresses": ["0x451a8"],
+  "constraints": ["只读分析", "所有结论引用证据"],
+  "limits": {"max_rounds": 6, "max_tool_calls": 16}
+}
+```
+
+三个入口对应的 `workflow`：
+
+| 入口 | workflow |
+|---|---|
+| `review` | `candidate_review` |
+| `explore` | `autonomous_static_analysis` |
+| `batch`（legacy） | `batch_candidate_review` |
+
+`state['limits']` 与 `task['limits']` 同步保存同一份硬预算；`resume` 先从
+`state['limits']` 恢复预算。任务对象只描述"做什么、范围多大、预算多少"，
+不包含漏洞事实，也不改变 keep 规则。
 
 ```mermaid
 flowchart TD
@@ -194,6 +227,7 @@ batch 还要求：
 - `actor=model`：模型提议、重试、输出无法解析；
 - `actor=gate`：全部拒绝、部分拒绝、重试再拒；
 - `actor=program`：执行、接受 finish、拒绝决策、重试失败。
+- `actor=router`：路由选择或要求澄清（`route.audit` 写入）。
 
 `report.md` 生成"## 决策轨迹"表格，`report.json` 带 `trajectory` 数组。
 这样每个动作都能回答"是谁定的"。
@@ -282,18 +316,22 @@ python agent.py review --results <json> --candidate 0 --tools decompile --scope 
 
 以下问题在 agent 层，尚未修复：
 
-1. **batch 候选范围**：`scope_addresses` 还没有纳入 batch 形状的
-   `candidate.function.address` / `candidate.references[].address`，模型对引用点/汇点地址发起的
-   请求可能被判 `address_not_observed`；一次重试后仍被拒会浪费该轮。
-2. **闸门重试不更新 `last_decision`**：重试成功后，下一轮 packet 的
-   `previous_model_decision` 仍是第一次被拒的请求。
-3. **resume 全拒**：`resume` 直接调 `apply_decision`，请求全部被拒时 `GateRejected` 会冒到
-   `main`，不写 feedback、不持久化。
-4. **失败工具不能重试**：`record()` 在执行前就把签名写进 `seen`，IDA/MCP 瞬断后无法再查同一请求。
-5. **闸门地址来源偏宽**：成功反编译结果里的所有 `0x...`（包括每行地址）都会被视为"已观察"，
+1. **失败工具不能重试**：`record()` 在执行前就把签名写进 `seen`，IDA/MCP 瞬断后无法再查同一请求。
+2. **闸门地址来源偏宽**：成功反编译结果里的所有 `0x...`（包括每行地址）都会被视为"已观察"，
    能拦住编造地址，但拦不住在已观察文本内漫游；真正的约束仍是预算和范围。
-6. **study / batch-study 不经过本循环**：`study_pipeline` 的 fact 阶段直接调用工具，batch 的
+3. **study / batch-study 不经过本循环**：`study_pipeline` 的 fact 阶段直接调用工具，batch 的
    `--method study` 也不走这里；如果目标是"所有模型工具调用都过闸门"，还需要单独接。
+
+已修复并补了测试：
+
+- batch 候选范围：`scope_addresses` 已纳入 `candidate.function.address` /
+  `candidate.references[].address` / `references[].sink_address`，batch 新子任务也会应用配置里的
+  `agent_tool_allowlist` / `agent_scope_addresses`；
+- 闸门重试：重试决策会更新 `state['last_decision']`，重试 finish 校验失败也会写
+  `rejected_finish`；
+- `resume` 全拒：改为 `apply_handoff`，拒绝原因写入 `protocol_feedback`、轨迹和 `state.json`，
+  不再把异常直接冒到 `main`；
+- 报告：`report.json` 增加 `workflow` / `task_schema` / `limits`，`report.md` 显示工作流。
 
 这些缺口记录在此，避免把"当前实现"误当成"已完成的安全边界"。
 
@@ -310,7 +348,129 @@ python -m unittest discover -p "test_*.py"
 覆盖：
 
 - 闸门：未观察地址、范围地址、未知工具、allowlist 收窄、重复请求、部分拒绝、全部拒绝、关闭闸门；
-- 重试：同一轮带原因重试一次、第二次仍拒则放弃；
+- 任务：`agent-task/1` 构建、范围去重、非法 focus/workflow/地址/预算拒绝；
+- 重试：同一轮带原因重试一次、第二次仍拒则放弃、重试 finish 审计；
+- handoff：全拒写 feedback/轨迹、合法 finish 正常完成；
 - 轨迹：model / gate / program 的步骤顺序、报告表格；
 - 范围：CSV 解析、地址校验、再次 apply 不被旧 allowlist 拒绝、报告显示；
 - 记忆：合并计数、幂等、写失败不影响运行、`past_runs` 进入 packet。
+- 路由：显式/规则/模糊澄清、预算收敛、capability、模型草案不越权、`apply_to_state`。
+- 评估：固定场景路由正确率、澄清率、工具面收敛、local_execute 违规为 0。
+
+---
+
+## 14. 路由 Agent（M2）
+
+`route.py` 是单 Agent 前面的能力选择层，**只做规划，不执行工具**：
+
+```text
+自然语言任务 → 规则打分 → workflow + tool_allowlist + limits → agent-route/1
+                                   ↓ 规则不确定
+                            模型只生成 route 草案
+                                   ↓
+                  程序校验：未知 workflow / 越权工具 / 超预算全部拒绝
+```
+
+### 14.1 路由对象
+
+```json
+{
+  "schema": "agent-route/1",
+  "workflow": "batch_candidate_review",
+  "goal": "批量检查所有 system 调用",
+  "focus": "cmdi",
+  "binary": "fw.elf",
+  "address": null,
+  "results": null,
+  "scope_addresses": [],
+  "tool_allowlist": ["decompile", "callers", "xrefs"],
+  "limits": {"max_rounds": 6, "max_tool_calls": 16},
+  "confidence": "high",
+  "source": "rule",
+  "reason": "规则匹配 ...",
+  "requires_user_input": [],
+  "candidates": [],
+  "adjustments": []
+}
+```
+
+### 14.2 三个 workflow
+
+| workflow | 入口 | 必需输入 | 工具范围 |
+|---|---|---|---|
+| `candidate_review` | `review` | `--results` 或 `--address` | 只读核心工具 |
+| `autonomous_static_analysis` | `explore` | `--binary` | 核心工具 + `functions` / `string_page` |
+| `batch_candidate_review` | `batch` | `--binary` | 只读核心工具（不含目录枚举） |
+
+`mango` 和插件工具属于 `local_execute`，默认不属于任何 workflow；模型草案也不能把它们加进来。
+
+### 14.3 规则优先
+
+- 显式 `--workflow` 直接使用；
+- 有 `--results` / `--address` 强倾向 `candidate_review`；
+- “批量 / 每个 / 所有”等词倾向 `batch_candidate_review`；
+- “自主 / 探索 / 寻找 / 扫描”等词倾向 `autonomous_static_analysis`；
+- 分数并列、过低或缺少必需输入 → `requires_user_input`，不硬猜；
+- 只有规则不确定时才调用模型草案；草案只能选 workflow / focus / reason，
+  工具范围和预算由程序按 registry 填，超出配置上限的预算会被收敛。
+
+### 14.4 CLI
+
+```powershell
+python agent.py route "批量检查所有 system 调用" --binary fw.elf
+python agent.py route "审查候选" --results mango.json
+python agent.py route "帮我看看" --binary fw.elf --model
+```
+
+`--model` 需要先配置模型；规则置信度高时不会调用模型。`route` 本身只输出计划，
+不启动分析。把计划写入文件后，用 `--route` 交给对应工作流执行：
+
+```powershell
+python agent.py route "批量检查所有 system 调用" --binary fw.elf --write runs\route.json
+python agent.py batch fw.elf --route runs\route.json
+
+python agent.py route "审查候选" --results mango.json --write runs\review-route.json
+python agent.py review --results mango.json --candidate 0 --route runs\review-route.json
+
+python agent.py route "自主寻找命令注入" --binary fw.elf --write runs\explore-route.json
+python agent.py explore fw.elf --route runs\explore-route.json
+```
+
+执行入口会先校验 route 的 workflow、binary/results 是否匹配，再把 task、limits、
+tool_allowlist、scope_addresses 写入运行状态；batch 会把 route 预算收敛到每个候选的
+`rounds_per_candidate` / `tools_per_candidate`。`--route` 不能和 `--tools` / `--scope` /
+`--task` / `--max-rounds` / `--max-tools` 同时使用。
+
+`candidate_review` 目前要求有 `--results`；只有地址的候选复核需要走 study 工作流，
+该 dispatch 尚未接入。
+
+---
+
+## 15. 路由评估（M4）
+
+`evaluation.py` 用固定场景比较“无路由单 Agent”和“路由 + 单 Agent”的协议差异，
+不连接 IDA 或模型，也不评估真实漏洞质量：
+
+```powershell
+python -m agent_layer.evaluation
+python -m agent_layer.evaluation --json --write runs\router-eval.json
+```
+
+当前基线（8 个场景）：
+
+```text
+route correct: 8/8
+focus correct: 8/8
+executable: 6
+clarification required: 2
+baseline tool surface: 11
+avg tool reduction (executable): 1.33
+local_execute violations: 0
+```
+
+对比口径：
+
+- baseline：不给 workflow，允许全部 11 个内置只读工具，预算用全局上限；
+- routed：使用 `agent-route/1` 的 workflow 工具面和收敛后的预算；
+- 指标：路由正确率、focus 正确率、可执行率、澄清数、工具面收敛、`local_execute` 违规数；
+- 这只能证明路由协议没有越权或明显跑偏，不能替代真实固件的 keep/证据回归。

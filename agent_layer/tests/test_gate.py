@@ -54,6 +54,19 @@ class TestGateChecks(unittest.TestCase):
         self.assertIsNone(agent_gate.check_request(state, {'tool': 'callers', 'args': {'address': '0x451a8'}},
                                                    self.ida, self.config))
 
+    def test_batch_candidate_references_are_in_scope(self):
+        state = make_state()
+        state['batch_candidate'] = True
+        state['candidate'] = {
+            'function': {'address': '0x2000'},
+            'references': [{'address': '0x2010', 'sink_address': '0x1000'}]}
+        for target in ('0x2000', '0x2010', '0x1000'):
+            self.assertIsNone(agent_gate.check_request(
+                state, {'tool': 'xrefs', 'args': {'address': target}}, self.ida, self.config))
+        rejection = agent_gate.check_request(
+            state, {'tool': 'xrefs', 'args': {'address': '0xdead'}}, self.ida, self.config)
+        self.assertEqual(rejection['reason'], 'address_not_observed')
+
     def test_unknown_tool_is_rejected(self):
         state = make_state()
         rejection = agent_gate.check_request(state, {'tool': 'rename_function', 'args': {'address': '0x1000'}},
@@ -120,6 +133,7 @@ class TestGateRetry(unittest.TestCase):
         self.assertTrue(any(item.get('reason') == 'address_not_observed'
                             for item in state['protocol_feedback']))
         self.assertEqual(state['round'], 1)
+        self.assertEqual(state['last_decision'], second)
 
     def test_second_rejection_gives_up_the_round(self):
         ida = FakeIDA()
@@ -134,6 +148,21 @@ class TestGateRetry(unittest.TestCase):
         self.assertEqual(ida.calls, [])
         self.assertTrue(state['gate_blocked'])
         self.assertEqual(state['status'], 'budget_exhausted')
+
+    def test_retry_invalid_finish_records_rejected_finish(self):
+        ida = FakeIDA()
+        state = make_state()
+        config = {'max_rounds': 1, 'max_tool_calls': 5, 'max_evidence_chars': 2000,
+                  'agent_gate': True, 'agent_gate_retries': 1}
+        first = {'action': 'tools', 'requests': [{'tool': 'decompile', 'args': {'address': '0xdead'}}]}
+        second = {'action': 'finish', 'status': 'supported', 'summary': 'synthetic',
+                  'evidence': [{'id': 'E9999', 'claim': 'not observed'}],
+                  'missing_evidence': [], 'next_steps': []}
+        with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder, \
+                patch.object(agent, 'model_decision', side_effect=[first, second]):
+            agent.run_loop(Path(folder), state, ida, config)
+        self.assertEqual(state['rejected_finish']['decision'], second)
+        self.assertIn('Invalid or unobserved', state['rejected_finish']['validation_error'])
 
 
 class TestTrajectory(unittest.TestCase):
@@ -183,6 +212,32 @@ class TestTrajectory(unittest.TestCase):
         self.assertEqual(state['trajectory'][-1]['actor'], 'program')
         self.assertEqual(state['trajectory'][-1]['action'], 'rejected_decision')
         self.assertIn('rejected_finish', state)
+
+
+class TestHandoff(unittest.TestCase):
+    def test_all_rejected_handoff_records_feedback(self):
+        ida = FakeIDA()
+        state = make_state()
+        config = {'max_tool_calls': 5, 'agent_gate': True}
+        decision = {'action': 'tools',
+                    'requests': [{'tool': 'decompile', 'args': {'address': '0xdead'}}]}
+        rejected = agent.apply_handoff(state, decision, ida, config)
+        self.assertIsNotNone(rejected)
+        self.assertTrue(state['gate_blocked'])
+        self.assertEqual(state['protocol_feedback'][-1]['reason'], 'address_not_observed')
+        self.assertEqual([(entry['actor'], entry['action']) for entry in state['trajectory']],
+                         [('model', 'propose'), ('gate', 'rejected')])
+        self.assertEqual(state['round'], 1)
+
+    def test_valid_handoff_finish_completes(self):
+        ida = FakeIDA()
+        state = make_state()
+        config = {'max_tool_calls': 5, 'agent_gate': True}
+        decision = {'action': 'finish', 'status': 'insufficient_evidence',
+                    'summary': 'synthetic', 'evidence': [],
+                    'missing_evidence': [], 'next_steps': []}
+        self.assertIsNone(agent.apply_handoff(state, decision, ida, config))
+        self.assertEqual(state['status'], 'completed')
 
 
 class TestScope(unittest.TestCase):

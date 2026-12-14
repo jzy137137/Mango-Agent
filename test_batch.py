@@ -123,6 +123,8 @@ class TestBatch(unittest.TestCase):
         packet = json.loads(agent.read_json(child / 'model-request-1.json')[1]['content'])
         self.assertEqual(packet['candidate']['function']['address'], first['function']['address'])
         self.assertEqual(packet['task']['goal'], 'SYNTHETIC task')
+        self.assertEqual(packet['task']['schema'], 'agent-task/1')
+        self.assertEqual(packet['task']['workflow'], 'batch_candidate_review')
 
     def test_per_candidate_budget_and_total_budget_are_separate(self):
         self.limits.update(total_tools=7, tools_per_candidate=2)
