@@ -75,7 +75,7 @@ API 模式人工介入为 0。
 ### 5. 测试
 
 ```text
-276 tests OK
+277 tests OK
 ```
 
 ## 已验证的在线结果
@@ -112,10 +112,10 @@ balanced：4 / 4
 accurate + plan：4 / 4
 ```
 
-三轮重复：
+重复评估：
 
 ```text
-balanced：4/4、3/4、2/4 → 9/12
+balanced：4/4、3/4、2/4、4/4、4/4 → 17/20
 accurate + plan：4/4、2/4、3/4 → 9/12
 ```
 
@@ -152,13 +152,13 @@ batch online：2 个候选，1 contradicted + 1 insufficient_evidence
 | Mango focused/concise/partial | 已验证 |
 | 四档 objective + 4 cmdi | 已完成单轮、三轮重复 |
 | 误报控制 | pilot 非真值 0/5 |
-| 稳定召回 | **未达标**：三轮 9/12，单次波动大 |
+| 稳定召回 | **改善但未达标**：balanced 五轮 17/20，仍有方差 |
 | 真正的全局最优路径 | **未完成**：目前是有限动作集规划 |
 | 真正的学习型成本模型 | **未完成**：目前是经验估算/回灌 |
 | 与纯规则/人工的 A/B | **未完成** |
 | 规则 keep 不被模型修改 | 保持 |
-| 测试/文档 | 276 tests，文档已补 |
-| GitHub | 待推送 |
+| 测试/文档 | 277 tests，文档已补 |
+| GitHub | 已推送 ddf6af8 |
 
 ## 当前结论
 
