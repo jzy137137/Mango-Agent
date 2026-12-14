@@ -212,6 +212,19 @@ class TestAgent(unittest.TestCase):
         self.assertIn('Unresolved chain wrapper', packet['instructions'])
         self.assertIn('sub_B00FC', packet['instructions'])
 
+    def test_stability_guard_requires_local_evidence(self):
+        state = {
+            'analysis_kind': 'autonomous', 'stability_guard': True,
+            'evidence': [{'id': 'E0001', 'tool': 'decompile', 'ok': True,
+                          'args': {'address': '0x1000'}, 'result': 'void f() {}'}],
+        }
+        decision = {'action': 'finish', 'status': 'insufficient_evidence',
+                    'summary': 'synthetic', 'evidence': [], 'findings': [],
+                    'missing_evidence': [], 'next_steps': []}
+        with self.assertRaises(ValueError) as raised:
+            agent.validate_finish(decision, state)
+        self.assertIn('Stability guard', str(raised.exception))
+
     def test_autonomous_http_model_and_ida_without_mango_results(self):
         with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder, patch.dict('os.environ', {'SYNTHETIC_TEST_KEY': 'synthetic-not-a-secret'}):
             self.ida.mango = object()  # previous run's capability must not leak into default-off exploration

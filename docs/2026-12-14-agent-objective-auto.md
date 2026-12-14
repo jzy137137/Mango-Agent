@@ -397,6 +397,41 @@ balanced：4/4、3/4、2/4、4/4、4/4 → 17 / 20
 
 这是正向信号，但还需要更多重复，不能只用两轮连续 4/4 就宣称稳定。
 
+### stability guard
+
+针对“模型过早 insufficient / 跳过关键本地工具”，新增 guard：
+
+```text
+autonomous + objective 运行：
+  finish 前必须有成功的 extract_chains 和 entry_role
+  supported 还必须有成功的 classify_source
+  缺少时在 packet 中提示，并在 validate_finish 拒绝
+```
+
+guard 下 balanced 连续三轮 4 个 cmdi：
+
+```text
+第 1 轮：4 / 4
+第 2 轮：4 / 4
+第 3 轮：3 / 4（formWriteFacMac budget_exhausted）
+```
+
+5 个非真值：
+
+```text
+0 / 5 supported
+```
+
+三轮都满足：
+
+```text
+至少 3/4 cmdi supported
+非真值 0/5 误报
+```
+
+guard 提高了工具约束，但还没有把 4/4 变成 100% 稳定；
+`formWriteFacMac` 偶尔会在预算边缘耗尽。
+
 ### 第三轮重复：仍然不稳定
 
 再跑一轮 4 个 cmdi 真值：

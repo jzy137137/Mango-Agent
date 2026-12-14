@@ -379,6 +379,13 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
         instructions += ('\nYou have not used the local analysis tools yet. Before more low-level '
                          'queries, call extract_chains/classify_source/entry_role on the candidate '
                          'functions; a supported finding needs chain and reachability evidence.')
+    if (state.get('stability_guard') and state.get('analysis_kind') == 'autonomous'
+            and state.get('tool_calls', 0) >= 1):
+        missing_tools = [name for name in ('extract_chains', 'entry_role')
+                         if name not in local_used]
+        if missing_tools:
+            instructions += ('\nStability guard: before finishing, call the missing local '
+                             'analysis tool(s): ' + ', '.join(missing_tools) + '.')
     resolved_names = set()
     wrappers = set()
     for evidence in state.get('evidence') or []:
@@ -474,6 +481,16 @@ def validate_finish(decision, state):
                     e.get('ok') and e.get('tool') == 'decompile'
                     and int(e['args']['address'], 16) == int(address, 16) for e in state['evidence']):
                 raise ValueError('A supported/contradicted batch outcome requires caller pseudocode')
+    if (state.get('stability_guard') and state.get('analysis_kind') == 'autonomous'
+            and not state.get('batch_candidate')):
+        successful_tools = {e['tool'] for e in state['evidence'] if e.get('ok')}
+        missing_tools = [name for name in ('extract_chains', 'entry_role')
+                         if name not in successful_tools]
+        if missing_tools:
+            raise ValueError('Stability guard: successful evidence required from '
+                             + ', '.join(missing_tools) + ' before finishing')
+        if decision['status'] == 'supported' and 'classify_source' not in successful_tools:
+            raise ValueError('Stability guard: supported finding requires classify_source evidence')
 
 ACTOR_LABELS = {'model': '模型', 'gate': '闸门', 'program': '程序', 'router': '路由'}
 
@@ -845,6 +862,7 @@ def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_r
              'started_at': time.time(),
              'ida_metadata': metadata, 'allow_mango': allow_mango,
              'objective': objective,
+             'stability_guard': bool(objective),
              'task': agent_task.build(goal=goal,
                                       focus=focus, workflow='autonomous_static_analysis',
                                       binary=str(binary), limits=limits),
