@@ -190,7 +190,8 @@ class TestLocalAnalysisTools(unittest.TestCase):
 
     def test_prompt_mentions_analysis_tools(self):
         state = {'evidence': [], 'round': 0, 'tool_calls': 0,
-                 'binary_sha256': 'synthetic', 'status': 'pending_model'}
+                 'binary_sha256': 'synthetic', 'status': 'pending_model',
+                 'analysis_kind': 'autonomous'}
         config = {'max_evidence_chars': 1000, 'max_rounds': 3,
                   'max_tool_calls': 5, 'agent_memory_hints': False}
         packet = agent.request_packet(state, config)
@@ -199,6 +200,7 @@ class TestLocalAnalysisTools(unittest.TestCase):
                      'flow_chains', 'backward_slices'):
             self.assertIn(name, packet['instructions'])
         self.assertIn('take a function NAME', packet['instructions'])
+        self.assertIn('request-derived value reaching an unsafe', packet['instructions'])
 
     def test_autonomous_packet_nudges_unused_local_tools(self):
         state = {'evidence': [], 'round': 2, 'tool_calls': 3,

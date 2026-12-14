@@ -225,6 +225,13 @@ class TestAgent(unittest.TestCase):
             agent.validate_finish(decision, state)
         self.assertIn('Stability guard', str(raised.exception))
 
+    def test_bounded_evidence_keeps_both_ends(self):
+        text = 'HEAD' + ('x' * 200) + 'TAIL'
+        item = agent.bounded({'id': 'E0001', 'result': text}, 80)
+        self.assertTrue(item['truncated'])
+        self.assertIn('HEAD', item['result'])
+        self.assertIn('TAIL', item['result'])
+
     def test_autonomous_http_model_and_ida_without_mango_results(self):
         with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder, patch.dict('os.environ', {'SYNTHETIC_TEST_KEY': 'synthetic-not-a-secret'}):
             self.ida.mango = object()  # previous run's capability must not leak into default-off exploration

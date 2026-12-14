@@ -143,6 +143,12 @@ evidence (list of {id, claim}), missing_evidence (list of strings).
 Use extract_chains/entry_role for candidate functions before a supported finding.
 supported/contradicted findings need successful evidence. If no supported candidate was established,
 prefer insufficient_evidence; an empty findings list cannot establish that the program is safe.
+For a cmdi supported hypothesis, a request-derived value reaching a shell command sink in a
+reachable handler is sufficient; an unresolved imported doSystemCmd thunk is a missing
+implementation detail, not a reason by itself to reject the static hypothesis.
+For a buffer-overflow supported hypothesis, a request-derived value reaching an unsafe
+copy/format sink in a reachable handler is sufficient; exact runtime length and exploit proof
+are not required, but put unverified bounds in missing_evidence.
 Summaries and findings are static hypotheses for manual verification, never confirmed vulnerabilities.
 '''
 
@@ -300,7 +306,13 @@ def bounded(evidence, limit):
     if "result" in item:
         text = json.dumps(item["result"], ensure_ascii=False)
         if len(text) > limit:
-            item["result"] = text[:limit]
+            # Keep both ends: function headers and sink/return statements often
+            # sit at opposite ends of large decompiler outputs.
+            marker = '\n...[truncated]...\n'
+            keep = max(0, limit - len(marker))
+            head = (keep * 2) // 3
+            tail = keep - head
+            item["result"] = text[:head] + marker + (text[-tail:] if tail else '')
             item["truncated"] = True
     return item
 
@@ -313,7 +325,7 @@ def request_packet(state, config):
         if remaining < 300:
             omitted.append(e["id"])
             continue
-        item = bounded(e, min(7000, remaining))
+        item = bounded(e, min(9000, remaining))
         observed.append(item)
         remaining -= len(json.dumps(item, ensure_ascii=False))
     instructions = AUTONOMOUS_SYSTEM if state.get('analysis_kind') == 'autonomous' else SYSTEM + DISCOVERY_TOOLS

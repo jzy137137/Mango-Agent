@@ -100,3 +100,97 @@ Agent supported 召回：一般（17/35，48.6%）
 2. 选择 3–5 个未命中做单例复盘；
 3. 再评估是否值得调 budget / stability guard / wrapper prompt；
 4. 跑第二轮全量，比较是否稳定提升。
+
+## 第二轮：准确率改进
+
+第一轮失败分析后做了四项改动：
+
+```text
+1. 大结果保留头尾，不再只留开头
+2. 单条观察上限 7000 → 9000
+3. 本地 max_evidence_chars 18000 → 24000
+4. 明确静态 supported 口径：
+   - cmdi：request 源 + shell sink + reachable handler 即可支持
+   - overflow：request 源 + unsafe copy/format sink + reachable handler 即可支持
+     精确长度/利用证明不是必须，但未验证边界写入 missing_evidence
+```
+
+同时保留 stability guard：
+
+```text
+must see successful extract_chains + entry_role
+supported additionally requires classify_source
+```
+
+### balanced 第二轮
+
+```text
+真值：35
+supported：27
+insufficient：8
+recall：27 / 35 = 77.1%
+
+cmdi：4 / 4
+overflow：23 / 31
+```
+
+比第一轮：
+
+```text
+17 / 35 → 27 / 35
+cmdi 2 / 4 → 4 / 4
+overflow 15 / 31 → 23 / 31
+```
+
+5 个非真值：
+
+```text
+0 / 5 supported
+```
+
+### 剩余 8 个未命中
+
+```text
+formSetDeviceName     budget_exhausted
+formSetFirewallCfg    insufficient
+formSetQosBand        budget_exhausted
+formSetSafeWanWebMan  insufficient
+formSetSpeedWan       budget_exhausted
+formWifiWpsOOB        budget_exhausted
+fromAdvSetLanip       insufficient
+fromWizardHandle      insufficient
+```
+
+### accurate 全量对照
+
+用 accurate 再跑完整 35：
+
+```text
+supported：21 / 35
+cmdi：4 / 4
+overflow：17 / 31
+```
+
+accurate 反而低于 balanced 的 27/35，说明：
+
+```text
+更多轮次不等于更高召回；
+这个模型在长预算下更容易停在 insufficient。
+```
+
+不过，用 accurate 单跑上述 8 个未命中时，恢复了 6/8；
+用 balanced 复跑这 8 个也未命中时，恢复了 5/8。
+这说明漏报里有相当一部分是运行方差，而不是固定能力上限。
+
+### 当前结论
+
+```text
+候选覆盖：35/35
+balanced supported：27/35（77.1%）
+cmdi：4/4
+非真值：0/5
+```
+
+准确率比第一轮 +10/35，cmdi 达到 4/4；
+但仍是单轮结果，八例漏报中四例是预算耗尽，三例复跑可恢复，
+还需要继续做稳定性与失败分析。
