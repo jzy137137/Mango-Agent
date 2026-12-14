@@ -283,6 +283,29 @@ balanced：默认不用 --plan
 accurate：高价值候选可以试 --plan
 ```
 
+代码已经按这个 pilot policy 收紧：只有 `accurate` 会真正生成 plan，
+其他档位传入 `--plan` 会写 `plan_skipped`，不会把建议路径发给模型。
+
+#### plan v3：去掉 seeded 的冗余 candidate_queue
+
+seeded 场景已经有目标函数，planner 不再把 `candidate_queue` 放进建议。
+accurate 重跑 4 个 cmdi 真值：
+
+| 配置 | cmdi 命中 | 平均轮次 | 平均工具 | 平均耗时 |
+|---|---:|---:|---:|---:|
+| accurate 无 plan | 3 / 4 | 5.25 | 8.5 | 16.8s |
+| accurate plan v2 | 4 / 4 | 6.75 | 14.0 | 20.2s |
+| accurate plan v3 | **4 / 4** | 3.5 | 9.5 | **11.6s** |
+
+这版终于把 plan 变成了正收益：命中从 3/4 到 4/4，耗时从 16.8s 降到 11.6s。
+
+当前推荐：
+
+```text
+balanced：不用 plan（4/4，10.5s）
+accurate：用 plan（4/4，11.6s）
+```
+
 还没有的：
 
 ```text

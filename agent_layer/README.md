@@ -309,8 +309,15 @@ python agent.py explore <elf> --task "完整复核命令注入" --objective accu
 callers / mango_focused / mango_full` 的动作子集上穷举，给模型一条成本感知的
 建议路径。它仍是**有限动作集上的 bounded search**，不是所有工具序列的数学全局最优。
 
-注意：当前 pilot 里 `--plan` 对 `balanced` 有负面影响，但对 `accurate` 有正面效果；
-它仍是实验开关，建议只在 `accurate` 的高价值候选上使用，不要默认启用。
+当前 pilot policy：
+
+```text
+balanced：不用 plan（4/4，约 10.5s）
+accurate：用 plan（4/4，约 11.6s）
+```
+
+`accurate --plan` 在 v3 中去掉了 seeded 场景的冗余 `candidate_queue`，比无 plan
+更快且命中更好；其他档位传入 `--plan` 会记录 `plan_skipped`，不会把建议路径发给模型。
 
 也可用配置项 `agent_tool_allowlist` / `agent_scope_addresses`。规则：
 

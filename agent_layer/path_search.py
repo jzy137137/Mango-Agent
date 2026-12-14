@@ -33,13 +33,20 @@ def required_actions(objective, seeded):
     return required
 
 
+def should_use_plan(objective):
+    """Pilot policy: planning helped accurate, hurt balanced/fast."""
+    return objective == 'accurate'
+
+
 def search(objective='balanced', time_budget=None, allow_mango=False, seeded=False):
     """Enumerate all action subsets and return the best bounded plan."""
     best = None
-    count = len(ORDER)
+    available = tuple(name for name in ORDER
+                      if not (seeded and name == 'candidate_queue'))
+    count = len(available)
     required = required_actions(objective, seeded)
     for mask in range(1 << count):
-        selected = {ORDER[index] for index in range(count) if mask & (1 << index)}
+        selected = {available[index] for index in range(count) if mask & (1 << index)}
         if not required <= selected:
             continue
         if any(ACTIONS[name]['requires_mango'] and not allow_mango for name in selected):
@@ -55,7 +62,7 @@ def search(objective='balanced', time_budget=None, allow_mango=False, seeded=Fal
             score = (coverage, -seconds)
         else:
             score = (coverage / seconds if seconds else 0, coverage)
-        candidate = {'actions': [name for name in ORDER if name in selected],
+        candidate = {'actions': [name for name in available if name in selected],
                      'seconds': round(seconds, 2),
                      'coverage': round(coverage, 2),
                      'objective': objective,

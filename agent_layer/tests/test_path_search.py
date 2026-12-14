@@ -5,6 +5,11 @@ from agent_layer import path_search
 
 
 class TestPathSearch(unittest.TestCase):
+    def test_plan_policy_is_accurate_only(self):
+        self.assertTrue(path_search.should_use_plan('accurate'))
+        self.assertFalse(path_search.should_use_plan('balanced'))
+        self.assertFalse(path_search.should_use_plan('fast'))
+
     def test_fast_plan_uses_required_evidence_actions(self):
         plan = path_search.search('fast', seeded=True)
         self.assertTrue(plan['feasible'])

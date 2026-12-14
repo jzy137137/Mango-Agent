@@ -1234,10 +1234,14 @@ def main():
                 raise ValueError('--route cannot be combined with --objective')
             apply_objective(config, objective)
         plan = None
+        plan_skipped = None
         if getattr(args, 'plan', False):
             from agent_layer import path_search
-            plan = path_search.search(objective or 'balanced', time_budget,
-                                      bool(args.allow_mango), bool(args.seed))
+            if path_search.should_use_plan(objective or 'balanced'):
+                plan = path_search.search(objective or 'balanced', time_budget,
+                                          bool(args.allow_mango), bool(args.seed))
+            else:
+                plan_skipped = f'plan not recommended for objective={objective}'
         for name, value in [('max_rounds', args.max_rounds), ('max_tool_calls', args.max_tools)]:
             if value is not None:
                 if value < 1:
@@ -1251,6 +1255,8 @@ def main():
                                            objective=objective)
         if plan is not None:
             state['path_plan'] = plan
+        if plan_skipped:
+            state['plan_skipped'] = plan_skipped
         if strategy:
             state['cost_strategy'] = strategy
         if route:
