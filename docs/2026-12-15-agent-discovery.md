@@ -243,3 +243,36 @@ cmdi 4/4：达到
 35 个 CVE 真值 + 5 个负样本有标签并完成了复核
 其余 298 个已选候选尚未逐个跑 Agent
 ```
+
+## 验收记录（2026-12-15）
+
+```text
+候选选择覆盖：35/35
+负样本选择覆盖：5/5
+复核 supported：32/35（最新轮）
+三轮平均：31/35
+cmdi：4/4
+非真值误报：0/5
+规则 keep 独立：是
+规则 prefilter：未使用
+测试：293 条通过
+分支：agent/online-deepseek
+远端提交：8ad4a17
+```
+
+已完成：
+
+```text
+discovery mode
+triage 模型分页 + selected_candidates / selected_pages
+selected 候选校验
+triage -> Agent 批量复核链路
+triage 覆盖与复核指标合并评估
+```
+
+未完成（超出本次 35+5 验收范围）：
+
+```text
+其余 298 个无标签已选候选的逐个 Agent 复核
+全量 333 的全局精确率
+```

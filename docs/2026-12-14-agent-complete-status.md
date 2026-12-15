@@ -158,6 +158,17 @@ batch online：2 个候选，1 contradicted + 1 insufficient_evidence
 | 与纯规则/人工/纯模型的 A/B | 已完成；纯模型约 1.5s，Agent 约 12s；Agent 不比纯模型快 |
 | 规则 keep 不被模型修改 | 保持 |
 | 测试/文档 | 293 tests，文档已补 |
+
+## 2026-12-15 Agent 自主发现验收
+
+```text
+候选选择覆盖：35/35
+负样本选择覆盖：5/5
+复核支持：32/35（最新轮，三轮平均 31/35）
+cmdi：4/4
+非真值误报：0/5
+远端提交：8ad4a17
+```
 | GitHub | 已推送 ddf6af8 |
 
 ## 当前结论
