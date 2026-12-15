@@ -222,6 +222,24 @@ class TestAgent(unittest.TestCase):
         self.assertIn('No seed function was supplied', packet['instructions'])
         self.assertIn('candidate_queue', packet['instructions'])
 
+    def test_triage_requires_observed_candidate_queue_entry(self):
+        state = {
+            'analysis_kind': 'triage', 'max_select': 10,
+            'evidence': [{'id': 'E0001', 'tool': 'candidate_queue', 'ok': True,
+                          'args': {'focus': 'cmdi', 'offset': 0, 'count': 20},
+                          'result': {'candidates': [{'name': 'f', 'address': '0x1000'}]}}],
+        }
+        decision = {
+            'action': 'finish', 'status': 'insufficient_evidence', 'summary': 'synthetic',
+            'evidence': [], 'selected_candidates': [{'name': 'f', 'address': '0x1000'}],
+            'missing_evidence': [], 'next_steps': [],
+        }
+        agent.validate_finish(decision, state)
+        self.assertEqual(decision['selected_candidates'][0]['address'], '0x1000')
+        bad = dict(decision, selected_candidates=[{'name': 'other', 'address': '0x2000'}])
+        with self.assertRaises(ValueError):
+            agent.validate_finish(bad, state)
+
     def test_stability_guard_requires_local_evidence(self):
         state = {
             'analysis_kind': 'autonomous', 'stability_guard': True,

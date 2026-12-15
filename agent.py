@@ -152,6 +152,20 @@ are not required, but put unverified bounds in missing_evidence.
 Summaries and findings are static hypotheses for manual verification, never confirmed vulnerabilities.
 '''
 
+TRIAGE_SYSTEM = '''You are the candidate-triage stage of a firmware agent.
+You may only use candidate_queue(focus, offset, count) to inspect the candidate list.
+Do not use rule keep lists or rule prefiltering; select from the tool's candidate evidence.
+Page candidate_queue yourself. Return ONE JSON object:
+{"action":"tools","requests":[{"tool":"candidate_queue","args":{"focus":"cmdi","offset":0,"count":100},"reason":"..."}]}
+When you have selected enough candidates, finish with:
+{"action":"finish","status":"insufficient_evidence",
+ "summary":"中文选择说明",
+ "evidence":[{"id":"E0001","claim":"候选来自 candidate_queue 的哪一页"}],
+ "selected_candidates":[{"name":"函数名","address":"0x...","reason":"选择原因"}],
+ "missing_evidence":[],"next_steps":[]}
+selected_candidates must be a non-empty list of candidate_queue entries.
+'''
+
 def read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8-sig"))
 
@@ -328,7 +342,10 @@ def request_packet(state, config):
         item = bounded(e, min(9000, remaining))
         observed.append(item)
         remaining -= len(json.dumps(item, ensure_ascii=False))
-    instructions = AUTONOMOUS_SYSTEM if state.get('analysis_kind') == 'autonomous' else SYSTEM + DISCOVERY_TOOLS
+    if state.get('analysis_kind') == 'triage':
+        instructions = TRIAGE_SYSTEM
+    else:
+        instructions = AUTONOMOUS_SYSTEM if state.get('analysis_kind') == 'autonomous' else SYSTEM + DISCOVERY_TOOLS
     if state.get('batch_candidate'):
         instructions += '''
 This is ONE assigned batch candidate, not an open-ended search. Analyze candidate.function and its
@@ -475,6 +492,43 @@ def validate_finish(decision, state):
             raise ValueError("Invalid or unobserved evidence citation")
     if decision["status"] != "insufficient_evidence" and not decision["evidence"]:
         raise ValueError("A substantive conclusion requires observed evidence")
+    if state.get('analysis_kind') == 'triage':
+        selected = decision.get('selected_candidates')
+        if not isinstance(selected, list) or not selected:
+            raise ValueError('Triage finish requires a non-empty selected_candidates list')
+        observed_by_address = {}
+        observed_by_name = {}
+        for evidence in state.get('evidence') or []:
+            if not evidence.get('ok') or evidence.get('tool') != 'candidate_queue':
+                continue
+            result = evidence.get('result') or {}
+            for row in result.get('candidates') or []:
+                if not isinstance(row, dict):
+                    continue
+                address = str(row.get('address') or '').lower()
+                name = str(row.get('name') or '').casefold()
+                if address:
+                    observed_by_address[address] = row
+                if name:
+                    observed_by_name[name] = row
+        normalized = []
+        for item in selected:
+            if not isinstance(item, dict):
+                raise ValueError('Triage candidate must be an object')
+            address = str(item.get('address') or '').lower()
+            name = str(item.get('name') or '').casefold()
+            row = observed_by_address.get(address) or observed_by_name.get(name)
+            if row is None:
+                raise ValueError('Triage candidate was not observed in candidate_queue evidence')
+            normalized.append({
+                'name': row.get('name'), 'address': row.get('address'),
+                'sinks': row.get('sinks') or [], 'reason': str(item.get('reason') or ''),
+            })
+        limit = int(state.get('max_select') or 40)
+        if len(normalized) > limit:
+            raise ValueError(f'Triage selected too many candidates (max {limit})')
+        decision['selected_candidates'] = normalized
+        return
     if state.get('analysis_kind') == 'autonomous':
         findings = decision.get('findings')
         if not isinstance(findings, list):
@@ -858,7 +912,8 @@ def bind_tools(ida, state, config, run_dir):
 
 
 def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_root=None,
-                      allowlist=None, scope=None, seeds=None, objective=None):
+                      allowlist=None, scope=None, seeds=None, objective=None,
+                      initial_catalog=True):
     binary = Path(binary).resolve(strict=True)
     with binary.open('rb') as stream:
         if stream.read(4) != b'\x7fELF':
@@ -896,13 +951,14 @@ def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_r
                            scope if scope is not None else config.get('agent_scope_addresses'),
                            ida=ida)
     persist(run_dir, state, config)
-    for tool in ('functions', 'string_page'):
-        record(state, tool, {'offset': 0, 'count': 30}, '自主分析初始目录，不使用 Mango 告警', ida, config)
-        persist(run_dir, state, config)
-    if not any(e['ok'] for e in state['evidence']):
-        state.update(status='ida_error', error='IDA initial function/string queries failed')
-        persist(run_dir, state, config)
-        raise RuntimeError('IDA initial discovery failed; see ' + str(run_dir))
+    if initial_catalog:
+        for tool in ('functions', 'string_page'):
+            record(state, tool, {'offset': 0, 'count': 30}, '自主分析初始目录，不使用 Mango 告警', ida, config)
+            persist(run_dir, state, config)
+        if not any(e['ok'] for e in state['evidence']):
+            state.update(status='ida_error', error='IDA initial function/string queries failed')
+            persist(run_dir, state, config)
+            raise RuntimeError('IDA initial discovery failed; see ' + str(run_dir))
     for address in seeds:
         record(state, 'decompile', {'address': address},
                '重点函数初始取证（--seed）', ida, config)
@@ -1030,6 +1086,13 @@ def main():
     auto.add_argument('--tools')
     auto.add_argument('--scope')
     auto.add_argument('--seed', action='append', default=[])
+    triage = sub.add_parser('triage', help='模型调用 candidate_queue 分页并选择候选，不进入规则预筛')
+    triage.add_argument('binary')
+    triage.add_argument('--focus', choices=['cmdi', 'overflow', 'general'], default='cmdi')
+    triage.add_argument('--mode', choices=['api', 'handoff'], default='api')
+    triage.add_argument('--max-select', type=int, default=40)
+    triage.add_argument('--max-rounds', type=int, default=4)
+    triage.add_argument('--max-tools', type=int, default=12)
     batch = sub.add_parser('batch', help='收集危险符号引用，按调用者函数逐项静态分析')
     batch.add_argument('binary')
     batch.add_argument('--focus', choices=['cmdi', 'overflow', 'general'], default='cmdi')
@@ -1296,8 +1359,34 @@ def main():
             print(f'{i}: {c["sink"]["function"]} @ {c["sink"]["ins_addr"]}; rank={c.get("rank")}; depth={c.get("depth")}')
         return
     ida = IDA(config)
-    if args.command in {'review', 'explore'} and args.mode == 'api':
+    if args.command in {'review', 'explore', 'triage'} and args.mode == 'api':
         model_settings(config)
+    if args.command == 'triage':
+        if args.max_rounds < 1 or args.max_tools < 1 or args.max_select < 1:
+            raise ValueError('triage budgets must be positive')
+        config['max_rounds'] = args.max_rounds
+        config['max_tool_calls'] = args.max_tools
+        run_dir, state = start_exploration(
+            args.binary, args.focus, args.mode, ida, config, False,
+            allowlist=['candidate_queue'], seeds=[], objective=None,
+            initial_catalog=False)
+        state['analysis_kind'] = 'triage'
+        state['discovery_mode'] = True
+        state['stability_guard'] = False
+        state['max_select'] = args.max_select
+        state['task']['workflow'] = 'candidate_triage'
+        state['task']['goal'] = '模型调用 candidate_queue 分页并自主选择候选'
+        state['limits'] = {'max_rounds': config['max_rounds'],
+                           'max_tool_calls': config['max_tool_calls']}
+        state['task']['limits'] = dict(state['limits'])
+        persist(run_dir, state, config)
+        print('Run directory:', run_dir, flush=True)
+        if args.mode == 'api':
+            run_api(run_dir, state, ida, config)
+        print('Selected candidates:', json.dumps(
+            (state.get('review') or {}).get('selected_candidates') or [],
+            ensure_ascii=False), flush=True)
+        return
     if args.command == 'explore':
         if not isinstance(args.task, str) or len(args.task) > 4000:
             raise ValueError('Task must be at most 4000 characters')

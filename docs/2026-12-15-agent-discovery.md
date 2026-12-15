@@ -97,3 +97,38 @@ cmdi：4/4
 非真值：0/5 supported
 规则 keep 不被模型修改
 ```
+
+## 新增 triage 入口
+
+```powershell
+python agent.py triage <httpd> --focus cmdi --max-select 20 --max-rounds 3 --max-tools 6
+```
+
+第一次运行结果：
+
+```text
+运行目录：runs/explore-20261215-163704-ac2356
+selected：12 个候选
+```
+
+模型自己从 candidate_queue 选择了：
+
+```text
+TendaTelnet
+GetProduct
+sub_77B88
+sub_307EC
+sub_3D6E0
+sub_A620C
+formSetSambaConf
+formSetIptv
+formAddMacfilterRule
+formDelMacfilterRule
+formSetUsbPrint
+formSetFirewallCfg
+```
+
+其中包含 2 个 cmdi 真值 `formSetSambaConf` / `formSetIptv`；
+还没有覆盖全部 4 个 cmdi 真值。
+
+下一步需要把 triage 选中的候选交给 Agent 批量复核，而不是由规则先筛。
