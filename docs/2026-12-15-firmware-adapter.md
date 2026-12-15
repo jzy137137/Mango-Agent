@@ -333,3 +333,18 @@ negative：0/2 supported
 runs/agent-ac20-shared-validation.json
 data/agent-ac20-shared-cases.json
 ```
+
+## AC20 自己的 CVE 真值/负样本首轮
+
+见 [ac20-truth-eval.md](2026-12-15-ac20-truth-eval.md)：
+
+```text
+离线 NVD 中 Tenda AC20 共 20 条
+  排除 CVE-2025-9091（/etc_ro/shadow 硬编码凭据，非函数级漏洞）
+  19 个函数级真值
+
+AC20:
+  supported：10/19（52.6%）
+  negative：0/10 supported（1 contradicted，9 insufficient）
+  其中 helper/链定位导致的漏报需要单独复核
+```

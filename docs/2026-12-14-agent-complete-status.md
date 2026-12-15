@@ -274,7 +274,7 @@ seeded formSetIptv @ 0x486924：
   entry_role 报告 formSetIptv/注册函数 unreachable
 
 结论：AC20 跨架构链路可跑通，但链/入口证据与 AC15 不同；
-没有 AC20 CVE 真值，不能计算准确率；仅为同厂商跨架构 smoke。
+后续已补 AC20 自己的 NVD CVE 真值首轮评估。
 ```
 
 ### AC20 smoke 后通用修复
@@ -298,6 +298,21 @@ AC20 共享真值小评估：
   shared_truth supported：12/20
   negative supported：0/2
   注意：AC20 版本 CVE 适用性未验证，不能当作 AC20 真值召回
+```
+
+### AC20 自己的 NVD CVE 真值首轮
+
+```text
+离线 NVD 查出 20 条 Tenda AC20 CVE
+  排除 CVE-2025-9091（shadow 硬编码凭据）
+  19 条函数级真值
+
+结果：
+  supported：10/19（52.6%）
+  negative：0/10 supported（1 contradicted，9 insufficient）
+
+文档：docs/2026-12-15-ac20-truth-eval.md
+数据：data/ac20-cve-truth.json / data/ac20-negative-cases.json
 ```
 
 ## 当前结论
