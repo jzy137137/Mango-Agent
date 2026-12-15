@@ -381,6 +381,20 @@ Agent 主动调用：
 Agent 主线边界与验收见 docs/2026-12-15-agent-line.md。
 ```
 
+### fwmap 上游更新机制
+
+```text
+克隆 hhd-yry/fwmap 到 D:\chatgpt\fwmap\fwmap-upstream
+插件优先使用 git clone；旧 fwmap-main 保留为 fallback/Ghidra 来源
+
+tools/update_fwmap.py：
+  check / fetch / pull --ff-only / doctor / plugin test / routes smoke
+
+已在 upstream clone 上验证：
+  routes / m2 / m3 / auth 均可用
+  （JDK 25 + 旧 snapshot 的 Ghidra 12.2）
+```
+
 ### 插件自主调用
 
 ```text

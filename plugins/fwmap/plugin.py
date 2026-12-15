@@ -21,12 +21,38 @@ def _find_source():
     env = os.environ.get('FWMAP_SOURCE')
     if env:
         candidates.append(Path(env))
-    # mango-sync/plugins/fwmap/plugin.py -> chatgpt/ -> sibling fwmap/fwmap-main
+    # Prefer a git clone (updatable) over a downloaded snapshot.
+    # mango-sync/plugins/fwmap/plugin.py -> chatgpt/ -> sibling fwmap/fwmap-*
+    candidates.append(ROOT.parents[2] / 'fwmap' / 'fwmap-upstream')
     candidates.append(ROOT.parents[2] / 'fwmap' / 'fwmap-main')
+    candidates.append(Path(r'D:\chatgpt\fwmap\fwmap-upstream'))
     candidates.append(Path(r'D:\chatgpt\fwmap\fwmap-main'))
     for item in candidates:
         if (item / 'fwmap' / '__main__.py').is_file():
             return item
+    return None
+
+
+def _find_ghidra(source):
+    for var in ('FWMAP_GHIDRA', 'GHIDRA_HOME', 'GHIDRA_INSTALL_DIR'):
+        value = os.environ.get(var)
+        if value:
+            return value
+    candidates = []
+    bases = [
+        source / 'tools',
+        ROOT.parents[2] / 'fwmap' / 'fwmap-main' / 'tools',
+        ROOT.parents[2] / 'fwmap' / 'fwmap-upstream' / 'tools',
+        Path(r'D:\chatgpt\fwmap\fwmap-main\tools'),
+        Path(r'D:\chatgpt\fwmap\tools'),
+    ]
+    for base in bases:
+        if base.is_dir():
+            candidates.extend(sorted(base.glob('ghidra*')))
+    for candidate in candidates:
+        if ((candidate / 'support' / 'analyzeHeadless.bat').is_file()
+                or (candidate / 'support' / 'analyzeHeadless').is_file()):
+            return str(candidate)
     return None
 
 
@@ -53,6 +79,10 @@ def _run(args, timeout):
         env['FWMAP_JAVA_HOME'] = java_home
         env['JAVA_HOME'] = java_home
         env['PATH'] = java_home + os.pathsep + env.get('PATH', '')
+    ghidra = _find_ghidra(source)
+    if ghidra:
+        env.setdefault('FWMAP_GHIDRA', ghidra)
+        env.setdefault('GHIDRA_HOME', ghidra)
     previous = env.get('PYTHONPATH')
     env['PYTHONPATH'] = str(source) + (os.pathsep + previous if previous else '')
     try:

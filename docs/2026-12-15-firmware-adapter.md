@@ -357,6 +357,24 @@ m3
 auth
 ```
 
+### 上游版本跟踪
+
+fwmap 现在优先使用可更新的 git clone：
+
+```text
+D:\chatgpt\fwmap\fwmap-upstream
+commit 0b254eb
+```
+
+更新与验证：
+
+```text
+tools/update_fwmap.py
+docs/2026-12-15-fwmap-update.md
+```
+
+旧 snapshot `fwmap-main` 保留为 fallback，并提供本机 Ghidra。
+
 ### 自动 JDK 发现
 
 Ghidra 类工具需要 JDK。插件会按以下顺序寻找：
