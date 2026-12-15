@@ -163,6 +163,85 @@ fwmap autopilot 的规则裁决
 fwmap 规则 keep
 ```
 
+## 非腾达固件获取与解包：TRENDnet TEW-818DRU
+
+### 来源与解包
+
+从 TRENDnet 官方支持页下载：
+
+```text
+TEW-818DRUv1_(FW1.0.14.0).zip
+大小：8,303,741 字节
+```
+
+zip 内：
+
+```text
+TEW818DRU_v1.0.14.6.bin   8,192,020 字节
+```
+
+解包：
+
+```text
+hsqs 偏移：0x1c4c90
+SquashFS bytes_used：6,336,148
+使用 Python PySquashfsImage 提取
+```
+
+结果：
+
+```text
+D:\chatgpt\trendnet-tew818dru\squashfs-root
+files：658
+dirs：57
+special/skipped：133
+```
+
+目标固件：
+
+```text
+usr/sbin/httpd
+ARM 32-bit
+size：409,640
+sha256：42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4
+```
+
+新增 profile：
+
+```text
+firmware_profiles/trendnet-tew818dru.json
+```
+
+通用解包工具：
+
+```text
+tools/extract_squashfs.py
+```
+
+依赖可选包：
+
+```text
+python -m pip install PySquashfsImage
+```
+
+### fwmap scan
+
+```text
+files_seen：638
+elf_count：282
+top targets：
+  sbin/rc          ARM score 75
+  usr/sbin/httpd   ARM score 75
+```
+
+### 当前状态
+
+```text
+已下载、已解包、已加 profile、fwmap scan 成功
+尚未在 IDA 打开 TRENDnet httpd
+因此 Agent smoke / CVE 真值评估尚未执行
+```
+
 ## AC20 Agent smoke（2026-12-15）
 
 IDA 切换到 AC20 后，确认：

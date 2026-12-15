@@ -15,9 +15,11 @@ class TestFirmwareProfiles(unittest.TestCase):
         profiles = firmware.load_profiles()
         self.assertIn('ac15', profiles)
         self.assertIn('ac20', profiles)
+        self.assertIn('trendnet-tew818dru', profiles)
         self.assertIn('generic', profiles)
         self.assertEqual(profiles['ac15']['arch'], 'arm')
         self.assertEqual(profiles['ac20']['arch'], 'mips')
+        self.assertEqual(profiles['trendnet-tew818dru']['arch'], 'arm')
 
     def test_detect_arch_from_synthetic_elf(self):
         with tempfile.TemporaryDirectory() as folder:

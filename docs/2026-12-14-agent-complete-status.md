@@ -315,6 +315,18 @@ AC20 共享真值小评估：
 数据：data/ac20-cve-truth.json / data/ac20-negative-cases.json
 ```
 
+### 非腾达固件 TRENDnet TEW-818DRU
+
+```text
+官方固件下载并解包成功
+rootfs：D:\chatgpt\trendnet-tew818dru\squashfs-root
+目标：usr/sbin/httpd（ARM 32-bit，sha 42d202b6...）
+profile：firmware_profiles/trendnet-tew818dru.json
+fwmap scan：638 files / 282 ELF，top sbin/rc 与 usr/sbin/httpd 均 75
+
+尚未在 IDA 打开该 httpd，Agent smoke / CVE 真值尚未运行。
+```
+
 ## 当前结论
 
 ```text
