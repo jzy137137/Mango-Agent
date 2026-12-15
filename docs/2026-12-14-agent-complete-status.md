@@ -207,9 +207,12 @@ error：0
   formSetIptv → supported
   sub_B00FC → 归因到 handler formSetIptv
   sub_65584 → insufficient_evidence
+12 例部分端到端验证：
+  truth 5/6 supported；noise 4/6 insufficient，2/6 为预期 pass/归因
+  runs/agent-partial-validation.json
 文档：docs/2026-12-15-agent-precision-guard.md
 ```
-| GitHub | 已推送 ddf6af8 |
+| GitHub | 已推送 b6e3083 |
 
 ## 当前结论
 

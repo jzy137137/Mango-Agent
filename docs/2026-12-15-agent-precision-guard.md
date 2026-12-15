@@ -100,6 +100,48 @@ sub_65584（之前 noisy supported）
   → insufficient_evidence
 ```
 
+## 12 例部分端到端验证
+
+在不重跑全量的情况下，用 4 workers 跑了 12 个候选（balanced + escalation）：
+
+```text
+truth_panel（6）：
+  supported 5/6
+  formQuickIndex → insufficient_evidence（无链，按严格 guard 拒绝）
+
+noise_panel（6）：
+  sub_B00FC → supported，finding 归因到 handler formSetIptv（不是独立 helper）
+  formDLNAserver → supported（离线 strict 复盘中通过的独立候选）
+  sub_83FB4 → insufficient_evidence（handler_callee helper）
+  cmpPolicyFile → insufficient_evidence（unreachable）
+  sub_831B8 → insufficient_evidence（unreachable）
+  sub_65584 → insufficient_evidence（未证实）
+```
+
+约用 12 个候选的 API 调用，没有跑 333 个。
+
+它能验证：
+
+```text
+strict guard 在真实模型输出上生效
+helper / unreachable / 未证实不再 supported
+truth handler 仍可 supported
+formQuickIndex 的无链真值被拒绝
+```
+
+它不能替代：
+
+```text
+完整的 35 CVE recall 统计
+完整的 precision / 全局误报率
+```
+
+结果文件：
+
+```text
+runs/agent-partial-validation.json
+```
+
 ## 当前状态
 
 ```text
