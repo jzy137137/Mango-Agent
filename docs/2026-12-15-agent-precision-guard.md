@@ -144,63 +144,126 @@ runs/agent-partial-validation.json
 
 ## 35 + 25 正式验证（strict guard）
 
-用 strict guard 和更新后的 prompt 重跑了 60 个候选（6 workers，balanced + escalation）：
+第一轮 strict 结果：
 
 ```text
-35 CVE 真值：
-  supported 29/35（82.9%）
-  cmdi 4/4
-  overflow 25/31
-  漏报：
-    formQuickIndex（无链）
-    formSetQosBand（budget_exhausted）
-    formSetSafeWanWebMan
-    fromAdvSetLanip
-    fromWizardHandle
-    R7WebsSecurityHandler
-
-25 个负样本：
-  原有 5 个 negative：0/5 supported
-  扩展 20 个 non_truth：1/20 supported
-    唯一 supported 是 sub_B02E8，finding 归因到 handler formSetIptv
-    属于同一真值路径，不是独立误报
+35 CVE 真值：29/35（82.9%），cmdi 4/4，overflow 25/31
+25 负样本：0 个独立误报；1 个 helper 归因（sub_B02E8 → formSetIptv）
 ```
 
-汇总：
+漏报 6 个真值：
 
 ```text
-agent 真值召回：29/35（82.9%）
-agent 独立误报：0
-agent 额外 supported：1 个 helper 归因（sub_B02E8 → formSetIptv）
+formQuickIndex
+formSetQosBand（budget_exhausted）
+formSetSafeWanWebMan
+fromAdvSetLanip
+fromWizardHandle
+R7WebsSecurityHandler
+```
+
+进一步检查发现 `formSetQosBand` / `formSetSafeWanWebMan` / `R7WebsSecurityHandler` 的证据本身已满足 strict guard，只是模型因为
+“没有 callers / 认证约束 / 运行期边界未证明”而退成 insufficient。
+
+据此只调整 prompt：
+
+```text
+strict 证据已满足时，应给 supported；
+auth bypass、exploitability、runtime reachability 放入 missing_evidence；
+callers 缺失本身不等于反证。
+```
+
+复验 35 个 CVE 真值（6 workers，balanced + escalation）：
+
+```text
+supported 33/35（94.3%）
+cmdi 4/4
+overflow 29/31
+漏报：
+  formQuickIndex（无链）
+  fromAdvSetLanip（无请求派生写 sink）
+```
+
+复验 25 个负样本：
+
+```text
+原有 5 个 negative：0/5 supported
+扩展 20 个 non_truth：1/20 supported
+  唯一 supported 是 sub_B02E8，归因到 handler formSetIptv
+独立误报：0
 ```
 
 结果文件：
 
 ```text
+runs/agent-strict-validation-35-r2.json
+runs/agent-strict-validation-neg-r2.json
 runs/agent-strict-validation-60.json
 ```
 
 ## 与规则的对比状态
 
-当前仓库里可用的规则基线仍是 4 个 cmdi 的 4/4，没有同口径的 35 CVE + 25 负样本批量结果。
-因此：
+当前仓库里可用的规则基线只有 4 个 cmdi 的 4/4。
+
+尝试用规则侧同口径跑候选：
 
 ```text
-Agent：29/35 真值，cmdi 4/4，独立误报 0
-规则：只有 4 cmdi 4/4 基线，无法做完整同口径 precision 对比
+python agent.py batch <httpd> --focus general --method study --max-candidates 2 --run-dir runs/rule-smoke
 ```
 
-要做严格规则对比，需要规则侧也跑同一份 35 + 25 集合；本次未执行。
+2 个候选耗时 388.6 秒；按此速度 333 个候选约 18 小时，不适合当前环境。
+
+因此当前只能记录：
+
+```text
+Agent：33/35 真值，cmdi 4/4，独立误报 0
+规则：只有 4 cmdi 4/4 基线
+同口径 35+25 规则结果：未取得（规则 study 2 个候选 388.6 秒）
+```
+
+## 2 个独立 supported 的静态复核
+
+```text
+formDLNAserver @ 0xb2184
+  request_getter sub_2BA8C → scanList → sprintf 累积写 4096 字节栈缓冲
+  未见长度/容量检查，证据较强
+
+formSetParentControlEnable @ 0x8770c
+  handler + sscanf 无宽度限制写栈缓冲；
+  chain source 标为 external_input_candidate，
+  但摘要也提到 config_api，可控性仍需动态/人工确认
+```
+
+两者都通过 strict guard；结论是静态假设成立，不等于动态确认。
+
+## callsite 地址标注
+
+`validate_finish` 现在会在 strict 通过后解析 finding 地址所属函数：
+
+```text
+若 finding 地址是 callsite，则附加：
+  resolved_function
+  canonical_address
+```
+
+报告渲染会增加：
+
+```text
+所属函数：<name> @ <start>（原位置为 callsite）
+```
+
+离线验证：`sub_B00FC` 的 `0xb0860` 解析为 `formSetIptv @ 0xb04d4`。
+
 ## 当前状态
 
 ```text
 分支：agent/online-deepseek
-测试：299 条通过
-未重跑全量 35/333（节省 API）
+测试：300 条通过
+远端：待本轮提交后推送
 ```
 
 ## 说明
 
 - strict guard 只对带 objective / stability_guard 的 autonomous 运行生效；不改变规则 keep。
-- 离线回放是“用新 guard 过滤已有证据”的估计；模型在新 prompt 下的完整召回仍需小样本或后续验证。
-- 独立 supported 从 31 降到 2，仍需人工确认这 2 个是否有真实价值。
+- 35+25 最新复验是 33/35 和 0 独立误报；全量 333 没有重跑。
+- 规则同口径结果仍缺；当前不能严谨地说 Agent 已追平/超过规则。

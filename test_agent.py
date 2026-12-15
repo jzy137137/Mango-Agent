@@ -342,6 +342,26 @@ class TestAgent(unittest.TestCase):
             agent.validate_finish(decision, state)
         self.assertIn('unverified', str(raised.exception).lower())
 
+    def test_strict_supported_annotates_callsite_with_canonical_function(self):
+        state, decision = self._strict_supported_state()
+        state['evidence'].append({
+            'id': 'E0004', 'tool': 'decompile', 'ok': True,
+            'args': {'address': '0x2004'},
+            'result': '/* line: 0, address: 0x2000 */ int __fastcall target(void) {}',
+        })
+        state['evidence'].append({
+            'id': 'E0005', 'tool': 'xrefs', 'ok': True,
+            'args': {'address': '0x2004'},
+            'result': [{'address': '0x2004', 'type': 'code',
+                        'function': {'address': '0x2004', 'name': 'target'}}],
+        })
+        state['evidence'][1]['args'] = {'address': '0x2004'}
+        decision['findings'][0]['address'] = '0x2004'
+        agent.validate_finish(decision, state)
+        finding = decision['findings'][0]
+        self.assertEqual(finding['resolved_function'], 'target')
+        self.assertEqual(finding['canonical_address'], '0x2000')
+
     def test_bounded_evidence_keeps_both_ends(self):
         text = 'HEAD' + ('x' * 200) + 'TAIL'
         item = agent.bounded({'id': 'E0001', 'result': text}, 80)

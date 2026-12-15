@@ -158,6 +158,13 @@ Strict independent-supported guard (enforced by validate_finish):
 - The finding needs a request-derived source: classify_source request_getter/request_api, or
   a chain source kind external_input_candidate. Config-only, unknown, unreachable, or
   explicitly unverified findings must be insufficient_evidence.
+When entry_role reports handler and extract_chains already links that handler to an unsafe
+sink through a callee, the static path is sufficient; missing callers() or unproven runtime
+bounds are missing_evidence, not by themselves counter-evidence. Do not turn a finding that
+passes the strict guard into insufficient solely for lack of dynamic/runtime proof.
+If the strict evidence conditions are satisfied, report supported: do not require proof of
+auth bypass, exploitability, absence of guards, or runtime reachability. Put those open
+questions in missing_evidence.
 Summaries and findings are static hypotheses for manual verification, never confirmed vulnerabilities.
 '''
 
@@ -607,6 +614,49 @@ def strict_supported_issue(state, finding):
     return None
 
 
+def _function_start_map(state):
+    """Map observed function names to function start addresses, for callsite normalization."""
+    starts = {}
+
+    def add(address, name):
+        if address and name:
+            starts[str(name).casefold()] = _normalize_address(address)
+
+    for evidence in state.get('evidence') or []:
+        if not evidence.get('ok'):
+            continue
+        result = evidence.get('result')
+        args = evidence.get('args') or {}
+        tool = evidence.get('tool')
+        if tool == 'functions' and isinstance(result, dict):
+            for row in result.get('data') or []:
+                if isinstance(row, dict):
+                    add(row.get('address'), row.get('name'))
+        elif tool == 'candidate_queue' and isinstance(result, dict):
+            for row in result.get('candidates') or []:
+                if isinstance(row, dict):
+                    add(row.get('address'), row.get('name'))
+        elif tool == 'function_by_name' and isinstance(result, dict):
+            add(result.get('address'), result.get('name'))
+        elif tool in {'xrefs', 'callers'} and isinstance(result, list):
+            for item in result:
+                fn = item.get('function') if isinstance(item, dict) else None
+                if isinstance(fn, dict):
+                    add(fn.get('address'), fn.get('name'))
+        elif tool == 'decompile' and isinstance(result, str):
+            match = re.search(r'__fastcall\s+([A-Za-z_]\w*)\s*\(', result)
+            if match:
+                header = re.search(r'address:\s*(0x[0-9a-fA-F]+)', result)
+                add(header.group(1) if header else args.get('address'), match.group(1))
+    goal = str((state.get('task') or {}).get('goal') or '')
+    seed = re.search(r'只分析 seed 指定的函数\s+(\S+)\s+(0x[0-9a-fA-F]+)', goal)
+    if seed:
+        add(seed.group(2), seed.group(1))
+    candidate = ((state.get('candidate') or {}).get('function') or {})
+    add(candidate.get('address'), candidate.get('name'))
+    return starts
+
+
 def validate_finish(decision, state):
     if decision.get("status") not in {"supported", "contradicted", "insufficient_evidence"}:
         raise ValueError("Invalid review status")
@@ -731,6 +781,17 @@ def validate_finish(decision, state):
             issue = strict_supported_issue(state, finding)
             if issue:
                 raise ValueError('Strict supported guard: ' + issue)
+        names = _function_name_map(state)
+        starts = _function_start_map(state)
+        for finding in findings:
+            if finding.get('status') != 'supported':
+                continue
+            address = _normalize_address(finding.get('address'))
+            name = names.get(address)
+            start = starts.get(name.casefold()) if name else None
+            if name and start and start != address:
+                finding['resolved_function'] = name
+                finding['canonical_address'] = start
 
 ACTOR_LABELS = {'model': '模型', 'gate': '闸门', 'program': '程序', 'router': '路由'}
 
@@ -885,6 +946,9 @@ def report(run_dir, state):
     for finding in review.get('findings', []):
         lines += ['', '## 风险候选：' + finding['title'], '',
                   f'- 位置：{finding["address"]}', f'- 静态状态：{finding["status"]}']
+        if finding.get('canonical_address'):
+            lines.append(f'- 所属函数：{finding.get("resolved_function", "")} '
+                         f'@ {finding["canonical_address"]}（原位置为 callsite）')
         lines += [f'- {e["id"]}: {e["claim"]}' for e in finding['evidence']]
         lines += ['- 待核实：' + str(x) for x in finding['missing_evidence']]
     trajectory = state.get('trajectory') or []

@@ -75,7 +75,7 @@ API 模式人工介入为 0。
 ### 5. 测试
 
 ```text
-299 tests OK
+300 tests OK
 ```
 
 ## 已验证的在线结果
@@ -157,7 +157,7 @@ batch online：2 个候选，1 contradicted + 1 insufficient_evidence
 | 真正的学习型成本模型 | **未完成**：目前是经验估算/回灌 |
 | 与纯规则/人工/纯模型的 A/B | 已完成；纯模型约 1.5s，Agent 约 12s；Agent 不比纯模型快 |
 | 规则 keep 不被模型修改 | 保持 |
-| 测试/文档 | 299 tests，文档已补 |
+| 测试/文档 | 300 tests，文档已补 |
 
 ## 2026-12-15 Agent 自主发现验收
 
@@ -214,6 +214,19 @@ error：0
   truth 29/35 supported（cmdi 4/4）；25 负样本 0 独立误报
   1 个 non_truth supported 归因到 handler formSetIptv
   runs/agent-strict-validation-60.json
+prompt 澄清后复验：
+  truth 33/35 supported（cmdi 4/4，overflow 29/31）
+  漏报 formQuickIndex / fromAdvSetLanip
+  25 负样本 0 独立误报，1 个 helper 归因
+  runs/agent-strict-validation-35-r2.json
+  runs/agent-strict-validation-neg-r2.json
+规则同口径：
+  study 2 个候选 388.6s；333 个约 18h，未取得同口径规则结果
+  现有规则基线仅 4 cmdi 4/4
+独立候选静态复核：
+  formDLNAserver 证据较强；formSetParentControlEnable 需动态确认
+callsite 地址：
+  validate_finish 增加 resolved_function / canonical_address
 文档：docs/2026-12-15-agent-precision-guard.md
 ```
 | GitHub | 已推送 b6e3083 |
