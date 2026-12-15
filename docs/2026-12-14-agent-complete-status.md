@@ -75,7 +75,7 @@ API 模式人工介入为 0。
 ### 5. 测试
 
 ```text
-308 tests OK
+310 tests OK
 ```
 
 ## 已验证的在线结果
@@ -157,7 +157,7 @@ batch online：2 个候选，1 contradicted + 1 insufficient_evidence
 | 真正的学习型成本模型 | **未完成**：目前是经验估算/回灌 |
 | 与纯规则/人工/纯模型的 A/B | 已完成；纯模型约 1.5s，Agent 约 12s；Agent 不比纯模型快 |
 | 规则 keep 不被模型修改 | 保持 |
-| 测试/文档 | 308 tests，文档已补 |
+| 测试/文档 | 310 tests，文档已补 |
 
 ## 2026-12-15 Agent 自主发现验收
 
@@ -275,6 +275,16 @@ seeded formSetIptv @ 0x486924：
 
 结论：AC20 跨架构链路可跑通，但链/入口证据与 AC15 不同；
 没有 AC20 CVE 真值，不能计算准确率；仅为同厂商跨架构 smoke。
+```
+
+### AC20 smoke 后通用修复
+
+```text
+candidate_queue：允许省略 focus/offset/count，缺省使用 task.focus/0/40
+entry_chain：兼容无 cast / (int) / 指针形式的注册调用
+  websFormDefine("SetIPTVCfg", formSetIptv)
+  → AC20 formSetIptv 角色从 unreachable 变为 handler
+不写死 AC20，所有固件通用
 ```
 
 ## 当前结论

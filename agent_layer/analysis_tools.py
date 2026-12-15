@@ -108,10 +108,12 @@ def _candidate_queue(ida, args):
     """List callers of dangerous symbols, reusing batch discovery's sink sets."""
     import batch_analysis
 
-    focus = str(args['focus'])
+    # Focus is usually supplied by the model; fall back to the task focus so a
+    # missed optional argument does not turn a useful discovery call into noise.
+    focus = str(args.get('focus') or getattr(ida, 'task_focus', None) or 'general')
     try:
-        offset = int(args['offset'])
-        count = int(args['count'])
+        offset = int(args.get('offset', 0))
+        count = int(args.get('count', 40))
     except (TypeError, ValueError):
         raise ValueError('offset and count must be integers') from None
     if offset < 0 or not 1 <= count <= 100:

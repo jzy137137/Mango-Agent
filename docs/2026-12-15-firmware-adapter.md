@@ -223,3 +223,61 @@ AC20 跨架构 Agent 链路能跑通（profile / tools / IDA / guard / report）
 ```
 
 因此 AC20 目前只能作为 **同厂商跨架构 smoke**，不能当作跨厂商通用性证明。
+
+## AC20 smoke 暴露问题的通用修复（2026-12-15）
+
+### 1. candidate_queue 参数缺失
+
+旧行为：
+
+```text
+模型漏传 focus → 工具直接报 Unknown tool or invalid arguments
+```
+
+通用修复：
+
+```text
+candidate_queue 的 focus/offset/count 允许省略
+focus 缺省使用 task.focus
+offset 默认 0，count 默认 40
+未知参数仍然拒绝
+```
+
+不是针对 AC20：任何固件/任务都复用 task focus，不写死厂商。
+
+### 2. entry_chain 只认 `(int)handler` 注册形式
+
+旧正则只匹配：
+
+```text
+(int)formSetIptv
+```
+
+AC20 的注册代码是：
+
+```c
+websFormDefine("SetIPTVCfg", formSetIptv);
+```
+
+没有 `(int)` cast，所以被误判 unreachable。
+
+通用修复：
+
+```text
+接受多种 handler 参数形式：
+  (int)handler
+  (char *)handler / (void *)handler
+  register("route", handler)
+  register("route", &handler)
+  无 cast 的 handler 参数
+仍然要求调用者代码里同时出现路由字符串和 handler 引用
+```
+
+不是针对 AC20：兼容不同编译器/版本的注册调用风格。
+
+验证：
+
+```text
+AC20 上 entry_chain.role(ida, 'formSetIptv')
+  → {'role': 'handler', 'via': 'formSetIptv'}
+```

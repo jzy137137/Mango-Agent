@@ -9,7 +9,8 @@ class FakeIDA:
 
     def __init__(self):
         self.addresses = {"formSetX": "0x1000", "sub_help": "0x2000",
-                          "sub_orphan": "0x4000", "sub_reg": "0x3000"}
+                          "sub_orphan": "0x4000", "sub_reg": "0x3000",
+                          "formSetY": "0x5000"}
         self.xrefs = {
             "0x1000": [{"type": "data", "address": "0x3004",
                         "function": {"name": "sub_reg", "address": "0x3000"}}],
@@ -17,9 +18,13 @@ class FakeIDA:
                         "function": {"name": "formSetX", "address": "0x1000"}}],
             "0x4000": [],
             "0x3000": [],
+            "0x5000": [{"type": "data", "address": "0x3008",
+                        "function": {"name": "sub_reg", "address": "0x3000"}}],
         }
         self.code = {
-            "0x3000": '/* line: 0 */ int sub_reg()\n{\n  sub_171EC("SetX", (int)formSetX);\n}\n',
+            "0x3000": ('/* line: 0 */ int sub_reg()\n{\n'
+                       '  sub_171EC("SetX", (int)formSetX);\n'
+                       '  websFormDefine("SetY", formSetY);\n}\n'),
         }
 
     def execute(self, tool, args):
@@ -40,6 +45,11 @@ class TestEntryChain(unittest.TestCase):
     def test_registered_handler_is_reachable(self):
         self.assertTrue(entry_chain.registered(self.ida, "formSetX"))
         self.assertTrue(entry_chain.reachable(self.ida, "formSetX", "0x1000"))
+
+    def test_registered_handler_without_cast_is_reachable(self):
+        self.assertTrue(entry_chain.registered(self.ida, "formSetY"))
+        self.assertEqual(entry_chain.role(self.ida, "formSetY", "0x5000")["role"],
+                         "handler")
 
     def test_helper_called_by_registered_handler_is_reachable(self):
         self.assertFalse(entry_chain.registered(self.ida, "sub_help"))

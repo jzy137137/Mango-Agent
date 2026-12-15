@@ -259,7 +259,12 @@ class IDA:
         if plugins and tool in plugins.tools:
             return plugins.execute(tool, args)
         if tool in LOCAL_TOOLS:
-            if not isinstance(args, dict) or set(args) != LOCAL_TOOLS[tool]:
+            if tool == 'candidate_queue':
+                # focus/offset/count are optional; the adapter falls back to
+                # task focus and page defaults. Unknown keys are still rejected.
+                if not isinstance(args, dict) or not set(args) <= {'focus', 'offset', 'count'}:
+                    raise ValueError("Unknown tool or invalid arguments")
+            elif not isinstance(args, dict) or set(args) != LOCAL_TOOLS[tool]:
                 raise ValueError("Unknown tool or invalid arguments")
             if "address" in args:
                 validate_address(args['address'])
@@ -1140,6 +1145,7 @@ def run_loop(run_dir, state, ida, config):
 def bind_tools(ida, state, config, run_dir):
     ida.expected_sha256 = state['binary_sha256']
     ida.firmware_profile = state.get('firmware_profile')
+    ida.task_focus = (state.get('task') or {}).get('focus')
     from plugin_system import PluginRegistry
     ida.plugins = PluginRegistry()
     for evidence in state.get('evidence', []):

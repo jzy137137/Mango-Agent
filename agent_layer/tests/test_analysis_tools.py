@@ -79,6 +79,23 @@ class TestLocalAnalysisTools(unittest.TestCase):
         self.assertEqual(result['candidates'][0]['address'], '0x2000')
         self.assertIn('system', result['candidates'][0]['sinks'])
 
+    def test_candidate_queue_falls_back_to_task_focus(self):
+        self.ida.task_focus = 'cmdi'
+
+        def rpc(method, params=None):
+            if method == 'get_function_by_name':
+                name = params.get('name')
+                return {'address': '0x2000' if name == 'synthetic_caller' else '0x1000',
+                        'name': name}
+            if method == 'get_xrefs_to':
+                return [{'function': {'address': '0x2000', 'name': 'synthetic_caller'}}]
+            return {}
+
+        with patch.object(self.ida, 'rpc', side_effect=rpc):
+            result = self.ida.execute('candidate_queue', {'offset': 0, 'count': 10})
+        self.assertEqual(result['focus'], 'cmdi')
+        self.assertEqual(result['count'], 1)
+
     def test_candidate_queue_rejects_unknown_focus(self):
         with self.assertRaises(ValueError):
             self.ida.execute('candidate_queue',

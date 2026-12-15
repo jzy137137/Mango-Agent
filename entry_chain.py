@@ -79,7 +79,14 @@ def registered(ida, name):
     result = False
     address = _address(ida, name)
     if address:
-        pattern = re.compile(rf"\(int\)\s*{re.escape(name)}\b")
+        # Registration signatures differ by compiler/version: some binaries
+        # use ``register("route", (int)handler)``, others ``register("route",
+        # handler)`` or an address-of / no-cast form. Match handler references
+        # in argument position without assuming one cast style.
+        pattern = re.compile(
+            rf"(?:,\s*|\(\s*|\(\s*(?:int|unsigned\s+int|long|void\s*\*|char\s*\*)\s*\)\s*)"
+            rf"&?\s*{re.escape(name)}\b"
+        )
         for ref in _xrefs(ida, address):
             caller = (ref or {}).get("function") or {}
             if not caller.get("address"):
