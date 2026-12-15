@@ -28,6 +28,7 @@ agent_layer/firmware.py
   解析 ELF 架构
   FirmwareProfile / FirmwareAdapter
   profile_for_binary() 按 sha256 匹配，否则 generic fallback
+  firmware_profile() 工具：返回当前固件 profile（上下文提示，不是证据）
 
 firmware_profiles/
   ac15.json     Tenda AC15，ARM 32-bit，httpd sha256
@@ -66,6 +67,14 @@ strict guard 和证据账本不变
 ```
 
 report.json 也会记录 firmware profile。
+
+Agent 工具注册中新增默认只读工具：
+
+```text
+firmware_profile()
+```
+
+它返回当前 profile，属于上下文提示，不是 evidence，不参与 strict guard。
 
 ### fwmap 作为外部 plugin
 

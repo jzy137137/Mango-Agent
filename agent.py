@@ -62,6 +62,8 @@ Available tools:
 decompile(address), callers(address), callees(address), xrefs(address),
 function_by_name(name), function_at(address), strings(query).
 Additional analysis tools (read-only, may be slower):
+firmware_profile() returns the active firmware profile (vendor/model/arch/discovery
+hints; context only, never evidence);
 extract_chains(address) runs the current chain engine on one function;
 it also reports source_classes when it recognizes request/config helpers;
 classify_source(name) classifies a called function as request/config/unknown;
@@ -1137,6 +1139,7 @@ def run_loop(run_dir, state, ida, config):
 
 def bind_tools(ida, state, config, run_dir):
     ida.expected_sha256 = state['binary_sha256']
+    ida.firmware_profile = state.get('firmware_profile')
     from plugin_system import PluginRegistry
     ida.plugins = PluginRegistry()
     for evidence in state.get('evidence', []):

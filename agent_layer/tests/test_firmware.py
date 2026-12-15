@@ -7,6 +7,7 @@ from pathlib import Path
 
 import agent
 from agent_layer import firmware
+from agent_layer import analysis_tools
 
 
 class TestFirmwareProfiles(unittest.TestCase):
@@ -87,6 +88,14 @@ class TestFirmwareProfiles(unittest.TestCase):
         packet = agent.request_packet(state, config)
         self.assertEqual(packet['firmware_profile']['id'], 'fake')
         self.assertIn('Firmware profile hint', packet['instructions'])
+
+    def test_firmware_profile_tool_returns_context_hint(self):
+        class FakeIDA:
+            firmware_profile = {'id': 'ac20', 'vendor': 'Tenda', 'model': 'AC20'}
+
+        result = analysis_tools.execute(FakeIDA(), 'firmware_profile', {})
+        self.assertEqual(result['profile']['id'], 'ac20')
+        self.assertTrue(result['hint_only'])
 
 
 if __name__ == '__main__':

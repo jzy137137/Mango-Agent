@@ -22,6 +22,7 @@ import statement_taint
 # Exact argument names are part of the tool protocol; the agent gate rejects
 # unknown or missing arguments just like it does for IDA JSON-RPC tools.
 TOOLS = {
+    'firmware_profile': set(),
     'extract_chains': {'address'},
     'classify_source': {'name'},
     'entry_role': {'name'},
@@ -256,6 +257,10 @@ def _flow_chains(ida, args):
 
 def execute(ida, tool, args):
     """Run one local analysis tool and return a JSON-serializable result."""
+    if tool == 'firmware_profile':
+        profile = getattr(ida, 'firmware_profile', None) or {}
+        return {'tool': 'firmware_profile', 'profile': profile,
+                'hint_only': True, 'note': 'profile metadata is context, not evidence'}
     if tool == 'extract_chains':
         return _extract_chains(ida, args)
     if tool == 'classify_source':
