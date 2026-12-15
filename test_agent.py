@@ -240,6 +240,26 @@ class TestAgent(unittest.TestCase):
         with self.assertRaises(ValueError):
             agent.validate_finish(bad, state)
 
+    def test_triage_can_select_a_whole_observed_page(self):
+        state = {
+            'analysis_kind': 'triage', 'max_select': 10,
+            'evidence': [{'id': 'E0001', 'tool': 'candidate_queue', 'ok': True,
+                          'args': {'focus': 'overflow', 'offset': 100, 'count': 100},
+                          'result': {'candidates': [
+                              {'name': 'a', 'address': '0x1'},
+                              {'name': 'b', 'address': '0x2'}]}}],
+        }
+        decision = {
+            'action': 'finish', 'status': 'insufficient_evidence', 'summary': 'synthetic',
+            'evidence': [], 'selected_pages': [100],
+            'missing_evidence': [], 'next_steps': [],
+        }
+        agent.validate_finish(decision, state)
+        self.assertEqual([c['address'] for c in decision['selected_candidates']],
+                         ['0x1', '0x2'])
+        with self.assertRaises(ValueError):
+            agent.validate_finish(dict(decision, selected_pages=[0]), state)
+
     def test_stability_guard_requires_local_evidence(self):
         state = {
             'analysis_kind': 'autonomous', 'stability_guard': True,

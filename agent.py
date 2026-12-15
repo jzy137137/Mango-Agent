@@ -162,8 +162,11 @@ When you have selected enough candidates, finish with:
  "summary":"中文选择说明",
  "evidence":[{"id":"E0001","claim":"候选来自 candidate_queue 的哪一页"}],
  "selected_candidates":[{"name":"函数名","address":"0x...","reason":"选择原因"}],
+ "selected_pages":[0,100,200],
  "missing_evidence":[],"next_steps":[]}
-selected_candidates must be a non-empty list of candidate_queue entries.
+selected_candidates and selected_pages are alternative ways to select; at least one must be
+non-empty. selected_pages is useful for whole pages and expands to all candidates on those
+observed candidate_queue pages.
 '''
 
 def read_json(path):
@@ -344,6 +347,7 @@ def request_packet(state, config):
         remaining -= len(json.dumps(item, ensure_ascii=False))
     if state.get('analysis_kind') == 'triage':
         instructions = TRIAGE_SYSTEM
+        instructions += f"\nmax_select for this run: {state.get('max_select', 40)}.\n"
     else:
         instructions = AUTONOMOUS_SYSTEM if state.get('analysis_kind') == 'autonomous' else SYSTEM + DISCOVERY_TOOLS
     if state.get('batch_candidate'):
@@ -494,14 +498,25 @@ def validate_finish(decision, state):
         raise ValueError("A substantive conclusion requires observed evidence")
     if state.get('analysis_kind') == 'triage':
         selected = decision.get('selected_candidates')
-        if not isinstance(selected, list) or not selected:
-            raise ValueError('Triage finish requires a non-empty selected_candidates list')
+        selected_pages = decision.get('selected_pages')
+        if selected is None:
+            selected = []
+        if selected_pages is None:
+            selected_pages = []
+        if not isinstance(selected, list) or not isinstance(selected_pages, list):
+            raise ValueError('Triage selected_candidates/selected_pages must be lists')
+        if not selected and not selected_pages:
+            raise ValueError('Triage finish requires selected_candidates or selected_pages')
         observed_by_address = {}
         observed_by_name = {}
+        observed_pages = {}
         for evidence in state.get('evidence') or []:
             if not evidence.get('ok') or evidence.get('tool') != 'candidate_queue':
                 continue
             result = evidence.get('result') or {}
+            offset = (evidence.get('args') or {}).get('offset')
+            if offset is not None:
+                observed_pages[int(offset)] = result.get('candidates') or []
             for row in result.get('candidates') or []:
                 if not isinstance(row, dict):
                     continue
@@ -512,6 +527,7 @@ def validate_finish(decision, state):
                 if name:
                     observed_by_name[name] = row
         normalized = []
+        seen = set()
         for item in selected:
             if not isinstance(item, dict):
                 raise ValueError('Triage candidate must be an object')
@@ -520,10 +536,27 @@ def validate_finish(decision, state):
             row = observed_by_address.get(address) or observed_by_name.get(name)
             if row is None:
                 raise ValueError('Triage candidate was not observed in candidate_queue evidence')
+            address_key = str(row.get('address') or '').lower()
+            if address_key in seen:
+                continue
+            seen.add(address_key)
             normalized.append({
                 'name': row.get('name'), 'address': row.get('address'),
                 'sinks': row.get('sinks') or [], 'reason': str(item.get('reason') or ''),
             })
+        for offset in selected_pages:
+            if not isinstance(offset, int) or offset not in observed_pages:
+                raise ValueError('Triage selected page was not observed in candidate_queue evidence')
+            for row in observed_pages[offset]:
+                address_key = str(row.get('address') or '').lower()
+                if address_key in seen:
+                    continue
+                seen.add(address_key)
+                normalized.append({
+                    'name': row.get('name'), 'address': row.get('address'),
+                    'sinks': row.get('sinks') or [],
+                    'reason': f'candidate_queue page offset={offset}',
+                })
         limit = int(state.get('max_select') or 40)
         if len(normalized) > limit:
             raise ValueError(f'Triage selected too many candidates (max {limit})')

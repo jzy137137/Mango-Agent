@@ -173,3 +173,28 @@ overflow triage 也只选了 8 个候选（其中 5 个真值），还没有批�
 ```
 
 不能退回规则 keep 预筛。
+
+## 整页选择：候选覆盖达到 35/35
+
+为了不靠每页列几十个候选，triage 支持 `selected_pages`：
+
+```json
+{"action":"finish","status":"insufficient_evidence",
+ "selected_pages":[0,100,200], ...}
+```
+
+模型分页调用 candidate_queue 后可以直接选择整页，程序把该页候选展开。
+
+两次 triage 结果：
+
+```text
+overflow triage：selected 294，truth 31/31，negative 1
+cmdi triage：selected 72，truth 12，negative 5
+合并：333 个候选，truth 35/35，negative 5/5
+```
+
+也就是说，模型通过 candidate_queue 整页选择已经覆盖了全部 35 个 CVE 真值和 5 个负样本；
+没有使用规则 keep 或规则 prefilter。
+
+但这一步只完成了“选候选”，还没有对合并后的 333 个候选逐个跑 Agent。
+目标里的 `supported ≥30/35` 仍待批量复核。
