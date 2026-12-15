@@ -151,6 +151,27 @@ TRENDnet Agent smoke（使用 fwmap 工具）已跑通
 4. 文档与提交收尾
 ```
 
+回归用小集合已准备：
+
+```text
+data/agent-regression-ac15.json   5 个 AC15 样本
+data/agent-regression-ac20.json   5 个 AC20 样本
+```
+
+切好 IDA 后分别运行：
+
+```powershell
+python -X utf8 -m agent_layer.cve35_eval `
+  --cases data\agent-regression-ac15.json `
+  --objective balanced --escalate --workers 5 `
+  --output runs\agent-regression-ac15-result.json
+
+python -X utf8 -m agent_layer.cve35_eval `
+  --cases data\agent-regression-ac20.json `
+  --objective balanced --escalate --workers 5 `
+  --output runs\agent-regression-ac20-result.json
+```
+
 ## 规则后续
 
 规则线冻结期间不处理以下问题：
