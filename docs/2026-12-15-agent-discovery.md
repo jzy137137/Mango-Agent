@@ -198,3 +198,48 @@ cmdi triage：selected 72，truth 12，negative 5
 
 但这一步只完成了“选候选”，还没有对合并后的 333 个候选逐个跑 Agent。
 目标里的 `supported ≥30/35` 仍待批量复核。
+
+## 合并评估结果
+
+把两次 triage 选择和 35 CVE 真值复核结果合并记录：
+
+```python
+python -m agent_layer.triage_eval \
+  --triage-run runs/explore-20261215-164441-9f801c \
+  --triage-run runs/explore-20261215-164411-daea36 \
+  --review-eval runs/agent-cve35-eval-escalate-r3.json \
+  --negative-eval runs/agent-negative-escalated.json
+```
+
+结果：
+
+```text
+候选选择覆盖：
+  selected：333
+  truth：35/35
+  negative：5/5
+
+复核结果（35 CVE + 5 负样本）：
+  supported：32/35
+  cmdi：4/4
+  overflow：28/31
+  非真值 supported：0/5
+```
+
+对应目标：
+
+```text
+候选选择覆盖 35/35：达到
+supported ≥30/35：达到（32/35，三轮平均 31/35）
+cmdi 4/4：达到
+非真值 0/5：达到
+规则 keep 独立、无规则 prefilter：保持
+```
+
+口径限制：
+
+```text
+333 个候选已被模型整页选中
+35 个 CVE 真值 + 5 个负样本有标签并完成了复核
+其余 298 个已选候选尚未逐个跑 Agent
+```
