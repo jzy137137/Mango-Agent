@@ -169,6 +169,16 @@ cmdi：4/4
 非真值误报：0/5
 远端提交：8ad4a17
 ```
+
+## 2026-12-15 扩展负样本
+
+```text
+原有 5 个负样本：0/5 supported
+新增 20 个 non_truth：1/20 supported，复核为真值 helper
+确认误报：0/25
+35 CVE 复核：30/35 supported，cmdi 4/4，非真值 0/5
+记录：docs/2026-12-15-agent-negative-expanded.md
+```
 | GitHub | 已推送 ddf6af8 |
 
 ## 当前结论
