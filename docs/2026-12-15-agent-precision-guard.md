@@ -142,6 +142,55 @@ formQuickIndex 的无链真值被拒绝
 runs/agent-partial-validation.json
 ```
 
+## 35 + 25 正式验证（strict guard）
+
+用 strict guard 和更新后的 prompt 重跑了 60 个候选（6 workers，balanced + escalation）：
+
+```text
+35 CVE 真值：
+  supported 29/35（82.9%）
+  cmdi 4/4
+  overflow 25/31
+  漏报：
+    formQuickIndex（无链）
+    formSetQosBand（budget_exhausted）
+    formSetSafeWanWebMan
+    fromAdvSetLanip
+    fromWizardHandle
+    R7WebsSecurityHandler
+
+25 个负样本：
+  原有 5 个 negative：0/5 supported
+  扩展 20 个 non_truth：1/20 supported
+    唯一 supported 是 sub_B02E8，finding 归因到 handler formSetIptv
+    属于同一真值路径，不是独立误报
+```
+
+汇总：
+
+```text
+agent 真值召回：29/35（82.9%）
+agent 独立误报：0
+agent 额外 supported：1 个 helper 归因（sub_B02E8 → formSetIptv）
+```
+
+结果文件：
+
+```text
+runs/agent-strict-validation-60.json
+```
+
+## 与规则的对比状态
+
+当前仓库里可用的规则基线仍是 4 个 cmdi 的 4/4，没有同口径的 35 CVE + 25 负样本批量结果。
+因此：
+
+```text
+Agent：29/35 真值，cmdi 4/4，独立误报 0
+规则：只有 4 cmdi 4/4 基线，无法做完整同口径 precision 对比
+```
+
+要做严格规则对比，需要规则侧也跑同一份 35 + 25 集合；本次未执行。
 ## 当前状态
 
 ```text

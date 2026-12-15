@@ -210,6 +210,10 @@ error：0
 12 例部分端到端验证：
   truth 5/6 supported；noise 4/6 insufficient，2/6 为预期 pass/归因
   runs/agent-partial-validation.json
+35 + 25 正式验证：
+  truth 29/35 supported（cmdi 4/4）；25 负样本 0 独立误报
+  1 个 non_truth supported 归因到 handler formSetIptv
+  runs/agent-strict-validation-60.json
 文档：docs/2026-12-15-agent-precision-guard.md
 ```
 | GitHub | 已推送 b6e3083 |
