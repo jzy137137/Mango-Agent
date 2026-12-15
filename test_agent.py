@@ -225,7 +225,7 @@ class TestAgent(unittest.TestCase):
     def test_registered_plugin_tools_are_offered_as_firmware_hints(self):
         state = {'evidence': [], 'round': 0, 'tool_calls': 0,
                  'binary_sha256': 'synthetic', 'status': 'pending_model',
-                 'analysis_kind': 'autonomous',
+                 'analysis_kind': 'autonomous', 'discovery_mode': True,
                  'plugin_descriptions': [{'name': 'fwmap', 'tools': ['plugin.fwmap.routes']}]}
         config = {'max_evidence_chars': 1000, 'max_rounds': 6,
                   'max_tool_calls': 16, 'agent_memory_hints': False}
@@ -233,6 +233,18 @@ class TestAgent(unittest.TestCase):
         self.assertIn('Additional registered plugins', packet['instructions'])
         self.assertIn('hints, not evidence', packet['instructions'])
         self.assertIn('firmware-level route/endpoint/source discovery', packet['instructions'])
+
+    def test_seeded_run_does_not_push_plugin_discovery(self):
+        state = {'evidence': [], 'round': 0, 'tool_calls': 0,
+                 'binary_sha256': 'synthetic', 'status': 'pending_model',
+                 'analysis_kind': 'autonomous', 'discovery_mode': False,
+                 'plugin_descriptions': [{'name': 'fwmap', 'tools': ['plugin.fwmap.routes']}]}
+        config = {'max_evidence_chars': 1000, 'max_rounds': 6,
+                  'max_tool_calls': 16, 'agent_memory_hints': False}
+        packet = agent.request_packet(state, config)
+        self.assertNotIn('Additional registered plugins', packet['instructions'])
+        self.assertNotIn('firmware-level route/endpoint/source discovery',
+                         packet['instructions'])
 
     def test_triage_requires_observed_candidate_queue_entry(self):
         state = {

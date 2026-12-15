@@ -75,7 +75,7 @@ API 模式人工介入为 0。
 ### 5. 测试
 
 ```text
-311 tests OK
+312 tests OK
 ```
 
 ## 已验证的在线结果
@@ -157,7 +157,7 @@ batch online：2 个候选，1 contradicted + 1 insufficient_evidence
 | 真正的学习型成本模型 | **未完成**：目前是经验估算/回灌 |
 | 与纯规则/人工/纯模型的 A/B | 已完成；纯模型约 1.5s，Agent 约 12s；Agent 不比纯模型快 |
 | 规则 keep 不被模型修改 | 保持 |
-| 测试/文档 | 311 tests，文档已补 |
+| 测试/文档 | 312 tests，文档已补 |
 
 ## 2026-12-15 Agent 自主发现验收
 
@@ -406,6 +406,18 @@ TRENDnet run：runs/explore-20261215-212424-ce77ca
 
 实际：4/5 可复现支持；fromAdvSetLanip 仍是已知 insufficient
 这 5 个 run 没有调用 fwmap 插件，因此不是插件提示词挤占预算导致。
+```
+
+### AC20 小回归（插件扩展后）
+
+```text
+5 个 AC20 样本：2/5 supported（GetParentControlInfo、setSchedWifi）
+formSetRebootTimer：首轮 contradicted；重跑 contradicted / insufficient
+  → 对模型采样和边界判断敏感；此前 AC20 自有评估中曾 supported
+TendaTelnet / formSetPPTPServer：insufficient（与基线一致）
+
+提示词收口：插件描述与固件级发现提示只在 discovery 模式注入；
+seeded 分析不再被插件列表干扰。测试覆盖两种模式。
 ```
 
 ## 当前结论

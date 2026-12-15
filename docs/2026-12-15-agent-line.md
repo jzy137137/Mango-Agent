@@ -145,9 +145,8 @@ TRENDnet Agent smoke（使用 fwmap 工具）已跑通
 ## 仍待完成
 
 ```text
-1. 插件扩展后做一次 AC20 小回归（需 IDA 切回 AC20）
-3. 如有余力，用 Edimax BR-6478AC 做有真值的非腾达验证
-4. 文档与提交收尾
+1. 用 Edimax BR-6478AC 做有真值的非腾达验证（可选，Agent 收口后）
+2. 规则线另开一条线
 ```
 
 ## AC15 小回归（2026-12-15）
@@ -189,6 +188,66 @@ fromAdvSetLanip：仍为 insufficient（历史基线中就是已知 miss）
 
 这些 5 个 run 没有调用 fwmap 插件工具，因此不是插件提示词挤占预算导致。
 更符合模型采样/预算波动；目前看不到系统性回归。
+
+## AC20 小回归（2026-12-15）
+
+```text
+cases：data/agent-regression-ac20.json（5 个）
+objective：balanced + escalation
+workers：5
+run：runs/agent-regression-ac20-result.json
+```
+
+结果：
+
+```text
+GetParentControlInfo    supported
+setSchedWifi            supported
+TendaTelnet             insufficient
+formSetPPTPServer       insufficient
+formSetRebootTimer      contradicted
+```
+
+`formSetRebootTimer` 在 AC20 自有 19 条真值评估中曾是 supported。
+单独重跑两次：
+
+```text
+retry 1：contradicted
+retry 2：insufficient
+```
+
+说明该样本对模型采样/预算非常敏感：它需要在
+`sscanf("%d:%d")` 与 `sprintf` 入 8 字节栈缓冲之间做严格边界判断，
+不同采样下会给出 supported / contradicted / insufficient 三种结论。
+这不是程序性回归，但属于 Agent 稳定性上的已知敏感点。
+
+## 提示词收口
+
+插件描述和“固件级发现”建议只在 discovery 模式注入；
+有 seed 的分析不再被插件列表干扰，聚焦本地链/入口证据。
+
+```text
+discovery_mode=True：
+  插件描述 + 插件 hint 规则
+
+discovery_mode=False（seeded）：
+  不注入插件描述；仍可用本地工具
+```
+
+测试已覆盖两种模式。
+
+## Agent 收口结论
+
+```text
+核心流程：AC15 / AC20 / TRENDnet 均跑通
+profile 识别：ac15 / ac20 / trendnet-tew818dru / generic
+fwmap 工具：8 个插件工具，Agent 显式与自主均能调用
+strict guard：未放宽
+测试：312 条通过
+文档：补齐
+推送：Agent 收口提交推送
+模型波动：formSetRebootTimer 这类边界样本仍有采样敏感性
+```
 
 回归用小集合已准备：
 

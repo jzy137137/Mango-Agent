@@ -419,7 +419,7 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          '. Use it as a starting checklist, not a fixed order: deviate whenever '
                          'the current function needs deeper wrapper, caller or decompile evidence.')
     plugin_descriptions = state.get('plugin_descriptions', [])
-    if plugin_descriptions:
+    if plugin_descriptions and state.get('discovery_mode'):
         instructions += ('\nAdditional registered plugins (invoke only when useful; their results are '
                          'hints, not evidence): ' + json.dumps(plugin_descriptions, ensure_ascii=False))
         instructions += ('\nFor firmware-level route/endpoint/source discovery, prefer an eligible '
