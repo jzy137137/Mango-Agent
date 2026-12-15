@@ -179,6 +179,20 @@ cmdi：4/4
 35 CVE 复核：30/35 supported，cmdi 4/4，非真值 0/5
 记录：docs/2026-12-15-agent-negative-expanded.md
 ```
+
+## 2026-12-15 剩余候选全量复核
+
+```text
+剩余 273 个已选候选：全部跑完
+supported：31
+contradicted：31
+insufficient_evidence：211
+budget_exhausted：22
+error：0
+串行总耗时：3159.7s，工具调用：3541，6 workers 并发
+```
+
+全部 333 个已选候选已有复核记录；35 个 CVE 真值 30/35 supported，扩展负样本 0 个确认误报。
 | GitHub | 已推送 ddf6af8 |
 
 ## 当前结论

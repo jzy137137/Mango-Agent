@@ -77,10 +77,42 @@ runs/agent-cve35-eval-after-negatives.json
 当前不需要为这个样本修改 Agent；如果要求“非真值函数一个都不能 supported”，那会需要抑制
 helper/内部 sink 函数的支持，代价是丢失真值路径，不建议这样做。
 
-未运行：
+## 剩余候选全量复核
+
+暂停后按已完成 128 个、继续 145 个补跑剩余 273 个候选（不是重新跑已完成的）。
 
 ```text
-剩余 298 个已选候选的全量逐个复核
+剩余候选：273
+supported：31
+contradicted：31
+insufficient_evidence：211
+budget_exhausted：22
+error：0
+
+候选串行总耗时：3159.7s（约 53 分钟）
+候选工具调用：3541
+平均：11.6s / 13.0 次工具每候选
+并发：6 workers；实际墙钟约 16–20 分钟（含暂停）
 ```
 
-这需要约 1 小时串行时间，和 1 小时以上测试成本，尚未执行。
+全部 333 个已选候选现在都有复核记录：
+
+```text
+35 CVE 真值：30/35 supported，cmdi 4/4
+5 现有负样本：0/5 supported
+20 扩展 non_truth：1/20 supported（formSetIptv helper）
+273 剩余候选：31 supported
+```
+
+注意：
+
+```text
+剩余 273 个没有真值标签
+31 个 supported 是待人工核验的风险标记，不能直接算成确认漏洞或确认误报
+```
+
+全量复核汇总文件：
+
+```text
+runs/agent-remaining-eval-full.json
+```

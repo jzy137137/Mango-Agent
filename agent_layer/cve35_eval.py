@@ -8,6 +8,7 @@ validity or count non-NVD findings as false positives.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
 import re
 import subprocess
@@ -107,6 +108,7 @@ def main(argv=None):
     parser.add_argument('--max-rounds', type=int)
     parser.add_argument('--max-tools', type=int)
     parser.add_argument('--escalate', action='store_true')
+    parser.add_argument('--workers', type=int, default=1)
     parser.add_argument('--limit', type=int)
     parser.add_argument('--output', default='runs/agent-cve35-eval.json')
     args = parser.parse_args(argv)
@@ -116,21 +118,39 @@ def main(argv=None):
         raise ValueError('binary is required')
     cases = spec['cases'][:args.limit] if args.limit else spec['cases']
     results = []
-    for index, case in enumerate(cases, 1):
-        print(f"[{index}/{len(cases)}] {case['name']} {case['address']} ({case.get('label')}) ...",
-              flush=True)
+    def run_case(case):
         try:
-            result = run_one(binary, case, args.objective, args.timeout,
-                             args.max_rounds, args.max_tools, args.escalate)
+            return run_one(binary, case, args.objective, args.timeout,
+                           args.max_rounds, args.max_tools, args.escalate)
         except subprocess.TimeoutExpired:
-            result = {'case': case['name'], 'address': case['address'],
-                      'truth': case.get('truth'), 'label': case.get('label'),
-                      'cves': case.get('cves', []), 'objective': args.objective,
-                      'error': 'timeout'}
-        results.append(result)
-        print(f"  -> {result.get('status')} / {result.get('review_status')} "
-              f"rounds={result.get('round')} tools={result.get('tool_calls')} "
-              f"seconds={result.get('seconds')}", flush=True)
+            return {'case': case['name'], 'address': case['address'],
+                    'truth': case.get('truth'), 'label': case.get('label'),
+                    'cves': case.get('cves', []), 'objective': args.objective,
+                    'error': 'timeout'}
+
+    if args.workers > 1:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as executor:
+            futures = {executor.submit(run_case, case): (i, case)
+                       for i, case in enumerate(cases, 1)}
+            ordered = [None] * len(cases)
+            for future in concurrent.futures.as_completed(futures):
+                index, case = futures[future]
+                result = future.result()
+                ordered[index - 1] = result
+                print(f"[{index}/{len(cases)}] {case['name']} {case['address']} -> "
+                      f"{result.get('status')} / {result.get('review_status')} "
+                      f"tools={result.get('tool_calls')} seconds={result.get('seconds')}",
+                      flush=True)
+            results = ordered
+    else:
+        for index, case in enumerate(cases, 1):
+            print(f"[{index}/{len(cases)}] {case['name']} {case['address']} ({case.get('label')}) ...",
+                  flush=True)
+            result = run_case(case)
+            results.append(result)
+            print(f"  -> {result.get('status')} / {result.get('review_status')} "
+                  f"rounds={result.get('round')} tools={result.get('tool_calls')} "
+                  f"seconds={result.get('seconds')}", flush=True)
     payload = {'cases': args.cases, 'binary': binary, 'objective': args.objective,
                'results': results, 'summary': summarize(results)}
     output = Path(args.output)
