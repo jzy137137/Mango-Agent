@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -37,6 +38,21 @@ def _run(args, timeout):
     env = dict(os.environ)
     env['PYTHONUTF8'] = '1'
     env['PYTHONIOENCODING'] = 'utf-8'
+    # Ghidra-based fwmap commands need a JDK. Respect FWMAP_JAVA_HOME /
+    # JAVA_HOME, otherwise discover the directory of the active java binary.
+    java_home = env.get('FWMAP_JAVA_HOME') or env.get('JAVA_HOME')
+    if not java_home:
+        java = shutil.which('java')
+        if java:
+            parent = Path(java).resolve().parent
+            if (parent / 'java.exe').is_file() or (parent / 'java').is_file():
+                java_home = str(parent)
+            elif (parent / 'bin' / 'java.exe').is_file() or (parent / 'bin' / 'java').is_file():
+                java_home = str(parent)
+    if java_home:
+        env['FWMAP_JAVA_HOME'] = java_home
+        env['JAVA_HOME'] = java_home
+        env['PATH'] = java_home + os.pathsep + env.get('PATH', '')
     previous = env.get('PYTHONPATH')
     env['PYTHONPATH'] = str(source) + (os.pathsep + previous if previous else '')
     try:
@@ -123,6 +139,90 @@ def _routes(args):
         }
 
 
+def _check(args):
+    rootfs = Path(str(args.get('rootfs') or '')).expanduser()
+    if not rootfs.is_dir():
+        return {'ok': False, 'summary': f'rootfs not found: {rootfs}'}
+    result = _run(['check', str(rootfs)], timeout=90)
+    if not result.get('ok'):
+        return result
+    lines = [line.strip() for line in (result.get('stdout') or '').splitlines() if line.strip()]
+    return {'ok': True, 'tool': 'check', 'rootfs': str(rootfs),
+            'summary': ' | '.join(lines[-8:])[:1200],
+            'hint_only': True, 'provenance': 'fwmap'}
+
+
+def _knowledge(_args):
+    result = _run(['knowledge', '--json'], timeout=60)
+    if not result.get('ok'):
+        return result
+    try:
+        data = json.loads(result.get('stdout') or '{}')
+    except ValueError:
+        return {'ok': False, 'summary': 'fwmap knowledge did not produce valid JSON'}
+    vendor_raw = data.get('vendors') or {}
+    lesson_raw = data.get('lessons') or {}
+    if isinstance(vendor_raw, dict):
+        vendors = list(vendor_raw.values())
+        vendor_names = list(vendor_raw.keys())[:10]
+    else:
+        vendors = list(vendor_raw)
+        vendor_names = []
+    lessons = list(lesson_raw.values()) if isinstance(lesson_raw, dict) else list(lesson_raw)
+    if not vendor_names:
+        for item in vendors[:10]:
+            if isinstance(item, dict):
+                vendor_names.append(item.get('vendor') or item.get('key'))
+            else:
+                vendor_names.append(str(item))
+    return {'ok': True, 'tool': 'knowledge',
+            'vendor_count': len(vendors), 'lesson_count': len(lessons),
+            'vendor_names': vendor_names,
+            'summary': f"vendors={len(vendors)} lessons={len(lessons)}",
+            'hint_only': True, 'provenance': 'fwmap'}
+
+
+def _json_summary(data):
+    if isinstance(data, list):
+        return {'list_count': len(data), 'head': data[:3]}
+    if isinstance(data, dict):
+        counts = {key: len(value) for key, value in data.items()
+                  if isinstance(value, (list, dict))}
+        scalars = {key: value for key, value in data.items()
+                   if isinstance(value, (str, int, float, bool))}
+        return {'keys': list(data)[:15], 'counts': counts, 'scalars': scalars}
+    return {'type': type(data).__name__}
+
+
+def _ghidra_tool(args, tool):
+    binary = Path(str(args.get('binary') or '')).expanduser()
+    if not binary.is_file():
+        return {'ok': False, 'summary': f'binary not found: {binary}'}
+    with tempfile.TemporaryDirectory(prefix=f'fwmap-{tool}-') as temp:
+        target = Path(temp) / f'{tool}.json'
+        if tool == 'm2':
+            command = ['m2', str(binary), '-o', str(target)]
+        elif tool == 'm3':
+            command = ['m3', str(binary), '-o', str(target)]
+            if args.get('flow'):
+                command.append('--flow')
+            if args.get('induce'):
+                command.append('--induce')
+        else:
+            command = ['auth', str(binary), '-o', str(target)]
+        result = _run(command, timeout=240)
+        if not result.get('ok'):
+            return result
+        try:
+            data = json.loads(target.read_text(encoding='utf-8-sig'))
+        except (OSError, ValueError):
+            return {'ok': False, 'summary': f'fwmap {tool} did not produce valid JSON'}
+        summary = _json_summary(data)
+        return {'ok': True, 'tool': tool, 'binary': str(binary),
+                'summary': json.dumps(summary, ensure_ascii=False)[:800],
+                'data': summary, 'hint_only': True, 'provenance': 'fwmap'}
+
+
 def main():
     request = json.load(sys.stdin)
     arguments = request.get('arguments') or {}
@@ -133,6 +233,12 @@ def main():
         result = _scan(arguments)
     elif tool == 'routes':
         result = _routes(arguments)
+    elif tool == 'check':
+        result = _check(arguments)
+    elif tool == 'knowledge':
+        result = _knowledge(arguments)
+    elif tool in {'m2', 'm3', 'auth'}:
+        result = _ghidra_tool(arguments, tool)
     else:
         result = {'ok': False, 'summary': f'unknown tool: {tool}'}
     print(json.dumps(result, ensure_ascii=False))

@@ -13,7 +13,12 @@ class TestPluginSystem(unittest.TestCase):
         self.assertIn('fwmap', registry.plugins)
         self.assertIn('plugin.fwmap.doctor', registry.tools)
         self.assertIn('plugin.fwmap.scan', registry.tools)
+        self.assertIn('plugin.fwmap.check', registry.tools)
+        self.assertIn('plugin.fwmap.knowledge', registry.tools)
         self.assertIn('plugin.fwmap.routes', registry.tools)
+        self.assertIn('plugin.fwmap.m2', registry.tools)
+        self.assertIn('plugin.fwmap.m3', registry.tools)
+        self.assertIn('plugin.fwmap.auth', registry.tools)
         self.assertEqual(registry.errors, [])
 
     def test_plugin_reported_failure_becomes_error(self):

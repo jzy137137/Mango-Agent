@@ -296,6 +296,84 @@ CVE-2025-2958
 若要跨厂商真值评估，下一步应换一个 NVD 里有明确函数级 CVE 的非腾达固件
 （例如 Edimax BR-6478AC 或 ASUS RT-AC68U）。
 
+## fwmap 成熟细功能包装（2026-12-15）
+
+在原有 doctor/scan/routes 基础上，新增包装：
+
+```text
+plugin.fwmap.check
+plugin.fwmap.knowledge
+plugin.fwmap.m2
+plugin.fwmap.m3
+plugin.fwmap.auth
+```
+
+当前插件工具共 8 个：
+
+```text
+doctor
+scan
+check
+knowledge
+routes
+m2
+m3
+auth
+```
+
+### 自动 JDK 发现
+
+Ghidra 类工具需要 JDK。插件会按以下顺序寻找：
+
+```text
+FWMAP_JAVA_HOME
+JAVA_HOME
+PATH 中 java 所在目录
+```
+
+不需要写死某个盘符。
+
+### 实际 smoke 结果
+
+```text
+check(AC20 rootfs)
+  639 files / 108 ELF / 28.1MB
+  架构 MIPS×108
+
+knowledge
+  vendors=2（ac15-reference、ac20-reference）
+  lessons=1
+
+routes(AC20 httpd)
+  mechanism=page_derived
+  routes=121
+
+m2(AC20 httpd)
+  strategy=strcmp-chain
+  endpoints=33
+
+m3(AC20 httpd)
+  functions=468
+  candidates=80
+
+auth(AC20 httpd)
+  endpoints=33
+```
+
+所有结果都带：
+
+```text
+hint_only = true
+provenance = fwmap
+```
+
+且不接 fwmap autopilot 裁决。
+
+### 环境注意
+
+`fwmap doctor` 仍可能报告 `JDK MISS`，因为它只检查 fwmap 包内的 `tools/jdk*`；
+插件会从系统 `java` / `FWMAP_JAVA_HOME` 自动设置 JDK，因此 m2/m3/auth 在当前环境已经能正常执行。
+
 ## AC20 Agent smoke（2026-12-15）
 
 IDA 切换到 AC20 后，确认：

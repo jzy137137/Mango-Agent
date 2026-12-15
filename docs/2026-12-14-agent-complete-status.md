@@ -343,6 +343,26 @@ profile：trendnet-tew818dru / TRENDnet / arm
 没有函数级 cmdi/overflow 真值，所以只能做 non-Tenda smoke。
 ```
 
+## 2026-12-15 fwmap 细功能包装
+
+```text
+新增 plugin.fwmap：
+  check / knowledge / m2 / m3 / auth
+  原有 doctor / scan / routes
+  共 8 个工具
+
+当前环境 smoke：
+  check(AC20 rootfs)：639 files / 108 ELF / MIPS
+  knowledge：2 vendors / 1 lesson
+  routes(AC20)：page_derived / 121 routes
+  m2(AC20)：33 endpoints
+  m3(AC20)：468 functions / 80 candidates
+  auth(AC20)：33 endpoints
+
+插件自动发现系统 JDK；结果 hint_only/provenance=fwmap；
+不接 fwmap autopilot 裁决。
+```
+
 ## 当前结论
 
 ```text
