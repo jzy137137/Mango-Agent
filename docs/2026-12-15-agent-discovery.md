@@ -1,0 +1,99 @@
+# Agent 自主候选发现：目标与首次 pilot（2026-12-15）
+
+## 目标
+
+把 Agent 从“seed 复核”扩展为“自主发现 + triage”：
+
+```text
+用户任务
+  → 模型调用 candidate_queue 分页
+  → 模型自己选择候选
+  → 模型调用 extract_chains / classify_source / entry_role / ...
+  → 证据账本
+  → findings
+```
+
+不使用规则 keep 或规则预筛。
+
+## 已做的第一处改动
+
+`start_exploration` 没有 `--seed` 时标记：
+
+```text
+discovery_mode = true
+```
+
+`request_packet` 会明确告诉模型：
+
+```text
+No seed function was supplied.
+Start with candidate_queue, page candidates, choose high-value ones yourself.
+Do not use rule keep prefiltering.
+```
+
+## 第一次无 seed pilot
+
+```text
+任务：先用 candidate_queue 分页浏览 cmdi 候选，自己选择候选并复核
+objective：balanced
+status：completed
+round：5
+tool_calls：15
+review：insufficient_evidence
+```
+
+模型实际行为：
+
+```text
+candidate_queue(offset=0, count=40)
+candidate_queue(offset=40, count=40)
+extract_chains
+entry_role
+decompile
+flow_chains
+```
+
+它确实会自己翻页、选候选、调工具，没有走规则预筛。
+
+但这次选中的候选没有命中 4 个 cmdi 真值，最终是 insufficient_evidence。
+
+## 这说明了什么
+
+已经验证：
+
+```text
+discovery mode 生效
+模型会主动用 candidate_queue
+模型会自己挑选候选并继续调分析工具
+不走规则 keep/prefilter
+```
+
+还没解决：
+
+```text
+一个 balanced run 只分析了少量候选
+无法覆盖 333 个候选
+无法直接达到“35 个 CVE 真值至少 30 个被自主发现”
+```
+
+## 下一步
+
+需要做 Agent 自己的候选批处理/triage：
+
+```text
+1. 模型调用 candidate_queue 分页
+2. 模型选择批候选（不是规则筛）
+3. Agent 批量分析这些候选
+4. 每个候选有独立预算/证据账本
+5. 支持暂停、继续、并行
+6. 评估候选选择覆盖和最终 supported 召回
+```
+
+目标仍是：
+
+```text
+35 个 CVE 真值：supported ≥ 30/35
+cmdi：4/4
+非真值：0/5 supported
+规则 keep 不被模型修改
+```

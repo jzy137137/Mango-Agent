@@ -426,6 +426,12 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          '. Call function_by_name(name) for a wrapper first, then decompile the '
                          'returned address. function_at on an unobserved address is rejected; '
                          'wrapper semantics must be checked before finishing.')
+    if state.get('discovery_mode') and state.get('analysis_kind') == 'autonomous':
+        instructions += ('\nNo seed function was supplied. Start by calling candidate_queue '
+                         'with the task focus, page through candidates, and choose the highest-value '
+                         'ones yourself. Do not use rule keep prefiltering; use extract_chains, '
+                         'classify_source, entry_role and other available tools on selected candidates '
+                         'before finishing.')
     return {"instructions": instructions, "candidate": state.get("candidate"),
             'successful_evidence_ids': [e['id'] for e in state['evidence'] if e.get('ok')],
             'failed_request_ids_do_not_cite': [e['id'] for e in state['evidence'] if not e.get('ok')],
@@ -877,6 +883,7 @@ def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_r
              'ida_metadata': metadata, 'allow_mango': allow_mango,
              'objective': objective,
              'stability_guard': bool(objective),
+             'discovery_mode': not bool(seeds),
              'task': agent_task.build(goal=goal,
                                       focus=focus, workflow='autonomous_static_analysis',
                                       binary=str(binary), limits=limits),

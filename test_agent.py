@@ -212,6 +212,16 @@ class TestAgent(unittest.TestCase):
         self.assertIn('Unresolved chain wrapper', packet['instructions'])
         self.assertIn('sub_B00FC', packet['instructions'])
 
+    def test_discovery_mode_tells_model_to_use_candidate_queue(self):
+        state = {'evidence': [], 'round': 0, 'tool_calls': 0,
+                 'binary_sha256': 'synthetic', 'status': 'pending_model',
+                 'analysis_kind': 'autonomous', 'discovery_mode': True}
+        config = {'max_evidence_chars': 1000, 'max_rounds': 6,
+                  'max_tool_calls': 16, 'agent_memory_hints': False}
+        packet = agent.request_packet(state, config)
+        self.assertIn('No seed function was supplied', packet['instructions'])
+        self.assertIn('candidate_queue', packet['instructions'])
+
     def test_stability_guard_requires_local_evidence(self):
         state = {
             'analysis_kind': 'autonomous', 'stability_guard': True,
