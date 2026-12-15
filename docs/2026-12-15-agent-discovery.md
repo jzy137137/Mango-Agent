@@ -132,3 +132,44 @@ formSetFirewallCfg
 还没有覆盖全部 4 个 cmdi 真值。
 
 下一步需要把 triage 选中的候选交给 Agent 批量复核，而不是由规则先筛。
+
+## triage 选中后的 Agent 批量复核
+
+用 `triage_batch.py` 把第一次 triage 选中的 12 个 cmdi 候选逐个交给 Agent：
+
+```text
+selected：12
+selected_truth：3（含 2 个 cmdi 真值）
+selected_negative：1
+supported：2
+supported_truth：2
+supported_negative：0
+平均轮次：4.42
+平均耗时：18.5s
+```
+
+这说明链路是通的：
+
+```text
+模型 triage 选候选
+  → Agent 逐个调工具复核
+  → 证据账本
+  → findings
+```
+
+但选择覆盖太低：只选 12 个候选时只覆盖 3 个真值。
+overflow triage 也只选了 8 个候选（其中 5 个真值），还没有批量复核。
+
+## 当前瓶颈
+
+如果 triage 只选 top 8/top 12，要覆盖 35 个真值是不可能的。
+要达到目标，需要 Agent 侧扩大候选批处理：
+
+```text
+模型分页 candidate_queue
+→ 模型选择更大的候选集，或分批分析全部候选
+→ 每个候选独立 Agent 循环
+→ 汇总 supported 召回
+```
+
+不能退回规则 keep 预筛。
