@@ -1,0 +1,155 @@
+# Agent 核心 + FirmwareAdapter / 固件 profile（2026-12-15）
+
+## 目标
+
+把固件特有的部分从 Agent 核心抽离，形成：
+
+```text
+Agent 核心（固件无关）
+  + FirmwareAdapter / firmware_profiles（固件适配）
+  + 可选外部插件（fwmap 的 profile/scan/routes 能力）
+```
+
+不接入 fwmap autopilot 的规则裁决，保持：
+
+```text
+模型选工具
+证据账本
+stability guard
+strict supported guard
+规则 keep 独立
+```
+
+## 新增结构
+
+```text
+agent_layer/firmware.py
+  加载/检测 firmware profile
+  解析 ELF 架构
+  FirmwareProfile / FirmwareAdapter
+  profile_for_binary() 按 sha256 匹配，否则 generic fallback
+
+firmware_profiles/
+  ac15.json     Tenda AC15，ARM 32-bit，httpd sha256
+  ac20.json     Tenda AC20，MIPS 32-bit，httpd sha256
+  generic.json  未知固件 fallback
+
+plugins/fwmap/
+  manifest.json  agent-plugin/1
+  plugin.py      可选 fwmap 外部 adapter
+    plugin.fwmap.doctor
+    plugin.fwmap.scan
+    plugin.fwmap.routes
+```
+
+## 接入方式
+
+### Agent 运行时自动带 profile
+
+`start_exploration()` 根据目标 binary 的 SHA256 加载 profile，写入：
+
+```text
+state['firmware_profile']
+```
+
+并在 `request_packet` 中作为上下文传给模型：
+
+```text
+Firmware profile hint: Tenda AC20 (mips)
+```
+
+同时明确：
+
+```text
+profile 只是上下文/路由提示，不是证据
+strict guard 和证据账本不变
+```
+
+report.json 也会记录 firmware profile。
+
+### fwmap 作为外部 plugin
+
+通过现有 `plugin_system` manifest 接入：
+
+```text
+plugin.fwmap.doctor
+plugin.fwmap.scan    rootfs → 目标 ELF、攻击面提示、端点样本
+plugin.fwmap.routes  binary → 路由机制/端点线索（--no-llm）
+```
+
+插件通过本地 `hhd-yry/fwmap` 源码调用：
+
+```text
+FWMAP_SOURCE 可覆盖路径
+默认尝试：<chatgpt>/fwmap/fwmap-main
+```
+
+插件只返回摘要：
+
+```text
+hint_only = true
+provenance = fwmap
+```
+
+失败会结构化（`ok: false` → plugin 报错 / evidence ok=false），不会伪装成成功。
+
+## 本地 smoke（未调用模型 API）
+
+### profile 检测
+
+```text
+AC15 → ac15，ARM 32-bit，sha256 匹配，health ok
+AC20 → ac20，MIPS 32-bit，sha256 匹配，health ok
+```
+
+### fwmap plugin scan
+
+AC15：
+
+```text
+files_seen：679
+elf_count：187
+top target：bin/httpd，ARM，score 87
+endpoints 样本：/cgi-bin/UploadCfg、/cgi-bin/DownloadCfg 等
+dangerous：doSystemCmd、execve、popen、sprintf、sscanf、strcat
+```
+
+AC20：
+
+```text
+files_seen：638
+elf_count：108
+top target：bin/httpd，MIPS，score 87
+endpoints 样本：/cgi-bin/UploadCfg、/cgi-bin/DownloadCfg 等
+dangerous：doSystemCmd、execve、popen、sprintf、sscanf、strcat
+```
+
+### 插件清单
+
+```text
+agent.py tools
+→ plugins: fwmap
+→ plugin.fwmap.doctor
+→ plugin.fwmap.scan
+→ plugin.fwmap.routes
+```
+
+`doctor` 在当前环境返回 `environment_ok: false`（缺离线 NVD/Ghidra 项），但 `scan` 仍可用；这是有意的结构化降级。
+
+## 与 fwmap 的关系
+
+借鉴：
+
+```text
+knowledge.py       厂商/经验分层
+discover.py        机制选择 + 验证 + profile 缓存
+triage.py          每二进制 profile 自动归纳与校验
+plugins.py         外部工具 manifest
+```
+
+不接入：
+
+```text
+fwmap autopilot 的规则裁决
+fwmap 规则 keep
+```

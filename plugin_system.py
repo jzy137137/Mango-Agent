@@ -78,7 +78,7 @@ class PluginRegistry:
         self.plugins[pid] = plugin
 
     def describe(self):
-        return [{'name': name, 'description': plugin['description'],
+        return [{'name': plugin['name'], 'description': plugin['description'],
                  'timeout_seconds': plugin['timeout'], 'tools': [
                      {'name': t['name'], 'description': t['description'],
                       'parameters': {'type': 'object', 'properties': t['properties'],
@@ -115,6 +115,9 @@ class PluginRegistry:
             raise ValueError('Plugin stdout must contain exactly one JSON value') from None
         if not isinstance(result, dict):
             raise ValueError('Plugin result must be a JSON object')
+        if result.get('ok') is False:
+            detail = result.get('summary') or result.get('error') or 'plugin reported failure'
+            raise RuntimeError(f'Plugin {plugin["id"]} tool {tool["tool_id"]} failed: {detail}')
         return {'plugin': plugin['id'], 'tool': tool['tool_id'], 'result': result}
 
     @staticmethod

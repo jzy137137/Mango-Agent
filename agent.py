@@ -16,6 +16,7 @@ from credentials import load_key
 from external_tool import ExternalTool, external_limits
 from agent_layer import memory as agent_memory
 from agent_layer import analysis_tools
+from agent_layer import firmware as agent_firmware
 from agent_layer import metrics as agent_metrics
 from agent_layer import task as agent_task
 from agent_layer import route as agent_route
@@ -475,6 +476,12 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          'ones yourself. Do not use rule keep prefiltering; use extract_chains, '
                          'classify_source, entry_role and other available tools on selected candidates '
                          'before finishing.')
+    firmware_profile = state.get('firmware_profile')
+    if firmware_profile:
+        instructions += (f"\nFirmware profile hint: {firmware_profile.get('vendor')} "
+                         f"{firmware_profile.get('model')} ({firmware_profile.get('arch')}). "
+                         "Profile metadata is context, not evidence; continue using tools for "
+                         "chains, sources, reachability and validation.")
     return {"instructions": instructions, "candidate": state.get("candidate"),
             'successful_evidence_ids': [e['id'] for e in state['evidence'] if e.get('ok')],
             'failed_request_ids_do_not_cite': [e['id'] for e in state['evidence'] if not e.get('ok')],
@@ -482,6 +489,7 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
             "task": state.get('task'), "analysis_kind": state.get('analysis_kind', 'review'),
             "mango_enabled": allow_mango,
             "binary": {'path': state.get('bound_binary'), 'sha256': state['binary_sha256']},
+            "firmware_profile": state.get('firmware_profile'),
             "round": state["round"], "max_rounds": config["max_rounds"],
             "tool_calls_remaining": config["max_tool_calls"] - state["tool_calls"],
             "observations": list(reversed(observed)), "omitted_evidence_ids": omitted,
@@ -973,6 +981,7 @@ def report(run_dir, state):
               'workflow': (state.get('task') or {}).get('workflow'),
               'task_schema': (state.get('task') or {}).get('schema'),
               'route': state.get('route'),
+              'firmware_profile': state.get('firmware_profile'),
               'limits': state.get('limits'),
               'manual_verification': 'pending',
               "dynamic_validation": "not_performed", "binary_sha256": state["binary_sha256"],
@@ -1168,6 +1177,7 @@ def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_r
              'mode': mode, 'bound_binary': str(binary), 'binary_sha256': sha256,
              'started_at': time.time(),
              'ida_metadata': metadata, 'allow_mango': allow_mango,
+             'firmware_profile': agent_firmware.profile_for_binary(binary).to_dict(),
              'objective': objective,
              'stability_guard': bool(objective),
              'discovery_mode': not bool(seeds),
@@ -1387,12 +1397,13 @@ def main():
         args.route = None
     if args.command in {'tools', 'plugin'}:
         from plugin_system import PluginRegistry, write_template
+        plugin_name = getattr(args, 'name', None)
         if args.command == 'plugin' and args.plugin_action == 'init':
-            print('Plugin template:', write_template(args.name))
+            print('Plugin template:', write_template(plugin_name))
             return
         registry = PluginRegistry()
-        if args.command == 'plugin' and args.name and args.name not in registry.plugins:
-            raise ValueError(f'Plugin {args.name!r} is not valid or not installed')
+        if args.command == 'plugin' and plugin_name and plugin_name not in registry.plugins:
+            raise ValueError(f'Plugin {plugin_name!r} is not valid or not installed')
         print(json.dumps({'plugins': registry.describe(), 'errors': registry.errors}, ensure_ascii=False, indent=2))
         if registry.errors:
             raise SystemExit(1)

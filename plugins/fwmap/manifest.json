@@ -1,0 +1,36 @@
+{
+  "schema": "agent-plugin/1",
+  "id": "fwmap",
+  "name": "fwmap firmware adapter",
+  "description": "Optional firmware discovery/endpoint adapter from hhd-yry/fwmap. Returns profile/scan/route hints only; never a final vulnerability verdict.",
+  "entrypoint": "plugin.py",
+  "timeout_seconds": 300,
+  "tools": [
+    {
+      "name": "doctor",
+      "description": "Check whether the external fwmap runtime (Python, Ghidra) is available.",
+      "max_calls": 1,
+      "properties": {},
+      "required": []
+    },
+    {
+      "name": "scan",
+      "description": "Scan an extracted rootfs for candidate ELF targets and attack-surface hints.",
+      "max_calls": 1,
+      "properties": {
+        "rootfs": {"type": "string", "description": "Extracted rootfs directory"}
+      },
+      "required": ["rootfs"]
+    },
+    {
+      "name": "routes",
+      "description": "Discover URL/handler registration mechanisms for a firmware web ELF without asking an LLM.",
+      "max_calls": 1,
+      "properties": {
+        "binary": {"type": "string", "description": "Firmware web ELF path"},
+        "rootfs": {"type": "string", "description": "Optional extracted rootfs directory"}
+      },
+      "required": ["binary"]
+    }
+  ]
+}

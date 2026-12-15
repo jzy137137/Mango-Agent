@@ -75,7 +75,7 @@ API 模式人工介入为 0。
 ### 5. 测试
 
 ```text
-300 tests OK
+307 tests OK
 ```
 
 ## 已验证的在线结果
@@ -157,7 +157,7 @@ batch online：2 个候选，1 contradicted + 1 insufficient_evidence
 | 真正的学习型成本模型 | **未完成**：目前是经验估算/回灌 |
 | 与纯规则/人工/纯模型的 A/B | 已完成；纯模型约 1.5s，Agent 约 12s；Agent 不比纯模型快 |
 | 规则 keep 不被模型修改 | 保持 |
-| 测试/文档 | 300 tests，文档已补 |
+| 测试/文档 | 307 tests，文档已补 |
 
 ## 2026-12-15 Agent 自主发现验收
 
@@ -230,6 +230,32 @@ callsite 地址：
 文档：docs/2026-12-15-agent-precision-guard.md
 ```
 | GitHub | 已推送 b6e3083 |
+
+## 2026-12-15 FirmwareAdapter / profile + fwmap 插件
+
+```text
+agent_layer/firmware.py：
+  profile 加载 / ELF 架构检测 / sha256 匹配 / generic fallback
+  FirmwareProfile / FirmwareAdapter / health()
+
+firmware_profiles/：
+  ac15.json（Tenda AC15，ARM 32-bit，sha 匹配）
+  ac20.json（Tenda AC20，MIPS 32-bit，sha 匹配）
+  generic.json（未知固件 fallback）
+
+plugins/fwmap/：
+  agent-plugin/1 manifest
+  plugin.fwmap.doctor / plugin.fwmap.scan / plugin.fwmap.routes
+  结果带 hint_only/provenance，仅作固件线索，不直接决定 supported
+
+本地 smoke：
+  AC15 profile health ok；AC20 profile health ok
+  fwmap scan AC15：679 files，187 ELF，top bin/httpd ARM 87
+  fwmap scan AC20：638 files，108 ELF，top bin/httpd MIPS 87
+  agent.py tools 已列出 fwmap 插件工具
+
+文档：docs/2026-12-15-firmware-adapter.md
+```
 
 ## 当前结论
 
