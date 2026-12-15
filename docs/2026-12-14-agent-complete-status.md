@@ -259,6 +259,24 @@ plugins/fwmap/：
 文档：docs/2026-12-15-firmware-adapter.md
 ```
 
+## 2026-12-15 AC20 Agent smoke
+
+```text
+IDA 切换到 AC20 httpd（sha 6887f467...），profile=ac20（Tenda/mips）
+
+无 seed discovery：
+  6 rounds / 16 tools / insufficient_evidence / findings 0
+  candidate_queue 调用失败（模型漏传 focus），其余工具正常
+
+seeded formSetIptv @ 0x486924：
+  balanced 首轮 budget_exhausted；escalate 后 completed / insufficient
+  链只显示 atoi → sprintf("op=%d")，未见 shell/命令 sink
+  entry_role 报告 formSetIptv/注册函数 unreachable
+
+结论：AC20 跨架构链路可跑通，但链/入口证据与 AC15 不同；
+没有 AC20 CVE 真值，不能计算准确率；仅为同厂商跨架构 smoke。
+```
+
 ## 当前结论
 
 ```text

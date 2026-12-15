@@ -162,3 +162,64 @@ plugins.py         外部工具 manifest
 fwmap autopilot 的规则裁决
 fwmap 规则 keep
 ```
+
+## AC20 Agent smoke（2026-12-15）
+
+IDA 切换到 AC20 后，确认：
+
+```text
+IDA path：D:\chatgpt\ac20-reference\squashfs-root\bin\httpd
+sha256：6887f4676af57e8eb74d289d4e1e3d256a615d3ff03bd6bc25b8fa765eb98af7
+profile：ac20 / Tenda / mips
+```
+
+### 无 seed discovery
+
+```text
+run：runs/explore-20261215-202408-ddc1a2
+rounds：6
+tool_calls：16
+review：insufficient_evidence
+findings：0
+```
+
+模型尝试了：
+
+```text
+functions / string_page
+candidate_queue（调用失败：模型漏传 focus 参数）
+strings / function_by_name / xrefs / callers
+decompile / map_endpoints / extract_chains / entry_role
+```
+
+`firmware_profile` 为 ac20，插件已加载；本次模型没有调用 fwmap 插件。
+
+### seeded formSetIptv
+
+先用 IDA 解析：
+
+```text
+formSetIptv @ 0x486924
+```
+
+balanced 首轮 budget_exhausted；escalation 后 completed，但结论：
+
+```text
+review：insufficient_evidence
+summary：formSetIptv 已注册为 SetIPTVCfg handler，
+         在 AC20 的静态链中只看到 int 参数经 atoi 进入 sprintf("op=%d")，
+         未见请求值到达 shell/命令执行 sink；
+         entry_role 还报告 formSetIptv/注册函数 unreachable。
+```
+
+这说明：
+
+```text
+AC20 跨架构 Agent 链路能跑通（profile / tools / IDA / guard / report）
+但 AC20 的链/入口证据与 AC15 不同：
+  - candidate_queue 需要模型正确补 focus 参数
+  - AC20 的 entry_role/链引擎结果可能与实际注册关系不一致
+  - 没有 AC20 CVE 真值时，不能据此计算准确率
+```
+
+因此 AC20 目前只能作为 **同厂商跨架构 smoke**，不能当作跨厂商通用性证明。
