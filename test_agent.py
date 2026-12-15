@@ -222,6 +222,18 @@ class TestAgent(unittest.TestCase):
         self.assertIn('No seed function was supplied', packet['instructions'])
         self.assertIn('candidate_queue', packet['instructions'])
 
+    def test_registered_plugin_tools_are_offered_as_firmware_hints(self):
+        state = {'evidence': [], 'round': 0, 'tool_calls': 0,
+                 'binary_sha256': 'synthetic', 'status': 'pending_model',
+                 'analysis_kind': 'autonomous',
+                 'plugin_descriptions': [{'name': 'fwmap', 'tools': ['plugin.fwmap.routes']}]}
+        config = {'max_evidence_chars': 1000, 'max_rounds': 6,
+                  'max_tool_calls': 16, 'agent_memory_hints': False}
+        packet = agent.request_packet(state, config)
+        self.assertIn('Additional registered plugins', packet['instructions'])
+        self.assertIn('hints, not evidence', packet['instructions'])
+        self.assertIn('firmware-level route/endpoint/source discovery', packet['instructions'])
+
     def test_triage_requires_observed_candidate_queue_entry(self):
         state = {
             'analysis_kind': 'triage', 'max_select': 10,

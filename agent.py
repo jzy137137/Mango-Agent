@@ -420,7 +420,12 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          'the current function needs deeper wrapper, caller or decompile evidence.')
     plugin_descriptions = state.get('plugin_descriptions', [])
     if plugin_descriptions:
-        instructions += '\nAdditional registered plugins (invoke only when useful): ' + json.dumps(plugin_descriptions, ensure_ascii=False)
+        instructions += ('\nAdditional registered plugins (invoke only when useful; their results are '
+                         'hints, not evidence): ' + json.dumps(plugin_descriptions, ensure_ascii=False))
+        instructions += ('\nFor firmware-level route/endpoint/source discovery, prefer an eligible '
+                         'registered plugin tool when its description fits the question; after using '
+                         'a plugin hint, verify the candidate with local chain and entry evidence '
+                         'before claiming a supported finding.')
     scope_lines = []
     if state.get('tool_allowlist'):
         scope_lines.append('This run only allows these tools: ' + ', '.join(state['tool_allowlist'])

@@ -75,7 +75,7 @@ API 模式人工介入为 0。
 ### 5. 测试
 
 ```text
-310 tests OK
+311 tests OK
 ```
 
 ## 已验证的在线结果
@@ -157,7 +157,7 @@ batch online：2 个候选，1 contradicted + 1 insufficient_evidence
 | 真正的学习型成本模型 | **未完成**：目前是经验估算/回灌 |
 | 与纯规则/人工/纯模型的 A/B | 已完成；纯模型约 1.5s，Agent 约 12s；Agent 不比纯模型快 |
 | 规则 keep 不被模型修改 | 保持 |
-| 测试/文档 | 310 tests，文档已补 |
+| 测试/文档 | 311 tests，文档已补 |
 
 ## 2026-12-15 Agent 自主发现验收
 
@@ -379,6 +379,19 @@ Agent 主动调用：
 结果仍未形成 strict supported，仅作 smoke。
 
 Agent 主线边界与验收见 docs/2026-12-15-agent-line.md。
+```
+
+### 插件自主调用
+
+```text
+通用提示词加入“插件结果是 hint，不点名也可用于固件级发现”
+
+TRENDnet run：runs/explore-20261215-212424-ce77ca
+  6 rounds / 14 tools / insufficient_evidence
+  模型自主调用 plugin.fwmap.routes、plugin.fwmap.m2
+  再回到 extract_chains / entry_role / classify_source 复核
+
+测试：311 条通过
 ```
 
 ## 当前结论

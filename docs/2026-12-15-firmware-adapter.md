@@ -319,6 +319,19 @@ plugin.fwmap.auth     82 endpoints
 这说明 fwmap 工具已经不只是“能单独执行”，而是能在 Agent 决策循环里被主动调用，
 结果只作为线索，回到本地证据链复核。
 
+### 不点名插件的自主使用
+
+通用提示词加入“固件级发现可优先使用插件提示、但插件结果只是 hint”后，
+不点名 `fwmap`、只要求先做固件级发现的任务也自主调用了：
+
+```text
+run：runs/explore-20261215-212424-ce77ca
+plugin.fwmap.routes
+plugin.fwmap.m2
+```
+
+这一步证明插件不是只靠用户点名才可用。
+
 ## fwmap 成熟细功能包装（2026-12-15）
 
 在原有 doctor/scan/routes 基础上，新增包装：

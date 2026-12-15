@@ -92,6 +92,33 @@ Agent 已经会把 fwmap 的成熟分析工具作为线索调用，
 没有把 fwmap 结果直接当 supported。
 ```
 
+### 不点名 fwmap 的自主发现
+
+为了避免“只有用户明确点名插件才会用”，在通用提示词中增加了：
+
+```text
+插件结果是 hint，不是 evidence
+固件级 route/endpoint/source 发现时，
+如果插件描述匹配问题，优先使用可用插件工具；
+之后必须用本地链/入口证据复核
+```
+
+随后用不点名插件、只要求“先做固件级路由和端点发现”的任务重跑 TRENDnet：
+
+```text
+run：runs/explore-20261215-212424-ce77ca
+rounds：6
+tool_calls：14
+review：insufficient_evidence
+
+模型自主调用：
+  plugin.fwmap.routes
+  plugin.fwmap.m2
+  extract_chains / entry_role / classify_source / callers / decompile
+```
+
+说明插件已经进入 Agent 的自主工具选择，而不是只能被显式点名。
+
 ## 当前评估结果
 
 ```text
@@ -118,7 +145,7 @@ TRENDnet Agent smoke（使用 fwmap 工具）已跑通
 ## 仍待完成
 
 ```text
-1. 插件扩展后做一次 AC15 小回归（需 IDA 切回 AC15）
+1. 插件扩展后做一次 AC15 小回归（需 IDA 切回 AC15；当前 IDA 是 TRENDnet）
 2. 插件扩展后做一次 AC20 小回归（需 IDA 切回 AC20）
 3. 如有余力，用 Edimax BR-6478AC 做有真值的非腾达验证
 4. 文档与提交收尾
