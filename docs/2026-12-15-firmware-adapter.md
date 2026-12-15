@@ -281,3 +281,55 @@ websFormDefine("SetIPTVCfg", formSetIptv);
 AC20 上 entry_chain.role(ida, 'formSetIptv')
   → {'role': 'handler', 'via': 'formSetIptv'}
 ```
+
+## 修复后 AC20 复验（2026-12-15）
+
+### 无 seed discovery
+
+```text
+run：runs/explore-20261215-203547-19e3ad
+rounds：5
+tool_calls：13
+review：insufficient_evidence
+
+candidate_queue：成功
+  实际参数：focus=cmdi, offset=0, count=40
+后续复核：form_fast_setting_internet_set、formAddMacfilterRule、
+          formWifiApScan、webCgiGetUploadFile、upgrade
+findings：0
+```
+
+模型这次能正确翻候选页；未支持是因为 AC20 上这些候选的
+`doSystemCmd` 参数多为固定字符串或链未显示请求值到达命令 sink。
+
+### AC20 共享真值小评估
+
+AC20 中仍可解析到 20 个 AC15 真值函数名，另有 2 个现有负样本仍存在：
+
+```text
+20 shared_truth + 2 negative
+balanced + escalation
+workers：6
+```
+
+结果：
+
+```text
+shared_truth：12/20 supported，8 insufficient
+negative：0/2 supported
+```
+
+注意：
+
+```text
+这些只是“AC15 真值函数名在 AC20 仍可解析”的共享集合；
+对应 CVE 是否在 AC20 版本仍成立尚未验证，
+所以 12/20 只能作为同厂商跨架构迁移 smoke，不是 AC20 真值召回。
+```
+
+结果文件：
+
+```text
+runs/agent-ac20-shared-validation.json
+data/agent-ac20-shared-cases.json
+```

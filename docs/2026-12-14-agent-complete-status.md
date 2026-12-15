@@ -287,6 +287,19 @@ entry_chain：兼容无 cast / (int) / 指针形式的注册调用
 不写死 AC20，所有固件通用
 ```
 
+### 修复后 AC20 复验
+
+```text
+无 seed discovery：5 rounds / 13 tools，candidate_queue 成功
+  review=insufficient_evidence；0 findings
+
+AC20 共享真值小评估：
+  20 个 AC15 真值函数名仍可解析 + 2 个共享负样本
+  shared_truth supported：12/20
+  negative supported：0/2
+  注意：AC20 版本 CVE 适用性未验证，不能当作 AC20 真值召回
+```
+
 ## 当前结论
 
 ```text
