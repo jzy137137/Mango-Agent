@@ -296,6 +296,29 @@ CVE-2025-2958
 若要跨厂商真值评估，下一步应换一个 NVD 里有明确函数级 CVE 的非腾达固件
 （例如 Edimax BR-6478AC 或 ASUS RT-AC68U）。
 
+### Agent 实际调用 fwmap 工具（TRENDnet）
+
+```text
+run：runs/explore-20261215-211638-660dfa
+rounds：5
+tool_calls：16
+review：insufficient_evidence
+```
+
+模型调用顺序：
+
+```text
+plugin.fwmap.routes   86 routes（page_derived）
+plugin.fwmap.m2       82 endpoints（strcmp-chain）
+plugin.fwmap.m3       253 functions / 141 candidates（flow+induce）
+plugin.fwmap.auth     82 endpoints
+→ candidate_queue
+→ extract_chains / entry_role / function_at
+```
+
+这说明 fwmap 工具已经不只是“能单独执行”，而是能在 Agent 决策循环里被主动调用，
+结果只作为线索，回到本地证据链复核。
+
 ## fwmap 成熟细功能包装（2026-12-15）
 
 在原有 doctor/scan/routes 基础上，新增包装：

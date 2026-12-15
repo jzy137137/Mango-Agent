@@ -363,6 +363,24 @@ profile：trendnet-tew818dru / TRENDnet / arm
 不接 fwmap autopilot 裁决。
 ```
 
+## 2026-12-15 Agent 实际调用 fwmap 工具
+
+```text
+TRENDnet run：runs/explore-20261215-211638-660dfa
+rounds 5 / tools 16 / insufficient_evidence
+
+Agent 主动调用：
+  plugin.fwmap.routes（86 routes）
+  plugin.fwmap.m2（82 endpoints）
+  plugin.fwmap.m3（253 functions / 141 candidates）
+  plugin.fwmap.auth（82 endpoints）
+
+然后回到 local candidate_queue / extract_chains / entry_role 复核。
+结果仍未形成 strict supported，仅作 smoke。
+
+Agent 主线边界与验收见 docs/2026-12-15-agent-line.md。
+```
+
 ## 当前结论
 
 ```text
