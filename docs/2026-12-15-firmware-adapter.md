@@ -238,9 +238,63 @@ top targets：
 
 ```text
 已下载、已解包、已加 profile、fwmap scan 成功
-尚未在 IDA 打开 TRENDnet httpd
-因此 Agent smoke / CVE 真值评估尚未执行
+已在 IDA 打开 TRENDnet httpd 并完成 Agent smoke
+尚未做 CVE 真值评估（NVD 只有 1 条 DoS CVE）
 ```
+
+### TRENDnet Agent smoke（2026-12-15）
+
+IDA：
+
+```text
+path：D:\chatgpt\trendnet-tew818dru\squashfs-root\usr\sbin\httpd
+sha256：42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4
+profile：trendnet-tew818dru / TRENDnet / arm
+```
+
+运行：
+
+```text
+run：runs/explore-20261215-210449-43d200
+rounds：5
+tool_calls：12
+review：insufficient_evidence
+findings：0
+```
+
+模型行为：
+
+```text
+candidate_queue：成功，cmdi 候选 41 个
+翻了两页（40 + 1）
+抽样复核 sub_3C334 / sub_4821C / sub_4AFD8
+entry_role 均报告 unreachable
+extract_chains 对 sub_4AFD8 返回 12 条链，
+但来源是 config_api / unknown，不是请求源
+```
+
+结论：
+
+```text
+TRENDnet 的 Agent 工具链能跑通（profile / candidate_queue / entry_role / extract_chains / decompile）
+但本轮回合没有找到满足 strict guard 的请求→sink 链
+这不代表固件安全，只是当前证据不足
+```
+
+### TRENDnet CVE 真值状态
+
+离线 NVD 中只找到 1 条 TEW-818DRU 相关 CVE：
+
+```text
+CVE-2025-2958
+  /usr/sbin/httpd
+  denial of service
+  没有具体函数名/cmdi/overflow sink
+```
+
+因此 TRENDnet 当前只能做 **non-Tenda smoke**，不能做函数级 CVE 召回评估。
+若要跨厂商真值评估，下一步应换一个 NVD 里有明确函数级 CVE 的非腾达固件
+（例如 Edimax BR-6478AC 或 ASUS RT-AC68U）。
 
 ## AC20 Agent smoke（2026-12-15）
 

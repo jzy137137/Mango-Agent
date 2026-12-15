@@ -324,7 +324,23 @@ rootfs：D:\chatgpt\trendnet-tew818dru\squashfs-root
 profile：firmware_profiles/trendnet-tew818dru.json
 fwmap scan：638 files / 282 ELF，top sbin/rc 与 usr/sbin/httpd 均 75
 
-尚未在 IDA 打开该 httpd，Agent smoke / CVE 真值尚未运行。
+已打开该 httpd 并完成无 seed Agent smoke；CVE 真值见下方（NVD 仅 1 条 DoS CVE）。
+```
+
+## 2026-12-15 TRENDnet Agent smoke
+
+```text
+IDA 已打开 TRENDnet usr/sbin/httpd（sha 42d202b6...）
+profile：trendnet-tew818dru / TRENDnet / arm
+
+无 seed smoke：
+  rounds 5 / tools 12 / insufficient_evidence / findings 0
+  candidate_queue：41 个 cmdi 候选，翻页成功
+  entry_role：抽样候选 unreachable
+  extract_chains：有链但来源为 config/unknown，不是请求源
+
+离线 NVD 只有 1 条 TEW-818DRU CVE（CVE-2025-2958 DoS），
+没有函数级 cmdi/overflow 真值，所以只能做 non-Tenda smoke。
 ```
 
 ## 当前结论
