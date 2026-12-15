@@ -1,0 +1,115 @@
+# Agent supported 精确率修复（2026-12-15）
+
+## 问题
+
+全量 333 个候选复核后，Agent 给出了 62 个 supported：
+
+```text
+35 CVE 真值：30 supported
+5 原有负样本：0 supported
+20 扩展 non_truth：1 supported（helper）
+273 剩余候选：31 supported
+```
+
+31 个剩余 supported 与 CVE 32 核对：
+
+```text
+地址匹配 CVE 真值：0/31（remaining 已排除真值）
+CVE 路径 helper：9/31
+独立于 CVE 的 supported：22/31
+```
+
+抽查发现：
+
+```text
+sub_65584：摘要自己说未证实，却给了 supported
+cmpPolicyFile：entry_role = unreachable
+sub_831B8：entry_role = unreachable
+sub_C24C0：unreachable / handler_callee 不一致
+```
+
+## 修复：strict supported guard
+
+对 objective 运行（stability_guard=True、非 batch）的 autonomous supported finding 增加校验：
+
+```text
+1. 地址必须解析到函数名
+2. entry_role(name) 必须是 handler
+   - handler_callee helper 不允许作为独立 supported
+   - unreachable 不允许
+3. 该地址的 extract_chains 必须返回至少一条链
+4. 必须有请求源证据：
+   - classify_source request_getter / request_api
+   - 或 chain source kind = external_input_candidate
+   - 纯 config / unknown 不接受
+5. finding 标题/摘要不能自相矛盾（未证实/证据不足/insufficient 等）
+```
+
+不满足的 finish 会被拒绝，并反馈给模型：
+
+```text
+Strict supported guard: <reason>
+```
+
+同时更新 prompt，提示模型在 finish 前满足上述条件；helper 必须归因到 handler 或直接 insufficient。
+
+## 离线回放（不调用 API）
+
+用新 guard 回放已有运行证据：
+
+```text
+truth 30 个 supported：
+  pass 29 / fail 1（formQuickIndex：extract_chains 空链）
+  → truth 保守召回 29/35（82.9%），cmdi 4/4
+
+remaining 31 个 supported：
+  pass 2 / fail 29
+  pass：formSetParentControlEnable、formDLNAserver
+  fail 原因：
+    handler_callee helper
+    unreachable
+    extract_chains 无链
+    config-only / 无请求源
+    finding 自己说未证实
+
+negative 1 个 helper supported：
+  fail 1（sub_B02E8 是 handler_callee helper）
+```
+
+预期全量：
+
+```text
+supported：31（29 CVE truth + 2 独立）
+CVE 召回：29/35（82.9%），cmdi 4/4
+之前 31 个 remaining supported 中的 29 个噪声被过滤
+```
+
+## 少量 API 抽检
+
+只跑了 3 个候选，未重跑全量：
+
+```text
+formSetIptv（真值 handler）
+  → supported，strict guard 通过
+
+sub_B00FC（formSetIptv helper）
+  → 模型把 finding 归因到 handler formSetIptv，supported
+  → helper 不再作为独立 supported
+
+sub_65584（之前 noisy supported）
+  → insufficient_evidence
+```
+
+## 当前状态
+
+```text
+分支：agent/online-deepseek
+测试：299 条通过
+未重跑全量 35/333（节省 API）
+```
+
+## 说明
+
+- strict guard 只对带 objective / stability_guard 的 autonomous 运行生效；不改变规则 keep。
+- 离线回放是“用新 guard 过滤已有证据”的估计；模型在新 prompt 下的完整召回仍需小样本或后续验证。
+- 独立 supported 从 31 降到 2，仍需人工确认这 2 个是否有真实价值。

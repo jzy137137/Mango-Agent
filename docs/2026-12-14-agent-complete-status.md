@@ -75,7 +75,7 @@ API 模式人工介入为 0。
 ### 5. 测试
 
 ```text
-293 tests OK
+299 tests OK
 ```
 
 ## 已验证的在线结果
@@ -157,7 +157,7 @@ batch online：2 个候选，1 contradicted + 1 insufficient_evidence
 | 真正的学习型成本模型 | **未完成**：目前是经验估算/回灌 |
 | 与纯规则/人工/纯模型的 A/B | 已完成；纯模型约 1.5s，Agent 约 12s；Agent 不比纯模型快 |
 | 规则 keep 不被模型修改 | 保持 |
-| 测试/文档 | 293 tests，文档已补 |
+| 测试/文档 | 299 tests，文档已补 |
 
 ## 2026-12-15 Agent 自主发现验收
 
@@ -193,6 +193,22 @@ error：0
 ```
 
 全部 333 个已选候选已有复核记录；35 个 CVE 真值 30/35 supported，扩展负样本 0 个确认误报。
+
+## 2026-12-15 supported 精确率修复
+
+```text
+新增 strict supported guard：
+  handler + extract_chains + request source + 非自相矛盾摘要
+离线回放：
+  truth supported 30 → 29（formQuickIndex 无链被拒）
+  remaining supported 31 → 2（29 个 helper/unreachable/config/无链被拒）
+  预期全量 supported：31（29 truth + 2 独立）
+少量 API 抽检：
+  formSetIptv → supported
+  sub_B00FC → 归因到 handler formSetIptv
+  sub_65584 → insufficient_evidence
+文档：docs/2026-12-15-agent-precision-guard.md
+```
 | GitHub | 已推送 ddf6af8 |
 
 ## 当前结论

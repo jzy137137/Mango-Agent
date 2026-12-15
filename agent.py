@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 import time
 import uuid
@@ -149,6 +150,14 @@ implementation detail, not a reason by itself to reject the static hypothesis.
 For a buffer-overflow supported hypothesis, a request-derived value reaching an unsafe
 copy/format sink in a reachable handler is sufficient; exact runtime length and exploit proof
 are not required, but put unverified bounds in missing_evidence.
+Strict independent-supported guard (enforced by validate_finish):
+- A supported finding must be the handler itself: entry_role(name) must report handler, not
+  handler_callee or unreachable. Helper/handler_callee findings must be attributed to their
+  handler or reported as insufficient_evidence.
+- extract_chains(address) must return at least one chain for the finding address.
+- The finding needs a request-derived source: classify_source request_getter/request_api, or
+  a chain source kind external_input_candidate. Config-only, unknown, unreachable, or
+  explicitly unverified findings must be insufficient_evidence.
 Summaries and findings are static hypotheses for manual verification, never confirmed vulnerabilities.
 '''
 
@@ -419,6 +428,12 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
         if missing_tools:
             instructions += ('\nStability guard: before finishing, call the missing local '
                              'analysis tool(s): ' + ', '.join(missing_tools) + '.')
+        instructions += ('\nStrict supported guard: an independent supported finding must be a '
+                         'handler (entry_role role handler), have an extract_chains chain for '
+                         'its address, and have request_getter/request_api or an '
+                         'external_input_candidate chain source. Handler_callee helpers must be '
+                         'attributed to their handler or reported insufficient; config-only, '
+                         'unreachable, or unverified findings are insufficient_evidence.')
     resolved_names = set()
     wrappers = set()
     for evidence in state.get('evidence') or []:
@@ -477,6 +492,120 @@ def parse_decision(text):
     if not isinstance(value, dict):
         raise ValueError("Model response must be a JSON object")
     return value
+
+REQUEST_CLASSIFICATIONS = {'request_getter', 'request_api'}
+STRICT_CONTRADICTION = re.compile(
+    r'(未证实|证据不足|insufficient|不能支持|无法支持|无法确认|未确认)', re.IGNORECASE)
+
+
+def _normalize_address(value):
+    try:
+        return hex(int(str(value), 16)).lower()
+    except (TypeError, ValueError):
+        return str(value or '').lower()
+
+
+def _function_name_map(state):
+    """Resolve function names from observed evidence, without extra API calls."""
+    names = {}
+
+    def add(address, name):
+        if address and name:
+            names[_normalize_address(address)] = str(name)
+
+    for evidence in state.get('evidence') or []:
+        if not evidence.get('ok'):
+            continue
+        result = evidence.get('result')
+        args = evidence.get('args') or {}
+        tool = evidence.get('tool')
+        if tool == 'functions' and isinstance(result, dict):
+            for row in result.get('data') or []:
+                if isinstance(row, dict):
+                    add(row.get('address'), row.get('name'))
+        elif tool == 'candidate_queue' and isinstance(result, dict):
+            for row in result.get('candidates') or []:
+                if isinstance(row, dict):
+                    add(row.get('address'), row.get('name'))
+        elif tool == 'function_by_name' and isinstance(result, dict):
+            add(result.get('address'), result.get('name'))
+        elif tool in {'xrefs', 'callers'} and isinstance(result, list):
+            for item in result:
+                fn = item.get('function') if isinstance(item, dict) else None
+                if isinstance(fn, dict):
+                    add(fn.get('address'), fn.get('name'))
+        elif tool == 'decompile' and isinstance(result, str):
+            match = re.search(r'__fastcall\s+([A-Za-z_]\w*)\s*\(', result)
+            if not match:
+                match = re.search(r'\b([A-Za-z_]\w*)\s*\(', result)
+            if match:
+                add(args.get('address'), match.group(1))
+    goal = str((state.get('task') or {}).get('goal') or '')
+    seed = re.search(r'只分析 seed 指定的函数\s+(\S+)\s+(0x[0-9a-fA-F]+)', goal)
+    if seed:
+        add(seed.group(2), seed.group(1))
+    candidate = ((state.get('candidate') or {}).get('function') or {})
+    add(candidate.get('address'), candidate.get('name'))
+    return names
+
+
+def strict_supported_issue(state, finding):
+    """Return a reason when a supported finding lacks the strict independent evidence."""
+    address = _normalize_address(finding.get('address'))
+    names = _function_name_map(state)
+    name = names.get(address)
+    if not name:
+        return f'cannot resolve function name for {address} from observed evidence'
+
+    roles = []
+    chains = []
+    request_evidence = False
+    for evidence in state.get('evidence') or []:
+        if not evidence.get('ok'):
+            continue
+        result = evidence.get('result')
+        args = evidence.get('args') or {}
+        tool = evidence.get('tool')
+        if tool == 'entry_role' and isinstance(result, dict):
+            result_name = str(result.get('name') or args.get('name') or '')
+            if result_name.casefold() == name.casefold():
+                role = result.get('role') or {}
+                if role.get('role'):
+                    roles.append(role.get('role'))
+        elif tool == 'extract_chains' and isinstance(result, dict):
+            if _normalize_address(args.get('address')) != address:
+                continue
+            for chain in result.get('chains') or []:
+                if not isinstance(chain, dict):
+                    continue
+                source = chain.get('source') or {}
+                if source.get('kind') == 'external_input_candidate':
+                    request_evidence = True
+                chains.append(chain)
+        elif tool == 'classify_source' and isinstance(result, dict):
+            if result.get('classification') in REQUEST_CLASSIFICATIONS:
+                request_evidence = True
+
+    if 'unreachable' in roles:
+        return f'{name} is unreachable according to entry_role'
+    if 'handler' not in roles:
+        if 'handler_callee' in roles:
+            return (f'{name} is a handler_callee helper, not an independent handler; '
+                    'attribute it to its handler or finish insufficient_evidence')
+        return (f'{name} lacks entry_role handler evidence; supported findings must be '
+                'reachable handlers')
+    if not chains:
+        return f'{name} has no extract_chains source-to-sink chain for {address}'
+    if not request_evidence:
+        return (f'{name} has no request-derived source evidence '
+                '(classify_source request_getter/request_api or external_input_candidate chain); '
+                'config-only or unresolved source is insufficient')
+    text = ' '.join(str(part or '') for part in
+                    (finding.get('title'), finding.get('summary')))
+    if STRICT_CONTRADICTION.search(text):
+        return f'{name} finding text itself says the path is unverified/contradictory'
+    return None
+
 
 def validate_finish(decision, state):
     if decision.get("status") not in {"supported", "contradicted", "insufficient_evidence"}:
@@ -596,6 +725,12 @@ def validate_finish(decision, state):
                              + ', '.join(missing_tools) + ' before finishing')
         if decision['status'] == 'supported' and 'classify_source' not in successful_tools:
             raise ValueError('Stability guard: supported finding requires classify_source evidence')
+        for finding in findings:
+            if finding.get('status') != 'supported':
+                continue
+            issue = strict_supported_issue(state, finding)
+            if issue:
+                raise ValueError('Strict supported guard: ' + issue)
 
 ACTOR_LABELS = {'model': '模型', 'gate': '闸门', 'program': '程序', 'router': '路由'}
 

@@ -273,6 +273,75 @@ class TestAgent(unittest.TestCase):
             agent.validate_finish(decision, state)
         self.assertIn('Stability guard', str(raised.exception))
 
+    def _strict_supported_state(self):
+        state = {
+            'analysis_kind': 'autonomous', 'stability_guard': True,
+            'task': {'goal': '只分析 seed 指定的函数 target 0x2000'},
+            'evidence': [
+                {'id': 'E0001', 'tool': 'entry_role', 'ok': True,
+                 'args': {'name': 'target'},
+                 'result': {'name': 'target', 'role': {'role': 'handler'}}},
+                {'id': 'E0002', 'tool': 'extract_chains', 'ok': True,
+                 'args': {'address': '0x2000'},
+                 'result': {'count': 1, 'chains': [
+                     {'source': {'kind': 'external_input_candidate'},
+                      'sink': {'api': 'strcpy'}}]}},
+                {'id': 'E0003', 'tool': 'classify_source', 'ok': True,
+                 'args': {'name': 'sub_2BA8C'},
+                 'result': {'classification': 'request_getter'}},
+            ],
+        }
+        decision = {
+            'action': 'finish', 'status': 'supported', 'summary': 'synthetic',
+            'evidence': [{'id': 'E0001', 'claim': 'synthetic'}],
+            'findings': [{'title': 'synthetic handler risk', 'address': '0x2000',
+                          'status': 'supported',
+                          'evidence': [{'id': 'E0001', 'claim': 'synthetic'}],
+                          'missing_evidence': []}],
+            'missing_evidence': [], 'next_steps': [],
+        }
+        return state, decision
+
+    def test_strict_supported_passes_handler_chain_request(self):
+        state, decision = self._strict_supported_state()
+        agent.validate_finish(decision, state)
+
+    def test_strict_supported_rejects_handler_callee_helper(self):
+        state, decision = self._strict_supported_state()
+        state['evidence'][0]['result']['role']['role'] = 'handler_callee'
+        with self.assertRaises(ValueError) as raised:
+            agent.validate_finish(decision, state)
+        self.assertIn('handler_callee', str(raised.exception))
+
+    def test_strict_supported_rejects_missing_chain(self):
+        state, decision = self._strict_supported_state()
+        state['evidence'][1]['result'] = {'count': 0, 'chains': []}
+        with self.assertRaises(ValueError) as raised:
+            agent.validate_finish(decision, state)
+        self.assertIn('extract_chains', str(raised.exception))
+
+    def test_strict_supported_rejects_unreachable_handler(self):
+        state, decision = self._strict_supported_state()
+        state['evidence'][0]['result']['role']['role'] = 'unreachable'
+        with self.assertRaises(ValueError) as raised:
+            agent.validate_finish(decision, state)
+        self.assertIn('unreachable', str(raised.exception))
+
+    def test_strict_supported_rejects_config_only_source(self):
+        state, decision = self._strict_supported_state()
+        state['evidence'][2]['result']['classification'] = 'config_api'
+        state['evidence'][1]['result']['chains'][0]['source']['kind'] = 'config'
+        with self.assertRaises(ValueError) as raised:
+            agent.validate_finish(decision, state)
+        self.assertIn('request-derived source', str(raised.exception))
+
+    def test_strict_supported_rejects_self_contradicting_summary(self):
+        state, decision = self._strict_supported_state()
+        decision['findings'][0]['title'] = '未证实路径的溢出风险'
+        with self.assertRaises(ValueError) as raised:
+            agent.validate_finish(decision, state)
+        self.assertIn('unverified', str(raised.exception).lower())
+
     def test_bounded_evidence_keeps_both_ends(self):
         text = 'HEAD' + ('x' * 200) + 'TAIL'
         item = agent.bounded({'id': 'E0001', 'result': text}, 80)
