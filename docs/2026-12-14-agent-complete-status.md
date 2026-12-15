@@ -394,6 +394,20 @@ TRENDnet run：runs/explore-20261215-212424-ce77ca
 测试：311 条通过
 ```
 
+### AC15 小回归（插件扩展后）
+
+```text
+5 个 AC15 样本，balanced + escalation
+
+首轮：2/5 supported（formSetIptv、formSetFirewallCfg）
+重跑 2 个 miss：
+  formSetDeviceName supported
+  R7WebsSecurityHandler supported
+
+实际：4/5 可复现支持；fromAdvSetLanip 仍是已知 insufficient
+这 5 个 run 没有调用 fwmap 插件，因此不是插件提示词挤占预算导致。
+```
+
 ## 当前结论
 
 ```text

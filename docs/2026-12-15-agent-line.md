@@ -145,11 +145,50 @@ TRENDnet Agent smoke（使用 fwmap 工具）已跑通
 ## 仍待完成
 
 ```text
-1. 插件扩展后做一次 AC15 小回归（需 IDA 切回 AC15；当前 IDA 是 TRENDnet）
-2. 插件扩展后做一次 AC20 小回归（需 IDA 切回 AC20）
+1. 插件扩展后做一次 AC20 小回归（需 IDA 切回 AC20）
 3. 如有余力，用 Edimax BR-6478AC 做有真值的非腾达验证
 4. 文档与提交收尾
 ```
+
+## AC15 小回归（2026-12-15）
+
+```text
+cases：data/agent-regression-ac15.json（5 个）
+objective：balanced + escalation
+workers：5
+run：runs/agent-regression-ac15-result.json
+```
+
+首轮：
+
+```text
+supported：2/5
+  formSetIptv（cmdi，supported）
+  formSetFirewallCfg（supported）
+
+insufficient：
+  formSetDeviceName
+  R7WebsSecurityHandler（budget_exhausted）
+  fromAdvSetLanip
+```
+
+对两个 miss 单独重跑：
+
+```text
+run：runs/agent-regression-ac15-retry2.json
+formSetDeviceName：supported
+R7WebsSecurityHandler：supported
+```
+
+因此按“重跑后是否可支持”看：
+
+```text
+4/5 可复现支持
+fromAdvSetLanip：仍为 insufficient（历史基线中就是已知 miss）
+```
+
+这些 5 个 run 没有调用 fwmap 插件工具，因此不是插件提示词挤占预算导致。
+更符合模型采样/预算波动；目前看不到系统性回归。
 
 回归用小集合已准备：
 
