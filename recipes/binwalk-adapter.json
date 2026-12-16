@@ -1,0 +1,32 @@
+{
+  "id": "binwalk",
+  "name": "Binwalk adapter",
+  "description": "Read-only wrapper for the validated Binwalk v3.1.1 CLI in the isolated sandbox. Results are firmware hints, not vulnerability evidence.",
+  "repo": "https://github.com/ReFirmLabs/binwalk",
+  "commit": "26713972e3f9f52dc37d4a421c4554b0bd9e82ef",
+  "timeout_seconds": 120,
+  "tools": [
+    {
+      "name": "list_signatures",
+      "description": "List Binwalk signatures and extractors (read-only text output).",
+      "properties": {},
+      "required": [],
+      "command": [
+        "D:\\chatgpt\\tool-sandbox\\binwalk\\.local\\bin\\binwalk.exe",
+        "--list"
+      ]
+    },
+    {
+      "name": "scan",
+      "description": "Scan one file for embedded signatures and return JSON results (-l -).",
+      "properties": {
+        "file": {"type": "string", "description": "Path to the file to scan"}
+      },
+      "required": ["file"],
+      "command": [
+        "D:\\chatgpt\\tool-sandbox\\binwalk\\.local\\bin\\binwalk.exe",
+        "-q", "-l", "-", "{file}"
+      ]
+    }
+  ]
+}

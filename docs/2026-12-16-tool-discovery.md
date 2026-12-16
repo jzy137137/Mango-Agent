@@ -154,7 +154,7 @@ never install or execute a candidate without explicit human approval.
 测试：
   test_tool_search.py 9 条通过
   包含 Agent discovery 提示词中出现 toolsearch 的集成测试
-  全量测试 337 条通过
+  全量测试 359 条通过
 ```
 
 ### Agent 提示
@@ -530,7 +530,7 @@ id 唯一
 目前全量测试：
 
 ```text
-337 条通过
+359 条通过
 ```
 
 ## 阶段 4：计划
@@ -582,7 +582,7 @@ strict supported guard 要求 handler / 请求源 / extract_chains
 test_supported_requires_non_hint_evidence_citation
 仅引用 plugin.fwmap.m2 的 supported → 拒绝
 引用本地 extract_chains → 通过
-全量测试 337 条通过
+全量测试 359 条通过
 ```
 
 ## 当前边界
@@ -606,4 +606,109 @@ GitHub 搜索结果未做可信度/许可证人工审核
 2. 用同样流程验证更多候选工具（unblob / radare2 等）
 3. 把工具发现做成独立 Agent 模式（当前复用漏洞分析循环）
 4. 需要强隔离时，把 sandbox 升级为 VM/容器
+```
+
+## 日常接入简化：一条命令 + 一次确认（2026-12-16）
+
+新增：
+
+```text
+agent_layer/tool_onboarding.py
+tools/onboard_tool.py
+recipes/binwalk.json
+recipes/binwalk-adapter.json
+```
+
+### 使用方式
+
+```powershell
+python -X utf8 tools/onboard_tool.py --recipe recipes\binwalk.json
+```
+
+默认只打印计划并询问一次：
+
+```text
+Proceed with onboarding? [y/N]
+```
+
+非交互环境用 `--approve` 作为唯一一次确认：
+
+```powershell
+python -X utf8 tools/onboard_tool.py `
+  --recipe recipes\binwalk.json `
+  --approve
+```
+
+一条命令自动完成：
+
+```text
+读取 recipe / 候选
+→ 检查配置和安全约束
+→ clone 或复用 sandbox + 固定 commit
+→ 跑 setup / smoke
+→ 生成插件到 sandbox
+→ PluginRegistry 加载
+→ 执行插件最小调用测试
+→ 可选 promote 到 plugins/
+→ 输出报告
+```
+
+### 一次确认包含什么
+
+展示的计划包含：
+
+```text
+tools / repo / commit / license / safety
+sandbox 路径
+setup / smoke 命令
+插件输出目录
+插件测试工具和参数
+promote 目标（如果开启）
+安全警告
+```
+
+确认后不再逐步询问。动态工具仍需额外的 `--approve-dynamic`。
+
+### 仍然保留的安全边界
+
+```text
+默认 plan-only
+--approve 或交互 y 才执行
+dynamic 工具单独授权
+非空 sandbox / plugin / promote 目录不覆盖
+敏感环境变量过滤
+不自动接 autopilot
+不改规则线
+```
+
+### Binwalk 真实一条命令验证
+
+```text
+命令：
+  python -X utf8 tools/onboard_tool.py `
+    --recipe recipes\binwalk.json `
+    --plugin-outdir D:\chatgpt\tool-sandbox\binwalk-onboard\plugins `
+    --approve `
+    --report runs\binwalk-onboard-report.json
+
+结果：
+  validation：smoke_passed（复用已固定 commit 的 sandbox）
+  scaffold：created
+  plugin_test：list_signatures ok，hint_only=true
+  status：ready_for_review
+```
+
+说明：
+
+```text
+binwalk 之前已经人工验证并放入 plugins/binwalk；
+本次用同一条 onboarding 命令重新走了一遍
+“复用 clone → smoke → 生成插件 → 插件测试”的日常流程。
+```
+
+测试：
+
+```text
+test_tool_onboarding.py：7 条通过
+全量：359 条通过
 ```
