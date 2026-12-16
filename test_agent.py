@@ -233,6 +233,7 @@ class TestAgent(unittest.TestCase):
         self.assertIn('Additional registered plugins', packet['instructions'])
         self.assertIn('hints, not evidence', packet['instructions'])
         self.assertIn('firmware-level route/endpoint/source discovery', packet['instructions'])
+        self.assertIn('recommendation-only', packet['instructions'])
 
     def test_seeded_run_does_not_push_plugin_discovery(self):
         state = {'evidence': [], 'round': 0, 'tool_calls': 0,

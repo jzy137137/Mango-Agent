@@ -1,0 +1,40 @@
+{
+  "schema": "agent-plugin/1",
+  "id": "toolsearch",
+  "name": "external tool discovery",
+  "description": "Read-only discovery and recommendation of external analysis tools from a curated capability index plus optional GitHub search. Never downloads, installs, or executes a candidate tool.",
+  "entrypoint": "plugin.py",
+  "timeout_seconds": 30,
+  "tools": [
+    {
+      "name": "search",
+      "description": "Search the curated tool capability index and optionally GitHub repositories for tools matching a task. Returns ranked candidates with capability cards, reasons, caveats, and a recommendation-only flag. Does not install anything.",
+      "max_calls": 3,
+      "properties": {
+        "query": {"type": "string", "description": "Task/capability query, e.g. 'firmware source sink analysis' or '固件反编译'"},
+        "capability": {"type": "string", "description": "Optional capability filter/boost, e.g. decompile, source_sink, firmware_unpack"},
+        "limit": {"type": "integer", "description": "Maximum number of offline candidates (1..20, default 8)"},
+        "online": {"type": "boolean", "description": "Also query the public GitHub repository search API (default false); results are untrusted external hints"}
+      },
+      "required": ["query"]
+    },
+    {
+      "name": "list",
+      "description": "List the curated external tool index, optionally filtered by capability.",
+      "max_calls": 2,
+      "properties": {
+        "capability": {"type": "string", "description": "Optional capability filter"}
+      },
+      "required": []
+    },
+    {
+      "name": "describe",
+      "description": "Return the full capability card for one indexed tool.",
+      "max_calls": 3,
+      "properties": {
+        "tool_id": {"type": "string", "description": "Index id or name, e.g. ghidra or radare2"}
+      },
+      "required": ["tool_id"]
+    }
+  ]
+}

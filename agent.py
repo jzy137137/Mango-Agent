@@ -426,6 +426,9 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          'registered plugin tool when its description fits the question; after using '
                          'a plugin hint, verify the candidate with local chain and entry evidence '
                          'before claiming a supported finding.')
+        instructions += ('\nIf the task asks for candidate tools or capabilities beyond the current '
+                         'toolset, use an eligible discovery plugin; its output is recommendation-only '
+                         'and is not permission to install or execute a candidate tool.')
     scope_lines = []
     if state.get('tool_allowlist'):
         scope_lines.append('This run only allows these tools: ' + ', '.join(state['tool_allowlist'])

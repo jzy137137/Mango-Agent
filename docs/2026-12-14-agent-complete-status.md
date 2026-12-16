@@ -75,7 +75,7 @@ API 模式人工介入为 0。
 ### 5. 测试
 
 ```text
-312 tests OK
+319 tests OK
 ```
 
 ## 已验证的在线结果
@@ -157,7 +157,7 @@ batch online：2 个候选，1 contradicted + 1 insufficient_evidence
 | 真正的学习型成本模型 | **未完成**：目前是经验估算/回灌 |
 | 与纯规则/人工/纯模型的 A/B | 已完成；纯模型约 1.5s，Agent 约 12s；Agent 不比纯模型快 |
 | 规则 keep 不被模型修改 | 保持 |
-| 测试/文档 | 312 tests，文档已补 |
+| 测试/文档 | 319 tests，文档已补 |
 
 ## 2026-12-15 Agent 自主发现验收
 
@@ -393,6 +393,25 @@ tools/update_fwmap.py：
 已在 upstream clone 上验证：
   routes / m2 / m3 / auth 均可用
   （JDK 25 + 旧 snapshot 的 Ghidra 12.2）
+```
+
+### 外部工具发现层（阶段 1）
+
+```text
+新增 plugins/toolsearch：
+  search / list / describe
+  15 个工具能力卡片（fwmap、Ghidra、radare2、Binwalk、EMBA 等）
+  离线索引 + 可选 GitHub 公共仓库搜索
+  全部 recommendation_only / install_allowed=false
+  不下载、不安装、不执行候选工具
+
+已验证：
+  离线搜索 fwmap/Ghidra
+  capability 过滤
+  GitHub 在线搜索 3 条候选（untrusted_external）
+  7 条新测试；全量 319 条通过
+
+文档：docs/2026-12-16-tool-discovery.md
 ```
 
 ### 插件自主调用
