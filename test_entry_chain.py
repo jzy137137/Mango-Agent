@@ -67,6 +67,17 @@ class TestEntryChain(unittest.TestCase):
         self.assertEqual(position["role"], "handler")
         self.assertEqual(position["strategy"], "registration")
 
+    def test_int_cast_registration_with_route_strings(self):
+        ida = FakeIDA()
+        ida.addresses["R7WebsSecurityHandler"] = "0x8000"
+        ida.xrefs["0x8000"] = [
+            {"type": "data", "address": "0x8100",
+             "function": {"name": "register_routes", "address": "0x8100"}}]
+        ida.code["0x8100"] = (
+            'sub_179A8(byte_DC618, 0u, 0, (int)R7WebsSecurityHandler, 1);\n'
+            'sub_179A8("/goform", 0u, 0, (int)websFormHandler, 0);')
+        self.assertTrue(entry_chain.registered(ida, "R7WebsSecurityHandler"))
+
     def test_strcmp_chain_dispatcher_call_is_reachable(self):
         ida = FakeIDA()
         ida.addresses["sub_handler"] = "0x7000"
