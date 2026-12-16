@@ -131,7 +131,7 @@ trust = untrusted_external
 测试：
   test_tool_search.py 9 条通过
   包含 Agent discovery 提示词中出现 toolsearch 的集成测试
-  全量测试 321 条通过
+  全量测试 328 条通过
 ```
 
 ### Agent 提示
@@ -158,6 +158,72 @@ discovery 模式新增通用提示：
 ```
 
 只有通过后才进入适配器。
+
+### 阶段 2 已实现：受控验证工具
+
+```text
+agent_layer/tool_validation.py
+tools/validate_tool.py
+```
+
+默认行为是 dry-run，只生成计划，不克隆、不执行：
+
+```powershell
+python -X utf8 tools/validate_tool.py --tool-id binwalk
+```
+
+真正克隆需要显式批准：
+
+```powershell
+python -X utf8 tools/validate_tool.py `
+  --tool-id binwalk `
+  --commit <pinned-commit> `
+  --approve-clone
+```
+
+执行人工提供的 setup/smoke 命令需要额外批准：
+
+```powershell
+python -X utf8 tools/validate_tool.py `
+  --tool-id binwalk `
+  --commit <pinned-commit> `
+  --setup-command "py -m venv .venv" `
+  --smoke-command ".venv\Scripts\python.exe -m binwalk --help" `
+  --approve-clone --approve-run
+```
+
+安全约束：
+
+```text
+默认 dry-run
+--approve-clone 才能 git clone
+--approve-run 才能执行 setup/smoke
+dynamic 工具还必须 --approve-dynamic
+目标目录非空时拒绝覆盖
+环境变量中的 KEY/TOKEN/SECRET/PASSWORD/CREDENTIAL 会从子进程移除
+不根据 README 自动生成命令
+```
+
+隔离边界：
+
+```text
+当前只是目录 + 环境变量隔离，不是安全沙箱；
+不可信二进制/动态执行应放在 VM 或容器里。
+```
+
+已在本地 fixture 上验证：
+
+```text
+dry-run 不创建目录
+未批准不 clone
+clone + commit pin + smoke pass
+smoke fail 正确记录
+dynamic 需要额外批准
+已有非空目录不覆盖
+测试：test_tool_validation.py 7 条通过
+```
+
+当前网络不可用，因此还没有对真实公开候选工具做 clone/smoke。
 
 ## 阶段 3：计划
 
