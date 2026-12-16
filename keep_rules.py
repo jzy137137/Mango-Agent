@@ -13,6 +13,12 @@ def classify(chain):
     kind, reason = rule_gate.classify(chain)
     sink = str(chain.get("sink", {}).get("api") or "")
     if kind == "demoted":
+        # An unknown source is not the same as a refuted one: on a firmware we
+        # do not recognise yet the right move is to keep the chain for manual
+        # review rather than silently demote it. fwmap's model does the same
+        # (induced source is weak evidence, not a rejection).
+        if reason == "unresolved-source":
+            return "review", reason
         return "demoted", reason
     if sink not in DANGEROUS:
         m3 = chain.get("m3") or {}

@@ -1415,11 +1415,21 @@ class Pipeline:
                     keep_result['filter_reason'] = 'function-judge'
                 if keep_result['decision'] == 'keep' and self.config.get('entry_chain_filter', True):
                     try:
-                        keep_result['entry_role'] = entry_position['role']
-                        keep_result['entry_via'] = entry_position['via']
-                        if entry_position['role'] == 'unreachable':
-                            keep_result['decision'] = 'filtered'
-                            keep_result['filter_reason'] = 'no-entry-chain'
+                        import entry_chain
+                        if not entry_chain.available(self.ida):
+                            # No endpoint strings at all: the entry filter would
+                            # be guessing on an unknown firmware, so do not hide
+                            # candidates behind it.
+                            keep_result['entry_role'] = 'unknown'
+                            keep_result['entry_filter_skipped'] = True
+                        else:
+                            keep_result['entry_role'] = entry_position['role']
+                            keep_result['entry_via'] = entry_position['via']
+                            keep_result['entry_strategy'] = entry_position.get('strategy')
+                            keep_result['entry_confidence'] = entry_position.get('confidence')
+                            if entry_position['role'] == 'unreachable':
+                                keep_result['decision'] = 'filtered'
+                                keep_result['filter_reason'] = 'no-entry-chain'
                     except Exception:
                         pass
                 if keep_result['decision'] == 'keep' and not keep_result.get('confirmed'):
@@ -1432,6 +1442,20 @@ class Pipeline:
                 output['dynamic_queue'] = function_keep.dynamic_queue(
                     [keep_result], flow['chains'],
                     self.config.get('dynamic_chains_per_function', 2))
+                try:
+                    import adaptation
+                    import entry_chain
+                    route_count = len(entry_chain.route_strings(self.ida))
+                    entry_available = entry_chain.available(self.ida)
+                except Exception:
+                    route_count, entry_available = 0, False
+                output['firmware_health'] = adaptation.summary(
+                    flow['chains'], entry_available=entry_available,
+                    route_strings=route_count,
+                    entry_strategy=keep_result.get('entry_strategy'),
+                    entry_confidence=keep_result.get('entry_confidence'),
+                    entry_filter_skipped=bool(keep_result.get('entry_filter_skipped')))
+                agent.save_json(self.folder / 'firmware-health.json', output['firmware_health'])
                 agent.save_json(self.folder / 'keep.json', keep_result)
                 agent.save_json(self.folder / 'dynamic-queue.json', output['dynamic_queue'])
             except Exception as exc:
@@ -1466,6 +1490,14 @@ class Pipeline:
                     f'{sum(x.get("kind") == "private_sink_wrapper_hint" for x in self.inferred_apis)} 个危险函数包装候选（均为弱线索）',
                     f'- 工具动作：{self.state["tool_calls"]}；模型请求：{self.state["model_requests"]}',
                     '- 映射与访问条件分别记录，未执行动态验证。', '']
+            health = output.get('firmware_health') or {}
+            if health:
+                skipped = health.get('entry_filter_skipped') or not health.get('entry_available')
+                text += ['', '## 固件适配体检', '',
+                         f'- 端点字符串：{health.get("route_strings", 0)} 个；入口过滤：{"已跳过" if skipped else "启用"}',
+                         f'- 入口策略：{health.get("entry_strategy") or "未判定"}（{health.get("entry_confidence") or "none"}）',
+                         f'- 来源分布：{health.get("source_kinds") or {}}；未知占比：{health.get("unknown_ratio", 0)}',
+                         f'- 结论：{health.get("adaptation_note") or "正常"}', '']
             text.extend(triage.markdown(triage_data))
             if output.get('dynamic_queue'):
                 text += ['', '## 动态验证队列（按可利用性排序）', '',
@@ -1478,7 +1510,7 @@ class Pipeline:
             chain_view = (output.get('keep') or {}).get('chain_view') or {}
             if chain_view:
                 every = []
-                for key in ('kept', 'refuted', 'demoted', 'unresolved'):
+                for key in ('kept', 'review', 'refuted', 'demoted', 'unresolved'):
                     every.extend(chain_view.get(key) or [])
                 text += ['', '## 链级结论（全部链保留，降级不删除）', '',
                          '函数级结论只是这张表的汇总；每条链都带着自己的结论、理由和缺失证据。', '',

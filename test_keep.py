@@ -100,6 +100,14 @@ class TestFunctionKeep(unittest.TestCase):
         verified = function_keep.build([dict(wrapper, sink_verified=True)], [], "f", "0x1")
         self.assertTrue(verified["confirmed"])
 
+    def test_unknown_source_goes_to_review_tier(self):
+        row = chain("strcpy", ["dst", "src"], "src")
+        row["source"] = {"api": "sub_DEAD", "kind": "controllability_unverified"}
+        result = function_keep.build([row], [], "f", "0x1")
+        self.assertEqual(result["decision"], "review")
+        self.assertEqual(result["review_count"], 1)
+        self.assertEqual(result["chain_view"]["review"][0]["reason"], "unresolved-source")
+
 
 if __name__ == "__main__":
     unittest.main()
