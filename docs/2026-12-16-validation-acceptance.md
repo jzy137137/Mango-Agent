@@ -92,6 +92,40 @@ Agent：
 3. 扩大 Agent 样本后，形成最终验收结论
 ```
 
+### 5.1 已准备好的扩样本方案
+
+清单：`bench/agent-eval-expanded.json`
+
+```text
+8 个 AC15 CVE 真值正样本：
+  formSetIptv、formSetFirewallCfg、fromAdvSetLanip、formSetDeviceName
+  R7WebsSecurityHandler、addWifiMacFilter、form_fast_setting_wifi_set、setSchedWifi
+
+5 个带标签负样本：
+  formMfgTest、formGetWanParameter、delay_restart_multiwan
+  formStartWifiWps、formSetUsbPrint
+
+不含 non_truth：它们不是已证明安全，只用于人工复核
+```
+
+运行脚本：`tools/run_agent_eval.py`
+
+```powershell
+python -X utf8 tools\run_agent_eval.py `
+  --manifest bench\agent-eval-expanded.json `
+  --arms local,loop `
+  --out runs\agent-eval-expanded
+```
+
+计划：
+
+```text
+local：13 个样本（8 正 + 5 负）
+loop：4 个样本（formSetIptv、formSetFirewallCfg、fromAdvSetLanip、formMfgTest）
+记录：target_supported、review、rounds、tool_calls、elapsed、complete_called、
+      evidence_classes、findings
+```
+
 ## 6. 产物
 
 ```text

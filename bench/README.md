@@ -59,5 +59,12 @@ complete-only:
 The complete-only arm must use a tool allowlist or an explicit tool task;
 otherwise the model may prefer local tools and the run is not a complete-mode run.
 
+Expanded sample and runner:
+
+```text
+agent-eval-expanded.json    8 positives + 5 negatives
+tools/run_agent_eval.py     local and complete→local loop arms
+```
+
 `runs/` output directories are git-ignored; this directory keeps the harness and
 the small result manifests.

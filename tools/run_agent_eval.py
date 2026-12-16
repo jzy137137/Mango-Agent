@@ -1,0 +1,140 @@
+"""Run Agent static evaluation arms from a manifest and summarize results.
+
+Arms:
+  local: local fine-grained tools with a seed function
+  loop:  complete tool first, then local follow-up (tool allowlist includes both)
+
+The runner does not judge correctness; it records status, target findings,
+tool calls, elapsed time, evidence classes and whether complete was called.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+LABELS = {'cmdi': '命令注入', 'overflow': '缓冲区溢出'}
+
+
+def _run_dir_from(stdout):
+    matches = re.findall(r'Run directory:\s*(.+)', stdout or '')
+    return matches[-1].strip() if matches else None
+
+
+def _normalize_address(value):
+    text = str(value or '').strip().lower()
+    if text.startswith('0x'):
+        try:
+            return hex(int(text, 16))
+        except ValueError:
+            return text
+    return text
+
+
+def _state_summary(state, case):
+    evidence = [item for item in (state.get('evidence') or []) if isinstance(item, dict)]
+    tools = [str(item.get('tool')) for item in evidence]
+    classes = Counter(str(item.get('evidence_class') or '') for item in evidence)
+    target = _normalize_address(case['address'])
+    findings = [item for item in ((state.get('review') or {}).get('findings') or [])
+                if isinstance(item, dict)]
+    target_findings = [item for item in findings
+                       if _normalize_address(item.get('address')) == target]
+    return {
+        'status': state.get('status'),
+        'review': (state.get('review') or {}).get('status'),
+        'rounds': state.get('round'),
+        'tool_calls': state.get('tool_calls'),
+        'elapsed_seconds': (state.get('metrics') or {}).get('elapsed_seconds'),
+        'tools': tools,
+        'plugin_tools': [tool for tool in tools if tool.startswith('plugin.')],
+        'complete_called': 'plugin.fwmap.run' in tools,
+        'evidence_classes': dict(sorted(classes.items())),
+        'findings': [(item.get('address'), item.get('status')) for item in findings],
+        'target_findings': [(item.get('address'), item.get('status')) for item in target_findings],
+        'target_supported': any(item.get('status') == 'supported' for item in target_findings),
+        'summary': str((state.get('review') or {}).get('summary') or '')[:1000],
+        'error': None,
+    }
+
+
+def run_case(case, arm, manifest, timeout):
+    binary = manifest['binary']
+    focus = case.get('focus') or 'general'
+    label = LABELS.get(case.get('truth') or case.get('focus') or '', '漏洞')
+    command = [sys.executable, '-X', 'utf8', str(ROOT / 'agent.py'), 'auto']
+    if arm == 'local':
+        task = (f"只分析 seed 指定的函数 {case['address']} {case['name']} 是否存在{label}；"
+                f"优先使用本地 extract_chains/entry_role/decompile 取证；给 finding 或 insufficient_evidence。")
+        command += [task, '--binary', binary, '--focus', focus, '--objective', 'balanced',
+                    '--seed', case['address']]
+    else:
+        rootfs = manifest.get('rootfs') or ''
+        task = (f"第一步调用 plugin.fwmap.run（binary 用当前 binary，rootfs 用 {rootfs}）获取完整静态结果；"
+                f"然后重点分析 {case['name']}（{case['address']}）是否存在{label}，"
+                f"必要时调用本地 extract_chains/entry_role/decompile 复核；"
+                f"最后给 finding 或 insufficient_evidence，不要仅凭 complete 结果判 supported。")
+        command += [task, '--binary', binary, '--focus', focus, '--objective', 'balanced',
+                    '--tools',
+                    'plugin.fwmap.run,functions,string_page,decompile,extract_chains,entry_role,classify_source']
+    try:
+        proc = subprocess.run(command, cwd=str(ROOT), capture_output=True, text=True,
+                              encoding='utf-8', errors='replace', timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return {'status': 'timed_out', 'error': 'timeout'}
+    folder = _run_dir_from((proc.stdout or '') + '\n' + (proc.stderr or ''))
+    if not folder:
+        tail = ((proc.stderr or '') + '\n' + (proc.stdout or '')).strip()[-800:]
+        return {'status': 'failed', 'error': tail}
+    state_path = Path(folder) / 'state.json'
+    if not state_path.is_file():
+        return {'status': 'failed', 'error': f'no state.json in {folder}'}
+    summary = _state_summary(json.loads(state_path.read_text(encoding='utf-8')), case)
+    summary['run_dir'] = str(folder)
+    return summary
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--manifest', default='bench/agent-eval-expanded.json')
+    parser.add_argument('--arms', default='local,loop')
+    parser.add_argument('--cases', help='Comma-separated case names (optional)')
+    parser.add_argument('--out', required=True)
+    parser.add_argument('--timeout', type=int, default=900)
+    args = parser.parse_args()
+    manifest = json.loads(Path(args.manifest).read_text(encoding='utf-8'))
+    cases = manifest.get('cases') or []
+    if args.cases:
+        wanted = {item.strip() for item in args.cases.split(',') if item.strip()}
+        cases = [case for case in cases if case.get('name') in wanted]
+    arms = [item.strip() for item in args.arms.split(',') if item.strip()]
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for arm in arms:
+        for case in cases:
+            if arm == 'loop' and not case.get('loop'):
+                continue
+            print(f"[{arm}] {case['name']} {case['address']}", flush=True)
+            result = run_case(case, arm, manifest, args.timeout)
+            row = {'arm': arm, 'name': case['name'], 'address': case['address'],
+                   'label': case.get('label'), 'truth': case.get('truth')}
+            row.update(result)
+            rows.append(row)
+            print(json.dumps({key: row.get(key) for key in
+                              ('arm', 'name', 'status', 'review', 'rounds', 'tool_calls',
+                               'elapsed_seconds', 'target_supported', 'complete_called')},
+                             ensure_ascii=False), flush=True)
+    (out / 'results.json').write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding='utf-8')
+    print(f"RESULTS={out / 'results.json'}")
+
+
+if __name__ == '__main__':
+    main()

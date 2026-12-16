@@ -449,7 +449,7 @@ autopilot：
 已完成：
 
 ```text
-规则线通用化修复 + 396 测试
+规则线通用化修复 + 398 测试
 AC15 定向规则检查
 AC15 5 入口 benchmark smoke
 AC15 35 CVE 真值回归：32/35 keep，与修复前基线一致
@@ -482,9 +482,11 @@ bench/entries-ac15-full.json
 bench/entries-ac15-truth35.json
 bench/entries-ac15-smoke.json
 bench/agent-static-eval-results.json
+bench/agent-eval-expanded.json
 bench/ac15-truth35-regression-summary.json
 tools/summarize_truth_benchmark.py
 tools/validate_rule_candidates.py
+tools/run_agent_eval.py
 docs/2026-12-16-static-closure.md
 runs/study-bench/ac15-smoke-regression/
 runs/study-bench/ac15-truth35-regression/

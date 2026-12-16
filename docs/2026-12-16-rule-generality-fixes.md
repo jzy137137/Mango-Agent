@@ -140,7 +140,7 @@ test_route_shape_rejects_mime_types
 ## 4. 验证
 
 ```text
-全量测试：396 条通过
+全量测试：398 条通过
 ```
 
 ### AC15 定向规则回归（IDA 当前为 AC15）
