@@ -60,6 +60,16 @@ def _wrapper_target(ida, name, cache=None, depth=3):
     cache[name] = None
     if depth <= 0:
         return None
+    # fwmap-style sink induction: a wrapper that reaches a command primitive
+    # through the call graph is a sink too, even when its name is not in SINKS.
+    try:
+        import sink_catalog
+        seed = sink_catalog.classify(ida, name)
+    except Exception:
+        seed = None
+    if seed:
+        cache[name] = seed
+        return seed
     try:
         function = ida.execute("function_by_name", {"name": name})
         events = ida.execute("def_use", {"address": function["address"]})

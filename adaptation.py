@@ -11,7 +11,8 @@ UNKNOWN_KINDS = {"controllability_unverified", "unknown", "unresolved"}
 
 
 def summary(chains, *, entry_available=False, route_strings=0,
-            entry_strategy=None, entry_confidence=None, entry_filter_skipped=False):
+            entry_strategy=None, entry_confidence=None, entry_filter_skipped=False,
+            induced_sinks=0):
     kinds = {}
     for chain in chains or []:
         kind = str((chain.get("source") or {}).get("kind") or "unknown")
@@ -24,6 +25,7 @@ def summary(chains, *, entry_available=False, route_strings=0,
         "entry_strategy": entry_strategy,
         "entry_confidence": entry_confidence,
         "entry_filter_skipped": bool(entry_filter_skipped),
+        "induced_sinks": int(induced_sinks or 0),
         "source_kinds": kinds,
         "unknown_ratio": round(unknown / total, 3) if total else 0.0,
         "adaptation_note": _note(entry_available, kinds, total, unknown),

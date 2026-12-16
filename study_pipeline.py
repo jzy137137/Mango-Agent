@@ -1449,12 +1449,15 @@ class Pipeline:
                     entry_available = entry_chain.available(self.ida)
                 except Exception:
                     route_count, entry_available = 0, False
+                sink_cache = getattr(self.ida, "_sink_induced_cache", None)
+                induced_count = len(sink_cache) if isinstance(sink_cache, dict) else 0
                 output['firmware_health'] = adaptation.summary(
                     flow['chains'], entry_available=entry_available,
                     route_strings=route_count,
                     entry_strategy=keep_result.get('entry_strategy'),
                     entry_confidence=keep_result.get('entry_confidence'),
-                    entry_filter_skipped=bool(keep_result.get('entry_filter_skipped')))
+                    entry_filter_skipped=bool(keep_result.get('entry_filter_skipped')),
+                    induced_sinks=induced_count)
                 agent.save_json(self.folder / 'firmware-health.json', output['firmware_health'])
                 agent.save_json(self.folder / 'keep.json', keep_result)
                 agent.save_json(self.folder / 'dynamic-queue.json', output['dynamic_queue'])
@@ -1496,6 +1499,7 @@ class Pipeline:
                 text += ['', '## 固件适配体检', '',
                          f'- 端点字符串：{health.get("route_strings", 0)} 个；入口过滤：{"已跳过" if skipped else "启用"}',
                          f'- 入口策略：{health.get("entry_strategy") or "未判定"}（{health.get("entry_confidence") or "none"}）',
+                         f'- 诱导汇（命令执行包装）：{health.get("induced_sinks", 0)} 个',
                          f'- 来源分布：{health.get("source_kinds") or {}}；未知占比：{health.get("unknown_ratio", 0)}',
                          f'- 结论：{health.get("adaptation_note") or "正常"}', '']
             text.extend(triage.markdown(triage_data))
