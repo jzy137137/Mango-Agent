@@ -377,22 +377,42 @@ detail：
   run explore-20261216-152814-8b8490
   5 rounds / 16 tools / completed / insufficient_evidence
   调 fwmap.m2 + candidate_queue + extract_chains + entry_role + decompile
+  elapsed=69.68s
+  evidence: local_evidence=15, tool_reported=1
+  findings=3（均 insufficient_evidence）
 
 complete：
   run explore-20261216-154014-6de137
   2 rounds / 3 tools / completed / insufficient_evidence
   调 functions / string_page / plugin.fwmap.run
   Agent 吸收完整结果后直接总结并给下一步，没有调用本地链/入口工具
+  elapsed=263.89s
+  evidence: local_evidence=2, tool_reported=1
+  findings=0（只读工具结果，未做漏洞结论）
 ```
 
 结论：
 
 ```text
-complete 明显减少调用轮次；
+complete 调用次数/轮次明显减少（16→3，5→2）；
+但 complete 需要一次聚合 m2/m3/auth，实际墙钟时间更长（69.68s→263.89s）；
 detail 保留更多本地证据链；
 两者都未产生 supported（本轮 cmdi discovery）；
 complete 结果仍是 tool_reported，strict supported 仍需本地证据。
 ```
+
+AC20 上直接调用 `plugin.fwmap.run`：
+
+```text
+routes=121
+endpoints=33
+candidates=80
+auth_total=33
+status=completed
+environment={static: passed, dynamic: not_run}
+```
+
+说明 complete 模式在 AC15/AC20 都能跑；AC20 的 IDA 地址对齐仍待切换后复验。
 
 ## 7. 测试
 

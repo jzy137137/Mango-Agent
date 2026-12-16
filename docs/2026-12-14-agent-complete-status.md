@@ -519,6 +519,8 @@ fwmap auth 返回 25 条端点鉴权明细
     AC15：routes=113, endpoints=184, candidates=8, auth=184
     Agent complete smoke：2 rounds / 3 tools
     Agent detail smoke：5 rounds / 16 tools
+    complete elapsed=263.89s，detail elapsed=69.68s（聚合更耗时）
+    AC20 complete 直接调用：routes=121, endpoints=33, candidates=80, auth=33
 
 地址对齐：
   fwmap 地址统一 0x 规范化
