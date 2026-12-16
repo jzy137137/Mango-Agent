@@ -455,6 +455,30 @@ validate → scaffold → PluginRegistry → hint_only 调用
 全量 337 条通过
 ```
 
+### 真实候选：Binwalk 完成全流程
+
+```text
+候选：binwalk
+commit：26713972e3f9f52dc37d4a421c4554b0bd9e82ef
+隔离 sandbox：D:\chatgpt\tool-sandbox\binwalk
+
+阶段 2：
+  shallow clone + commit pin
+  隔离目录安装 Rust 1.100.1
+  cargo install --locked，构建约 2m49s
+  binwalk --help smoke 通过（v3.1.1）
+
+阶段 3：
+  生成 binwalk 插件（list_signatures / scan）
+  沙箱测试：list 文本、scan JSON 正常
+  审阅后放入 plugins/binwalk
+  当前 PluginRegistry 共 13 个工具
+
+边界：
+  目录隔离，不是 VM/容器
+  插件命令指向当前机器 sandbox 的绝对路径
+```
+
 ### Agent 工具发现 smoke
 
 ```text

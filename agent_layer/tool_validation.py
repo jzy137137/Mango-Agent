@@ -69,7 +69,7 @@ def get_commit(repo_dir):
 
 
 def plan_validation(entry, sandbox_root=None, commit=None,
-                    setup_command=None, smoke_command=None):
+                    setup_command=None, smoke_command=None, depth=None):
     target = Path(sandbox_root or DEFAULT_SANDBOX) / str(entry.get('id', 'candidate'))
     warnings = [
         'Directory/environment isolation only; not a security sandbox.',
@@ -87,6 +87,7 @@ def plan_validation(entry, sandbox_root=None, commit=None,
         'safety': entry.get('safety'),
         'sandbox': str(target),
         'pinned_commit': commit or None,
+        'clone_depth': depth,
         'setup_command': setup_command,
         'smoke_command': smoke_command,
         'requires': {
@@ -103,30 +104,40 @@ def validate_candidate(entry, sandbox_root=None, commit=None,
                        setup_command=None, smoke_command=None,
                        approve_clone=False, approve_run=False,
                        approve_dynamic=False, timeout=180,
-                       expected_smoke_exit=0):
+                       expected_smoke_exit=0, depth=None, reuse_clone=False):
     root = Path(sandbox_root or DEFAULT_SANDBOX)
-    plan = plan_validation(entry, root, commit, setup_command, smoke_command)
+    plan = plan_validation(entry, root, commit, setup_command, smoke_command, depth)
     target = Path(plan['sandbox'])
-    if not approve_clone:
+    if not approve_clone and not reuse_clone:
         return plan
     if plan['requires']['approve_dynamic'] and not approve_dynamic:
         return {**plan, 'status': 'refused_dynamic',
                 'error': 'dynamic tool requires --approve-dynamic and isolated VM/container'}
-    if target.exists() and any(target.iterdir()):
+    if target.exists() and any(target.iterdir()) and not reuse_clone:
         return {**plan, 'status': 'refused_existing_sandbox',
                 'error': f'sandbox is not empty: {target}'}
+    if reuse_clone and not (target / '.git').exists():
+        return {**plan, 'status': 'refused_missing_clone',
+                'error': f'no existing git sandbox to reuse: {target}'}
     root.mkdir(parents=True, exist_ok=True)
-    target.mkdir(parents=True, exist_ok=True)
+    if not reuse_clone:
+        target.mkdir(parents=True, exist_ok=True)
     env, removed = _clean_env()
     report = dict(plan)
     report.update({'status': 'cloning', 'env_removed': removed,
                    'approve_clone': True, 'approve_run': bool(approve_run),
-                   'approve_dynamic': bool(approve_dynamic)})
-    clone = _git(['clone', str(entry.get('repo')), str(target)], root)
-    report['clone'] = clone
-    if clone.get('returncode') != 0:
-        report['status'] = 'clone_failed'
-        return report
+                   'approve_dynamic': bool(approve_dynamic),
+                   'reused_clone': bool(reuse_clone)})
+    if not reuse_clone:
+        clone_args = ['clone']
+        if depth:
+            clone_args += ['--depth', str(depth)]
+        clone_args += [str(entry.get('repo')), str(target)]
+        clone = _git(clone_args, root)
+        report['clone'] = clone
+        if clone.get('returncode') != 0:
+            report['status'] = 'clone_failed'
+            return report
     if commit:
         checkout = _git(['checkout', '--detach', str(commit)], target)
         report['checkout'] = checkout
@@ -134,6 +145,7 @@ def validate_candidate(entry, sandbox_root=None, commit=None,
             report['status'] = 'checkout_failed'
             return report
     report['commit'] = get_commit(target)
+    report['shallow'] = bool(depth)
     report['pinned'] = bool(commit)
     if not commit:
         report['warnings'] = report['warnings'] + [

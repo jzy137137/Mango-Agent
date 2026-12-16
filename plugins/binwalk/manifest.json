@@ -1,0 +1,35 @@
+{
+  "schema": "agent-plugin/1",
+  "id": "binwalk",
+  "name": "Binwalk adapter",
+  "description": "Read-only wrapper for the validated Binwalk v3.1.1 CLI in the isolated sandbox. Results are firmware hints, not vulnerability evidence.",
+  "entrypoint": "plugin.py",
+  "timeout_seconds": 120,
+  "source": {
+    "repo": "https://github.com/ReFirmLabs/binwalk",
+    "commit": "26713972e3f9f52dc37d4a421c4554b0bd9e82ef"
+  },
+  "tools": [
+    {
+      "name": "list_signatures",
+      "description": "List Binwalk signatures and extractors (read-only text output).",
+      "max_calls": 2,
+      "properties": {},
+      "required": []
+    },
+    {
+      "name": "scan",
+      "description": "Scan one file for embedded signatures and return JSON results (-l -).",
+      "max_calls": 2,
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Path to the file to scan"
+        }
+      },
+      "required": [
+        "file"
+      ]
+    }
+  ]
+}

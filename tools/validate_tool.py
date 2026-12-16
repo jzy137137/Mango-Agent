@@ -26,9 +26,12 @@ def main():
     parser.add_argument('--sandbox-root', help='Root folder for validation sandboxes')
     parser.add_argument('--report', help='Write JSON report to this path')
     parser.add_argument('--approve-clone', action='store_true', help='Explicitly allow git clone')
+    parser.add_argument('--reuse-clone', action='store_true',
+                        help='Reuse an existing pinned sandbox (no new clone)')
     parser.add_argument('--approve-run', action='store_true', help='Explicitly allow setup/smoke commands')
     parser.add_argument('--approve-dynamic', action='store_true',
                         help='Explicitly allow dynamic tools (still use VM/container)')
+    parser.add_argument('--depth', type=int, help='Shallow clone depth (optional)')
     parser.add_argument('--timeout', type=int, default=180)
     args = parser.parse_args()
 
@@ -41,7 +44,8 @@ def main():
         entry, sandbox_root=args.sandbox_root, commit=args.commit,
         setup_command=args.setup_command, smoke_command=args.smoke_command,
         approve_clone=args.approve_clone, approve_run=args.approve_run,
-        approve_dynamic=args.approve_dynamic, timeout=args.timeout)
+        approve_dynamic=args.approve_dynamic, timeout=args.timeout,
+        depth=args.depth, reuse_clone=args.reuse_clone)
     if args.report:
         tool_validation.write_report(report, args.report)
     print(json.dumps(report, ensure_ascii=False, indent=2))

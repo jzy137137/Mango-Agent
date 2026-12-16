@@ -246,7 +246,57 @@ dynamic 需要额外批准
 测试：test_tool_validation.py 7 条通过
 ```
 
-当前网络不可用，因此还没有对真实公开候选工具做 clone/smoke。
+### 真实候选验证：Binwalk v3.1.1
+
+用户授权后，通过代理完成了第一阶段真实工具验证：
+
+```text
+候选：binwalk
+仓库：https://github.com/ReFirmLabs/binwalk
+commit：26713972e3f9f52dc37d4a421c4554b0bd9e82ef
+clone：--depth 1，固定 commit
+sandbox：D:\chatgpt\tool-sandbox\binwalk
+```
+
+setup：
+
+```text
+在隔离目录安装 Rust 1.100.1（rustup minimal）
+cargo install --path . --root .local --locked
+构建耗时：约 2 分 49 秒
+```
+
+smoke：
+
+```text
+.local\bin\binwalk.exe --help
+returncode = 0
+版本：binwalk 3.1.1
+```
+
+报告：
+
+```text
+runs/binwalk-validation-report.json
+```
+
+结论：
+
+```text
+阶段 2 真实候选验证通过：
+  clone 成功
+  commit 固定
+  隔离目录构建成功
+  --help smoke 通过
+```
+
+注意：
+
+```text
+当前只是目录隔离，不是 VM/容器安全沙箱；
+binwalk 是静态扫描/提取工具，没有执行固件；
+构建工具链和二进制都放在 tool-sandbox 下，不在主环境 PATH。
+```
 
 ### Agent 工具发现 smoke（2026-12-16）
 
@@ -367,6 +417,55 @@ dry-run 不写文件
 测试：test_plugin_scaffold.py 6 条通过
 ```
 
+### 真实插件：Binwalk 适配器
+
+验证通过后，用脚手架生成适配器：
+
+```text
+spec：runs/binwalk-plugin-spec.json
+生成目录：D:\chatgpt\tool-sandbox\binwalk-plugin\plugins\binwalk
+```
+
+工具：
+
+```text
+list_signatures  → binwalk --list
+scan             → binwalk -q -l - <file>
+```
+
+测试：
+
+```text
+list_signatures：返回签名列表文本
+scan：返回解析后的 JSON 结果
+返回 hint_only=true、provenance=binwalk、source commit
+```
+
+人工审阅后放入正式插件目录：
+
+```text
+plugins/binwalk/
+  manifest.json
+  plugin.py
+```
+
+当前 PluginRegistry 共 13 个工具：
+
+```text
+fwmap 8 个
+toolsearch 3 个
+binwalk 2 个
+```
+
+边界：
+
+```text
+binwalk 插件使用当前机器的 sandbox 二进制绝对路径；
+换机器或移动 sandbox 后需要重新构建/调整路径；
+scan 结果只是固件签名/提取线索，不是漏洞证据；
+binwalk 静态扫描不执行固件。
+```
+
 ### 端到端 fixture 验证
 
 新增 `test_tool_pipeline.py`，把阶段 2 → 阶段 3 → 插件调用串起来：
@@ -442,23 +541,28 @@ strict supported guard 要求 handler / 请求源 / extract_chains
 test_supported_requires_non_hint_evidence_citation
 仅引用 plugin.fwmap.m2 的 supported → 拒绝
 引用本地 extract_chains → 通过
-  全量测试 337 条通过
+全量测试 337 条通过
 ```
 
 ## 当前边界
 
 ```text
-阶段 1 已完成
-阶段 2/3/4 尚未开始
+阶段 1：完成，Agent 自主调用已验证
+阶段 2：完成，Binwalk 真实 clone/pin/build/--help smoke 通过
+阶段 3：完成，Binwalk 插件已生成、测试并审阅后放入 plugins/binwalk
+阶段 4：完成，非 hint 本地证据引用强制 + strict guard
+
 不自动安装、不自动执行
 GitHub 搜索结果未做可信度/许可证人工审核
+只有 binwalk 一个真实候选完成全流程
+沙箱只是目录隔离，不是 VM/容器强沙箱
 ```
 
 ## 下一步
 
 ```text
-1. IDA 可用后，跑一次 Agent 工具发现 smoke：
-   确认 Agent 会自主调用 plugin.toolsearch.search
-2. 进入阶段 2：选一个候选工具做沙箱验证
-3. 再决定是否适配为插件
+1. 让 Agent 用 plugin.binwalk 做一次真实固件扫描 smoke
+2. 用同样流程验证更多候选工具（unblob / radare2 等）
+3. 把工具发现做成独立 Agent 模式（当前复用漏洞分析循环）
+4. 需要强隔离时，把 sandbox 升级为 VM/容器
 ```
