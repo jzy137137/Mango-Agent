@@ -1,0 +1,45 @@
+{
+  "schema": "static-agent-eval/1",
+  "date": "2026-12-16",
+  "binary": "D:\\chatgpt\\ac15-reference\\squashfs-root\\bin\\httpd",
+  "ida": "AC15 (sha256 e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d)",
+  "samples": [
+    {"name": "formSetIptv", "address": "0xb04d4", "truth": "cmdi", "label": "positive", "rule_targeted": {"decision": "keep", "keep": 2, "total": 2}},
+    {"name": "fromAdvSetLanip", "address": "0x5317c", "truth": "overflow", "label": "positive", "rule_targeted": {"decision": "keep", "keep": 1, "total": 20}},
+    {"name": "formSetFirewallCfg", "address": "0xac678", "truth": "overflow", "label": "positive", "rule_targeted": {"decision": "keep", "keep": 1, "total": 4}},
+    {"name": "formMfgTest", "address": "0x4478c", "truth": "cmdi", "label": "negative", "rule_targeted": null}
+  ],
+  "arms": {
+    "agent_local_detail": {
+      "description": "Agent autonomous run with local fine-grained tools (functions/string_page/decompile/extract_chains/entry_role/classify_source); default toolset; no model call restriction.",
+      "cases": [
+        {"name": "formSetIptv", "run": "runs/explore-20261216-172153-4f4a21", "status": "completed", "review": "supported", "rounds": 2, "tool_calls": 6, "elapsed_seconds": 11.29, "tools": ["functions", "string_page", "decompile", "extract_chains", "entry_role", "classify_source"], "evidence_classes": {"local_evidence": 6}, "finding": "supported", "target_supported": true},
+        {"name": "fromAdvSetLanip", "run": "runs/explore-20261216-172218-370849", "status": "budget_exhausted", "review": "insufficient_evidence", "rounds": 6, "tool_calls": 13, "elapsed_seconds": 15.73, "tools": ["functions", "string_page", "decompile", "extract_chains", "entry_role", "classify_source", "function_by_name", "decompile", "backward_slices", "function_by_name", "function_by_name", "decompile", "decompile"], "evidence_classes": {"local_evidence": 13}, "finding": null, "target_supported": false},
+        {"name": "formSetFirewallCfg", "run": "runs/explore-20261216-172252-d4d8b8", "status": "completed", "review": "supported", "rounds": 2, "tool_calls": 6, "elapsed_seconds": 15.39, "tools": ["functions", "string_page", "decompile", "extract_chains", "entry_role", "classify_source"], "evidence_classes": {"local_evidence": 6}, "finding": "supported", "target_supported": true},
+        {"name": "formMfgTest", "run": "runs/explore-20261216-172900-1c7935", "status": "completed", "review": "insufficient_evidence", "rounds": 2, "tool_calls": 5, "elapsed_seconds": 9.68, "tools": ["functions", "string_page", "decompile", "extract_chains", "entry_role"], "evidence_classes": {"local_evidence": 5}, "finding": "insufficient_evidence", "target_supported": false}
+      ],
+      "summary": {"positives_supported": 2, "positives_total": 3, "budget_exhausted": 1, "negative_supported": 0, "negatives_total": 1, "false_positives": 0}
+    },
+    "agent_complete_only": {
+      "description": "Agent forced to use plugin.fwmap.run with tool allowlist [plugin.fwmap.run] and no seed; complete result is tool_reported; no local extract_chains/entry_role allowed in this arm.",
+      "cases": [
+        {"name": "formSetIptv", "run": "runs/explore-20261216-172404-b4e97f", "status": "completed", "review": "insufficient_evidence", "rounds": 3, "tool_calls": 3, "elapsed_seconds": 286.92, "tools": ["functions", "string_page", "plugin.fwmap.run"], "evidence_classes": {"local_evidence": 2, "tool_reported": 1}, "finding": "insufficient_evidence", "target_supported": false},
+        {"name": "fromAdvSetLanip", "run": "runs/explore-20261216-172909-8bd481", "status": "completed", "review": "insufficient_evidence", "rounds": 2, "tool_calls": 3, "elapsed_seconds": 281.28, "tools": ["functions", "string_page", "plugin.fwmap.run"], "evidence_classes": {"local_evidence": 2, "tool_reported": 1}, "finding": "insufficient_evidence", "target_supported": false},
+        {"name": "formSetFirewallCfg", "run": "runs/explore-20261216-173351-cfc06b", "status": "completed", "review": "insufficient_evidence", "rounds": 2, "tool_calls": 3, "elapsed_seconds": 268.18, "tools": ["functions", "string_page", "plugin.fwmap.run"], "evidence_classes": {"local_evidence": 2, "tool_reported": 1}, "finding": "insufficient_evidence", "target_supported": false},
+        {"name": "formMfgTest", "run": "runs/explore-20261216-173819-b27b6c", "status": "completed", "review": "insufficient_evidence", "rounds": 2, "tool_calls": 3, "elapsed_seconds": 282.33, "tools": ["functions", "string_page", "plugin.fwmap.run"], "evidence_classes": {"local_evidence": 2, "tool_reported": 1}, "finding": "insufficient_evidence", "target_supported": false}
+      ],
+      "summary": {"positives_supported": 0, "positives_total": 3, "negative_supported": 0, "negatives_total": 1, "false_positives": 0, "complete_tool_called": "4/4"}
+    }
+  },
+  "findings": [
+    "local detail arm: 2/3 positive targets supported, 1 budget_exhausted, 0/1 negative supported.",
+    "complete-only arm: 4/4 called plugin.fwmap.run; 0/3 positive targets supported; all truth/negative reported insufficient_evidence; strict guard held.",
+    "complete result is truncated (m2 first 25/184 endpoints; m3 candidates; auth first 25) and did not contain 3 of 4 targets; Agent correctly treated it as tool_reported hint.",
+    "Without forced allowlist, the model preferred local tools and skipped plugin.fwmap.run; complete arm needs explicit tool constraint or task instruction + subsequent local verification.",
+    "Sample is 3 positives + 1 negative; not a full 35-case evaluation; false-positive estimate is weak."
+  ],
+  "notes": [
+    "run directories are under runs/ and are git-ignored",
+    "rule_targeted values come from the three targeted AC15 studies on 2026-12-16"
+  ]
+}

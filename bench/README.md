@@ -1,0 +1,56 @@
+# Static benchmark / evaluation
+
+This directory contains the static-analysis evaluation helpers ported from the
+older fusion-agent wrapper so they run directly against mango-sync.
+
+## Rule-line truth benchmark
+
+```powershell
+python -X utf8 bench\study_benchmark.py `
+  --binary D:\chatgpt\ac15-reference\squashfs-root\bin\httpd `
+  --entries bench\entries-ac15-truth35.json `
+  --max-tools 24 --max-questions 8 --depth 2 `
+  --out runs\study-bench\ac15-truth35-regression
+
+python -X utf8 tools\summarize_truth_benchmark.py `
+  --out runs\study-bench\ac15-truth35-regression `
+  --truth data\agent-cve35-seeded.json `
+  --report runs\study-bench\ac15-truth35-regression\truth-summary.json
+```
+
+Entry files:
+
+```text
+entries-ac15-full.json    333 AC15 entries (imported from fusion-agent copy)
+entries-ac15-truth35.json 35 AC15 CVE truth entries
+entries-ac15-smoke.json   5-entry subset for quick checks
+```
+
+No model is called unless `--model` is passed; the benchmark uses
+`agent.py study` (Study/rule pipeline).
+
+## Agent static evaluation
+
+Sample and per-run metrics are in:
+
+```text
+bench/agent-static-eval-results.json
+```
+
+The two Agent arms:
+
+```text
+local detail:
+  default local fine-grained tools
+  python agent.py auto "<task>" --binary <httpd> --focus <focus> --objective balanced --seed <address>
+
+complete-only:
+  tool allowlist plugin.fwmap.run
+  python agent.py auto "<task>" --binary <httpd> --focus <focus> --objective balanced --tools "plugin.fwmap.run"
+```
+
+The complete-only arm must use a tool allowlist or an explicit tool task;
+otherwise the model may prefer local tools and the run is not a complete-mode run.
+
+`runs/` output directories are git-ignored; this directory keeps the harness and
+the small result manifests.
