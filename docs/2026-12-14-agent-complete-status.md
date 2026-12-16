@@ -425,6 +425,23 @@ tools/validate_tool.py
 7 条新测试；全量 328 条通过
 ```
 
+### Agent 工具发现 smoke
+
+```text
+AC20 上两次工具发现任务：
+  run 1：budget_exhausted（连续 describe 4 个工具）
+  run 2：completed，调用 search/list/describe
+
+模型推荐：
+  fwmap 首选（已集成、固件 source_sink/chain）
+  Ghidra 备选
+  Semgrep/CodeQL/Joern 依赖源码，不优先
+  没有安装工具
+
+当前工具发现复用普通漏洞分析循环，最终 review 为 insufficient_evidence，
+推荐结论写在 summary；后续可做独立 discovery 模式。
+```
+
 ### 插件自主调用
 
 ```text

@@ -225,6 +225,53 @@ dynamic 需要额外批准
 
 当前网络不可用，因此还没有对真实公开候选工具做 clone/smoke。
 
+### Agent 工具发现 smoke（2026-12-16）
+
+IDA 恢复后，用 AC20 跑了两次工具发现任务：
+
+```text
+run 1：runs/explore-20261216-123223-d3b002
+  objective=fast
+  4 rounds / 7 tools / budget_exhausted
+  调用 plugin.toolsearch.search 后连续 describe 4 个工具，
+  预算内没来得及 finish
+
+run 2：runs/explore-20261216-123239-05b8dd
+  objective=balanced，要求 2-3 个工具后 finish
+  6 rounds / 8 tools / completed
+  调用：
+    plugin.toolsearch.search
+    plugin.toolsearch.list
+    plugin.toolsearch.describe ×2
+  之后因 stability guard 调用了本地 extract_chains / entry_role 作为旁证
+```
+
+模型给出的结论：
+
+```text
+首选 fwmap：固件导向，source_sink / chain / routes / auth，本地已集成
+备选 Ghidra：反编译/反汇编/P-code，本地可通过 fwmap 使用
+Semgrep / CodeQL / Joern：依赖源码或 IR，不适合 stripped ELF，不作为首要推荐
+没有安装任何工具
+```
+
+说明：
+
+```text
+Agent 已经会自主调用 toolsearch.search/list/describe，
+并能根据能力卡和本地状态给出推荐。
+```
+
+注意：
+
+```text
+当前工具发现仍跑在普通漏洞分析循环里；
+因为没有漏洞 finding，最终 review 状态是 insufficient_evidence。
+工具推荐写在 summary 里。
+如果以后把“工具发现”做成独立 Agent 模式，
+可以返回更直接的推荐结果，而不是复用漏洞报告结构。
+```
+
 ## 阶段 3：计划
 
 ```text
