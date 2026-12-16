@@ -154,7 +154,7 @@ never install or execute a candidate without explicit human approval.
 测试：
   test_tool_search.py 9 条通过
   包含 Agent discovery 提示词中出现 toolsearch 的集成测试
-  全量测试 328 条通过
+  全量测试 334 条通过
 ```
 
 ### Agent 提示
@@ -303,6 +303,68 @@ Agent 已经会自主调用 toolsearch.search/list/describe，
 3. 加测试和 smoke
 4. 结果统一 hint_only / provenance
 5. 人工审阅后注册
+```
+
+### 阶段 3 已实现：插件适配脚手架
+
+```text
+agent_layer/plugin_scaffold.py
+tools/scaffold_plugin.py
+```
+
+输入一份 JSON spec，默认 dry-run，只预览：
+
+```powershell
+python -X utf8 tools/scaffold_plugin.py --spec demo-spec.json --outdir plugins
+```
+
+真正写入需要显式批准：
+
+```powershell
+python -X utf8 tools/scaffold_plugin.py `
+  --spec demo-spec.json `
+  --outdir D:\chatgpt\tool-sandbox\demo-plugins `
+  --approve-write
+```
+
+spec 关键字段：
+
+```text
+id / name / description / repo / commit / timeout_seconds
+tools：
+  name / description / properties / required / command
+```
+
+生成的适配器：
+
+```text
+命令参数用列表传递，不使用 shell
+支持 {arg} 占位符；required 由 PluginRegistry 校验
+可选参数缺省时跳过对应 token
+子进程超时、非零退出转结构化失败
+过滤 KEY/TOKEN/SECRET/PASSWORD/CREDENTIAL 环境变量
+返回 hint_only=true、provenance、source repo/commit
+```
+
+边界：
+
+```text
+只生成脚手架，不自动安装工具、不自动执行工具
+不会自动把未审阅插件放进正式 plugins/
+需要人工审阅 spec 和生成代码，并跑测试/smoke
+```
+
+已在本地 fixture 上验证：
+
+```text
+dry-run 不写文件
+生成插件可被 PluginRegistry 加载
+恶意参数不会被 shell 解释（列表传递）
+可选参数缺省正常
+外部非零退出转 plugin error
+已有非空目录不覆盖
+非法 spec 被拒绝
+测试：test_plugin_scaffold.py 6 条通过
 ```
 
 ## 阶段 4：计划
