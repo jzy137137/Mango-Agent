@@ -152,9 +152,65 @@ fromAdvSetLanip 0x5317c：
 
 ## 5. 仍需回归
 
-当前仓库里没有 `bench/study_benchmark.py` 和 `bench/entries-ac15-*.json`
-（文档里引用的是旧 `mango-agent` 路径），因此本轮只跑了全量单元测试，
-没有在本仓库复跑 AC15/TRENDnet 的完整规则 benchmark。
+原文档引用的是旧 `mango-agent` 路径，当前仓库原本没有 benchmark；
+本轮先跑了全量单元测试，随后把 benchmark 移植到本仓库并补跑了 AC15 5 入口 smoke。
+TRENDnet 和 AC15 35 CVE 全量尚未复跑。
+
+### benchmark 来源与移植
+
+原 benchmark 文件只在 `D:\chatgpt\fusion-agent\bench\` 找到：
+
+```text
+study_benchmark.py
+entries-ac15-full.json（333 个入口）
+```
+
+它是 fusion-agent 的项目文件，配置指向旧的 `mango-agent`，和当前
+`mango-sync` 无关；没有修改 fusion-agent。
+
+为了测当前代码，把 benchmark 移植到了当前仓库：
+
+```text
+bench/study_benchmark.py
+bench/entries-ac15-full.json
+bench/entries-ac15-smoke.json（5 个 AC15 真值入口）
+```
+
+移植版直接通过子进程调用当前仓库的：
+
+```text
+agent.py study <binary> --address ... --run-dir ...
+```
+
+不依赖 fusion 配置。
+
+### AC15 5 入口 smoke 结果
+
+```text
+python bench/study_benchmark.py `
+  --binary D:\chatgpt\ac15-reference\squashfs-root\bin\httpd `
+  --entries bench\entries-ac15-smoke.json `
+  --max-tools 24 --max-questions 8 --depth 2 `
+  --out runs\study-bench\ac15-smoke-regression
+```
+
+全部 5 个入口 completed，upper_bound：
+
+```text
+formSetIptv             supported=2
+formSetFirewallCfg      supported=2, insufficient=2
+fromAdvSetLanip         supported=2, insufficient=18
+formSetDeviceName       supported=1, insufficient=3
+R7WebsSecurityHandler   supported=2
+```
+
+注意：
+
+```text
+upper_bound 不是 35 CVE 真值召回，只是规则结构是否仍有 supported 上界；
+这次也没有复跑 TRENDnet；
+5 个入口耗时约 20 分钟，333 全量需要分批。
+```
 
 建议用你现有的外部 benchmark 复跑：
 
