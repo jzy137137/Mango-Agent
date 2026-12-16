@@ -37,7 +37,11 @@ ASSIGN_ANY = re.compile(r"\b([A-Za-z_]\w*)\s*=(?!=)\s*")
 
 
 def _idents(text):
-    return {name for name in IDENT.findall(str(text or "")) if name not in KEYWORDS}
+    # String literals are not variable references: a variable named ``s`` must
+    # not be found inside "%s".
+    cleaned = re.sub(r'"(?:\\.|[^"\\])*"', " ", str(text or ""))
+    cleaned = re.sub(r"'(?:\\.|[^'\\])*'", " ", cleaned)
+    return {name for name in IDENT.findall(cleaned) if name not in KEYWORDS}
 
 
 def _assignments_in(body):
@@ -172,9 +176,20 @@ def _track_buffer_write(env, api, args, line, indent):
             env.pop(destination, None)
         return
     if api == "sscanf":
+        source_names = [name for name in _idents(args[0]) if name in env] if args else []
         for argument in args[2:]:
             variable = _first_ident(argument)
-            if variable in env and indent <= env[variable].get("indent", 0):
+            if not variable:
+                continue
+            if source_names:
+                # The input string is written into the destination buffers, so
+                # they now carry the tainted data even though the taint was on
+                # the input side of the call.
+                base = env[source_names[0]]
+                env[variable] = dict(base, indent=indent,
+                                     propagation=list(base.get("propagation") or []) + [variable],
+                                     numeric=False)
+            elif variable in env and indent <= env[variable].get("indent", 0):
                 env.pop(variable, None)
         return
     tainted = [name for name in _idents(" ".join(args[1:])) if name in env]
@@ -211,8 +226,114 @@ def _apply_assignment(ida, env, lhs, rhs, line, indent):
         env.pop(lhs, None)
 
 
+def _apply_helper_assignment(env, lhs, rhs, indent):
+    """Assignment inside a helper: only propagate already-seeded taint."""
+    tainted = [name for name in _idents(rhs) if name in env]
+    if tainted:
+        if lhs in env and indent > env[lhs].get("indent", 0):
+            return
+        base = env[tainted[0]]
+        env[lhs] = dict(base, indent=indent,
+                        propagation=list(base.get("propagation") or []) + [lhs],
+                        numeric=bool(base.get("numeric")) or bool(NUMERIC.search(rhs)))
+        return
+    if lhs in env and indent <= env[lhs].get("indent", 0):
+        env.pop(lhs, None)
+
+
+def _helper_info(ida, name):
+    cache = getattr(ida, "_statement_helper_cache", None)
+    if cache is None:
+        cache = {}
+        ida._statement_helper_cache = cache
+    if name in cache:
+        return cache[name]
+    entry = {"params": [], "lines": [], "capacities": {}}
+    try:
+        function = ida.execute("function_by_name", {"name": name})
+        address = function.get("address") if isinstance(function, dict) else function
+    except Exception:
+        address = None
+    if address:
+        code = ct._decompile_text(ida, name)
+        entry["params"] = ct._param_names(code)
+        try:
+            info = ida.execute("decompiler_info", {"address": address})
+            entry["lines"] = info.get("lines") or []
+        except Exception:
+            entry["lines"] = []
+        entry["capacities"] = ct._capacities(entry["lines"])
+    cache[name] = entry
+    return entry
+
+
+def _helper_chains(ida, name, args, outer_env, outer_lines, outer_line_index,
+                   depth, stack):
+    """Propagate tainted arguments into a helper and find sinks inside it.
+
+    This is the cross-function part of the statement engine: the helper's
+    parameters are seeded with the caller's taint, its statements are walked
+    like a normal function, and every sink reached by a seeded parameter is
+    reported with the real inner call arguments (sink_verified=True).
+    """
+    if depth <= 0 or name in stack:
+        return []
+    info = _helper_info(ida, name)
+    lines = info.get("lines") or []
+    params = info.get("params") or []
+    if not lines:
+        return []
+    env = {}
+    for position, argument in enumerate(args or []):
+        tainted = [variable for variable in _idents(argument) if variable in outer_env]
+        if not tainted or position >= len(params) or not params[position]:
+            continue
+        base = outer_env[tainted[0]]
+        parameter = params[position]
+        entry = dict(base, indent=0,
+                     propagation=list(base.get("propagation") or []) + [parameter],
+                     numeric=bool(base.get("numeric")),
+                     bounded=base.get("bounded"))
+        entry["outer_index"] = base.get("outer_index", position)
+        env[parameter] = entry
+    if not env:
+        return []
+    capacities = info.get("capacities") or {}
+    out, seen = [], set()
+    stack = stack | {name}
+    for line_index, line in enumerate(lines):
+        text = line.get("text") or ""
+        body = text.strip()
+        if not body:
+            continue
+        indent = len(text) - len(text.lstrip())
+        for left, right in _assignments_in(body):
+            _apply_helper_assignment(env, left, right, indent)
+        for call_name, call_args, _ in _calls(body):
+            if call_name in SINKS:
+                for position, argument in enumerate(call_args):
+                    tainted = [variable for variable in _idents(argument) if variable in env]
+                    if not tainted:
+                        continue
+                    source = env[tainted[0]]
+                    inner_guard = _guard(lines, 0, line_index)
+                    outer_guard = _guard(outer_lines, source.get("line"), outer_line_index)
+                    guard_text = "\x00".join(item for item in (outer_guard, inner_guard) if item)
+                    _emit(out, seen, source, tainted[0], call_name, call_args, position,
+                          line_index, lines, capacities, wrapper="", inner=None,
+                          verified=True, guard_text=guard_text, helper=name)
+            else:
+                if depth > 1 and any(variable in env for argument in call_args
+                                     for variable in _idents(argument)):
+                    out.extend(_helper_chains(ida, call_name, call_args, env, lines,
+                                              line_index, depth - 1, stack))
+            _track_buffer_write(env, call_name, call_args, line_index, indent)
+    return out
+
+
 def _emit(chains, seen, source, warp, actual, args, position, sink_line, lines,
-          capacities, wrapper="", inner=None, verified=None):
+          capacities, wrapper="", inner=None, verified=None, guard_text=None, helper="",
+          deep=False):
     signature = (actual, position, source.get("api"), wrapper,
                  tuple(args or ()))
     if signature in seen:
@@ -228,16 +349,18 @@ def _emit(chains, seen, source, warp, actual, args, position, sink_line, lines,
                  "argument_index": position, "via": warp, "index": sink_line,
                  "sink_category": "ci" if actual in {"doSystemCmd", "system", "popen"} else "bof",
                  "code": (inner or {}).get("code", ""),
-                 "wrapper": wrapper, "induced_sink": bool(wrapper)},
+                 "wrapper": wrapper, "induced_sink": bool(wrapper),
+                 "helper": helper or None, "deep_verified": bool(deep)},
         "induced_source": bool(source.get("induced")),
         "numeric_narrowed": bool(source.get("numeric")),
         "taint_killed": False,
         "bounded_source": source.get("bounded"),
         "sink_verified": verified,
         "propagation": [{"via": name} for name in source.get("propagation") or []],
-        "guard": _guard(lines, source.get("line"), sink_line),
+        "guard": guard_text if guard_text is not None else _guard(lines, source.get("line"), sink_line),
         "memory_write": memory,
         "chain_engine": "statement",
+        "outer_parameter_index": source.get("outer_index"),
     })
 
 
@@ -261,6 +384,23 @@ def analyze(ida, address, wrapper_cache=None):
             if name in SINKS:
                 actual = name
             else:
+                tainted_call = any(variable in env for argument in args
+                                   for variable in _idents(argument))
+                if tainted_call:
+                    helper_out = _helper_chains(ida, name, args, env, lines,
+                                                line_index, depth=1, stack=set())
+                    if helper_out:
+                        for chain in helper_out:
+                            signature = (chain["sink"]["api"],
+                                         chain["sink"].get("argument_index"),
+                                         chain["source"].get("api"),
+                                         chain["sink"].get("wrapper") or "",
+                                         tuple(chain["sink"].get("arguments") or ()))
+                            if signature not in seen:
+                                seen.add(signature)
+                                chains.append(chain)
+                        _track_buffer_write(env, name, args, line_index, indent)
+                        continue
                 target = ct._wrapper_target(ida, name, wrapper_cache)
                 if target:
                     actual, wrapper = target, name
@@ -269,6 +409,23 @@ def analyze(ida, address, wrapper_cache=None):
                     continue
             if wrapper and actual != name:
                 inner = _wrapper_inner(ida, name, actual, args)
+            deep_positions = set()
+            if wrapper and inner is None and actual in {"strcpy", "strcat"}:
+                # A thin forwarding helper can hide the sink one level deeper
+                # (sub_B6E08 -> initIpAddrInfo -> strcpy). For plain copy sinks
+                # there is no format ambiguity, so verifying the tainted
+                # argument reaches the inner copy is safe; only registered
+                # handlers may be confirmed from such a two-hop chain.
+                try:
+                    deep_chains = _helper_chains(ida, wrapper, args, env, lines,
+                                                 line_index, depth=2, stack=set())
+                except Exception:
+                    deep_chains = []
+                for deep_chain in deep_chains:
+                    if (deep_chain.get("sink", {}).get("api") == actual
+                            and deep_chain.get("sink_verified") is True
+                            and isinstance(deep_chain.get("outer_parameter_index"), int)):
+                        deep_positions.add(deep_chain["outer_parameter_index"])
             for position, argument in enumerate(args):
                 tainted = [variable for variable in _idents(argument) if variable in env]
                 inline = None
@@ -297,7 +454,9 @@ def analyze(ida, address, wrapper_cache=None):
                           position, line_index, lines, capacities, wrapper, inner,
                           verified=False)
                 else:
+                    deep = position in deep_positions
                     _emit(chains, seen, source, warp, actual, args,
-                          position, line_index, lines, capacities, wrapper, inner)
+                          position, line_index, lines, capacities, wrapper, inner,
+                          verified=True if deep else None, deep=deep)
             _track_buffer_write(env, name, args, line_index, indent)
     return chains

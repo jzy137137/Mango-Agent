@@ -140,6 +140,20 @@ def build(chains, reviews, function, address, context=None):
         index = item["chain_index"]
         chain = chains[index] if isinstance(index, int) and 0 <= index < len(chains) else {}
         sink = chain.get("sink") or {}
+        if sink.get("deep_verified"):
+            # A two-hop verification is only trusted when the function is a
+            # registered handler; helpers reached from a handler stay review.
+            return (chain.get("sink_verified") is True
+                    and context.get("entry_role") == "handler")
+        if sink.get("helper"):
+            # A chain found by a cross-function summary only confirms when the
+            # inner sink writes into a destination whose size we actually
+            # know (or it is a command sink); otherwise the flow is real but
+            # the overflow is not established.
+            write = chain.get("memory_write") or {}
+            destination = write.get("destination") or {}
+            capacity = destination.get("capacity_bytes") if isinstance(destination, dict) else None
+            return sink.get("api") in COMMAND or bool(capacity)
         if sink.get("api") in COMMAND:
             return True
         if not sink.get("wrapper"):

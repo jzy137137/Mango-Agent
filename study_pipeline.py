@@ -1399,6 +1399,7 @@ class Pipeline:
                     output['function'], output['address'],
                     {'endpoints': self.mappings, 'auth': self.auth_evidence,
                      'entry_xrefs': self.entry_xrefs,
+                     'entry_role': entry_position.get('role'),
                      'handler_only': self.config.get('chain_engine') not in {'own_ctree', 'statement'},
                      'readonly_filter': self.config.get('chain_engine') in {'own_ctree', 'statement'},
                      'target_allowed': (self.target_names is None
