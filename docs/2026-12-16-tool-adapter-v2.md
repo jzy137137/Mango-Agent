@@ -231,6 +231,27 @@ resolved_by = address 或 handler_name
 runs/ac15-fwmap-alignment-report.json
 ```
 
+### AC20 复验（2026-12-16）
+
+IDA 切到 AC20 后运行：
+
+```text
+binary：D:\chatgpt\ac20-reference\squashfs-root\bin\httpd
+m2 shown：25（总端点 33）
+match：25
+mismatch：0
+unresolved：0
+alignment：aligned
+```
+
+说明 AC15（ARM）和 AC20（MIPS）的 fwmap 地址都能和 IDA 函数对齐。
+
+报告：
+
+```text
+runs/ac20-fwmap-alignment-report.json
+```
+
 ## 4. complete 模式
 
 adapter spec 增加：
@@ -476,7 +497,7 @@ fwmap complete 静态流程：已实现并真实验证（dynamic=not_run）
 binwalk：已重新生成 v2 envelope
 toolsearch：不属于分析证据，保持 discovery 语义
 其他索引工具：仍未真实验证
-地址对齐：AC15 aligned 25/25；TRENDnet partial；AC20 待 IDA 切换后复验
+地址对齐：AC15 aligned 25/25；AC20 aligned 25/25；TRENDnet partial（data/low 端点未解析）
 ```
 
 ## 9. 下一步

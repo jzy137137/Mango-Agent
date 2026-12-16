@@ -528,6 +528,7 @@ fwmap auth 返回 25 条端点鉴权明细
   当前 TRENDnet：25 检查，15 match，0 mismatch，10 unresolved（data/low）
   AC15 复验：25 检查，25 match，0 mismatch，0 unresolved（aligned）
     table 端点通过 handler_name → IDA function_by_name 回退对齐
+  AC20 复验：25 检查，25 match，0 mismatch，0 unresolved（aligned）
 
 complete：
   scaffold/onboarding 支持 mode=complete、summary 可选、summary_field、
