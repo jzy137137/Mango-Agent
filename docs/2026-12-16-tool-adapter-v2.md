@@ -414,6 +414,45 @@ environment={static: passed, dynamic: not_run}
 
 说明 complete 模式在 AC15/AC20 都能跑；AC20 的 IDA 地址对齐仍待切换后复验。
 
+### 对比结果可复现
+
+新增：
+
+```text
+agent_layer/run_compare.py
+tools/compare_agent_runs.py
+```
+
+用法：
+
+```powershell
+python -X utf8 tools\compare_agent_runs.py `
+  --run detail=runs\explore-20261216-152814-8b8490 `
+  --run complete=runs\explore-20261216-154014-6de137 `
+  --report runs\detail-complete-comparison.json
+```
+
+输出包含：
+
+```text
+rounds / tool_calls / elapsed_seconds
+evidence_classes
+tool_counts / plugin_tools
+findings / finding_statuses
+delta_vs_first
+```
+
+真实对比：
+
+```text
+detail → complete：
+  rounds: -3
+  tool_calls: -13
+  elapsed_seconds: +194.21
+```
+
+即调用更少，但墙钟时间更长。
+
 ## 7. 测试
 
 ```text
@@ -424,8 +463,9 @@ environment={static: passed, dynamic: not_run}
   test_plugin_scaffold.py：+3 complete 模式
   test_tool_onboarding.py：+3 preflight/complete
   test_fwmap_complete.py：4
+  test_run_compare.py：2
 
-全量：387 条通过
+全量：389 条通过
 ```
 
 ## 8. 当前边界
