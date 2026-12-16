@@ -479,6 +479,19 @@ commit：26713972e3f9f52dc37d4a421c4554b0bd9e82ef
   插件命令指向当前机器 sandbox 的绝对路径
 ```
 
+### Agent 调用 binwalk 插件
+
+```text
+balanced run：runs/explore-20261216-130343-d9f290
+  completed / insufficient_evidence
+  Agent 调用 plugin.binwalk.scan
+  再加本地 extract_chains / entry_role 旁证
+  总结：ELF 32-bit MIPS little-endian，未发现嵌入签名
+  不报告漏洞结论，不安装工具
+
+fast 两次：budget_exhausted（stability guard + 轮次限制）
+```
+
 ### Agent 工具发现 smoke
 
 ```text

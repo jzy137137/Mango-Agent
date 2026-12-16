@@ -466,6 +466,47 @@ scan 结果只是固件签名/提取线索，不是漏洞证据；
 binwalk 静态扫描不执行固件。
 ```
 
+### Agent 调用 binwalk 插件 smoke
+
+在 AC20 上跑了几次：
+
+```text
+fast 预算：
+  run explore-20261216-130318-f36c6f
+    4 rounds / 6 tools / budget_exhausted
+    调用了 plugin.binwalk.scan、plugin.binwalk.list_signatures
+  run explore-20261216-130332-cb098e
+    4 rounds / 3 tools / budget_exhausted
+
+balanced：
+  run explore-20261216-130343-d9f290
+    3 rounds / 5 tools / completed
+    调用：
+      functions
+      string_page
+      plugin.binwalk.scan
+      extract_chains
+      entry_role
+```
+
+结论：
+
+```text
+Agent 成功调用 binwalk scan；
+stability guard 要求本地链/入口旁证，也正常满足；
+模型总结：文件为 ELF 32-bit MIPS little-endian，未发现嵌入签名；
+明确不报告漏洞结论；
+没有安装工具。
+```
+
+注意：
+
+```text
+当前工具任务仍复用普通漏洞分析循环；
+工具任务若给 fast 预算，可能因 stability guard 和轮次限制 budget_exhausted；
+balanced 能完成。
+```
+
 ### 端到端 fixture 验证
 
 新增 `test_tool_pipeline.py`，把阶段 2 → 阶段 3 → 插件调用串起来：
