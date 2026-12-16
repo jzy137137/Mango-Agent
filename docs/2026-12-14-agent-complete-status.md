@@ -581,13 +581,42 @@ validator 泛化：
 
 测试：396 条通过
 文档：docs/2026-12-16-rule-generality-fixes.md
-说明：bench harness 不在当前仓库，AC15/TRENDnet 完整规则回归需外部复跑
+说明：benchmark 已移植到 `bench/`；完整静态收尾见 docs/2026-12-16-static-closure.md
 
 AC15 定向 study（无模型）：
   formSetIptv 0xb04d4：keep 2/2
   formSetFirewallCfg 0xac678：keep 1/4（demoted 3）
   fromAdvSetLanip 0x5317c：keep 1/20（demoted 19）
   → 3 个真值函数仍保留 keep 链，规则线可运行
+```
+
+### 静态分析收尾（2026-12-16）
+
+```text
+规则线 AC15 35 CVE 真值回归：
+  35 entries completed
+  keep 32 / demoted 2 / unresolved 1 / review 0
+  与修复前基线一致（32/2/1）
+  非 keep：formQuickIndex、formSetSafeWanWebMan、fromWizardHandle
+
+Agent 静态对比（3 正 + 1 负）：
+  本地小工具：真值 supported 2/3，1 个 budget_exhausted，负样本 0/1
+  complete-only：4/4 调用 plugin.fwmap.run，0/3 真值 supported，
+    全部 insufficient；strict guard 生效
+  complete 结果截断，4 个目标中仅 1 个出现在 m2 前 25 端点
+
+跨厂商：
+  D-Link DIR-816L fwmap complete：completed
+    routes=5, endpoints=1, candidates=8, auth=1, dynamic=not_run
+  D-Link 规则/Agent 需 IDA 切到该 httpd 后补
+  TRENDnet 本轮未复跑（IDA 当前 AC15）
+
+边界：
+  complete = tool_reported；supported 仍需本地证据 + strict guard
+  dynamic=not_run；external_report 未启用；autopilot 未接
+
+总计：396 tests OK
+完整报告：docs/2026-12-16-static-closure.md
 ```
 
 ### Agent 调用 binwalk 插件

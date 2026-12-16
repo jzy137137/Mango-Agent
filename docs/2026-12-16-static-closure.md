@@ -64,11 +64,55 @@ R7WebsSecurityHandler   supported=2
 
 ### 1.4 AC15 35 CVE 真值回归
 
-TODO：truth35 benchmark 运行中，完成后回填。
+运行：
+
+```powershell
+python -X utf8 bench\study_benchmark.py `
+  --binary D:\chatgpt\ac15-reference\squashfs-root\bin\httpd `
+  --entries bench\entries-ac15-truth35.json `
+  --max-tools 24 --max-questions 8 --depth 2 `
+  --out runs\study-bench\ac15-truth35-regression
+
+python -X utf8 tools\summarize_truth_benchmark.py `
+  --out runs\study-bench\ac15-truth35-regression `
+  --truth data\agent-cve35-seeded.json `
+  --report runs\study-bench\ac15-truth35-regression\truth-summary.json
+```
+
+结果：
+
+```text
+35 个真值入口全部 completed
+keep：32
+demoted：2
+unresolved：1
+review：0
+```
+
+与修复前基线对比：
+
+```text
+修复前：keep 32 / demoted 2 / unresolved 1
+修复后：keep 32 / demoted 2 / unresolved 1
+```
+
+非 keep 的 3 个函数：
+
+```text
+formQuickIndex          0x4fef0  unresolved（0 条链）
+formSetSafeWanWebMan    0x75108  demoted（1 条链）
+fromWizardHandle        0x503c4  demoted（36 条链）
+```
+
+结论：本轮 TAINT_RETURNERS / validator / 裸路由通用化修复
+没有改变 AC15 35 CVE 真值的 keep 覆盖（32/35）。
+完整摘要已保存为 `bench/ac15-truth35-regression-summary.json`。
+
+注意：这是 35 个真值入口，不是 333 全量；完整 333 全量未在本轮运行。
 
 ### 1.5 TRENDnet
 
-TODO/限制：IDA 当前为 AC15，尚未在本轮复跑 TRENDnet。
+限制：IDA 当前为 AC15，尚未在本轮复跑 TRENDnet。
 此前用户规则改动后的记录为：
 
 ```text
@@ -77,7 +121,8 @@ keep 4 / review 6 / demoted 7 / unresolved 30
 NTP 链经 sub_3FAE8 过滤后进入 review
 ```
 
-本轮通用化修复（TAINT_RETURNERS / validator 泛化 / 裸路由）尚未在 TRENDnet 上复验。
+本轮通用化修复（TAINT_RETURNERS / validator 泛化 / 裸路由）尚未在
+TRENDnet 上复验；需要把 IDA 切回 TRENDnet httpd 后再跑。
 
 ## 2. Agent 线静态评测
 
@@ -307,17 +352,21 @@ autopilot：
 规则线通用化修复 + 396 测试
 AC15 定向规则检查
 AC15 5 入口 benchmark smoke
+AC15 35 CVE 真值回归：32/35 keep，与修复前基线一致
 Agent 本地小工具 vs complete-only 静态对比（3 正 1 负）
+非 Tenda/TRENDnet：D-Link DIR-816L fwmap 完整静态流程 completed
 工程边界与证据等级确认
 ```
 
 仍需：
 
 ```text
-1. 回填 AC15 35 CVE truth 回归结果
-2. 在 IDA 切到 TRENDnet 后复跑规则回归
-3. 提供第三个厂商固件后补跨厂商验证
-4. 评估 complete 模式如何降低截断/选择目标（artifact 或 target-filter）
+1. 在 IDA 切到 TRENDnet 后复跑规则回归（本轮 IDA 为 AC15）
+2. 在 IDA 切到 D-Link httpd 后补 D-Link 的规则/Agent 静态验证
+   （fwmap 完整静态流程已验证完成）
+3. 评估 complete 模式如何降低截断/选择目标（artifact 或 target-filter）
+4. Agent 样本只有 3 正 1 负，后续可扩到更多真值/负样本
+5. 333 全量 benchmark 未运行（仅在 35 真值入口上做回归）
 ```
 
 ## 7. 产物
@@ -328,9 +377,10 @@ bench/entries-ac15-full.json
 bench/entries-ac15-truth35.json
 bench/entries-ac15-smoke.json
 bench/agent-static-eval-results.json
+bench/ac15-truth35-regression-summary.json
 tools/summarize_truth_benchmark.py
 docs/2026-12-16-static-closure.md
 runs/study-bench/ac15-smoke-regression/
-runs/study-bench/ac15-truth35-regression/（运行中）
+runs/study-bench/ac15-truth35-regression/
 runs/explore-20261216-*/（Agent eval）
 ```

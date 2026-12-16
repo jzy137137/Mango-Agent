@@ -212,6 +212,26 @@ upper_bound 不是 35 CVE 真值召回，只是规则结构是否仍有 supporte
 5 个入口耗时约 20 分钟，333 全量需要分批。
 ```
 
+### AC15 35 CVE 真值回归结果
+
+```text
+35 entries completed
+keep 32 / demoted 2 / unresolved 1 / review 0
+修复前基线：keep 32 / demoted 2 / unresolved 1
+```
+
+非 keep：
+
+```text
+formQuickIndex         unresolved（0 链）
+formSetSafeWanWebMan   demoted（1 链）
+fromWizardHandle       demoted（36 链）
+```
+
+结论：本轮通用化修复没有改变 AC15 35 CVE 真值的 keep 覆盖。
+完整静态收尾（含 Agent 对比、D-Link 跨厂商）见
+[static-closure.md](2026-12-16-static-closure.md)。
+
 建议用你现有的外部 benchmark 复跑：
 
 ```text

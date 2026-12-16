@@ -26,6 +26,13 @@ entries-ac15-truth35.json 35 AC15 CVE truth entries
 entries-ac15-smoke.json   5-entry subset for quick checks
 ```
 
+Persisted truth regression result:
+
+```text
+ac15-truth35-regression-summary.json
+  entries=35, keep=32, demoted=2, unresolved=1, review=0
+```
+
 No model is called unless `--model` is passed; the benchmark uses
 `agent.py study` (Study/rule pipeline).
 
