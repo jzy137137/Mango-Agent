@@ -48,6 +48,7 @@ def build(chains, reviews, function, address, context=None):
             if item["decision"] == "keep" and item["chain_index"] not in refuted]
     demoted = [item for item in decisions if item["decision"] == "demoted"]
     unresolved = [item for item in decisions if item["decision"] == "unresolved"]
+    review = [item for item in decisions if item["decision"] == "review"]
     if kept:
         representative = min(kept, key=lambda item: _rank(chains[item["chain_index"]]))["chain_index"]
         decision = "keep"
@@ -57,6 +58,9 @@ def build(chains, reviews, function, address, context=None):
     elif demoted and len(demoted) == len(decisions):
         representative = min(range(len(chains)), key=lambda index: _rank(chains[index]))
         decision = "demoted"
+    elif review:
+        representative = min(review, key=lambda item: _rank(chains[item["chain_index"]]))["chain_index"]
+        decision = "review"
     else:
         representative = min(range(len(chains)), key=lambda index: _rank(chains[index])) if chains else None
         decision = "unresolved"
@@ -69,6 +73,7 @@ def build(chains, reviews, function, address, context=None):
         "keep_count": len(kept),
         "demoted_count": len(demoted),
         "unresolved_count": len(unresolved),
+        "review_count": len(review),
         "representative_chain": representative,
         "representative": {
             "source_api": representative_chain.get("source", {}).get("api"),
@@ -124,6 +129,7 @@ def build(chains, reviews, function, address, context=None):
         "refuted": [item for item in view if item["verdict"] == "refuted"],
         "demoted": [item for item in view if item["verdict"] == "demoted"],
         "unresolved": [item for item in view if item["verdict"] == "unresolved"],
+        "review": [item for item in view if item["verdict"] == "review"],
     }
     result["kept_chain_indices"] = [item["chain_index"] for item in result["chain_view"]["kept"]]
     result["retained_chain_indices"] = [item["chain_index"] for item in view]

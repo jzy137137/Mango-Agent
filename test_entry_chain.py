@@ -30,6 +30,9 @@ class FakeIDA:
             return self.xrefs.get(args["address"], [])
         if tool == "decompile":
             return self.code.get(args["address"], "")
+        if tool == "strings":
+            return {"data": [{"address": hex(0x9000 + index), "string": f"/goform/Route{index}"}
+                             for index in range(6)]}
         raise AssertionError(tool)
 
 
@@ -51,6 +54,44 @@ class TestEntryChain(unittest.TestCase):
     def test_deep_chain_can_be_limited(self):
         # depth=0 only trusts registration, not caller chains.
         self.assertFalse(entry_chain.reachable(self.ida, "sub_help", "0x2000", depth=0))
+
+    def test_websformdefine_registration_without_int_cast(self):
+        ida = FakeIDA()
+        ida.addresses["formGetLoginInfo"] = "0x5000"
+        ida.xrefs["0x5000"] = [
+            {"type": "data", "address": "0x6000",
+             "function": {"name": "formDefineTendDa", "address": "0x6000"}}]
+        ida.code["0x6000"] = 'websFormDefine("getLoginInfo", formGetLoginInfo);'
+        self.assertTrue(entry_chain.registered(ida, "formGetLoginInfo"))
+        position = entry_chain.role(ida, "formGetLoginInfo")
+        self.assertEqual(position["role"], "handler")
+        self.assertEqual(position["strategy"], "registration")
+
+    def test_strcmp_chain_dispatcher_call_is_reachable(self):
+        ida = FakeIDA()
+        ida.addresses["sub_handler"] = "0x7000"
+        ida.addresses["router"] = "0x7100"
+        ida.xrefs["0x7000"] = [
+            {"type": "code", "address": "0x7104",
+             "function": {"name": "router", "address": "0x7100"}}]
+        ida.xrefs["0x7100"] = []
+        ida.code["0x7100"] = (
+            'if (strcmp(path, "/goform/SetX") == 0) { sub_handler(wp); }')
+        position = entry_chain.role(ida, "sub_handler", "0x7000")
+        self.assertEqual(position["role"], "handler_callee")
+        self.assertEqual(position["strategy"], "strcmp-chain")
+        self.assertEqual(position["confidence"], "low")
+
+    def test_available_requires_route_strings(self):
+        self.assertTrue(entry_chain.available(FakeIDA()))
+
+        class NoStrings(FakeIDA):
+            def execute(self, tool, args):
+                if tool == "strings":
+                    raise RuntimeError("unsupported")
+                return super().execute(tool, args)
+
+        self.assertFalse(entry_chain.available(NoStrings()))
 
 
 if __name__ == "__main__":
