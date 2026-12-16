@@ -12,6 +12,8 @@ DANGEROUS = {"doSystemCmd", "system", "popen", "strcpy", "strcat", "strncpy",
 def classify(chain):
     kind, reason = rule_gate.classify(chain)
     sink = str(chain.get("sink", {}).get("api") or "")
+    if kind == "review":
+        return "review", reason
     if kind == "demoted":
         # An unknown source is not the same as a refuted one: on a firmware we
         # do not recognise yet the right move is to keep the chain for manual

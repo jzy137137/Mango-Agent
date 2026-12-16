@@ -33,6 +33,16 @@ KEYWORDS = {"if", "else", "for", "while", "do", "switch", "return", "goto",
             "long", "const", "struct", "BYTE", "DWORD", "WORD", "true", "false"}
 BUFFER_WRITES = {"strcpy", "strncpy", "memcpy", "strcat", "sprintf", "vsprintf",
                  "snprintf", "memset", "sscanf", "memmove", "strncat"}
+NUMERIC_CALLS = {"atoi", "atol", "atoll", "strtol", "strtoul", "strtoll",
+                 "strtoull", "strtoimax", "strtoumax"}
+# Calls whose return value is a pointer derived from a tainted argument.
+TAINT_RETURNERS = {"strdup", "strndup", "strchr", "strrchr", "strstr",
+                   "strpbrk", "memchr", "strtok", "strtok_r",
+                   "basename", "dirname"}
+# libc calls that content-filter a string (their presence in a validator is
+# what makes it a filter rather than an authentication/token check).
+CONTENT_CHECKS = {"strchr", "strrchr", "strstr", "strpbrk", "strcspn", "strspn"}
+INJECTION_CHARS = {10, 13, 34, 36, 38, 39, 59, 60, 62, 96, 124}
 ASSIGN_ANY = re.compile(r"\b([A-Za-z_]\w*)\s*=(?!=)\s*")
 
 
@@ -61,6 +71,48 @@ def _assignments_in(body):
                 break
             end += 1
         yield lhs, body[match.end():end].strip()
+
+
+def _sole_call_name(rhs):
+    """Return the callee when the whole right-hand side is one call."""
+    text = str(rhs or "").strip()
+    while True:
+        stripped = re.sub(r"^\(\s*[^()]*\)\s*", "", text)
+        if stripped == text:
+            break
+        text = stripped.strip()
+    match = re.match(r"([A-Za-z_]\w*)\s*\(", text)
+    if not match:
+        return ""
+    depth = 0
+    for position in range(match.end() - 1, len(text)):
+        char = text[position]
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return match.group(1) if not text[position + 1:].strip() else ""
+    return ""
+
+
+def _injection_literal(text):
+    """Whether an argument list tests for shell/XSS metacharacters."""
+    tail = str(text or "")
+    for match in re.finditer(r"\b(0x[0-9a-fA-F]+|\d+)\b", tail):
+        try:
+            if int(match.group(1), 0) in INJECTION_CHARS:
+                return True
+        except ValueError:
+            continue
+    for match in re.finditer(r'"([^"]+)"', tail):
+        value = match.group(1)
+        if any(char in value for char in ";&|`$<>") or "<script" in value.lower():
+            return True
+    for match in re.finditer(r"'(.)'", tail):
+        if match.group(1) in ";&|`$<>":
+            return True
+    return False
 
 
 def _first_ident(text):
@@ -125,6 +177,82 @@ def _guard(lines, start, end):
         if body:
             kept.append(body)
     return "\x00".join(kept)[:4000]
+
+
+def _is_validator(ida, name):
+    """True when the helper is a boolean content filter (not an auth check).
+
+    Firmware handlers often run request strings through a helper that rejects
+    XSS / shell metacharacters (e.g. TRENDnet's sub_3FAE8).  Such a helper is
+    a filter: it inspects the string against character/pattern literals and
+    returns 0/1, whereas a token/nonce check compares against NVRAM or a
+    stored value and does not contain these character inspections.
+    """
+    cache = getattr(ida, "_statement_validator_cache", None)
+    if cache is None:
+        cache = {}
+        ida._statement_validator_cache = cache
+    if name in cache:
+        return cache[name]
+    result = False
+    try:
+        code = ct._decompile_text(ida, name)
+        if code and len(code) <= 8000 and len(code.splitlines()) <= 160:
+            body = code.split("{", 1)[1] if "{" in code else code
+            params = ct._param_names(code)
+            returns = [item.strip() for item in
+                       re.findall(r"\breturn\b([^;]*)", body)]
+            has_zero = any(item == "0" for item in returns)
+            has_one = any(item == "1" for item in returns)
+            if params and has_zero and has_one:
+                checks = 0
+                for call_name, args, _ in _calls(body):
+                    if call_name not in CONTENT_CHECKS or len(args) < 2:
+                        continue
+                    if not any(re.search(rf"\b{re.escape(parameter)}\b", args[0])
+                               for parameter in params):
+                        continue
+                    tail = " ".join(args[1:])
+                    if _injection_literal(tail):
+                        checks += 1
+                result = checks >= 2
+    except Exception:
+        result = False
+    cache[name] = result
+    return result
+
+
+def _guard_validator(ida, chain):
+    """Name of a content filter applied to the tainted value in the guard."""
+    guard = str(chain.get("guard") or "")
+    if not guard:
+        return ""
+    names = {str(item.get("via")) for item in chain.get("propagation") or []
+             if item.get("via")}
+    sink = chain.get("sink") or {}
+    if sink.get("via"):
+        names.add(str(sink.get("via")))
+    if not names:
+        return ""
+    for line in guard.split("\x00"):
+        body = line.strip()
+        if not body or not re.search(r"\b(?:if|while)\s*\(", body):
+            continue
+        for call_name, args, _ in _calls(body):
+            if call_name in KEYWORDS or call_name in SINKS:
+                continue
+            tainted = any(name in names for argument in args
+                          for name in _idents(argument))
+            if not tainted:
+                continue
+            if call_name.lower().startswith(("sub_", "fun_")):
+                if _is_validator(ida, call_name):
+                    return call_name
+            elif call_name in CONTENT_CHECKS and len(args) >= 2:
+                tail = " ".join(args[1:])
+                if _injection_literal(tail):
+                    return call_name
+    return ""
 
 
 def _memory(api, args, capacities):
@@ -207,12 +335,22 @@ def _track_buffer_write(env, api, args, line, indent):
 
 
 def _apply_assignment(ida, env, lhs, rhs, line, indent):
-    for name, args, _ in _calls(rhs):
+    calls = list(_calls(rhs))
+    for name, args, _ in calls:
         source = _source_of(ida, name, args)
         if source:
             env[lhs] = dict(source, line=line, indent=indent, propagation=[lhs],
                             numeric=False, bounded=None)
             return
+    sole = _sole_call_name(rhs)
+    if (sole and sole.lower() not in NUMERIC_CALLS
+            and sole.lower() not in TAINT_RETURNERS):
+        # ``v = nvram_set("x", tainted)`` returns a status, not the argument.
+        # Propagating taint through arbitrary call return values creates fake
+        # chains (e.g. NtpDstEnd -> v16 reused after nvram_set).
+        if lhs in env and indent <= env[lhs].get("indent", 0):
+            env.pop(lhs, None)
+        return
     tainted = [name for name in _idents(rhs) if name in env]
     if tainted:
         if lhs in env and indent > env[lhs].get("indent", 0):
@@ -228,6 +366,12 @@ def _apply_assignment(ida, env, lhs, rhs, line, indent):
 
 def _apply_helper_assignment(env, lhs, rhs, indent):
     """Assignment inside a helper: only propagate already-seeded taint."""
+    sole = _sole_call_name(rhs)
+    if (sole and sole.lower() not in NUMERIC_CALLS
+            and sole.lower() not in TAINT_RETURNERS):
+        if lhs in env and indent <= env[lhs].get("indent", 0):
+            env.pop(lhs, None)
+        return
     tainted = [name for name in _idents(rhs) if name in env]
     if tainted:
         if lhs in env and indent > env[lhs].get("indent", 0):
@@ -361,6 +505,7 @@ def _emit(chains, seen, source, warp, actual, args, position, sink_line, lines,
         "memory_write": memory,
         "chain_engine": "statement",
         "outer_parameter_index": source.get("outer_index"),
+        "validated": None,
     })
 
 
@@ -459,4 +604,8 @@ def analyze(ida, address, wrapper_cache=None):
                           position, line_index, lines, capacities, wrapper, inner,
                           verified=True if deep else None, deep=deep)
             _track_buffer_write(env, name, args, line_index, indent)
+    for chain in chains:
+        validator = _guard_validator(ida, chain)
+        if validator:
+            chain["validated"] = validator
     return chains

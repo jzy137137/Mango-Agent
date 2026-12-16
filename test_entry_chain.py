@@ -151,6 +151,62 @@ class TestEntryChain(unittest.TestCase):
         self.assertEqual(position["strategy"], "data-table")
         self.assertTrue(entry_chain.available(ida))
 
+    def test_data_table_handlers_with_pattern_routes_are_recognized(self):
+        class PatternIDA(FakeIDA):
+            def __init__(self):
+                super().__init__()
+                self.addresses.update({"handler_backdoor": "0x5200",
+                                       "handler_wps": "0x5300"})
+                self.base = 0x1000
+                self.memory = bytearray(0x700)
+                self.memory[0x400:0x409] = b"test.asp\x00"
+                self.memory[0x410:0x41a] = b"backdoor*\x00"
+                self.memory[0x420:0x42d] = b"wps/wps.asp*\x00"
+                struct.pack_into("<6I", self.memory, 0x100,
+                                 0x1400, 0, 0, 0x5000, 0x5100, 0)
+                struct.pack_into("<6I", self.memory, 0x200,
+                                 0x1410, 0, 0x5200, 0, 0, 0)
+                # pointer to the suffix "wps.asp*" inside "wps/wps.asp*"
+                struct.pack_into("<6I", self.memory, 0x230,
+                                 0x1424, 0, 0, 0x5300, 0, 0)
+                self.functions = [
+                    {"address": "0x5000", "name": "handler_one", "size": "0x40"},
+                    {"address": "0x5100", "name": "handler_two", "size": "0x40"},
+                    {"address": "0x5200", "name": "handler_backdoor", "size": "0x40"},
+                    {"address": "0x5300", "name": "handler_wps", "size": "0x40"},
+                ]
+
+            def metadata(self):
+                return {"base": hex(self.base), "size": hex(len(self.memory))}
+
+            def rpc(self, method, params):
+                if method == "get_metadata":
+                    return self.metadata()
+                if method == "list_strings_filter":
+                    if params.get("offset", 0) > 0:
+                        return {"data": [], "next_offset": None}
+                    return {"data": [{"address": "0x1400", "string": "test.asp"}],
+                            "next_offset": None}
+                if method == "read_memory_bytes":
+                    start = int(params["memory_address"], 0) - self.base
+                    size = int(params["size"])
+                    chunk = self.memory[start:start + size] if start >= 0 else b""
+                    return " ".join(f"0x{b:02x}" for b in chunk)
+                raise AssertionError(method)
+
+            def execute(self, tool, args):
+                if tool == "functions":
+                    return {"data": self.functions, "next_offset": None}
+                return super().execute(tool, args)
+
+        ida = PatternIDA()
+        handlers = entry_chain.table_handlers(ida)
+        routes = {item["name"]: item["route"] for item in handlers.values()}
+        self.assertEqual(routes.get("handler_one"), "test.asp")
+        self.assertEqual(routes.get("handler_two"), "test.asp")
+        self.assertEqual(routes.get("handler_backdoor"), "backdoor*")
+        self.assertEqual(routes.get("handler_wps"), "wps.asp*")
+
 
 if __name__ == "__main__":
     unittest.main()
