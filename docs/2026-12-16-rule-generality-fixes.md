@@ -130,6 +130,24 @@ test_route_shape_rejects_mime_types
 全量测试：395 条通过
 ```
 
+### AC15 定向规则回归（IDA 当前为 AC15）
+
+用 `agent.py study` 对 3 个 AC15 真值函数做了无模型定向回归：
+
+```text
+formSetIptv 0xb04d4：
+  completed，decision=keep，chain 2/keep 2/review 0/demoted 0
+
+formSetFirewallCfg 0xac678：
+  completed，decision=keep，chain 4/keep 1/review 0/demoted 3
+
+fromAdvSetLanip 0x5317c：
+  completed，decision=keep，chain 20/keep 1/review 0/demoted 19
+```
+
+3 个函数仍保留可 keep 的链，规则线可正常运行。
+这不是 35 CVE 全量回归，只是定向检查。
+
 本次没有新增固件特判名；逻辑均为通用规则。
 
 ## 5. 仍需回归

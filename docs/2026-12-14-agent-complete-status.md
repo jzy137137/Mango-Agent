@@ -582,6 +582,12 @@ validator 泛化：
 测试：395 条通过
 文档：docs/2026-12-16-rule-generality-fixes.md
 说明：bench harness 不在当前仓库，AC15/TRENDnet 完整规则回归需外部复跑
+
+AC15 定向 study（无模型）：
+  formSetIptv 0xb04d4：keep 2/2
+  formSetFirewallCfg 0xac678：keep 1/4（demoted 3）
+  fromAdvSetLanip 0x5317c：keep 1/20（demoted 19）
+  → 3 个真值函数仍保留 keep 链，规则线可运行
 ```
 
 ### Agent 调用 binwalk 插件
