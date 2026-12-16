@@ -333,6 +333,7 @@ def record(state, tool, args, reason, ida, config):
     try:
         evidence["result"] = ida.execute(tool, args)
         evidence["ok"] = True
+        evidence["evidence_class"] = _evidence_class(tool, evidence["result"])
     except Exception as exc:
         evidence.update(ok=False, error=str(exc))
     evidence['finished_at'] = time.time()
@@ -828,6 +829,8 @@ def validate_finish(decision, state):
 
 def _is_hint_evidence(evidence):
     """External plugin results and profile context are hints, not evidence."""
+    if evidence.get('evidence_class') in {'tool_reported', 'external_report', 'hint'}:
+        return True
     if str(evidence.get('tool') or '').startswith('plugin.'):
         return True
     result = evidence.get('result')
@@ -838,6 +841,22 @@ def _is_hint_evidence(evidence):
         if isinstance(inner, dict) and inner.get('hint_only') is True:
             return True
     return False
+
+
+def _evidence_class(tool, result):
+    """Label evidence as local evidence or a tool-reported hint."""
+    if isinstance(result, dict):
+        value = result.get('evidence_class')
+        if value:
+            return str(value)
+        inner = result.get('result')
+        if isinstance(inner, dict) and inner.get('evidence_class'):
+            return str(inner.get('evidence_class'))
+        if result.get('hint_only') is True:
+            return 'tool_reported'
+    if str(tool or '').startswith('plugin.'):
+        return 'tool_reported'
+    return 'local_evidence'
 
 ACTOR_LABELS = {'model': '模型', 'gate': '闸门', 'program': '程序', 'router': '路由'}
 

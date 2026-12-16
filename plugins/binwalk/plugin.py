@@ -15,6 +15,13 @@ PLUGIN_ID = 'binwalk'
 TIMEOUT = 120
 SOURCE_REPO = 'https://github.com/ReFirmLabs/binwalk'
 SOURCE_COMMIT = '26713972e3f9f52dc37d4a421c4554b0bd9e82ef'
+CONTENT_MODE = 'detail'
+EVIDENCE_CLASS = 'tool_reported'
+ENVIRONMENT = {'static': 'passed', 'dynamic': 'not_available'}
+ARTIFACTS = {}
+LIMITS = ['only scan/list_signatures are exposed; extraction is not exposed through the Agent adapter']
+STATIC_SUMMARY = None
+SUMMARY_FIELD = None
 COMMANDS = {'list_signatures': {'command': ['D:\\chatgpt\\tool-sandbox\\binwalk\\.local\\bin\\binwalk.exe', '--list'], 'required': []}, 'scan': {'command': ['D:\\chatgpt\\tool-sandbox\\binwalk\\.local\\bin\\binwalk.exe', '-q', '-l', '-', '{file}'], 'required': ['file']}}
 PLACEHOLDER = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)}")
 SENSITIVE = re.compile(r"(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)", re.I)
@@ -43,6 +50,14 @@ def _clean_env():
     return env
 
 
+def _summary(data):
+    if SUMMARY_FIELD and isinstance(data, dict) and data.get(SUMMARY_FIELD) is not None:
+        return str(data[SUMMARY_FIELD])
+    if STATIC_SUMMARY:
+        return STATIC_SUMMARY
+    return ""
+
+
 def run_tool(tool, arguments):
     spec = COMMANDS.get(tool)
     if spec is None:
@@ -58,10 +73,22 @@ def run_tool(tool, arguments):
         data = json.loads(raw)
     except ValueError:
         data = {"raw": raw[:8000]}
-    return {"ok": True, "tool": tool, "result": data,
-            "summary": tool + " ok", "hint_only": True,
-            "provenance": PLUGIN_ID,
-            "source": {"repo": SOURCE_REPO, "commit": SOURCE_COMMIT}}
+    envelope = {"ok": True, "tool": tool, "result": data,
+                "hint_only": True, "provenance": PLUGIN_ID,
+                "content_mode": CONTENT_MODE,
+                "evidence_class": EVIDENCE_CLASS,
+                "environment": dict(ENVIRONMENT),
+                "artifacts": dict(ARTIFACTS),
+                "limits": list(LIMITS),
+                "source": {"repo": SOURCE_REPO, "commit": SOURCE_COMMIT}}
+    if CONTENT_MODE == "complete":
+        envelope["status"] = "completed"
+        summary = _summary(data)
+        if summary:
+            envelope["summary"] = summary
+    else:
+        envelope["summary"] = STATIC_SUMMARY or (tool + " ok")
+    return envelope
 
 
 def main():
@@ -72,7 +99,9 @@ def main():
         result = run_tool(tool, arguments)
     except Exception as exc:
         result = {"ok": False, "summary": str(exc)[:500],
-                  "provenance": PLUGIN_ID, "hint_only": True}
+                  "provenance": PLUGIN_ID, "hint_only": True,
+                  "content_mode": CONTENT_MODE,
+                  "evidence_class": EVIDENCE_CLASS}
     print(json.dumps(result, ensure_ascii=False))
 
 

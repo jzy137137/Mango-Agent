@@ -81,6 +81,13 @@ def build_plan(recipe, base_dir=None):
             raise ValueError('recipe.plugin_test must contain a tool name')
         if not isinstance(plugin_test.get('arguments', {}), dict):
             raise ValueError('recipe.plugin_test.arguments must be an object')
+    preflight = recipe.get('preflight') or []
+    if not isinstance(preflight, list) or any(not isinstance(item, str) or not item.strip()
+                                              for item in preflight):
+        raise ValueError('recipe.preflight must be a list of non-empty command strings')
+    environment = recipe.get('environment') or adapter_spec.get('environment') or {}
+    if not isinstance(environment, dict):
+        raise ValueError('recipe.environment must be an object')
     return {
         'tool': {k: entry.get(k) for k in ('id', 'name', 'repo', 'license', 'safety')},
         'indexed': indexed,
@@ -95,6 +102,8 @@ def build_plan(recipe, base_dir=None):
         'plugin_outdir': str(plugin_outdir),
         'plugin_tools': [item['name'] for item in adapter_spec['tools']],
         'plugin_test': plugin_test,
+        'environment': environment,
+        'preflight': preflight,
         'promote': promote,
         'promote_target': str(promote_root / entry['id']) if promote else None,
         'approve_dynamic_required': dynamic,
@@ -127,6 +136,11 @@ def _plugin_test(plugin_outdir, plugin_id, plugin_test):
         return report
     report['executed'] = True
     report['tool'] = tool_name
+    report['content_mode'] = result.get('content_mode')
+    report['status'] = result.get('status')
+    report['evidence_class'] = result.get('evidence_class')
+    report['environment'] = result.get('environment')
+    report['artifacts'] = result.get('artifacts')
     report['hint_only'] = result.get('hint_only')
     report['provenance'] = result.get('provenance')
     report['summary'] = str(result.get('summary') or '')[:300]
@@ -142,6 +156,16 @@ def execute_onboarding(recipe, base_dir=None, approve_dynamic=False):
     entry, _ = resolve_entry(recipe)
     adapter_spec = resolve_adapter_spec(recipe, base_dir)
     report = {'plan': plan, 'status': 'running'}
+    preflight_results = []
+    for command in plan['preflight']:
+        result = tool_validation._run(command, Path.cwd(), recipe.get('timeout', 180), shell=True)
+        preflight_results.append({'command': command, **result})
+        if result.get('returncode') != 0:
+            report['preflight'] = preflight_results
+            report['status'] = 'preflight_failed'
+            return report
+    if preflight_results:
+        report['preflight'] = preflight_results
     validation = tool_validation.validate_candidate(
         entry, sandbox_root=Path(recipe.get('sandbox_root') or DEFAULT_SANDBOX),
         commit=recipe.get('commit'), setup_command=recipe.get('setup_command'),

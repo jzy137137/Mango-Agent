@@ -109,6 +109,42 @@ class TestToolOnboarding(unittest.TestCase):
         self.assertEqual(report['status'], 'validation_refused_dynamic')
         self.assertFalse((self.root / 'plugins' / 'demo').exists())
 
+    def test_preflight_runs_and_environment_is_planned(self):
+        recipe = dict(self.recipe,
+                      environment={'static': 'passed', 'dynamic': 'not_run'},
+                      preflight=[f'"{sys.executable}" -c "print(1)"'])
+        plan = tool_onboarding.build_plan(recipe)
+        self.assertEqual(plan['environment'], {'static': 'passed', 'dynamic': 'not_run'})
+        self.assertEqual(len(plan['preflight']), 1)
+        report = tool_onboarding.execute_onboarding(recipe)
+        self.assertEqual(report['status'], 'promoted')
+        self.assertEqual(report['preflight'][0]['returncode'], 0)
+
+    def test_preflight_failure_stops_before_clone(self):
+        recipe = dict(self.recipe,
+                      preflight=[f'"{sys.executable}" -c "import sys; sys.exit(4)"'])
+        report = tool_onboarding.execute_onboarding(recipe)
+        self.assertEqual(report['status'], 'preflight_failed')
+        self.assertFalse((self.root / 'sandbox' / 'demo').exists())
+
+    def test_complete_mode_onboarding_absorbs_result(self):
+        adapter = dict(
+            self.recipe['adapter_spec'], mode='complete',
+            tools=[self.recipe['adapter_spec']['tools'][0]],
+            summary_field='status',
+            environment={'static': 'passed', 'dynamic': 'not_run'},
+            artifacts={'report': 'report.json'}, limits=['fixture only'])
+        recipe = dict(self.recipe, adapter_spec=adapter,
+                      plugin_outdir=str(self.root / 'plugins-complete'), promote=False)
+        report = tool_onboarding.execute_onboarding(recipe)
+        self.assertEqual(report['status'], 'ready_for_review')
+        plugin_test = report['plugin_test']
+        self.assertTrue(plugin_test['ok'])
+        self.assertEqual(plugin_test['content_mode'], 'complete')
+        self.assertEqual(plugin_test['status'], 'completed')
+        self.assertEqual(plugin_test['environment'], {'static': 'passed', 'dynamic': 'not_run'})
+        self.assertEqual(plugin_test['summary'], 'ok')
+
 
 if __name__ == '__main__':
     unittest.main()

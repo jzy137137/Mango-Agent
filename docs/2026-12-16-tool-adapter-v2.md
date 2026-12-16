@@ -1,0 +1,354 @@
+# 工具适配协议 v2（2026-12-16）
+
+## 目标
+
+把外部工具适配拆成两种清晰模式，同时统一证据等级、环境状态和人工确认边界：
+
+```text
+detail：小工具，返回结构化明细，Agent 组合使用
+complete：完整工具，一次运行返回可吸收的完整结果
+```
+
+任何工具结果仍然只是 `tool_reported` 线索，最终 `supported` 仍由本地证据和 strict guard 决定。
+
+## 1. 公共结果外壳
+
+外部分析工具统一返回：
+
+```json
+{
+  "ok": true,
+  "tool": "m2",
+  "provenance": "fwmap",
+  "hint_only": true,
+  "evidence_class": "tool_reported",
+  "content_mode": "detail",
+  "environment": {"static": "passed", "dynamic": "not_available"},
+  "artifacts": {},
+  "limits": [],
+  "result": {},
+  "summary": "可选"
+}
+```
+
+说明：
+
+```text
+result：按工具定制；detail 是结构化明细，complete 是工具完整结果
+summary：可选；complete 模式可以不提供
+content_mode：detail / complete
+evidence_class：tool_reported / external_report / local_evidence
+environment：static / dynamic 明确状态
+limits：截断、未运行项、人工确认项
+artifacts：报告/原始输出路径
+```
+
+## 2. detail 模式
+
+小工具返回明细，Agent 可以自己组合。
+
+### fwmap m2
+
+以前：
+
+```text
+endpoints = 33
+```
+
+现在：
+
+```json
+{
+  "strategy": "strcmp-chain",
+  "total_endpoints": 33,
+  "shown": 25,
+  "endpoints": [
+    {
+      "uri": "/cgi-bin/DownloadCfg",
+      "handler": "",
+      "handler_name": "",
+      "address": "0x42e10c",
+      "function": "fileInWebroot",
+      "refs": [{"at": "0x42e10c", "function": "fileInWebroot"}],
+      "strategy": "strcmp-chain",
+      "confidence": "low"
+    }
+  ],
+  "address_space": "ghidra",
+  "address_note": "normalized to 0x; verify against IDA base/function start before local lookup"
+}
+```
+
+限制：
+
+```text
+endpoints 限制 25 条
+refs 每条最多 5 个
+```
+
+### fwmap m3
+
+现在返回候选明细：
+
+```json
+{
+  "total_candidates": 80,
+  "shown": 20,
+  "candidates": [
+    {
+      "function": "FUN_0040c9e0",
+      "address": "0x40c9e0",
+      "source_count": 10,
+      "sink_count": 9,
+      "sources": [
+        {"api": "websDecodeUrl", "param": "", "at": "0x40cd50", "weak": false}
+      ],
+      "sinks": [
+        {"api": "strncpy", "category": "bof", "at": "0x40ca3c"}
+      ]
+    }
+  ],
+  "address_space": "ghidra",
+  "address_note": "..."
+}
+```
+
+限制：
+
+```text
+candidates 限制 20 条
+sources / sinks 各最多 5 个
+```
+
+### fwmap auth
+
+返回每个端点的 auth 状态和原因：
+
+```json
+{
+  "total_endpoints": 33,
+  "shown": 25,
+  "endpoints": [
+    {
+      "uri": "/addressNatList.asp",
+      "address": "0x484d7c",
+      "function": "FUN_00484be0",
+      "auth": {"status": "unknown", "reason": "handler 未定位或反编译失败"}
+    }
+  ]
+}
+```
+
+### binwalk
+
+detail 模式的两个工具：
+
+```text
+list_signatures：文本结果
+scan：-q -l - 的 JSON 结果
+```
+
+## 3. 地址规范化与 IDA 对齐
+
+### 规范化
+
+fwmap/Ghidra 的地址统一转成 `0x...`：
+
+```text
+00484d7c -> 0x484d7c
+0040c9e0 -> 0x40c9e0
+```
+
+保留 `address_space = ghidra` 和 `address_note`，不假装等同于 IDA 地址。
+
+### 对齐检查
+
+新增：
+
+```text
+agent_layer/fwmap_alignment.py
+tools/check_fwmap_alignment.py
+```
+
+检查方式：
+
+```text
+fwmap m2 的 callsite 地址
+→ IDA function_at 解析包含该地址的函数
+→ 比较函数名（支持 FUN_00484be0 vs sub_484BE0 这类前缀差异）
+```
+
+真实检查（当前 IDA 为 TRENDnet TEW-818DRU）：
+
+```text
+binary：usr/sbin/httpd（同一 sha）
+m2 shown：25
+match：15
+mismatch：0
+unresolved：10
+  → 这 10 个 endpoint 的 refs 是 "data"/low，不是代码地址
+alignment：partial
+```
+
+结论：
+
+```text
+可解析的 15 个端点全部匹配，没有发现地址偏移错误；
+剩余 10 个是 fwmap 本身未定位 handler 的低置信度端点。
+AC20 对齐尚未重跑（当前 IDA 未加载 AC20）。
+```
+
+报告：
+
+```text
+runs/fwmap-ida-alignment-report.json
+```
+
+## 4. complete 模式
+
+adapter spec 增加：
+
+```json
+{
+  "mode": "complete",
+  "tools": [{"name": "run", ...}],
+  "summary_field": "summary",
+  "environment": {"static": "passed", "dynamic": "not_run"},
+  "artifacts": {"report": "report.json"},
+  "limits": ["dynamic 未运行"]
+}
+```
+
+约束：
+
+```text
+complete 模式必须只有一个 run 工具
+summary 可选：
+  - 可用 summary_field 从结果提取
+  - 或使用静态 summary 文本
+  - 或完全不提供
+result 保存工具完整结果
+status = completed
+environment / artifacts / limits 透传
+```
+
+生成插件返回：
+
+```json
+{
+  "ok": true,
+  "tool": "run",
+  "status": "completed",
+  "result": {"...": "工具完整结果"},
+  "summary": "可选",
+  "environment": {"static": "passed", "dynamic": "not_run"},
+  "artifacts": {"report": "report.json"},
+  "limits": ["dynamic 未运行"],
+  "content_mode": "complete",
+  "evidence_class": "tool_reported",
+  "hint_only": true,
+  "provenance": "tool"
+}
+```
+
+说明：
+
+```text
+Agent 不需要知道工具内部步骤
+可以读取 result / summary / artifacts
+据此决定下一步本地复核
+```
+
+## 5. 环境状态与 preflight
+
+### adapter spec
+
+```json
+"environment": {"static": "passed", "dynamic": "not_run"}
+```
+
+生成插件会把环境状态带入结果。
+
+### onboarding recipe
+
+```json
+{
+  "environment": {"static": "passed", "dynamic": "not_run"},
+  "preflight": [
+    "\"C:\\Python311\\python.exe\" --version"
+  ]
+}
+```
+
+preflight 在 clone 之前执行；失败则直接停止：
+
+```text
+preflight_failed
+```
+
+动态工具仍要求：
+
+```text
+--approve-dynamic
+VM/容器隔离
+```
+
+## 6. 证据等级分离
+
+证据账本现在记录：
+
+```text
+local_evidence   本地 IDA/链/入口证据
+tool_reported    外部工具报告
+external_report  外部完整工具报告（预留）
+```
+
+已实现：
+
+```text
+agent.record 为每条成功证据写 evidence_class
+外部插件结果默认 tool_reported
+本地工具结果默认 local_evidence
+validate_finish 要求实质性结论至少引用一条非 hint 本地证据
+strict guard 仍要求 handler / 请求源 / extract_chains
+```
+
+不会发生：
+
+```text
+fwmap m2/m3 或完整工具说 supported
+→ 系统直接 supported
+```
+
+## 7. 测试
+
+```text
+新增：
+  test_fwmap_detail.py：4
+  test_fwmap_alignment.py：4
+  test_evidence_classes.py：2
+  test_plugin_scaffold.py：+3 complete 模式
+  test_tool_onboarding.py：+3 preflight/complete
+
+全量：381 条通过
+```
+
+## 8. 当前边界
+
+```text
+fwmap m2/m3/auth：detail 已实现并真实验证
+fwmap complete 全流程：尚未接（autopilot/dynamic 仍需环境）
+binwalk：已重新生成 v2 envelope
+toolsearch：不属于分析证据，保持 discovery 语义
+其他索引工具：仍未真实验证
+地址对齐：TRENDnet partial；AC20 待 IDA 切换后复验
+```
+
+## 9. 下一步
+
+```text
+1. 切 IDA 到 AC20，复跑 fwmap ↔ IDA 对齐
+2. 选一个完整工具（或 fwmap 静态完整工作流）做真实 complete 模式
+3. 接 unblob/radare2 等 detail 工具时复用同一 recipe
+4. 评估 detail vs complete 对 Agent 调用次数/结论质量的影响
+```

@@ -19,7 +19,7 @@ class TestPluginScaffold(unittest.TestCase):
             'if "--fail" in sys.argv:\n'
             '    sys.stderr.write("synthetic failure")\n'
             '    sys.exit(3)\n'
-            'print(json.dumps({"argv": sys.argv[1:]}))\n',
+            'print(json.dumps({"argv": sys.argv[1:], "status": "ok"}))\n',
             encoding='utf-8')
         self.plugins_root = self.root / 'plugins'
         self.spec = {
@@ -97,6 +97,49 @@ class TestPluginScaffold(unittest.TestCase):
         bad = dict(self.spec, id='Bad Name')
         with self.assertRaises(ValueError):
             plugin_scaffold.validate_spec(bad)
+
+    def test_complete_mode_returns_absorbable_envelope(self):
+        tool = {
+            'name': 'run', 'description': 'Run the complete fixture.',
+            'properties': {'address': {'type': 'string', 'description': 'address'}},
+            'required': ['address'],
+            'command': [sys.executable, str(self.fixture), '{address}'],
+        }
+        spec = dict(self.spec, id='complete_demo', mode='complete', tools=[tool],
+                    summary_field='status',
+                    environment={'static': 'passed', 'dynamic': 'not_run'},
+                    artifacts={'report': 'report.json'}, limits=['fixture only'])
+        plugin_scaffold.scaffold(spec, self.plugins_root, approve_write=True)
+        registry = PluginRegistry(root=self.plugins_root)
+        result = registry.execute('plugin.complete_demo.run', {'address': '0x1'})['result']
+        self.assertTrue(result['ok'])
+        self.assertTrue(result['hint_only'])
+        self.assertEqual(result['content_mode'], 'complete')
+        self.assertEqual(result['status'], 'completed')
+        self.assertEqual(result['summary'], 'ok')
+        self.assertEqual(result['environment'], {'static': 'passed', 'dynamic': 'not_run'})
+        self.assertEqual(result['artifacts'], {'report': 'report.json'})
+        self.assertEqual(result['limits'], ['fixture only'])
+        self.assertEqual(result['result']['argv'], ['0x1'])
+
+    def test_complete_mode_summary_is_optional(self):
+        tool = {
+            'name': 'run', 'description': 'Run the complete fixture.',
+            'properties': {}, 'required': [],
+            'command': [sys.executable, str(self.fixture), 'x'],
+        }
+        spec = dict(self.spec, id='complete_nosum', mode='complete', tools=[tool])
+        plugin_scaffold.scaffold(spec, self.plugins_root, approve_write=True)
+        registry = PluginRegistry(root=self.plugins_root)
+        result = registry.execute('plugin.complete_nosum.run', {})['result']
+        self.assertEqual(result['content_mode'], 'complete')
+        self.assertEqual(result['status'], 'completed')
+        self.assertNotIn('summary', result)
+
+    def test_complete_mode_requires_one_tool(self):
+        spec = dict(self.spec, mode='complete')
+        with self.assertRaises(ValueError):
+            plugin_scaffold.validate_spec(spec)
         bad = dict(self.spec, tools=[dict(self.spec['tools'][0], command=['tool', '{missing}'])])
         with self.assertRaises(ValueError):
             plugin_scaffold.validate_spec(bad)

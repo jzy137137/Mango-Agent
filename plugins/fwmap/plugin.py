@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -224,6 +225,100 @@ def _json_summary(data):
     return {'type': type(data).__name__}
 
 
+def _norm_addr(value):
+    text = str(value or '').strip()
+    if re.fullmatch(r'[0-9a-fA-F]{1,16}', text):
+        return hex(int(text, 16))
+    if text.lower().startswith('0x') and re.fullmatch(r'0x[0-9a-fA-F]+', text):
+        return hex(int(text, 16))
+    return text
+
+
+def _m2_detail(data, limit=25):
+    rows = []
+    for item in (data.get('endpoints') or [])[:limit]:
+        refs = []
+        for ref in (item.get('refs') or [])[:5]:
+            refs.append({'at': _norm_addr(ref.get('at')), 'function': ref.get('in')})
+        first = (item.get('refs') or [{}])[0]
+        rows.append({
+            'uri': item.get('uri'),
+            'handler': item.get('handler'),
+            'handler_name': item.get('handler_name'),
+            'address': _norm_addr(first.get('at')),
+            'function': first.get('in'),
+            'refs': refs,
+            'strategy': item.get('strategy'),
+            'confidence': item.get('confidence'),
+        })
+    return {
+        'strategy': data.get('strategy'),
+        'total_endpoints': len(data.get('endpoints') or []),
+        'shown': len(rows),
+        'endpoints': rows,
+        'address_space': 'ghidra',
+        'address_note': 'normalized to 0x; verify against IDA base/function start before local lookup',
+    }
+
+
+def _m3_detail(data, limit=20):
+    rows = []
+    for item in (data.get('candidates') or [])[:limit]:
+        sources = []
+        for source in (item.get('sources') or [])[:5]:
+            sources.append({
+                'api': source.get('api'), 'param': source.get('param'),
+                'at': _norm_addr(source.get('at')), 'weak': source.get('weak'),
+            })
+        sinks = []
+        for sink in (item.get('sinks') or [])[:5]:
+            sinks.append({
+                'api': sink.get('api'), 'category': sink.get('category'),
+                'at': _norm_addr(sink.get('at')),
+            })
+        rows.append({
+            'function': item.get('function'),
+            'address': _norm_addr(item.get('address')),
+            'source_count': len(item.get('sources') or []),
+            'sink_count': len(item.get('sinks') or []),
+            'sources': sources,
+            'sinks': sinks,
+        })
+    return {
+        'summary_counts': data.get('summary'),
+        'total_candidates': len(data.get('candidates') or []),
+        'shown': len(rows),
+        'candidates': rows,
+        'address_space': 'ghidra',
+        'address_note': 'normalized to 0x; verify against IDA base/function start before local lookup',
+    }
+
+
+def _auth_detail(data, limit=25):
+    rows = []
+    for item in (data.get('endpoints') or [])[:limit]:
+        first = (item.get('refs') or [{}])[0]
+        auth = item.get('auth') or {}
+        rows.append({
+            'uri': item.get('uri'),
+            'handler': item.get('handler'),
+            'handler_name': item.get('handler_name'),
+            'address': _norm_addr(first.get('at')),
+            'function': first.get('in'),
+            'strategy': item.get('strategy'),
+            'confidence': item.get('confidence'),
+            'auth': {'status': auth.get('status'), 'reason': auth.get('reason')},
+        })
+    return {
+        'summary_counts': data.get('summary'),
+        'total_endpoints': len(data.get('endpoints') or []),
+        'shown': len(rows),
+        'endpoints': rows,
+        'address_space': 'ghidra',
+        'address_note': 'normalized to 0x; verify against IDA base/function start before local lookup',
+    }
+
+
 def _ghidra_tool(args, tool):
     binary = Path(str(args.get('binary') or '')).expanduser()
     if not binary.is_file():
@@ -248,9 +343,25 @@ def _ghidra_tool(args, tool):
         except (OSError, ValueError):
             return {'ok': False, 'summary': f'fwmap {tool} did not produce valid JSON'}
         summary = _json_summary(data)
+        if tool == 'm2':
+            detail = _m2_detail(data)
+            text = f"m2 endpoints={detail['total_endpoints']} shown={detail['shown']}"
+            limits = ['endpoint detail limited to first 25; refs limited to first 5']
+        elif tool == 'm3':
+            detail = _m3_detail(data)
+            text = f"m3 candidates={detail['total_candidates']} shown={detail['shown']}"
+            limits = ['candidate detail limited to first 20; sources/sinks limited to first 5']
+        else:
+            detail = _auth_detail(data)
+            text = f"auth endpoints={detail['total_endpoints']} shown={detail['shown']}"
+            limits = ['endpoint detail limited to first 25']
         return {'ok': True, 'tool': tool, 'binary': str(binary),
-                'summary': json.dumps(summary, ensure_ascii=False)[:800],
-                'data': summary, 'hint_only': True, 'provenance': 'fwmap'}
+                'summary': text, 'data': summary, 'result': detail,
+                'counts': summary.get('counts') or data.get('summary') or {},
+                'content_mode': 'detail', 'evidence_class': 'tool_reported',
+                'environment': {'static': 'passed', 'dynamic': 'not_available'},
+                'limits': limits, 'artifacts': {},
+                'hint_only': True, 'provenance': 'fwmap'}
 
 
 def main():
@@ -271,6 +382,12 @@ def main():
         result = _ghidra_tool(arguments, tool)
     else:
         result = {'ok': False, 'summary': f'unknown tool: {tool}'}
+    if isinstance(result, dict) and result.get('ok') and result.get('hint_only'):
+        result.setdefault('content_mode', 'detail')
+        result.setdefault('evidence_class', 'tool_reported')
+        result.setdefault('environment', {'static': 'passed', 'dynamic': 'not_available'})
+        result.setdefault('limits', [])
+        result.setdefault('artifacts', {})
     print(json.dumps(result, ensure_ascii=False))
 
 

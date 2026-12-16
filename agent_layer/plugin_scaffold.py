@@ -30,9 +30,25 @@ def validate_spec(spec):
     timeout = spec.get('timeout_seconds', 30)
     if type(timeout) is not int or not 1 <= timeout <= 300:
         raise ValueError('spec.timeout_seconds must be an integer in 1..300')
+    mode = spec.get('mode', 'detail')
+    if mode not in {'detail', 'complete'}:
+        raise ValueError("spec.mode must be 'detail' or 'complete'")
+    if spec.get('environment') is not None and not isinstance(spec['environment'], dict):
+        raise ValueError('spec.environment must be an object')
+    if spec.get('artifacts') is not None and not isinstance(spec['artifacts'], dict):
+        raise ValueError('spec.artifacts must be an object')
+    if spec.get('limits') is not None and not isinstance(spec['limits'], list):
+        raise ValueError('spec.limits must be a list')
+    summary = spec.get('summary')
+    if summary is not None and summary is not False and not isinstance(summary, str):
+        raise ValueError('spec.summary must be a string or false')
+    if spec.get('summary_field') is not None and not isinstance(spec['summary_field'], str):
+        raise ValueError('spec.summary_field must be a string')
     tools = spec.get('tools')
     if not isinstance(tools, list) or not tools:
         raise ValueError('spec.tools must be a non-empty list')
+    if mode == 'complete' and len(tools) != 1:
+        raise ValueError('complete mode expects exactly one run tool')
     seen = set()
     for item in tools:
         if not isinstance(item, dict):
@@ -106,6 +122,13 @@ PLUGIN_ID = {plugin_id!r}
 TIMEOUT = {timeout!r}
 SOURCE_REPO = {repo!r}
 SOURCE_COMMIT = {commit!r}
+CONTENT_MODE = {mode!r}
+EVIDENCE_CLASS = {evidence_class!r}
+ENVIRONMENT = {environment!r}
+ARTIFACTS = {artifacts!r}
+LIMITS = {limits!r}
+STATIC_SUMMARY = {static_summary!r}
+SUMMARY_FIELD = {summary_field!r}
 COMMANDS = {commands!r}
 PLACEHOLDER = re.compile(r"\\{{([A-Za-z_][A-Za-z0-9_]*)}}")
 SENSITIVE = re.compile(r"(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)", re.I)
@@ -134,6 +157,14 @@ def _clean_env():
     return env
 
 
+def _summary(data):
+    if SUMMARY_FIELD and isinstance(data, dict) and data.get(SUMMARY_FIELD) is not None:
+        return str(data[SUMMARY_FIELD])
+    if STATIC_SUMMARY:
+        return STATIC_SUMMARY
+    return ""
+
+
 def run_tool(tool, arguments):
     spec = COMMANDS.get(tool)
     if spec is None:
@@ -149,10 +180,22 @@ def run_tool(tool, arguments):
         data = json.loads(raw)
     except ValueError:
         data = {{"raw": raw[:8000]}}
-    return {{"ok": True, "tool": tool, "result": data,
-            "summary": tool + " ok", "hint_only": True,
-            "provenance": PLUGIN_ID,
-            "source": {{"repo": SOURCE_REPO, "commit": SOURCE_COMMIT}}}}
+    envelope = {{"ok": True, "tool": tool, "result": data,
+                "hint_only": True, "provenance": PLUGIN_ID,
+                "content_mode": CONTENT_MODE,
+                "evidence_class": EVIDENCE_CLASS,
+                "environment": dict(ENVIRONMENT),
+                "artifacts": dict(ARTIFACTS),
+                "limits": list(LIMITS),
+                "source": {{"repo": SOURCE_REPO, "commit": SOURCE_COMMIT}}}}
+    if CONTENT_MODE == "complete":
+        envelope["status"] = "completed"
+        summary = _summary(data)
+        if summary:
+            envelope["summary"] = summary
+    else:
+        envelope["summary"] = STATIC_SUMMARY or (tool + " ok")
+    return envelope
 
 
 def main():
@@ -163,16 +206,26 @@ def main():
         result = run_tool(tool, arguments)
     except Exception as exc:
         result = {{"ok": False, "summary": str(exc)[:500],
-                  "provenance": PLUGIN_ID, "hint_only": True}}
+                  "provenance": PLUGIN_ID, "hint_only": True,
+                  "content_mode": CONTENT_MODE,
+                  "evidence_class": EVIDENCE_CLASS}}
     print(json.dumps(result, ensure_ascii=False))
 
 
 if __name__ == "__main__":
     main()
 '''
-    return template.format(plugin_id=spec['id'], timeout=spec.get('timeout_seconds', 30),
-                           repo=spec['repo'], commit=spec['commit'],
-                           commands=commands)
+    return template.format(
+        plugin_id=spec['id'], timeout=spec.get('timeout_seconds', 30),
+        repo=spec['repo'], commit=spec['commit'], commands=commands,
+        mode=spec.get('mode', 'detail'),
+        evidence_class=spec.get('evidence_class', 'tool_reported'),
+        environment=spec.get('environment') or {},
+        artifacts=spec.get('artifacts') or {},
+        limits=spec.get('limits') or [],
+        static_summary=spec.get('summary') if isinstance(spec.get('summary'), str) else None,
+        summary_field=spec.get('summary_field'),
+    )
 
 
 def scaffold(spec, outdir, approve_write=False):
