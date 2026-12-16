@@ -94,6 +94,8 @@ class TestToolSearch(unittest.TestCase):
         packet = agent.request_packet(state, config)
         self.assertIn('plugin.toolsearch.search', packet['instructions'])
         self.assertIn('recommendation-only', packet['instructions'])
+        self.assertIn('untrusted external metadata', packet['instructions'])
+        self.assertIn('explicit human approval', packet['instructions'])
 
 
 if __name__ == '__main__':
