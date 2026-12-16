@@ -124,6 +124,20 @@ complete 调用：4/4
 
 loop 从 0/4 提升到 2/3 正样本，但仍低于 local；complete 仍耗时约 280 秒。
 
+fromAdvSetLanip 追加复测（max_rounds=12，并在 loop 提示中明确要求 helper 闭合）：
+
+```text
+completed / insufficient_evidence
+11 rounds / 9 tools / 317.76s
+```
+
+仍然没有 supported，说明它的 loop 缺口主要不是轮次，而是：
+
+```text
+complete 结果没有目标细节（截断）
+Agent 在完整结果后转向本地时，没有达到 local 组的取证深度
+```
+
 ### 4.3 AC15 35 真值 local（35 次）
 
 ```text
@@ -154,6 +168,7 @@ loop 模式：complete prelude + 本地复核，当前 2/3
 local 召回：通过（扩样本 8/8；35 真值 32/35，与规则线一致）
 负样本：0/5 supported，没有观察到误报
 loop：部分通过（2/3 正样本；complete 仍慢且结果截断）
+      fromAdvSetLanip 在 12 轮复测下仍未通过
 ```
 
 ## 7. 产物

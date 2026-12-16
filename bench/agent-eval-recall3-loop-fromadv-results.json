@@ -1,0 +1,49 @@
+[
+  {
+    "arm": "loop",
+    "name": "fromAdvSetLanip",
+    "address": "0x5317c",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "insufficient_evidence",
+    "rounds": 11,
+    "tool_calls": 9,
+    "elapsed_seconds": 317.76,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "plugin.fwmap.run",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "classify_source",
+      "functions"
+    ],
+    "plugin_tools": [
+      "plugin.fwmap.run"
+    ],
+    "complete_called": true,
+    "evidence_classes": {
+      "local_evidence": 8,
+      "tool_reported": 1
+    },
+    "findings": [
+      [
+        "0x5317c",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x5317c",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_supported": false,
+    "summary": "静态证据显示 fromAdvSetLanip（0x5317c）是注册的 handler，且 extract_chains 将其参数获取 helper sub_2BA8C 归类为 request_getter；但已观察到的 chain sink 均为 printf 型格式化输出（使用固定格式串），未直接证明存在越界写入的真实缓冲区溢出 sink。由于本轮 decompile(0x5317c) 因重复请求被拒绝，且辅助函数 sub_2BA8C 的拷贝/长度约束及 s1/v44 等缓冲区容量仍未取得可引用证据，不能支持缓冲区溢出结论；同时也不能据此否定存在溢出，故以 insufficient_evidence 结束。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-214359-27e8fc"
+  }
+]

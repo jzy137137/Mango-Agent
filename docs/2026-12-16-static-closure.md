@@ -416,6 +416,7 @@ fromWizardHandle     0x503c4  insufficient
 local 召回：通过（8/8；35 真值 32/35，与规则线一致）
 负样本：0/5 supported，没有观察到误报
 loop：2/3 正样本（complete prelude + 本地复核），仍低于 local
+  fromAdvSetLanip 12 轮复测仍 insufficient（11 rounds / 9 tools）
 strict guard：未放宽
 ```
 

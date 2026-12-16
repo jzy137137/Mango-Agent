@@ -181,6 +181,10 @@ loop 使用 seed + complete prelude
 AC15 35 真值 local：32/35 supported（与规则线 32/35 keep 一致）
 ```
 
+loop 补充：fromAdvSetLanip 即使在 12 轮、更强 helper 提示下仍为
+insufficient（11 rounds / 9 tools / 317.76s），说明 loop 的剩余瓶颈是
+complete 截断和目标取证的编排，不是单纯轮次不足。
+
 35 真值 misses：
 
 ```text
