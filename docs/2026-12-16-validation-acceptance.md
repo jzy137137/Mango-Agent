@@ -21,9 +21,9 @@ Agent 线：本地小工具、complete-only、complete → 本地复核循环
 | 裸路由回归 | 不引入过度 handler 映射 | 曾 46→230，已回退；回退后 46 | 通过（已修复） |
 | Agent strict guard | complete 不能直接 supported | complete-only 0/3 supported，负样本 0/1 | 通过 |
 | Agent 正常循环 | complete → 本地复核可工作 | TRENDnet NTP：5 rounds/9 tools/172.81s → insufficient | 通过（功能） |
-| Agent 检出效果 | 扩大样本后评估 | 仅 3 正 1 负；本地 2/3 supported，1 budget_exhausted | 待补 |
+| Agent 检出效果（扩样本） | 扩大样本后评估 | 8 正 5 负：本地 3/8 supported，负样本 0/5；loop 0/4 | 未通过（召回不足） |
 | D-Link 规则/Agent | 在 D-Link 上跑通 | fwmap complete 已通；规则/Agent 待 IDA 切换 | 待补 |
-| AC15 回退后复验 | 裸路由回退后复跑 35 | 待 IDA 切回 AC15 | 待补 |
+| AC15 回退后路由检查 | table_handlers/routes 与修复前一致 | table_handlers=0，route_strings=33，与修复前一致 | 通过（无需重跑 35） |
 | AC20 | 地址对齐 25/25 | 已通过；规则/Agent 未系统评估 | 部分 |
 | 333 全量 | 全量回归 | 未运行 | 待补 |
 
@@ -77,22 +77,96 @@ Agent 线：本地小工具、complete-only、complete → 本地复核循环
 Agent：
   功能验收通过（工具、循环、strict guard）
   strict guard 验收通过（没有无本地证据的 supported）
-  效果验收待补（样本扩大 + 正常循环评测）
+  效果验收未通过：扩样本本地召回 3/8，loop 0/4
+  负样本误报 0/5（精度方面没有发现误报）
 
 跨厂商：
   TRENDnet 规则/Agent 已验证
   D-Link 工具层已验证；规则/Agent 待 IDA 切换
 ```
 
+## 4.1 扩样本 Agent 结果
+
+清单：`bench/agent-eval-expanded.json`
+
+```text
+8 个 AC15 CVE 真值正样本
+5 个带标签负样本
+```
+
+### local 组（13 次）
+
+```text
+正样本 supported：3/8
+  formSetIptv
+  form_fast_setting_wifi_set
+  setSchedWifi
+
+正样本 budget_exhausted：1/8
+  formSetFirewallCfg
+
+正样本 insufficient：4/8
+  fromAdvSetLanip
+  formSetDeviceName
+  R7WebsSecurityHandler
+  addWifiMacFilter
+
+负样本 supported：0/5
+  formMfgTest             insufficient
+  formGetWanParameter     insufficient
+  delay_restart_multiwan  insufficient
+  formStartWifiWps        contradicted
+  formSetUsbPrint         contradicted
+```
+
+耗时 10.39–24.92 秒，全部是 `local_evidence`。
+
+### loop 组（complete → 本地复核，4 次）
+
+```text
+formSetIptv            budget_exhausted / insufficient
+formSetFirewallCfg     budget_exhausted / insufficient
+fromAdvSetLanip        completed / insufficient
+formMfgTest            completed / insufficient
+```
+
+```text
+complete 调用：4/4
+target supported：0/4
+负样本 supported：0/1
+rounds：全部 6
+tools：6–10
+耗时：287–293 秒
+```
+
+观察：
+
+```text
+1. local 组召回只有 3/8，低于规则线 32/35；
+2. local 组负样本 0/5 supported，没有观察到误报；
+3. loop 组 4/4 都调用了 complete，但 0/4 supported，
+   2/4 budget_exhausted，耗时约为 local 的 15–20 倍；
+4. 完整结果截断 + 6 轮预算耗尽，使 loop 当前没有提升召回；
+5. 样本仍然较小，但召回不足的信号已经比较明确。
+```
+
 ## 5. 仍需完成
 
 ```text
-1. IDA 切回 AC15：裸路由回退后复跑 35 真值，扩 Agent 样本
-2. IDA 切到 D-Link httpd：补 D-Link 规则线/Agent 静态验证
-3. 扩大 Agent 样本后，形成最终验收结论
+1. IDA 切到 D-Link httpd：补 D-Link 规则线/Agent 静态验证
+2. 如要把 Agent 效果提升到验收标准，需要改预算/提示/complete 截断，再复测
 ```
 
-### 5.1 已准备好的扩样本方案
+AC15 回退后核对：
+
+```text
+table_handlers：当前 0，修复前 0
+route_strings：当前 33，修复前 33
+```
+
+因此裸路由回退不影响 AC15 35 真值结论，无需重跑 35。
+
+### 5.1 扩样本方案（已运行）
 
 清单：`bench/agent-eval-expanded.json`
 

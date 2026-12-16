@@ -342,6 +342,44 @@ strict guard 拒绝 supported
 3. 遇到已过滤链时没有把它误报为 supported
 ```
 
+### 2.5 AC15 扩样本 Agent 评测
+
+清单：`bench/agent-eval-expanded.json`（8 个真值正样本 + 5 个负样本）
+结果：`bench/agent-eval-expanded-summary.json`、`bench/agent-eval-expanded-results.json`
+
+local 组（13 次）：
+
+```text
+正样本 supported：3/8
+  formSetIptv、form_fast_setting_wifi_set、setSchedWifi
+正样本 budget_exhausted：1/8（formSetFirewallCfg）
+正样本 insufficient：4/8
+  fromAdvSetLanip、formSetDeviceName、R7WebsSecurityHandler、addWifiMacFilter
+负样本 supported：0/5
+  2 个 contradicted，3 个 insufficient
+耗时：10.39–24.92s
+```
+
+loop 组（complete → 本地复核，4 次）：
+
+```text
+complete 调用：4/4
+target supported：0/4
+负样本 supported：0/1
+budget_exhausted：2/4
+rounds：全部 6
+tools：6–10
+耗时：287–293s
+```
+
+结论：
+
+```text
+功能/边界：通过（循环、strict guard、负样本 0 误报）
+效果/召回：未通过（local 3/8，loop 0/4；规则线 32/35）
+complete 循环当前没有提升召回，反而耗时约 15–20 倍且容易耗尽轮次
+```
+
 ## 3. 规则线 vs Agent 对比
 
 当前小样本：
@@ -454,6 +492,7 @@ AC15 定向规则检查
 AC15 5 入口 benchmark smoke
 AC15 35 CVE 真值回归：32/35 keep，与修复前基线一致
 Agent 本地小工具 vs complete-only 静态对比（3 正 1 负）
+Agent 扩样本：8 正 5 负；local 3/8 supported、负样本 0/5；loop 0/4
 非 Tenda/TRENDnet：D-Link DIR-816L fwmap 完整静态流程 completed
 TRENDnet 规则复验：47 可达，5 keep / 5 review / 7 demoted / 30 unresolved
   与修复前 commit 逐函数一致；table_handlers=46
@@ -465,13 +504,11 @@ TRENDnet Agent 正常循环：complete → 本地复核，NTP 过滤链 insuffic
 仍需：
 
 ```text
-1. 在 IDA 切回 AC15 后复跑 35 真值（裸路由回退后确认）
-2. 在 IDA 切到 D-Link httpd 后补 D-Link 的规则/Agent 静态验证
+1. 在 IDA 切到 D-Link httpd 后补 D-Link 的规则/Agent 静态验证
    （fwmap 完整静态流程已验证完成）
-3. 扩大 Agent 样本（3 正 1 负 → 更多真值/负样本）
-   并补充“complete → 本地复核”的正常循环评测
-4. 评估 complete 模式如何降低截断/选择目标（artifact 或 target-filter）
-5. 333 全量 benchmark 未运行（仅在 35 真值入口上做回归）
+2. 若要提升 Agent 召回：调整预算/提示，或解决 complete 结果截断
+   （artifact / target-filter）
+3. 333 全量 benchmark 未运行（仅在 35 真值入口上做回归）
 ```
 
 ## 7. 产物
@@ -483,6 +520,8 @@ bench/entries-ac15-truth35.json
 bench/entries-ac15-smoke.json
 bench/agent-static-eval-results.json
 bench/agent-eval-expanded.json
+bench/agent-eval-expanded-summary.json
+bench/agent-eval-expanded-results.json
 bench/ac15-truth35-regression-summary.json
 tools/summarize_truth_benchmark.py
 tools/validate_rule_candidates.py

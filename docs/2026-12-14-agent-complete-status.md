@@ -605,6 +605,13 @@ Agent 静态对比（3 正 + 1 负）：
     全部 insufficient；strict guard 生效
   complete 结果截断，4 个目标中仅 1 个出现在 m2 前 25 端点
 
+Agent 扩样本（8 正 + 5 负）：
+  local：正样本 supported 3/8，1 个 budget_exhausted，负样本 0/5
+  loop（complete → 本地复核，4 次）：4/4 调用 complete，
+    0/4 supported，2/4 budget_exhausted，负样本 0/1
+  耗时：local 10–25s；loop 287–293s
+  结论：功能/边界通过；召回效果未通过（3/8、0/4）
+
 跨厂商：
   D-Link DIR-816L fwmap complete：completed
     routes=5, endpoints=1, candidates=8, auth=1, dynamic=not_run
