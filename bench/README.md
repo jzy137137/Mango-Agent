@@ -64,6 +64,7 @@ Expanded sample and runner:
 ```text
 agent-eval-expanded.json    8 positives + 5 negatives
 tools/run_agent_eval.py     local and complete→local loop arms
+dlink-eval.json             D-Link cross-vendor Agent smoke (no truth labels)
 ```
 
 `runs/` output directories are git-ignored; this directory keeps the harness and

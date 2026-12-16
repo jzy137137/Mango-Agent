@@ -126,6 +126,38 @@ loop：4 个样本（formSetIptv、formSetFirewallCfg、fromAdvSetLanip、formMf
       evidence_classes、findings
 ```
 
+### 5.2 D-Link 验证准备
+
+firmware：
+
+```text
+D:\chatgpt\20150722_1510_DIR_816LA1A_2.5.3_sdk-master.bin
+```
+
+fwmap 已得到：
+
+```text
+routes=5
+endpoints=1（/index.cgi → FUN_00408850，Ghidra 地址 0x408850）
+m3 candidates=8
+auth=1
+```
+
+Agent smoke 清单：
+
+```text
+bench/dlink-eval.json
+```
+
+说明：
+
+```text
+D-Link 没有 CVE 真值标签，不能算准确率；
+只作为跨厂商 Agent/规则可运行性 smoke。
+IDA 切到 D-Link httpd 后先核对 IDA 里的函数地址，
+再跑规则 collect/validate 和 Agent local/loop。
+```
+
 ## 6. 产物
 
 ```text
