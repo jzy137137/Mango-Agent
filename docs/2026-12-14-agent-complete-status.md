@@ -75,7 +75,7 @@ API 模式人工介入为 0。
 ### 5. 测试
 
 ```text
-381 tests OK
+382 tests OK
 ```
 
 ## 已验证的在线结果
@@ -157,7 +157,7 @@ batch online：2 个候选，1 contradicted + 1 insufficient_evidence
 | 真正的学习型成本模型 | **未完成**：目前是经验估算/回灌 |
 | 与纯规则/人工/纯模型的 A/B | 已完成；纯模型约 1.5s，Agent 约 12s；Agent 不比纯模型快 |
 | 规则 keep 不被模型修改 | 保持 |
-| 测试/文档 | 381 tests，文档已补 |
+| 测试/文档 | 382 tests，文档已补 |
 
 ## 2026-12-15 Agent 自主发现验收
 
@@ -409,7 +409,7 @@ tools/update_fwmap.py：
   离线搜索 fwmap/Ghidra
   capability 过滤
   GitHub 在线搜索 3 条候选（untrusted_external）
-  9 条新测试；全量 381 条通过（含阶段 2-4、端到端、onboarding 及 adapter v2 测试）
+  9 条新测试；全量 382 条通过（含阶段 2-4、端到端、onboarding 及 adapter v2 测试）
 
 文档：docs/2026-12-16-tool-discovery.md
 ```
@@ -422,7 +422,7 @@ tools/validate_tool.py
 
 默认 dry-run；clone/run/dynamic 分别需要显式批准
 支持版本 pin、smoke、失败记录、非空目录拒绝、敏感环境变量过滤
-7 条新测试；全量 381 条通过
+7 条新测试；全量 382 条通过
 ```
 
 ### 工具发现阶段 3：插件适配脚手架
@@ -434,7 +434,7 @@ tools/scaffold_plugin.py
 JSON spec → dry-run 预览 → --approve-write 生成 manifest/plugin
 命令列表无 shell；{arg} 占位符；超时/失败结构化
 生成结果 hint_only + provenance + source commit
-6 条新测试；全量 381 条通过
+6 条新测试；全量 382 条通过
 ```
 
 ### 工具发现阶段 4：证据边界强制
@@ -444,7 +444,7 @@ validate_finish 强制：
   supported/contradicted 必须至少引用一条非 hint 本地证据
   只有 plugin.* / hint_only 引用会被拒绝
   strict guard 的 handler/链/请求源要求保持
-1 条新测试；全量 381 条通过（含后续端到端/onboarding/adapter v2 测试）
+1 条新测试；全量 382 条通过（含后续端到端/onboarding/adapter v2 测试）
 ```
 
 ### 工具发现端到端 fixture
@@ -452,7 +452,7 @@ validate_finish 强制：
 ```text
 validate → scaffold → PluginRegistry → hint_only 调用
 新增 test_tool_pipeline.py 1 条 + 索引完整性测试 1 条
-全量 381 条通过（含后续 onboarding/adapter v2 测试）
+全量 382 条通过（含后续 onboarding/adapter v2 测试）
 ```
 
 ### 真实候选：Binwalk 完成全流程
@@ -501,7 +501,7 @@ Binwalk 真实一条命令验证：
   plugin_test=list_signatures ok
   status=ready_for_review
 
-新增 7 条 onboarding 测试；全量 381 条通过（含后续 adapter v2 测试）。
+新增 7 条 onboarding 测试；全量 382 条通过（含后续 adapter v2 测试）。
 ```
 
 ### 工具适配协议 v2
@@ -520,6 +520,8 @@ detail：
   fwmap 地址统一 0x 规范化
   tools/check_fwmap_alignment.py 用 IDA function_at 复核
   当前 TRENDnet：25 检查，15 match，0 mismatch，10 unresolved（data/low）
+  AC15 复验：25 检查，25 match，0 mismatch，0 unresolved（aligned）
+    table 端点通过 handler_name → IDA function_by_name 回退对齐
 
 complete：
   scaffold/onboarding 支持 mode=complete、summary 可选、summary_field、
@@ -534,9 +536,21 @@ complete：
   实质性结论仍必须引用非 hint 本地证据；strict guard 不变
 
 新增测试：
-  fwmap detail 4、alignment 4、evidence classes 2、
+  fwmap detail 4、alignment 5、evidence classes 2、
   scaffold complete 3、onboarding preflight/complete 3
-全量 381 条通过。
+全量 382 条通过。
+```
+
+### AC15 上 Agent 消费 fwmap 明细
+
+```text
+run：runs/explore-20261216-152814-8b8490
+objective balanced / completed / insufficient_evidence
+调用：
+  plugin.fwmap.m2（明细）
+  candidate_queue
+  extract_chains / entry_role / decompile
+模型能读取 m2 端点明细并转回本地函数复核。
 ```
 
 ### Agent 调用 binwalk 插件

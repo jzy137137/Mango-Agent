@@ -45,14 +45,27 @@ def compare_endpoints(endpoints, ida, limit=25):
                'fwmap_function': item.get('function'),
                'fwmap_handler': item.get('handler_name'),
                'ida_function': None, 'ida_address': None,
-               'status': 'unresolved'}
-        try:
-            resolved = ida.execute('function_at', {'address': address})
-        except Exception:
-            resolved = None
+               'resolved_by': None, 'status': 'unresolved'}
+        resolved = None
+        is_hex_address = bool(re.fullmatch(r'0x[0-9a-fA-F]+', address))
+        if is_hex_address:
+            try:
+                resolved = ida.execute('function_at', {'address': address})
+                row['resolved_by'] = 'address'
+            except Exception:
+                resolved = None
+        if not (isinstance(resolved, dict) and resolved.get('address')) and item.get('handler_name'):
+            # fwmap can map a route to a handler through a dispatch table without
+            # exposing a code address ("table"). Fall back to the handler name.
+            try:
+                resolved = ida.execute('function_by_name', {'name': item['handler_name']})
+                if isinstance(resolved, dict) and resolved.get('address'):
+                    row['resolved_by'] = 'handler_name'
+            except Exception:
+                resolved = None
         if isinstance(resolved, dict) and resolved.get('address'):
             row['ida_address'] = normalize_address(resolved.get('address'))
-            row['ida_function'] = resolved.get('name')
+            row['ida_function'] = resolved.get('name') or item.get('handler_name')
             if _same_entity(fw_name, row['ida_function']):
                 row['status'] = 'match'
             elif fw_name:

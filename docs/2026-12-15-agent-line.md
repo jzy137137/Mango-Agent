@@ -243,7 +243,7 @@ discovery_mode=False（seeded）：
 profile 识别：ac15 / ac20 / trendnet-tew818dru / generic
 fwmap 工具：8 个插件工具，Agent 显式与自主均能调用
 strict guard：未放宽
-测试：381 条通过（含 adapter v2 及 onboarding 扩展）
+测试：382 条通过（含 adapter v2 及 onboarding 扩展）
 文档：补齐
 推送：Agent 收口提交推送
 模型波动：formSetRebootTimer 这类边界样本仍有采样敏感性

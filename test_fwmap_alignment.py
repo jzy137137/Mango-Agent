@@ -5,16 +5,22 @@ from agent_layer import fwmap_alignment
 
 
 class FakeIDA:
-    def __init__(self, functions):
+    def __init__(self, functions, names=None):
         self.functions = functions
+        self.names = names or {}
 
     def execute(self, tool, args):
-        if tool != 'function_at':
-            raise AssertionError(tool)
-        value = self.functions.get(args['address'])
-        if value is None:
-            raise ValueError('not found')
-        return value
+        if tool == 'function_at':
+            value = self.functions.get(args['address'])
+            if value is None:
+                raise ValueError('not found')
+            return value
+        if tool == 'function_by_name':
+            value = self.names.get(args['name'])
+            if value is None:
+                raise ValueError('not found')
+            return value
+        raise AssertionError(tool)
 
 
 class TestFwmapAlignment(unittest.TestCase):
@@ -53,6 +59,17 @@ class TestFwmapAlignment(unittest.TestCase):
     def test_empty_endpoints_are_unverified(self):
         report = fwmap_alignment.compare_endpoints([], FakeIDA({}))
         self.assertEqual(report['alignment'], 'unverified')
+
+    def test_table_endpoint_resolves_by_handler_name(self):
+        ida = FakeIDA({}, names={'formAdvGetLanIp': {'address': '0x7000', 'name': 'formAdvGetLanIp'}})
+        endpoints = [{'uri': '/goform/AdvGetLanIp', 'address': 'table',
+                      'function': '<table>', 'handler_name': 'formAdvGetLanIp'}]
+        report = fwmap_alignment.compare_endpoints(endpoints, ida)
+        self.assertEqual(report['alignment'], 'aligned')
+        row = report['checked_endpoints'][0]
+        self.assertEqual(row['status'], 'match')
+        self.assertEqual(row['resolved_by'], 'handler_name')
+        self.assertEqual(row['ida_address'], '0x7000')
 
 
 if __name__ == '__main__':

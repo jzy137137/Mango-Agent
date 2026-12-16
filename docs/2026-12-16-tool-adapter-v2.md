@@ -204,6 +204,33 @@ AC20 对齐尚未重跑（当前 IDA 未加载 AC20）。
 runs/fwmap-ida-alignment-report.json
 ```
 
+### AC15 复验（2026-12-16）
+
+IDA 切到 AC15 后重新运行：
+
+```text
+binary：D:\chatgpt\ac15-reference\squashfs-root\bin\httpd
+m2 shown：25（总端点 184）
+match：25
+mismatch：0
+unresolved：0
+alignment：aligned
+```
+
+第一次 AC15 检查里有 11 个 `address="table"` 的端点被记为 unresolved；
+它们的 `handler_name` 是已知的。新增了按 handler name 回退到
+`function_by_name` 的检查后，这 11 个也全部与 IDA 对齐：
+
+```text
+resolved_by = address 或 handler_name
+```
+
+报告：
+
+```text
+runs/ac15-fwmap-alignment-report.json
+```
+
 ## 4. complete 模式
 
 adapter spec 增加：
@@ -325,12 +352,12 @@ fwmap m2/m3 或完整工具说 supported
 ```text
 新增：
   test_fwmap_detail.py：4
-  test_fwmap_alignment.py：4
+  test_fwmap_alignment.py：5
   test_evidence_classes.py：2
   test_plugin_scaffold.py：+3 complete 模式
   test_tool_onboarding.py：+3 preflight/complete
 
-全量：381 条通过
+全量：382 条通过
 ```
 
 ## 8. 当前边界
