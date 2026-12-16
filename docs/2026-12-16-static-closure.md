@@ -219,16 +219,63 @@ Agent 输出 supported/insufficient/contradicted
 
 ## 4. 跨厂商
 
-当前环境只有：
+当前环境已找到三个厂商的 httpd：
 
 ```text
 D:\chatgpt\ac15-reference\squashfs-root\bin\httpd   (Tenda AC15)
 D:\chatgpt\ac20-reference\squashfs-root\bin\httpd   (Tenda AC20)
 D:\chatgpt\trendnet-tew818dru\squashfs-root\usr\sbin\httpd (TRENDnet)
+D:\chatgpt\mango-agent\runs\fwmap-baseline\dir816l-fwmap-unpack\7z\usr\sbin\httpd (D-Link DIR-816L)
 ```
 
-没有第三个非 Tenda/TRENDnet 厂商固件，因此本轮无法做新的跨厂商验证。
-需要额外固件后才能补。
+### 4.1 D-Link DIR-816L 固件（新增非 Tenda/TRENDnet）
+
+固件镜像：
+
+```text
+D:\chatgpt\20150722_1510_DIR_816LA1A_2.5.3_sdk-master.bin
+sha256：e04f0b160adf8e78ad5876b164dd52f47acd1c1b46fb6d96f4aa1698be7079b5
+```
+
+binwalk 扫描：
+
+```text
+offset 0x160000：SquashFS 4.0 little-endian lzma，inode 1455
+```
+
+复用了旧 `mango-agent` 运行目录里已有的解包 rootfs：
+
+```text
+D:\chatgpt\mango-agent\runs\fwmap-baseline\dir816l-fwmap-unpack\7z
+httpd sha256：8dc8fbaf8812afdb87af9ee482b9312be04eb56c759a1d5fd93708f468210ece
+```
+
+（当前 binwalk sandbox 没有 `sasquatch`，直接 `-e` 只能抽出 squashfs 镜像；旧目录里已有解包结果。）
+
+在 D-Link httpd 上直接运行 `plugin.fwmap.run`：
+
+```text
+status=completed
+content_mode=complete
+environment={static: passed, dynamic: not_run}
+routes=5
+endpoints=1
+candidates=8
+auth_total=1
+evidence_class=tool_reported
+```
+
+说明 fwmap 完整静态工具在 D-Link 固件上可以正常跑通，且仍是 tool_reported。
+
+限制：
+
+```text
+规则线和 Agent 尚未在 D-Link 上运行：
+  study_pipeline / Agent 需要 IDA 加载该 httpd；
+  当前 IDA 仍加载 AC15。
+```
+
+这一点需要后续把 IDA 切到 D-Link httpd 后才能补规则/Agent 的跨厂商结果。
 
 ## 5. 静态边界冻结
 
