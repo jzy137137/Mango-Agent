@@ -448,10 +448,11 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
         instructions += ('\nYou have not used the local analysis tools yet. Before more low-level '
                          'queries, call extract_chains/classify_source/entry_role on the candidate '
                          'functions; a supported finding needs chain and reachability evidence.')
+    complete_result = _has_complete_tool_result(state)
     if (state.get('stability_guard') and state.get('analysis_kind') == 'autonomous'
             and state.get('tool_calls', 0) >= 1):
-        missing_tools = [name for name in ('extract_chains', 'entry_role')
-                         if name not in local_used]
+        missing_tools = [] if complete_result else [
+            name for name in ('extract_chains', 'entry_role') if name not in local_used]
         if missing_tools:
             instructions += ('\nStability guard: before finishing, call the missing local '
                              'analysis tool(s): ' + ', '.join(missing_tools) + '.')
@@ -461,6 +462,11 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          'external_input_candidate chain source. Handler_callee helpers must be '
                          'attributed to their handler or reported insufficient; config-only, '
                          'unreachable, or unverified findings are insufficient_evidence.')
+    if complete_result:
+        instructions += ('\nA complete external tool result is available and is tool_reported/hint. '
+                         'You may absorb its result/summary/artifacts to decide next steps; a supported '
+                         'finding still requires local handler/chain/request evidence, otherwise finish '
+                         'with insufficient_evidence and name the local verification you would do next.')
     resolved_names = set()
     wrappers = set()
     for evidence in state.get('evidence') or []:
@@ -801,8 +807,10 @@ def validate_finish(decision, state):
     if (state.get('stability_guard') and state.get('analysis_kind') == 'autonomous'
             and not state.get('batch_candidate')):
         successful_tools = {e['tool'] for e in state['evidence'] if e.get('ok')}
-        missing_tools = [name for name in ('extract_chains', 'entry_role')
-                         if name not in successful_tools]
+        complete_result = _has_complete_tool_result(state)
+        missing_tools = [] if complete_result else [
+            name for name in ('extract_chains', 'entry_role')
+            if name not in successful_tools]
         if missing_tools:
             raise ValueError('Stability guard: successful evidence required from '
                              + ', '.join(missing_tools) + ' before finishing')
@@ -839,6 +847,25 @@ def _is_hint_evidence(evidence):
             return True
         inner = result.get('result')
         if isinstance(inner, dict) and inner.get('hint_only') is True:
+            return True
+    return False
+
+
+def _content_mode(value):
+    if isinstance(value, dict):
+        if value.get('content_mode') == 'complete':
+            return 'complete'
+        inner = value.get('result')
+        if isinstance(inner, dict):
+            return _content_mode(inner)
+    return None
+
+
+def _has_complete_tool_result(state):
+    for evidence in state.get('evidence') or []:
+        if not evidence.get('ok'):
+            continue
+        if _content_mode(evidence.get('result')) == 'complete':
             return True
     return False
 

@@ -154,7 +154,7 @@ never install or execute a candidate without explicit human approval.
 测试：
   test_tool_search.py 9 条通过
   包含 Agent discovery 提示词中出现 toolsearch 的集成测试
-  全量测试 382 条通过
+  全量测试 387 条通过
 ```
 
 ### Agent 提示
@@ -449,10 +449,10 @@ plugins/binwalk/
   plugin.py
 ```
 
-当前 PluginRegistry 共 13 个工具：
+当前 PluginRegistry 共 14 个工具：
 
 ```text
-fwmap 8 个
+fwmap 9 个
 toolsearch 3 个
 binwalk 2 个
 ```
@@ -530,7 +530,7 @@ id 唯一
 目前全量测试：
 
 ```text
-382 条通过
+387 条通过
 ```
 
 ## 阶段 4：计划
@@ -582,7 +582,7 @@ strict supported guard 要求 handler / 请求源 / extract_chains
 test_supported_requires_non_hint_evidence_citation
 仅引用 plugin.fwmap.m2 的 supported → 拒绝
 引用本地 extract_chains → 通过
-全量测试 382 条通过
+全量测试 387 条通过
 ```
 
 ## 当前边界
@@ -710,7 +710,7 @@ binwalk 之前已经人工验证并放入 plugins/binwalk；
 
 ```text
 test_tool_onboarding.py：7 条通过
-全量：382 条通过
+全量：387 条通过
 ```
 
 后续适配协议 v2（fwmap 明细、地址对齐、complete 模式、证据等级）见

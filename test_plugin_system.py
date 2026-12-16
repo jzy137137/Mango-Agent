@@ -19,6 +19,7 @@ class TestPluginSystem(unittest.TestCase):
         self.assertIn('plugin.fwmap.m2', registry.tools)
         self.assertIn('plugin.fwmap.m3', registry.tools)
         self.assertIn('plugin.fwmap.auth', registry.tools)
+        self.assertIn('plugin.fwmap.run', registry.tools)
         self.assertIn('plugin.binwalk.scan', registry.tools)
         self.assertIn('plugin.binwalk.list_signatures', registry.tools)
         self.assertEqual(registry.errors, [])

@@ -347,35 +347,83 @@ fwmap m2/m3 或完整工具说 supported
 → 系统直接 supported
 ```
 
+### fwmap complete 真实实现与对比（AC15）
+
+在 `plugins/fwmap` 新增 `plugin.fwmap.run`：
+
+```text
+输入：binary（必填）+ rootfs（可选）
+内部：routes（有 rootfs 时）+ m2 + m3 + auth
+输出：content_mode=complete、status、counts、result、summary、
+      environment={static, dynamic=not_run}、limits、errors
+不接 autopilot；不运行动态验证
+```
+
+AC15 真实结果：
+
+```text
+routes=113
+endpoints=184
+candidates=8
+auth_total=184
+status=completed
+environment={static: passed, dynamic: not_run}
+```
+
+Agent 对比：
+
+```text
+detail：
+  run explore-20261216-152814-8b8490
+  5 rounds / 16 tools / completed / insufficient_evidence
+  调 fwmap.m2 + candidate_queue + extract_chains + entry_role + decompile
+
+complete：
+  run explore-20261216-154014-6de137
+  2 rounds / 3 tools / completed / insufficient_evidence
+  调 functions / string_page / plugin.fwmap.run
+  Agent 吸收完整结果后直接总结并给下一步，没有调用本地链/入口工具
+```
+
+结论：
+
+```text
+complete 明显减少调用轮次；
+detail 保留更多本地证据链；
+两者都未产生 supported（本轮 cmdi discovery）；
+complete 结果仍是 tool_reported，strict supported 仍需本地证据。
+```
+
 ## 7. 测试
 
 ```text
 新增：
   test_fwmap_detail.py：4
   test_fwmap_alignment.py：5
-  test_evidence_classes.py：2
+  test_evidence_classes.py：3
   test_plugin_scaffold.py：+3 complete 模式
   test_tool_onboarding.py：+3 preflight/complete
+  test_fwmap_complete.py：4
 
-全量：382 条通过
+全量：387 条通过
 ```
 
 ## 8. 当前边界
 
 ```text
 fwmap m2/m3/auth：detail 已实现并真实验证
-fwmap complete 全流程：尚未接（autopilot/dynamic 仍需环境）
+fwmap complete 静态流程：已实现并真实验证（dynamic=not_run）
 binwalk：已重新生成 v2 envelope
 toolsearch：不属于分析证据，保持 discovery 语义
 其他索引工具：仍未真实验证
-地址对齐：TRENDnet partial；AC20 待 IDA 切换后复验
+地址对齐：AC15 aligned 25/25；TRENDnet partial；AC20 待 IDA 切换后复验
 ```
 
 ## 9. 下一步
 
 ```text
 1. 切 IDA 到 AC20，复跑 fwmap ↔ IDA 对齐
-2. 选一个完整工具（或 fwmap 静态完整工作流）做真实 complete 模式
+2. 评估 detail vs complete 对 Agent 调用次数/结论质量的影响
 3. 接 unblob/radare2 等 detail 工具时复用同一 recipe
-4. 评估 detail vs complete 对 Agent 调用次数/结论质量的影响
+4. 决定完整工具的 external_report 采信策略
 ```

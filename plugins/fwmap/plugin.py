@@ -364,6 +364,80 @@ def _ghidra_tool(args, tool):
                 'hint_only': True, 'provenance': 'fwmap'}
 
 
+def _complete(args):
+    """One-call static workflow: routes + m2 + m3 + auth, no autopilot/dynamic."""
+    binary = Path(str(args.get('binary') or '')).expanduser()
+    if not binary.is_file():
+        return {'ok': False, 'summary': f'binary not found: {binary}'}
+    rootfs = Path(str(args.get('rootfs') or '')).expanduser() if args.get('rootfs') else None
+    components = {}
+    errors = []
+    limits = [
+        'autopilot not used; only static routes/m2/m3/auth are aggregated',
+        'dynamic verification not run: requires Linux/QEMU environment',
+        'component detail is truncated by each detail tool limit',
+    ]
+    if rootfs and rootfs.is_dir():
+        routes = _routes({'binary': str(binary), 'rootfs': str(rootfs)})
+        components['routes'] = routes
+        if not routes.get('ok'):
+            errors.append({'component': 'routes', 'summary': routes.get('summary')})
+    else:
+        limits.append('rootfs not provided; routes were not run')
+    for name in ('m2', 'm3', 'auth'):
+        result = _ghidra_tool({'binary': str(binary)}, name)
+        components[name] = result
+        if not result.get('ok'):
+            errors.append({'component': name, 'summary': result.get('summary')})
+    static_ok = [name for name in ('m2', 'm3', 'auth')
+                 if components.get(name, {}).get('ok')]
+    if not static_ok:
+        return {'ok': False, 'summary': 'fwmap complete static failed: no component succeeded',
+                'errors': errors, 'components': components}
+    m2 = components.get('m2') or {}
+    m3 = components.get('m3') or {}
+    auth = components.get('auth') or {}
+    routes = components.get('routes') or {}
+    m2_detail = m2.get('result') or {}
+    m3_detail = m3.get('result') or {}
+    auth_detail = auth.get('result') or {}
+    counts = {
+        'routes': routes.get('route_count'),
+        'endpoints': m2_detail.get('total_endpoints'),
+        'candidates': m3_detail.get('total_candidates'),
+        'auth_total': auth_detail.get('total_endpoints'),
+    }
+    status = 'completed' if not errors else 'partial'
+    summary = (
+        f"fwmap static complete: status={status}, routes={counts['routes']}, "
+        f"endpoints={counts['endpoints']}, candidates={counts['candidates']}, "
+        f"auth={counts['auth_total']}; dynamic=not_run"
+    )
+    return {
+        'ok': True,
+        'tool': 'run',
+        'status': status,
+        'binary': str(binary),
+        'summary': summary,
+        'counts': counts,
+        'result': {
+            'routes': routes or None,
+            'm2': m2 or None,
+            'm3': m3 or None,
+            'auth': auth or None,
+        },
+        'errors': errors,
+        'environment': {'static': 'passed' if not errors else 'partial',
+                        'dynamic': 'not_run'},
+        'artifacts': {},
+        'limits': limits,
+        'content_mode': 'complete',
+        'evidence_class': 'tool_reported',
+        'hint_only': True,
+        'provenance': 'fwmap',
+    }
+
+
 def main():
     request = json.load(sys.stdin)
     arguments = request.get('arguments') or {}
@@ -380,6 +454,8 @@ def main():
         result = _knowledge(arguments)
     elif tool in {'m2', 'm3', 'auth'}:
         result = _ghidra_tool(arguments, tool)
+    elif tool == 'run':
+        result = _complete(arguments)
     else:
         result = {'ok': False, 'summary': f'unknown tool: {tool}'}
     if isinstance(result, dict) and result.get('ok') and result.get('hint_only'):

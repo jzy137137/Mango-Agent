@@ -41,6 +41,27 @@ class TestEvidenceClasses(unittest.TestCase):
         self.assertFalse(agent._is_hint_evidence(
             {'tool': 'decompile', 'evidence_class': 'local_evidence', 'result': 'code'}))
 
+    def test_complete_result_allows_finish_without_local_chain_tools(self):
+        complete = {'id': 'E0001', 'ok': True, 'tool': 'plugin.fwmap.run',
+                    'evidence_class': 'tool_reported',
+                    'result': {'plugin': 'fwmap', 'tool': 'run',
+                               'result': {'ok': True, 'content_mode': 'complete',
+                                          'hint_only': True}}}
+        state = {'stability_guard': True, 'analysis_kind': 'autonomous',
+                 'evidence': [complete]}
+        decision = {'status': 'insufficient_evidence', 'summary': 'tool_reported only',
+                    'evidence': [], 'missing_evidence': [], 'findings': []}
+        agent.validate_finish(decision, state)
+
+        detail = {'id': 'E0002', 'ok': True, 'tool': 'plugin.fwmap.m2',
+                  'result': {'plugin': 'fwmap', 'tool': 'm2',
+                             'result': {'ok': True, 'content_mode': 'detail',
+                                        'hint_only': True}}}
+        with self.assertRaises(ValueError):
+            agent.validate_finish(decision, {'stability_guard': True,
+                                             'analysis_kind': 'autonomous',
+                                             'evidence': [detail]})
+
 
 if __name__ == '__main__':
     unittest.main()
