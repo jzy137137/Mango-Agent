@@ -32,7 +32,8 @@ validator 识别：
   仍只进 review
 
 裸路由：
-  支持 telnet/backdoor/upgrade；继续排除 MIME 与非路由字符串
+  尝试支持裸标识符后发现 TRENDnet 数据表严重过映射，已回退；
+  保留带 /、扩展名、前缀或 * 的精确路由形状
 ```
 
 ### 1.2 AC15 定向规则检查
@@ -104,25 +105,95 @@ formSetSafeWanWebMan    0x75108  demoted（1 条链）
 fromWizardHandle        0x503c4  demoted（36 条链）
 ```
 
-结论：本轮 TAINT_RETURNERS / validator / 裸路由通用化修复
+结论：本轮 TAINT_RETURNERS / validator 通用化修复
 没有改变 AC15 35 CVE 真值的 keep 覆盖（32/35）。
+该 35 真值回归在裸路由回退前运行；回退只影响数据表裸标识符映射，
+TRENDnet 上已复验；AC15 上回退后的复跑待切回 AC15 后再确认。
 完整摘要已保存为 `bench/ac15-truth35-regression-summary.json`。
 
 注意：这是 35 个真值入口，不是 333 全量；完整 333 全量未在本轮运行。
 
 ### 1.5 TRENDnet
 
-限制：IDA 当前为 AC15，尚未在本轮复跑 TRENDnet。
-此前用户规则改动后的记录为：
+IDA 切到 TRENDnet TEW-818DRU 后完成复验。
+
+方法：
 
 ```text
-data-table handler 45 → 46
-keep 4 / review 6 / demoted 7 / unresolved 30
-NTP 链经 sub_3FAE8 过滤后进入 review
+agent.py batch --collect-only
+  → 181 个危险符号调用者
+entry_chain.role
+  → 47 个可达候选
+statement_taint.analyze + function_keep.build
+  → 函数级 keep/review/demoted/unresolved
 ```
 
-本轮通用化修复（TAINT_RETURNERS / validator 泛化 / 裸路由）尚未在
-TRENDnet 上复验；需要把 IDA 切回 TRENDnet httpd 后再跑。
+脚本与结果：
+
+```text
+tools/validate_rule_candidates.py
+runs/trendnet-rule-validate/rule-validation.json
+runs/trendnet-rule-validate/rule-validation-baseline.json
+```
+
+门禁结果：
+
+```text
+table_handlers = 46
+路由修复：
+  backdoor* → sub_48CB0
+  goform/wizardset* → sub_420B0
+  **.gif → sub_C4D8
+  wps.asp → sub_452E8
+```
+
+47 个可达候选判定：
+
+```text
+keep 5 / review 5 / demoted 7 / unresolved 30
+```
+
+当前结果与修复前 commit 7ac3ca3 **逐函数一致**（47/47 无差异）：
+
+```text
+当前：    keep 5 / review 5 / demoted 7 / unresolved 30
+修复前：  keep 5 / review 5 / demoted 7 / unresolved 30
+```
+
+可见文档记录的旧基线是 `keep 4 / review 6`；差异来自 `sub_3B300`：
+修复前代码同样把 `sub_3B300` 判为 keep，因此不是本轮改动引入的回归。
+后续如要统一验收数字，需要明确以哪一版计数为准。
+
+NTP 过滤器：
+
+```text
+sub_4A5A8：review（validated-by-sub_3FAE8 / strchr）
+sub_3FF50：review（validated-by-sub_3FAE8 / strchr）
+```
+
+### 1.6 裸路由回退
+
+验证过程中发现：本轮曾把裸标识符（`telnet` / `backdoor` /
+`wps_display` 等）当作路由，导致：
+
+```text
+table_handlers：46 → 230
+reachable：47 → 166
+```
+
+原因是镜像表扫描也会看到大量普通回调名。已回退裸路由支持；
+回退后 TRENDnet 恢复为 table_handlers=46、reachable=47，
+并与修复前 47/47 一致。
+
+代价：真正无前缀/无扩展名/无 `*` 的裸路由暂时识别不到，
+需要后续用上下文信号而不是简单枚举。
+
+旧记录（修复前）：
+
+```text
+数据表 handler 45 → 46
+NTP sub_4A5A8 / sub_3FF50 进入 review
+```
 
 ## 2. Agent 线静态评测
 
@@ -242,6 +313,35 @@ evidence：local_evidence=2（functions/string_page），tool_reported=1（compl
    最初让 Agent “优先调用 complete”，模型仍全部选择本地工具，
    因此这组结果不能算 complete 组；正式 complete 组需要使用 allowlist 或更强约束。
 
+### 2.4 TRENDnet 正常循环验证
+
+在 IDA 加载 TRENDnet 后，验证“complete → 本地复核”的正常循环：
+
+```text
+run：runs/explore-20261216-200010-5d1bfd
+任务：先调用 plugin.fwmap.run，再分析 sub_4A5A8 NTP 链是否被过滤
+rounds=5 / tool_calls=9 / elapsed=172.81s
+tools：functions, string_page, plugin.fwmap.run, entry_role,
+       decompile, classify_source, extract_chains, ...
+结果：completed / insufficient_evidence
+```
+
+Agent 的结论：
+
+```text
+sub_4A5A8 的时间/时区参数经 sub_3FAE8 过滤后才进入 nvram_set/sprintf/system
+extract_chains 没有给出绕过过滤直达 system 的有效证据
+strict guard 拒绝 supported
+```
+
+这组验证说明：
+
+```text
+1. complete 工具可以作为第一轮线索
+2. Agent 会继续用本地工具复核
+3. 遇到已过滤链时没有把它误报为 supported
+```
+
 ## 3. 规则线 vs Agent 对比
 
 当前小样本：
@@ -355,17 +455,22 @@ AC15 5 入口 benchmark smoke
 AC15 35 CVE 真值回归：32/35 keep，与修复前基线一致
 Agent 本地小工具 vs complete-only 静态对比（3 正 1 负）
 非 Tenda/TRENDnet：D-Link DIR-816L fwmap 完整静态流程 completed
+TRENDnet 规则复验：47 可达，5 keep / 5 review / 7 demoted / 30 unresolved
+  与修复前 commit 逐函数一致；table_handlers=46
+  验证中发现裸路由过映射并已回退
+TRENDnet Agent 正常循环：complete → 本地复核，NTP 过滤链 insufficient
 工程边界与证据等级确认
 ```
 
 仍需：
 
 ```text
-1. 在 IDA 切到 TRENDnet 后复跑规则回归（本轮 IDA 为 AC15）
+1. 在 IDA 切回 AC15 后复跑 35 真值（裸路由回退后确认）
 2. 在 IDA 切到 D-Link httpd 后补 D-Link 的规则/Agent 静态验证
    （fwmap 完整静态流程已验证完成）
-3. 评估 complete 模式如何降低截断/选择目标（artifact 或 target-filter）
-4. Agent 样本只有 3 正 1 负，后续可扩到更多真值/负样本
+3. 扩大 Agent 样本（3 正 1 负 → 更多真值/负样本）
+   并补充“complete → 本地复核”的正常循环评测
+4. 评估 complete 模式如何降低截断/选择目标（artifact 或 target-filter）
 5. 333 全量 benchmark 未运行（仅在 35 真值入口上做回归）
 ```
 
@@ -379,8 +484,10 @@ bench/entries-ac15-smoke.json
 bench/agent-static-eval-results.json
 bench/ac15-truth35-regression-summary.json
 tools/summarize_truth_benchmark.py
+tools/validate_rule_candidates.py
 docs/2026-12-16-static-closure.md
 runs/study-bench/ac15-smoke-regression/
 runs/study-bench/ac15-truth35-regression/
+runs/trendnet-rule-validate/
 runs/explore-20261216-*/（Agent eval）
 ```

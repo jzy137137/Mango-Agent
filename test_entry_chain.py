@@ -213,9 +213,11 @@ class TestEntryChain(unittest.TestCase):
         self.assertTrue(entry_chain._route_like("/goform/SetX"))
         self.assertTrue(entry_chain._route_like("backdoor*"))
         self.assertTrue(entry_chain._route_like("goform/wizardset*"))
-        self.assertTrue(entry_chain._route_like("telnet"))
-        self.assertTrue(entry_chain._route_like("backdoor"))
-        self.assertTrue(entry_chain._route_like("upgrade"))
+        # Bare identifiers are excluded: the image table scan sees ordinary
+        # callback names too and accepting them over-maps handlers.
+        self.assertFalse(entry_chain._route_like("telnet"))
+        self.assertFalse(entry_chain._route_like("backdoor"))
+        self.assertFalse(entry_chain._route_like("wps_display"))
         self.assertFalse(entry_chain._route_like("image"))
         self.assertFalse(entry_chain._route_like("not a route"))
 

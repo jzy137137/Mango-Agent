@@ -83,7 +83,7 @@ test_named_single_check_validator_is_detected（新增 check_xss + true/false + 
 
 这些情况下可能留在 keep，需要后续扩展，但不会因此把已识别过滤器误降级。
 
-## 3. 裸路由支持
+## 3. 裸路由：尝试后回退
 
 `entry_chain._route_like` 之前只接受：
 
@@ -94,34 +94,47 @@ goform/ cgi-bin/ boafrm/ 前缀
 * 结尾
 ```
 
-这会排除数据表里的裸路由名，例如：
+本轮曾尝试接受保守裸标识符（`telnet` / `backdoor` / `upgrade`），
+但在 TRENDnet 验证时出现了严重过映射：
 
 ```text
-telnet
-backdoor
-upgrade
+table_handlers：46 → 230
+reachable：47 → 166
+大量 wps_display / wps_reg 等普通回调名被当成路由
 ```
 
-现在支持保守的裸标识符：
+原因是镜像数据表扫描会看到大量普通字符串/回调名，裸标识符无法与
+真实裸路由区分。因此已回退：
 
 ```text
-^[A-Za-z][A-Za-z0-9_-]{2,63}$
+不再接受裸标识符
+保留 / 开头、扩展名、goform//cgi-bin//boafrm/ 前缀、* 结尾
+继续排除 MIME
 ```
 
-同时排除：
+回退后 TRENDnet：
 
 ```text
-image/gif / text/html / application/...（含 /）
-image / text / application / audio / video 这些 MIME 顶层词
-非标识符、含空格等
+table_handlers = 46
+reachable = 47
+与修复前一致
+```
+
+代价：
+
+```text
+真正的裸路由（无前缀/无扩展名/无 *）仍识别不到；
+后续如果要支持，需要一个不会把普通回调名当路由的上下文信号，
+不能简单接受所有裸标识符。
 ```
 
 测试：
 
 ```text
 test_route_shape_rejects_mime_types
-  新增 telnet / backdoor / upgrade 正向
-  新增 image / not a route 反向
+  telnet / backdoor / wps_display 反向
+  image / not a route 反向
+  带模式的路由保持正向
 ```
 
 ## 4. 验证

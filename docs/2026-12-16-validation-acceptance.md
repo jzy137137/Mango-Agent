@@ -1,0 +1,108 @@
+# 静态效果验证与验收表（2026-12-16）
+
+## 1. 验收范围
+
+```text
+规则线：AC15 35 CVE 真值、TRENDnet 规则复验
+Agent 线：本地小工具、complete-only、complete → 本地复核循环
+跨厂商：TRENDnet Agent/规则、D-Link 工具层
+不包含：动态验证、autopilot、external_report 采信
+```
+
+## 2. 验收结果表
+
+| 项目 | 标准 | 结果 | 判定 |
+|---|---|---|---|
+| AC15 35 CVE 真值 keep | 不低于修复前 32/35 | 32 keep / 2 demoted / 1 unresolved | 通过 |
+| AC15 5 入口 smoke | 全部完成 | 5/5 completed | 通过 |
+| TRENDnet 规则 47 可达 | 与修复前逐函数一致 | 47/47 一致（5 keep / 5 review / 7 demoted / 30 unresolved） | 通过 |
+| TRENDnet data-table handler | 46，路由修复保留 | 46；backdoor*/wizard*/wps.asp/**.gif 路由正确 | 通过 |
+| TRENDnet NTP 过滤 | sub_4A5A8 / sub_3FF50 为 review | 均为 review（validated-by-sub_3FAE8/strchr） | 通过 |
+| 裸路由回归 | 不引入过度 handler 映射 | 曾 46→230，已回退；回退后 46 | 通过（已修复） |
+| Agent strict guard | complete 不能直接 supported | complete-only 0/3 supported，负样本 0/1 | 通过 |
+| Agent 正常循环 | complete → 本地复核可工作 | TRENDnet NTP：5 rounds/9 tools/172.81s → insufficient | 通过（功能） |
+| Agent 检出效果 | 扩大样本后评估 | 仅 3 正 1 负；本地 2/3 supported，1 budget_exhausted | 待补 |
+| D-Link 规则/Agent | 在 D-Link 上跑通 | fwmap complete 已通；规则/Agent 待 IDA 切换 | 待补 |
+| AC15 回退后复验 | 裸路由回退后复跑 35 | 待 IDA 切回 AC15 | 待补 |
+| AC20 | 地址对齐 25/25 | 已通过；规则/Agent 未系统评估 | 部分 |
+| 333 全量 | 全量回归 | 未运行 | 待补 |
+
+## 3. 验证过程中发现并修复的问题
+
+### 裸路由过映射
+
+```text
+改前（修复前代码）TRENDnet：
+  table_handlers = 46
+  reachable = 47
+  decisions = 5 keep / 5 review / 7 demoted / 30 unresolved
+
+尝试支持裸标识符后：
+  table_handlers = 230
+  reachable = 166
+
+回退后：
+  table_handlers = 46
+  reachable = 47
+  与修复前 commit 7ac3ca3 逐函数一致
+```
+
+结论：
+
+```text
+真正无前缀/无扩展名/无 * 的裸路由暂时放弃；
+不能用“接受所有裸标识符”的方式提升召回。
+```
+
+### 文档基线差异
+
+用户文档旧记录为 `keep 4 / review 6`，本次实测和修复前代码均为
+`keep 5 / review 5`。差异是 `sub_3B300`：
+
+```text
+修复前 commit 7ac3ca3：sub_3B300 也是 keep
+当前：sub_3B300 也是 keep
+```
+
+因此不是本轮改动引入的回归；后续验收应统一计数口径。
+
+## 4. 当前判定
+
+```text
+规则线：
+  AC15 验收通过（35 真值）
+  TRENDnet 复验通过（与修复前逐函数一致）
+  裸路由回归已回退并验证
+
+Agent：
+  功能验收通过（工具、循环、strict guard）
+  strict guard 验收通过（没有无本地证据的 supported）
+  效果验收待补（样本扩大 + 正常循环评测）
+
+跨厂商：
+  TRENDnet 规则/Agent 已验证
+  D-Link 工具层已验证；规则/Agent 待 IDA 切换
+```
+
+## 5. 仍需完成
+
+```text
+1. IDA 切回 AC15：裸路由回退后复跑 35 真值，扩 Agent 样本
+2. IDA 切到 D-Link httpd：补 D-Link 规则线/Agent 静态验证
+3. 扩大 Agent 样本后，形成最终验收结论
+```
+
+## 6. 产物
+
+```text
+docs/2026-12-16-static-closure.md
+docs/2026-12-16-validation-acceptance.md
+bench/agent-static-eval-results.json
+bench/ac15-truth35-regression-summary.json
+tools/validate_rule_candidates.py
+runs/trendnet-rule-validate/
+  batch-20261216-195502-8ec093/
+  rule-validation.json
+  rule-validation-baseline.json
+runs/explore-20261216-200010-5d1bfd/（TRENDnet normal loop）
+```

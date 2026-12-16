@@ -576,8 +576,8 @@ validator 泛化：
   仍只进 review，不 demote
 
 裸路由：
-  支持 telnet/backdoor/upgrade 等裸标识符
-  继续排除 MIME、非路由字符串
+  尝试支持裸标识符后 TRENDnet 数据表 46→230 过映射
+  已回退；保留 /、扩展名、前缀、* 的精确路由形状
 
 测试：396 条通过
 文档：docs/2026-12-16-rule-generality-fixes.md
@@ -609,7 +609,17 @@ Agent 静态对比（3 正 + 1 负）：
   D-Link DIR-816L fwmap complete：completed
     routes=5, endpoints=1, candidates=8, auth=1, dynamic=not_run
   D-Link 规则/Agent 需 IDA 切到该 httpd 后补
-  TRENDnet 本轮未复跑（IDA 当前 AC15）
+  TRENDnet 复验（IDA 切到 TEW-818DRU 后）：
+    181 dangerous callers → 47 reachable
+    5 keep / 5 review / 7 demoted / 30 unresolved
+    与修复前 commit 逐函数一致；table_handlers=46
+    sub_4A5A8 / sub_3FF50 进入 review
+    发现裸路由过映射（46→230 handlers）并已回退
+    AC15 35 真值回归在回退前运行；切回 AC15 后建议复跑确认
+  TRENDnet Agent 正常循环：
+    complete → 本地复核 sub_4A5A8 NTP
+    5 rounds / 9 tools / 172.81s / insufficient_evidence
+    NTP 被 sub_3FAE8 过滤，strict guard 拒绝 supported
 
 边界：
   complete = tool_reported；supported 仍需本地证据 + strict guard
@@ -617,6 +627,7 @@ Agent 静态对比（3 正 + 1 负）：
 
 总计：396 tests OK
 完整报告：docs/2026-12-16-static-closure.md
+验收表：docs/2026-12-16-validation-acceptance.md
 ```
 
 ### Agent 调用 binwalk 插件
