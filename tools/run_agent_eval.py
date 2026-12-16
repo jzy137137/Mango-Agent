@@ -65,7 +65,7 @@ def _state_summary(state, case):
     }
 
 
-def run_case(case, arm, manifest, timeout):
+def run_case(case, arm, manifest, timeout, max_rounds=10, max_tools=24):
     binary = manifest['binary']
     focus = case.get('focus') or 'general'
     label = LABELS.get(case.get('truth') or case.get('focus') or '', '漏洞')
@@ -74,16 +74,24 @@ def run_case(case, arm, manifest, timeout):
         task = (f"只分析 seed 指定的函数 {case['address']} {case['name']} 是否存在{label}；"
                 f"优先使用本地 extract_chains/entry_role/decompile 取证；给 finding 或 insufficient_evidence。")
         command += [task, '--binary', binary, '--focus', focus, '--objective', 'balanced',
-                    '--seed', case['address']]
+                    '--seed', case['address'], '--max-rounds', str(max_rounds),
+                    '--max-tools', str(max_tools)]
     else:
         rootfs = manifest.get('rootfs') or ''
-        task = (f"第一步调用 plugin.fwmap.run（binary 用当前 binary，rootfs 用 {rootfs}）获取完整静态结果；"
-                f"然后重点分析 {case['name']}（{case['address']}）是否存在{label}，"
+        task = (f"系统已预先调用 plugin.fwmap.run 并把完整结果放入证据（tool_reported，content_mode=complete）；"
+                f"请读取该结果，不要重复调用；然后重点分析 {case['name']}（{case['address']}）是否存在{label}，"
                 f"必要时调用本地 extract_chains/entry_role/decompile 复核；"
+                f"如果 extract_chains 的 sink 位于 helper 内，必须 function_by_name 解析 helper 并 decompile，"
+                f"核实 helper 的 sink/长度约束后才可结论；不要过早给 insufficient；"
                 f"最后给 finding 或 insufficient_evidence，不要仅凭 complete 结果判 supported。")
+        prelude_args = json.dumps({'binary': binary, 'rootfs': rootfs}, ensure_ascii=False)
         command += [task, '--binary', binary, '--focus', focus, '--objective', 'balanced',
+                    '--seed', case['address'],
+                    '--prelude-tool', 'plugin.fwmap.run',
+                    '--prelude-args', prelude_args,
                     '--tools',
-                    'plugin.fwmap.run,functions,string_page,decompile,extract_chains,entry_role,classify_source']
+                    'plugin.fwmap.run,functions,string_page,decompile,extract_chains,entry_role,classify_source',
+                    '--max-rounds', str(max_rounds), '--max-tools', str(max_tools)]
     try:
         proc = subprocess.run(command, cwd=str(ROOT), capture_output=True, text=True,
                               encoding='utf-8', errors='replace', timeout=timeout)
@@ -108,6 +116,8 @@ def main():
     parser.add_argument('--cases', help='Comma-separated case names (optional)')
     parser.add_argument('--out', required=True)
     parser.add_argument('--timeout', type=int, default=900)
+    parser.add_argument('--max-rounds', type=int, default=10)
+    parser.add_argument('--max-tools', type=int, default=24)
     args = parser.parse_args()
     manifest = json.loads(Path(args.manifest).read_text(encoding='utf-8'))
     cases = manifest.get('cases') or []
@@ -123,7 +133,8 @@ def main():
             if arm == 'loop' and not case.get('loop'):
                 continue
             print(f"[{arm}] {case['name']} {case['address']}", flush=True)
-            result = run_case(case, arm, manifest, args.timeout)
+            result = run_case(case, arm, manifest, args.timeout,
+                              max_rounds=args.max_rounds, max_tools=args.max_tools)
             row = {'arm': arm, 'name': case['name'], 'address': case['address'],
                    'label': case.get('label'), 'truth': case.get('truth')}
             row.update(result)

@@ -21,7 +21,8 @@ Agent 线：本地小工具、complete-only、complete → 本地复核循环
 | 裸路由回归 | 不引入过度 handler 映射 | 曾 46→230，已回退；回退后 46 | 通过（已修复） |
 | Agent strict guard | complete 不能直接 supported | complete-only 0/3 supported，负样本 0/1 | 通过 |
 | Agent 正常循环 | complete → 本地复核可工作 | TRENDnet NTP：5 rounds/9 tools/172.81s → insufficient | 通过（功能） |
-| Agent 检出效果（扩样本） | 扩大样本后评估 | 8 正 5 负：本地 3/8 supported，负样本 0/5；loop 0/4 | 未通过（召回不足） |
+| Agent 检出效果（初评） | 扩大样本后评估 | 8 正 5 负：本地 3/8 supported，负样本 0/5；loop 0/4 | 未通过（召回不足） |
+| Agent 检出效果（修复后） | local ≥7/8，负样本 0/5 | local 8/8，负样本 0/5；35 真值 32/35（与规则线一致）；loop 2/3 | 通过（local）；loop 部分 |
 | D-Link 规则/Agent | 在 D-Link 上跑通 | fwmap complete 已通；规则/Agent 待 IDA 切换 | 待补 |
 | AC15 回退后路由检查 | table_handlers/routes 与修复前一致 | table_handlers=0，route_strings=33，与修复前一致 | 通过（无需重跑 35） |
 | AC20 | 地址对齐 25/25 | 已通过；规则/Agent 未系统评估 | 部分 |
@@ -77,15 +78,19 @@ Agent 线：本地小工具、complete-only、complete → 本地复核循环
 Agent：
   功能验收通过（工具、循环、strict guard）
   strict guard 验收通过（没有无本地证据的 supported）
-  效果验收未通过：扩样本本地召回 3/8，loop 0/4
-  负样本误报 0/5（精度方面没有发现误报）
+  效果验收初评未通过：本地召回 3/8，loop 0/4
+  召回修复后：本地 8/8，35 真值 32/35（与规则线一致）
+  负样本误报 0/5（修复后仍为 0/5）
+  loop：2/3 正样本，仍低于 local；complete 仍慢/截断
 
 跨厂商：
   TRENDnet 规则/Agent 已验证
   D-Link 工具层已验证；规则/Agent 待 IDA 切换
+
+测试：399 条通过
 ```
 
-## 4.1 扩样本 Agent 结果
+## 4.1 扩样本 Agent 初评结果
 
 清单：`bench/agent-eval-expanded.json`
 
@@ -150,11 +155,45 @@ tools：6–10
 5. 样本仍然较小，但召回不足的信号已经比较明确。
 ```
 
+## 4.2 召回修复后结果
+
+修复内容与完整说明见：
+
+```text
+docs/2026-12-16-agent-recall-fix.md
+```
+
+核心变化：
+
+```text
+helper/wrapper 要 function_by_name + decompile 并归属到 handler
+格式校验不等于长度边界
+不因长度上界/auth 未证明而把通过 strict guard 的 handler 链降级
+评测预算 10 rounds / 24 tools
+loop 使用 seed + complete prelude
+```
+
+修复后：
+
+```text
+扩样本 local：8/8 supported，负样本 0/5 supported
+扩样本 loop：2/3 正样本 supported，负样本 0/1
+AC15 35 真值 local：32/35 supported（与规则线 32/35 keep 一致）
+```
+
+35 真值 misses：
+
+```text
+formQuickIndex       0x4fef0  insufficient
+formSetPPTPServer    0xb72e4  budget_exhausted
+fromWizardHandle     0x503c4  insufficient
+```
+
 ## 5. 仍需完成
 
 ```text
 1. IDA 切到 D-Link httpd：补 D-Link 规则线/Agent 静态验证
-2. 如要把 Agent 效果提升到验收标准，需要改预算/提示/complete 截断，再复测
+2. loop 模式仍只有 2/3；如要求 loop 也高召回，需要继续优化 complete 截断/编排
 ```
 
 AC15 回退后核对：

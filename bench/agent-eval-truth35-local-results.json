@@ -1,0 +1,1639 @@
+[
+  {
+    "arm": "local",
+    "name": "addWifiMacFilter",
+    "address": "0x95794",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 7,
+    "tool_calls": 15,
+    "elapsed_seconds": 21.24,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "function_by_name",
+      "callers",
+      "xrefs",
+      "decompile",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 15
+    },
+    "findings": [
+      [
+        "0x95794",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x95794",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "addWifiMacFilter 是已注册的 HTTP 表单 handler，通过 sub_2BA8C（request_getter）从请求取 deviceMac/deviceId，仅对 deviceMac 做 MAC 字符串格式校验 sub_95448，该校验只做 sscanf/upper_mac/strncmp 比较，不限制长度；随后第36行用 sprintf 将 v11(deviceMac) 与 v9(deviceId) 无界拼接到 256 字节栈缓冲区 nptr，存在栈缓冲区溢出风险。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213018-6c1207"
+  },
+  {
+    "arm": "local",
+    "name": "form_fast_setting_wifi_set",
+    "address": "0x66ee0",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 2,
+    "tool_calls": 6,
+    "elapsed_seconds": 12.15,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 6
+    },
+    "findings": [
+      [
+        "0x66ee0",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x66ee0",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态分析表明 form_fast_setting_wifi_set（0x66ee0）为已注册的 handler，经 sub_2BA8C（classify_source=request_getter）读取请求参数 ssid 和 timeZone，extract_chains 给出多条外部输入到无界拷贝/格式化 sink 的链：ssid 经 strcpy 写入 64 字节栈缓冲 s、dest 及 strcat；timeZone 经 sscanf(\"%[^:]:%s\") 写入栈上 4 字节缓冲 nptr/v11 后再 strcpy 到 4 字节 v12。未观察到长度校验或边界限制，静态上存在缓冲区溢出风险假设。运行时长度、参数上限与实际可达性仍需人工验证。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213039-921382"
+  },
+  {
+    "arm": "local",
+    "name": "formExpandDlnaFile",
+    "address": "0xb1b2c",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 8,
+    "tool_calls": 24,
+    "elapsed_seconds": 30.15,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "callers",
+      "xrefs",
+      "function_by_name",
+      "function_by_name",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "decompile",
+      "decompile",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 24
+    },
+    "findings": [
+      [
+        "0xb1b2c",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0xb1b2c",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "formExpandDlnaFile 为通过注册表可达的 HTTP 处理函数（entry_role=handler），其从请求参数 filePath 获取外部输入（classify_source=request_getter），并将该值经 sprintf 写入 512 字节栈缓冲区 v8（\"%s/%s\" + \"/var/etc/upan\" + filePath），存在无长度校验的外部输入到栈缓冲区溢出风险；同一 filePath 亦被传播到 s 缓冲区用于拼接文件名。请求长度上限、认证状态及运行时可达性未验证。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213052-d5ad7e"
+  },
+  {
+    "arm": "local",
+    "name": "formQuickIndex",
+    "address": "0x4fef0",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "insufficient_evidence",
+    "rounds": 9,
+    "tool_calls": 11,
+    "elapsed_seconds": 25.28,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "callees",
+      "classify_source",
+      "function_by_name",
+      "decompile",
+      "classify_source"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 11
+    },
+    "findings": [
+      [
+        "0x4fef0",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x4fef0",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_supported": false,
+    "summary": "静态路径显示 formQuickIndex（0x4fef0）被识别为 handler，通过 request_getter 类辅助函数 sub_2BA8C 读取 PPPOEPassword（v8），并在 mit_linktype 为 \"2\" 时调用 sub_4F9E4 将其无界逐字节复制到 72 字节栈缓冲区 s；存在请求驱动栈溢出的静态风险。但 extract_chains(0x4fef0) 返回 0 条链，未形成从请求源到该 sink 的链证据，因此按严格 guard 不能作为独立 supported finding，结论为 insufficient_evidence。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213122-0be3dc"
+  },
+  {
+    "arm": "local",
+    "name": "formSetCfm",
+    "address": "0x44a0c",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 7,
+    "tool_calls": 12,
+    "elapsed_seconds": 22.45,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_by_name",
+      "decompile",
+      "xrefs",
+      "function_by_name",
+      "classify_source",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 12
+    },
+    "findings": [
+      [
+        "0x44a0c",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x44a0c",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态链证据支持 formSetCfm 在 save_list_data 分支存在缓冲区溢出风险假设：请求 getter sub_2BA8C 返回的 funcpara1 经 handler 调用 helper sub_4EC58，以无界 \"%s.list%d\"/\"%s.listnum\" 格式化写入 64 字节栈缓冲区 s；handler 的 entry_role 为 handler，extract_chains 对该路径返回真实 sprintf sink。运行时长度、请求参数是否可达该分支及鉴权状态仍待人工验证，结论不是漏洞确认。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213147-93fa34"
+  },
+  {
+    "arm": "local",
+    "name": "formSetClientState",
+    "address": "0x6133c",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 5,
+    "tool_calls": 12,
+    "elapsed_seconds": 17.61,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_by_name",
+      "decompile",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 12
+    },
+    "findings": [
+      [
+        "0x6133c",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x6133c",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "seed 函数 formSetClientState（0x6133c）是已注册的 HTTP 表单处理器（handler）。其从请求中经 request_getter sub_2BA8C 读取 deviceId、limitEn、limitSpeed、limitSpeedUp 等参数，这些返回值未在本地限制长度；当 limitEn 非 0 时，代码将 v8(deviceId)、v9、v10 等字符串用 sprintf 拼接进 512 字节栈缓冲区 s，随后把 s 作为 a2 传给 sub_7CF80，该 helper 又把 a2 用 sprintf 拼接到 512 字节栈缓冲区 v6。extract_chains 已给出从请求输入到 s 与 helper 内 v6 的溢出链，且 entry_role 判定该函数为 handler。故存在请求驱动、可达的栈缓冲区溢出静态风险；具体运行时长度、认证状态和 exploitability 仍需验证。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213210-b88c06"
+  },
+  {
+    "arm": "local",
+    "name": "formSetDeviceName",
+    "address": "0x61174",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 6,
+    "tool_calls": 10,
+    "elapsed_seconds": 20.77,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "classify_source"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 10
+    },
+    "findings": [
+      [
+        "0x61174",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x61174",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态分析显示 formSetDeviceName 是已注册登录处理器（handler），通过请求取值 helper sub_2BA8C 获取 devName 与 mac，并传入 sub_C6D58。sub_C6D58 中的 sprintf(v10, \"%s;1\", a1) 将请求派生的 a1（devName）写入 256 字节栈缓冲区 v10，未发现长度约束。extract_chains(handler) 已返回由请求派生源到该安全复制/格式化 sink 的链证据；该结论是静态风险假设，未证明实际可利用性。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213228-86b031"
+  },
+  {
+    "arm": "local",
+    "name": "formSetFirewallCfg",
+    "address": "0xac678",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 3,
+    "tool_calls": 6,
+    "elapsed_seconds": 15.56,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 6
+    },
+    "findings": [
+      [
+        "0xac678",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0xac678",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态分析认为，handler formSetFirewallCfg（0xac678）存在缓冲区溢出风险：请求参数 firewallEn 经 sub_2BA8C（request_getter）取得后，仅做 strlen>3 的下界判断，随后被 strcpy 到仅 4 字节的栈缓冲区 dest，长度未受上限约束，且该函数为可达 handler。链分析已给出 external_input_candidate→strcpy 的 bof 路径。运行时实际长度和利用可行性尚未验证。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213249-a69f93"
+  },
+  {
+    "arm": "local",
+    "name": "formSetIptv",
+    "address": "0xb04d4",
+    "label": "positive",
+    "truth": "cmdi",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 6,
+    "tool_calls": 10,
+    "elapsed_seconds": 20.87,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "classify_source"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 10
+    },
+    "findings": [
+      [
+        "0xb04d4",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0xb04d4",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "formSetIptv（0xb04d4）为注册的 HTTP handler，通过 sub_2BA8C（分类为 request_getter）从请求参数 list、vlanId 读取值，未做 shell 元字符过滤或转义即传入 sub_B00FC，在 sub_B00FC 中通过 doSystemCmd 拼接进 nvram set 命令字符串执行，构成请求可控输入到达命令执行 sink 的静态命令注入风险假设（并非已证实可利用性）。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213305-86d2a3"
+  },
+  {
+    "arm": "local",
+    "name": "formSetPPTPServer",
+    "address": "0xb72e4",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "budget_exhausted",
+    "review": "insufficient_evidence",
+    "rounds": 10,
+    "tool_calls": 19,
+    "elapsed_seconds": 24.04,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_by_name",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "decompile",
+      "function_by_name",
+      "decompile",
+      "function_by_name",
+      "decompile",
+      "function_by_name",
+      "extract_chains",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 19
+    },
+    "findings": [],
+    "target_findings": [],
+    "target_supported": false,
+    "summary": "达到查询/轮次上限，未完成结论。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213326-3ca6e1"
+  },
+  {
+    "arm": "local",
+    "name": "formSetPPTPUserList",
+    "address": "0xb796c",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 5,
+    "tool_calls": 15,
+    "elapsed_seconds": 16.84,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_at",
+      "function_by_name",
+      "decompile",
+      "function_by_name",
+      "function_by_name",
+      "xrefs",
+      "xrefs",
+      "decompile",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 15
+    },
+    "findings": [
+      [
+        "0xb796c",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0xb796c",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "formSetPPTPUserList 是可达的 handler，通过 sub_2BA8C 读取请求参数 list，随后在未限制字段长度的 sscanf 解析后把字段 strcpy 到 64 字节槽，并在未限制长度的 strcat 中拼接至 512 字节 v16；请求可控数据可到达固定/有限容量目标，静态上支持缓冲区溢出风险假设。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213350-c2f222"
+  },
+  {
+    "arm": "local",
+    "name": "formSetQosBand",
+    "address": "0x62a84",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 6,
+    "tool_calls": 11,
+    "elapsed_seconds": 16.88,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "entry_role",
+      "function_by_name",
+      "decompile",
+      "classify_source",
+      "callers",
+      "function_by_name"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "": 1,
+      "local_evidence": 10
+    },
+    "findings": [
+      [
+        "0x62a84",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x62a84",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "formSetQosBand 是已注册的 HTTP 处理器（entry_role=handler），其第12行通过 sub_2BA8C（classify_source=request_getter）读取请求参数 list，并将其直接传给 helper sub_7DD20。sub_7DD20 在栈上定义 dest[580] 后执行 strcpy(dest, src) 与多次 sscanf，而传入的 a1 即请求可控的 list 字符串，extract_chains 已给出外部输入源到 strcpy/sscanf 的链。helper 无长度校验，静态上存在栈缓冲区溢出风险；运行时触发条件与最大输入长度未验证。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213407-18d8bb"
+  },
+  {
+    "arm": "local",
+    "name": "formSetSafeWanWebMan",
+    "address": "0x75108",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 8,
+    "tool_calls": 16,
+    "elapsed_seconds": 23.45,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "backward_slices",
+      "callees",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 16
+    },
+    "findings": [
+      [
+        "0x75108",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x75108",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态链与反编译证据支持 formSetSafeWanWebMan 存在请求输入到不安全 strcpy sink 的缓冲区溢出风险假设。该函数为请求可达的 handler（E0005），其 remoteIp 参数来自 request_getter sub_2BA8C（E0004、E0006、E0008、E0010），属外部请求输入。链显示 remoteIp 经 SetValue 后传入 sub_B6E08，并最终到达 initIpAddrInfo 中的 strcpy sink（E0004、E0009）。虽然 initIpAddrInfo 对 a1 使用 strncpy(...,0x1F) 限长复制，但对 a2 参数执行无长度限制的 strcpy((char*)&a4[38*a3+0x14], a2)（E0015）；结合 handler 将 remoteIp 置空时回退到固定掩码串、非空时把 remoteIp 传入该路径，存在请求输入进入无界复制 sink 的静态可能性。实际运行时长度、框架层截断与认证状态尚需人工验证。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213424-58685b"
+  },
+  {
+    "arm": "local",
+    "name": "formSetSambaConf",
+    "address": "0xa5528",
+    "label": "positive",
+    "truth": "cmdi",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 2,
+    "tool_calls": 6,
+    "elapsed_seconds": 11.61,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 6
+    },
+    "findings": [
+      [
+        "0xa5528",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0xa5528",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "formSetSambaConf（0xa5528）是已注册的请求处理器（handler）。它从请求参数中读取 action、usbName 等字段，其中 action 经 strcmp 与 \"del\" 比较后，usbName 被直接拼入 doSystemCmd 的格式串 \"cfm post netctrl %d?op=%d,string_info=%s\"，未发现对 usbName 的 shell 元字符或长度校验。extract_chains 已给出来自请求取值函数 sub_2BA8C 的可疑外部输入到 doSystemCmd 的链，且 classify_source 确认 sub_2BA8C 为 request_getter，entry_role 确认该函数为 handler。因此形成命令注入静态风险假设。未验证运行时可达性、认证状态及 doSystemCmd 的具体实现，这些不否定静态链。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213448-3986a3"
+  },
+  {
+    "arm": "local",
+    "name": "formSetSpeedWan",
+    "address": "0x616ac",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 2,
+    "tool_calls": 6,
+    "elapsed_seconds": 11.24,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 6
+    },
+    "findings": [
+      [
+        "0x616ac",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x616ac",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态链分析显示，已注册的 handler formSetSpeedWan(0x616ac) 通过 request_getter sub_2BA8C 读取请求参数 speed_dir，未做长度限制即作为 %s 参数传入 sprintf 写入栈上仅 32 字节的缓冲区 s，存在栈缓冲区溢出风险（静态假设，非已证实可利用）。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213500-df77e1"
+  },
+  {
+    "arm": "local",
+    "name": "formsetUsbUnload",
+    "address": "0xa6890",
+    "label": "positive",
+    "truth": "cmdi",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 2,
+    "tool_calls": 6,
+    "elapsed_seconds": 13.23,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 6
+    },
+    "findings": [
+      [
+        "0xa6890",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0xa6890",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态分析显示，handler formsetUsbUnload 通过请求取值助手 sub_2BA8C 获取 deviceName，并在未进行 shell 转义或校验的情况下拼入 doSystemCmd 的格式化命令字符串，形成请求外部输入到命令执行 sink 的链路；entry_role 将其判定为 handler。该结论是静态风险假设，未验证运行时可达性、鉴权状态或 sub_2BA8C 的具体转义行为。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213511-a594f5"
+  },
+  {
+    "arm": "local",
+    "name": "formSetVirtualSer",
+    "address": "0x76bf4",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 4,
+    "tool_calls": 10,
+    "elapsed_seconds": 20.29,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 10
+    },
+    "findings": [
+      [
+        "0x76bf4",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x76bf4",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态证据支持：formSetVirtualSer 是可达的请求处理函数（entry_role=handler）。它通过 sub_2BA8C（分类为 request_getter，实际读取请求参数/add_cgi 字段）取得外部输入 list，并传入 helper sub_766B8。该 helper 使用无长度限制的 sscanf 格式串 \"%[^,]...%s\" 分别写入栈上定长缓冲 v12[16]、v11[2]、v10[2]、v9[2]（后三者仅 8 字节），随后用 sprintf 将四段内容拼接进 256 字节的栈缓冲 v13，缺少宽度/长度边界，属于请求可控输入到不安全拷贝/格式化 sink 的路径。链证据来自 extract_chains(0x76bf4)，sink 位于 helper 内但已归因到 handler。实际可利用长度、请求格式与目标规格、是否存在上游长度限制仍需人工/动态确认。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213524-36b35e"
+  },
+  {
+    "arm": "local",
+    "name": "formWifiBasicSet",
+    "address": "0x9135c",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 7,
+    "tool_calls": 15,
+    "elapsed_seconds": 22.34,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "function_by_name",
+      "classify_source",
+      "decompile",
+      "function_by_name",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "decompile",
+      "backward_slices"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 15
+    },
+    "findings": [
+      [
+        "0x9135c",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x9135c",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态分析显示 formWifiBasicSet（0x9135c）是已注册的 HTTP handler。该函数通过 request_getter 类 helper sub_2BA8C 读取 security_5g、security 等请求参数，并在未做长度上界校验的情况下用 strcpy(dest, src) 和 strcpy(s, v55) 将参数拷贝到栈上固定容量缓冲区（s 为 256 字节）；链分析亦显示 hideSsid_5g 等请求值流向 sprintf 类 bof 类别 sink。由于 sub_2BA8C 为请求取值函数且函数为 handler，满足静态缓冲区溢出风险假设的严格证据条件；具体运行时可控长度与认证状态未验证。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213545-eca754"
+  },
+  {
+    "arm": "local",
+    "name": "formWifiWpsOOB",
+    "address": "0x9b940",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 8,
+    "tool_calls": 18,
+    "elapsed_seconds": 23.88,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "classify_source",
+      "function_by_name",
+      "decompile",
+      "function_by_name",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "backward_slices"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 18
+    },
+    "findings": [
+      [
+        "0x9b940",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x9b940",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "formWifiWpsOOB 是已注册 handler；请求参数 index 经 sub_9E384 获取并直接拼入 sprintf 的栈缓冲区 s（声明仅 4 字节），可达路径上无长度限制，构成静态缓冲区溢出风险假设。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213608-c707c9"
+  },
+  {
+    "arm": "local",
+    "name": "formWifiWpsStart",
+    "address": "0x9a5d4",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 7,
+    "tool_calls": 10,
+    "elapsed_seconds": 22.76,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "classify_source"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 10
+    },
+    "findings": [
+      [
+        "0x9a5d4",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x9a5d4",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "formWifiWpsStart 为注册的 HTTP handler（entry_role=handler）。extract_chains 在 0x9a5d4 给出请求源 sub_9E384（index，external_input_candidate，且 classify_source 归类为 request_getter）经 nptr 传播到 sprintf(v5, \"%s;%s\", nptr, &byte_EF0B8) 的 bof 链，目标 v5 为栈上 4 字节数组。sub_9E384 仅按变量表调用校验回调，未见长度截断或转义，且 nptr 仅做判空。因此静态上构成请求输入驱动的栈缓冲区溢出风险假设；实际校验回调行为、认证状态与运行时长度未证实。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213632-4fe3ce"
+  },
+  {
+    "arm": "local",
+    "name": "formWriteFacMac",
+    "address": "0x451a8",
+    "label": "positive",
+    "truth": "cmdi",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 2,
+    "tool_calls": 6,
+    "elapsed_seconds": 10.47,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 6
+    },
+    "findings": [
+      [
+        "0x451a8",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x451a8",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "formWriteFacMac（0x451a8）是可达 handler；其通过 sub_2BA8C 从请求读取 mac 参数（source 分类为 request_getter/external_input_candidate），随后未经可见校验或转义直接拼入 doSystemCmd(\"cfm mac %s\", v2) 命令模板。存在请求参数到达系统命令执行 sink 的静态命令注入风险假设；未验证运行时认证、长度与 doSystemCmd 内部实现细节。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213655-3bb1cf"
+  },
+  {
+    "arm": "local",
+    "name": "fromAddressNat",
+    "address": "0x79f64",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 8,
+    "tool_calls": 11,
+    "elapsed_seconds": 29.25,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "xrefs"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 11
+    },
+    "findings": [
+      [
+        "0x79f64",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x79f64",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态分析支持 fromAddressNat (0x79f64) 存在栈缓冲区溢出风险假设：该函数已确认为可注册到达的 handler，通过请求取值助手 sub_2BA8C 获取 entrys、mitInterface、page 等参数，随后直接使用不检查长度的 sprintf 写入固定大小栈缓冲区 s(512) 与 v6(256)；未观察到对输入长度的显式校验或边界检查。运行时参数长度、认证状态和实际可控性仍未验证，因此这只是静态风险假设而非可利用性证明。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213705-ff0ae5"
+  },
+  {
+    "arm": "local",
+    "name": "fromAdvSetLanip",
+    "address": "0x5317c",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 5,
+    "tool_calls": 13,
+    "elapsed_seconds": 18.02,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "backward_slices",
+      "callers",
+      "callees"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 13
+    },
+    "findings": [
+      [
+        "0x5317c",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x5317c",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态链证据显示 fromAdvSetLanip（注册可达的请求处理器）从请求参数取值，多处 printf/sprintf 及外部 helper 调用路径存在潜在缓冲区溢出风险；请求参数的实际长度边界与运行时可达/鉴权状态未核实，只能作为静态假设。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213735-8ebdf1"
+  },
+  {
+    "arm": "local",
+    "name": "fromDhcpListClient",
+    "address": "0x88af8",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 2,
+    "tool_calls": 7,
+    "elapsed_seconds": 10.83,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "callers"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 7
+    },
+    "findings": [
+      [
+        "0x88af8",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x88af8",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态分析表明，可达 handler fromDhcpListClient 通过请求取值函数 sub_2BA8C 获取 listN/page，并直接把 listN 内容经 strcpy 写入 256 字节栈缓冲区 dest；页面参数也直接进入 256 字节 v9 的 sprintf。extract_chains 已给出 request_getter 源到栈缓冲区拷贝/格式化 sink 的路径，满足当前静态风险假设的证据要求；但运行时输入长度、页面参数实际长度及认证状态尚未验证。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213753-34becd"
+  },
+  {
+    "arm": "local",
+    "name": "fromNatStaticSetting",
+    "address": "0x77124",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 4,
+    "tool_calls": 10,
+    "elapsed_seconds": 9.96,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 10
+    },
+    "findings": [
+      [
+        "0x77124",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x77124",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态取证显示 fromNatStaticSetting(0x77124) 是已注册的请求 handler，请求参数 page 经 sub_2BA8C 获取后未经长度限制直接用于 sprintf 写入 256 字节栈缓冲区 s（格式 \"nat_static.asp?page=%s\"），存在栈缓冲区溢出风险假设；entrys 经 sub_4EC58 的写入链为诱导 sink（格式固定且目标为全局配置键 adv.snat），不作为证据。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213804-acc019"
+  },
+  {
+    "arm": "local",
+    "name": "fromSetIpMacBind",
+    "address": "0x8ae10",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 6,
+    "tool_calls": 11,
+    "elapsed_seconds": 18.11,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "backward_slices",
+      "classify_source"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 11
+    },
+    "findings": [
+      [
+        "0x8ae10",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x8ae10",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态分析表明，fromSetIpMacBind(0x8ae10) 由 sub_2BA8C 从 HTTP 请求参数中读取 \"list\" 并返回请求可控缓冲区，随后在循环中经 strchr(\\n) 截断并按行 strcpy 复制到仅 128 字节的栈缓冲区 dest，缺少长度检查，存在缓冲区溢出风险。extract_chains 已给出从请求输入到 strcpy(dest, src) 的可达链，entry_role 确认该函数为 handler，classify_source 确认来源为 request_getter。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213814-717e1f"
+  },
+  {
+    "arm": "local",
+    "name": "fromSetRouteStatic",
+    "address": "0x7892c",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 4,
+    "tool_calls": 10,
+    "elapsed_seconds": 13.98,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "classify_source"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 10
+    },
+    "findings": [
+      [
+        "0x7892c",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x7892c",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "fromSetRouteStatic 是已注册的 HTTP 处理函数，通过 sub_2BA8C 从请求参数 list 取值，并传给 helper sub_78390。sub_78390 将请求派生的逗号分隔串用无宽度限制的 sscanf \"%[^,],%[^,],%[^,],%s\" 写入多个栈缓冲区，再将结果用 sprintf 拼接到 256 字节栈缓冲区 v12，均无可证明的长度限制，构成较可信的栈缓冲区溢出静态风险假设；实际可达性、请求长度与认证状态尚未验证。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213833-ca8b18"
+  },
+  {
+    "arm": "local",
+    "name": "fromSetSysTime",
+    "address": "0x8b9c8",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 2,
+    "tool_calls": 6,
+    "elapsed_seconds": 12.02,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 6
+    },
+    "findings": [
+      [
+        "0x8b9c8",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x8b9c8",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "fromSetSysTime 是已注册的 HTTP 请求处理器；其 ntpServer 与 time 参数由请求参数读取函数 sub_2BA8C 取得。在 sync 分支中，ntpServer 被直接 strcpy 到栈上仅 12 字节的 v7 缓冲区（v16[3] 起始，v16 为 int[68]），未做长度校验；manual 分支中 time 参数经 sscanf 的 %[^-] 等无宽度限制的格式符写入各 12 字节目录数组，同样无边界约束。静态链证据支持缓冲区溢出风险假设；实际可控长度、是否需先通过鉴权以及运行时可达性仍需人工验证。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213847-813d33"
+  },
+  {
+    "arm": "local",
+    "name": "fromSetWirelessRepeat",
+    "address": "0xa1400",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 9,
+    "tool_calls": 15,
+    "elapsed_seconds": 24.81,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_by_name",
+      "decompile",
+      "backward_slices",
+      "xrefs",
+      "decompile",
+      "function_by_name",
+      "decompile",
+      "function_by_name",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 15
+    },
+    "findings": [
+      [
+        "0xa1400",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0xa1400",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态假设：可达 handler fromSetWirelessRepeat (0xa1400) 通过 request_getter sub_2BA8C 读取 wpapsk_crypto，并直接 strcpy 到栈缓冲 v6（容量 12 字节）。extract_chains 返回该路径的 bof 链（sink_verified=false，未证实有效长度约束/可达性），helper sub_9DF4C 已解析为仅日志输出，不是实际溢出点。此为静态风险假设，非已证实可利用性。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213859-965360"
+  },
+  {
+    "arm": "local",
+    "name": "fromWizardHandle",
+    "address": "0x503c4",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "insufficient_evidence",
+    "rounds": 10,
+    "tool_calls": 19,
+    "elapsed_seconds": 24.86,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "function_by_name",
+      "classify_source",
+      "decompile",
+      "function_by_name",
+      "decompile",
+      "backward_slices",
+      "callees",
+      "backward_slices",
+      "xrefs",
+      "function_at",
+      "decompile",
+      "decompile",
+      "decompile",
+      "function_by_name"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 19
+    },
+    "findings": [
+      [
+        "0x503c4",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x503c4",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_supported": false,
+    "summary": "已确认 fromWizardHandle（0x503c4）存在栈缓冲区 v8[72] 以及调用 sub_4F9E4(v28, v8) 的路径，其中 v28 来自请求字段 pppl2_pwd；但本轮可见证据中缺少该函数的 entry_role、extract_chains 结果以及 sub_4F9E4 的写入实现，无法确认其是否对 72 字节目标施加长度限制，也无法满足独立 supported finding 对 handler 角色与链式来源的严格门槛，因此以证据不足结束。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213924-736649"
+  },
+  {
+    "arm": "local",
+    "name": "GetParentControlInfo",
+    "address": "0x83794",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 10,
+    "tool_calls": 21,
+    "elapsed_seconds": 40.4,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "callers",
+      "function_by_name",
+      "function_by_name",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "decompile",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "decompile",
+      "classify_source"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 21
+    },
+    "findings": [
+      [
+        "0x83794",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x83794",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "GetParentControlInfo（0x83794）为已注册的 HTTP 请求处理器（entry_role 判定为 handler）。该函数通过 request_getter 类型的 sub_2BA8C 从请求参数 \"mac\" 读取外部可控字符串（无长度限制），随后执行 strcpy((char*)s + 2, src)，其中 s 为 malloc(0x254) 分配的 596 字节堆缓冲区。因此可写边界约为 594 字节，而 src 长度仅由 HTTP 请求参数控制，缺乏任何长度校验或截断，构成潜在的堆缓冲区溢出静态假设。链引擎同样给出了 sub_2BA8C → strcpy 的 bof 链。运行时 URL 长度限制、是否前置认证等未验证。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-213949-590de5"
+  },
+  {
+    "arm": "local",
+    "name": "R7WebsSecurityHandler",
+    "address": "0x2f240",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 6,
+    "tool_calls": 14,
+    "elapsed_seconds": 22.93,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_by_name",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "decompile",
+      "function_by_name",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 14
+    },
+    "findings": [
+      [
+        "0x2f240",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x2f240",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态链证据显示：R7WebsSecurityHandler 为已注册的 Web 处理器（handler），其 /login/Auth 分支通过请求取值函数 sub_2BA8C（classification=request_getter）获取 password，返回值直接作为 strcpy 的源复制到栈上 char v32[128]。extract_chains 已给出从 external_input_candidate 到 strcpy(v32, v38) 的 bof 链，未观察到在复制前对 password 长度做上限约束；这是请求派生数据进入栈缓冲区的静态溢出风险假设，非运行时利用证明。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-214030-d5a222"
+  },
+  {
+    "arm": "local",
+    "name": "saveParentControlInfo",
+    "address": "0x8587c",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 8,
+    "tool_calls": 16,
+    "elapsed_seconds": 29.8,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "function_by_name",
+      "function_by_name",
+      "function_by_name",
+      "backward_slices",
+      "decompile",
+      "decompile",
+      "decompile",
+      "function_by_name",
+      "decompile",
+      "callees",
+      "classify_source"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 16
+    },
+    "findings": [
+      [
+        "0x8587c",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x8587c",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态分析表明 saveParentControlInfo(0x8587c) 是可注册到的 handler，其请求参数通过 request_getter 包装器 sub_2BA8C 取得并直接以 strcpy 写入栈内 v17/ptr 缓冲区，未观察到长度校验；同时 deviceId 经 sub_C6D58 进入不定长 sprintf/SetValue，存在缓冲区溢出风险假设。证据未确认 v17/ptr 的实际分配大小、请求参数长度上限与认证状态，属静态假设而非已证实可利用漏洞。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-214053-ae8859"
+  },
+  {
+    "arm": "local",
+    "name": "setSchedWifi",
+    "address": "0x8d374",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 9,
+    "tool_calls": 12,
+    "elapsed_seconds": 30.83,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "classify_source",
+      "function_by_name",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 12
+    },
+    "findings": [
+      [
+        "0x8d374",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x8d374",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "setSchedWifi（0x8d374）是注册的 HTTP handler。请求取值助手 sub_2BA8C（0x2ba8c）被分类为 request_getter，负责按参数名从请求中取值，因此 schedStartTime/schedEndTime 等参数来自请求侧。setSchedWifi 将这两个请求参数保存为 src/v20，并在 malloc(0x19) 得到的 25 字节堆缓冲区 ptr 上执行 strcpy((char*)ptr+2, src) 与 strcpy((char*)ptr+0xA, v20)，没有在单函数内对这些字符串做长度截断；extract_chains 已给出 external_input_candidate 到 strcpy 的链证据。mib2utc 仅为导入 thunk（__imp_mib2utc），无法从静态代码证明它会在后续写入前把参数截断到固定长度。因此存在请求派生数据流入固定大小堆缓冲区的静态缓冲区溢出假设。需动态验证 mib2utc 的真实实现、参数解析器长度上限、鉴权及网络可达性；这些属于开放问题，不否定静态链证据。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-214123-a464ee"
+  },
+  {
+    "arm": "local",
+    "name": "setSmartPowerManagement",
+    "address": "0xb3918",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 6,
+    "tool_calls": 12,
+    "elapsed_seconds": 19.55,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "callees",
+      "xrefs",
+      "function_at",
+      "backward_slices",
+      "function_by_name",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 12
+    },
+    "findings": [
+      [
+        "0xb3918",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0xb3918",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "setSmartPowerManagement (0xb3918) 是已注册的可达 handler（entry_role=handler），通过请求取值助手 sub_2BA8C（分类 request_getter）读取请求字段 \"time\"，未做任何长度校验直接送入 sscanf(\"%[^:]:%[^-]-%[^:]:%s\") 写入栈上无界目标数组 v10/v9/v8/v7（各 8 字节 = int[2]），随后 sprintf 再写入 128 字节栈缓冲 s/v5。%[ 和 %s 转换均无宽度限制，请求可控的 time 字符串长度超过目标数组容量即可越界写栈，构成缓冲区溢出的静态风险假设。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-214154-677ac9"
+  }
+]

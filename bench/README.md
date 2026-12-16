@@ -59,12 +59,36 @@ complete-only:
 The complete-only arm must use a tool allowlist or an explicit tool task;
 otherwise the model may prefer local tools and the run is not a complete-mode run.
 
+High-recall loop mode (complete prelude, then Agent local loop):
+
+```text
+agent.py auto ... --seed <address>
+  --prelude-tool plugin.fwmap.run
+  --prelude-args '{"binary":"...","rootfs":"..."}'
+  --tools "plugin.fwmap.run,functions,string_page,decompile,extract_chains,entry_role,classify_source"
+```
+
+The prelude executes `plugin.fwmap.run` once before the model loop and records
+it as `tool_reported` evidence; the Agent then has the target seed and can use
+local tools. This avoids the no-seed loop failure where the target address was
+never observed by the initial `functions`/`string_page` pages.
+
 Expanded sample and runner:
 
 ```text
 agent-eval-expanded.json    8 positives + 5 negatives
+agent-eval-truth35.json     35 AC15 CVE truth positives
 tools/run_agent_eval.py     local and complete→local loop arms
 dlink-eval.json             D-Link cross-vendor Agent smoke (no truth labels)
+```
+
+Recall-fix results (2026-12-16):
+
+```text
+agent-eval-expanded.json LOCAL: 8/8 positives, 0/5 negatives
+agent-eval-truth35.json LOCAL: 32/35 positives
+loop (seed + complete prelude): 2/3 positives, 0/1 negative
+summary: agent-eval-recall-summary.json
 ```
 
 `runs/` output directories are git-ignored; this directory keeps the harness and

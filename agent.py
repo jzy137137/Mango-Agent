@@ -81,6 +81,11 @@ and entry_role(name) for reachability before claiming a supported finding. Decom
 is not a substitute for the project's chain analysis.
 For helper calls such as GetValue/websGetVar/GetVar, call classify_source(name) before treating
 the value as external input; config and request sources lead to different conclusions.
+If a chain sink/source has a helper or wrapper name, resolve that function with
+function_by_name and decompile it before concluding. A sink inside a helper reached from a
+seeded handler is still handler chain evidence once attributed back to the handler. Format
+checks such as sscanf/strncmp MAC validation do not bound input length; inspect the real sink
+and destination capacity.
 Return at most 4 tool requests per round. If you only have a call-site address, call
 function_at(address) first; extract_chains and entry_role expect a function start/name.
 Use function_at to resolve a call-site address to its containing function before callers/callees.
@@ -165,6 +170,11 @@ When entry_role reports handler and extract_chains already links that handler to
 sink through a callee, the static path is sufficient; missing callers() or unproven runtime
 bounds are missing_evidence, not by themselves counter-evidence. Do not turn a finding that
 passes the strict guard into insufficient solely for lack of dynamic/runtime proof.
+Do not downgrade a handler chain solely because request length bounds or auth/session state
+are unproven; put those open questions in missing_evidence. Format validation alone is not a
+length bound. If extract_chains(handler) returns a sink inside a helper, resolve/decompile the
+helper, attribute it to the handler, and support the handler finding when the chain and
+request source pass the strict guard.
 If the strict evidence conditions are satisfied, report supported: do not require proof of
 auth bypass, exploitability, absence of guards, or runtime reachability. Put those open
 questions in missing_evidence.
@@ -461,7 +471,11 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          'its address, and have request_getter/request_api or an '
                          'external_input_candidate chain source. Handler_callee helpers must be '
                          'attributed to their handler or reported insufficient; config-only, '
-                         'unreachable, or unverified findings are insufficient_evidence.')
+                         'unreachable, or unverified findings are insufficient_evidence. '
+                         'A helper-level sink returned by extract_chains(handler) supports the '
+                         'handler once the helper is resolved and attributed. Do not downgrade '
+                         'solely because request length or auth state is unproven; record those '
+                         'in missing_evidence. Format checks are not length bounds.')
     if complete_result:
         instructions += ('\nA complete external tool result is available and is tool_reported/hint. '
                          'You may absorb its result/summary/artifacts to decide next steps; a supported '
@@ -483,18 +497,20 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                 node = chain.get(side) if isinstance(chain, dict) else None
                 if not isinstance(node, dict):
                     continue
-                wrapper = node.get('wrapper')
-                if wrapper:
-                    wrappers.add(str(wrapper))
+                for key in ('wrapper', 'helper'):
+                    value = node.get(key)
+                    if value:
+                        wrappers.add(str(value))
                 api = str(node.get('api') or '')
                 if api.startswith('sub_'):
                     wrappers.add(api)
     pending = sorted(name for name in wrappers if name and name not in resolved_names)
     if pending:
-        instructions += ('\nUnresolved chain wrapper(s): ' + ', '.join(pending[:6]) +
-                         '. Call function_by_name(name) for a wrapper first, then decompile the '
-                         'returned address. function_at on an unobserved address is rejected; '
-                         'wrapper semantics must be checked before finishing.')
+        instructions += ('\nUnresolved chain wrapper/helper(s): ' + ', '.join(pending[:6]) +
+                         '. Call function_by_name(name) for a wrapper/helper first, then decompile '
+                         'the returned address. function_at on an unobserved address is rejected; '
+                         'wrapper/helper semantics (including whether a format check actually bounds '
+                         'length) must be checked before finishing.')
     if state.get('discovery_mode') and state.get('analysis_kind') == 'autonomous':
         instructions += ('\nNo seed function was supplied. Start by calling candidate_queue '
                          'with the task focus, page through candidates, and choose the highest-value '
@@ -1414,6 +1430,8 @@ def main():
     auto.add_argument('--tools')
     auto.add_argument('--scope')
     auto.add_argument('--seed', action='append', default=[])
+    auto.add_argument('--prelude-tool', help='Run this tool once before the model loop (e.g. plugin.fwmap.run)')
+    auto.add_argument('--prelude-args', default='{}', help='JSON object of arguments for --prelude-tool')
     triage = sub.add_parser('triage', help='模型调用 candidate_queue 分页并选择候选，不进入规则预筛')
     triage.add_argument('binary')
     triage.add_argument('--focus', choices=['cmdi', 'overflow', 'general'], default='cmdi')
@@ -1774,6 +1792,22 @@ def main():
             state['task']['goal'] = args.task
         state['limits'] = {'max_rounds': config['max_rounds'], 'max_tool_calls': config['max_tool_calls']}
         state['task']['limits'] = dict(state['limits'])
+        prelude_tool = getattr(args, 'prelude_tool', None)
+        if prelude_tool and args.mode == 'api':
+            try:
+                prelude_args = json.loads(args.prelude_args or '{}')
+            except ValueError as exc:
+                raise ValueError('--prelude-args must be a JSON object') from exc
+            if not isinstance(prelude_args, dict):
+                raise ValueError('--prelude-args must be a JSON object')
+            if allowlist and prelude_tool not in allowlist:
+                raise ValueError('--prelude-tool must be in --tools allowlist')
+            if prelude_tool.startswith('plugin.'):
+                prelude_args.setdefault('binary', str(Path(args.binary).resolve()))
+            state['prelude'] = {'tool': prelude_tool, 'args': prelude_args}
+            run_requests(state, [{'tool': prelude_tool, 'args': prelude_args,
+                                  'reason': 'system prelude complete-first evidence'}], ida, config)
+            persist(run_dir, state, config)
         persist(run_dir, state, config)
         print('Run directory:', run_dir, flush=True)
         if args.mode == 'api':

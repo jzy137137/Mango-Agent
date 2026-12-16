@@ -380,6 +380,45 @@ tools：6–10
 complete 循环当前没有提升召回，反而耗时约 15–20 倍且容易耗尽轮次
 ```
 
+### 2.6 召回修复后（2026-12-16 晚）
+
+完整说明：`docs/2026-12-16-agent-recall-fix.md`
+
+修复：
+
+```text
+helper/wrapper → function_by_name + decompile 并归属 handler
+格式校验不是长度边界
+不因长度上界/auth 未证明而把通过 strict guard 的 handler 链降级
+评测预算 10 rounds / 24 tools
+loop 使用 seed + complete prelude
+```
+
+结果：
+
+```text
+扩样本 local：8/8 supported，负样本 0/5
+扩样本 loop：2/3 正样本 supported，负样本 0/1
+AC15 35 真值 local：32/35 supported（与规则线 32/35 keep 一致）
+```
+
+35 真值 misses：
+
+```text
+formQuickIndex       0x4fef0  insufficient
+formSetPPTPServer    0xb72e4  budget_exhausted
+fromWizardHandle     0x503c4  insufficient
+```
+
+结论：
+
+```text
+local 召回：通过（8/8；35 真值 32/35，与规则线一致）
+负样本：0/5 supported，没有观察到误报
+loop：2/3 正样本（complete prelude + 本地复核），仍低于 local
+strict guard：未放宽
+```
+
 ## 3. 规则线 vs Agent 对比
 
 当前小样本：
@@ -487,12 +526,13 @@ autopilot：
 已完成：
 
 ```text
-规则线通用化修复 + 398 测试
+规则线通用化修复 + 399 测试
 AC15 定向规则检查
 AC15 5 入口 benchmark smoke
 AC15 35 CVE 真值回归：32/35 keep，与修复前基线一致
 Agent 本地小工具 vs complete-only 静态对比（3 正 1 负）
 Agent 扩样本：8 正 5 负；local 3/8 supported、负样本 0/5；loop 0/4
+Agent 召回修复后：local 8/8，35 真值 32/35；loop 2/3；负样本 0/5
 非 Tenda/TRENDnet：D-Link DIR-816L fwmap 完整静态流程 completed
 TRENDnet 规则复验：47 可达，5 keep / 5 review / 7 demoted / 30 unresolved
   与修复前 commit 逐函数一致；table_handlers=46
@@ -506,8 +546,7 @@ TRENDnet Agent 正常循环：complete → 本地复核，NTP 过滤链 insuffic
 ```text
 1. 在 IDA 切到 D-Link httpd 后补 D-Link 的规则/Agent 静态验证
    （fwmap 完整静态流程已验证完成）
-2. 若要提升 Agent 召回：调整预算/提示，或解决 complete 结果截断
-   （artifact / target-filter）
+2. loop 模式仍为 2/3；若要求 loop 也高召回，继续解决 complete 截断/编排
 3. 333 全量 benchmark 未运行（仅在 35 真值入口上做回归）
 ```
 
@@ -526,6 +565,11 @@ bench/ac15-truth35-regression-summary.json
 tools/summarize_truth_benchmark.py
 tools/validate_rule_candidates.py
 tools/run_agent_eval.py
+bench/agent-eval-recall-summary.json
+bench/agent-eval-recall1-local-results.json
+bench/agent-eval-recall2-loop-results.json
+bench/agent-eval-truth35-local-results.json
+docs/2026-12-16-agent-recall-fix.md
 docs/2026-12-16-static-closure.md
 runs/study-bench/ac15-smoke-regression/
 runs/study-bench/ac15-truth35-regression/

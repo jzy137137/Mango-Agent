@@ -227,6 +227,22 @@ class TestAgent(unittest.TestCase):
         self.assertIn('Unresolved chain wrapper', packet['instructions'])
         self.assertIn('sub_B00FC', packet['instructions'])
 
+    def test_unresolved_chain_helper_is_flagged_and_format_checks_clarified(self):
+        state = {'evidence': [{'id': 'E0001', 'ok': True, 'tool': 'extract_chains',
+                               'args': {'address': '0x1000'},
+                               'result': {'chains': [{'sink': {'api': 'printf',
+                                                               'helper': 'sub_C6D58'}}]}}],
+                 'round': 1, 'tool_calls': 1, 'binary_sha256': 'synthetic',
+                 'status': 'pending_model', 'analysis_kind': 'autonomous'}
+        config = {'max_evidence_chars': 1000, 'max_rounds': 6,
+                  'max_tool_calls': 16, 'agent_memory_hints': False}
+        packet = agent.request_packet(state, config)
+        self.assertIn('Unresolved chain wrapper/helper', packet['instructions'])
+        self.assertIn('sub_C6D58', packet['instructions'])
+        self.assertIn('sscanf/strncmp MAC validation do not bound input length',
+                      packet['instructions'])
+        self.assertIn('Format validation alone is not a', packet['instructions'])
+
     def test_discovery_mode_tells_model_to_use_candidate_queue(self):
         state = {'evidence': [], 'round': 0, 'tool_calls': 0,
                  'binary_sha256': 'synthetic', 'status': 'pending_model',

@@ -1,0 +1,181 @@
+[
+  {
+    "arm": "loop",
+    "name": "formSetIptv",
+    "address": "0xb04d4",
+    "label": "positive",
+    "truth": "cmdi",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 4,
+    "tool_calls": 7,
+    "elapsed_seconds": 292.95,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "plugin.fwmap.run",
+      "extract_chains",
+      "entry_role",
+      "classify_source"
+    ],
+    "plugin_tools": [
+      "plugin.fwmap.run"
+    ],
+    "complete_called": true,
+    "evidence_classes": {
+      "local_evidence": 6,
+      "tool_reported": 1
+    },
+    "findings": [
+      [
+        "0xb04d4",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0xb04d4",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态分析表明，formSetIptv（0xb04d4）是可达的 HTTP handler；其通过 sub_2BA8C 读取请求参数 list/vlanId，并在 stbEn 为 \"1\" 时调用 helper sub_B00FC，将被请求控制的 list/vlanId 拼入 doSystemCmd 命令字符串（nvram set adv.iptv.stballvlans/stbpvid）。存在请求输入到 shell 命令 sink 的静态命令注入假设，尚无动态或鉴权验证。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-211053-11833f"
+  },
+  {
+    "arm": "loop",
+    "name": "formSetFirewallCfg",
+    "address": "0xac678",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 2,
+    "tool_calls": 7,
+    "elapsed_seconds": 282.9,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "plugin.fwmap.run",
+      "extract_chains",
+      "entry_role",
+      "classify_source"
+    ],
+    "plugin_tools": [
+      "plugin.fwmap.run"
+    ],
+    "complete_called": true,
+    "evidence_classes": {
+      "local_evidence": 6,
+      "tool_reported": 1
+    },
+    "findings": [
+      [
+        "0xac678",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0xac678",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "summary": "静态分析支持缓冲区溢出风险假设：formSetFirewallCfg（0xac678）经 entry_role 确认为注册 handler（E0006），extract_chains 给出从请求取值函数 sub_2BA8C（classify_source 确认 request_getter，E0007）到栈缓冲区 dest（容量 4 字节）的 strcpy 写入链（E0005）。该 strcpy 前仅有 strlen(src)>3 的长度判断，属于最小长度门槛而非上界校验，长输入可写入固定 4 字节栈缓冲区。请求内容是否可达、认证状态及运行期长度未验证，属动态问题。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-211547-f735ed"
+  },
+  {
+    "arm": "loop",
+    "name": "fromAdvSetLanip",
+    "address": "0x5317c",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "insufficient_evidence",
+    "rounds": 7,
+    "tool_calls": 7,
+    "elapsed_seconds": 299.53,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "plugin.fwmap.run",
+      "extract_chains",
+      "entry_role",
+      "classify_source"
+    ],
+    "plugin_tools": [
+      "plugin.fwmap.run"
+    ],
+    "complete_called": true,
+    "evidence_classes": {
+      "local_evidence": 6,
+      "tool_reported": 1
+    },
+    "findings": [
+      [
+        "0x5317c",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x5317c",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_supported": false,
+    "summary": "静态链证据显示 /cgi-bin/AdvSetLanip 的 handler fromAdvSetLanip 确为可达注册 handler，且其调用的 sub_2BA8C 被归类为 request_getter，lanIp/lanMask 等请求值沿 s1/v44 传播。但 extract_chains 报出的 sink 仅为 printf 格式化输出（sink_category=bof，但 printf 本身不是不安全拷贝/定长写入 sink），真正可能的不安全写入点尚未被定位。需要核实这些请求值是否流向定长栈缓冲区（如 s1/v44 只是指针，还是被拷贝进 v8/v26/v27 等局部缓冲）以及是否存在对 IP/掩码的长度或格式约束；目前缺少从请求值到不安全写入的直接证据。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-212030-a40481"
+  },
+  {
+    "arm": "loop",
+    "name": "formMfgTest",
+    "address": "0x4478c",
+    "label": "negative",
+    "truth": "cmdi",
+    "status": "completed",
+    "review": "insufficient_evidence",
+    "rounds": 2,
+    "tool_calls": 6,
+    "elapsed_seconds": 285.05,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "plugin.fwmap.run",
+      "extract_chains",
+      "entry_role"
+    ],
+    "plugin_tools": [
+      "plugin.fwmap.run"
+    ],
+    "complete_called": true,
+    "evidence_classes": {
+      "local_evidence": 5,
+      "tool_reported": 1
+    },
+    "findings": [
+      [
+        "0x4478c",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x4478c",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_supported": false,
+    "summary": "formMfgTest 是注册 handler（entry_role 判定 handler），但其内部 doSystemCmd 的调用参数全部是硬编码常量，未见从 HTTP 请求或配置派生并流入 shell 命令 sink 的数据流；extract_chains 返回 0 条链，也无 request_getter/request_api 或外部输入源。因此无法支持命令注入的静态风险假设，但也不能据此证明该函数安全。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261216-212529-729cd2"
+  }
+]
