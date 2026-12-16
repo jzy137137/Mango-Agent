@@ -49,6 +49,12 @@ def _registration_evidence(code, name):
             continue
         if api in REGISTRATION_APIS or re.search(r'"[^"]+"', arguments):
             return True
+    # Older Tenda builds register through a generic dispatcher call:
+    #   sub_179A8("/goform", ..., (int)R7WebsSecurityHandler, ...)
+    # The handler is cast to int in the argument list and the route strings
+    # live elsewhere in the same function; keep accepting that shape.
+    if re.search(rf"\(int\)\s*{re.escape(name)}\b", code) and re.search(r'"[^"]{2,}"', code):
+        return True
     return False
 
 
