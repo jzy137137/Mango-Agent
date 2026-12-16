@@ -14,14 +14,26 @@ Everything is cached on the IDA handle, so repeated checks are cheap.
 """
 from __future__ import annotations
 
+import bisect
 import re
+import struct
 
 REFERENCE = re.compile(r'"[^"]{2,}"')
 ROUTE_QUERIES = ("/goform/", "/cgi-bin/", ".cgi", ".asp", "/boafrm/")
 ROUTE_LITERAL = re.compile(r'"[^"]*(?:/goform/|/cgi-bin/|\.cgi|\.asp|/boafrm/)[^"]*"')
+ROUTE_SHAPE = re.compile(r"^[A-Za-z0-9_./*-]{1,128}$")
 REGISTRATION_APIS = {"websFormDefine", "websAspDefine", "websUrlHandlerDefine",
                      "websFormRedirect", "register", "uiRegister"}
 MIN_ROUTE_STRINGS = 5
+STRING_PAGE = 100
+MAX_ROUTE_STRINGS = 300
+IMAGE_CHUNK = 0x8000
+TABLE_WINDOW = 8
+
+
+def _route_like(text):
+    body = str(text or "").strip()
+    return bool(body and ROUTE_SHAPE.match(body))
 
 
 def _calls(code):
@@ -122,20 +134,222 @@ def route_strings(ida):
         return cache["strings"]
     found = {}
     for query in ROUTE_QUERIES:
-        try:
-            result = ida.execute("strings", {"query": query}) or {}
-        except Exception:
-            continue
-        data = result.get("data") if isinstance(result, dict) else result
-        for item in data or []:
-            if not isinstance(item, dict):
+        collected = {}
+        offset = 0
+        used_rpc = False
+        if hasattr(ida, "rpc"):
+            for _ in range(MAX_ROUTE_STRINGS // STRING_PAGE):
+                try:
+                    result = ida.rpc("list_strings_filter", {
+                        "offset": offset, "count": STRING_PAGE, "filter": query}) or {}
+                except Exception:
+                    break
+                used_rpc = True
+                data = result.get("data") if isinstance(result, dict) else result
+                if not data:
+                    break
+                for item in data:
+                    if not isinstance(item, dict):
+                        continue
+                    address = item.get("address")
+                    text = str(item.get("string") or "")
+                    if address and _route_like(text):
+                        collected[address] = text
+                offset = result.get("next_offset") if isinstance(result, dict) else None
+                if offset is None:
+                    break
+        if not used_rpc:
+            try:
+                result = ida.execute("strings", {"query": query}) or {}
+            except Exception:
                 continue
-            address = item.get("address")
-            text = str(item.get("string") or "")
-            if address and text:
-                found[address] = text
+            data = result.get("data") if isinstance(result, dict) else result
+            for item in data or []:
+                if not isinstance(item, dict):
+                    continue
+                address = item.get("address")
+                text = str(item.get("string") or "")
+                if address and _route_like(text):
+                    collected[address] = text
+        found.update(collected)
     cache["strings"] = found
     return found
+
+
+def _image_bytes(ida):
+    """Whole image bytes for data-table scanning (cached on the IDA handle)."""
+    cache = getattr(ida, "_entry_image_cache", None)
+    if cache is not None:
+        return cache
+    meta = {}
+    try:
+        if hasattr(ida, "metadata"):
+            meta = ida.metadata() or {}
+        elif hasattr(ida, "rpc"):
+            meta = ida.rpc("get_metadata", {}) or {}
+    except Exception:
+        meta = {}
+    if not isinstance(meta, dict):
+        meta = {}
+    try:
+        base = int(str(meta.get("base") or "0"), 0)
+        size = int(str(meta.get("size") or "0"), 0)
+    except ValueError:
+        base, size = 0, 0
+    result = (0, b"")
+    if base and size and hasattr(ida, "rpc"):
+        buf = bytearray()
+        cursor = base
+        while cursor < base + size:
+            length = min(IMAGE_CHUNK, base + size - cursor)
+            try:
+                raw = ida.rpc("read_memory_bytes", {
+                    "memory_address": hex(cursor), "size": length})
+                text = raw if isinstance(raw, str) else str(raw or "")
+                data = bytes(int(item, 16) for item in text.split())
+            except Exception:
+                data = b""
+            buf.extend(data[:length].ljust(length, b"\x00"))
+            cursor += length
+        result = (base, bytes(buf))
+    ida._entry_image_cache = result
+    return result
+
+
+def _function_starts(ida):
+    """Function start address -> name (imports and library stubs skipped)."""
+    cache = getattr(ida, "_entry_function_cache", None)
+    if cache is not None:
+        return cache
+    starts = {}
+    ranges = []
+    offset = 0
+    for _ in range(80):
+        try:
+            page = ida.execute("functions", {"offset": offset, "count": 100}) or {}
+        except Exception:
+            break
+        data = page.get("data") if isinstance(page, dict) else page
+        if not data:
+            break
+        for item in data:
+            if not isinstance(item, dict):
+                continue
+            try:
+                value = int(str(item.get("address") or ""), 16)
+            except ValueError:
+                continue
+            name = str(item.get("name") or "")
+            if name.startswith("__imp_") or name.startswith("."):
+                continue
+            starts[value] = name
+            try:
+                length = int(str(item.get("size") or "0"), 16)
+            except ValueError:
+                length = 0
+            ranges.append((value, value + max(length, 1)))
+        offset = page.get("next_offset") if isinstance(page, dict) else None
+        if offset is None:
+            break
+    ida._entry_function_cache = starts
+    ida._entry_function_ranges = sorted(ranges)
+    return starts
+
+
+def _inside_function(ida, address):
+    ranges = getattr(ida, "_entry_function_ranges", None)
+    if ranges is None:
+        _function_starts(ida)
+        ranges = getattr(ida, "_entry_function_ranges", None) or []
+    if not ranges:
+        return False
+    starts = [item[0] for item in ranges]
+    index = bisect.bisect_right(starts, address) - 1
+    return index >= 0 and ranges[index][0] <= address < ranges[index][1]
+
+
+def _table_is_dispatcher(ida, address):
+    for ref in _xrefs(ida, hex(address)):
+        function = (ref or {}).get("function") or {}
+        caller = function.get("address")
+        if caller and ROUTE_LITERAL.search(_code(ida, caller)):
+            return True
+    return False
+
+
+def table_handlers(ida):
+    """Handlers found in data tables: (route string pointer, function pointers).
+
+    Some firmwares (TRENDnet) register pages through a static array of records
+    ``{char *pattern; ...; handler_a; handler_b; handler_c}`` instead of a
+    registration call. xrefs do not reveal those slots, so the image is read
+    once and scanned for pointers to route strings followed by function starts.
+
+    Also handles plain function-pointer tables (runs of function starts) when
+    the table is referenced by a function that also contains route strings.
+    """
+    cache = getattr(ida, "_entry_table_cache", None)
+    if cache is not None:
+        return cache
+    handlers = {}
+    if hasattr(ida, "rpc"):
+        try:
+            base, raw = _image_bytes(ida)
+            starts = _function_starts(ida)
+            routes = {int(address, 16): text
+                      for address, text in route_strings(ida).items()
+                      if str(address).lower().startswith("0x")}
+            if base and raw and starts and routes and len(raw) >= 4:
+                count = len(raw) // 4
+                words = None
+                for endian in ("<", ">"):
+                    candidate = struct.unpack(f"{endian}{count}I", raw[:count * 4])
+                    if any(word in routes for word in candidate):
+                        words = candidate
+                        break
+                if words is not None:
+                    for index, word in enumerate(words):
+                        route = routes.get(word)
+                        if route is None:
+                            continue
+                        if _inside_function(ida, base + index * 4):
+                            # literal pools inside functions also hold string
+                            # pointers; a handler table lives in data.
+                            continue
+                        for delta in list(range(1, TABLE_WINDOW + 1)) + [-1, -2]:
+                            position = index + delta
+                            if position < 0 or position >= len(words):
+                                continue
+                            value = words[position]
+                            if value in routes:
+                                continue
+                            name = starts.get(value)
+                            if name:
+                                handlers.setdefault(value, {
+                                    "name": name, "route": route,
+                                    "confidence": "medium", "strategy": "data-table"})
+                    position = 0
+                    while position < len(words):
+                        if words[position] in starts:
+                            end = position
+                            while end < len(words) and words[end] in starts:
+                                end += 1
+                            if end - position >= 4:
+                                table_address = base + position * 4
+                                if _table_is_dispatcher(ida, table_address):
+                                    for slot in range(position, end):
+                                        value = words[slot]
+                                        handlers.setdefault(value, {
+                                            "name": starts[value], "route": None,
+                                            "confidence": "low",
+                                            "strategy": "function-pointer-table"})
+                            position = end
+                        else:
+                            position += 1
+        except Exception:
+            handlers = {}
+    ida._entry_table_cache = handlers
+    return handlers
 
 
 def dispatchers(ida):
@@ -166,7 +380,9 @@ def available(ida, min_routes=MIN_ROUTE_STRINGS):
     No endpoint strings means the entry filter would be guessing; the pipeline
     then skips filtering instead of marking every candidate unreachable.
     """
-    return len(route_strings(ida)) >= min_routes
+    if len(route_strings(ida)) >= min_routes:
+        return True
+    return bool(table_handlers(ida))
 
 
 def registered(ida, name):
@@ -206,6 +422,18 @@ def role(ida, name, address=None, depth=1):
     if registered(ida, name):
         return {"role": "handler", "via": name, "confidence": "medium",
                 "strategy": "registration"}
+    table = table_handlers(ida)
+    if table:
+        start = _address(ida, name) or address
+        try:
+            key = int(str(start), 16)
+        except (TypeError, ValueError):
+            key = None
+        entry = table.get(key) if key is not None else None
+        if entry:
+            return {"role": "handler", "via": entry.get("route") or entry.get("name") or name,
+                    "confidence": entry.get("confidence") or "medium",
+                    "strategy": entry.get("strategy") or "data-table"}
     if depth <= 0:
         return {"role": "unreachable", "via": "", "confidence": "none",
                 "strategy": "none"}

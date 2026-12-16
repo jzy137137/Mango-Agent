@@ -1,4 +1,5 @@
 """Entry-chain reachability checks. All observations here are synthetic."""
+import struct
 import unittest
 
 import entry_chain
@@ -103,6 +104,52 @@ class TestEntryChain(unittest.TestCase):
                 return super().execute(tool, args)
 
         self.assertFalse(entry_chain.available(NoStrings()))
+
+    def test_data_table_handlers_are_recognized(self):
+        class TableIDA(FakeIDA):
+            def __init__(self):
+                super().__init__()
+                self.addresses.update({"handler_one": "0x5000", "handler_two": "0x5100"})
+                self.base = 0x1000
+                self.memory = bytearray(0x400)
+                struct.pack_into("<6I", self.memory, 0x100,
+                                 0x1400, 0, 0, 0x5000, 0x5100, 0)
+                self.functions = [
+                    {"address": "0x5000", "name": "handler_one", "size": "0x40"},
+                    {"address": "0x5100", "name": "handler_two", "size": "0x40"},
+                ]
+
+            def metadata(self):
+                return {"base": hex(self.base), "size": hex(len(self.memory))}
+
+            def rpc(self, method, params):
+                if method == "get_metadata":
+                    return self.metadata()
+                if method == "list_strings_filter":
+                    if params.get("offset", 0) > 0:
+                        return {"data": [], "next_offset": None}
+                    return {"data": [{"address": "0x1400", "string": "test.asp"}],
+                            "next_offset": None}
+                if method == "read_memory_bytes":
+                    start = int(params["memory_address"], 0) - self.base
+                    size = int(params["size"])
+                    chunk = self.memory[start:start + size] if start >= 0 else b""
+                    return " ".join(f"0x{b:02x}" for b in chunk)
+                raise AssertionError(method)
+
+            def execute(self, tool, args):
+                if tool == "functions":
+                    return {"data": self.functions, "next_offset": None}
+                return super().execute(tool, args)
+
+        ida = TableIDA()
+        handlers = entry_chain.table_handlers(ida)
+        names = {item["name"] for item in handlers.values()}
+        self.assertEqual(names, {"handler_one", "handler_two"})
+        position = entry_chain.role(ida, "handler_one", "0x5000")
+        self.assertEqual(position["role"], "handler")
+        self.assertEqual(position["strategy"], "data-table")
+        self.assertTrue(entry_chain.available(ida))
 
 
 if __name__ == "__main__":
