@@ -107,6 +107,11 @@ def _card(entry, score=None, matched=None):
     if score is not None:
         card['score'] = score
         card['matched_terms'] = matched or []
+        if matched:
+            card['why_recommended'] = (
+                'matched query/capability terms: ' + ', '.join(matched[:8]))
+        elif score:
+            card['why_recommended'] = 'matched the curated capability index'
     return card
 
 
@@ -174,17 +179,18 @@ def _github_search(query, capability, limit, timeout=8):
             'id': 'github:' + str(item.get('full_name', '')),
             'name': item.get('full_name'),
             'repo': item.get('html_url'),
-            'description': item.get('description') or '',
+            'description': str(item.get('description') or '')[:400],
             'stars': item.get('stargazers_count'),
             'language': item.get('language'),
             'license': license_info.get('spdx_id') or license_info.get('name'),
             'updated_at': item.get('updated_at'),
             'archived': bool(item.get('archived')),
-            'topics': item.get('topics') or [],
+            'topics': (item.get('topics') or [])[:10],
             'source': 'github_search',
             'trust': 'untrusted_external',
             'recommendation_only': True,
             'install_allowed': False,
+            'why_recommended': 'public GitHub repository search match; metadata only, not reviewed',
         })
     return candidates
 

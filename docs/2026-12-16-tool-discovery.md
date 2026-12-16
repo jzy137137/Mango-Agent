@@ -72,6 +72,14 @@ local_status / integrated
 recommended_for / caveats
 ```
 
+离线候选会附带推荐理由：
+
+```text
+score
+matched_terms
+why_recommended
+```
+
 ### 安全约束
 
 所有结果都带：
@@ -81,6 +89,13 @@ recommendation_only = true
 install_allowed = false
 hint_only = true
 provenance = toolsearch
+```
+
+在线候选还会截断描述/主题，并附加：
+
+```text
+why_recommended = public GitHub repository search match; metadata only, not reviewed
+trust = untrusted_external
 ```
 
 插件不会：
@@ -114,8 +129,9 @@ trust = untrusted_external
   GitHub 返回 3 个候选，且标记 untrusted_external
 
 测试：
-  test_tool_search.py 7 条通过
-  全量测试见提交记录
+  test_tool_search.py 9 条通过
+  包含 Agent discovery 提示词中出现 toolsearch 的集成测试
+  全量测试 321 条通过
 ```
 
 ### Agent 提示

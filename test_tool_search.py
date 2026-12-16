@@ -1,6 +1,9 @@
 """Tests for the read-only external tool discovery plugin."""
+import os
 import unittest
+from unittest.mock import patch
 
+import agent
 from plugin_system import PluginRegistry
 
 
@@ -32,6 +35,7 @@ class TestToolSearch(unittest.TestCase):
             self.assertFalse(card['install_allowed'])
             self.assertNotIn('install_command', card)
             self.assertNotIn('download_url', card)
+            self.assertTrue(card.get('why_recommended'))
 
     def test_capability_search_finds_decompiler(self):
         result = self.registry.execute(
@@ -67,6 +71,29 @@ class TestToolSearch(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.registry.execute('plugin.toolsearch.search',
                                   {'query': 'x', 'install': True})
+
+    def test_online_failure_keeps_offline_results(self):
+        with patch.dict(os.environ, {'TOOLSEARCH_DISABLE_ONLINE': '1'}):
+            result = self.registry.execute(
+                'plugin.toolsearch.search',
+                {'query': 'firmware source sink', 'online': True, 'limit': 3})['result']
+        self.assertTrue(result['ok'])
+        self.assertIn('github=error', result['summary'])
+        self.assertIn('error', result['online'])
+        self.assertTrue(result['candidates'])
+
+    def test_agent_discovery_prompt_offers_tool_search(self):
+        state = {
+            'evidence': [], 'round': 0, 'tool_calls': 0,
+            'binary_sha256': 'synthetic', 'status': 'pending_model',
+            'analysis_kind': 'autonomous', 'discovery_mode': True,
+            'plugin_descriptions': self.registry.describe(),
+        }
+        config = {'max_evidence_chars': 1000, 'max_rounds': 6,
+                  'max_tool_calls': 16, 'agent_memory_hints': False}
+        packet = agent.request_packet(state, config)
+        self.assertIn('plugin.toolsearch.search', packet['instructions'])
+        self.assertIn('recommendation-only', packet['instructions'])
 
 
 if __name__ == '__main__':
