@@ -15,17 +15,20 @@ GETTER_CODE = (
 class FakeIDA:
     """Canned decompiler_info / def_use / decompile answers per address."""
 
-    def __init__(self, lines, wrappers=None, events=None):
+    def __init__(self, lines, wrappers=None, events=None, helper_lines=None):
         self.lines = lines
         self.wrappers = {"0x3000": {"name": "sub_2BA8C", "code": GETTER_CODE,
                                     "events": {"events": []}}}
         self.wrappers.update(wrappers or {})
         self.events = events if events is not None else {"events": []}
+        self.helper_lines = helper_lines or {}
 
     def execute(self, tool, args):
         if tool == "decompiler_info":
+            address = args.get("address")
+            texts = self.helper_lines.get(address, self.lines)
             return {"lvars": [], "lines": [{"line": i, "text": text}
-                                           for i, text in enumerate(self.lines)]}
+                                           for i, text in enumerate(texts)]}
         if tool == "def_use":
             if args.get("address") in self.wrappers:
                 return self.wrappers[args["address"]].get("events", {"events": []})
@@ -135,6 +138,90 @@ class TestStatementTaint(unittest.TestCase):
         rows = statement_taint.analyze(ida, "0x1000")
         self.assertEqual(len(rows), 1)
         self.assertIs(rows[0]["sink_verified"], False)
+
+    def test_helper_parameter_propagation_reaches_inner_sink(self):
+        helper_code = (
+            "int __fastcall sub_H(int a1, char *a2)\n"
+            "{\n"
+            "  char dst[16];\n"
+            "  strcpy(dst, a2);\n"
+            "}\n"
+        )
+        ida = FakeIDA([
+            "  char buf[64];",
+            '  src = sub_2BA8C(a1, "name", "x");',
+            "  sub_H(a1, src);",
+        ], wrappers={"0x4000": {"name": "sub_H", "code": helper_code,
+                                "events": {"events": []}}},
+            helper_lines={"0x4000": ["  char dst[16];", "  strcpy(dst, a2);"]})
+        rows = statement_taint.analyze(ida, "0x1000")
+        self.assertEqual(len(rows), 1)
+        chain = rows[0]
+        self.assertEqual(chain["sink"]["api"], "strcpy")
+        self.assertEqual(chain["sink"]["arguments"], ["dst", "a2"])
+        self.assertEqual(chain["sink"]["argument_index"], 1)
+        self.assertIs(chain["sink_verified"], True)
+        self.assertEqual(chain["sink"]["helper"], "sub_H")
+        self.assertEqual(chain["source"]["api"], "sub_2BA8C")
+        self.assertEqual(chain["memory_write"]["destination"]["capacity_bytes"], 16)
+
+    def test_sscanf_tainted_input_propagates_to_destinations(self):
+        ida = FakeIDA([
+            "  char buf[8];",
+            "  char tmp[8];",
+            '  src = sub_2BA8C(a1, "list", "x");',
+            '  sscanf(src, "%s", tmp);',
+            "  strcpy(buf, tmp);",
+        ])
+        rows = statement_taint.analyze(ida, "0x1000")
+        chain = next(item for item in rows if item["sink"]["api"] == "strcpy")
+        self.assertEqual(chain["sink"]["arguments"], ["buf", "tmp"])
+        self.assertEqual(chain["sink"]["argument_index"], 1)
+        self.assertEqual(chain["source"]["api"], "sub_2BA8C")
+
+    def test_sscanf_with_clean_input_kills_previous_destination_taint(self):
+        ida = FakeIDA([
+            "  char buf[8];",
+            '  tmp = sub_2BA8C(a1, "name", "x");',
+            '  sscanf(other, "%s", tmp);',
+            "  strcpy(buf, tmp);",
+        ])
+        rows = statement_taint.analyze(ida, "0x1000")
+        self.assertEqual([item for item in rows if item["sink"]["api"] == "strcpy"], [])
+
+    def test_two_hop_copy_through_forwarding_helper_is_deep_verified(self):
+        outer_code = (
+            "int __fastcall sub_WRAP2(int a1, char *a2)\n"
+            "{\n"
+            "  sub_INNER(a2);\n"
+            "}\n"
+        )
+        inner_code = (
+            "int __fastcall sub_INNER(char *a2)\n"
+            "{\n"
+            "  char dst[16];\n"
+            "  strcpy(dst, a2);\n"
+            "}\n"
+        )
+        ida = FakeIDA([
+            '  src = sub_2BA8C(a1, "name", "x");',
+            "  sub_WRAP2(a1, src);",
+        ], wrappers={
+            "0x2000": {"name": "sub_WRAP2", "code": outer_code,
+                       "events": {"events": [
+                           {"event": "call", "callee": "\x08sub_INNER\x02"}]}},
+            "0x4000": {"name": "sub_INNER", "code": inner_code,
+                       "events": {"events": [
+                           {"event": "call", "callee": "\x08strcpy\x02"}]}},
+        }, helper_lines={
+            "0x2000": ["  sub_INNER(a2);"],
+            "0x4000": ["  char dst[16];", "  strcpy(dst, a2);"],
+        })
+        rows = statement_taint.analyze(ida, "0x1000")
+        chain = next(item for item in rows if item["sink"]["api"] == "strcpy")
+        self.assertEqual(chain["sink"]["wrapper"], "sub_WRAP2")
+        self.assertIs(chain["sink_verified"], True)
+        self.assertIs(chain["sink"]["deep_verified"], True)
 
 
 if __name__ == "__main__":

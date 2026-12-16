@@ -108,6 +108,17 @@ class TestFunctionKeep(unittest.TestCase):
         self.assertEqual(result["review_count"], 1)
         self.assertEqual(result["chain_view"]["review"][0]["reason"], "unresolved-source")
 
+    def test_deep_verified_wrapper_confirms_only_for_registered_handler(self):
+        row = chain("strcpy", ["dst", "src"], "src")
+        row["sink"] = dict(row["sink"], wrapper="sub_FORWARD")
+        row["sink_verified"] = True
+        row["sink"]["deep_verified"] = True
+        handler = function_keep.build([row], [], "formX", "0x1", {"entry_role": "handler"})
+        self.assertTrue(handler["confirmed"])
+        callee = function_keep.build([row], [], "sub_X", "0x1",
+                                     {"entry_role": "handler_callee"})
+        self.assertFalse(callee["confirmed"])
+
 
 if __name__ == "__main__":
     unittest.main()
