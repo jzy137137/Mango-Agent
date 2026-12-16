@@ -207,6 +207,13 @@ class TestEntryChain(unittest.TestCase):
         self.assertEqual(routes.get("handler_backdoor"), "backdoor*")
         self.assertEqual(routes.get("handler_wps"), "wps.asp*")
 
+    def test_route_shape_rejects_mime_types(self):
+        self.assertFalse(entry_chain._route_like("image/gif"))
+        self.assertFalse(entry_chain._route_like("text/html"))
+        self.assertTrue(entry_chain._route_like("/goform/SetX"))
+        self.assertTrue(entry_chain._route_like("backdoor*"))
+        self.assertTrue(entry_chain._route_like("goform/wizardset*"))
+
 
 if __name__ == "__main__":
     unittest.main()

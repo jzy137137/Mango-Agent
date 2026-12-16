@@ -22,6 +22,8 @@ REFERENCE = re.compile(r'"[^"]{2,}"')
 ROUTE_QUERIES = ("/goform/", "/cgi-bin/", ".cgi", ".asp", "/boafrm/")
 ROUTE_LITERAL = re.compile(r'"[^"]*(?:/goform/|/cgi-bin/|\.cgi|\.asp|/boafrm/)[^"]*"')
 ROUTE_SHAPE = re.compile(r"^[A-Za-z0-9_./*-]{1,128}$")
+ROUTE_EXTENSION = re.compile(r"\.(?:cgi|asp|htm|html|js|css|gif|jpg|jpeg|png|ico)\*?$", re.I)
+MIME_PREFIX = ("image/", "text/", "application/", "audio/", "video/")
 REGISTRATION_APIS = {"websFormDefine", "websAspDefine", "websUrlHandlerDefine",
                      "websFormRedirect", "register", "uiRegister"}
 MIN_ROUTE_STRINGS = 5
@@ -33,7 +35,17 @@ TABLE_WINDOW = 8
 
 def _route_like(text):
     body = str(text or "").strip()
-    return bool(body and ROUTE_SHAPE.match(body))
+    if not body or not ROUTE_SHAPE.match(body):
+        return False
+    if body.startswith("/"):
+        return True
+    if ROUTE_EXTENSION.search(body):
+        return True
+    if body.startswith(("goform/", "cgi-bin/", "boafrm/")):
+        return True
+    if body.endswith("*") and not body.lower().startswith(MIME_PREFIX):
+        return True
+    return False
 
 
 def _calls(code):
@@ -333,7 +345,7 @@ def table_handlers(ida):
                             # literal pools inside functions also hold string
                             # pointers; a handler table lives in data.
                             continue
-                        for delta in list(range(1, TABLE_WINDOW + 1)) + [-1, -2]:
+                        for delta in range(1, TABLE_WINDOW + 1):
                             position = index + delta
                             if position < 0 or position >= len(words):
                                 continue
