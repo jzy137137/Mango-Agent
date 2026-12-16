@@ -213,6 +213,11 @@ class TestEntryChain(unittest.TestCase):
         self.assertTrue(entry_chain._route_like("/goform/SetX"))
         self.assertTrue(entry_chain._route_like("backdoor*"))
         self.assertTrue(entry_chain._route_like("goform/wizardset*"))
+        self.assertTrue(entry_chain._route_like("telnet"))
+        self.assertTrue(entry_chain._route_like("backdoor"))
+        self.assertTrue(entry_chain._route_like("upgrade"))
+        self.assertFalse(entry_chain._route_like("image"))
+        self.assertFalse(entry_chain._route_like("not a route"))
 
 
 if __name__ == "__main__":

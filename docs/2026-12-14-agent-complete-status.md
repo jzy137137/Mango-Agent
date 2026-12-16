@@ -75,7 +75,7 @@ API 模式人工介入为 0。
 ### 5. 测试
 
 ```text
-389 tests OK
+395 tests OK
 ```
 
 ## 已验证的在线结果
@@ -157,7 +157,7 @@ batch online：2 个候选，1 contradicted + 1 insufficient_evidence
 | 真正的学习型成本模型 | **未完成**：目前是经验估算/回灌 |
 | 与纯规则/人工/纯模型的 A/B | 已完成；纯模型约 1.5s，Agent 约 12s；Agent 不比纯模型快 |
 | 规则 keep 不被模型修改 | 保持 |
-| 测试/文档 | 389 tests，文档已补 |
+| 测试/文档 | 395 tests，文档已补 |
 
 ## 2026-12-15 Agent 自主发现验收
 
@@ -409,7 +409,7 @@ tools/update_fwmap.py：
   离线搜索 fwmap/Ghidra
   capability 过滤
   GitHub 在线搜索 3 条候选（untrusted_external）
-  9 条新测试；全量 389 条通过（含阶段 2-4、端到端、onboarding、adapter v2、complete 及 run compare 测试）
+  9 条新测试；全量 395 条通过（含阶段 2-4、端到端、onboarding、adapter v2、complete、run compare 及规则通用化测试）
 
 文档：docs/2026-12-16-tool-discovery.md
 ```
@@ -422,7 +422,7 @@ tools/validate_tool.py
 
 默认 dry-run；clone/run/dynamic 分别需要显式批准
 支持版本 pin、smoke、失败记录、非空目录拒绝、敏感环境变量过滤
-7 条新测试；全量 389 条通过
+7 条新测试；全量 395 条通过
 ```
 
 ### 工具发现阶段 3：插件适配脚手架
@@ -434,7 +434,7 @@ tools/scaffold_plugin.py
 JSON spec → dry-run 预览 → --approve-write 生成 manifest/plugin
 命令列表无 shell；{arg} 占位符；超时/失败结构化
 生成结果 hint_only + provenance + source commit
-6 条新测试；全量 389 条通过
+6 条新测试；全量 395 条通过
 ```
 
 ### 工具发现阶段 4：证据边界强制
@@ -444,7 +444,7 @@ validate_finish 强制：
   supported/contradicted 必须至少引用一条非 hint 本地证据
   只有 plugin.* / hint_only 引用会被拒绝
   strict guard 的 handler/链/请求源要求保持
-1 条新测试；全量 389 条通过（含后续端到端/onboarding/adapter v2 测试）
+1 条新测试；全量 395 条通过（含后续端到端/onboarding/adapter v2 测试）
 ```
 
 ### 工具发现端到端 fixture
@@ -452,7 +452,7 @@ validate_finish 强制：
 ```text
 validate → scaffold → PluginRegistry → hint_only 调用
 新增 test_tool_pipeline.py 1 条 + 索引完整性测试 1 条
-全量 389 条通过（含后续 onboarding/adapter v2 测试）
+全量 395 条通过（含后续 onboarding/adapter v2 测试）
 ```
 
 ### 真实候选：Binwalk 完成全流程
@@ -501,7 +501,7 @@ Binwalk 真实一条命令验证：
   plugin_test=list_signatures ok
   status=ready_for_review
 
-新增 7 条 onboarding 测试；全量 389 条通过（含后续 adapter v2 测试）。
+新增 7 条 onboarding 测试；全量 395 条通过（含后续 adapter v2 测试）。
 ```
 
 ### 工具适配协议 v2
@@ -547,7 +547,7 @@ complete：
   scaffold complete 3、onboarding preflight/complete 3
   fwmap complete 4
   run compare 2
-全量 389 条通过。
+全量 395 条通过。
 ```
 
 ### AC15 上 Agent 消费 fwmap 明细
@@ -560,6 +560,28 @@ objective balanced / completed / insufficient_evidence
   candidate_queue
   extract_chains / entry_role / decompile
 模型能读取 m2 端点明细并转回本地函数复核。
+```
+
+### 规则线通用化修复（用户接入 fwmap 通用思路后）
+
+```text
+TAINT_RETURNERS 补全：
+  strcpy/strncpy/strcat/strncat/sprintf/vsprintf/memcpy/memmove 等
+  返回目标/参数指针的函数；snprintf 不加入（返回长度）
+
+validator 泛化：
+  不限制 sub_/FUN_ 命名
+  支持 0/1/false/true 布尔返回
+  单内容检查 + 布尔返回也可识别
+  仍只进 review，不 demote
+
+裸路由：
+  支持 telnet/backdoor/upgrade 等裸标识符
+  继续排除 MIME、非路由字符串
+
+测试：395 条通过
+文档：docs/2026-12-16-rule-generality-fixes.md
+说明：bench harness 不在当前仓库，AC15/TRENDnet 完整规则回归需外部复跑
 ```
 
 ### Agent 调用 binwalk 插件

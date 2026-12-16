@@ -38,7 +38,11 @@ NUMERIC_CALLS = {"atoi", "atol", "atoll", "strtol", "strtoul", "strtoll",
 # Calls whose return value is a pointer derived from a tainted argument.
 TAINT_RETURNERS = {"strdup", "strndup", "strchr", "strrchr", "strstr",
                    "strpbrk", "memchr", "strtok", "strtok_r",
-                   "basename", "dirname"}
+                   "basename", "dirname",
+                   # Common copy/format APIs return their destination pointer.
+                   "strcpy", "strncpy", "strcat", "strncat",
+                   "sprintf", "vsprintf", "memcpy", "memmove",
+                   "stpcpy", "stpncpy", "strlcpy", "strlcat"}
 # libc calls that content-filter a string (their presence in a validator is
 # what makes it a filter rather than an authentication/token check).
 CONTENT_CHECKS = {"strchr", "strrchr", "strstr", "strpbrk", "strcspn", "strspn"}
@@ -183,10 +187,12 @@ def _is_validator(ida, name):
     """True when the helper is a boolean content filter (not an auth check).
 
     Firmware handlers often run request strings through a helper that rejects
-    XSS / shell metacharacters (e.g. TRENDnet's sub_3FAE8).  Such a helper is
-    a filter: it inspects the string against character/pattern literals and
-    returns 0/1, whereas a token/nonce check compares against NVRAM or a
-    stored value and does not contain these character inspections.
+    XSS / shell metacharacters. Such a helper is a filter: it inspects the
+    string against character/pattern literals and returns a boolean, whereas
+    a token/nonce check compares against NVRAM or a stored value and does not
+    contain these character inspections.  The check is name-agnostic and
+    intentionally conservative: a detected filter only moves the chain to
+    review, never to a safe/demoted verdict.
     """
     cache = getattr(ida, "_statement_validator_cache", None)
     if cache is None:
@@ -200,10 +206,12 @@ def _is_validator(ida, name):
         if code and len(code) <= 8000 and len(code.splitlines()) <= 160:
             body = code.split("{", 1)[1] if "{" in code else code
             params = ct._param_names(code)
-            returns = [item.strip() for item in
-                       re.findall(r"\breturn\b([^;]*)", body)]
-            has_zero = any(item == "0" for item in returns)
-            has_one = any(item == "1" for item in returns)
+            returns = []
+            for item in re.findall(r"\breturn\b([^;]*)", body):
+                value = str(item).strip().strip("()").strip().lower()
+                returns.append(value)
+            has_zero = any(item in {"0", "false"} for item in returns)
+            has_one = any(item in {"1", "true"} for item in returns)
             if params and has_zero and has_one:
                 checks = 0
                 for call_name, args, _ in _calls(body):
@@ -215,7 +223,9 @@ def _is_validator(ida, name):
                     tail = " ".join(args[1:])
                     if _injection_literal(tail):
                         checks += 1
-                result = checks >= 2
+                # One shell/XSS metacharacter check is still evidence of a
+                # content filter; classify conservatively as review.
+                result = checks >= 1
     except Exception:
         result = False
     cache[name] = result
@@ -245,13 +255,12 @@ def _guard_validator(ida, chain):
                           for name in _idents(argument))
             if not tainted:
                 continue
-            if call_name.lower().startswith(("sub_", "fun_")):
-                if _is_validator(ida, call_name):
-                    return call_name
-            elif call_name in CONTENT_CHECKS and len(args) >= 2:
+            if call_name in CONTENT_CHECKS and len(args) >= 2:
                 tail = " ".join(args[1:])
                 if _injection_literal(tail):
                     return call_name
+            elif _is_validator(ida, call_name):
+                return call_name
     return ""
 
 

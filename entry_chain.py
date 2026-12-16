@@ -24,6 +24,8 @@ ROUTE_LITERAL = re.compile(r'"[^"]*(?:/goform/|/cgi-bin/|\.cgi|\.asp|/boafrm/)[^
 ROUTE_SHAPE = re.compile(r"^[A-Za-z0-9_./*-]{1,128}$")
 ROUTE_EXTENSION = re.compile(r"\.(?:cgi|asp|htm|html|js|css|gif|jpg|jpeg|png|ico)\*?$", re.I)
 MIME_PREFIX = ("image/", "text/", "application/", "audio/", "video/")
+BARE_ROUTE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{2,63}$")
+MIME_WORDS = {"image", "text", "application", "audio", "video"}
 REGISTRATION_APIS = {"websFormDefine", "websAspDefine", "websUrlHandlerDefine",
                      "websFormRedirect", "register", "uiRegister"}
 MIN_ROUTE_STRINGS = 5
@@ -44,6 +46,11 @@ def _route_like(text):
     if body.startswith(("goform/", "cgi-bin/", "boafrm/")):
         return True
     if body.endswith("*") and not body.lower().startswith(MIME_PREFIX):
+        return True
+    # Some dispatch tables use bare handler names ("telnet", "backdoor",
+    # "upgrade") without a slash or extension. Accept a conservative bare
+    # identifier while MIME types (which contain '/') remain excluded above.
+    if BARE_ROUTE.match(body) and body.lower() not in MIME_WORDS:
         return True
     return False
 
@@ -309,7 +316,7 @@ def _table_is_dispatcher(ida, address):
 def table_handlers(ida):
     """Handlers found in data tables: (route string pointer, function pointers).
 
-    Some firmwares (TRENDnet) register pages through a static array of records
+    Some firmwares register pages through a static array of records
     ``{char *pattern; ...; handler_a; handler_b; handler_c}`` instead of a
     registration call. xrefs do not reveal those slots, so the image is read
     once and scanned for pointers to route strings followed by function starts.

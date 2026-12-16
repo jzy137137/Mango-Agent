@@ -112,6 +112,45 @@ class TestStatementTaint(unittest.TestCase):
         self.assertEqual(decision, "review")
         self.assertEqual(reason, "validated-by-sub_FILTER")
 
+    def test_named_single_check_validator_is_detected(self):
+        validator_code = (
+            "int __fastcall check_xss(const char *a1)\n"
+            "{\n"
+            "  if ( strchr(a1, ';') ) return false;\n"
+            "  return true;\n"
+            "}\n"
+        )
+        ida = FakeIDA([
+            "  char buf[32];",
+            '  src = sub_2BA8C(a1, "name", "x");',
+            "  if ( !check_xss(src) )",
+            "  {",
+            "    return;",
+            "  }",
+            "  strcpy(buf, src);",
+        ], wrappers={"0x5000": {"name": "check_xss", "code": validator_code,
+                                "events": {"events": []}}},
+            helper_lines={"0x5000": []})
+        rows = statement_taint.analyze(ida, "0x1000")
+        chain = next(item for item in rows if item["sink"]["api"] == "strcpy")
+        self.assertEqual(chain["validated"], "check_xss")
+        decision, reason = keep_rules.classify(chain)
+        self.assertEqual(decision, "review")
+        self.assertEqual(reason, "validated-by-check_xss")
+
+    def test_copy_return_value_keeps_taint(self):
+        ida = FakeIDA([
+            "  char buf[64];",
+            "  char *p;",
+            '  src = sub_2BA8C(a1, "name", "x");',
+            "  p = strcpy(buf, src);",
+            "  system(p);",
+        ])
+        rows = statement_taint.analyze(ida, "0x1000")
+        system_rows = [item for item in rows if item["sink"]["api"] == "system"]
+        self.assertTrue(system_rows)
+        self.assertEqual(system_rows[0]["sink"]["via"], "p")
+
     def test_conditional_overwrite_does_not_kill(self):
         ida = FakeIDA([
             "  char buf[64];",
