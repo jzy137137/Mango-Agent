@@ -154,7 +154,7 @@ never install or execute a candidate without explicit human approval.
 测试：
   test_tool_search.py 9 条通过
   包含 Agent discovery 提示词中出现 toolsearch 的集成测试
-  全量测试 334 条通过
+  全量测试 335 条通过
 ```
 
 ### Agent 提示
@@ -377,6 +377,47 @@ dry-run 不写文件
 ```
 
 外部工具结果不能直接绕过 strict guard。
+
+### 阶段 4 已实现：证据边界强制检查
+
+以前“插件结果只是 hint”主要靠提示词约束；现在在 `validate_finish` 里强制检查：
+
+```text
+supported / contradicted 等实质性结论
+必须至少引用一条非 hint 的本地证据
+只有 plugin.* / hint_only=true 的引用会被拒绝
+```
+
+判断为 hint 的情况：
+
+```text
+tool 以 plugin. 开头
+或 result.hint_only == true
+或 result.result.hint_only == true
+```
+
+报错：
+
+```text
+A substantive conclusion must cite at least one non-hint local evidence witness;
+plugin/profile hints are leads only
+```
+
+仍然保留：
+
+```text
+strict supported guard 要求 handler / 请求源 / extract_chains
+插件结果可以引用为辅助线索，但不能作为唯一依据
+```
+
+测试：
+
+```text
+test_supported_requires_non_hint_evidence_citation
+仅引用 plugin.fwmap.m2 的 supported → 拒绝
+引用本地 extract_chains → 通过
+全量测试 335 条通过
+```
 
 ## 当前边界
 

@@ -701,6 +701,12 @@ def validate_finish(decision, state):
             raise ValueError("Invalid or unobserved evidence citation")
     if decision["status"] != "insufficient_evidence" and not decision["evidence"]:
         raise ValueError("A substantive conclusion requires observed evidence")
+    cited_ids = {item.get("id") for item in decision["evidence"] if isinstance(item, dict)}
+    if decision["status"] != "insufficient_evidence" and not any(
+            evidence.get("id") in cited_ids and not _is_hint_evidence(evidence)
+            for evidence in state["evidence"] if evidence.get("ok")):
+        raise ValueError('A substantive conclusion must cite at least one non-hint local '
+                         'evidence witness; plugin/profile hints are leads only')
     if state.get('analysis_kind') == 'triage':
         selected = decision.get('selected_candidates')
         selected_pages = decision.get('selected_pages')
@@ -818,6 +824,20 @@ def validate_finish(decision, state):
             if name and start and start != address:
                 finding['resolved_function'] = name
                 finding['canonical_address'] = start
+
+
+def _is_hint_evidence(evidence):
+    """External plugin results and profile context are hints, not evidence."""
+    if str(evidence.get('tool') or '').startswith('plugin.'):
+        return True
+    result = evidence.get('result')
+    if isinstance(result, dict):
+        if result.get('hint_only') is True:
+            return True
+        inner = result.get('result')
+        if isinstance(inner, dict) and inner.get('hint_only') is True:
+            return True
+    return False
 
 ACTOR_LABELS = {'model': '模型', 'gate': '闸门', 'program': '程序', 'router': '路由'}
 

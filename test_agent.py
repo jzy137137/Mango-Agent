@@ -109,6 +109,21 @@ class TestAgent(unittest.TestCase):
             agent.validate_finish({'status':'supported','summary':'x','evidence':[{'id':'FAKE','claim':'x'}],
                                    'missing_evidence':[],'next_steps':[]},self.state)
 
+    def test_supported_requires_non_hint_evidence_citation(self):
+        state = {'evidence': [
+            {'id': 'E0001', 'ok': True, 'tool': 'plugin.fwmap.m2',
+             'result': {'ok': True, 'hint_only': True}},
+            {'id': 'E0002', 'ok': True, 'tool': 'extract_chains',
+             'result': {'chains': []}},
+        ]}
+        with self.assertRaises(ValueError):
+            agent.validate_finish({'status': 'supported', 'summary': 'x',
+                                   'evidence': [{'id': 'E0001', 'claim': 'from plugin'}],
+                                   'missing_evidence': [], 'next_steps': []}, state)
+        agent.validate_finish({'status': 'supported', 'summary': 'x',
+                               'evidence': [{'id': 'E0002', 'claim': 'local evidence'}],
+                               'missing_evidence': [], 'next_steps': []}, state)
+
     def test_finish_allows_omitted_next_steps(self):
         decision = {'status': 'insufficient_evidence', 'summary': 'x',
                     'evidence': [], 'missing_evidence': []}
