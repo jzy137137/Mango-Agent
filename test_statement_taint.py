@@ -1,6 +1,7 @@
 """Statement-level taint engine checks. Synthetic decompiler output only."""
 import unittest
 
+import keep_rules
 import statement_taint
 
 
@@ -73,6 +74,43 @@ class TestStatementTaint(unittest.TestCase):
             "  strcpy(buf, src);",
         ])
         self.assertEqual(statement_taint.analyze(ida, "0x1000"), [])
+
+    def test_call_return_assignment_kills_previous_taint(self):
+        ida = FakeIDA([
+            "  char buf[64];",
+            '  src = sub_2BA8C(a1, "name", "x");',
+            '  src = nvram_set("name", src);',
+            "  strcpy(buf, src);",
+        ])
+        rows = statement_taint.analyze(ida, "0x1000")
+        self.assertEqual([item for item in rows if item["sink"]["api"] == "strcpy"], [])
+
+    def test_guard_content_filter_marks_chain_for_review(self):
+        validator_code = (
+            "int __fastcall sub_FILTER(const char *a1)\n"
+            "{\n"
+            "  if ( strchr(a1, 59) || strchr(a1, 38) ) return 0;\n"
+            '  if ( strstr(a1, "<script") ) return 0;\n'
+            "  return 1;\n"
+            "}\n"
+        )
+        ida = FakeIDA([
+            "  char buf[32];",
+            '  src = sub_2BA8C(a1, "name", "x");',
+            "  if ( !sub_FILTER(src) )",
+            "  {",
+            "    return;",
+            "  }",
+            "  strcpy(buf, src);",
+        ], wrappers={"0x5000": {"name": "sub_FILTER", "code": validator_code,
+                                "events": {"events": []}}},
+            helper_lines={"0x5000": []})
+        rows = statement_taint.analyze(ida, "0x1000")
+        chain = next(item for item in rows if item["sink"]["api"] == "strcpy")
+        self.assertEqual(chain["validated"], "sub_FILTER")
+        decision, reason = keep_rules.classify(chain)
+        self.assertEqual(decision, "review")
+        self.assertEqual(reason, "validated-by-sub_FILTER")
 
     def test_conditional_overwrite_does_not_kill(self):
         ida = FakeIDA([

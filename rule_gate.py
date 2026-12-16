@@ -96,6 +96,13 @@ def classify(chain):
     if chain.get("taint_killed"):
         return "demoted", "taint-killed"
 
+    # A string validator/content filter was applied to the tainted value
+    # between source and sink.  Blacklist filters can be incomplete, so the
+    # chain goes to review rather than being silently demoted.
+    validator = str(chain.get("validated") or "").strip()
+    if validator:
+        return "review", "validated-by-" + validator
+
     # fwmap refuses to confirm a chain whose source cannot be classified; an
     # unknown helper is not request input just because it returns a string.
     kind = str((chain.get("source") or {}).get("kind") or "")

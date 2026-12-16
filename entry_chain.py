@@ -263,9 +263,26 @@ def _inside_function(ida, address):
         ranges = getattr(ida, "_entry_function_ranges", None) or []
     if not ranges:
         return False
-    starts = [item[0] for item in ranges]
+    starts = getattr(ida, "_entry_function_range_starts", None)
+    if starts is None or len(starts) != len(ranges):
+        starts = [item[0] for item in ranges]
+        ida._entry_function_range_starts = starts
     index = bisect.bisect_right(starts, address) - 1
     return index >= 0 and ranges[index][0] <= address < ranges[index][1]
+
+
+def _image_string(raw, base, address, limit=128):
+    """Resolve a pointer into the image to a route-shaped string, if any."""
+    if not base or not address:
+        return ""
+    offset = address - base
+    if offset < 0 or offset >= len(raw):
+        return ""
+    end = raw.find(b"\x00", offset, min(len(raw), offset + limit))
+    if end < 0:
+        end = min(len(raw), offset + limit)
+    text = raw[offset:end].decode("ascii", "ignore")
+    return text if _route_like(text) else ""
 
 
 def _table_is_dispatcher(ida, address):
@@ -328,6 +345,36 @@ def table_handlers(ida):
                                 handlers.setdefault(value, {
                                     "name": name, "route": route,
                                     "confidence": "medium", "strategy": "data-table"})
+                    # Table entries may carry route patterns that the string
+                    # queries do not return (e.g. "backdoor*", "goform/...",
+                    # image globs) or point into the middle of a longer string
+                    # ("wps.asp" inside "wps/wps.asp*"). Resolve the preceding
+                    # words straight from the image instead of requiring the
+                    # address to be in route_strings().
+                    for index, word in enumerate(words):
+                        if word not in starts:
+                            continue
+                        if _inside_function(ida, base + index * 4):
+                            continue
+                        route_text = ""
+                        for back in range(1, TABLE_WINDOW + 1):
+                            position = index - back
+                            if position < 0:
+                                break
+                            if _inside_function(ida, base + position * 4):
+                                break
+                            value = words[position]
+                            if value in routes:
+                                route_text = routes[value]
+                                break
+                            resolved = _image_string(raw, base, value)
+                            if resolved:
+                                route_text = resolved
+                                break
+                        if route_text:
+                            handlers.setdefault(word, {
+                                "name": starts[word], "route": route_text,
+                                "confidence": "medium", "strategy": "data-table"})
                     position = 0
                     while position < len(words):
                         if words[position] in starts:
