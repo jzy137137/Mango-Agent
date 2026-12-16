@@ -1,7 +1,9 @@
 """Tests for the read-only external tool discovery plugin."""
+import json
 import os
 import unittest
 from unittest.mock import patch
+from pathlib import Path
 
 import agent
 from plugin_system import PluginRegistry
@@ -96,6 +98,20 @@ class TestToolSearch(unittest.TestCase):
         self.assertIn('recommendation-only', packet['instructions'])
         self.assertIn('untrusted external metadata', packet['instructions'])
         self.assertIn('explicit human approval', packet['instructions'])
+
+    def test_curated_index_is_well_formed(self):
+        data = json.loads((Path(__file__).parent / 'plugins' / 'toolsearch' / 'index.json')
+                          .read_text(encoding='utf-8'))
+        tools = data['tools']
+        ids = [item['id'] for item in tools]
+        self.assertEqual(len(ids), len(set(ids)))
+        for item in tools:
+            for field in ('id', 'name', 'repo', 'description', 'capabilities',
+                          'safety', 'local_status'):
+                self.assertTrue(item.get(field), f'{item.get("id")} missing {field}')
+            self.assertNotIn('install_command', item)
+            self.assertNotIn('download_url', item)
+            self.assertIsInstance(item['capabilities'], list)
 
 
 if __name__ == '__main__':

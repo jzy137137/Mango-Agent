@@ -89,7 +89,7 @@ def render_plugin(spec):
     commands = {item['name']: {'command': item['command'],
                                'required': item.get('required', [])}
                 for item in spec['tools']}
-    template = '''"""Generated read-only external tool adapter (human review required).
+    template = '''r"""Generated read-only external tool adapter (human review required).
 
 Source: {repo}
 Commit: {commit}

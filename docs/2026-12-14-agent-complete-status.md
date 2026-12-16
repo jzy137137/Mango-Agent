@@ -75,7 +75,7 @@ API 模式人工介入为 0。
 ### 5. 测试
 
 ```text
-335 tests OK
+337 tests OK
 ```
 
 ## 已验证的在线结果
@@ -157,7 +157,7 @@ batch online：2 个候选，1 contradicted + 1 insufficient_evidence
 | 真正的学习型成本模型 | **未完成**：目前是经验估算/回灌 |
 | 与纯规则/人工/纯模型的 A/B | 已完成；纯模型约 1.5s，Agent 约 12s；Agent 不比纯模型快 |
 | 规则 keep 不被模型修改 | 保持 |
-| 测试/文档 | 335 tests，文档已补 |
+| 测试/文档 | 337 tests，文档已补 |
 
 ## 2026-12-15 Agent 自主发现验收
 
@@ -409,7 +409,7 @@ tools/update_fwmap.py：
   离线搜索 fwmap/Ghidra
   capability 过滤
   GitHub 在线搜索 3 条候选（untrusted_external）
-  9 条新测试；全量 335 条通过（含阶段 2 验证器 7 条、阶段 3 脚手架 6 条、阶段 4 证据边界 1 条）
+  9 条新测试；全量 337 条通过（含阶段 2-4 及端到端测试）
 
 文档：docs/2026-12-16-tool-discovery.md
 ```
@@ -422,7 +422,7 @@ tools/validate_tool.py
 
 默认 dry-run；clone/run/dynamic 分别需要显式批准
 支持版本 pin、smoke、失败记录、非空目录拒绝、敏感环境变量过滤
-7 条新测试；全量 335 条通过
+7 条新测试；全量 337 条通过
 ```
 
 ### 工具发现阶段 3：插件适配脚手架
@@ -434,7 +434,7 @@ tools/scaffold_plugin.py
 JSON spec → dry-run 预览 → --approve-write 生成 manifest/plugin
 命令列表无 shell；{arg} 占位符；超时/失败结构化
 生成结果 hint_only + provenance + source commit
-6 条新测试；全量 335 条通过
+6 条新测试；全量 337 条通过
 ```
 
 ### 工具发现阶段 4：证据边界强制
@@ -444,7 +444,15 @@ validate_finish 强制：
   supported/contradicted 必须至少引用一条非 hint 本地证据
   只有 plugin.* / hint_only 引用会被拒绝
   strict guard 的 handler/链/请求源要求保持
-1 条新测试；全量 335 条通过
+1 条新测试；全量 337 条通过（含后续端到端测试）
+```
+
+### 工具发现端到端 fixture
+
+```text
+validate → scaffold → PluginRegistry → hint_only 调用
+新增 test_tool_pipeline.py 1 条 + 索引完整性测试 1 条
+全量 337 条通过
 ```
 
 ### Agent 工具发现 smoke

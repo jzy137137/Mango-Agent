@@ -154,7 +154,7 @@ never install or execute a candidate without explicit human approval.
 测试：
   test_tool_search.py 9 条通过
   包含 Agent discovery 提示词中出现 toolsearch 的集成测试
-  全量测试 335 条通过
+  全量测试 337 条通过
 ```
 
 ### Agent 提示
@@ -367,6 +367,32 @@ dry-run 不写文件
 测试：test_plugin_scaffold.py 6 条通过
 ```
 
+### 端到端 fixture 验证
+
+新增 `test_tool_pipeline.py`，把阶段 2 → 阶段 3 → 插件调用串起来：
+
+```text
+本地 git fixture
+→ validate_tool：clone + commit pin + smoke
+→ scaffold_plugin：生成 manifest/plugin
+→ PluginRegistry 加载并调用
+→ 返回 hint_only + provenance + source commit
+```
+
+还新增能力索引完整性测试：
+
+```text
+id 唯一
+必要字段齐全
+不包含 install_command / download_url
+```
+
+目前全量测试：
+
+```text
+337 条通过
+```
+
 ## 阶段 4：计划
 
 ```text
@@ -416,7 +442,7 @@ strict supported guard 要求 handler / 请求源 / extract_chains
 test_supported_requires_non_hint_evidence_citation
 仅引用 plugin.fwmap.m2 的 supported → 拒绝
 引用本地 extract_chains → 通过
-全量测试 335 条通过
+  全量测试 337 条通过
 ```
 
 ## 当前边界
