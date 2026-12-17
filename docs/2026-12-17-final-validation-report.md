@@ -405,6 +405,33 @@ AC15 35 truth 对照：
 结论：fwmap 完整路径在 AC20 上自洽，但 kept 召回低于规则线和 Agent；
 不能仅依赖 fwmap 完整结论达到高召回。AC20 召回低不是固件缺文件问题。
 
+## 5.7 AC15 全量 333 / fwmap 全候选（2026-12-17 晚）
+
+详细报告：`docs/2026-12-17-full333-ac15.md`
+
+```text
+规则线 333 全量：
+  candidates=333；reachable=202（handler 126 / handler_callee 76 / unreachable 131）
+  keep 48 / review 41 / demoted 13 / unresolved 100
+  35 真值 keep 32/35（91.4%）；keep 48 中 truth 32
+
+fwmap httpd --limit 333：
+  chains 146；kept 65；confirmed 0
+  truth any_chain 32/35（91.4%）
+  truth kept 26/35（74.3%）
+
+对比：规则 32/35 = Agent local 32/35 > fwmap kept 26/35
+      fwmap any chain 32/35
+```
+
+限制：
+
+```text
+规则全量 = 333 个危险符号调用者候选，不是全部函数
+fwmap 全候选 = httpd limit 333，不是全部 187 个 ELF
+非真值 keep 的安全性未证明，66.7% 只是 keep 中 CVE 标签占比
+```
+
 ## 6. 仍需完成
 
 ```text

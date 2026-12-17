@@ -789,6 +789,17 @@ AC15 对照：fwmap kept 23/35（65.7%），本地 32/35
 → fwmap 完整路径自洽，但 kept 召回低于本地；不能只依赖 fwmap 达成高召回
 ```
 
+### AC15 全量 333 / fwmap 全候选（2026-12-17）
+
+```text
+规则线 333：reachable 202；keep 48 / review 41 / demoted 13 / unresolved 100
+35 真值 keep 32/35（91.4%）；keep 48 中 truth 32
+fwmap httpd --limit 333：chains 146 / kept 65
+  truth any_chain 32/35（91.4%）；truth kept 26/35（74.3%）
+对比：规则 32/35 = Agent 32/35 > fwmap kept 26/35；fwmap any chain 32/35
+限制：规则全量=333 候选；fwmap 全量=httpd limit333，非全部 187 ELF
+```
+
 ### Agent 调用 binwalk 插件
 
 ```text

@@ -554,6 +554,7 @@ Agent complete-only：formSetIptv supported，external_report，本地工具可�
 工具接入简化：三步接入 + verify_tool VERIFIED=true + --complete-tool AC15 supported
 AC20 rootfs 完整性：_ro 布局，check warning 误报；analysis view 结构正常
 AC20 fwmap 完整流程：166 chains / 78 kept，与直跑一致；truth kept 5/19，any chain 7/19
+AC15 全量 333：规则 202 reachable / keep 48 / truth keep 32/35；fwmap limit333 kept 26/35，any 32/35
 非 Tenda/TRENDnet：D-Link DIR-816L fwmap 完整静态流程 completed
 D-Link 规则：43 callers → 6 reachable（review 3/unresolved 3）
 D-Link Agent：local/loop 均 insufficient（strict guard 生效）
@@ -570,7 +571,7 @@ TRENDnet Agent 正常循环：complete → 本地复核，NTP 过滤链 insuffic
 ```text
 1. fromAdvSetLanip 稳定性波动需要解决
 2. AC20 loop 已复测：与 local 一致（1/3）；AC20 低召回是 local 无链/helper 问题
-3. 333 全量 benchmark 未运行（仅在 35 真值入口上做回归）
+3. 333 全量仅 AC15 规则线已完成；fwmap 全 187 ELF 未跑
 4. AC20 高召回未达标；AC15 高召回不能直接推广到 AC20/跨架构
 5. fwmap 完整路径需在 AC20/TRENDnet/D-Link 复测；LLM/dynamic 未启用
 ```
@@ -609,12 +610,16 @@ bench/fwmap-ac20-tool-verification.json
 bench/fwmap-ac20-truth-eval.json
 bench/fwmap-ac20-plugin.json
 bench/fwmap-ac20-reference.json
+bench/ac15-full333-rule-summary.json
+bench/fwmap-ac15-full333-reference.json
+bench/fwmap-ac15-full333-truth-eval.json
 docs/2026-12-17-loop-fix.md
 docs/2026-12-17-fwmap-complete-path.md
 docs/2026-12-17-tool-integration-simplified.md
 docs/2026-12-17-ac20-rootfs-check.md
 tools/rootfs_check.py
 tools/eval_fwmap_truth.py
+docs/2026-12-17-full333-ac15.md
 bench/dlink-rule-validation.json
 bench/agent-eval-dlink-results.json
 bench/agent-eval-ac15-stability-results.json
