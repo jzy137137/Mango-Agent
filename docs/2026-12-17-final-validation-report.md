@@ -432,6 +432,14 @@ fwmap 全候选 = httpd limit 333，不是全部 187 个 ELF
 非真值 keep 的安全性未证明，66.7% 只是 keep 中 CVE 标签占比
 ```
 
+准确率/负样本补记：
+
+```text
+keep 48 中 truth 32 → 66.7%（旧文档 32/34=94.1%，非同一口径）
+5 个带标签负样本：规则线 1 keep（formGetWanParameter），Agent local 0/5
+→ 本轮规则全量的准确率不是“和之前一样”；1 个带标签负样本被 keep
+```
+
 ## 6. 仍需完成
 
 ```text

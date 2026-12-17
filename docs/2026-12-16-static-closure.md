@@ -555,6 +555,7 @@ Agent complete-only：formSetIptv supported，external_report，本地工具可�
 AC20 rootfs 完整性：_ro 布局，check warning 误报；analysis view 结构正常
 AC20 fwmap 完整流程：166 chains / 78 kept，与直跑一致；truth kept 5/19，any chain 7/19
 AC15 全量 333：规则 202 reachable / keep 48 / truth keep 32/35；fwmap limit333 kept 26/35，any 32/35
+AC15 全量准确率：keep 48 中 truth 32（66.7%）；5 个带标签负样本规则 1 keep、Agent 0/5
 非 Tenda/TRENDnet：D-Link DIR-816L fwmap 完整静态流程 completed
 D-Link 规则：43 callers → 6 reachable（review 3/unresolved 3）
 D-Link Agent：local/loop 均 insufficient（strict guard 生效）

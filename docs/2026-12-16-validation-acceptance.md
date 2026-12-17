@@ -379,6 +379,18 @@ fwmap httpd --limit 333：
   规则 32/35；Agent local 32/35；fwmap kept 26/35；fwmap any chain 32/35
 ```
 
+准确率/负样本：
+
+```text
+规则 keep 48 中 truth 32 → CVE 标签占比 66.7%（旧文档 32/34=94.1%）
+  本轮 16 个非 truth keep，旧基线 2 个
+5 个带标签负样本：1 keep（formGetWanParameter）/ 3 unresolved / 1 not_in_rows
+Agent local：32/35，负样本 0/5（与之前一致）
+```
+
+注意：旧基线可能来自不同历史版本/harness；本轮实测标签占比为 66.7%，
+不能简单说“准确率和之前一样”。
+
 范围限制：
 
 ```text
