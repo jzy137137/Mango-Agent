@@ -28,6 +28,7 @@ ADDRESS_TOOLS = frozenset({"decompile", "decompiler_info", "def_use", "callers",
                            "map_endpoints", "auth_profile", "flow_chains",
                            "backward_slices"})
 HEX = re.compile(r"0[xX][0-9a-fA-F]+")
+NAME_HEX = re.compile(r"\b(?:sub|fun)_([0-9a-fA-F]{3,})\b", re.I)
 
 
 class GateRejected(ValueError):
@@ -63,6 +64,11 @@ def observed_addresses(state):
         except (TypeError, ValueError):
             continue
         found.update(_normalize(match) for match in HEX.findall(text))
+        # Evidence often names helpers as sub_2BA8C / FUN_00408850 without a
+        # separate 0x address. Their hex suffix is still an observed address;
+        # otherwise a loop that reads a complete result cannot decompile the
+        # helper it just named.
+        found.update(_normalize("0x" + match) for match in NAME_HEX.findall(text))
     found.discard(None)
     return found
 

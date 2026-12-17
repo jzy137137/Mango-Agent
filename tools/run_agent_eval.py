@@ -23,6 +23,12 @@ sys.path.insert(0, str(ROOT))
 LABELS = {'cmdi': '命令注入', 'overflow': '缓冲区溢出'}
 
 
+def loop_tool_allowlist():
+    """Complete prelude + the same local toolset as a normal local run."""
+    import agent
+    return ['plugin.fwmap.run'] + sorted(set(agent.TOOLS) | set(agent.LOCAL_TOOLS))
+
+
 def _run_dir_from(stdout):
     matches = re.findall(r'Run directory:\s*(.+)', stdout or '')
     return matches[-1].strip() if matches else None
@@ -89,25 +95,32 @@ def run_case(case, arm, manifest, timeout, max_rounds=10, max_tools=24):
     command = [sys.executable, '-X', 'utf8', str(ROOT / 'agent.py'), 'auto']
     if arm == 'local':
         task = (f"只分析 seed 指定的函数 {case['address']} {case['name']} 是否存在{label}；"
-                f"优先使用本地 extract_chains/entry_role/decompile 取证；给 finding 或 insufficient_evidence。")
+                f"seed 已由系统初始取证，不要重复 decompile seed；优先使用本地 "
+                f"extract_chains/entry_role/decompile 取证；helper 名称对应的地址可直接解析/反编译；"
+                f"被 gate 拒绝时不要重复同一请求，换 function_by_name 或未闭合证据；"
+                f"给 finding 或 insufficient_evidence。")
         command += [task, '--binary', binary, '--focus', focus, '--objective', 'balanced',
                     '--seed', case['address'], '--max-rounds', str(max_rounds),
                     '--max-tools', str(max_tools)]
     else:
         rootfs = manifest.get('rootfs') or ''
-        task = (f"系统已预先调用 plugin.fwmap.run 并把完整结果放入证据（tool_reported，content_mode=complete）；"
-                f"请读取该结果，不要重复调用；然后重点分析 {case['name']}（{case['address']}）是否存在{label}，"
-                f"必要时调用本地 extract_chains/entry_role/decompile 复核；"
-                f"如果 extract_chains 的 sink 位于 helper 内，必须 function_by_name 解析 helper 并 decompile，"
-                f"核实 helper 的 sink/长度约束后才可结论；不要过早给 insufficient；"
-                f"最后给 finding 或 insufficient_evidence，不要仅凭 complete 结果判 supported。")
+        task = (f"系统已预先调用 plugin.fwmap.run，其完整结果已压缩为摘要放入证据（tool_reported）；"
+                f"请把摘要当全局上下文，不要重复调用；现在只分析 seed 指定的函数 "
+                f"{case['address']} {case['name']} 是否存在{label}；"
+                f"seed 由系统初始取证，不要重复 decompile seed；优先使用本地 "
+                f"extract_chains/entry_role/decompile/function_by_name 取证；helper 名称对应的地址"
+                f"可直接解析/反编译；被 gate 拒绝时不要重复同一请求，换 function_by_name 或未闭合证据；"
+                f"本地取证标准与普通运行相同：如果 entry_role=handler 且 extract_chains 已给出"
+                f"请求源到危险 sink 的链（可经 helper），达到 strict guard 就直接 supported，"
+                f"不要把运行时长度/来源实现未证实当作拒绝理由（写入 missing_evidence），"
+                f"也不要为了完整性继续扩大无关 helper 探索；"
+                f"给 finding 或 insufficient_evidence。")
         prelude_args = json.dumps({'binary': binary, 'rootfs': rootfs}, ensure_ascii=False)
         command += [task, '--binary', binary, '--focus', focus, '--objective', 'balanced',
                     '--seed', case['address'],
                     '--prelude-tool', 'plugin.fwmap.run',
                     '--prelude-args', prelude_args,
-                    '--tools',
-                    'plugin.fwmap.run,functions,string_page,decompile,extract_chains,entry_role,classify_source',
+                    '--tools', ','.join(loop_tool_allowlist()),
                     '--max-rounds', str(max_rounds), '--max-tools', str(max_tools)]
     try:
         proc = subprocess.run(command, cwd=str(ROOT), capture_output=True, text=True,

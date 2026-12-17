@@ -1,0 +1,205 @@
+[
+  {
+    "arm": "loop",
+    "name": "formSetIptv",
+    "address": "0xb04d4",
+    "label": "positive",
+    "truth": "cmdi",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 3,
+    "tool_calls": 10,
+    "elapsed_seconds": 282.44,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "plugin.fwmap.run",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_by_name",
+      "decompile",
+      "decompile"
+    ],
+    "plugin_tools": [
+      "plugin.fwmap.run"
+    ],
+    "complete_called": true,
+    "evidence_classes": {
+      "local_evidence": 9,
+      "tool_reported": 1
+    },
+    "findings": [
+      [
+        "0xb04d4",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0xb04d4",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "target_attributed": true,
+    "supported_addresses": [
+      "0xb04d4"
+    ],
+    "summary": "静态取证支持 formSetIptv 存在命令注入风险假设：该函数被识别为可达 handler，请求参数 list/vlanId 由 request_getter sub_2BA8C 读取，并在 stbEn（s1）等于 \"1\" 时传入 helper sub_B00FC；sub_B00FC 无过滤地将这些参数拼接到 doSystemCmd 的 nvram set 命令格式中。参数长度、字符过滤及运行时 shell 执行细节尚未证实，列为缺失证据。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261217-183824-e492fd"
+  },
+  {
+    "arm": "loop",
+    "name": "formSetFirewallCfg",
+    "address": "0xac678",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 5,
+    "tool_calls": 13,
+    "elapsed_seconds": 285.14,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "plugin.fwmap.run",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "decompile",
+      "decompile",
+      "backward_slices",
+      "function_by_name",
+      "decompile",
+      "decompile"
+    ],
+    "plugin_tools": [
+      "plugin.fwmap.run"
+    ],
+    "complete_called": true,
+    "evidence_classes": {
+      "local_evidence": 12,
+      "tool_reported": 1
+    },
+    "findings": [
+      [
+        "0xac678",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0xac678",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "target_attributed": true,
+    "supported_addresses": [
+      "0xac678"
+    ],
+    "summary": "静态证据支持 formSetFirewallCfg(0xac678) 存在栈缓冲区溢出风险假设。entry_role 显示该函数为注册 handler（medium 置信度）；extract_chains 给出从请求取值 helper sub_2BA8C（classify_source=request_getter，kind=external_input_candidate）读取 \"firewallEn\" 到局部栈缓冲区 dest[4] 的 strcpy 链，且该链 source_classes 亦标注 sub_2BA8C 为 request_getter。decompile 确认 dest 仅 4 字节（bp-34h），而 strcpy(dest, src) 前唯一的检查是 strlen(src) > 3 的下界判断，并未约束 src 上界；因此长度大于 3 的请求值将溢出 dest 并覆盖相邻栈内容。sub_2BA8C 内部经 sub_1FBF4 按键查找配置项，为空则回落默认值 \"1111\"，其返回值经处理后作为外部字符串；具体长度受配置表中该键取值约束，运行时可控性未证实。此为静态风险假设，非可利用性证明。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261217-184307-3b0ac9"
+  },
+  {
+    "arm": "loop",
+    "name": "fromAdvSetLanip",
+    "address": "0x5317c",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 8,
+    "tool_calls": 17,
+    "elapsed_seconds": 290.68,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "plugin.fwmap.run",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "decompile",
+      "decompile",
+      "function_by_name",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "decompile",
+      "backward_slices",
+      "flow_chains"
+    ],
+    "plugin_tools": [
+      "plugin.fwmap.run"
+    ],
+    "complete_called": true,
+    "evidence_classes": {
+      "local_evidence": 16,
+      "tool_reported": 1
+    },
+    "findings": [
+      [
+        "0x5317c",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x5317c",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "target_attributed": true,
+    "supported_addresses": [
+      "0x5317c"
+    ],
+    "summary": "静态证据显示 fromAdvSetLanip(0x5317c) 为已注册 handler，extract_chains 给出 request_getter 源 sub_2BA8C→外部输入候选链；该链经 sub_B6E08 进入 initIpAddrInfo(0xb4778)，其中第 22 行 strncpy(..., a1, 0x1F) 有限，但第 24 行 strcpy((char *)&a4[38*a3+0x14], a2) 对 a2（对应 handler 侧 lanMask 请求参数）未做长度限制，目标单元仅 0x14 字节（a4 偏移 0x50，到下一字段 a4[38*a3+36] 的 0x90 间隙/子结构跨度有限），构成请求源到不安全拷贝 sink 的静态路径。sink 位于可达 handler 的 helper 链内，已按 strict guard 归因；运行时 mask 长度、sub_2BA8C 对参数的选择与来源实现细节尚未证实。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261217-184752-304a7d"
+  },
+  {
+    "arm": "loop",
+    "name": "formMfgTest",
+    "address": "0x4478c",
+    "label": "negative",
+    "truth": "cmdi",
+    "status": "completed",
+    "review": "insufficient_evidence",
+    "rounds": 2,
+    "tool_calls": 7,
+    "elapsed_seconds": 276.85,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "plugin.fwmap.run",
+      "extract_chains",
+      "entry_role",
+      "classify_source"
+    ],
+    "plugin_tools": [
+      "plugin.fwmap.run"
+    ],
+    "complete_called": true,
+    "evidence_classes": {
+      "local_evidence": 6,
+      "tool_reported": 1
+    },
+    "findings": [],
+    "target_findings": [],
+    "target_supported": false,
+    "target_attributed": false,
+    "supported_addresses": [],
+    "summary": "formMfgTest 的 entry_role 为 handler，且调用了 doSystemCmd，但所有命令串均为硬编码常量，未见请求或配置输入拼接进命令；extract_chains 返回 0 条链。因此无法建立请求源到命令 sink 的静态链，命令注入假设不被支持，按证据不足收束。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261217-185243-4a0f4a"
+  }
+]

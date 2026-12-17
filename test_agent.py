@@ -425,6 +425,21 @@ class TestAgent(unittest.TestCase):
         self.assertIn('HEAD', item['result'])
         self.assertIn('TAIL', item['result'])
 
+    def test_bounded_complete_result_is_compacted_for_the_model(self):
+        evidence = {'id': 'E0001', 'result': {
+            'plugin': 'fwmap', 'tool': 'run',
+            'result': {'ok': True, 'content_mode': 'complete', 'summary': 'summary text',
+                       'counts': {'endpoints': 33}, 'limits': ['limited'],
+                       'result': {'raw': 'BIG_RAW_RESULT'}}}}
+        item = agent.bounded(evidence, 80)
+        result = item['result']
+        self.assertEqual(result['summary'], 'summary text')
+        self.assertEqual(result['counts'], {'endpoints': 33})
+        self.assertIn('note', result)
+        self.assertNotIn('BIG_RAW_RESULT', json.dumps(item))
+        # the evidence ledger keeps the full payload
+        self.assertEqual(evidence['result']['result']['result']['raw'], 'BIG_RAW_RESULT')
+
     def test_autonomous_http_model_and_ida_without_mango_results(self):
         with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder, patch.dict('os.environ', {'SYNTHETIC_TEST_KEY': 'synthetic-not-a-secret'}):
             self.ida.mango = object()  # previous run's capability must not leak into default-off exploration

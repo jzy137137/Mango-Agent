@@ -398,7 +398,7 @@ loop 使用 seed + complete prelude
 
 ```text
 扩样本 local：8/8 supported，负样本 0/5
-扩样本 loop：2/3 正样本 supported，负样本 0/1
+扩样本 loop（loop 修复前）：2/3 正样本 supported，负样本 0/1
 AC15 35 真值 local：32/35 supported（与规则线 32/35 keep 一致）
 ```
 
@@ -415,8 +415,9 @@ fromWizardHandle     0x503c4  insufficient
 ```text
 local 召回：通过（8/8；35 真值 32/35，与规则线一致）
 负样本：0/5 supported，没有观察到误报
-loop：2/3 正样本（complete prelude + 本地复核），仍低于 local
+loop：修复后 AC15 扩样本 3/3 正样本 supported，负样本 0/1（见 2026-12-17-loop-fix.md）
   fromAdvSetLanip 12 轮复测仍 insufficient（11 rounds / 9 tools）
+  ↑ 这条是修复前复测；最终修复后 fromAdvSetLanip 已 supported
 strict guard：未放宽
 ```
 
@@ -536,13 +537,14 @@ autopilot：
 已完成：
 
 ```text
-规则线通用化修复 + 400 测试
+规则线通用化修复 + 404 测试
 AC15 定向规则检查
 AC15 5 入口 benchmark smoke
 AC15 35 CVE 真值回归：32/35 keep，与修复前基线一致
 Agent 本地小工具 vs complete-only 静态对比（3 正 1 负）
 Agent 扩样本：8 正 5 负；local 3/8 supported、负样本 0/5；loop 0/4
-Agent 召回修复后：local 8/8，35 真值 32/35；loop 2/3；负样本 0/5
+Agent 召回修复后：local 8/8，35 真值 32/35；负样本 0/5
+Agent loop 修复后：AC15 扩样本 3/3 正样本，负样本 0/1
 AC20 规则：19 真值 keep 7/19
 AC20 Agent local：attributed 11/19（strict 7/19）；负样本 0/2
 AC20 Agent loop：正样本 1/3，负样本 0/1
@@ -561,7 +563,7 @@ TRENDnet Agent 正常循环：complete → 本地复核，NTP 过滤链 insuffic
 
 ```text
 1. fromAdvSetLanip 稳定性波动需要解决
-2. loop 模式仍为 2/3；若要求 loop 也高召回，继续解决 complete 截断/编排
+2. AC20 loop 修复后复测（当前 AC20 结果 1/3 是修复前）
 3. 333 全量 benchmark 未运行（仅在 35 真值入口上做回归）
 4. AC20 高召回未达标；AC15 高召回不能直接推广到 AC20/跨架构
 ```
@@ -589,6 +591,8 @@ bench/ac20-truth19-rule-summary.json
 bench/agent-eval-ac20-local-results.json
 bench/agent-eval-ac20-local-summary.json
 bench/agent-eval-ac20-loop-results.json
+bench/agent-eval-loop-fix5-results.json
+docs/2026-12-17-loop-fix.md
 bench/dlink-rule-validation.json
 bench/agent-eval-dlink-results.json
 bench/agent-eval-ac15-stability-results.json

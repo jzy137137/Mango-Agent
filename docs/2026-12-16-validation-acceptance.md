@@ -23,6 +23,7 @@ Agent 线：本地小工具、complete-only、complete → 本地复核循环
 | Agent 正常循环 | complete → 本地复核可工作 | TRENDnet NTP：5 rounds/9 tools/172.81s → insufficient | 通过（功能） |
 | Agent 检出效果（初评） | 扩大样本后评估 | 8 正 5 负：本地 3/8 supported，负样本 0/5；loop 0/4 | 未通过（召回不足） |
 | Agent 检出效果（修复后） | local ≥7/8，负样本 0/5 | local 8/8，负样本 0/5；35 真值 32/35（与规则线一致）；loop 2/3 | 通过（local）；loop 部分 |
+| loop 修复后（AC15 扩样本） | loop 与 local 相当 | 正样本 3/3 supported；负样本 0/1；complete 4/4 | 通过（AC15，修复后） |
 | D-Link 规则/Agent | 在 D-Link 上跑通 | 规则：43 callers → 6 reachable（review 3/unresolved 3）；Agent local/loop 均 insufficient，strict guard 生效 | 通过（功能 smoke，无真值） |
 | AC15 回退后路由检查 | table_handlers/routes 与修复前一致 | table_handlers=0，route_strings=33，与修复前一致 | 通过（无需重跑 35） |
 | AC20 规则 19 真值 | 可比较 | keep 7/19，review 1，demoted 2，unresolved 9 | 未达高召回 |
@@ -97,7 +98,7 @@ AC20：
   Agent loop 1/3
   → 高召回只在 AC15 上成立，AC20 未达标
 
-测试：400 条通过
+测试：404 条通过
 ```
 
 ## 4.1 扩样本 Agent 初评结果
@@ -202,6 +203,36 @@ formQuickIndex       0x4fef0  insufficient
 formSetPPTPServer    0xb72e4  budget_exhausted
 fromWizardHandle     0x503c4  insufficient
 ```
+
+### 4.3 loop 召回修复（2026-12-17）
+
+详细根因与修复见：`docs/2026-12-17-loop-fix.md`
+
+根因：
+
+```text
+1. loop 评测 allowlist 缺少 function_by_name 等本地工具
+2. gate 不把 sub_XXXX / FUN_XXXX 名称中的地址当作已观察地址
+3. complete prelude 的完整结果原文进入模型上下文（约 25KB）
+4. loop 提示比 local 更强调额外 helper 核实，导致过度保守
+```
+
+修复后 AC15 扩样本 loop：
+
+```text
+formSetIptv         supported
+formSetFirewallCfg  supported
+fromAdvSetLanip     supported
+formMfgTest         负样本 insufficient
+
+正样本 supported：3/3
+负样本 supported：0/1
+complete 调用：4/4
+耗时：276.85–290.68s
+```
+
+AC15 loop 达到与 local 在该样本上相当（3/3 vs local 8/8 中对应 3 个）。
+AC20 loop 修复后待切回 AC20 复测。
 
 ## 5. 仍需完成
 

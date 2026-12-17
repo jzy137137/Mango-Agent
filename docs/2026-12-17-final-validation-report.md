@@ -271,12 +271,41 @@ fromAdvSetLanip 这类 helper 链深的目标存在波动
 需要重复运行或更确定的 helper 链取证策略
 ```
 
+## 5.3 loop 召回修复（2026-12-17 晚）
+
+详细报告：`docs/2026-12-17-loop-fix.md`
+
+根因：
+
+```text
+1. loop 评测 allowlist 缺少 function_by_name 等本地工具
+2. gate 只把 0x 字面量视为已观察地址，不认 sub_XXXX / FUN_XXXX 名称
+3. complete prelude 的完整 result 原文进入模型上下文（约 25KB）
+4. loop 提示过度强调额外 helper 核实，比 local 更保守
+```
+
+修复后 AC15 扩样本 loop：
+
+```text
+formSetIptv         supported
+formSetFirewallCfg  supported
+fromAdvSetLanip     supported
+formMfgTest         负样本 insufficient
+
+正样本 supported：3/3
+负样本 supported：0/1
+complete 调用：4/4
+耗时：276.85–290.68s
+```
+
+AC15 loop 已在该样本上与 local 相当；AC20 loop 修复后复测待 IDA 切回 AC20。
+
 ## 6. 仍需完成
 
 ```text
 1. 更新最终验收表与文档并推送（已完成）
 2. fromAdvSetLanip 不稳定性需要在后续回合解决
-3. AC20 高召回、loop 高召回仍是未达标项
+3. AC20 loop 修复后复测；AC20 高召回仍是未达标项
 ```
 
 ## 7. 产物

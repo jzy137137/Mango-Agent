@@ -89,6 +89,11 @@ and destination capacity.
 Return at most 4 tool requests per round. If you only have a call-site address, call
 function_at(address) first; extract_chains and entry_role expect a function start/name.
 Use function_at to resolve a call-site address to its containing function before callers/callees.
+The seed function may already have initial decompile/catalog evidence; do not request the same
+decompile(seed) again. Helper names such as sub_2BA8C or FUN_00408850 in evidence are observed
+addresses (their hex suffix), so they can be decompiled directly; if a request is refused as
+duplicate_request or address_not_observed, do not repeat it—resolve the helper by name or target a
+different evidence gap.
 Request callers/xrefs to examine inputs and guards.
 If unable to resolve questions, finish with insufficient_evidence.'''
 
@@ -355,6 +360,20 @@ def record(state, tool, args, reason, ida, config):
 
 def bounded(evidence, limit):
     item = dict(evidence)
+    complete = _complete_payload(item.get("result"))
+    if complete is not None:
+        # A complete tool result can be tens of KB (and is already truncated by
+        # its own limits). Give the model the absorbable summary/counts/limits
+        # instead of a half-truncated JSON blob; the full result remains in the
+        # evidence ledger and can be inspected through local tools.
+        compact = {key: complete.get(key) for key in (
+            'ok', 'status', 'tool', 'summary', 'counts', 'environment',
+            'artifacts', 'limits', 'errors', 'content_mode', 'evidence_class',
+            'hint_only', 'provenance') if key in complete}
+        compact['note'] = ('complete result compacted for the model; full result '
+                           'remains in the evidence ledger; use local tools for target detail')
+        item["result"] = compact
+        return item
     if "result" in item:
         text = json.dumps(item["result"], ensure_ascii=False)
         if len(text) > limit:
@@ -367,6 +386,14 @@ def bounded(evidence, limit):
             item["result"] = text[:head] + marker + (text[-tail:] if tail else '')
             item["truncated"] = True
     return item
+
+
+def _complete_payload(value):
+    if isinstance(value, dict):
+        if value.get('content_mode') == 'complete':
+            return value
+        return _complete_payload(value.get('result'))
+    return None
 
 def request_packet(state, config):
     # Recent results first, with an explicit total context budget.

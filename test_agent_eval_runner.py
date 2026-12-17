@@ -5,6 +5,13 @@ from tools import run_agent_eval as runner
 
 
 class TestAgentEvalRunner(unittest.TestCase):
+    def test_loop_allowlist_keeps_full_local_toolset(self):
+        tools = runner.loop_tool_allowlist()
+        for name in ('plugin.fwmap.run', 'function_by_name', 'function_at',
+                     'decompile', 'extract_chains', 'entry_role', 'classify_source',
+                     'backward_slices', 'flow_chains'):
+            self.assertIn(name, tools)
+
     def test_state_summary_tracks_target_and_complete(self):
         state = {
             'status': 'completed', 'round': 3, 'tool_calls': 4,
