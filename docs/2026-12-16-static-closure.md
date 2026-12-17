@@ -527,13 +527,16 @@ autopilot：
 已完成：
 
 ```text
-规则线通用化修复 + 399 测试
+规则线通用化修复 + 400 测试
 AC15 定向规则检查
 AC15 5 入口 benchmark smoke
 AC15 35 CVE 真值回归：32/35 keep，与修复前基线一致
 Agent 本地小工具 vs complete-only 静态对比（3 正 1 负）
 Agent 扩样本：8 正 5 负；local 3/8 supported、负样本 0/5；loop 0/4
 Agent 召回修复后：local 8/8，35 真值 32/35；loop 2/3；负样本 0/5
+AC20 规则：19 真值 keep 7/19
+AC20 Agent local：attributed 11/19（strict 7/19）；负样本 0/2
+AC20 Agent loop：正样本 1/3，负样本 0/1
 非 Tenda/TRENDnet：D-Link DIR-816L fwmap 完整静态流程 completed
 TRENDnet 规则复验：47 可达，5 keep / 5 review / 7 demoted / 30 unresolved
   与修复前 commit 逐函数一致；table_handlers=46
@@ -549,6 +552,8 @@ TRENDnet Agent 正常循环：complete → 本地复核，NTP 过滤链 insuffic
    （fwmap 完整静态流程已验证完成）
 2. loop 模式仍为 2/3；若要求 loop 也高召回，继续解决 complete 截断/编排
 3. 333 全量 benchmark 未运行（仅在 35 真值入口上做回归）
+4. AC20 高召回未达标；AC15 高召回不能直接推广到 AC20/跨架构
+5. D-Link 规则/Agent 仍待 IDA 切换
 ```
 
 ## 7. 产物
@@ -570,6 +575,11 @@ bench/agent-eval-recall-summary.json
 bench/agent-eval-recall1-local-results.json
 bench/agent-eval-recall2-loop-results.json
 bench/agent-eval-truth35-local-results.json
+bench/ac20-truth19-rule-summary.json
+bench/agent-eval-ac20-local-results.json
+bench/agent-eval-ac20-local-summary.json
+bench/agent-eval-ac20-loop-results.json
+docs/2026-12-17-final-validation-report.md
 docs/2026-12-16-agent-recall-fix.md
 docs/2026-12-16-static-closure.md
 runs/study-bench/ac15-smoke-regression/

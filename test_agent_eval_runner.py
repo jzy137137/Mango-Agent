@@ -40,6 +40,24 @@ class TestAgentEvalRunner(unittest.TestCase):
         self.assertFalse(row['complete_called'])
         self.assertEqual(row['review'], 'insufficient_evidence')
 
+    def test_helper_target_is_attributed_through_truth_handler(self):
+        state = {
+            'status': 'completed', 'round': 4, 'tool_calls': 6,
+            'metrics': {'elapsed_seconds': 12.0},
+            'evidence': [{'tool': 'extract_chains', 'evidence_class': 'local_evidence'}],
+            'review': {
+                'status': 'supported',
+                'findings': [{'address': '0x468f10', 'status': 'supported'}],
+                'summary': 'handler formSetMacFilterCfg reaches sub_46A2AC overflow',
+            },
+        }
+        row = runner._state_summary(state, {
+            'name': 'sub_46A2AC', 'address': '0x46a2ac',
+            'handler_address': '0x468f10'})
+        self.assertFalse(row['target_supported'])
+        self.assertTrue(row['target_attributed'])
+        self.assertEqual(row['supported_addresses'], ['0x468f10'])
+
 
 if __name__ == '__main__':
     unittest.main()

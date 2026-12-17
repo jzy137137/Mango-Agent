@@ -43,10 +43,25 @@ def _state_summary(state, case):
     tools = [str(item.get('tool')) for item in evidence]
     classes = Counter(str(item.get('evidence_class') or '') for item in evidence)
     target = _normalize_address(case['address'])
+    handler = _normalize_address(case.get('handler_address'))
     findings = [item for item in ((state.get('review') or {}).get('findings') or [])
                 if isinstance(item, dict)]
     target_findings = [item for item in findings
                        if _normalize_address(item.get('address')) == target]
+    supported_addresses = [_normalize_address(item.get('address')) for item in findings
+                           if item.get('status') == 'supported']
+    review_status = (state.get('review') or {}).get('status')
+    summary_text = str((state.get('review') or {}).get('summary') or '')
+    # AC20 truth includes helper-level CVE functions; strict guard reports the
+    # handler. Count attribution when the supported finding is the truth's
+    # handler, or when a supported summary names the target helper.
+    attributed = (
+        any(_normalize_address(item.get('address')) == target for item in findings
+            if item.get('status') == 'supported')
+        or (handler and handler in supported_addresses)
+        or (review_status == 'supported' and str(case.get('name') or '').lower()
+            in summary_text.lower())
+    )
     return {
         'status': state.get('status'),
         'review': (state.get('review') or {}).get('status'),
@@ -60,6 +75,8 @@ def _state_summary(state, case):
         'findings': [(item.get('address'), item.get('status')) for item in findings],
         'target_findings': [(item.get('address'), item.get('status')) for item in target_findings],
         'target_supported': any(item.get('status') == 'supported' for item in target_findings),
+        'target_attributed': attributed,
+        'supported_addresses': supported_addresses,
         'summary': str((state.get('review') or {}).get('summary') or '')[:1000],
         'error': None,
     }

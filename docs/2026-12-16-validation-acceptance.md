@@ -25,7 +25,10 @@ Agent 线：本地小工具、complete-only、complete → 本地复核循环
 | Agent 检出效果（修复后） | local ≥7/8，负样本 0/5 | local 8/8，负样本 0/5；35 真值 32/35（与规则线一致）；loop 2/3 | 通过（local）；loop 部分 |
 | D-Link 规则/Agent | 在 D-Link 上跑通 | fwmap complete 已通；规则/Agent 待 IDA 切换 | 待补 |
 | AC15 回退后路由检查 | table_handlers/routes 与修复前一致 | table_handlers=0，route_strings=33，与修复前一致 | 通过（无需重跑 35） |
-| AC20 | 地址对齐 25/25 | 已通过；规则/Agent 未系统评估 | 部分 |
+| AC20 规则 19 真值 | 可比较 | keep 7/19，review 1，demoted 2，unresolved 9 | 未达高召回 |
+| AC20 Agent local | 高召回复测 | strict 7/19，attributed 11/19；负样本 0/2；non_truth 1/8 | 未达高召回（好于规则线） |
+| AC20 Agent loop | 完整工具+本地复核 | 正样本 1/3，负样本 0/1 | 未达高召回 |
+| AC20 地址对齐 | 25/25 | 已通过 | 通过 |
 | 333 全量 | 全量回归 | 未运行 | 待补 |
 
 ## 3. 验证过程中发现并修复的问题
@@ -87,7 +90,13 @@ Agent：
   TRENDnet 规则/Agent 已验证
   D-Link 工具层已验证；规则/Agent 待 IDA 切换
 
-测试：399 条通过
+AC20：
+  规则 7/19 keep
+  Agent local attributed 11/19，negatives 0/2
+  Agent loop 1/3
+  → 高召回只在 AC15 上成立，AC20 未达标
+
+测试：400 条通过
 ```
 
 ## 4.1 扩样本 Agent 初评结果
