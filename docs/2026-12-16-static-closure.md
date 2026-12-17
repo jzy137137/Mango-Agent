@@ -537,7 +537,7 @@ autopilot：
 已完成：
 
 ```text
-规则线通用化修复 + 404 测试
+规则线通用化修复 + 410 测试
 AC15 定向规则检查
 AC15 5 入口 benchmark smoke
 AC15 35 CVE 真值回归：32/35 keep，与修复前基线一致
@@ -549,6 +549,8 @@ AC20 规则：19 真值 keep 7/19
 AC20 Agent local：attributed 11/19（strict 7/19）；负样本 0/2
 AC20 Agent loop：正样本 1/3，负样本 0/1
 AC20 loop 修复后：1/3，与 local 同组一致；complete 4/4
+fwmap 完整分析主路径：AC15 114 chains/52 kept/143 unprotected，与 fwmap 独立运行一致
+Agent complete-only：formSetIptv supported，external_report，本地工具可选
 非 Tenda/TRENDnet：D-Link DIR-816L fwmap 完整静态流程 completed
 D-Link 规则：43 callers → 6 reachable（review 3/unresolved 3）
 D-Link Agent：local/loop 均 insufficient（strict guard 生效）
@@ -567,6 +569,7 @@ TRENDnet Agent 正常循环：complete → 本地复核，NTP 过滤链 insuffic
 2. AC20 loop 已复测：与 local 一致（1/3）；AC20 低召回是 local 无链/helper 问题
 3. 333 全量 benchmark 未运行（仅在 35 真值入口上做回归）
 4. AC20 高召回未达标；AC15 高召回不能直接推广到 AC20/跨架构
+5. fwmap 完整路径需在 AC20/TRENDnet/D-Link 复测；LLM/dynamic 未启用
 ```
 
 ## 7. 产物
@@ -594,7 +597,11 @@ bench/agent-eval-ac20-local-summary.json
 bench/agent-eval-ac20-loop-results.json
 bench/agent-eval-loop-fix5-results.json
 bench/agent-eval-ac20-loop-fix-results.json
+bench/fwmap-triage-ac15-plugin.json
+bench/fwmap-triage-ac15-consistency.json
+bench/agent-eval-complete-ac15-results.json
 docs/2026-12-17-loop-fix.md
+docs/2026-12-17-fwmap-complete-path.md
 bench/dlink-rule-validation.json
 bench/agent-eval-dlink-results.json
 bench/agent-eval-ac15-stability-results.json

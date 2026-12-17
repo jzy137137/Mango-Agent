@@ -30,6 +30,7 @@ Agent 线：本地小工具、complete-only、complete → 本地复核循环
 | AC20 Agent local | 高召回复测 | strict 7/19，attributed 11/19；负样本 0/2；non_truth 1/8 | 未达高召回（好于规则线） |
 | AC20 Agent loop | 完整工具+本地复核 | 正样本 1/3，负样本 0/1 | 未达高召回 |
 | loop 修复后 AC20 spot-check | 与 local 同样本一致 | 正样本 1/3，负样本 0/1；complete 4/4 | 通过（与 local 一致；AC20 召回仍低） |
+| fwmap 完整工具主路径 | AC15 调用结果与 fwmap 自己测试一致 | 114 chains / 52 kept / 143 unprotected 完全一致；Agent complete-only supported；本地工具可选 | 通过（AC15） |
 | AC20 地址对齐 | 25/25 | 已通过 | 通过 |
 | 333 全量 | 全量回归 | 未运行 | 待补 |
 | AC15 重复稳定性 | 重复运行一致 | formSetIptv / R7 两轮稳定；fromAdvSetLanip 两轮 insufficient（之前 supported ×2） | 部分通过（存在波动） |
@@ -99,7 +100,7 @@ AC20：
   Agent loop 1/3
   → 高召回只在 AC15 上成立，AC20 未达标
 
-测试：404 条通过
+测试：410 条通过
 ```
 
 ## 4.1 扩样本 Agent 初评结果
@@ -234,6 +235,42 @@ complete 调用：4/4
 
 AC15 loop 达到与 local 在该样本上相当（3/3 vs local 8/8 中对应 3 个）。
 AC20 loop 修复后待切回 AC20 复测。
+
+### 4.4 fwmap 完整分析主路径（2026-12-17）
+
+详细报告：`docs/2026-12-17-fwmap-complete-path.md`
+
+```text
+新增 plugin.fwmap.triage：调用 fwmap triage 完整流程
+返回归一化 findings + conclusions + artifacts
+证据等级 external_report；本地小工具可选
+```
+
+AC15 一致性：
+
+```text
+fwmap 自己运行：114 chains / 52 kept / confirmed 0 / unprotected 143（576.6s）
+plugin.fwmap.triage：114 chains / 52 kept / confirmed 0 / unprotected 143（574.0s）
+compare_fwmap_triage.py：match=true，diffs=[]
+```
+
+Agent complete-only：
+
+```text
+formSetIptv @ 0xb04d4
+2 rounds / 3 tools / 595.77s
+review=supported；evidence_classes=external_report 1 + local_evidence 2
+只调用 plugin.fwmap.triage；未调用本地分析工具
+```
+
+证据层级：
+
+```text
+--accept-external-report 打开时：
+  external_report 可直接 supported；本地 strict guard 不适用
+未打开时：
+  external_report 仍是 hint；strict local guard 照旧
+```
 
 ## 5. 仍需完成
 

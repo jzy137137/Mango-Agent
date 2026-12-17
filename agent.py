@@ -370,8 +370,20 @@ def bounded(evidence, limit):
             'ok', 'status', 'tool', 'summary', 'counts', 'environment',
             'artifacts', 'limits', 'errors', 'content_mode', 'evidence_class',
             'hint_only', 'provenance') if key in complete}
+        inner = complete.get('result')
+        if isinstance(inner, dict):
+            for key in ('findings', 'conclusions', 'stats', 'binaries', 'agent_rows'):
+                if key in inner:
+                    compact[key] = inner[key]
+            findings = inner.get('findings')
+            if isinstance(findings, list) and len(findings) > 80:
+                compact['findings'] = findings[:80]
+                compact['findings_truncated'] = {
+                    'shown': 80, 'total': len(findings),
+                    'note': 'full findings are in the report artifact',
+                }
         compact['note'] = ('complete result compacted for the model; full result '
-                           'remains in the evidence ledger; use local tools for target detail')
+                           'remains in the evidence ledger; local verification is optional')
         item["result"] = compact
         return item
     if "result" in item:
@@ -479,14 +491,17 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                            + ', '.join(state['scope_addresses']) + '.')
     if scope_lines:
         instructions += '\n' + '\n'.join(scope_lines)
+    external_mode = bool(state.get('accept_external_report') and _external_report_ids(state))
     local_used = {e.get('tool') for e in state.get('evidence') or [] if e.get('ok')}
     if (state.get('analysis_kind') == 'autonomous' and state.get('tool_calls', 0) >= 2
+            and not external_mode
             and not (local_used & set(LOCAL_TOOLS))):
         instructions += ('\nYou have not used the local analysis tools yet. Before more low-level '
                          'queries, call extract_chains/classify_source/entry_role on the candidate '
                          'functions; a supported finding needs chain and reachability evidence.')
     complete_result = _has_complete_tool_result(state)
     if (state.get('stability_guard') and state.get('analysis_kind') == 'autonomous'
+            and not external_mode
             and state.get('tool_calls', 0) >= 1):
         missing_tools = [] if complete_result else [
             name for name in ('extract_chains', 'entry_role') if name not in local_used]
@@ -503,7 +518,12 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          'handler once the helper is resolved and attributed. Do not downgrade '
                          'solely because request length or auth state is unproven; record those '
                          'in missing_evidence. Format checks are not length bounds.')
-    if complete_result:
+    if external_mode:
+        instructions += ('\nExternal report mode: the complete tool result is an external_report '
+                         'conclusion, not a hint. You may report its findings directly and cite the '
+                         'complete evidence id; local tools are optional and strict local guard is '
+                         'not required. Do not invent findings or local evidence that was not observed.')
+    elif complete_result:
         instructions += ('\nA complete external tool result is available and is tool_reported/hint. '
                          'You may absorb its result/summary/artifacts to decide next steps; a supported '
                          'finding still requires local handler/chain/request evidence, otherwise finish '
@@ -752,11 +772,15 @@ def validate_finish(decision, state):
     if decision["status"] != "insufficient_evidence" and not decision["evidence"]:
         raise ValueError("A substantive conclusion requires observed evidence")
     cited_ids = {item.get("id") for item in decision["evidence"] if isinstance(item, dict)}
+    external_ids = _external_report_ids(state)
+    accept_external = bool(state.get('accept_external_report'))
+    external_cited = bool(cited_ids & external_ids)
     if decision["status"] != "insufficient_evidence" and not any(
             evidence.get("id") in cited_ids and not _is_hint_evidence(evidence)
             for evidence in state["evidence"] if evidence.get("ok")):
-        raise ValueError('A substantive conclusion must cite at least one non-hint local '
-                         'evidence witness; plugin/profile hints are leads only')
+        if not (accept_external and external_cited):
+            raise ValueError('A substantive conclusion must cite at least one non-hint local '
+                             'evidence witness; plugin/profile hints are leads only')
     if state.get('analysis_kind') == 'triage':
         selected = decision.get('selected_candidates')
         selected_pages = decision.get('selected_pages')
@@ -832,7 +856,8 @@ def validate_finish(decision, state):
                 raise ValueError('Finding requires a title')
             validate_address(finding.get('address'))
             validate_finish(finding | {'summary': finding['title'], 'next_steps': []},
-                            {'evidence': state['evidence']})
+                            {'evidence': state['evidence'],
+                             'accept_external_report': accept_external})
         if decision['status'] == 'supported' and not any(f['status'] == 'supported' for f in findings):
             raise ValueError('Supported autonomous summary requires a supported finding')
         if not findings and decision['status'] != 'insufficient_evidence':
@@ -851,16 +876,20 @@ def validate_finish(decision, state):
             and not state.get('batch_candidate')):
         successful_tools = {e['tool'] for e in state['evidence'] if e.get('ok')}
         complete_result = _has_complete_tool_result(state)
-        missing_tools = [] if complete_result else [
+        external_available = accept_external and bool(external_ids)
+        missing_tools = [] if (complete_result or external_available) else [
             name for name in ('extract_chains', 'entry_role')
             if name not in successful_tools]
         if missing_tools:
             raise ValueError('Stability guard: successful evidence required from '
                              + ', '.join(missing_tools) + ' before finishing')
-        if decision['status'] == 'supported' and 'classify_source' not in successful_tools:
+        if (decision['status'] == 'supported' and 'classify_source' not in successful_tools
+                and not external_available):
             raise ValueError('Stability guard: supported finding requires classify_source evidence')
         for finding in findings:
             if finding.get('status') != 'supported':
+                continue
+            if external_available and _finding_cites_external(finding, external_ids):
                 continue
             issue = strict_supported_issue(state, finding)
             if issue:
@@ -911,6 +940,23 @@ def _has_complete_tool_result(state):
         if _content_mode(evidence.get('result')) == 'complete':
             return True
     return False
+
+
+def _external_report_ids(state):
+    """Evidence ids whose class is a complete external report (not a hint)."""
+    ids = set()
+    for evidence in state.get('evidence') or []:
+        if not evidence.get('ok'):
+            continue
+        if (evidence.get('evidence_class') == 'external_report'
+                or _evidence_class(evidence.get('tool'), evidence.get('result')) == 'external_report'):
+            ids.add(evidence.get('id'))
+    return ids
+
+
+def _finding_cites_external(finding, external_ids):
+    return any(isinstance(item, dict) and item.get('id') in external_ids
+               for item in (finding.get('evidence') or []))
 
 
 def _evidence_class(tool, result):
@@ -1459,6 +1505,8 @@ def main():
     auto.add_argument('--seed', action='append', default=[])
     auto.add_argument('--prelude-tool', help='Run this tool once before the model loop (e.g. plugin.fwmap.run)')
     auto.add_argument('--prelude-args', default='{}', help='JSON object of arguments for --prelude-tool')
+    auto.add_argument('--accept-external-report', action='store_true',
+                      help='Treat complete external_report evidence as a direct conclusion (local tools optional)')
     triage = sub.add_parser('triage', help='模型调用 candidate_queue 分页并选择候选，不进入规则预筛')
     triage.add_argument('binary')
     triage.add_argument('--focus', choices=['cmdi', 'overflow', 'general'], default='cmdi')
@@ -1807,6 +1855,8 @@ def main():
         run_dir, state = start_exploration(args.binary, focus, args.mode, ida, config, args.allow_mango,
                                            allowlist=allowlist, scope=scope, seeds=args.seed,
                                            objective=objective)
+        if getattr(args, 'accept_external_report', False):
+            state['accept_external_report'] = True
         if plan is not None:
             state['path_plan'] = plan
         if plan_skipped:
@@ -1849,6 +1899,8 @@ def main():
                 run_dir, state = start_exploration(
                     args.binary, focus, args.mode, ida, escalated, args.allow_mango,
                     allowlist=allowlist, scope=scope, seeds=args.seed, objective=objective)
+                if getattr(args, 'accept_external_report', False):
+                    state['accept_external_report'] = True
                 if args.task:
                     state['task']['goal'] = args.task
                 state['limits'] = {'max_rounds': escalated['max_rounds'],

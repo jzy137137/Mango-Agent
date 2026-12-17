@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -438,6 +439,204 @@ def _complete(args):
     }
 
 
+def _triage_findings(report):
+    """Normalize fwmap's final report into kept/confirmed chain findings."""
+    binaries = []
+    findings = []
+    all_rows = []
+    for b in report.get('binaries') or []:
+        chain_list = b.get('chain_list') or []
+        rows = b.get('agent_rows') or []
+        rows_by_function = {}
+        for row in rows:
+            chain = row.get('chain') or {}
+            function = chain.get('function') or row.get('function')
+            if function:
+                rows_by_function.setdefault(function, []).append(row)
+            judge = row.get('judge') or {}
+            all_rows.append({
+                'function': function,
+                'sink': chain.get('sink'),
+                'sink_category': chain.get('sink_category'),
+                'judge_verdict': judge.get('verdict'),
+                'judge_reason': str(judge.get('reason') or '')[:400],
+                'samples': row.get('samples'),
+                'agree': row.get('agree'),
+            })
+        kept = []
+        demoted = []
+        for chain in chain_list:
+            function = chain.get('function')
+            reviewed = (rows_by_function.get(function) or [{}])[0]
+            judge = reviewed.get('judge') or {}
+            rule_verdict = chain.get('verdict', 'keep')
+            llm_verdict = judge.get('verdict')
+            if llm_verdict == 'CONFIRMED':
+                conclusion = 'confirmed'
+            elif rule_verdict == 'keep' and not llm_verdict:
+                conclusion = 'kept'
+            elif rule_verdict == 'keep' and llm_verdict:
+                conclusion = 'kept_llm_' + str(llm_verdict).lower()
+            else:
+                conclusion = str(rule_verdict)
+            item = {
+                'function': function,
+                'address': _norm_addr(chain.get('address')),
+                'source_api': chain.get('source_api'),
+                'source_param': chain.get('source_param'),
+                'sink': chain.get('sink'),
+                'sink_category': chain.get('sink_category'),
+                'confidence': chain.get('confidence'),
+                'verdict': rule_verdict,
+                'llm_verdict': llm_verdict,
+                'conclusion': conclusion,
+            }
+            if judge.get('reason'):
+                item['llm_reason'] = str(judge.get('reason'))[:400]
+            if conclusion in ('confirmed', 'kept') or conclusion.startswith('kept_'):
+                kept.append(item)
+            else:
+                demoted.append(item)
+        findings.extend(kept)
+        binaries.append({
+            'path': b.get('path'),
+            'role': b.get('role'),
+            'arch': b.get('arch'),
+            'size': b.get('size'),
+            'm2_strategy': b.get('m2_strategy'),
+            'endpoints': b.get('endpoints'),
+            'chains': b.get('chains'),
+            'sink_verified': b.get('sink_verified'),
+            'auth_summary': b.get('auth_summary'),
+            'novelty_summary': b.get('novelty_summary'),
+            'pages': b.get('pages'),
+            'error': b.get('error'),
+            'agent_error': b.get('agent_error'),
+            'reviewed': len(rows),
+            'kept': len(kept),
+            'demoted': len(demoted),
+        })
+    stats = dict(report.get('stats') or {})
+    confirmed = sum(1 for item in findings if item['conclusion'] == 'confirmed')
+    return {
+        'stats': stats,
+        'binaries': binaries,
+        'findings': findings,
+        'agent_rows': all_rows,
+        'conclusions': {
+            'kept': len(findings),
+            'confirmed': confirmed,
+            'chains': stats.get('chains'),
+            'demoted': sum(1 for b in report.get('binaries') or []
+                           for c in (b.get('chain_list') or [])
+                           if c.get('verdict', 'keep') != 'keep'),
+        },
+    }
+
+
+def _normalize_triage(report, outdir, options):
+    normalized = _triage_findings(report)
+    files = {
+        'report_json': str(Path(outdir) / 'report.json'),
+        'report_html': str(Path(outdir) / 'report.html'),
+        'outdir': str(outdir),
+    }
+    stats = normalized['stats']
+    counts = {
+        'binaries': len(normalized['binaries']),
+        'chains': stats.get('chains'),
+        'kept': stats.get('kept'),
+        'confirmed': stats.get('confirmed'),
+        'known': stats.get('known'),
+        'unprotected': stats.get('unprotected'),
+        'exec': stats.get('exec'),
+    }
+    summary = stats.get('oneline') or (
+        f"fwmap triage: binaries={counts['binaries']}, chains={counts['chains']}, "
+        f"kept={counts['kept']}, confirmed={counts['confirmed']}")
+    limits = [
+        'fwmap triage conclusion is external_report; local IDA strict guard is not applied',
+        'findings contain fwmap kept/confirmed chains; full chain_list is in report.json',
+        'dynamic verification not run',
+    ]
+    if not options.get('llm'):
+        limits.append('LLM review disabled (--no-llm)')
+    if not options.get('verify'):
+        limits.append('novelty/CVE verification disabled (--no-verify)')
+    if options.get('binaries') is not None:
+        limits.append(f"only top {options['binaries']} binaries analyzed")
+    if options.get('limit') is not None:
+        limits.append(f"M3 function limit set to {options['limit']}")
+    return {
+        'ok': True,
+        'tool': 'triage',
+        'status': 'completed' if not any(b.get('error') for b in normalized['binaries'])
+                  else 'partial',
+        'summary': summary,
+        'counts': counts,
+        'result': normalized,
+        'artifacts': files,
+        'environment': {'static': 'passed' if not any(b.get('error') for b in normalized['binaries'])
+                        else 'partial', 'dynamic': 'not_run'},
+        'limits': limits,
+        'content_mode': 'complete',
+        'evidence_class': 'external_report',
+        'hint_only': False,
+        'provenance': 'fwmap',
+    }
+
+
+def _triage(args):
+    rootfs = Path(str(args.get('rootfs') or '')).expanduser()
+    if not rootfs.is_dir():
+        return {'ok': False, 'summary': f'rootfs not found: {rootfs}'}
+    binaries = args.get('binaries')
+    if binaries is not None and (type(binaries) is not int or binaries < 1):
+        return {'ok': False, 'summary': 'binaries must be a positive integer'}
+    limit = args.get('limit')
+    if limit is not None and (type(limit) is not int or limit < 1):
+        return {'ok': False, 'summary': 'limit must be a positive integer'}
+    outdir = Path(os.environ.get('FWMAP_TRIAGE_OUT') or (
+        ROOT.parents[1] / 'runs' / 'fwmap-triage' /
+        f"{rootfs.name or 'rootfs'}-{time.strftime('%Y%m%d-%H%M%S')}"))
+    outdir.mkdir(parents=True, exist_ok=True)
+    command = ['triage', str(rootfs), '-o', str(outdir)]
+    if binaries is not None:
+        command += ['--binaries', str(binaries)]
+    if limit is not None:
+        command += ['--limit', str(limit)]
+    if not args.get('llm'):
+        command += ['--no-llm']
+    if not args.get('verify'):
+        command += ['--no-verify']
+    for key, flag in (('top_chains', '--top-chains'), ('samples', '--samples'),
+                      ('context', '--context')):
+        if args.get(key) is not None:
+            command += [flag, str(args[key])]
+    if args.get('force'):
+        command += ['--force']
+    timeout = int(os.environ.get('FWMAP_TRIAGE_TIMEOUT', '3300'))
+    run = _run(command, timeout=timeout)
+    if not run.get('ok'):
+        return {'ok': False, 'summary': run.get('summary') or 'fwmap triage failed',
+                'artifacts': {'outdir': str(outdir)}}
+    report_path = outdir / 'report.json'
+    try:
+        report = json.loads(report_path.read_text(encoding='utf-8'))
+    except (OSError, ValueError) as exc:
+        return {'ok': False, 'summary': f'fwmap triage report unreadable: {exc}',
+                'artifacts': {'outdir': str(outdir)}}
+    binaries_report = report.get('binaries') or []
+    if not binaries_report or all(b.get('error') for b in binaries_report):
+        errors = [b.get('error') for b in binaries_report] or ['no binaries analyzed']
+        return {'ok': False, 'summary': 'fwmap triage failed: ' + ' / '.join(
+                    str(item) for item in errors)[-500:],
+                'artifacts': {'report_json': str(report_path), 'outdir': str(outdir)}}
+    options = {'llm': bool(args.get('llm')), 'verify': bool(args.get('verify')),
+               'binaries': binaries, 'limit': limit}
+    return _normalize_triage(report, outdir, options)
+
+
 def main():
     request = json.load(sys.stdin)
     arguments = request.get('arguments') or {}
@@ -456,6 +655,8 @@ def main():
         result = _ghidra_tool(arguments, tool)
     elif tool == 'run':
         result = _complete(arguments)
+    elif tool == 'triage':
+        result = _triage(arguments)
     else:
         result = {'ok': False, 'summary': f'unknown tool: {tool}'}
     if isinstance(result, dict) and result.get('ok') and result.get('hint_only'):

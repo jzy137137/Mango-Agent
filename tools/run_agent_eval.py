@@ -3,6 +3,7 @@
 Arms:
   local: local fine-grained tools with a seed function
   loop:  complete tool first, then local follow-up (tool allowlist includes both)
+  complete: one full fwmap triage call; use its external_report conclusion directly
 
 The runner does not judge correctness; it records status, target findings,
 tool calls, elapsed time, evidence classes and whether complete was called.
@@ -27,6 +28,10 @@ def loop_tool_allowlist():
     """Complete prelude + the same local toolset as a normal local run."""
     import agent
     return ['plugin.fwmap.run'] + sorted(set(agent.TOOLS) | set(agent.LOCAL_TOOLS))
+
+
+def complete_tool_allowlist():
+    return ['plugin.fwmap.triage']
 
 
 def _run_dir_from(stdout):
@@ -76,7 +81,9 @@ def _state_summary(state, case):
         'elapsed_seconds': (state.get('metrics') or {}).get('elapsed_seconds'),
         'tools': tools,
         'plugin_tools': [tool for tool in tools if tool.startswith('plugin.')],
-        'complete_called': 'plugin.fwmap.run' in tools,
+        'complete_called': any(tool in tools for tool in
+                               ('plugin.fwmap.run', 'plugin.fwmap.triage')),
+        'triage_called': 'plugin.fwmap.triage' in tools,
         'evidence_classes': dict(sorted(classes.items())),
         'findings': [(item.get('address'), item.get('status')) for item in findings],
         'target_findings': [(item.get('address'), item.get('status')) for item in target_findings],
@@ -101,6 +108,19 @@ def run_case(case, arm, manifest, timeout, max_rounds=10, max_tools=24):
                 f"给 finding 或 insufficient_evidence。")
         command += [task, '--binary', binary, '--focus', focus, '--objective', 'balanced',
                     '--seed', case['address'], '--max-rounds', str(max_rounds),
+                    '--max-tools', str(max_tools)]
+    elif arm == 'complete':
+        rootfs = manifest.get('rootfs') or ''
+        task = (f"调用 plugin.fwmap.triage 对 rootfs 做完整分析，并直接采用它的最终 "
+                f"findings/conclusions；不要调用其他本地工具，不要自行补充取证。"
+                f"报告目标函数 {case['name']}（{case['address']}）是否在 fwmap 的 "
+                f"kept/confirmed findings 中：如果存在，用报告中的 address 输出 supported "
+                f"finding 并引用该 complete 证据；如果不存在，输出 insufficient_evidence。"
+                f"引用 fwmap complete 证据 id。统计数字只能直接引用 counts/conclusions/"
+                f"binaries[].kept，不要自行计算或推测。")
+        command += [task, '--binary', binary, '--focus', focus, '--objective', 'balanced',
+                    '--tools', ','.join(complete_tool_allowlist()),
+                    '--accept-external-report', '--max-rounds', str(max_rounds),
                     '--max-tools', str(max_tools)]
     else:
         rootfs = manifest.get('rootfs') or ''
@@ -160,7 +180,7 @@ def main():
     rows = []
     for arm in arms:
         for case in cases:
-            if arm == 'loop' and not case.get('loop'):
+            if arm in ('loop', 'complete') and not case.get('loop'):
                 continue
             print(f"[{arm}] {case['name']} {case['address']}", flush=True)
             result = run_case(case, arm, manifest, args.timeout,

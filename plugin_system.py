@@ -43,8 +43,8 @@ class PluginRegistry:
         if folder not in script.parents or not script.is_file() or script.suffix.lower() != '.py':
             raise ValueError('entrypoint must be an existing .py file inside its plugin folder')
         timeout = manifest.get('timeout_seconds', 30)
-        if type(timeout) is not int or not 1 <= timeout <= 300:
-            raise ValueError('timeout_seconds must be an integer in 1..300')
+        if type(timeout) is not int or not 1 <= timeout <= 3600:
+            raise ValueError('timeout_seconds must be an integer in 1..3600')
         tool_specs = manifest.get('tools')
         if not isinstance(tool_specs, list) or not tool_specs:
             raise ValueError('manifest requires a nonempty tools list')

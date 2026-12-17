@@ -20,9 +20,26 @@ class TestPluginSystem(unittest.TestCase):
         self.assertIn('plugin.fwmap.m3', registry.tools)
         self.assertIn('plugin.fwmap.auth', registry.tools)
         self.assertIn('plugin.fwmap.run', registry.tools)
+        self.assertIn('plugin.fwmap.triage', registry.tools)
         self.assertIn('plugin.binwalk.scan', registry.tools)
         self.assertIn('plugin.binwalk.list_signatures', registry.tools)
         self.assertEqual(registry.errors, [])
+
+    def test_long_running_complete_plugin_timeout_allowed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            plugin = folder / 'long'
+            plugin.mkdir()
+            (plugin / 'manifest.json').write_text(json.dumps({
+                'schema': 'agent-plugin/1', 'id': 'long', 'name': 'long',
+                'entrypoint': 'plugin.py', 'timeout_seconds': 1800,
+                'tools': [{'name': 'run', 'description': 'long',
+                           'properties': {}, 'required': [], 'max_calls': 1}],
+            }), encoding='utf-8')
+            (plugin / 'plugin.py').write_text('print("{}")\n', encoding='utf-8')
+            registry = PluginRegistry(root=folder)
+            self.assertIn('plugin.long.run', registry.tools)
+            self.assertEqual(registry.errors, [])
 
     def test_plugin_reported_failure_becomes_error(self):
         with tempfile.TemporaryDirectory() as folder:

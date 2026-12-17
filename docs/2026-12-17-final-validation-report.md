@@ -313,12 +313,53 @@ formGetWanParameter 负样本 insufficient
 与 AC20 local 在同样 3 个样本上一致（1/3）；AC20 miss 仍是 local 本身的
 无链/helper 反编译问题，不是 loop 编排问题。
 
+## 5.4 fwmap 完整分析主路径（2026-12-17 晚）
+
+详细报告：`docs/2026-12-17-fwmap-complete-path.md`
+
+```text
+plugin.fwmap.triage：一次调用运行 fwmap triage 完整流程
+输出归一化 findings/conclusions/artifacts
+evidence_class=external_report
+--accept-external-report：Agent 可直接采用外部完整结论
+本地小工具保持可选
+```
+
+AC15 一致性：
+
+```text
+fwmap 自己运行：114 chains / 52 kept / 143 unprotected（576.6s）
+plugin.fwmap.triage：114 chains / 52 kept / 143 unprotected（574.0s）
+compare_fwmap_triage.py：match=true，diffs=[]
+```
+
+Agent complete-only：
+
+```text
+formSetIptv @ 0xb04d4：supported
+2 rounds / 3 tools / 595.77s
+只调用 plugin.fwmap.triage；未调用本地分析工具
+evidence_classes：external_report 1 + local_evidence 2
+```
+
+说明：
+
+```text
+1. fwmap 的完整结论已能直接进入 Agent，且结果与 fwmap 独立运行一致
+2. 这是 external_report 层级，不是本地 IDA strict supported
+3. 本次一致性使用 --no-llm --no-verify 保证确定性
+4. AC15 完整 triage 约 10 分钟
+5. Agent summary 里出现过“httpd kept=64”的叙述错误（实际 43）；
+   工具返回值/findings/对比脚本一致，后续提示已要求统计数字只引用 counts
+```
+
 ## 6. 仍需完成
 
 ```text
 1. 更新最终验收表与文档并推送（已完成）
 2. fromAdvSetLanip 不稳定性需要在后续回合解决
 3. AC20 loop 修复后复测；AC20 高召回仍是未达标项
+4. fwmap 完整路径需在 AC20/TRENDnet/D-Link 复测；LLM/dynamic 未启用
 ```
 
 ## 7. 产物

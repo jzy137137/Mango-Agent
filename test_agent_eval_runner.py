@@ -12,6 +12,9 @@ class TestAgentEvalRunner(unittest.TestCase):
                      'backward_slices', 'flow_chains'):
             self.assertIn(name, tools)
 
+    def test_complete_allowlist_is_triage_only(self):
+        self.assertEqual(runner.complete_tool_allowlist(), ['plugin.fwmap.triage'])
+
     def test_state_summary_tracks_target_and_complete(self):
         state = {
             'status': 'completed', 'round': 3, 'tool_calls': 4,
@@ -33,6 +36,22 @@ class TestAgentEvalRunner(unittest.TestCase):
                          {'local_evidence': 1, 'tool_reported': 1})
         self.assertEqual(row['target_findings'], [('0xb04d4', 'supported')])
         self.assertEqual(row['elapsed_seconds'], 12.5)
+
+    def test_state_summary_recognizes_triage_as_complete(self):
+        state = {
+            'status': 'completed', 'round': 2, 'tool_calls': 1,
+            'metrics': {'elapsed_seconds': 600.0},
+            'evidence': [{'tool': 'plugin.fwmap.triage',
+                          'evidence_class': 'external_report'}],
+            'review': {'status': 'supported',
+                       'findings': [{'address': '0xb04d4', 'status': 'supported'}],
+                       'summary': 'fwmap kept formSetIptv'},
+        }
+        row = runner._state_summary(state, {'name': 'formSetIptv', 'address': '0xb04d4'})
+        self.assertTrue(row['complete_called'])
+        self.assertTrue(row['triage_called'])
+        self.assertTrue(row['target_supported'])
+        self.assertEqual(row['evidence_classes'], {'external_report': 1})
 
     def test_negative_target_is_not_supported(self):
         state = {

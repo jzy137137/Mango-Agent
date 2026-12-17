@@ -507,6 +507,33 @@ class TestAgent(unittest.TestCase):
             with self.assertRaises(ValueError):
                 agent.validate_finish(finish, state)
 
+    def test_external_report_mode_accepts_complete_conclusion_without_local_tools(self):
+        state = {
+            'analysis_kind': 'autonomous', 'stability_guard': True,
+            'accept_external_report': True, 'tool_calls': 1,
+            'evidence': [{
+                'id': 'E0001', 'tool': 'plugin.fwmap.triage', 'ok': True,
+                'args': {}, 'evidence_class': 'external_report',
+                'result': {'ok': True, 'content_mode': 'complete',
+                           'evidence_class': 'external_report', 'hint_only': False,
+                           'summary': 'fwmap kept 1 chain'},
+            }],
+        }
+        finish = {
+            'action': 'finish', 'status': 'supported', 'summary': 'fwmap external conclusion',
+            'evidence': [{'id': 'E0001', 'claim': 'complete triage report'}],
+            'missing_evidence': [], 'next_steps': [],
+            'findings': [{
+                'title': 'formA', 'address': '0x1000', 'status': 'supported',
+                'evidence': [{'id': 'E0001', 'claim': 'fwmap kept chain'}],
+                'missing_evidence': [],
+            }],
+        }
+        agent.validate_finish(finish, state)
+        state.pop('accept_external_report')
+        with self.assertRaises(ValueError):
+            agent.validate_finish(finish, state)
+
     def test_non_json_model_response_is_logged_and_bounded(self):
         with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder:
             run_dir, state = self.start_synthetic_exploration(folder)

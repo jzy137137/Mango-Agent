@@ -2,9 +2,9 @@
   "schema": "agent-plugin/1",
   "id": "fwmap",
   "name": "fwmap firmware adapter",
-  "description": "Optional firmware discovery/endpoint adapter from hhd-yry/fwmap. Returns profile/scan/route hints only; never a final vulnerability verdict.",
+  "description": "fwmap firmware adapter. Detail tools return hints; triage runs the complete fwmap workflow and returns its final report as external_report.",
   "entrypoint": "plugin.py",
-  "timeout_seconds": 300,
+  "timeout_seconds": 3600,
   "tools": [
     {
       "name": "doctor",
@@ -86,6 +86,23 @@
         "rootfs": {"type": "string", "description": "Optional extracted rootfs for route discovery"}
       },
       "required": ["binary"]
+    },
+    {
+      "name": "triage",
+      "description": "Run the full fwmap triage workflow on an extracted rootfs (scan, M2, M3, auth, novelty; optional LLM review) and return the final report/findings as external_report. This is the complete primary path; local tools are optional.",
+      "max_calls": 1,
+      "properties": {
+        "rootfs": {"type": "string", "description": "Extracted firmware rootfs directory"},
+        "binaries": {"type": "integer", "description": "Number of top binaries to analyze (default 2)"},
+        "limit": {"type": "integer", "description": "M3 function limit (default adaptive)"},
+        "llm": {"type": "boolean", "description": "Allow fwmap local LLM review (default false)"},
+        "verify": {"type": "boolean", "description": "Run fwmap novelty/CVE verification (default false)"},
+        "top_chains": {"type": "integer", "description": "Chains to review when llm=true"},
+        "samples": {"type": "integer", "description": "Samples per chain when llm=true"},
+        "force": {"type": "boolean", "description": "Drop profile cache and re-induce"},
+        "context": {"type": "string", "description": "Optional vendor/model keywords for novelty lookup"}
+      },
+      "required": ["rootfs"]
     }
   ]
 }
