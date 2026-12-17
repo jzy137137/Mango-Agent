@@ -38,6 +38,25 @@ class TestValidateRuleCandidates(unittest.TestCase):
         result = validator.apply_legacy_confirmation(built, chains)
         self.assertEqual(result['decision'], 'keep')
 
+    def test_truth_and_negative_summary(self):
+        rows = [
+            {'function': 'formA', 'address': '0x1000', 'decision': 'keep'},
+            {'function': 'formB', 'address': '0x2000', 'decision': 'demoted'},
+            {'function': 'negA', 'address': '0x3000', 'decision': 'filtered'},
+        ]
+        truth = [{'name': 'formA', 'address': '0x1000'},
+                 {'name': 'formB', 'address': '0x2000'},
+                 {'name': 'formC', 'address': '0x4000'}]
+        negatives = [{'name': 'negA', 'address': '0x3000', 'label': 'negative'},
+                     {'name': 'formA', 'address': '0x1000', 'label': 'positive'}]
+        summary = validator.summarize_truth(rows, truth, negatives)
+        self.assertEqual(summary['truth']['keep'], 1)
+        self.assertEqual(summary['truth']['recall'], 0.3333)
+        self.assertEqual(sorted(item['name'] for item in summary['truth']['misses']),
+                         ['formB', 'formC'])
+        self.assertEqual(summary['negatives']['total'], 1)
+        self.assertEqual(summary['negatives']['keep'], 0)
+
 
 if __name__ == '__main__':
     unittest.main()

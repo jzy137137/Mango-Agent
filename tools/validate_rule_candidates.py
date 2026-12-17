@@ -24,6 +24,53 @@ import function_keep
 import statement_taint
 
 
+def _cases(payload):
+    if isinstance(payload, dict):
+        return payload.get('cases') or []
+    return payload or []
+
+
+def summarize_truth(rows, truth_cases, negative_cases=None):
+    """Attach truth/negative-label summaries to a rule validation result."""
+    by_address = {str(row.get('address') or '').lower(): row for row in rows}
+    by_name = {str(row.get('function') or '').casefold(): row for row in rows}
+    decisions = {}
+    misses = []
+    for case in truth_cases or []:
+        row = (by_address.get(str(case.get('address') or '').lower())
+               or by_name.get(str(case.get('name') or '').casefold()))
+        decision = row.get('decision') if row else 'not_in_rows'
+        decisions[decision] = decisions.get(decision, 0) + 1
+        if decision != 'keep':
+            misses.append({'name': case.get('name'), 'address': case.get('address'),
+                           'decision': decision})
+    total = len(truth_cases or [])
+    kept = decisions.get('keep', 0)
+    negatives = []
+    for case in negative_cases or []:
+        if case.get('label') not in (None, 'negative'):
+            continue
+        row = (by_address.get(str(case.get('address') or '').lower())
+               or by_name.get(str(case.get('name') or '').casefold()))
+        negatives.append({'name': case.get('name'),
+                          'address': case.get('address'),
+                          'decision': row.get('decision') if row else 'not_in_rows'})
+    return {
+        'truth': {
+            'total': total,
+            'decisions': dict(sorted(decisions.items())),
+            'keep': kept,
+            'recall': round(kept / total, 4) if total else None,
+            'misses': misses,
+        },
+        'negatives': {
+            'total': len(negatives),
+            'keep': sum(1 for item in negatives if item['decision'] == 'keep'),
+            'items': negatives,
+        },
+    }
+
+
 def build_keep_context(role_name, name, address, keep_standard='legacy'):
     """Confirmation context for function_keep.
 
@@ -110,7 +157,7 @@ def validate_batch(batch_dir, config_path='config.json', limit=None, keep_standa
             'chains': built.get('chains'),
         })
     counts = Counter(str(row.get('decision')) for row in rows)
-    return {
+    result = {
         'batch': str(batch_dir),
         'binary': batch.get('binary'),
         'candidates': len(candidates),
@@ -119,6 +166,7 @@ def validate_batch(batch_dir, config_path='config.json', limit=None, keep_standa
         'decisions': dict(sorted(counts.items())),
         'rows': rows,
     }
+    return result
 
 
 def main():
@@ -129,10 +177,17 @@ def main():
     parser.add_argument('--keep-standard', choices=['wide', 'legacy'], default='legacy',
                         help='legacy = restored AC15 baseline confirmation (default); '
                              'wide = raw cross-vendor validator behavior')
+    parser.add_argument('--truth', help='Optional truth manifest (list or {cases: [...]})')
+    parser.add_argument('--negatives', help='Optional labeled-negative manifest')
     parser.add_argument('--report')
     args = parser.parse_args()
     result = validate_batch(args.batch, args.config, args.limit,
                             keep_standard=args.keep_standard)
+    if args.truth:
+        truth_cases = _cases(json.loads(Path(args.truth).read_text(encoding='utf-8-sig')))
+        negative_cases = (_cases(json.loads(Path(args.negatives).read_text(encoding='utf-8-sig')))
+                          if args.negatives else None)
+        result.update(summarize_truth(result['rows'], truth_cases, negative_cases))
     text = json.dumps(result, ensure_ascii=False, indent=2)
     if args.report:
         Path(args.report).parent.mkdir(parents=True, exist_ok=True)
@@ -140,6 +195,9 @@ def main():
     print(json.dumps({key: result[key] for key in
                       ('batch', 'binary', 'candidates', 'roles', 'reachable', 'decisions')},
                      ensure_ascii=False, indent=2))
+    if 'truth' in result:
+        print(json.dumps({'truth': result['truth'], 'negatives': result['negatives']},
+                         ensure_ascii=False))
     for row in result['rows']:
         print(f"{row['address']:>8} {row['function']:<28} {row['role']:<16} "
               f"{row['decision']:<10} keep={row['keep_count']} review={row['review_count']} "

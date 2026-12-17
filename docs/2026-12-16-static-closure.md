@@ -142,7 +142,7 @@ runs/trendnet-rule-validate/rule-validation-baseline.json
 table_handlers = 46
 路由修复：
   backdoor* → sub_48CB0
-  goform/wizardset* → sub_420B0
+  goform/wizardset* → sub_421B0
   **.gif → sub_C4D8
   wps.asp → sub_452E8
 ```
@@ -537,7 +537,7 @@ autopilot：
 已完成：
 
 ```text
-规则线通用化修复 + 420 测试
+规则线通用化修复 + 421 测试
 AC15 定向规则检查
 AC15 5 入口 benchmark smoke
 AC15 35 CVE 真值回归：32/35 keep，与修复前基线一致
