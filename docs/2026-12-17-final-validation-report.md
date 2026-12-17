@@ -108,6 +108,32 @@ fromAdvSetMacMtuWan      insufficient
 strict guard 要求 finding 落在 handler；所以需要看 attributed 指标。
 汇总：`bench/agent-eval-ac20-local-summary.json`
 
+### 3.1 规则线 vs Agent
+
+```text
+规则 keep：7 个
+Agent attributed：11 个
+规则 keep 但 Agent 漏：0 个
+Agent 命中但规则非 keep：4 个
+```
+
+Agent 多出来的 4 个：
+
+```text
+sub_46A2AC           规则 unresolved → Agent 归属 handler 后 supported
+set_qosMib_list      规则 unresolved → Agent supported
+save_virtualser_data 规则 unresolved → Agent supported
+sub_48E628           规则 unresolved → Agent 归属 handler 后 supported
+```
+
+也就是说，在 AC20 上：
+
+```text
+规则线负责高置信度 keep
+Agent 能补上部分规则 unresolved 的 helper 链
+但仍有 8 个真值未被任何一方覆盖
+```
+
 ## 4. AC20 Agent loop
 
 4 个样本：
