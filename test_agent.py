@@ -3,6 +3,7 @@ import hashlib
 import json
 import tempfile
 import threading
+import types
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -533,6 +534,30 @@ class TestAgent(unittest.TestCase):
         state.pop('accept_external_report')
         with self.assertRaises(ValueError):
             agent.validate_finish(finish, state)
+
+    def test_prelude_request_for_only_passes_declared_plugin_args(self):
+        plugins = types.SimpleNamespace(tools={
+            'plugin.fwmap.triage': ({}, {'properties': {'rootfs': {'type': 'string'}}}),
+            'plugin.fwmap.run': ({}, {'properties': {
+                'binary': {'type': 'string'}, 'rootfs': {'type': 'string'}}}),
+        })
+        ida = types.SimpleNamespace(plugins=plugins)
+        triage = agent.prelude_request_for(
+            'plugin.fwmap.triage', ida, 'C:/synthetic/httpd', 'C:/synthetic/rootfs')
+        self.assertEqual(triage, {'rootfs': 'C:/synthetic/rootfs'})
+        run = agent.prelude_request_for(
+            'plugin.fwmap.run', ida, 'C:/synthetic/httpd', 'C:/synthetic/rootfs')
+        self.assertIn('binary', run)
+        self.assertEqual(run['rootfs'], 'C:/synthetic/rootfs')
+
+    def test_complete_tool_allowlist_is_complete_first_and_keeps_local_tools(self):
+        tools = agent.complete_tool_allowlist('plugin.fwmap.triage')
+        self.assertEqual(tools[0], 'plugin.fwmap.triage')
+        self.assertIn('function_by_name', tools)
+        self.assertIn('extract_chains', tools)
+        subset = agent.complete_tool_allowlist(
+            'plugin.fwmap.triage', 'plugin.fwmap.triage,extract_chains,decompile')
+        self.assertEqual(subset, ['plugin.fwmap.triage', 'extract_chains', 'decompile'])
 
     def test_non_json_model_response_is_logged_and_bounded(self):
         with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder:

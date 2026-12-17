@@ -1,0 +1,28 @@
+{
+  "schema": "tool-config/1",
+  "name": "fwmap",
+  "description": "fwmap firmware analysis: full triage as the complete primary tool; m2/m3/auth/routes/scan as optional small tools.",
+  "complete_tool": "plugin.fwmap.triage",
+  "evidence_class": "external_report",
+  "timeout_seconds": 3300,
+  "output": "report.json",
+  "direct_args": [
+    "triage",
+    "{rootfs}",
+    "-o",
+    "{outdir}",
+    "--no-llm",
+    "--no-verify"
+  ],
+  "small_tools": [
+    "plugin.fwmap.scan",
+    "plugin.fwmap.routes",
+    "plugin.fwmap.m2",
+    "plugin.fwmap.m3",
+    "plugin.fwmap.auth"
+  ],
+  "verify": {
+    "compare": "tools/compare_fwmap_triage.py",
+    "truth_manifest": "bench/agent-eval-expanded.json"
+  }
+}

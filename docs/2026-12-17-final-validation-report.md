@@ -353,6 +353,33 @@ evidence_classes：external_report 1 + local_evidence 2
    工具返回值/findings/对比脚本一致，后续提示已要求统计数字只引用 counts
 ```
 
+## 5.5 工具接入简化（2026-12-17 晚）
+
+详细报告：`docs/2026-12-17-tool-integration-simplified.md`
+
+```text
+三步接入：
+  1. 准备工具环境
+  2. 填配置卡 tools/tool_configs/fwmap.json
+  3. python tools/verify_tool.py fwmap --rootfs ...
+
+一条命令验证：
+  direct vs plugin 对比
+  match=True diffs=0
+  VERIFIED=true
+  marker=bench/fwmap-tool-verification.json
+
+Agent 简化入口：
+  agent.py auto "..." --binary ... --complete-tool plugin.fwmap.triage --rootfs ...
+  自动构造 prelude args（只传 rootfs）
+  自动 allowlist = complete + 本地工具
+  自动 accept_external_report
+  AC15 smoke：supported，0xb04d4，590.28s，2 rounds / 6 tools
+```
+
+逻辑不变：证据分级、strict guard、一致性门槛、负样本/真值回归、
+不写固件特判、不自动安装/动态验证全部保留。
+
 ## 6. 仍需完成
 
 ```text

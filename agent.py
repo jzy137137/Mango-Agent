@@ -1327,6 +1327,31 @@ def bind_tools(ida, state, config, run_dir):
         ida.mango = None
 
 
+def prelude_request_for(tool, ida, binary, rootfs=None, raw_args=None):
+    """Build prelude args from the tool schema; only pass arguments it declares."""
+    args = dict(raw_args or {})
+    spec = None
+    plugins = getattr(ida, 'plugins', None)
+    if plugins is not None and tool in getattr(plugins, 'tools', {}):
+        _, spec = plugins.tools[tool]
+    props = (spec or {}).get('properties') or {}
+    if tool.startswith('plugin.') and 'binary' in props and 'binary' not in args:
+        args['binary'] = str(Path(binary).resolve())
+    if rootfs and 'rootfs' in props and 'rootfs' not in args:
+        args['rootfs'] = str(rootfs)
+    return args
+
+
+def complete_tool_allowlist(tool, raw_tools=None):
+    """Complete tool first, then the local toolset (or the requested subset)."""
+    if raw_tools:
+        requested = ([item.strip() for item in raw_tools.split(',') if item.strip()]
+                     if isinstance(raw_tools, str) else list(raw_tools))
+    else:
+        requested = sorted(set(TOOLS) | set(LOCAL_TOOLS))
+    return [tool] + [name for name in requested if name != tool]
+
+
 def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_root=None,
                       allowlist=None, scope=None, seeds=None, objective=None,
                       initial_catalog=True):
@@ -1505,6 +1530,11 @@ def main():
     auto.add_argument('--seed', action='append', default=[])
     auto.add_argument('--prelude-tool', help='Run this tool once before the model loop (e.g. plugin.fwmap.run)')
     auto.add_argument('--prelude-args', default='{}', help='JSON object of arguments for --prelude-tool')
+    auto.add_argument('--complete-tool',
+                      help='Simplified complete-first entry: run this complete tool once before the loop, '
+                           'accept its external_report conclusion, and make local tools optional '
+                           '(e.g. plugin.fwmap.triage)')
+    auto.add_argument('--rootfs', help='Extracted rootfs passed to --complete-tool / --prelude-tool')
     auto.add_argument('--accept-external-report', action='store_true',
                       help='Treat complete external_report evidence as a direct conclusion (local tools optional)')
     triage = sub.add_parser('triage', help='模型调用 candidate_queue 分页并选择候选，不进入规则预筛')
@@ -1852,11 +1882,24 @@ def main():
         focus = route['focus'] if route else args.focus
         allowlist = route['tool_allowlist'] if route else args.tools
         scope = route['scope_addresses'] if route else args.scope
+        complete_tool = getattr(args, 'complete_tool', None)
+        if complete_tool:
+            if getattr(args, 'prelude_tool', None) and args.prelude_tool != complete_tool:
+                raise ValueError('--complete-tool cannot be combined with a different --prelude-tool')
+            if getattr(args, 'prelude_tool', None) and args.prelude_args not in ('{}', ''):
+                raise ValueError('--complete-tool builds its own prelude args; do not pass --prelude-args')
+            if route:
+                raise ValueError('--complete-tool cannot be combined with --route')
+            allowlist = complete_tool_allowlist(complete_tool, args.tools)
+            args.accept_external_report = True
         run_dir, state = start_exploration(args.binary, focus, args.mode, ida, config, args.allow_mango,
                                            allowlist=allowlist, scope=scope, seeds=args.seed,
                                            objective=objective)
         if getattr(args, 'accept_external_report', False):
             state['accept_external_report'] = True
+        if complete_tool:
+            state['complete_first'] = True
+            state['complete_tool'] = complete_tool
         if plan is not None:
             state['path_plan'] = plan
         if plan_skipped:
@@ -1867,20 +1910,27 @@ def main():
             agent_route.apply_to_state(state, route, note=note)
         elif args.task:
             state['task']['goal'] = args.task
+        if complete_tool:
+            state['task']['goal'] = (str(state['task'].get('goal') or '') +
+                                     '；完整工具已由系统预取完整结果，请直接采用其 findings/conclusions，'
+                                     '本地小工具可选。')
         state['limits'] = {'max_rounds': config['max_rounds'], 'max_tool_calls': config['max_tool_calls']}
         state['task']['limits'] = dict(state['limits'])
-        prelude_tool = getattr(args, 'prelude_tool', None)
+        prelude_tool = getattr(args, 'prelude_tool', None) or complete_tool
         if prelude_tool and args.mode == 'api':
-            try:
-                prelude_args = json.loads(args.prelude_args or '{}')
-            except ValueError as exc:
-                raise ValueError('--prelude-args must be a JSON object') from exc
-            if not isinstance(prelude_args, dict):
-                raise ValueError('--prelude-args must be a JSON object')
+            if complete_tool and not getattr(args, 'prelude_tool', None):
+                raw_prelude = None
+            else:
+                try:
+                    raw_prelude = json.loads(args.prelude_args or '{}')
+                except ValueError as exc:
+                    raise ValueError('--prelude-args must be a JSON object') from exc
+                if not isinstance(raw_prelude, dict):
+                    raise ValueError('--prelude-args must be a JSON object')
             if allowlist and prelude_tool not in allowlist:
                 raise ValueError('--prelude-tool must be in --tools allowlist')
-            if prelude_tool.startswith('plugin.'):
-                prelude_args.setdefault('binary', str(Path(args.binary).resolve()))
+            prelude_args = prelude_request_for(
+                prelude_tool, ida, args.binary, getattr(args, 'rootfs', None), raw_prelude)
             state['prelude'] = {'tool': prelude_tool, 'args': prelude_args}
             run_requests(state, [{'tool': prelude_tool, 'args': prelude_args,
                                   'reason': 'system prelude complete-first evidence'}], ida, config)
@@ -1889,7 +1939,7 @@ def main():
         print('Run directory:', run_dir, flush=True)
         if args.mode == 'api':
             run_api(run_dir, state, ida, config)
-            if (getattr(args, 'escalate', False)
+            if (getattr(args, 'escalate', False) and not complete_tool
                     and (state.get('review') or {}).get('status') != 'supported'
                     and state.get('status') != 'model_error'):
                 first_dir = run_dir

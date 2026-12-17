@@ -31,6 +31,7 @@ Agent 线：本地小工具、complete-only、complete → 本地复核循环
 | AC20 Agent loop | 完整工具+本地复核 | 正样本 1/3，负样本 0/1 | 未达高召回 |
 | loop 修复后 AC20 spot-check | 与 local 同样本一致 | 正样本 1/3，负样本 0/1；complete 4/4 | 通过（与 local 一致；AC20 召回仍低） |
 | fwmap 完整工具主路径 | AC15 调用结果与 fwmap 自己测试一致 | 114 chains / 52 kept / 143 unprotected 完全一致；Agent complete-only supported；本地工具可选 | 通过（AC15） |
+| 工具接入简化 | 三步接入、一条验证命令、Agent 少参数 | verify_tool VERIFIED=true；`--complete-tool` 自动 prelude/allowlist/external 模式；AC15 smoke supported | 通过 |
 | AC20 地址对齐 | 25/25 | 已通过 | 通过 |
 | 333 全量 | 全量回归 | 未运行 | 待补 |
 | AC15 重复稳定性 | 重复运行一致 | formSetIptv / R7 两轮稳定；fromAdvSetLanip 两轮 insufficient（之前 supported ×2） | 部分通过（存在波动） |
@@ -100,7 +101,7 @@ AC20：
   Agent loop 1/3
   → 高召回只在 AC15 上成立，AC20 未达标
 
-测试：410 条通过
+测试：414 条通过
 ```
 
 ## 4.1 扩样本 Agent 初评结果
@@ -271,6 +272,45 @@ review=supported；evidence_classes=external_report 1 + local_evidence 2
 未打开时：
   external_report 仍是 hint；strict local guard 照旧
 ```
+
+### 4.5 工具接入简化（2026-12-17）
+
+详细报告：`docs/2026-12-17-tool-integration-simplified.md`
+
+人只需要三步：
+
+```text
+1. 准备工具（fwmap + Ghidra + JDK）
+2. 填配置卡：tools/tool_configs/fwmap.json
+3. 一条验证命令：python tools/verify_tool.py fwmap --rootfs ...
+```
+
+结果：
+
+```text
+verify fwmap
+match=True diffs=0
+VERIFIED=true
+marker=bench/fwmap-tool-verification.json
+```
+
+Agent 简化入口：
+
+```powershell
+agent.py auto "..." --binary ... --complete-tool plugin.fwmap.triage --rootfs ...
+```
+
+AC15 smoke：
+
+```text
+prelude args：只有 rootfs，没有误传 binary
+complete_first=true；accept_external_report=true
+review=supported；finding 0xb04d4 supported
+elapsed 590.28s；rounds=2；tool_calls=6
+```
+
+逻辑不变：external_report/tool_reported/local_evidence 分级、strict guard、
+一致性门槛、负样本/真值回归、不写固件特判、不自动安装/动态验证全部保留。
 
 ## 5. 仍需完成
 

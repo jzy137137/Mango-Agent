@@ -486,7 +486,7 @@ detail → complete：
   test_fwmap_complete.py：4
   test_run_compare.py：2
 
-全量：410 条通过
+全量：414 条通过
 ```
 
 ## 8. 当前边界
