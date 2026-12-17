@@ -537,7 +537,7 @@ autopilot：
 已完成：
 
 ```text
-规则线通用化修复 + 415 测试
+规则线通用化修复 + 417 测试
 AC15 定向规则检查
 AC15 5 入口 benchmark smoke
 AC15 35 CVE 真值回归：32/35 keep，与修复前基线一致
@@ -553,6 +553,7 @@ fwmap 完整分析主路径：AC15 114 chains/52 kept/143 unprotected，与 fwma
 Agent complete-only：formSetIptv supported，external_report，本地工具可选
 工具接入简化：三步接入 + verify_tool VERIFIED=true + --complete-tool AC15 supported
 AC20 rootfs 完整性：_ro 布局，check warning 误报；analysis view 结构正常
+AC20 fwmap 完整流程：166 chains / 78 kept，与直跑一致；truth kept 5/19，any chain 7/19
 非 Tenda/TRENDnet：D-Link DIR-816L fwmap 完整静态流程 completed
 D-Link 规则：43 callers → 6 reachable（review 3/unresolved 3）
 D-Link Agent：local/loop 均 insufficient（strict guard 生效）
@@ -604,11 +605,16 @@ bench/fwmap-triage-ac15-consistency.json
 bench/agent-eval-complete-ac15-results.json
 bench/fwmap-tool-verification.json
 bench/agent-complete-first-ac15-smoke.json
+bench/fwmap-ac20-tool-verification.json
+bench/fwmap-ac20-truth-eval.json
+bench/fwmap-ac20-plugin.json
+bench/fwmap-ac20-reference.json
 docs/2026-12-17-loop-fix.md
 docs/2026-12-17-fwmap-complete-path.md
 docs/2026-12-17-tool-integration-simplified.md
 docs/2026-12-17-ac20-rootfs-check.md
 tools/rootfs_check.py
+tools/eval_fwmap_truth.py
 bench/dlink-rule-validation.json
 bench/agent-eval-dlink-results.json
 bench/agent-eval-ac15-stability-results.json

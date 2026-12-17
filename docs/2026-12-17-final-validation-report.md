@@ -380,6 +380,31 @@ Agent 简化入口：
 逻辑不变：证据分级、strict guard、一致性门槛、负样本/真值回归、
 不写固件特判、不自动安装/动态验证全部保留。
 
+## 5.6 AC20 fwmap 完整流程测试（2026-12-17 晚）
+
+详细报告：`docs/2026-12-17-ac20-fwmap-test.md`
+
+```text
+verify_tool 完整跑通：direct 386.8s / plugin 382.5s
+binaries：httpd + wscd
+chains：166；kept：78；confirmed：0
+direct vs plugin：match=True，diffs=[]
+
+AC20 19 truth：
+  fwmap kept：5/19（26.3%）
+  any chain：7/19（36.8%）
+  规则 keep：7/19
+  Agent local attributed：11/19
+
+AC15 35 truth 对照：
+  fwmap kept：23/35（65.7%）
+  any chain：29/35（82.9%）
+  本地规则/Agent：32/35
+```
+
+结论：fwmap 完整路径在 AC20 上自洽，但 kept 召回低于规则线和 Agent；
+不能仅依赖 fwmap 完整结论达到高召回。AC20 召回低不是固件缺文件问题。
+
 ## 6. 仍需完成
 
 ```text
