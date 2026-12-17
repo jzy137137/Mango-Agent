@@ -6,7 +6,9 @@
 规则线：AC15 35 CVE 真值、TRENDnet 规则复验
 Agent 线：本地小工具、complete-only、complete → 本地复核循环
 跨厂商：TRENDnet Agent/规则、D-Link 工具层
-不包含：动态验证、autopilot、external_report 采信
+不包含：动态验证、autopilot
+external_report：通过 --accept-external-report / --complete-tool 显式采信，
+默认仍按 tool_reported/hint 处理
 ```
 
 ## 2. 验收结果表
@@ -19,7 +21,7 @@ Agent 线：本地小工具、complete-only、complete → 本地复核循环
 | TRENDnet data-table handler | 46，路由修复保留 | 46；backdoor*/wizard*/wps.asp/**.gif 路由正确 | 通过 |
 | TRENDnet NTP 过滤 | sub_4A5A8 / sub_3FF50 为 review | 均为 review（validated-by-sub_3FAE8/strchr） | 通过 |
 | 裸路由回归 | 不引入过度 handler 映射 | 曾 46→230，已回退；回退后 46 | 通过（已修复） |
-| Agent strict guard | complete 不能直接 supported | complete-only 0/3 supported，负样本 0/1 | 通过 |
+| Agent strict guard | 未显式采信 external_report 时不能直接 supported | 旧 complete-only（未接受 external）0/3；默认 strict local guard 通过；--complete-tool 可采信 external_report | 通过 |
 | Agent 正常循环 | complete → 本地复核可工作 | TRENDnet NTP：5 rounds/9 tools/172.81s → insufficient | 通过（功能） |
 | Agent 检出效果（初评） | 扩大样本后评估 | 8 正 5 负：本地 3/8 supported，负样本 0/5；loop 0/4 | 未通过（召回不足） |
 | Agent 检出效果（修复后） | local ≥7/8，负样本 0/5 | local 8/8，负样本 0/5；35 真值 32/35（与规则线一致）；loop 2/3 | 通过（local）；loop 部分 |
@@ -89,16 +91,18 @@ Agent：
   效果验收初评未通过：本地召回 3/8，loop 0/4
   召回修复后：本地 8/8，35 真值 32/35（与规则线一致）
   负样本误报 0/5（修复后仍为 0/5）
-  loop：2/3 正样本，仍低于 local；complete 仍慢/截断
+  loop 修复后：AC15 扩样本 3/3 正样本，负样本 0/1
+  完整工具：AC15 114 chains / 52 kept 与 fwmap 独立运行一致
+  Agent complete-first：AC15 formSetIptv supported
 
 跨厂商：
   TRENDnet 规则/Agent 已验证
-  D-Link 工具层已验证；规则/Agent 待 IDA 切换
+  D-Link 规则 43→6 可达；Agent local/loop strict guard smoke 通过
 
 AC20：
   规则 7/19 keep
   Agent local attributed 11/19，negatives 0/2
-  Agent loop 1/3
+  Agent loop 1/3（与 local 同组一致）
   → 高召回只在 AC15 上成立，AC20 未达标
 
 测试：414 条通过
@@ -315,8 +319,12 @@ elapsed 590.28s；rounds=2；tool_calls=6
 ## 5. 仍需完成
 
 ```text
-1. IDA 切到 D-Link httpd：补 D-Link 规则线/Agent 静态验证
-2. loop 模式仍只有 2/3；如要求 loop 也高召回，需要继续优化 complete 截断/编排
+1. AC20 高召回未达标：规则 7/19，Agent attributed 11/19
+2. AC15 fromAdvSetLanip 稳定性波动
+3. 333 全量 benchmark 未运行
+4. D-Link/TRENDnet 缺 CVE 真值标签
+5. fwmap 完整路径需在 AC20/TRENDnet/D-Link 复测
+6. LLM 复核、NVD 校验、动态验证未启用（按当前边界）
 ```
 
 AC15 回退后核对：
@@ -362,7 +370,7 @@ loop：4 个样本（formSetIptv、formSetFirewallCfg、fromAdvSetLanip、formMf
       evidence_classes、findings
 ```
 
-### 5.2 D-Link 验证准备
+### 5.2 D-Link 验证（已完成）
 
 firmware：
 
@@ -390,8 +398,8 @@ bench/dlink-eval.json
 ```text
 D-Link 没有 CVE 真值标签，不能算准确率；
 只作为跨厂商 Agent/规则可运行性 smoke。
-IDA 切到 D-Link httpd 后先核对 IDA 里的函数地址，
-再跑规则 collect/validate 和 Agent local/loop。
+IDA 切到 D-Link httpd 后已核对地址并完成规则/Agent smoke；
+结果见 `docs/2026-12-17-final-validation-report.md` 5.1 节。
 ```
 
 ## 6. 产物
