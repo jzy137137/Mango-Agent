@@ -400,6 +400,21 @@ fwmap kept = 链条级（65）
 fwmap 去重 kept 函数 = 39，其中 truth 26 → 函数级标签占比 66.7%
 链级 truth 函数链 40/65 = 61.5%，仅参考
 因此不能拿 26/65=40% 当 fwmap 准确率
+
+准确率 66.7% vs 旧文档 94.1% 的 A/B 归因：
+
+```text
+用旧规则代码 7ac3ca3 + 同一 validate_rule_candidates：
+  keep 48 / review 41 / demoted 13 / unresolved 100
+  truth keep 32/35
+与当前代码完全一致
+
+→ 不是最近规则改动导致；是旧 study/offline 口径与当前 validator 口径不同
+  （旧：全333 keep34/review56/demoted18/filtered11/unresolved215；
+    新：只验证 reachable 202，unreachable 131 跳过）
+```
+
+A/B 记录：`bench/ac15-full333-rule-ab.json`。
 ```
 
 范围限制：

@@ -800,6 +800,7 @@ fwmap httpd --limit 333：chains 146 / kept 65
 限制：规则全量=333 候选；fwmap 全量=httpd limit333，非全部 187 ELF
 准确率：规则 keep 48/truth 32（66.7%，旧文档 94.1%）；5 负样本规则 1 keep、Agent 0/5
 口径：fwmap kept 65 是链条数，去重函数 39；truth 函数 26 → 66.7%；不能算 26/65
+归因：旧代码 7ac3ca3 在同一 validator 下也是 keep 48/truth 32；94.1%→66.7% 是 harness 口径差异
 ```
 
 ### Agent 调用 binwalk 插件

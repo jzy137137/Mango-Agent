@@ -442,6 +442,19 @@ fwmap 去重 kept 函数 39，其中 truth 26 → 26/39 = 66.7%
 不能再用 26/65 = 40% 表示 fwmap 准确率
 ```
 
+准确率差异 A/B 归因：
+
+```text
+旧规则代码 7ac3ca3 + 同一 validate_rule_candidates：
+  keep 48 / review 41 / demoted 13 / unresolved 100；truth keep 32/35
+与当前代码完全一致
+→ 94.1%→66.7% 不是最近规则代码造成的，而是旧 study/offline 口径
+  与当前 validate_rule_candidates（只验证 reachable 202）不同
+  旧口径：keep 34 / review 56 / demoted 18 / filtered 11 / unresolved 215
+```
+
+A/B 记录：`bench/ac15-full333-rule-ab.json`。
+
 准确率/负样本补记：
 
 ```text
