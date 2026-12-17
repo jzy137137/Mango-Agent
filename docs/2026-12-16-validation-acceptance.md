@@ -29,6 +29,7 @@ Agent 线：本地小工具、complete-only、complete → 本地复核循环
 | AC20 规则 19 真值 | 可比较 | keep 7/19，review 1，demoted 2，unresolved 9 | 未达高召回 |
 | AC20 Agent local | 高召回复测 | strict 7/19，attributed 11/19；负样本 0/2；non_truth 1/8 | 未达高召回（好于规则线） |
 | AC20 Agent loop | 完整工具+本地复核 | 正样本 1/3，负样本 0/1 | 未达高召回 |
+| loop 修复后 AC20 spot-check | 与 local 同样本一致 | 正样本 1/3，负样本 0/1；complete 4/4 | 通过（与 local 一致；AC20 召回仍低） |
 | AC20 地址对齐 | 25/25 | 已通过 | 通过 |
 | 333 全量 | 全量回归 | 未运行 | 待补 |
 | AC15 重复稳定性 | 重复运行一致 | formSetIptv / R7 两轮稳定；fromAdvSetLanip 两轮 insufficient（之前 supported ×2） | 部分通过（存在波动） |

@@ -717,7 +717,17 @@ fromAdvSetLanip：两轮 insufficient（之前 supported ×2）
 结果：
   AC15 扩样本 loop：3/3 正样本 supported，负样本 0/1
   complete 4/4；耗时 276.85–290.68s
-AC20 loop 修复后复测待 IDA 切回 AC20
+AC20 loop 修复后 spot-check 已补（见下）
+```
+
+AC20 loop 修复后 spot-check：
+
+```text
+GetParentControlInfo supported
+formSetPPTPServer / form_fast_setting_wifi_set insufficient
+formGetWanParameter 负样本 insufficient
+→ 正样本 1/3，负样本 0/1，complete 4/4
+与 AC20 local 同组结果一致；AC20 低召回是 local 无链/helper 问题
 ```
 
 ### Agent 调用 binwalk 插件

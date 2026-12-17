@@ -548,6 +548,7 @@ Agent loop 修复后：AC15 扩样本 3/3 正样本，负样本 0/1
 AC20 规则：19 真值 keep 7/19
 AC20 Agent local：attributed 11/19（strict 7/19）；负样本 0/2
 AC20 Agent loop：正样本 1/3，负样本 0/1
+AC20 loop 修复后：1/3，与 local 同组一致；complete 4/4
 非 Tenda/TRENDnet：D-Link DIR-816L fwmap 完整静态流程 completed
 D-Link 规则：43 callers → 6 reachable（review 3/unresolved 3）
 D-Link Agent：local/loop 均 insufficient（strict guard 生效）
@@ -563,7 +564,7 @@ TRENDnet Agent 正常循环：complete → 本地复核，NTP 过滤链 insuffic
 
 ```text
 1. fromAdvSetLanip 稳定性波动需要解决
-2. AC20 loop 修复后复测（当前 AC20 结果 1/3 是修复前）
+2. AC20 loop 已复测：与 local 一致（1/3）；AC20 低召回是 local 无链/helper 问题
 3. 333 全量 benchmark 未运行（仅在 35 真值入口上做回归）
 4. AC20 高召回未达标；AC15 高召回不能直接推广到 AC20/跨架构
 ```
@@ -592,6 +593,7 @@ bench/agent-eval-ac20-local-results.json
 bench/agent-eval-ac20-local-summary.json
 bench/agent-eval-ac20-loop-results.json
 bench/agent-eval-loop-fix5-results.json
+bench/agent-eval-ac20-loop-fix-results.json
 docs/2026-12-17-loop-fix.md
 bench/dlink-rule-validation.json
 bench/agent-eval-dlink-results.json

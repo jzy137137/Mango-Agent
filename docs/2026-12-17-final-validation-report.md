@@ -298,7 +298,20 @@ complete 调用：4/4
 耗时：276.85–290.68s
 ```
 
-AC15 loop 已在该样本上与 local 相当；AC20 loop 修复后复测待 IDA 切回 AC20。
+AC15 loop 已在该样本上与 local 相当。
+
+AC20 loop 修复后 spot-check：
+
+```text
+GetParentControlInfo supported
+formSetPPTPServer insufficient
+form_fast_setting_wifi_set insufficient
+formGetWanParameter 负样本 insufficient
+→ 正样本 1/3，负样本 0/1，complete 4/4
+```
+
+与 AC20 local 在同样 3 个样本上一致（1/3）；AC20 miss 仍是 local 本身的
+无链/helper 反编译问题，不是 loop 编排问题。
 
 ## 6. 仍需完成
 

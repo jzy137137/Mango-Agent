@@ -1,0 +1,182 @@
+[
+  {
+    "arm": "loop",
+    "name": "GetParentControlInfo",
+    "address": "0x47345c",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 2,
+    "tool_calls": 7,
+    "elapsed_seconds": 136.16,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "plugin.fwmap.run",
+      "extract_chains",
+      "entry_role",
+      "classify_source"
+    ],
+    "plugin_tools": [
+      "plugin.fwmap.run"
+    ],
+    "complete_called": true,
+    "evidence_classes": {
+      "local_evidence": 6,
+      "tool_reported": 1
+    },
+    "findings": [
+      [
+        "0x47345c",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x47345c",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "target_attributed": true,
+    "supported_addresses": [
+      "0x47345c"
+    ],
+    "summary": "静态分析显示 GetParentControlInfo 是可达的 HTTP 处理函数（handler），其从请求参数 mac 取值后，未经长度校验通过 strcpy 写入仅 0x254 字节堆缓冲 s+2，形成请求源到危险复制 sink 的链，支持缓冲区溢出风险假设。运行时长度、参数编码与认证状态尚未验证。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261217-190356-e8636a"
+  },
+  {
+    "arm": "loop",
+    "name": "formSetPPTPServer",
+    "address": "0x478690",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "insufficient_evidence",
+    "rounds": 2,
+    "tool_calls": 7,
+    "elapsed_seconds": 132.21,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "plugin.fwmap.run",
+      "extract_chains",
+      "entry_role",
+      "classify_source"
+    ],
+    "plugin_tools": [
+      "plugin.fwmap.run"
+    ],
+    "complete_called": true,
+    "evidence_classes": {
+      "local_evidence": 6,
+      "tool_reported": 1
+    },
+    "findings": [
+      [
+        "0x478690",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x478690",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_supported": false,
+    "target_attributed": false,
+    "supported_addresses": [],
+    "summary": "已确认 formSetPPTPServer 是可达 handler，且 websGetVar 属请求源；但其唯一请求值 serverEn 被写入 SetValue 配置项，并仅用于 strcmp 比较，未流入危险 sink。extract_chains(0x478690) 返回 0 条链，函数内 sprintf 的目标为 256 字节本地缓冲并仅写入常量格式，未发现请求驱动的缓冲区溢出证据。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261217-190612-40b781"
+  },
+  {
+    "arm": "loop",
+    "name": "form_fast_setting_wifi_set",
+    "address": "0x442148",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "insufficient_evidence",
+    "rounds": 5,
+    "tool_calls": 17,
+    "elapsed_seconds": 150.07,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "plugin.fwmap.run",
+      "entry_role",
+      "extract_chains",
+      "classify_source",
+      "function_by_name",
+      "callees",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "decompile",
+      "decompile",
+      "xrefs",
+      "backward_slices"
+    ],
+    "plugin_tools": [
+      "plugin.fwmap.run"
+    ],
+    "complete_called": true,
+    "evidence_classes": {
+      "": 1,
+      "local_evidence": 15,
+      "tool_reported": 1
+    },
+    "findings": [],
+    "target_findings": [],
+    "target_supported": false,
+    "target_attributed": false,
+    "supported_addresses": [],
+    "summary": "在指定 handler form_fast_setting_wifi_set(0x442148) 上，websGetVar(\"ssid\")/\"wrlPassword\" 进入 MIB 写入 helper set_idx_to_mib，但该 helper 无法反编译，路径未能闭合；其余请求源在 seed 内均被 64 字节 snprintf 截断。唯一可疑的无界写入位于被 seed 调用的子函数 sub_441F30(0x441f30)：websGetVar(\"timeZone\") 的冒号后子串经 sscanf %s 进入 4 字节栈缓冲 v8/v9，随后 strcpy 写入 4 字节 v7。该函数尚未被 extract_chains 覆盖（extract_chains(0x442148) 返回 0 条链），且其 entry_role 与是否为独立 handler 未确认，因此不满足 strict guard，仅能报告为 insufficient_evidence。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261217-190825-bbb3ae"
+  },
+  {
+    "arm": "loop",
+    "name": "formGetWanParameter",
+    "address": "0x449918",
+    "label": "negative",
+    "truth": "cmdi",
+    "status": "completed",
+    "review": "insufficient_evidence",
+    "rounds": 2,
+    "tool_calls": 6,
+    "elapsed_seconds": 132.16,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "plugin.fwmap.run",
+      "extract_chains",
+      "entry_role"
+    ],
+    "plugin_tools": [
+      "plugin.fwmap.run"
+    ],
+    "complete_called": true,
+    "evidence_classes": {
+      "local_evidence": 5,
+      "tool_reported": 1
+    },
+    "findings": [],
+    "target_findings": [],
+    "target_supported": false,
+    "target_attributed": false,
+    "supported_addresses": [],
+    "summary": "针对 0x449918 formGetWanParameter 的静态分析未建立命令注入证据链。该函数入口角色为 handler，但 extract_chains(0x449918) 返回 chain 数量为 0，未发现从请求源到命令执行 sink 的路径。反编译显示该函数主要调用 GetValue（被归类为 config_api）读取配置并构造 cJSON 响应，未见 execve/system/doSystemCmd 等命令执行 sink；atoi 出现在 wans.flag 的数值转换中，不能据此推断命令注入。摘要层 fwmap 结果仅为全局上下文，不是目标函数的本地链证据；动态验证也未运行。因此当前不支持命令注入假设，但也不能据此断言程序安全。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261217-191055-c30103"
+  }
+]
