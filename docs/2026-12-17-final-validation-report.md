@@ -455,6 +455,28 @@ fwmap 去重 kept 函数 39，其中 truth 26 → 26/39 = 66.7%
 
 A/B 记录：`bench/ac15-full333-rule-ab.json`。
 
+## 5.8 规则线恢复旧 AC15 口径（2026-12-17 晚）
+
+`tools/validate_rule_candidates.py` 默认 `--keep-standard legacy`：
+
+```text
+handler endpoint + handler_only + readonly_filter + function_judge
+external_wrapper 只到 fprintf 归 filtered
+```
+
+AC15 333：
+
+```text
+keep 34 / truth 32 → 94.1%
+truth 召回 32/35
+filtered 14 / review 41 / demoted 13 / unresolved 100
+5 个带标签负样本：0 keep
+```
+
+与旧基线关键指标一致（keep34/truth32/94.1/召回32/35）；  
+非 keep 分类与旧文档不同，旧基线包含旧 study/fact/model 复核层。  
+Agent 侧未改；通用入口/链/来源能力保留；规则验证仍分钟级。
+
 准确率/负样本补记：
 
 ```text

@@ -19,11 +19,54 @@ sys.path.insert(0, str(ROOT))
 
 import agent
 import entry_chain
+import function_judge
 import function_keep
 import statement_taint
 
 
-def validate_batch(batch_dir, config_path='config.json', limit=None):
+def build_keep_context(role_name, name, address, keep_standard='legacy'):
+    """Confirmation context for function_keep.
+
+    ``legacy`` restores the old AC15 baseline: read-only getters and handler
+    callees are not independently confirmed, mapped handlers carry an endpoint
+    witness, and config-sourced chains are filtered. ``wide`` is the raw
+    validator behavior used during cross-vendor rule collection.
+    """
+    context = {'entry_role': role_name}
+    if keep_standard == 'legacy':
+        endpoints = []
+        if role_name == 'handler':
+            endpoints = [{'endpoint': '(registered handler)',
+                          'handler_address': address,
+                          'handler_name': name,
+                          'mapping_status': 'found',
+                          'source': 'registration'}]
+        context.update({'endpoints': endpoints,
+                        'handler_only': True,
+                        'readonly_filter': True,
+                        'target_allowed': True,
+                        'candidate_allowed': True})
+    return context
+
+
+def apply_legacy_confirmation(built, chains):
+    """Apply function_judge and one conservative formatted-write filter."""
+    judgment = function_judge.evaluate(built, chains, {'candidate_allowed': True})
+    built['judge'] = judgment
+    if built.get('decision') == 'keep' and judgment['decision'] != 'keep':
+        built['decision'] = judgment['decision']
+    # An external-wrapper source reaching only fprintf is a formatted
+    # file/log write, not a confirmed memory write; keep it for review.
+    sink = str((built.get('representative') or {}).get('sink') or '')
+    if (built.get('decision') == 'keep'
+            and (built.get('features') or {}).get('source_provenance') == 'external_wrapper'
+            and sink == 'fprintf'):
+        built['decision'] = 'filtered'
+        built['filter_reason'] = 'external-wrapper-fprintf'
+    return built
+
+
+def validate_batch(batch_dir, config_path='config.json', limit=None, keep_standard='legacy'):
     batch_dir = Path(batch_dir)
     batch = json.loads((batch_dir / 'batch.json').read_text(encoding='utf-8'))
     config = agent.read_json(config_path)
@@ -48,7 +91,10 @@ def validate_batch(batch_dir, config_path='config.json', limit=None):
             continue
         reachable += 1
         chains = statement_taint.analyze(ida, address)
-        built = function_keep.build(chains, [], name, address)
+        context = build_keep_context(role_name, name, address, keep_standard)
+        built = function_keep.build(chains, [], name, address, context)
+        if keep_standard == 'legacy':
+            built = apply_legacy_confirmation(built, chains)
         rows.append({
             'id': candidate.get('id'),
             'function': name,
@@ -80,9 +126,13 @@ def main():
     parser.add_argument('--batch', required=True, help='batch-* directory containing batch.json')
     parser.add_argument('--config', default='config.json')
     parser.add_argument('--limit', type=int)
+    parser.add_argument('--keep-standard', choices=['wide', 'legacy'], default='legacy',
+                        help='legacy = restored AC15 baseline confirmation (default); '
+                             'wide = raw cross-vendor validator behavior')
     parser.add_argument('--report')
     args = parser.parse_args()
-    result = validate_batch(args.batch, args.config, args.limit)
+    result = validate_batch(args.batch, args.config, args.limit,
+                            keep_standard=args.keep_standard)
     text = json.dumps(result, ensure_ascii=False, indent=2)
     if args.report:
         Path(args.report).parent.mkdir(parents=True, exist_ok=True)

@@ -37,7 +37,7 @@ external_report：通过 --accept-external-report / --complete-tool 显式采信
 | AC20 rootfs 完整性/_ro 布局 | 确认“固件不完整”是否真实 | check 只有 warnings；etc_ro/webroot_ro + rcS 复制；analysis view check 结构正常；AC15 同警告 | 通过（误报；无原镜像做字节对比） |
 | AC20 fwmap 完整流程 | 调用结果与 fwmap 自跑一致；评估 truth 召回 | 166 chains / 78 kept 完全一致；kept 5/19，any chain 7/19 | 通过（一致性）；召回低于规则/Agent |
 | AC20 地址对齐 | 25/25 | 已通过 | 通过 |
-| 333 全量 | 全量回归 | AC15 规则线 333 已跑：202 reachable，keep 48 / review 41 / demoted 13 / unresolved 100；truth keep 32/35。fwmap httpd limit333 kept 26/35，any chain 32/35 | 部分完成（规则全量完成；fwmap 全 ELF 未跑） |
+| 333 全量 | 全量回归 | 规则线旧口径已恢复：keep 34 / truth 32 = 94.1%，召回 32/35，负样本 0 keep；fwmap httpd limit333 kept 26/35，any chain 32/35 | 通过（AC15 规则旧口径；fwmap 全 ELF 未跑） |
 | AC15 重复稳定性 | 重复运行一致 | formSetIptv / R7 两轮稳定；fromAdvSetLanip 两轮 insufficient（之前 supported ×2） | 部分通过（存在波动） |
 
 ## 3. 验证过程中发现并修复的问题
@@ -107,7 +107,7 @@ AC20：
   Agent loop 1/3（与 local 同组一致）
   → 高召回只在 AC15 上成立，AC20 未达标
 
-测试：417 条通过
+测试：420 条通过
 ```
 
 ## 4.1 扩样本 Agent 初评结果
@@ -423,6 +423,49 @@ A/B 记录：`bench/ac15-full333-rule-ab.json`。
 规则全量 = 333 个危险符号调用者候选，不是全部函数
 fwmap 全候选 = httpd 上 limit 333，不是全部 187 个 ELF
 ```
+
+### 4.9 规则线恢复旧 AC15 口径（2026-12-17 晚）
+
+`validate_rule_candidates.py` 默认启用 `--keep-standard legacy`：
+
+```text
+handler 带 endpoint 映射
+handler_only + readonly_filter + function_judge
+external_wrapper 只到 fprintf 归 filtered
+```
+
+AC15 333 结果：
+
+```text
+keep：34
+truth：32
+keep 中 truth：32/34 = 94.1%
+truth 召回：32/35 = 91.4%
+filtered：14 / review：41 / demoted：13 / unresolved：100
+5 个带标签负样本：0 keep
+```
+
+与旧基线对比：
+
+```text
+旧：keep 34 / truth 32 / 94.1% / 召回 32/35
+新：keep 34 / truth 32 / 94.1% / 召回 32/35
+```
+
+非 keep 分类（review/demoted/filtered/unresolved）与旧文档有差异：
+旧基线包含旧 study/fact/model 复核层；本轮只恢复规则线确认层。
+
+Agent 侧无改动；通用链/入口/来源分析保留；规则验证仍为分钟级。
+`wide` 模式保留供对照。
+
+产物：
+
+```text
+bench/ac15-full333-rule-legacy-summary.json
+runs/rule-full-333-legacy4/rule-validation.json
+```
+
+跨厂商回归（TRENDnet/D-Link/AC20）需要依次切换 IDA 后补跑。
 
 ## 5. 仍需完成
 

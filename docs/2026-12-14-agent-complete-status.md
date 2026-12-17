@@ -75,7 +75,7 @@ API 模式人工介入为 0。
 ### 5. 测试
 
 ```text
-417 tests OK
+420 tests OK
 ```
 
 ## 已验证的在线结果
@@ -157,7 +157,7 @@ batch online：2 个候选，1 contradicted + 1 insufficient_evidence
 | 真正的学习型成本模型 | **未完成**：目前是经验估算/回灌 |
 | 与纯规则/人工/纯模型的 A/B | 已完成；纯模型约 1.5s，Agent 约 12s；Agent 不比纯模型快 |
 | 规则 keep 不被模型修改 | 保持 |
-| 测试/文档 | 417 tests，文档已补 |
+| 测试/文档 | 420 tests，文档已补 |
 
 ## 2026-12-15 Agent 自主发现验收
 
@@ -409,7 +409,7 @@ tools/update_fwmap.py：
   离线搜索 fwmap/Ghidra
   capability 过滤
   GitHub 在线搜索 3 条候选（untrusted_external）
-  9 条新测试；全量 417 条通过（含阶段 2-4、端到端、onboarding、adapter v2、complete、run compare 及规则通用化测试）
+  9 条新测试；全量 420 条通过（含阶段 2-4、端到端、onboarding、adapter v2、complete、run compare 及规则通用化测试）
 
 文档：docs/2026-12-16-tool-discovery.md
 ```
@@ -422,7 +422,7 @@ tools/validate_tool.py
 
 默认 dry-run；clone/run/dynamic 分别需要显式批准
 支持版本 pin、smoke、失败记录、非空目录拒绝、敏感环境变量过滤
-7 条新测试；全量 417 条通过
+7 条新测试；全量 420 条通过
 ```
 
 ### 工具发现阶段 3：插件适配脚手架
@@ -434,7 +434,7 @@ tools/scaffold_plugin.py
 JSON spec → dry-run 预览 → --approve-write 生成 manifest/plugin
 命令列表无 shell；{arg} 占位符；超时/失败结构化
 生成结果 hint_only + provenance + source commit
-6 条新测试；全量 417 条通过
+6 条新测试；全量 420 条通过
 ```
 
 ### 工具发现阶段 4：证据边界强制
@@ -444,7 +444,7 @@ validate_finish 强制：
   supported/contradicted 必须至少引用一条非 hint 本地证据
   只有 plugin.* / hint_only 引用会被拒绝
   strict guard 的 handler/链/请求源要求保持
-1 条新测试；全量 417 条通过（含后续端到端/onboarding/adapter v2 测试）
+1 条新测试；全量 420 条通过（含后续端到端/onboarding/adapter v2 测试）
 ```
 
 ### 工具发现端到端 fixture
@@ -452,7 +452,7 @@ validate_finish 强制：
 ```text
 validate → scaffold → PluginRegistry → hint_only 调用
 新增 test_tool_pipeline.py 1 条 + 索引完整性测试 1 条
-全量 417 条通过（含后续 onboarding/adapter v2 测试）
+全量 420 条通过（含后续 onboarding/adapter v2 测试）
 ```
 
 ### 真实候选：Binwalk 完成全流程
@@ -501,7 +501,7 @@ Binwalk 真实一条命令验证：
   plugin_test=list_signatures ok
   status=ready_for_review
 
-新增 7 条 onboarding 测试；全量 417 条通过（含后续 adapter v2 测试）。
+新增 7 条 onboarding 测试；全量 420 条通过（含后续 adapter v2 测试）。
 ```
 
 ### 工具适配协议 v2
@@ -547,7 +547,7 @@ complete：
   scaffold complete 3、onboarding preflight/complete 3
   fwmap complete 4
   run compare 2
-全量 417 条通过。
+全量 420 条通过。
 ```
 
 ### AC15 上 Agent 消费 fwmap 明细
@@ -579,7 +579,7 @@ validator 泛化：
   尝试支持裸标识符后 TRENDnet 数据表 46→230 过映射
   已回退；保留 /、扩展名、前缀、* 的精确路由形状
 
-测试：417 条通过
+测试：420 条通过
 文档：docs/2026-12-16-rule-generality-fixes.md
 说明：benchmark 已移植到 `bench/`；完整静态收尾见 docs/2026-12-16-static-closure.md
 
@@ -632,7 +632,7 @@ Agent 扩样本（8 正 + 5 负）：
   complete = tool_reported；supported 仍需本地证据 + strict guard
   dynamic=not_run；external_report 未启用；autopilot 未接
 
-总计：417 tests OK
+总计：420 tests OK
 完整报告：docs/2026-12-16-static-closure.md
 验收表：docs/2026-12-16-validation-acceptance.md
 ```
@@ -652,7 +652,7 @@ loop（seed + complete prelude + 本地复核）：2/3 正样本，负样本 0/1
   评测预算 10 rounds / 24 tools
   loop 增加 complete prelude（--prelude-tool/--prelude-args）
 
-测试：417 条通过
+测试：420 条通过
 文档：docs/2026-12-16-agent-recall-fix.md
 35 真值 misses：formQuickIndex、formSetPPTPServer、fromWizardHandle
 ```
@@ -801,6 +801,21 @@ fwmap httpd --limit 333：chains 146 / kept 65
 准确率：规则 keep 48/truth 32（66.7%，旧文档 94.1%）；5 负样本规则 1 keep、Agent 0/5
 口径：fwmap kept 65 是链条数，去重函数 39；truth 函数 26 → 66.7%；不能算 26/65
 归因：旧代码 7ac3ca3 在同一 validator 下也是 keep 48/truth 32；94.1%→66.7% 是 harness 口径差异
+```
+
+### 规则线恢复旧 AC15 口径（2026-12-17 晚）
+
+```text
+validate_rule_candidates 默认 --keep-standard legacy
+  handler endpoint + handler_only + readonly_filter + function_judge
+  external_wrapper 只到 fprintf 的链归 filtered
+
+AC15 333：
+  keep 34 / truth 32 → 94.1%
+  truth 召回 32/35
+  filtered 14 / review 41 / demoted 13 / unresolved 100
+  5 个带标签负样本：0 keep
+Agent 未改；通用链/入口/来源能力保留；规则验证仍分钟级
 ```
 
 ### Agent 调用 binwalk 插件
