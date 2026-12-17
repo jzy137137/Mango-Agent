@@ -106,12 +106,27 @@ def evaluate(truth, data):
     any_count = sum(1 for row in results if row['matched_any'])
     kept_count = sum(1 for row in results if row['matched_kept'])
     confirmed_count = sum(1 for row in results if row['matched_confirmed'])
+    kept_chains = sum(1 for row in indexed if row['verdict'] == 'keep')
+    unique_kept_functions = {
+        (row['function'] or f"@{row['address']}").casefold()
+        for row in indexed if row['verdict'] == 'keep'
+    }
+    kept_function_ratio = (
+        round(kept_count / len(unique_kept_functions), 4)
+        if unique_kept_functions else None)
     return {
         'truth_total': total,
         'any_chain': any_count,
         'kept': kept_count,
         'confirmed': confirmed_count,
         'chains_total': len(chains),
+        'kept_chains': kept_chains,
+        'unique_kept_functions': len(unique_kept_functions),
+        'kept_function_cve_ratio': kept_function_ratio,
+        'note': ('kept = truth functions with >=1 kept chain; '
+                 'kept_chains counts chains; kept_function_cve_ratio = '
+                 'truth functions kept / unique kept functions (CVE-label ratio, '
+                 'not strict precision)'),
         'rows_total': len(rows),
         'recall_any_chain': round(any_count / total, 4) if total else None,
         'recall_kept': round(kept_count / total, 4) if total else None,
@@ -134,7 +149,8 @@ def main():
                                   encoding='utf-8')
     summary = {key: result[key] for key in (
         'truth_total', 'any_chain', 'kept', 'confirmed',
-        'recall_any_chain', 'recall_kept', 'chains_total')}
+        'recall_any_chain', 'recall_kept', 'chains_total',
+        'kept_chains', 'unique_kept_functions', 'kept_function_cve_ratio')}
     print(json.dumps(summary, ensure_ascii=False))
     for miss in result['misses']:
         print(f"MISS {miss['name']} {miss['address']} reason={miss['reason']} "

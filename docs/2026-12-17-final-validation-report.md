@@ -417,6 +417,7 @@ AC15 35 truth 对照：
 
 fwmap httpd --limit 333：
   chains 146；kept 65；confirmed 0
+  kept 65 为链条数；去重 kept 函数 39（truth 函数 26，函数级标签占比 66.7%）
   truth any_chain 32/35（91.4%）
   truth kept 26/35（74.3%）
 
@@ -430,6 +431,15 @@ fwmap httpd --limit 333：
 规则全量 = 333 个危险符号调用者候选，不是全部函数
 fwmap 全候选 = httpd limit 333，不是全部 187 个 ELF
 非真值 keep 的安全性未证明，66.7% 只是 keep 中 CVE 标签占比
+```
+
+链级/函数级校正：
+
+```text
+规则线 keep 是函数级（48）；fwmap kept 是链条级（65）
+fwmap 去重 kept 函数 39，其中 truth 26 → 26/39 = 66.7%
+链级 truth 函数链 40/65 = 61.5%，仅参考
+不能再用 26/65 = 40% 表示 fwmap 准确率
 ```
 
 准确率/负样本补记：

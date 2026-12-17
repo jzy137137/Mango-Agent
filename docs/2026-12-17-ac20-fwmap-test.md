@@ -31,6 +31,7 @@ httpd：endpoints=33，chain_list=94，kept=39
 wscd： endpoints=3，chain_list=72，kept=39
 总 chains：166
 总 kept：78
+kept 链条去重后的函数：28
 confirmed：0
 unprotected：0
 ```
@@ -83,6 +84,16 @@ truth_total：19
 any_chain：7（36.8%）
 kept：5（26.3%）
 confirmed：0
+```
+
+口径说明：
+
+```text
+kept 78 是链条数，不是函数数
+去重后 kept 函数 28
+其中 truth 函数 5
+函数级 CVE 标签占比：5/28 = 17.9%
+链级 truth 函数链：10/78 = 12.8%（仅参考）
 ```
 
 命中 kept 的真值：

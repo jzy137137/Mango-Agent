@@ -21,6 +21,9 @@ class TestEvalFwmapTruth(unittest.TestCase):
         self.assertEqual(result['kept'], 1)
         self.assertEqual(result['any_chain'], 2)
         self.assertEqual(result['confirmed'], 0)
+        self.assertEqual(result['kept_chains'], 1)
+        self.assertEqual(result['unique_kept_functions'], 1)
+        self.assertEqual(result['kept_function_cve_ratio'], 1.0)
         self.assertEqual([row['name'] for row in result['misses']], ['formB', 'formC'])
         reasons = {row['name']: row['reason'] for row in result['misses']}
         self.assertEqual(reasons['formB'], 'demoted_only')
@@ -35,6 +38,8 @@ class TestEvalFwmapTruth(unittest.TestCase):
         result = eval_fwmap_truth.evaluate(truth, plugin)
         self.assertEqual(result['kept'], 1)
         self.assertEqual(result['confirmed'], 1)
+        self.assertEqual(result['kept_chains'], 1)
+        self.assertEqual(result['unique_kept_functions'], 1)
 
 
 if __name__ == '__main__':

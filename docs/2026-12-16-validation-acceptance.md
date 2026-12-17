@@ -373,6 +373,7 @@ fwmap httpd --limit 333：
   chains：146；kept：65；confirmed：0
   truth any_chain：32/35（91.4%）
   truth kept：26/35（74.3%）
+  kept 65 是链条数；去重 kept 函数 39，其中 truth 26（66.7%）
   kept miss：no_chain 3 + demoted_only 6
 
 对比：
@@ -390,6 +391,16 @@ Agent local：32/35，负样本 0/5（与之前一致）
 
 注意：旧基线可能来自不同历史版本/harness；本轮实测标签占比为 66.7%，
 不能简单说“准确率和之前一样”。
+
+链级/函数级口径：
+
+```text
+规则线 keep = 函数级（48）
+fwmap kept = 链条级（65）
+fwmap 去重 kept 函数 = 39，其中 truth 26 → 函数级标签占比 66.7%
+链级 truth 函数链 40/65 = 61.5%，仅参考
+因此不能拿 26/65=40% 当 fwmap 准确率
+```
 
 范围限制：
 
