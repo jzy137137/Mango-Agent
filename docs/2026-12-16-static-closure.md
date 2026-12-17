@@ -549,6 +549,7 @@ AC20 Agent loop：正样本 1/3，负样本 0/1
 非 Tenda/TRENDnet：D-Link DIR-816L fwmap 完整静态流程 completed
 D-Link 规则：43 callers → 6 reachable（review 3/unresolved 3）
 D-Link Agent：local/loop 均 insufficient（strict guard 生效）
+AC15 稳定性：formSetIptv / R7 两轮稳定；fromAdvSetLanip 两轮 insufficient（波动）
 TRENDnet 规则复验：47 可达，5 keep / 5 review / 7 demoted / 30 unresolved
   与修复前 commit 逐函数一致；table_handlers=46
   验证中发现裸路由过映射并已回退
@@ -559,7 +560,7 @@ TRENDnet Agent 正常循环：complete → 本地复核，NTP 过滤链 insuffic
 仍需：
 
 ```text
-1. AC15 重复稳定性 spot-check（需要 IDA 切回 AC15）
+1. fromAdvSetLanip 稳定性波动需要解决
 2. loop 模式仍为 2/3；若要求 loop 也高召回，继续解决 complete 截断/编排
 3. 333 全量 benchmark 未运行（仅在 35 真值入口上做回归）
 4. AC20 高召回未达标；AC15 高召回不能直接推广到 AC20/跨架构
@@ -590,6 +591,9 @@ bench/agent-eval-ac20-local-summary.json
 bench/agent-eval-ac20-loop-results.json
 bench/dlink-rule-validation.json
 bench/agent-eval-dlink-results.json
+bench/agent-eval-ac15-stability-results.json
+bench/agent-eval-ac15-stability-r2-results.json
+bench/agent-eval-ac15-stability-summary.json
 docs/2026-12-17-final-validation-report.md
 docs/2026-12-17-final-validation-report.md
 docs/2026-12-16-agent-recall-fix.md

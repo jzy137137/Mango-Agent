@@ -690,6 +690,15 @@ Agent：目标 /index.cgi → FUN_00408850（role=handler_callee）
 无 CVE 真值标签：只验证可运行性与 strict guard，不算召回
 ```
 
+### AC15 稳定性 spot-check（2026-12-17）
+
+```text
+formSetIptv：两轮 supported（4 rounds / 8 tools）
+R7WebsSecurityHandler：两轮 supported
+fromAdvSetLanip：两轮 insufficient（之前 supported ×2）
+→ 32/35 高召回存在波动；fromAdvSetLanip 需要后续解决
+```
+
 ### Agent 调用 binwalk 插件
 
 ```text

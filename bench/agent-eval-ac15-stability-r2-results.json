@@ -1,0 +1,160 @@
+[
+  {
+    "arm": "local",
+    "name": "formSetIptv",
+    "address": "0xb04d4",
+    "label": "positive",
+    "truth": "cmdi",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 4,
+    "tool_calls": 8,
+    "elapsed_seconds": 19.42,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_by_name",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 8
+    },
+    "findings": [
+      [
+        "0xb04d4",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0xb04d4",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "target_attributed": true,
+    "supported_addresses": [
+      "0xb04d4"
+    ],
+    "summary": "静态分析表明 formSetIptv（0xb04d4）是可由注册请求处理链到达的 handler；其通过请求取参 helper sub_2BA8C（分类为 request_getter）读取 list、vlanId 等参数，并在 stbEn 为 1 时经 sub_B00FC 将 list/vlanId 直接拼入 doSystemCmd 的 shell 命令字符串，未见引号转义或字符过滤。该证据支持“请求可控值可能到达 shell 命令 sink”的命令注入静态风险假设，但尚未证明运行时可达性、鉴权状态或实际可利用性。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261217-170031-4066c0"
+  },
+  {
+    "arm": "local",
+    "name": "fromAdvSetLanip",
+    "address": "0x5317c",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "insufficient_evidence",
+    "rounds": 10,
+    "tool_calls": 18,
+    "elapsed_seconds": 37.82,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "backward_slices",
+      "callers",
+      "callees",
+      "function_by_name",
+      "decompile",
+      "function_at",
+      "strings",
+      "function_by_name",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 18
+    },
+    "findings": [
+      [
+        "0x5317c",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x5317c",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_supported": false,
+    "target_attributed": false,
+    "supported_addresses": [],
+    "summary": "已确认 fromAdvSetLanip(0x5317c) 是可达 handler，且请求取值助手 sub_2BA8C 被分类为 request_getter，extract_chains 给出了请求字段到 printf 参数的链路；但所有已观察链路的汇均为 printf 读取参数，未建立请求数据进入定长栈缓冲区的无界写入路径。反编译显示函数内可见 sprintf 调用使用固定格式和整数参数，未显示请求字符串直接写入定长缓冲区。sub_2BA8C/sub_1FBF4 的返回值语义也尚未如实证明为请求字符串并进入写操作。因此缓冲区溢出假设证据不足。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261217-170051-bb7e92"
+  },
+  {
+    "arm": "local",
+    "name": "R7WebsSecurityHandler",
+    "address": "0x2f240",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 10,
+    "tool_calls": 17,
+    "elapsed_seconds": 35.42,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "callers",
+      "function_by_name",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "decompile",
+      "classify_source"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 17
+    },
+    "findings": [
+      [
+        "0x2f240",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x2f240",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "target_attributed": true,
+    "supported_addresses": [
+      "0x2f240"
+    ],
+    "summary": "静态分析表明，R7WebsSecurityHandler（0x2f240）为已注册的 HTTP 处理程序（entry_role=handler），其从请求中读取 username/password 字段（sub_2BA8C 经 classify_source 证实为 request_getter），在登录分支将请求派生的 v38（password）直接 strcpy 到栈缓冲区 v32[128]。链分析 extract_chains(0x2f240) 明确给出 external_input_candidate(password) → strcpy(v32, v38) 的 bof 链（另有经 v32 传播到 sub_2DA7C 的次生链）。攻击者若提供超长 password 字段，存在栈缓冲区溢出风险；是否真正可被外部触达、是否有前置长度校验及认证状态等仍需人工确认。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261217-170129-bf73e0"
+  }
+]

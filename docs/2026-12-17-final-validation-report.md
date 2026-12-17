@@ -241,11 +241,42 @@ D-Link 没有 CVE 真值标签，因此：
 不能据此计算召回率
 ```
 
+## 5.2 AC15 重复稳定性 spot-check
+
+清单：`bench/agent-eval-ac15-stability.json`
+
+重复 2 轮（local，同一配置）：
+
+| 函数 | 第 1 轮 | 第 2 轮 | 之前结果 | 稳定性 |
+|---|---|---|---|---|
+| formSetIptv 0xb04d4 | supported | supported | supported | 稳定 |
+| R7WebsSecurityHandler 0x2f240 | supported | supported | supported | 稳定 |
+| fromAdvSetLanip 0x5317c | insufficient | insufficient | supported ×2（扩样本/35 真值） | 不稳定 |
+
+两轮明细：
+
+```text
+formSetIptv：4 rounds / 8 tools / 19.56s；4 rounds / 8 tools / 19.42s
+R7：7 rounds / 15 tools / 30.07s；10 rounds / 17 tools / 35.42s
+fromAdvSetLanip：
+  9 rounds / 16 tools / 30.21s → insufficient
+  10 rounds / 18 tools / 37.82s → insufficient
+```
+
+这说明：
+
+```text
+32/35 的高召回不是完全稳定的
+fromAdvSetLanip 这类 helper 链深的目标存在波动
+需要重复运行或更确定的 helper 链取证策略
+```
+
 ## 6. 仍需完成
 
 ```text
-1. AC15 稳定性 spot-check（需要 IDA 切回 AC15）
-2. 更新最终验收表与文档并推送
+1. 更新最终验收表与文档并推送（已完成）
+2. fromAdvSetLanip 不稳定性需要在后续回合解决
+3. AC20 高召回、loop 高召回仍是未达标项
 ```
 
 ## 7. 产物
@@ -261,8 +292,13 @@ bench/agent-eval-ac20-loop-results.json
 runs/dlink-rule-validate/
 bench/dlink-rule-validation.json
 bench/agent-eval-dlink-results.json
+bench/agent-eval-ac15-stability-results.json
+bench/agent-eval-ac15-stability-r2-results.json
+bench/agent-eval-ac15-stability-summary.json
 runs/study-bench/ac20-truth19-regression/
 runs/agent-eval-ac20-local/
 runs/agent-eval-ac20-loop/
 runs/agent-eval-dlink/
+runs/agent-eval-ac15-stability/
+runs/agent-eval-ac15-stability-r2/
 ```

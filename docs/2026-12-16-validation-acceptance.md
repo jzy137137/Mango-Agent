@@ -30,7 +30,7 @@ Agent 线：本地小工具、complete-only、complete → 本地复核循环
 | AC20 Agent loop | 完整工具+本地复核 | 正样本 1/3，负样本 0/1 | 未达高召回 |
 | AC20 地址对齐 | 25/25 | 已通过 | 通过 |
 | 333 全量 | 全量回归 | 未运行 | 待补 |
-| AC15 重复稳定性 | 重复运行一致 | 待 IDA 切回 AC15 | 待补 |
+| AC15 重复稳定性 | 重复运行一致 | formSetIptv / R7 两轮稳定；fromAdvSetLanip 两轮 insufficient（之前 supported ×2） | 部分通过（存在波动） |
 
 ## 3. 验证过程中发现并修复的问题
 

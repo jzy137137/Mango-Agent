@@ -1,0 +1,156 @@
+[
+  {
+    "arm": "local",
+    "name": "formSetIptv",
+    "address": "0xb04d4",
+    "label": "positive",
+    "truth": "cmdi",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 4,
+    "tool_calls": 8,
+    "elapsed_seconds": 19.56,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_by_name",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 8
+    },
+    "findings": [
+      [
+        "0xb04d4",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0xb04d4",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "target_attributed": true,
+    "supported_addresses": [
+      "0xb04d4"
+    ],
+    "summary": "formSetIptv 是已注册的 handler，其请求参数 list/vlanId 经 sub_2BA8C(request_getter) 读取后，在 STB 启用分支传入 helper sub_B00FC；该 helper 未做转义或校验，直接将 a1/a2 拼入 doSystemCmd 的 sh 命令字符串（nvram set ...=\"%s\"），构成静态命令注入风险假设。触发路径需满足相应的分支/条件（如 atoi(s1)==1 与 a3 不等于 \"none\"），且未验证参数长度/字符限制，属静态假设而非已证实可利用性。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261217-165907-31a6ad"
+  },
+  {
+    "arm": "local",
+    "name": "fromAdvSetLanip",
+    "address": "0x5317c",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "insufficient_evidence",
+    "rounds": 9,
+    "tool_calls": 16,
+    "elapsed_seconds": 30.21,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "backward_slices",
+      "function_at",
+      "xrefs",
+      "function_by_name",
+      "flow_chains",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 16
+    },
+    "findings": [
+      [
+        "0x5317c",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x5317c",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_supported": false,
+    "target_attributed": false,
+    "supported_addresses": [],
+    "summary": "静态分析未能确认 fromAdvSetLanip（0x5317c）存在缓冲区溢出。反向切片显示该函数的 printf 类 sink 源未解析（source_not_found），flow_chains 返回 0 条链；已解析并反编译的 initIpAddrInfo（0xb4778）中 strcpy(a4+...) 的目的缓冲区偏移由 a3（0–5）受限索引，且 a4 指向调用方栈缓冲区 v5[230]，未见超界。但 fromAdvSetLanip 本身存在失败的重复请求与无法直接取得的源码取证，因此无法将请求派生输入到不安全写入的完整链确认，判定为证据不足。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261217-165927-a5365b"
+  },
+  {
+    "arm": "local",
+    "name": "R7WebsSecurityHandler",
+    "address": "0x2f240",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 7,
+    "tool_calls": 15,
+    "elapsed_seconds": 30.07,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "function_by_name",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "decompile",
+      "classify_source",
+      "xrefs",
+      "backward_slices",
+      "flow_chains"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 15
+    },
+    "findings": [
+      [
+        "0x2f240",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x2f240",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "target_attributed": true,
+    "supported_addresses": [
+      "0x2f240"
+    ],
+    "summary": "静态分析表明，可达的 handler R7WebsSecurityHandler(0x2f240) 通过请求取值包装器 sub_2BA8C 读取 password 参数，构成外部输入源。extract_chains 已给出该来源到 strcpy(v32, v38) 的数据流链，backward_slices 也确认同一 strcpy 汇点。strcpy 无长度限制，若 v32 目标缓冲区容量不足则存在缓冲区溢出风险。具体目标缓冲区容量、请求长度上限、认证分支是否可到达该 sink 仍需人工进行动态验证。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261217-165957-6bf278"
+  }
+]
