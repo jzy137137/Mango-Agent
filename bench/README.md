@@ -78,6 +78,9 @@ Expanded sample and runner:
 ```text
 agent-eval-expanded.json    8 positives + 5 negatives
 agent-eval-truth35.json     35 AC15 CVE truth positives
+entries-ac20-truth19.json   19 AC20 CVE truth entries for rule benchmark
+ac20-truth19.json           AC20 truth mapping for summarize_truth_benchmark
+agent-eval-ac20.json        AC20 19 positives + 2 labeled negatives + 8 non_truth
 tools/run_agent_eval.py     local and complete→local loop arms
 dlink-eval.json             D-Link cross-vendor Agent smoke (no truth labels)
 ```
