@@ -1,0 +1,93 @@
+[
+  {
+    "arm": "local",
+    "name": "FUN_00408850",
+    "address": "0x408850",
+    "label": "unknown",
+    "truth": "unknown",
+    "status": "completed",
+    "review": "insufficient_evidence",
+    "rounds": 9,
+    "tool_calls": 11,
+    "elapsed_seconds": 24.03,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "callers",
+      "xrefs",
+      "function_at",
+      "decompile",
+      "decompile",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "evidence_classes": {
+      "local_evidence": 11
+    },
+    "findings": [],
+    "target_findings": [],
+    "target_supported": false,
+    "target_attributed": false,
+    "supported_addresses": [],
+    "summary": "目标函数 0x408850（sub_408850）仅由主请求处理函数 sub_40933C 调用，参数 a1 为局部路径缓冲 v67、a2 为方法标志（GET=3/HEAD=1）。但当前可见证据中缺少 0x408850 自身的有效链路结果与完整实现：早期对该函数的重复请求被门控拒绝，而本轮提供的观测仅为调用者 0x40933C/0x408AE8 的截断伪代码，无法确认 0x408850 内部是否存在由请求控制的危险 sink、边界校验或命令拼接。E0010/E0011 显示路径缓冲 v67 在调用前经过 stat64 与 goform 分支判断，但具体拼接逻辑未完整呈现，无法排除或确认路径穿越/格式化溢出。因此按静态假设标准无法成立 supported 发现。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261217-165225-4088e8"
+  },
+  {
+    "arm": "loop",
+    "name": "FUN_00408850",
+    "address": "0x408850",
+    "label": "unknown",
+    "truth": "unknown",
+    "status": "completed",
+    "review": "insufficient_evidence",
+    "rounds": 8,
+    "tool_calls": 13,
+    "elapsed_seconds": 181.75,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "plugin.fwmap.run",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "entry_role",
+      "classify_source",
+      "decompile",
+      "decompile",
+      "decompile",
+      "entry_role"
+    ],
+    "plugin_tools": [
+      "plugin.fwmap.run"
+    ],
+    "complete_called": true,
+    "evidence_classes": {
+      "local_evidence": 12,
+      "tool_reported": 1
+    },
+    "findings": [
+      [
+        "0x408850",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x408850",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_supported": false,
+    "target_attributed": false,
+    "supported_addresses": [],
+    "summary": "目标函数 FUN_00408850（0x408850）经本地反编译确认为一个静态文件发送例程：以 open64 打开路径 a1，按扩展名设置 MIME，并以 sendfile64 发送文件内容；未见拼接 shell 命令或对调用者输入做不安全拷贝。其主要调用者 sub_40933C 是 HTTP 请求处理循环，但传给 FUN_00408850 的路径为局部文件路径变量 v67，且 entry_role(FUN_00408850) 返回 unreachable，不满足 supported 的严格条件（必须为 handler 且 extract_chains 存在请求源到 sink 的链）。未发现足以支撑漏洞假设的请求源自外部输入到达危险 sink 的静态证据，亦不能据此断言该程序安全。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261217-165250-db67ee"
+  }
+]

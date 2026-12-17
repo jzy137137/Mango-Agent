@@ -490,15 +490,24 @@ evidence_class=tool_reported
 
 说明 fwmap 完整静态工具在 D-Link 固件上可以正常跑通，且仍是 tool_reported。
 
-限制：
+规则线（IDA 切到 D-Link 后）：
 
 ```text
-规则线和 Agent 尚未在 D-Link 上运行：
-  study_pipeline / Agent 需要 IDA 加载该 httpd；
-  当前 IDA 仍加载 AC15。
+batch collect-only：43 个危险符号调用者
+roles：handler 2 / handler_callee 4 / unreachable 37
+reachable：6
+decisions：review 3 / unresolved 3
 ```
 
-这一点需要后续把 IDA 切到 D-Link httpd 后才能补规则/Agent 的跨厂商结果。
+Agent smoke：
+
+```text
+目标：/index.cgi → FUN_00408850（IDA: sub_408850，role=handler_callee）
+local：completed / insufficient（9 rounds / 11 tools / 24.03s）
+loop： completed / insufficient（8 rounds / 13 tools / 181.75s，complete 1 次）
+```
+
+D-Link 无 CVE 真值标签，因此只验证可运行性与 strict guard，不计算召回。
 
 ## 5. 静态边界冻结
 
@@ -538,6 +547,8 @@ AC20 规则：19 真值 keep 7/19
 AC20 Agent local：attributed 11/19（strict 7/19）；负样本 0/2
 AC20 Agent loop：正样本 1/3，负样本 0/1
 非 Tenda/TRENDnet：D-Link DIR-816L fwmap 完整静态流程 completed
+D-Link 规则：43 callers → 6 reachable（review 3/unresolved 3）
+D-Link Agent：local/loop 均 insufficient（strict guard 生效）
 TRENDnet 规则复验：47 可达，5 keep / 5 review / 7 demoted / 30 unresolved
   与修复前 commit 逐函数一致；table_handlers=46
   验证中发现裸路由过映射并已回退
@@ -548,12 +559,10 @@ TRENDnet Agent 正常循环：complete → 本地复核，NTP 过滤链 insuffic
 仍需：
 
 ```text
-1. 在 IDA 切到 D-Link httpd 后补 D-Link 的规则/Agent 静态验证
-   （fwmap 完整静态流程已验证完成）
+1. AC15 重复稳定性 spot-check（需要 IDA 切回 AC15）
 2. loop 模式仍为 2/3；若要求 loop 也高召回，继续解决 complete 截断/编排
 3. 333 全量 benchmark 未运行（仅在 35 真值入口上做回归）
 4. AC20 高召回未达标；AC15 高召回不能直接推广到 AC20/跨架构
-5. D-Link 规则/Agent 仍待 IDA 切换
 ```
 
 ## 7. 产物
@@ -579,6 +588,9 @@ bench/ac20-truth19-rule-summary.json
 bench/agent-eval-ac20-local-results.json
 bench/agent-eval-ac20-local-summary.json
 bench/agent-eval-ac20-loop-results.json
+bench/dlink-rule-validation.json
+bench/agent-eval-dlink-results.json
+docs/2026-12-17-final-validation-report.md
 docs/2026-12-17-final-validation-report.md
 docs/2026-12-16-agent-recall-fix.md
 docs/2026-12-16-static-closure.md

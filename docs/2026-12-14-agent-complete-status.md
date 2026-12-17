@@ -679,6 +679,17 @@ Agent loop（4 样本）：
 
 完整报告：docs/2026-12-17-final-validation-report.md
 
+### 最终静态收尾：D-Link（2026-12-17）
+
+```text
+规则：43 危险符号调用者 → 6 reachable
+      handler 2 / handler_callee 4；review 3 / unresolved 3
+Agent：目标 /index.cgi → FUN_00408850（role=handler_callee）
+      local：9 rounds / 11 tools / 24.03s → insufficient
+      loop： 8 rounds / 13 tools / 181.75s → insufficient（complete 已调用）
+无 CVE 真值标签：只验证可运行性与 strict guard，不算召回
+```
+
 ### Agent 调用 binwalk 插件
 
 ```text

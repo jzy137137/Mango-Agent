@@ -194,12 +194,58 @@ complete 调用：4/4
 5. 这说明“高召回”在 AC15 上成立，但不能直接推广到 AC20/跨架构。
 ```
 
+## 5.1 D-Link DIR-816L 验证（IDA 切到 D-Link 后）
+
+binary：
+
+```text
+D:\chatgpt\mango-agent\runs\fwmap-baseline\dir816l-fwmap-unpack\7z\usr\sbin\httpd
+sha256 8dc8fbaf8812afdb87af9ee482b9312be04eb56c759a1d5fd93708f468210ece
+```
+
+规则线：
+
+```text
+batch collect-only：43 个危险符号调用者
+roles：handler 2 / handler_callee 4 / unreachable 37
+reachable：6
+decision：review 3 / unresolved 3
+```
+
+可达函数：
+
+```text
+sub_408AE8  handler_callee  unresolved
+sub_407E08  handler_callee  review
+sub_40933C  handler_callee  review
+sub_425700  handler         unresolved
+sub_43736C  handler         unresolved
+sub_442690  handler_callee  review
+```
+
+Agent smoke：
+
+```text
+目标：fwmap m2 的 /index.cgi → FUN_00408850（IDA: sub_408850）
+IDA role：handler_callee（via sub_40933C, strcmp-chain）
+
+local：completed / insufficient，9 rounds / 11 tools / 24.03s
+loop： completed / insufficient，8 rounds / 13 tools / 181.75s
+      complete 调用 1 次，仍为 insufficient
+```
+
+D-Link 没有 CVE 真值标签，因此：
+
+```text
+只能验证规则线和 Agent 能在该固件上运行、遵守 strict guard
+不能据此计算召回率
+```
+
 ## 6. 仍需完成
 
 ```text
-1. D-Link 规则/Agent（需要 IDA 切到 D-Link httpd）
-2. AC15 稳定性 spot-check（需要 IDA 切回 AC15）
-3. 更新最终验收表与文档并推送
+1. AC15 稳定性 spot-check（需要 IDA 切回 AC15）
+2. 更新最终验收表与文档并推送
 ```
 
 ## 7. 产物
@@ -212,7 +258,11 @@ bench/agent-eval-ac20.json
 bench/agent-eval-ac20-local-results.json
 bench/agent-eval-ac20-local-summary.json
 bench/agent-eval-ac20-loop-results.json
+runs/dlink-rule-validate/
+bench/dlink-rule-validation.json
+bench/agent-eval-dlink-results.json
 runs/study-bench/ac20-truth19-regression/
 runs/agent-eval-ac20-local/
 runs/agent-eval-ac20-loop/
+runs/agent-eval-dlink/
 ```
