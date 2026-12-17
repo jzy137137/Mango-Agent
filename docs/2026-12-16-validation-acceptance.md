@@ -34,6 +34,7 @@ external_report：通过 --accept-external-report / --complete-tool 显式采信
 | loop 修复后 AC20 spot-check | 与 local 同样本一致 | 正样本 1/3，负样本 0/1；complete 4/4 | 通过（与 local 一致；AC20 召回仍低） |
 | fwmap 完整工具主路径 | AC15 调用结果与 fwmap 自己测试一致 | 114 chains / 52 kept / 143 unprotected 完全一致；Agent complete-only supported；本地工具可选 | 通过（AC15） |
 | 工具接入简化 | 三步接入、一条验证命令、Agent 少参数 | verify_tool VERIFIED=true；`--complete-tool` 自动 prelude/allowlist/external 模式；AC15 smoke supported | 通过 |
+| AC20 rootfs 完整性/_ro 布局 | 确认“固件不完整”是否真实 | check 只有 warnings；etc_ro/webroot_ro + rcS 复制；analysis view check 结构正常；AC15 同警告 | 通过（误报；无原镜像做字节对比） |
 | AC20 地址对齐 | 25/25 | 已通过 | 通过 |
 | 333 全量 | 全量回归 | 未运行 | 待补 |
 | AC15 重复稳定性 | 重复运行一致 | formSetIptv / R7 两轮稳定；fromAdvSetLanip 两轮 insufficient（之前 supported ×2） | 部分通过（存在波动） |
@@ -105,7 +106,7 @@ AC20：
   Agent loop 1/3（与 local 同组一致）
   → 高召回只在 AC15 上成立，AC20 未达标
 
-测试：414 条通过
+测试：415 条通过
 ```
 
 ## 4.1 扩样本 Agent 初评结果
@@ -315,6 +316,27 @@ elapsed 590.28s；rounds=2；tool_calls=6
 
 逻辑不变：external_report/tool_reported/local_evidence 分级、strict guard、
 一致性门槛、负样本/真值回归、不写固件特判、不自动安装/动态验证全部保留。
+
+### 4.6 AC20 rootfs 完整性检查（2026-12-17）
+
+详细报告：`docs/2026-12-17-ac20-rootfs-check.md`
+
+```text
+AC20 rootfs：639 文件 / 108 ELF / 28.8 MB
+顶层：etc_ro、webroot_ro，无 etc/webroot
+etc_ro/init.d/rcS：cp -rf /etc_ro/* /etc/；cp -rf /webroot_ro/* /webroot/
+
+fwmap check：只有 warnings（缺少 etc、无 init 脚本）
+analysis view（etc->etc_ro / webroot->webroot_ro）：
+  fwmap check：✓ 结构正常，可以扫描
+AC15 对照：同样 warnings，但 AC15 分析正常
+```
+
+结论：AC20 的“固件不完整”更可能是 fwmap check 对 `_ro` 布局的误报；
+AC20 召回低仍是共享规则/工具层问题，不是缺文件。
+
+限制：`tew818.bin` 经解包确认是 TEW818DRU 1.0.14.6，并非 AC20 原始镜像；
+当前未找到 AC20/AC21 原始镜像，因此未做字节级重新解包对比。
 
 ## 5. 仍需完成
 
