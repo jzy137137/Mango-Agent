@@ -134,6 +134,37 @@ Agent 能补上部分规则 unresolved 的 helper 链
 但仍有 8 个真值未被任何一方覆盖
 ```
 
+### 3.2 AC20 未命中原因分类
+
+从 8 个 miss 的 Agent 总结看，主要不是“没有调用工具”，而是：
+
+```text
+1. 目标函数内无链 / truth 不在当前函数：
+   formSetPPTPServer        请求值只进 SetValue/strcmp
+   form_fast_setting_wifi_set  helper set_idx_to_mib 仅 4 字节、反编译失败
+   fromSetSysTime           extract_chains=0，helper 未取证
+
+2. helper 链未形成 handler 级证据：
+   formSetPPTPUserList       helper 内有路径但没有形成严格链
+   fromSetWirelessRepeat     6 条诱导 sprintf 链，sink_verified=false
+
+3. 来源被判定为配置而不是请求：
+   TendaTelnet               GetValue("lan.ip") → config_api
+   fromAdvSetMacMtuWan       GetValue → config_api
+
+4. Agent 给出 contradicted：
+   formSetRebootTimer        sscanf("%d:%d") + int 参数，不构成溢出
+```
+
+这类 miss 更接近：
+
+```text
+truth/函数映射差异、工具链取证上限、source 分类差异
+```
+
+而不是简单的“轮次不够”。下一步若要继续提升 AC20 召回，需要对这类
+无链/助手失败/来源分类问题做工具层改进。
+
 ## 4. AC20 Agent loop
 
 4 个样本：
