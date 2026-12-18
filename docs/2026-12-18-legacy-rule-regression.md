@@ -126,44 +126,57 @@ AC20 truth keep：7/19 → 8/19
 
 ## 4. 仍未验证
 
-### 4.1 AC20 不是全量：全量候选采集只发现 32 个
+### 4.1 AC20 全量候选：默认 cmdi focus 只有 32，改用 general 后 246
 
-为了确认 AC20 的 8/19 是否全量，补跑了 `agent.py batch --collect-only`：
-
-```text
-AC20 httpd batch collect-only：
-  candidates：32
-  roles：handler 12 / handler_callee 5 / unreachable 15
-  reachable：17
-```
-
-用 legacy validator 验证这 32 个候选：
+第一次用默认参数跑 AC20 collect-only：
 
 ```text
-decisions：keep 4 / filtered 1 / unresolved 12
-```
-
-与 19 条 truth 的交集：
-
-```text
+未指定 --focus（默认 cmdi）
+candidates：32
+发现只有 system/popen/doSystemCmd/execve 等命令执行 sink 的调用者
 truth 在 batch 中：2/19
-  1 个 keep（TendaTelnet）
-  1 个 unresolved
-其余 17 个 truth 根本不在 batch 中
+```
+
+原因：AC20 truth 大多是**缓冲区溢出**（strcpy/sprintf/sscanf），
+默认 `focus=cmdi` 不会收集这些 sink 的调用者。
+
+改用 `--focus general` 重新收集：
+
+```text
+agent.py batch AC20 httpd --focus general --collect-only \
+  --max-candidates 800 --discovery-tools 260 --total-tools 19460
+
+candidates：246
+roles：handler 76 / handler_callee 84 / unreachable 86
+reachable：160
+```
+
+legacy 验证：
+
+```text
+decisions：keep 18 / demoted 7 / filtered 10 / unresolved 125
+truth19：keep 8 / unresolved 7 / demoted 1 / not_in_rows 3
+truth keep：8/19（42.1%）
+truth 覆盖：16/19（3 条仍未进入候选）
+带标签负样本：0 keep（1 not_in_rows / 1 unresolved）
 ```
 
 结论：
 
 ```text
-AC20 的 8/19 只是 19 条 truth 样本上的规则回归
-不是 AC20 全量候选
-当前 AC20 全量候选采集只发现 32 个，覆盖不到 17/19 真值
+1. AC20 之前只发现32个，是 focus=cmdi 导致的，不是固件问题
+2. --focus general 后全量候选为 246，truth 覆盖 16/19
+3. truth keep 仍为 8/19；剩余 11 个 miss 中：
+   7 unresolved、1 demoted、3 not_in_rows
+4. 下一步要提高 AC20：减少 unresolved（链/helper/来源）+ 补 3 个未入候选 truth
 ```
 
-下一步需要改的是 **AC20 候选发现**（路由/数据表/handler 入口），
-而不是只调 keep 规则；在候选集补全之前，AC20 不能叫全量验证。
+相关产物：
 
-相关产物：`bench/ac20-full-batch-discovery.json`
+```text
+bench/ac20-full-batch-general-summary.json
+bench/ac20-full-batch-discovery.json（默认 cmdi 对照）
+```
 
 ## 4.2 仍未验证
 

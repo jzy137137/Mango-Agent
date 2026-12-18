@@ -493,10 +493,12 @@ TRENDnet / D-Link 待 IDA 切换后补跑。
 AC20 全量补查（2026-12-18）：
 
 ```text
-agent.py batch --collect-only：32 候选
-truth 在 batch 中：2/19；17 个 truth 不在候选集
-→ AC20 的 8/19 是 truth 样本回归，不是全量
-→ 需要先补 AC20 候选发现
+默认 cmdi focus：32 候选，truth 2/19
+  → AC20 truth 多为 overflow，cmdi 不收集 strcpy/sprintf 调用者
+--focus general：246 候选（reachable 160）
+  truth：keep 8 / unresolved 7 / demoted 1 / not_in_rows 3（覆盖 16/19）
+  负样本：0 keep
+→ 全量候选已可运行，truth keep 仍为 8/19；下一步减少 unresolved + 补 3 个未入候选
 ```
 
 准确率/负样本补记：
