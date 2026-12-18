@@ -1,5 +1,8 @@
 # 分析流程
 
+> 面向初读者的完整三条线流程图（规则 / 大工具 / 小工具）见
+> [`STATIC_THREE_LINES.md`](STATIC_THREE_LINES.md)。
+
 ## 1. 双模式
 
 ```mermaid
