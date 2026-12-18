@@ -12,7 +12,35 @@
 - `mango/tools` / `mango/checks`：批处理/插件/扫描适配器与独立快速验证脚本。
 - `tests/`：全部单元测试；`docs/`：设计与验证记录（含旧 main 保留的 `FLOW.md`、`单Agent与工具路由开发设计.md`）。
 - `data/`、`examples/`、`ida_scripts/`、`plugins/`、`surface_scan/`：资源与插件。
-- `NOTICE.md`、`requirements.txt`：许可证说明与 Python 依赖；旧 main 的 `agent_layer/` 源码保留在 `backup/main-pre-reorg` 分支和 Git 历史中。
+- `NOTICE.md`、`requirements.txt`：许可证说明与 Python 依赖；旧 main 的 `agent_layer/` 源码保留在 `archive/main-pre-reorg` tag 和 Git 历史中。
+
+## 静态分析三条线（先看流程图）
+
+完整图文说明：[`docs/STATIC_THREE_LINES.md`](docs/STATIC_THREE_LINES.md)
+
+静态部分不是单一流水线，而是三种证据来源：
+
+```mermaid
+flowchart LR
+    E["目标 ELF + IDA 数据库"] --> R["① 规则线<br/>确定性规则"]
+    E --> B["② 大工具线<br/>外部完整工具 / 联网检索"]
+    E --> S["③ 小工具线<br/>Agent 本地 IDA 查询"]
+    R --> O["keep / review / demoted / filtered / unresolved"]
+    B --> P["外部候选 / 链 / 报告"]
+    S --> Q["supported / contradicted / insufficient"]
+```
+
+| 线 | 谁驱动 | 看什么 | 入口 |
+|---|---|---|---|
+| ① 规则线 | 确定性规则，无模型也可跑 | 链是否达到 keep / review / demoted / filtered | `study`、`batch --method study` |
+| ② 大工具线 | 外部完整工具，可选联网/外部检索 | 一次性给出候选、链或报告 | `review`、`explore --allow-mango`、`analyze`、插件、CVE 核对 |
+| ③ 小工具线 | LLM Agent 按证据缺口选工具 | 某个函数的输入、传播、校验、可达性证据 | `review`、`explore`、`batch` |
+
+说明：
+
+- “大工具”在当前 main 中对应 Mango 外部工具、插件完整工具和离线 CVE 名称核对；**独立在线 Web 搜索尚未内置**，如果通过外部插件接入，只能作为线索，不能单独当代码证据。
+- 三条线可以单独使用，也可以组合；规则线的 keep 不依赖模型。
+- 更详细的 Mermaid 流程图、代码位置和命令对照见 [`docs/STATIC_THREE_LINES.md`](docs/STATIC_THREE_LINES.md)。
 
 ## 本地工具插件
 
