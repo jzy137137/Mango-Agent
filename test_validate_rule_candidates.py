@@ -13,6 +13,10 @@ class TestValidateRuleCandidates(unittest.TestCase):
         self.assertEqual(len(context['endpoints']), 1)
         callee = validator.build_keep_context('handler_callee', 'sub_1000', '0x1000', 'legacy')
         self.assertEqual(callee['endpoints'], [])
+        mapped_callee = validator.build_keep_context(
+            'handler_callee', 'sub_1000', '0x1000', 'legacy',
+            {'strategy': 'data-table', 'via': 'sub_guard'})
+        self.assertEqual(len(mapped_callee['endpoints']), 1)
         wide = validator.build_keep_context('handler', 'formA', '0x1000', 'wide')
         self.assertNotIn('handler_only', wide)
         self.assertNotIn('readonly_filter', wide)

@@ -20,6 +20,35 @@ external_wrapper 只到 fprintf 归 filtered
 
 Agent 侧未改。
 
+### 1.1 对跨厂商 handler_callee 的兼容处理
+
+旧口径不能简单把所有 `handler_callee` 都过滤，否则会误伤 TRENDnet 的
+data-table/strcmp-chain 可达 handler 链。
+
+legacy 上下文按“是否有 endpoint 映射”判断：
+
+```text
+handler                          → 有 endpoint 映射
+handler_callee + data-table      → 有 endpoint 映射
+handler_callee + strcmp-chain    → 有 endpoint 映射
+handler_callee + registration    → 无 endpoint 映射（过滤）
+```
+
+这样：
+
+```text
+AC15 的 5 个 registration handler_callee 被过滤
+TRENDnet 的 data-table/strcmp-chain handler_callee 保留
+规则为通用上下文判断，不写固件名
+```
+
+该调整后 AC20 回归仍为：
+
+```text
+keep 8 / demoted 2 / unresolved 9
+truth keep 8/19
+```
+
 ## 2. AC15 回归（已完成）
 
 ```text
@@ -116,7 +145,7 @@ python -X utf8 tools\validate_rule_candidates.py `
   --report runs\dlink-rule-legacy\rule-validation.json
 ```
 
-预期：
+预期（endpoint-mapped handler_callee 规则已保留 TRENDnet 数据表/strcmp 链）：
 
 ```text
 TRENDnet：reachable 47、table_handlers=46 不回归

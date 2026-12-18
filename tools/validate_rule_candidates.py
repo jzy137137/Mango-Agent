@@ -71,7 +71,7 @@ def summarize_truth(rows, truth_cases, negative_cases=None):
     }
 
 
-def build_keep_context(role_name, name, address, keep_standard='legacy'):
+def build_keep_context(role_name, name, address, keep_standard='legacy', role_detail=None):
     """Confirmation context for function_keep.
 
     ``legacy`` restores the old AC15 baseline: read-only getters and handler
@@ -82,7 +82,15 @@ def build_keep_context(role_name, name, address, keep_standard='legacy'):
     context = {'entry_role': role_name}
     if keep_standard == 'legacy':
         endpoints = []
-        if role_name == 'handler':
+        strategy = (role_detail or {}).get('strategy')
+        # A route-derived handler_callee (data-table / strcmp-chain) already
+        # has endpoint reachability; only registration-only callees lack an
+        # endpoint mapping. This keeps data-table handlers such as TRENDnet's
+        # reachable callees while still filtering registration callees.
+        endpoint_role = (role_name == 'handler'
+                         or (role_name == 'handler_callee'
+                             and strategy in {'data-table', 'strcmp-chain'}))
+        if endpoint_role:
             endpoints = [{'endpoint': '(registered handler)',
                           'handler_address': address,
                           'handler_name': name,
@@ -138,7 +146,7 @@ def validate_batch(batch_dir, config_path='config.json', limit=None, keep_standa
             continue
         reachable += 1
         chains = statement_taint.analyze(ida, address)
-        context = build_keep_context(role_name, name, address, keep_standard)
+        context = build_keep_context(role_name, name, address, keep_standard, role)
         built = function_keep.build(chains, [], name, address, context)
         if keep_standard == 'legacy':
             built = apply_legacy_confirmation(built, chains)
