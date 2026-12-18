@@ -826,6 +826,7 @@ AC20 truth19：legacy validator keep 8/19（旧 study 7/19）；misses 未增加
 → 规则恢复后 AC20 不回归（反而 +1）
 全量候选：默认 cmdi focus 仅 32（truth 2/19）；--focus general 后 246 候选，truth 覆盖 16/19，keep 8/19
 全量 keep 18（8 truth + 10 未标注）；CVE 标签占比 44.4%；负样本 0 keep
+AC20 fwmap 全候选：httpd limit333，97 chains/39 kept/18 函数；truth kept 5/19，占比 27.8%
 TRENDnet / D-Link：待 IDA 切换后补跑
 ```
 

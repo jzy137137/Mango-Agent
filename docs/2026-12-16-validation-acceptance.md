@@ -37,6 +37,7 @@ external_report：通过 --accept-external-report / --complete-tool 显式采信
 | AC20 规则 legacy 回归 | 规则恢复后不下降；全量候选可运行 | truth keep 8/19；general 全量 246 候选，keep 18（8 truth + 10 未标注），CVE 标签占比 8/18=44.4%，负样本 0 keep；Agent 未改 | 通过（truth 样本 + general 全量；精确率待标注） |
 | AC20 rootfs 完整性/_ro 布局 | 确认“固件不完整”是否真实 | check 只有 warnings；etc_ro/webroot_ro + rcS 复制；analysis view check 结构正常；AC15 同警告 | 通过（误报；无原镜像做字节对比） |
 | AC20 fwmap 完整流程 | 调用结果与 fwmap 自跑一致；评估 truth 召回 | 166 chains / 78 kept 完全一致；kept 5/19，any chain 7/19 | 通过（一致性）；召回低于规则/Agent |
+| AC20 fwmap 全候选 | httpd limit333 全候选 | 97 chains / 39 kept；函数 18；truth kept 5/19，any 7/19，函数级占比 27.8% | 通过（一致性）；召回低于本地规则 |
 | AC20 地址对齐 | 25/25 | 已通过 | 通过 |
 | 333 全量 | 全量回归 | 规则线旧口径已恢复：keep 34 / truth 32 = 94.1%，召回 32/35，负样本 0 keep；fwmap httpd limit333 kept 26/35，any chain 32/35 | 通过（AC15 规则旧口径；fwmap 全 ELF 未跑） |
 | AC15 重复稳定性 | 重复运行一致 | formSetIptv / R7 两轮稳定；fromAdvSetLanip 两轮 insufficient（之前 supported ×2） | 部分通过（存在波动） |
@@ -416,6 +417,22 @@ fwmap 去重 kept 函数 = 39，其中 truth 26 → 函数级标签占比 66.7%
 ```
 
 A/B 记录：`bench/ac15-full333-rule-ab.json`。
+
+### 4.11 AC20 fwmap 全候选（2026-12-18）
+
+详细报告：`docs/2026-12-18-fwmap-ac20-full333.md`
+
+```text
+AC20 rootfs：fwmap triage --binaries 1 --limit 333 --no-llm --no-verify
+bin/httpd：97 chains / 39 kept / 18 unique kept functions
+truth19：kept 5/19（26.3%），any chain 7/19（36.8%）
+函数级 CVE 标签占比：5/18 = 27.8%
+
+默认 top2：78 kept chains / 28 functions；truth kept 5/19；占比 17.9%
+本地规则 general：keep 18（8 truth + 10 未标注）；truth 8/19；占比 44.4%
+```
+
+全 108 ELF 未跑（小时级）；19 条 truth 全在 httpd，不影响 truth 召回。
 ```
 
 范围限制：

@@ -562,6 +562,7 @@ AC15 全量准确率：keep 48 中 truth 32（66.7%）；5 个带标签负样本
 AC20 规则 legacy 回归：truth keep 8/19（旧 study 7/19），misses 未增加
 AC20 全量候选：默认 cmdi focus 仅 32；改 --focus general 后 246 候选，truth 覆盖 16/19，keep 8/19
 AC20 全量 keep：18（8 truth + 10 未标注）；CVE 标签占比 44.4%；负样本 0 keep
+AC20 fwmap 全候选：httpd limit333，39 kept chains/18 函数，truth kept 5/19，占比 27.8%
 非 Tenda/TRENDnet：D-Link DIR-816L fwmap 完整静态流程 completed
 D-Link 规则：43 callers → 6 reachable（review 3/unresolved 3）
 D-Link Agent：local/loop 均 insufficient（strict guard 生效）
