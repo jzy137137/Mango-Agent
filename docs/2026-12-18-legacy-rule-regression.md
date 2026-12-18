@@ -126,6 +126,47 @@ AC20 truth keep：7/19 → 8/19
 
 ## 4. 仍未验证
 
+### 4.1 AC20 不是全量：全量候选采集只发现 32 个
+
+为了确认 AC20 的 8/19 是否全量，补跑了 `agent.py batch --collect-only`：
+
+```text
+AC20 httpd batch collect-only：
+  candidates：32
+  roles：handler 12 / handler_callee 5 / unreachable 15
+  reachable：17
+```
+
+用 legacy validator 验证这 32 个候选：
+
+```text
+decisions：keep 4 / filtered 1 / unresolved 12
+```
+
+与 19 条 truth 的交集：
+
+```text
+truth 在 batch 中：2/19
+  1 个 keep（TendaTelnet）
+  1 个 unresolved
+其余 17 个 truth 根本不在 batch 中
+```
+
+结论：
+
+```text
+AC20 的 8/19 只是 19 条 truth 样本上的规则回归
+不是 AC20 全量候选
+当前 AC20 全量候选采集只发现 32 个，覆盖不到 17/19 真值
+```
+
+下一步需要改的是 **AC20 候选发现**（路由/数据表/handler 入口），
+而不是只调 keep 规则；在候选集补全之前，AC20 不能叫全量验证。
+
+相关产物：`bench/ac20-full-batch-discovery.json`
+
+## 4.2 仍未验证
+
 ```text
 TRENDnet 规则回归（需要 IDA 加载 TEW818DRU httpd）
 D-Link 规则 smoke（需要 IDA 加载 DIR-816L httpd）

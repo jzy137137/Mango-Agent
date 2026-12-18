@@ -560,6 +560,7 @@ AC15 全量准确率：keep 48 中 truth 32（66.7%）；5 个带标签负样本
 准确率差异归因：7ac3ca3+当前validator 与当前代码结果相同；94.1%→66.7% 是 harness 口径差异
 规则线恢复旧口径：legacy 默认，keep 34 / truth 32 = 94.1%，召回 32/35，负样本 0；Agent 未改
 AC20 规则 legacy 回归：truth keep 8/19（旧 study 7/19），misses 未增加
+AC20 全量候选补查：batch 仅 32 候选，truth 交集 2/19 → 8/19 仅 truth 样本，不是全量
 非 Tenda/TRENDnet：D-Link DIR-816L fwmap 完整静态流程 completed
 D-Link 规则：43 callers → 6 reachable（review 3/unresolved 3）
 D-Link Agent：local/loop 均 insufficient（strict guard 生效）

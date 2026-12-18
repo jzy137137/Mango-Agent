@@ -34,7 +34,7 @@ external_report：通过 --accept-external-report / --complete-tool 显式采信
 | loop 修复后 AC20 spot-check | 与 local 同样本一致 | 正样本 1/3，负样本 0/1；complete 4/4 | 通过（与 local 一致；AC20 召回仍低） |
 | fwmap 完整工具主路径 | AC15 调用结果与 fwmap 自己测试一致 | 114 chains / 52 kept / 143 unprotected 完全一致；Agent complete-only supported；本地工具可选 | 通过（AC15） |
 | 工具接入简化 | 三步接入、一条验证命令、Agent 少参数 | verify_tool VERIFIED=true；`--complete-tool` 自动 prelude/allowlist/external 模式；AC15 smoke supported | 通过 |
-| AC20 规则 legacy 回归 | 规则恢复后不下降 | truth keep 8/19（旧 study 7/19）；misses 未增加；Agent 未改 | 通过 |
+| AC20 规则 legacy 回归 | 规则恢复后 truth 样本不下降 | truth keep 8/19（旧 study 7/19）；misses 未增加；Agent 未改；**仅 truth19 样本，非全量** | 通过（truth 样本；AC20 全量候选未通） |
 | AC20 rootfs 完整性/_ro 布局 | 确认“固件不完整”是否真实 | check 只有 warnings；etc_ro/webroot_ro + rcS 复制；analysis view check 结构正常；AC15 同警告 | 通过（误报；无原镜像做字节对比） |
 | AC20 fwmap 完整流程 | 调用结果与 fwmap 自跑一致；评估 truth 召回 | 166 chains / 78 kept 完全一致；kept 5/19，any chain 7/19 | 通过（一致性）；召回低于规则/Agent |
 | AC20 地址对齐 | 25/25 | 已通过 | 通过 |
@@ -484,6 +484,18 @@ truth keep：8/19（旧 study 7/19）
 
 Agent 侧未改。TRENDnet/D-Link 回归待 IDA 切换后补跑。
 
+全量候选补查（AC20）：
+
+```text
+agent.py batch --collect-only：
+  candidates 32
+  truth 在 batch 中：2/19（17 个 truth 不在候选集）
+→ 8/19 是 truth19 样本回归，不是 AC20 全量
+→ 需要补 AC20 候选发现，再谈全量
+```
+
+产物：`bench/ac20-full-batch-discovery.json`
+
 ## 5. 仍需完成
 
 ```text
@@ -493,6 +505,7 @@ Agent 侧未改。TRENDnet/D-Link 回归待 IDA 切换后补跑。
 4. D-Link/TRENDnet 缺 CVE 真值标签
 5. fwmap 完整路径需在 AC20/TRENDnet/D-Link 复测
 6. LLM 复核、NVD 校验、动态验证未启用（按当前边界）
+7. AC20 全量候选发现只覆盖 2/19 truth，需要补入口/候选发现
 ```
 
 AC15 回退后核对：

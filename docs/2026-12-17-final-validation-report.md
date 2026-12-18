@@ -490,6 +490,15 @@ misses 未增加；fromSetWirelessRepeat 由 review 变 keep
 
 TRENDnet / D-Link 待 IDA 切换后补跑。
 
+AC20 全量补查（2026-12-18）：
+
+```text
+agent.py batch --collect-only：32 候选
+truth 在 batch 中：2/19；17 个 truth 不在候选集
+→ AC20 的 8/19 是 truth 样本回归，不是全量
+→ 需要先补 AC20 候选发现
+```
+
 准确率/负样本补记：
 
 ```text
