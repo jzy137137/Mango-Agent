@@ -35,7 +35,7 @@ external_report：通过 --accept-external-report / --complete-tool 显式采信
 | fwmap 完整工具主路径 | AC15 调用结果与 fwmap 自己测试一致 | 114 chains / 52 kept / 143 unprotected 完全一致；Agent complete-only supported；本地工具可选 | 通过（AC15） |
 | 工具接入简化 | 三步接入、一条验证命令、Agent 少参数 | verify_tool VERIFIED=true；`--complete-tool` 自动 prelude/allowlist/external 模式；AC15 smoke supported | 通过 |
 | AC20 规则 legacy 回归 | 规则恢复后不下降；全量候选可运行 | truth keep 8/19；general 全量 246 候选，keep 18（8 truth + 10 未标注），CVE 标签占比 8/18=44.4%，负样本 0 keep；Agent 未改 | 通过（truth 样本 + general 全量；精确率待标注） |
-| D-Link 规则 legacy 回归 | 不回归 | 43 candidates → 6 reachable；review 3 / unresolved 3；与 baseline 完全一致 | 通过（smoke，无真值） |
+| D-Link 规则 legacy 回归 | 不回归 | 43 candidates → 6 reachable；review 3 / unresolved 3；与 baseline 完全一致；公开 CVE 中 httpd 真值函数为 0 | 通过（smoke，无 httpd 真值） |
 | D-Link 规则 vs fwmap | 仅对比覆盖/行为，不算准确率 | 规则 6 可达/0 keep；fwmap httpd 1 endpoint/9 chains/1 kept（FUN_00408e70）；无可比真值 | 已对比（无真值，不能判谁更准） |
 | AC20 rootfs 完整性/_ro 布局 | 确认“固件不完整”是否真实 | check 只有 warnings；etc_ro/webroot_ro + rcS 复制；analysis view check 结构正常；AC15 同警告 | 通过（误报；无原镜像做字节对比） |
 | AC20 fwmap 完整流程 | 调用结果与 fwmap 自跑一致；评估 truth 召回 | 166 chains / 78 kept 完全一致；kept 5/19，any chain 7/19 | 通过（一致性）；召回低于规则/Agent |
@@ -462,6 +462,24 @@ fwmap 完整 rootfs：自动选中 bin/wscd（42 chains / 27 kept）→ 不是�
 ```
 
 产物：`bench/dlink-fwmap-compare.json`
+
+CVE 真值检查：
+
+```text
+NVD DIR-816L：15 条 CVE
+有函数名的 CVE 指向独立 CGI：
+  lxmldbc_system(/htdocs/cgibin)
+  soapcgi_main(/soap.cgi) ×2
+  authenticationcgi_main(/authentication.cgi)
+  genacgi_main(gena.cgi)
+  scandir_main(/portal/__ajax_exporer.sgi)
+  GetDirectServer(fileaccess.cgi)
+当前 2.5.3 rootfs 没有这些 CGI 文件
+没有 CVE 指向 usr/sbin/httpd 函数
+→ httpd CVE 真值函数：0 个
+```
+
+详细报告：`docs/2026-12-18-dlink-cve-httpd.md`
 ```
 
 范围限制：
