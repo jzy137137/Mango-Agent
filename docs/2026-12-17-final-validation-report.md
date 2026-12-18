@@ -510,21 +510,6 @@ negatives：0/2 keep
 → 严格精确率需要逐条标注；不能直接全算误报
 ```
 
-## 5.9 AC20 fwmap 全候选（2026-12-18）
-
-详细报告：`docs/2026-12-18-fwmap-ac20-full333.md`
-
-```text
-fwmap triage AC20 rootfs --binaries 1 --limit 333 --no-llm --no-verify
-httpd：97 chains / 39 kept / 18 unique kept functions
-truth19：kept 5/19（26.3%）；any chain 7/19（36.8%）
-函数级标签占比：5/18 = 27.8%
-
-对比：本地规则 general truth 8/19（42.1%）、keep 18（8 truth + 10 未标注）
-默认 top2 fwmap：truth kept 5/19，函数级占比 17.9%
-全 108 ELF 未跑；truth19 全在 httpd，不影响 truth 召回
-```
-
 ## 5.10 D-Link 规则 legacy 回归（2026-12-18）
 
 ```text

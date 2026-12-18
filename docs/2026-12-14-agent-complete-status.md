@@ -826,9 +826,7 @@ AC20 truth19：legacy validator keep 8/19（旧 study 7/19）；misses 未增加
 → 规则恢复后 AC20 不回归（反而 +1）
 全量候选：默认 cmdi focus 仅 32（truth 2/19）；--focus general 后 246 候选，truth 覆盖 16/19，keep 8/19
 全量 keep 18（8 truth + 10 未标注）；CVE 标签占比 44.4%；负样本 0 keep
-AC20 fwmap 全候选：httpd limit333，97 chains/39 kept/18 函数；truth kept 5/19，占比 27.8%
 D-Link 规则 legacy 回归：43→6 reachable；review3/unresolved3；与 baseline 一致
-D-Link vs fwmap httpd：规则 0 keep；fwmap 9 chains/1 kept；可达 6 vs endpoint 1；无真值
 D-Link CVE：NVD 15 条，httpd 真值函数 0；函数名在 cgibin/soap/gena/authentication 等 CGI
 TRENDnet 规则 legacy：47 reachable；keep5 完全一致；table46/route84 不变
 TRENDnet CVE：NVD 1 条 CVE-2025-2958（httpd DoS，函数 unknown）；无函数级真值

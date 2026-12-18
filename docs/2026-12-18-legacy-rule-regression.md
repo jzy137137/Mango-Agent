@@ -154,44 +154,6 @@ D-Link 没有 CVE 真值标签
 
 产物：`bench/dlink-rule-legacy-summary.json`
 
-### 4.0.1 D-Link 与 fwmap 对比
-
-同一 D-Link httpd：
-
-```text
-本地规则 legacy：
-  candidates 43
-  reachable 6（handler 2 / handler_callee 4）
-  decisions：review 3 / unresolved 3 / keep 0
-
-fwmap httpd（httpd-focused rootfs view）：
-  endpoints 1
-  chains 9
-  kept chains 1
-  kept 函数：FUN_00408e70
-  unprotected 1
-  耗时 265.2s
-```
-
-说明：
-
-```text
-1. fwmap 是 endpoint 驱动：httpd 只映射到 1 个 endpoint，链 9 条，kept 1 条
-2. 本地规则是危险符号调用者驱动：43 候选里 6 个可达，0 keep
-3. fwmap 的 kept 函数 FUN_00408e70 不在本地规则的 6 个可达函数里
-4. D-Link 无 CVE 真值标签，无法判断谁准确率更高
-```
-
-fwmap 直接对完整 D-Link rootfs triage 时，自动排名选中的是 `bin/wscd`：
-
-```text
-full rootfs fwmap：wscd，chains 42，kept 27
-```
-
-所以“fwmap 全 rootfs”与“规则线 httpd”不是同一个二进制，不能直接比较。
-
-产物：`bench/dlink-fwmap-compare.json`
-
 ## 4.1 AC20 全量候选：默认 cmdi focus 只有 32，改用 general 后 246
 
 第一次用默认参数跑 AC20 collect-only：

@@ -562,9 +562,7 @@ AC15 全量准确率：keep 48 中 truth 32（66.7%）；5 个带标签负样本
 AC20 规则 legacy 回归：truth keep 8/19（旧 study 7/19），misses 未增加
 AC20 全量候选：默认 cmdi focus 仅 32；改 --focus general 后 246 候选，truth 覆盖 16/19，keep 8/19
 AC20 全量 keep：18（8 truth + 10 未标注）；CVE 标签占比 44.4%；负样本 0 keep
-AC20 fwmap 全候选：httpd limit333，39 kept chains/18 函数，truth kept 5/19，占比 27.8%
 D-Link 规则 legacy 回归：43→6 reachable；review3/unresolved3；与 baseline 一致
-D-Link vs fwmap：规则 0 keep；fwmap httpd 1 kept（FUN_00408e70）；无真值不可比准确率
 D-Link CVE 检查：NVD 15 条；httpd 真值函数 0；函数名均在独立 CGI（本 rootfs 无）
 TRENDnet 规则 legacy：47 reachable；keep5/review5/demoted7/unresolved30；table46/route84；与 baseline 一致
 TRENDnet CVE：1 条 CVE-2025-2958（httpd DoS，函数 unknown）；无函数级真值
