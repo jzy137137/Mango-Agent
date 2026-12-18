@@ -10,8 +10,9 @@
 - `mango/dynamic`：动态验证、路由探测、BOF、planner、报告、可达性和 PoC 辅助。
 - `mango/observation`：服务观察、登录/日志观察、离线观察包和档案。
 - `mango/tools` / `mango/checks`：批处理/插件/扫描适配器与独立快速验证脚本。
-- `tests/`：全部单元测试；`docs/`：设计与验证记录。
+- `tests/`：全部单元测试；`docs/`：设计与验证记录（含旧 main 保留的 `FLOW.md`、`单Agent与工具路由开发设计.md`）。
 - `data/`、`examples/`、`ida_scripts/`、`plugins/`、`surface_scan/`：资源与插件。
+- `NOTICE.md`、`requirements.txt`：许可证说明与 Python 依赖；旧 main 的 `agent_layer/` 源码保留在 `backup/main-pre-reorg` 分支和 Git 历史中。
 
 ## 本地工具插件
 
