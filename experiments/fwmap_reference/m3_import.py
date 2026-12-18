@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from flow_analysis import split_args
+from mango.analysis.flow_analysis import split_args
 
 
 def _source_kind(api):

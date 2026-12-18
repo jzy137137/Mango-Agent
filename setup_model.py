@@ -4,7 +4,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 import agent
-from credentials import save_key, load_key
+from mango.core.credentials import save_key, load_key
 
 def main():
     config_path = agent.ROOT / 'config.json'

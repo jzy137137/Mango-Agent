@@ -1,6 +1,6 @@
 import unittest
 
-import keep_rules
+from mango.rules import keep_rules
 import m3_import
 
 

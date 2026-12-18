@@ -1,5 +1,18 @@
 # Mango + IDA 固件候选路径审查 Agent
 
+## 目录结构
+
+- `agent.py`、`launcher.py`、`setup_model.py`：命令行与交互入口（原命令不变）。
+- `mango/core`：链 schema、证据账本、组件识别、凭据。
+- `mango/analysis`：静态切片、污点/传播、端点和网页参数映射、源/汇目录。
+- `mango/rules`：keep/rules、函数级聚合、评审状态和 verdict。
+- `mango/evaluation`：CVE 适用性、AC15 truth 和基准评估。
+- `mango/dynamic`：动态验证、路由探测、BOF、planner、报告、可达性和 PoC 辅助。
+- `mango/observation`：服务观察、登录/日志观察、离线观察包和档案。
+- `mango/tools` / `mango/checks`：批处理/插件/扫描适配器与独立快速验证脚本。
+- `tests/`：全部单元测试；`docs/`：设计与验证记录。
+- `data/`、`examples/`、`ida_scripts/`、`plugins/`、`surface_scan/`：资源与插件。
+
 ## 本地工具插件
 
 可通过 `python -X utf8 agent.py plugin init <name>` 创建插件模板，使用
@@ -252,7 +265,7 @@ python -X utf8 agent.py explore 'D:\ac20.extracted\httpd' --focus cmdi --mode ha
 
 `explore` 也可使用 `--task '任务描述' --max-rounds 12 --max-tools 48` 自定义本次任务及预算，limits 保存在状态中，handoff 恢复沿用该预算。这个入口适合自由探索，多候选覆盖优先使用 batch。
 
-本地真实 IDA 接口验证：`python -X utf8 verify_ida.py 'D:\ac20.extracted\httpd'`。这是固定查询的工具测试，不调用外部模型，不执行 Mango，也不代表模型自主分析或漏洞判断已经通过。
+本地真实 IDA 接口验证：`python -X utf8 -m mango.checks.verify_ida 'D:\ac20.extracted\httpd'`。这是固定查询的工具测试，不调用外部模型，不执行 Mango，也不代表模型自主分析或漏洞判断已经通过。
 
 代码、配置、日志与结果位于 `D:\chatgpt\mango-agent`。复用 C 盘已安装 Mango 的 Python 3.11 环境；本项目只使用 Python 标准库，不需要安装额外依赖。
 
@@ -361,13 +374,10 @@ ELF 扫描与打分代码来自同门的 [hhd-yry/fwmap](https://github.com/hhd-
 
 ## 验证
 
-`test_agent.py` 使用本地模拟 IDA 与模型端点验证真实 HTTP 协议、主动补充证据和报告输出；模拟测试不代表 AC20 已完成实际模型审查。
+`tests/test_agent.py` 使用本地模拟 IDA 与模型端点验证真实 HTTP 协议、主动补充证据和报告输出；模拟测试不代表 AC20 已完成实际模型审查。
 
 ```powershell
-& $agentPython -m unittest test_agent test_batch test_dynamic test_dynamic_routes `
-test_dynamic_bof test_dynamic_observe test_dynamic_plugin test_study `
-test_support_profiles test_profile_health test_dynamic_bof_offset `
-test_dynamic_planner test_offline test_offline_vm
+& $agentPython -m unittest discover -s tests -p "test_*.py"
 ```
 
 ## 当前边界

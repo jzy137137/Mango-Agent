@@ -1,0 +1,486 @@
+"""动态验证规则的单测：不启动 qemu、不发真实请求。"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import socket
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from mango.dynamic import dynamic_rules
+from mango.dynamic import dynamic_runner
+from mango.dynamic import poc_build
+from mango.tools import batch_analysis
+
+
+def elf_bytes(machine=8, little=True):
+    ident = b"\x7fELF" + bytes([1, 1 if little else 2, 1, 0]) + b"\x00" * 8
+    return ident + b"\x02\x00" + machine.to_bytes(2, "little" if little else "big")
+
+
+def chain(source_api="websGetVar", source_args=None, sink="strcpy", category="bof", via="x"):
+    return {
+        "source": {"api": source_api, "kind": "external_input_candidate",
+                   "arguments": source_args if source_args is not None
+                   else ["a1", '"list"', "&unk_4D9E0C"]},
+        "sink": {"api": sink, "arguments": ["dst", "src"], "via": via,
+                 "sink_category": category, "function": "callee",
+                 "function_address": "0x2000"},
+        "guard": "", "memory_write": {},
+    }
+
+
+class TestDynamicRules(unittest.TestCase):
+    def test_crash_codes(self):
+        self.assertTrue(dynamic_rules.is_crash_code(-11))
+        self.assertTrue(dynamic_rules.is_crash_code(0x80000000))
+        self.assertFalse(dynamic_rules.is_crash_code(0))
+        self.assertFalse(dynamic_rules.is_crash_code(None))
+
+    def test_signal_attribution(self):
+        self.assertEqual(dynamic_rules.signal_of(
+            "qemu: uncaught target signal 6 (Aborted)", None), "SIGABRT")
+        self.assertEqual(dynamic_rules.signal_of("boa: caught SIGSEGV, dumping core", None),
+                         "SIGSEGV")
+        self.assertEqual(dynamic_rules.signal_of("", -11), "SIGSEGV")
+        self.assertEqual(dynamic_rules.signal_of("", 0), "")
+
+    def test_no_listener_is_not_no_crash(self):
+        self.assertEqual(dynamic_rules.result_status(crashed=False, sent=False),
+                         "no-listener")
+        self.assertEqual(dynamic_rules.result_status(crashed=False, sent=True),
+                         "no-crash")
+
+    def test_error_page_note(self):
+        rows = [{"result": {"status": "no-crash", "resp": "<html><!--ERR_MSG-->"}}]
+        dynamic_rules.annotate_error_page(rows)
+        self.assertIn("参数名", rows[0]["result"]["note"])
+        self.assertEqual(dynamic_rules.chain_verdict(rows), "dynamic_unverified")
+
+    def test_chain_verdict_priority(self):
+        self.assertEqual(dynamic_rules.chain_verdict(
+            [{"result": {"status": "exec-confirmed"}},
+             {"result": {"status": "no-crash"}}]), "dynamic_confirmed")
+        self.assertEqual(dynamic_rules.chain_verdict(
+            [{"result": {"status": "crash"}}]), "dynamic_crash")
+        self.assertEqual(dynamic_rules.chain_verdict(
+            [{"result": {"status": "no-crash"}}]), "dynamic_no_crash")
+        self.assertEqual(dynamic_rules.chain_verdict(
+            [{"result": {"status": "no-crash"}}], env_broken=True),
+            "dynamic_unverified")
+
+    def test_summary_keeps_no_listener_separate(self):
+        summary = dynamic_rules.summarize(
+            [{"verdict": "dynamic_unverified",
+              "rows": [{"result": {"status": "no-listener"}}]}], None, False)
+        self.assertEqual(summary["counts"]["no-listener"], 1)
+        self.assertEqual(summary["counts"]["no-crash"], 0)
+
+
+class TestPocBuild(unittest.TestCase):
+    def test_webs_get_var_param_and_goform_path(self):
+        adapted = poc_build.adapt_chain(chain(), "formX", "0x1000")
+        self.assertEqual(adapted["source_param"], "list")
+        self.assertEqual(poc_build.channel_of(adapted), ("form", "list"))
+        self.assertEqual(poc_build.guess_path("formX"), "/goform/formX")
+        request = poc_build.build_requests(adapted, port=8080)[0]
+        self.assertEqual(request["method"], "POST")
+        self.assertEqual(request["path"], "/goform/formX")
+        self.assertIn("list=", request["body"])
+
+    def test_cookie_source_uses_header_channel(self):
+        adapted = poc_build.adapt_chain(
+            chain("getenv", ['"HTTP_COOKIE"']), "formX", "0x1000")
+        self.assertEqual(adapted["source_param"], "HTTP_COOKIE")
+        self.assertEqual(poc_build.channel_of(adapted), ("header", "Cookie"))
+        request = poc_build.build_requests(adapted, port=80)[0]
+        self.assertEqual(request["method"], "GET")
+        self.assertIn("Cookie", request["headers"])
+
+    def test_endpoint_mapping_uri_and_params(self):
+        mappings = [{"endpoint": "setPPTPUserList", "handler": "formX",
+                     "handler_address": "0x1000", "mapping_status": "found",
+                     "method": "registration",
+                     "evidence": {"matching_parameters": ["list"]}}]
+        endpoint = poc_build.endpoint_for(mappings, "formX", "0x1000")
+        self.assertEqual(endpoint["uri"], "setPPTPUserList")
+        self.assertEqual(poc_build.guess_path("formX", endpoint["uri"]),
+                         "/goform/setPPTPUserList")
+        request = poc_build.build_requests(
+            poc_build.adapt_chain(chain(), "formX"), endpoint, port=80)[0]
+        self.assertEqual(request["path"], "/goform/setPPTPUserList")
+
+    def test_command_payload_closes_quote(self):
+        adapted = poc_build.adapt_chain(
+            chain(sink="system", category="ci"), "formX")
+        requests = poc_build.build_requests(adapted, port=80, cmd="id")
+        self.assertTrue(any("'$(id)'" in request["value"] for request in requests))
+
+    def test_render_http_is_plain_text(self):
+        request = poc_build.control_request(port=80)
+        raw = poc_build.render_http(request)
+        self.assertTrue(raw.startswith(b"GET / HTTP/1.1\r\n"))
+
+
+class FakeSession:
+    port = 8080
+    start_ok = True
+    control = "no-crash"
+    effect = None
+
+    def __init__(self, runtime, port=80, ready_timeout=8.0, log=None,
+                 host="127.0.0.1", bootstrap_path=None):
+        self.port = port
+        self.host = host
+        self.bootstrap_path = bootstrap_path
+        self.seen = []
+        FakeSession.last = self
+        self.log = log or (lambda *args: None)
+
+    def start(self):
+        return self.start_ok
+
+    def stop(self):
+        pass
+
+    def request(self, request, timeout=8.0):
+        self.seen.append(request)
+        if request["path"] == "/":
+            return {"status": self.control, "exit": None, "signal": ""}
+        if self.effect:
+            Path(self.effect).write_text("pwned", encoding="utf-8")
+        return {"status": "no-crash", "exit": 0, "signal": "", "resp": "OK"}
+
+
+class TestRunner(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = Path(self.tmp.name)
+        self.binary = self.folder / "httpd"
+        self.binary.write_bytes(elf_bytes(machine=8, little=True))
+        self.digest = hashlib.sha256(self.binary.read_bytes()).hexdigest()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def report(self, sha=None, chain_value=None, queue=True):
+        data = {
+            "schema": "firmware-study/1",
+            "binary": str(self.binary),
+            "binary_sha256": sha or self.digest,
+            "function": "formX", "address": "0x1000",
+            "flow": {"chains": [chain_value or chain()]},
+            "endpoints": [{"endpoint": "setPPTPUserList", "handler": "formX",
+                           "handler_address": "0x1000", "mapping_status": "found",
+                           "method": "registration", "evidence": {}}],
+            "keep": {"chains": [{"chain_index": 0, "decision": "keep"}]},
+            "reviews": [{"chain_index": 0, "review": {"status": "weak"}}],
+        }
+        if queue:
+            data["dynamic_queue"] = [{"function": "formX", "address": "0x1000",
+                                      "chain_index": 0, "source": "websGetVar",
+                                      "sink": "strcpy", "via": "x"}]
+        return data
+
+    def runtime(self):
+        return {"label": "fake", "prefix": [], "exe": "/bin/true", "env": {}, "cwd": "."}
+
+    def test_dry_run_generates_poc_without_execution(self):
+        with patch.object(dynamic_runner, "find_runtime", return_value=self.runtime()):
+            result = dynamic_runner.run_queue(
+                self.report(), str(self.binary), dry_run=True, log=lambda *_: None)
+        rows = result["results"][0]["rows"]
+        self.assertTrue(rows)
+        self.assertTrue(all(row["result"]["status"] == "not-run" for row in rows))
+        self.assertEqual(result["verdicts"]["dynamic_unverified"], 1)
+
+    def test_control_crash_marks_everything_unverified(self):
+        with patch.object(dynamic_runner, "find_runtime", return_value=self.runtime()), \
+                patch.object(dynamic_runner, "ServiceSession", FakeSession):
+            FakeSession.start_ok, FakeSession.control = True, "crash"
+            result = dynamic_runner.run_queue(
+                self.report(), str(self.binary), log=lambda *_: None)
+        self.assertTrue(result["env_broken"])
+        rows = result["results"][0]["rows"]
+        self.assertTrue(all(row["result"]["status"] == "env-broken" for row in rows))
+        self.assertEqual(result["results"][0]["verdict"], "dynamic_unverified")
+
+    def test_no_listener_does_not_become_no_crash(self):
+        with patch.object(dynamic_runner, "find_runtime", return_value=self.runtime()), \
+                patch.object(dynamic_runner, "ServiceSession", FakeSession), \
+                patch.object(dynamic_runner, "run_request",
+                             return_value={"status": "no-listener"}):
+            FakeSession.start_ok, FakeSession.control = False, "no-crash"
+            result = dynamic_runner.run_queue(
+                self.report(), str(self.binary), log=lambda *_: None)
+        rows = result["results"][0]["rows"]
+        self.assertTrue(all(row["result"]["status"] == "no-listener" for row in rows))
+        self.assertEqual(result["results"][0]["verdict"], "dynamic_unverified")
+
+    def test_effect_file_confirms_command_execution(self):
+        effect = self.folder / "pwned"
+        with patch.object(dynamic_runner, "find_runtime", return_value=self.runtime()), \
+                patch.object(dynamic_runner, "ServiceSession", FakeSession):
+            FakeSession.start_ok, FakeSession.control, FakeSession.effect = True, "no-crash", str(effect)
+            result = dynamic_runner.run_queue(
+                self.report(chain_value=chain(sink="system", category="ci")),
+                str(self.binary), cmd="id", check=str(effect), log=lambda *_: None)
+        item = result["results"][0]
+        self.assertEqual(item["verdict"], "dynamic_confirmed")
+        self.assertEqual(item["rows"][-1]["result"]["status"], "exec-confirmed")
+        self.assertEqual(item["rows"][-1]["result"]["effect"], "pwned")
+
+    def test_retry_on_error_sends_page_field_request(self):
+        effect = self.folder / "pwned"
+        plan = {"uri": "/goform/Set", "fields": {"a": "1", "payload": "x"},
+                "payload_key": "payload"}
+        with patch.object(dynamic_runner, "find_runtime", return_value=self.runtime()), \
+                patch.object(dynamic_runner, "ServiceSession", FakeSession), \
+                patch("mango.dynamic.dynamic_retry.plan_retry", return_value=plan) as planner:
+            FakeSession.start_ok, FakeSession.control, FakeSession.effect = True, "no-crash", None
+            result = dynamic_runner.run_queue(
+                self.report(chain_value=chain(sink="system", category="ci")),
+                str(self.binary), rootfs=str(self.folder), cmd="id",
+                check=str(effect), log=lambda *_: None)
+        rows = result["results"][0]["rows"]
+        self.assertEqual(planner.call_count, 1)
+        self.assertTrue(rows[-1].get("retry"))
+        self.assertEqual(rows[-1]["req"]["method"], "POST")
+        self.assertIn("a=1", rows[-1]["req"]["body"])
+        self.assertIn("payload=x", rows[-1]["req"]["body"])
+
+    def test_binary_hash_mismatch_refuses_to_run(self):
+        with self.assertRaises(ValueError):
+            dynamic_runner.run_queue(self.report(sha="0" * 64), str(self.binary),
+                                     dry_run=True, log=lambda *_: None)
+
+    def test_run_for_folder_writes_and_attaches(self):
+        (self.folder / "report.json").write_text(
+            json.dumps(self.report(), ensure_ascii=False), encoding="utf-8")
+        with patch.object(dynamic_runner, "find_runtime", return_value=None):
+            result = dynamic_runner.run_for_folder(self.folder, {})
+        self.assertTrue((self.folder / "dynamic.json").is_file())
+        self.assertTrue((self.folder / "dynamic.md").is_file())
+        report = json.loads((self.folder / "report.json").read_text(encoding="utf-8"))
+        self.assertIn("dynamic", report)
+        self.assertEqual(report["reviews"][0]["review"]["dynamic_verdict"],
+                         "dynamic_unverified")
+        self.assertIsNone(result["measurements"]["runtime"])
+
+    def test_attach_updates_report_markdown_and_triage(self):
+        (self.folder / "report.json").write_text(
+            json.dumps(self.report(), ensure_ascii=False), encoding="utf-8")
+        (self.folder / "report.md").write_text(
+            "# 静态报告\n\n- 未执行动态验证。\n", encoding="utf-8")
+        result = {
+            "schema": "mango-dynamic/1",
+            "binary": str(self.binary), "binary_sha256": self.digest,
+            "measurements": {
+                "runtime": "fake", "dry_run": False, "max_payloads": 3,
+                "timeout": 4.0, "one_shot": True, "retry_on_error": True,
+                "port": 80,
+            },
+            "results": [{
+                "chain_index": 0, "function": "formX", "address": "0x1000",
+                "endpoint": "/goform/SetPPTPServer", "source": "websGetVar",
+                "source_param": "x", "sink": "system", "sink_category": "ci",
+                "via": "x", "verdict": "dynamic_crash", "rows": [],
+            }],
+            "counts": {"chains": 1},
+            "verdicts": {"dynamic_confirmed": 0, "dynamic_crash": 1,
+                         "dynamic_unverified": 0, "dynamic_no_crash": 0},
+            "positive": 1, "control": {"status": "no-crash"}, "env_broken": False,
+        }
+        dynamic_runner.attach_to_report(
+            self.folder, result, self.folder / "dynamic.json",
+            self.folder / "dynamic.md")
+        report = json.loads((self.folder / "report.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["dynamic_validation"], "performed")
+        self.assertEqual(report["reviews"][0]["review"]["dynamic_verdict"],
+                         "dynamic_crash")
+        triage = json.loads((self.folder / "triage.json").read_text(encoding="utf-8"))
+        self.assertEqual(triage["sites_view"][0]["dynamic_verdicts"],
+                         ["dynamic_crash"])
+        markdown = (self.folder / "report.md").read_text(encoding="utf-8")
+        self.assertIn("动态验证", markdown)
+        self.assertNotIn("未执行动态验证", markdown)
+        header = (self.folder / "triage.csv").read_text(
+            encoding="utf-8-sig").splitlines()[0]
+        self.assertIn("dynamic_verdicts", header)
+
+    def test_guess_arch_reads_endianness(self):
+        self.assertEqual(dynamic_runner.guess_arch(str(self.binary)), "mipsel")
+        other = self.folder / "other"
+        other.write_bytes(elf_bytes(machine=8, little=False))
+        self.assertEqual(dynamic_runner.guess_arch(str(other)), "mips")
+
+    def test_busybox_symlink_gets_explicit_applet(self):
+        root = self.folder / "rootfs"
+        (root / "bin").mkdir(parents=True)
+        (root / "bin" / "busybox").write_bytes(elf_bytes(machine=8, little=False))
+        (root / "usr" / "sbin").mkdir(parents=True)
+        link = root / "usr" / "sbin" / "httpd"
+        try:
+            os.symlink("../../bin/busybox", link)
+        except OSError as exc:
+            self.skipTest(f"无法创建符号链接：{exc}")
+        self.assertEqual(
+            dynamic_runner._busybox_applet(str(root), str(link)), "httpd")
+        self.assertIsNone(dynamic_runner._busybox_applet(
+            str(root), str(root / "bin" / "busybox")))
+        args = dynamic_runner._popen_kwargs(
+            {"prefix": [], "exe": str(link), "env": {}, "cwd": ".",
+             "applet": "httpd", "args": ["-f", "-p", "{port}"]}, 80)["args"]
+        self.assertEqual(args, ["httpd", "-f", "-p", "80"])
+
+    @unittest.skipUnless(os.name == "nt", "只在 Windows 上验证不会 native 执行 ELF")
+    def test_windows_does_not_use_native_for_elf(self):
+        with patch.object(dynamic_runner.platform, "machine", return_value="AMD64"), \
+                patch.object(dynamic_runner.shutil, "which", return_value=None):
+            self.assertIsNone(dynamic_runner.find_runtime(
+                "x86_64", None, str(self.binary)))
+
+    def test_rejects_bad_budget(self):
+        with self.assertRaises(ValueError):
+            dynamic_runner.run_queue(self.report(), str(self.binary),
+                                     max_payloads=0, dry_run=True, log=lambda *_: None)
+
+    def test_config_source_is_skipped(self):
+        config_chain = chain()
+        config_chain["source"]["kind"] = "configuration_unverified"
+        with self.assertRaises(ValueError) as raised:
+            dynamic_runner.run_queue(self.report(chain_value=config_chain),
+                                     str(self.binary), dry_run=True, log=lambda *_: None)
+        self.assertIn("配置源", str(raised.exception))
+
+
+SERVER = r'''
+import os
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PORT = int(sys.argv[1])
+MODE = sys.argv[2] if len(sys.argv) > 2 else ""
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.answer()
+
+    def do_POST(self):
+        self.answer()
+
+    def answer(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        if length:
+            self.rfile.read(length)
+        if MODE == "control-crash" or self.path != "/":
+            sys.stderr.write("Segmentation fault\n")
+            sys.stderr.flush()
+            os._exit(1)
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"OK")
+
+    def log_message(self, *args):
+        pass
+
+
+ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+'''
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+class TestRealHttpSession(unittest.TestCase):
+    """用 Python 假服务真跑一遍：起服务、打对照组、发请求、判崩溃。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = Path(self.tmp.name)
+        self.binary = self.folder / "httpd"
+        self.binary.write_bytes(elf_bytes())
+        self.server = self.folder / "server.py"
+        self.server.write_text(SERVER, encoding="utf-8")
+        self.port = free_port()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def runtime(self, mode=""):
+        return {"label": "python-fake", "prefix": [sys.executable],
+                "exe": str(self.server), "env": {}, "cwd": str(self.folder),
+                "args": ["{port}", mode]}
+
+    def report(self):
+        return {
+            "binary": str(self.binary),
+            "binary_sha256": hashlib.sha256(self.binary.read_bytes()).hexdigest(),
+            "function": "formX", "address": "0x1000",
+            "flow": {"chains": [chain()]},
+            "endpoints": [{"endpoint": "/crash", "handler": "formX",
+                           "handler_address": "0x1000", "mapping_status": "found",
+                           "method": "registration", "evidence": {}}],
+            "dynamic_queue": [{"function": "formX", "address": "0x1000",
+                               "chain_index": 0}],
+            "reviews": [{"chain_index": 0, "review": {}}],
+        }
+
+    def test_control_ok_then_real_crash(self):
+        with patch.object(dynamic_runner, "find_runtime",
+                          return_value=self.runtime("")):
+            result = dynamic_runner.run_queue(
+                self.report(), str(self.binary), port=self.port,
+                max_payloads=1, timeout=3, log=lambda *_: None)
+        self.assertEqual(result["control"]["status"], "no-crash")
+        item = result["results"][0]
+        self.assertEqual(item["verdict"], "dynamic_crash")
+        self.assertEqual(item["rows"][0]["result"]["status"], "crash")
+        self.assertEqual(item["rows"][0]["result"]["signal"], "SIGSEGV")
+
+    def test_control_crash_marks_env_broken(self):
+        with patch.object(dynamic_runner, "find_runtime",
+                          return_value=self.runtime("control-crash")):
+            result = dynamic_runner.run_queue(
+                self.report(), str(self.binary), port=self.port,
+                max_payloads=1, timeout=3, log=lambda *_: None)
+        self.assertTrue(result["env_broken"])
+        self.assertTrue(all(row["result"]["status"] == "env-broken"
+                            for row in result["results"][0]["rows"]))
+
+
+class TestBatchHook(unittest.TestCase):
+    def test_disabled_by_default(self):
+        batch = {"binary": "httpd"}
+        self.assertIsNone(batch_analysis._run_dynamic(
+            batch, {"id": "C1"}, {}, Path(".")))
+        self.assertNotIn("dynamic_results", batch)
+
+    def test_enabled_records_summary(self):
+        fake = {"verdicts": {name: 0 for name in dynamic_rules.CHAIN_VERDICTS},
+                "counts": {}, "positive": 1, "env_broken": False}
+        fake["verdicts"]["dynamic_crash"] = 1
+        with patch("mango.dynamic.dynamic_runner.run_for_folder", return_value=fake) as runner:
+            batch = {"binary": "httpd", "dynamic": {"enabled": True, "port": 80}}
+            summary = batch_analysis._run_dynamic(
+                batch, {"id": "C1"}, {}, Path("."))
+        runner.assert_called_once()
+        self.assertEqual(summary["verdicts"]["dynamic_crash"], 1)
+        self.assertEqual(batch["dynamic_results"]["C1"]["positive"], 1)
+
+    def test_failure_is_recorded_not_raised(self):
+        with patch("mango.dynamic.dynamic_runner.run_for_folder", side_effect=ValueError("no keep")):
+            batch = {"binary": "httpd", "dynamic": {"enabled": True}}
+            summary = batch_analysis._run_dynamic(batch, {"id": "C2"}, {}, Path("."))
+        self.assertIn("no keep", summary["error"])
+        self.assertIn("C2", batch["dynamic_results"])
+
+
+if __name__ == "__main__":
+    unittest.main()

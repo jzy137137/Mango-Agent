@@ -40,7 +40,7 @@ def _common(args, keys):
 
 
 def validate_tool(args):
-    import dynamic_runner
+    from mango.dynamic import dynamic_runner
 
     folder = Path(_resolve(args["run_dir"]))
     if not (folder / "report.json").is_file():
@@ -63,7 +63,7 @@ def validate_tool(args):
 
 
 def routes_tool(args):
-    import dynamic_routes
+    from mango.dynamic import dynamic_routes
 
     folder = Path(_resolve(args["run_dir"]))
     report = {}
@@ -82,11 +82,11 @@ def routes_tool(args):
 
 
 def bof_tool(args):
-    import dynamic_bof
+    from mango.dynamic import dynamic_bof
 
     folder = Path(_resolve(args["run_dir"]))
     if args.get("offset"):
-        import dynamic_bof_offset
+        from mango.dynamic import dynamic_bof_offset
         options = _common(args, ["binary", "rootfs", "host", "port", "bootstrap",
                                  "only", "timeout"])
         lengths = args.get("lengths")
@@ -125,7 +125,7 @@ def bof_tool(args):
 
 
 def observe_tool(args):
-    import dynamic_observe
+    from mango.observation import dynamic_observe
 
     folder = Path(_resolve(args["run_dir"]))
     options = _common(args, ["binary", "rootfs", "host", "port", "bootstrap",

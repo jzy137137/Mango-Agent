@@ -11,8 +11,8 @@ from urllib.error import HTTPError, URLError
 from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import Request, build_opener, ProxyHandler
-from credentials import load_key
-from external_tool import ExternalTool, external_limits
+from mango.core.credentials import load_key
+from mango.tools.external_tool import ExternalTool, external_limits
 
 ROOT = Path(__file__).resolve().parent
 SCHEMA = "mango-review/1"
@@ -514,7 +514,7 @@ def run_loop(run_dir, state, ida, config):
 
 def bind_tools(ida, state, config, run_dir):
     ida.expected_sha256 = state['binary_sha256']
-    from plugin_system import PluginRegistry
+    from mango.tools.plugin_system import PluginRegistry
     ida.plugins = PluginRegistry()
     for evidence in state.get('evidence', []):
         if evidence.get('tool') in ida.plugins.tools:
@@ -522,7 +522,7 @@ def bind_tools(ida, state, config, run_dir):
             plugin.setdefault('calls', {})[evidence['tool']] = plugin.setdefault('calls', {}).get(evidence['tool'], 0) + 1
     state['plugin_descriptions'] = ida.plugins.describe()
     if state.get('allow_mango', bool(state.get('bound_binary'))):
-        from external_tool import ExternalTool
+        from mango.tools.external_tool import ExternalTool
         ida.mango = ExternalTool(config, state['bound_binary'], state['binary_sha256'], run_dir)
         ida.mango.calls = sum(e['tool'] == 'mango' for e in state['evidence'])
     else:
@@ -863,7 +863,7 @@ def main():
     analyze.add_argument("--timeout", type=int, help='默认使用本地 mango_timeout_seconds')
     args = p.parse_args()
     if args.command in {'tools', 'plugin'}:
-        from plugin_system import PluginRegistry, write_template
+        from mango.tools.plugin_system import PluginRegistry, write_template
         if args.command == 'plugin' and args.plugin_action == 'init':
             print('Plugin template:', write_template(args.name))
             return
@@ -875,12 +875,12 @@ def main():
             raise SystemExit(1)
         return
     if args.command == 'scan':
-        from firmware_scan import scan_firmware
+        from mango.tools.firmware_scan import scan_firmware
         scan_firmware(args.rootfs, args.top, args.max_size, args.interactive, args.config)
         return
     config = read_json(args.config)
     if args.command == 'study':
-        from study_pipeline import Pipeline
+        from mango.tools.study_pipeline import Pipeline
         folder = Path(args.run_dir).resolve() if args.run_dir else ROOT / 'runs' / ('study-' + uuid.uuid4().hex[:12])
         pipeline = Pipeline(args.binary, args.address, config, IDA(config), folder,
                             args.max_tools, args.depth, args.max_questions)
@@ -890,7 +890,7 @@ def main():
         pipeline.run(args.endpoint, args.model)
         print('Status:', pipeline.state['status'])
         if args.dynamic:
-            from dynamic_runner import run_for_folder
+            from mango.dynamic.dynamic_runner import run_for_folder
             try:
                 result = run_for_folder(folder, config,
                                         binary=str(Path(args.binary).resolve()),
@@ -904,7 +904,7 @@ def main():
             except ValueError as exc:
                 print('Dynamic skipped:', exc)
         if args.plan:
-            import dynamic_planner
+            from mango.dynamic import dynamic_planner
             try:
                 plan_result = dynamic_planner.run_for_folder(
                     folder, binary=str(Path(args.binary).resolve()),
@@ -924,7 +924,7 @@ def main():
                 print('Plan skipped:', exc)
         return
     if args.command == 'dyn':
-        from dynamic_runner import run_for_folder
+        from mango.dynamic.dynamic_runner import run_for_folder
         folder = Path(args.run_dir).resolve(strict=True)
         result = run_for_folder(
             folder, config, binary=args.binary, rootfs=args.rootfs, arch=args.arch,
@@ -941,7 +941,7 @@ def main():
                          ensure_ascii=False, indent=2))
         return
     if args.command == 'routes':
-        import dynamic_routes
+        from mango.dynamic import dynamic_routes
         candidates = list(args.paths or [])
         if args.report:
             report_path = Path(args.report)
@@ -969,7 +969,7 @@ def main():
     if args.command == 'bof':
         folder = Path(args.run_dir).resolve(strict=True)
         if args.offset:
-            from dynamic_bof_offset import run_for_folder as run_offset
+            from mango.dynamic.dynamic_bof_offset import run_for_folder as run_offset
             lengths = None
             if args.lengths:
                 lengths = [int(item.strip()) for item in args.lengths.split(",")
@@ -991,7 +991,7 @@ def main():
                 'report_md': result['report_md'],
             }, ensure_ascii=False, indent=2))
         else:
-            from dynamic_bof import run_for_folder
+            from mango.dynamic.dynamic_bof import run_for_folder
             result = run_for_folder(
                 folder, binary=args.binary, rootfs=args.rootfs, arch=args.arch,
                 port=args.port, host=args.host, bootstrap_path=args.bootstrap,
@@ -1009,7 +1009,7 @@ def main():
             }, ensure_ascii=False, indent=2))
         return
     if args.command == 'plan':
-        import dynamic_planner
+        from mango.dynamic import dynamic_planner
         folder = Path(args.run_dir).resolve(strict=True)
         result = dynamic_planner.run_for_folder(
             folder, binary=args.binary, rootfs=args.rootfs, arch=args.arch,
@@ -1025,7 +1025,7 @@ def main():
         }, ensure_ascii=False, indent=2))
         return
     if args.command == 'observe':
-        import dynamic_observe
+        from mango.observation import dynamic_observe
         folder = Path(args.run_dir).resolve(strict=True)
         result = dynamic_observe.run_for_folder(
             folder, binary=args.binary, rootfs=args.rootfs, arch=args.arch,
@@ -1068,7 +1068,7 @@ def main():
         print(json.dumps(summary, ensure_ascii=False, indent=2))
         return
     if args.command == 'observation':
-        import observation as observation_module
+        from mango.observation import observation as observation_module
         if args.observation_action == 'verify':
             output = observation_module.verify(args.pack)
         elif args.observation_action == 'attach':
@@ -1079,7 +1079,7 @@ def main():
         print(json.dumps(output, ensure_ascii=False, indent=2))
         return
     if args.command == 'envdiff':
-        import envdiff as envdiff_module
+        from mango.observation import envdiff as envdiff_module
         compared = envdiff_module.compare(args.a, args.b)
         text = envdiff_module.markdown(compared)
         print(text)
@@ -1097,13 +1097,13 @@ def main():
             print(f'对照 JSON 已写入：{json_path}')
         return
     if args.command == 'dynamic-report':
-        import dynamic_report as dynamic_report_module
+        from mango.dynamic import dynamic_report as dynamic_report_module
         folder = Path(args.run_dir).resolve(strict=True)
         output = dynamic_report_module.generate(folder, out=args.out)
         print(json.dumps(output, ensure_ascii=False, indent=2))
         return
     if args.command == 'reachability':
-        import dynamic_reachability
+        from mango.dynamic import dynamic_reachability
         folder = Path(args.run_dir).resolve(strict=True)
         verdicts = (None if args.all else
                     ("dynamic_no_crash", "dynamic_unverified"))
@@ -1117,7 +1117,7 @@ def main():
         }, ensure_ascii=False, indent=2))
         return
     if args.command == 'poc-assist':
-        import dynamic_poc_assist
+        from mango.dynamic import dynamic_poc_assist
         folder = Path(args.run_dir).resolve(strict=True)
         document = None
         if not args.no_model:
@@ -1144,7 +1144,7 @@ def main():
         return
     if args.command == 'offline':
         if args.offline_action == 'pack':
-            import offline as offline_module
+            from mango.observation import offline as offline_module
             folder = Path(args.run_dir).resolve(strict=True)
             result = offline_module.pack_bundle(
                 folder, profile_name=args.profile, binary=args.binary,
@@ -1153,12 +1153,12 @@ def main():
                 output=args.output, run_id=args.run_id)
             print(json.dumps(result, ensure_ascii=False, indent=2))
         elif args.offline_action == 'attach':
-            import offline as offline_module
+            from mango.observation import offline as offline_module
             folder = Path(args.run_dir).resolve(strict=True)
             result = offline_module.attach_result(folder, args.result)
             print(json.dumps(result, ensure_ascii=False, indent=2))
         else:
-            import offline_vm
+            from mango.observation import offline_vm
             folder = Path(args.run_dir).resolve(strict=True)
             result = offline_vm.auto_roundtrip(
                 folder, profile_name=args.profile, binary=args.binary,
@@ -1169,11 +1169,11 @@ def main():
             print(json.dumps(result, ensure_ascii=False, indent=2))
         return
     if args.command == 'flow':
-        from flow_cli import run
+        from mango.analysis.flow_cli import run
         run(args, config)
         return
     if args.command in {'batch', 'batch-resume'}:
-        import batch_analysis
+        from mango.tools import batch_analysis
         ida = IDA(config)
         if args.command == 'batch':
             if args.dynamic and args.method != 'study':
@@ -1199,7 +1199,7 @@ def main():
         print('Status:', batch['status'])
         print(json.dumps(batch['counts'], ensure_ascii=False))
         # CVE lookup is a post-processing hint and never changes static-analysis outcomes.
-        from cve_verification import DEFAULT_DB, attach_to_batch, save_report, verify_batch
+        from mango.evaluation.cve_verification import DEFAULT_DB, attach_to_batch, save_report, verify_batch
         database = DEFAULT_DB
         if database.is_file():
             try:
@@ -1215,13 +1215,13 @@ def main():
             print(f'Offline CVE database not installed; build it with cve-db-build. Expected: {database}')
         return
     if args.command == 'cve-db-build':
-        from cve_verification import DEFAULT_DB, build_index
+        from mango.evaluation.cve_verification import DEFAULT_DB, build_index
         database = Path(args.db).resolve() if args.db else DEFAULT_DB
         count = build_index(Path(args.source).resolve(strict=True), database)
         print(f'Indexed {count} CVE records into {database}')
         return
     if args.command == 'cve-verify':
-        from cve_verification import DEFAULT_DB, attach_to_batch, save_report, verify_batch
+        from mango.evaluation.cve_verification import DEFAULT_DB, attach_to_batch, save_report, verify_batch
         folder = Path(args.run_dir).resolve(strict=True)
         database = Path(args.db).resolve(strict=True) if args.db else DEFAULT_DB
         result = verify_batch(folder, database, args.model, args.version)
@@ -1249,7 +1249,7 @@ def main():
         return
     if args.command == "analyze":
         binary = Path(args.binary).resolve(strict=True)
-        from external_tool import ExternalTool
+        from mango.tools.external_tool import ExternalTool
         tool = ExternalTool(config, binary, hashlib.sha256(binary.read_bytes()).hexdigest(), ROOT / 'runs')
         result = tool.execute({'category': args.category,
                                'timeout_seconds': args.timeout if args.timeout is not None else tool.default_timeout})

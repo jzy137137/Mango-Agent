@@ -7,7 +7,7 @@
 
 ## 请求可达性（gdb 断点）
 
-- `dynamic_reachability.py` / `agent.py reachability` 用 qemu-user 的 gdb stub 在
+- `mango/dynamic/dynamic_reachability.py` / `agent.py reachability` 用 qemu-user 的 gdb stub 在
   静态报告的 handler、source 输入点和可选 sink wrapper 地址设断点。
 - AC15：15 个 Study、18 条链、47 个请求；47 个探针成功，**18/18 条链到达 handler
   和 source getter**。原先的 `dynamic_no_crash` 不是请求没进入 handler 造成的。
@@ -33,7 +33,7 @@
 
 ## 可选 LLM PoC 候选
 
-`dynamic_poc_assist.py` / `agent.py poc-assist` 只对 no_crash/unverified 链调用
+`mango/dynamic/dynamic_poc_assist.py` / `agent.py poc-assist` 只对 no_crash/unverified 链调用
 已配置模型，要求有界数量的 JSON 候选；字段白名单、长度、重复项都做校验，拒绝项
 记录在 `rejected`。`--verify` 才用隔离服务真实执行，结果写到独立的
 `poc-assist.json/md` 和 `report.json` 的 `poc_assist` 摘要，**不改 `dynamic.json`
@@ -47,7 +47,7 @@ exit -11`，且 `dynamic.json` 与 baseline 字节一致。
 
 ## 验证
 
-- `python -X utf8 -m unittest discover -s . -p "test_*.py"`：292 tests OK（2 skipped）。
-- 新增测试：`test_dynamic_reachability.py`、`test_dynamic_poc_assist.py`，并扩展
-  `test_dynamic_report.py` 覆盖可达性和 PoC 候选章节。
+- `python -X utf8 -m unittest discover -s tests -p "test_*.py"`：292 tests OK（2 skipped）。
+- 新增测试：`tests/test_dynamic_reachability.py`、`tests/test_dynamic_poc_assist.py`，并扩展
+  `tests/test_dynamic_report.py` 覆盖可达性和 PoC 候选章节。
 - 未做：通用覆盖反馈 fuzzer；没有在本次开启 `--offset` 精确偏移。
