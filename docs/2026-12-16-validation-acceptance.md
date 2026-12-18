@@ -34,7 +34,7 @@ external_report：通过 --accept-external-report / --complete-tool 显式采信
 | loop 修复后 AC20 spot-check | 与 local 同样本一致 | 正样本 1/3，负样本 0/1；complete 4/4 | 通过（与 local 一致；AC20 召回仍低） |
 | fwmap 完整工具主路径 | AC15 调用结果与 fwmap 自己测试一致 | 114 chains / 52 kept / 143 unprotected 完全一致；Agent complete-only supported；本地工具可选 | 通过（AC15） |
 | 工具接入简化 | 三步接入、一条验证命令、Agent 少参数 | verify_tool VERIFIED=true；`--complete-tool` 自动 prelude/allowlist/external 模式；AC15 smoke supported | 通过 |
-| AC20 规则 legacy 回归 | 规则恢复后不下降；全量候选可运行 | truth keep 8/19（旧 study 7/19）；general 全量 246 候选，truth 覆盖 16/19，负样本 0 keep；Agent 未改 | 通过（truth 样本 + general 全量） |
+| AC20 规则 legacy 回归 | 规则恢复后不下降；全量候选可运行 | truth keep 8/19；general 全量 246 候选，keep 18（8 truth + 10 未标注），CVE 标签占比 8/18=44.4%，负样本 0 keep；Agent 未改 | 通过（truth 样本 + general 全量；精确率待标注） |
 | AC20 rootfs 完整性/_ro 布局 | 确认“固件不完整”是否真实 | check 只有 warnings；etc_ro/webroot_ro + rcS 复制；analysis view check 结构正常；AC15 同警告 | 通过（误报；无原镜像做字节对比） |
 | AC20 fwmap 完整流程 | 调用结果与 fwmap 自跑一致；评估 truth 召回 | 166 chains / 78 kept 完全一致；kept 5/19，any chain 7/19 | 通过（一致性）；召回低于规则/Agent |
 | AC20 地址对齐 | 25/25 | 已通过 | 通过 |
@@ -496,9 +496,11 @@ Agent 侧未改。TRENDnet/D-Link 回归待 IDA 切换后补跑。
   decisions：keep 18 / demoted 7 / filtered 10 / unresolved 125
   truth19：keep 8 / unresolved 7 / demoted 1 / not_in_rows 3（覆盖 16/19）
   负样本：0 keep
+  keep 18 = 8 truth + 10 未标注；CVE 标签占比 44.4%（非严格精确率）
+  10 个未标注 keep 中有 5 个是 AC15 已知 CVE 名，不能直接全算误报
 ```
 
-产物：`bench/ac20-full-batch-general-summary.json`
+产物：`bench/ac20-full-general-accuracy.json`
 
 ## 5. 仍需完成
 

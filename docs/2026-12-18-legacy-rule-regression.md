@@ -178,6 +178,62 @@ bench/ac20-full-batch-general-summary.json
 bench/ac20-full-batch-discovery.json（默认 cmdi 对照）
 ```
 
+### 4.1.1 AC20 全量 general 的准确率数据
+
+重跑并保存 truth/negatives 汇总：
+
+```text
+候选：246
+reachable：160
+decisions：keep 18 / demoted 7 / filtered 10 / unresolved 125
+
+truth19：
+  keep：8
+  unresolved：7
+  demoted：1
+  not_in_rows：3
+  coverage：16/19
+  recall：8/19 = 42.1%
+
+keep 集合：
+  total：18
+  truth：8
+  非 truth：10
+  CVE 标签占比：8/18 = 44.4%（不是严格精确率）
+
+带标签负样本：
+  2 个；0 keep（1 not_in_rows / 1 unresolved）
+```
+
+非 truth keep 10 个：
+
+```text
+form_fast_setting_internet_set
+formAddMacfilterRule
+formDelMacfilterRule
+R7WebsSecurityHandler
+formSetQosBand
+setDhcpConfig
+formSetVirtualSer
+fromAdvSetLanip
+fromSetIpMacBind
+formSetDeviceName
+```
+
+其中多个是 AC15 已知 CVE 函数名（R7WebsSecurityHandler、formSetQosBand、
+formSetVirtualSer、fromAdvSetLanip、formSetDeviceName）。
+如果它们对应 AC20 中的同类真实漏洞，那么把 10 个全部算误报会低估精确率。
+所以当前能确定的是：
+
+```text
+truth 召回：8/19 = 42.1%
+keep 中已知 CVE 比例：8/18 = 44.4%
+带标签负样本：0/2 keep
+严格精确率：还需要对 10 个非 truth keep 逐条标注
+```
+
+产物：`bench/ac20-full-general-accuracy.json`
+
 ## 4.2 仍未验证
 
 ```text

@@ -1,0 +1,184 @@
+{
+  "schema": "ac20-full-accuracy/1",
+  "batch_candidates": 246,
+  "reachable": 160,
+  "roles": {
+    "handler": 76,
+    "handler_callee": 84,
+    "unreachable": 86
+  },
+  "decisions": {
+    "demoted": 7,
+    "filtered": 10,
+    "keep": 18,
+    "unresolved": 125
+  },
+  "truth19": {
+    "total": 19,
+    "decisions": {
+      "demoted": 1,
+      "keep": 8,
+      "not_in_rows": 3,
+      "unresolved": 7
+    },
+    "keep": 8,
+    "recall": 0.4211,
+    "misses": [
+      {
+        "name": "formSetPPTPServer",
+        "address": "0x478690",
+        "decision": "unresolved"
+      },
+      {
+        "name": "form_fast_setting_wifi_set",
+        "address": "0x442148",
+        "decision": "unresolved"
+      },
+      {
+        "name": "formSetPPTPUserList",
+        "address": "0x479714",
+        "decision": "unresolved"
+      },
+      {
+        "name": "formSetRebootTimer",
+        "address": "0x4972dc",
+        "decision": "not_in_rows"
+      },
+      {
+        "name": "fromSetSysTime",
+        "address": "0x496834",
+        "decision": "not_in_rows"
+      },
+      {
+        "name": "sub_46A2AC",
+        "address": "0x46a2ac",
+        "decision": "not_in_rows"
+      },
+      {
+        "name": "set_qosMib_list",
+        "address": "0x47f0bc",
+        "decision": "unresolved"
+      },
+      {
+        "name": "save_virtualser_data",
+        "address": "0x4813c0",
+        "decision": "unresolved"
+      },
+      {
+        "name": "sub_48E628",
+        "address": "0x48e628",
+        "decision": "unresolved"
+      },
+      {
+        "name": "TendaTelnet",
+        "address": "0x498798",
+        "decision": "unresolved"
+      },
+      {
+        "name": "fromAdvSetMacMtuWan",
+        "address": "0x44deec",
+        "decision": "demoted"
+      }
+    ]
+  },
+  "truth_recall": 0.4211,
+  "truth_coverage": 0.8421,
+  "keep_total": 18,
+  "truth_keep": 8,
+  "cve_label_ratio": 0.4444,
+  "truth_keep_names": [
+    "formSetFirewallCfg",
+    "setSchedWifi",
+    "fromSetWifiGusetBasic",
+    "GetParentControlInfo",
+    "saveParentControlInfo",
+    "setSmartPowerManagement",
+    "fromSetWirelessRepeat",
+    "fromSetRouteStatic"
+  ],
+  "non_truth_keeps": [
+    {
+      "name": "form_fast_setting_internet_set",
+      "address": "0x441264",
+      "role": "handler",
+      "keep_count": 1
+    },
+    {
+      "name": "formAddMacfilterRule",
+      "address": "0x46d4ec",
+      "role": "handler",
+      "keep_count": 4
+    },
+    {
+      "name": "formDelMacfilterRule",
+      "address": "0x46f094",
+      "role": "handler",
+      "keep_count": 1
+    },
+    {
+      "name": "R7WebsSecurityHandler",
+      "address": "0x435150",
+      "role": "handler",
+      "keep_count": 2
+    },
+    {
+      "name": "formSetQosBand",
+      "address": "0x4a71c4",
+      "role": "handler",
+      "keep_count": 4
+    },
+    {
+      "name": "setDhcpConfig",
+      "address": "0x44309c",
+      "role": "handler",
+      "keep_count": 3
+    },
+    {
+      "name": "formSetVirtualSer",
+      "address": "0x481b1c",
+      "role": "handler",
+      "keep_count": 8
+    },
+    {
+      "name": "fromAdvSetLanip",
+      "address": "0x48a0b8",
+      "role": "handler",
+      "keep_count": 3
+    },
+    {
+      "name": "fromSetIpMacBind",
+      "address": "0x48ea68",
+      "role": "handler",
+      "keep_count": 5
+    },
+    {
+      "name": "formSetDeviceName",
+      "address": "0x4a56a4",
+      "role": "handler",
+      "keep_count": 1
+    }
+  ],
+  "labeled_negatives": {
+    "total": 2,
+    "keep": 0,
+    "items": [
+      {
+        "name": "formGetWanParameter",
+        "address": "0x449918",
+        "decision": "not_in_rows"
+      },
+      {
+        "name": "formStartWifiWps",
+        "address": "0x45ef00",
+        "decision": "unresolved"
+      }
+    ]
+  },
+  "notes": [
+    "truth keep 8/19 = 42.1% recall; 3 truth not in rows, 7 unresolved, 1 demoted",
+    "keep set 18: 8 truth + 10 unlabeled; 8/18=44.4% is CVE-label ratio, not strict precision",
+    "several non-truth keeps are known AC15 CVE names (R7WebsSecurityHandler, fromAdvSetLanip, formSetQosBand, formSetVirtualSer, formSetDeviceName), so treating all 10 as false positives would understate precision",
+    "labeled negatives: 0 keep (1 not_in_rows, 1 unresolved)",
+    "Agent side unchanged"
+  ]
+}
