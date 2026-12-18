@@ -587,3 +587,19 @@ runs/agent-eval-dlink/
 runs/agent-eval-ac15-stability/
 runs/agent-eval-ac15-stability-r2/
 ```
+
+## 5.12 Agent 最终回归（AC15，2026-12-18）
+
+详细报告：`docs/2026-12-18-agent-final-regression.md`
+
+```text
+AC15 truth35：33/35 supported（94.3%）
+  misses：formQuickIndex、fromAdvSetLanip
+  耗时 805.2s
+
+AC15 扩样本：6/8 supported；负样本 0/5
+  misses：fromAdvSetLanip、R7WebsSecurityHandler
+
+R7 在 truth35 supported、扩样本 insufficient → 轮次波动仍在
+Agent 无代码改动；AC20 Agent 沿用之前 strict 7/19、attributed 11/19、负样本 0/2
+```

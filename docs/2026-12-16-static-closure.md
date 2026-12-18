@@ -568,6 +568,7 @@ D-Link vs fwmap：规则 0 keep；fwmap httpd 1 kept（FUN_00408e70）；无真�
 D-Link CVE 检查：NVD 15 条；httpd 真值函数 0；函数名均在独立 CGI（本 rootfs 无）
 TRENDnet 规则 legacy：47 reachable；keep5/review5/demoted7/unresolved30；table46/route84；与 baseline 一致
 TRENDnet CVE：1 条 CVE-2025-2958（httpd DoS，函数 unknown）；无函数级真值
+Agent 最终回归（AC15）：truth35 33/35；扩样本 6/8、负样本 0/5；R7/fromAdvSetLanip 波动
 非 Tenda/TRENDnet：D-Link DIR-816L fwmap 完整静态流程 completed
 D-Link 规则：43 callers → 6 reachable（review 3/unresolved 3）
 D-Link Agent：local/loop 均 insufficient（strict guard 生效）

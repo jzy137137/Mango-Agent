@@ -832,6 +832,7 @@ D-Link vs fwmap httpd：规则 0 keep；fwmap 9 chains/1 kept；可达 6 vs endp
 D-Link CVE：NVD 15 条，httpd 真值函数 0；函数名在 cgibin/soap/gena/authentication 等 CGI
 TRENDnet 规则 legacy：47 reachable；keep5 完全一致；table46/route84 不变
 TRENDnet CVE：NVD 1 条 CVE-2025-2958（httpd DoS，函数 unknown）；无函数级真值
+Agent 最终回归（AC15）：truth35 33/35；扩样本 6/8、负样本 0/5；仍存在波动
 TRENDnet / D-Link：待 IDA 切换后补跑
 ```
 

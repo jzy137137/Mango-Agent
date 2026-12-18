@@ -39,6 +39,7 @@ external_report：通过 --accept-external-report / --complete-tool 显式采信
 | D-Link 规则 vs fwmap | 仅对比覆盖/行为，不算准确率 | 规则 6 可达/0 keep；fwmap httpd 1 endpoint/9 chains/1 kept（FUN_00408e70）；无可比真值 | 已对比（无真值，不能判谁更准） |
 | TRENDnet 规则 legacy 回归 | 完全一致不回归 | 181→47 reachable；keep5/review5/demoted7/unresolved30；table_handlers46/route84；keep5 完全一致 | 通过 |
 | TRENDnet CVE 检查 | 是否有函数级真值 | NVD 1 条 CVE-2025-2958（httpd DoS，函数 unknown）；无 CMDI/BOF 函数真值 | 无函数级真值，仅 smoke/回归 |
+| Agent 最终回归（AC15） | 规则恢复后 Agent 不回归 | truth35 33/35 supported；扩样本 6/8、负样本 0/5；R7/fromAdvSetLanip 有波动 | 通过（truth 33/35）；波动仍在 |
 | AC20 rootfs 完整性/_ro 布局 | 确认“固件不完整”是否真实 | check 只有 warnings；etc_ro/webroot_ro + rcS 复制；analysis view check 结构正常；AC15 同警告 | 通过（误报；无原镜像做字节对比） |
 | AC20 fwmap 完整流程 | 调用结果与 fwmap 自跑一致；评估 truth 召回 | 166 chains / 78 kept 完全一致；kept 5/19，any chain 7/19 | 通过（一致性）；召回低于规则/Agent |
 | AC20 fwmap 全候选 | httpd limit333 全候选 | 97 chains / 39 kept；函数 18；truth kept 5/19，any 7/19，函数级占比 27.8% | 通过（一致性）；召回低于本地规则 |
@@ -515,6 +516,22 @@ NVD：1 条 CVE-2025-2958
   /usr/sbin/httpd HTTP Request Handler
   function unknown；DoS / CWE-404；影响 1.0.14.6
 → 无函数级 CMDI/BOF 真值，不能计算规则准确率
+```
+
+### 4.14 Agent 最终回归（AC15，2026-12-18）
+
+详细报告：`docs/2026-12-18-agent-final-regression.md`
+
+```text
+AC15 truth35：33/35 supported（94.3%）
+  misses：formQuickIndex、fromAdvSetLanip
+  耗时 805.2s
+
+AC15 扩样本：6/8 supported；负样本 0/5
+  misses：fromAdvSetLanip、R7WebsSecurityHandler
+
+R7 在 truth35 是 supported、扩样本是 insufficient → 轮次波动仍在
+Agent 侧无代码改动；AC20 Agent 未重跑（沿用 strict7/19、attributed11/19、neg 0/2）
 ```
 ```
 
