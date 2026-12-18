@@ -337,6 +337,32 @@ legacy 恢复后 TRENDnet 完全无回归
 
 产物：`bench/trendnet-rule-legacy-summary.json`
 
+### 4.2.1 TRENDnet CVE 检查
+
+固件：TEW818DRU 1.0.14.6（2018-06-07）。
+
+NVD 关键词 `TEW-818DRU` 共 1 条：
+
+```text
+CVE-2025-2958
+组件：/usr/sbin/httpd HTTP Request Handler
+函数：unknown
+类型：denial of service（CWE-404，资源耗尽/拒绝服务）
+影响版本：1.0.14.6（与本固件一致）
+CVSS：6.5 medium / 7.1 high (v4)
+```
+
+结论：
+
+```text
+TRENDnet httpd 只有 1 条 CVE，但 NVD 没有点名函数，且类型是 DoS
+不是 CMDI/BOF 函数级真值
+规则线 keep5 仍无法用公开 CVE 判对错
+TRENDnet 仍然是回归/smoke，不是准确率评测
+```
+
+产物：`bench/trendnet-cve-httpd-summary.json`
+
 ## 5. 产物
 
 ```text
