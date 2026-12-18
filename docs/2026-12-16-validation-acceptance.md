@@ -37,6 +37,7 @@ external_report：通过 --accept-external-report / --complete-tool 显式采信
 | AC20 规则 legacy 回归 | 规则恢复后不下降；全量候选可运行 | truth keep 8/19；general 全量 246 候选，keep 18（8 truth + 10 未标注），CVE 标签占比 8/18=44.4%，负样本 0 keep；Agent 未改 | 通过（truth 样本 + general 全量；精确率待标注） |
 | D-Link 规则 legacy 回归 | 不回归 | 43 candidates → 6 reachable；review 3 / unresolved 3；与 baseline 完全一致；公开 CVE 中 httpd 真值函数为 0 | 通过（smoke，无 httpd 真值） |
 | D-Link 规则 vs fwmap | 仅对比覆盖/行为，不算准确率 | 规则 6 可达/0 keep；fwmap httpd 1 endpoint/9 chains/1 kept（FUN_00408e70）；无可比真值 | 已对比（无真值，不能判谁更准） |
+| TRENDnet 规则 legacy 回归 | 完全一致不回归 | 181→47 reachable；keep5/review5/demoted7/unresolved30；table_handlers46/route84；keep5 完全一致 | 通过 |
 | AC20 rootfs 完整性/_ro 布局 | 确认“固件不完整”是否真实 | check 只有 warnings；etc_ro/webroot_ro + rcS 复制；analysis view check 结构正常；AC15 同警告 | 通过（误报；无原镜像做字节对比） |
 | AC20 fwmap 完整流程 | 调用结果与 fwmap 自跑一致；评估 truth 召回 | 166 chains / 78 kept 完全一致；kept 5/19，any chain 7/19 | 通过（一致性）；召回低于规则/Agent |
 | AC20 fwmap 全候选 | httpd limit333 全候选 | 97 chains / 39 kept；函数 18；truth kept 5/19，any 7/19，函数级占比 27.8% | 通过（一致性）；召回低于本地规则 |
@@ -450,7 +451,7 @@ decisions：review 3 / unresolved 3
 无 keep；strict guard 行为不变
 ```
 
-TRENDnet 仍待 IDA 切换。
+TRENDnet 回归已完成，见 4.13。
 
 D-Link 与 fwmap 对比（同一 httpd）：
 
@@ -480,6 +481,30 @@ NVD DIR-816L：15 条 CVE
 ```
 
 详细报告：`docs/2026-12-18-dlink-cve-httpd.md`
+
+### 4.13 TRENDnet 规则 legacy 回归（2026-12-18）
+
+详细报告：`docs/2026-12-18-legacy-rule-regression.md`
+
+```text
+IDA：TRENDnet TEW-818DRU httpd
+181 candidates → roles 19 handler / 28 callee / 134 unreachable
+reachable 47
+decisions：keep 5 / review 5 / demoted 7 / unresolved 30
+table_handlers 46；route_strings 84
+
+keep 5 与 baseline 完全一致：
+  sub_3C334  data-table handler_callee
+  sub_38A20  strcmp-chain handler_callee
+  sub_3B300  data-table handler_callee
+  sub_3BFE0  handler
+  sub_13FA4  strcmp-chain handler_callee
+```
+
+endpoint-mapped handler_callee 规则保住了 TRENDnet 的 4 个数据表/strcmp 链；
+legacy 恢复后 TRENDnet 完全无回归。
+
+产物：`bench/trendnet-rule-legacy-summary.json`
 ```
 
 范围限制：
@@ -530,7 +555,7 @@ bench/ac15-full333-rule-legacy-summary.json
 runs/rule-full-333-legacy4/rule-validation.json
 ```
 
-跨厂商回归（TRENDnet/D-Link/AC20）需要依次切换 IDA 后补跑。
+跨厂商回归（TRENDnet/D-Link/AC20）已完成。
 
 ### 4.10 AC20 规则 legacy 回归（2026-12-18）
 
@@ -546,7 +571,7 @@ truth keep：8/19（旧 study 7/19）
 → 没有下降；misses 未增加
 ```
 
-Agent 侧未改。TRENDnet/D-Link 回归待 IDA 切换后补跑。
+Agent 侧未改。TRENDnet/D-Link 回归均已完成。
 
 全量候选补查（AC20）：
 

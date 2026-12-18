@@ -2,12 +2,11 @@
 
 ## 1. 范围
 
-本轮补 AC20 规则/Agent 验证，并准备 D-Link 与 AC15 稳定性 spot-check。
+本轮完成 AC20 规则/Agent、D-Link/TRENDnet 跨厂商回归与 AC15 稳定性 spot-check。
 
 ```text
-IDA 当前：AC20 httpd
-D-Link：待切 IDA
-AC15 稳定性：待切 IDA
+AC15 / AC20 / D-Link / TRENDnet：规则与回归均已完成
+AC15 稳定性：已完成（fromAdvSetLanip 存在波动）
 ```
 
 ## 2. AC20 规则线
@@ -488,7 +487,7 @@ decisions：keep 8 / demoted 2 / unresolved 9
 misses 未增加；fromSetWirelessRepeat 由 review 变 keep
 ```
 
-TRENDnet / D-Link 待 IDA 切换后补跑。
+D-Link / TRENDnet 回归已完成；见 5.10 / 5.11。
 
 AC20 全量补查（2026-12-18）：
 
@@ -533,6 +532,19 @@ truth19：kept 5/19（26.3%）；any chain 7/19（36.8%）
 decisions：review 3 / unresolved 3
 与 bench/dlink-rule-validation.json baseline 完全一致
 无 keep；strict guard 不变；无 CVE 真值，仅 smoke
+```
+
+## 5.11 TRENDnet 规则 legacy 回归（2026-12-18）
+
+```text
+IDA：TRENDnet TEW-818DRU httpd
+181 candidates / reachable 47
+decisions：keep 5 / review 5 / demoted 7 / unresolved 30
+table_handlers 46 / route_strings 84
+
+与 baseline 完全一致；keep 5：
+  sub_3C334、sub_38A20、sub_3B300、sub_3BFE0、sub_13FA4
+其中 4 个为 data-table/strcmp-chain handler_callee，被 endpoint-mapped 规则保留
 ```
 
 准确率/负样本补记：

@@ -300,33 +300,42 @@ keep 中已知 CVE 比例：8/18 = 44.4%
 
 产物：`bench/ac20-full-general-accuracy.json`
 
-## 4.2 仍未验证
+## 4.2 TRENDnet 回归（已完成）
+
+IDA 切到 TRENDnet TEW-818DRU httpd 后：
 
 ```text
-TRENDnet 规则回归（需要 IDA 加载 TEW818DRU httpd）
-D-Link 规则 smoke（需要 IDA 加载 DIR-816L httpd）
+batch：runs\trendnet-rule-validate\batch-20261216-195502-8ec093
+candidates：181
+roles：handler 19 / handler_callee 28 / unreachable 134
+reachable：47
+decisions：keep 5 / review 5 / demoted 7 / unresolved 30
+table_handlers：46
+route_strings：84
 ```
 
-当前 IDA 是 AC20，无法同时验证其他厂商。切换后按同样命令补跑：
-
-```powershell
-# TRENDnet
-python -X utf8 tools\validate_rule_candidates.py `
-  --batch runs\trendnet-rule-validate\batch-20261216-195502-8ec093 `
-  --report runs\trendnet-rule-legacy\rule-validation.json
-
-# D-Link
-python -X utf8 tools\validate_rule_candidates.py `
-  --batch runs\dlink-rule-validate\batch-20261217-165050-b97f16 `
-  --report runs\dlink-rule-legacy\rule-validation.json
-```
-
-预期（endpoint-mapped handler_callee 规则已保留 TRENDnet 数据表/strcmp 链）：
+与 baseline `bench/trendnet-rule-validation.json` 对比：
 
 ```text
-TRENDnet：reachable 47、table_handlers=46 不回归
-D-Link：规则可运行、strict guard 不变
+candidates / roles / reachable / decisions 完全一致
+keep 5 个函数完全一致：
+  sub_3C334  data-table handler_callee
+  sub_38A20  strcmp-chain handler_callee
+  sub_3B300  data-table handler_callee
+  sub_3BFE0  handler
+  sub_13FA4  strcmp-chain handler_callee
+table_handlers=46、route_strings=84 不变
 ```
+
+说明：
+
+```text
+TRENDnet 的 4 个 handler_callee keep 被 endpoint-mapped 规则完整保留
+没有出现旧口径一刀切误伤
+legacy 恢复后 TRENDnet 完全无回归
+```
+
+产物：`bench/trendnet-rule-legacy-summary.json`
 
 ## 5. 产物
 
