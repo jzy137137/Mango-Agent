@@ -559,6 +559,7 @@ AC15 全量准确率：keep 48 中 truth 32（66.7%）；5 个带标签负样本
 链/函数口径：fwmap kept 65 链条 → 39 函数，truth 26 → 66.7%；不能 26/65
 准确率差异归因：7ac3ca3+当前validator 与当前代码结果相同；94.1%→66.7% 是 harness 口径差异
 规则线恢复旧口径：legacy 默认，keep 34 / truth 32 = 94.1%，召回 32/35，负样本 0；Agent 未改
+AC20 规则 legacy 回归：truth keep 8/19（旧 study 7/19），misses 未增加
 非 Tenda/TRENDnet：D-Link DIR-816L fwmap 完整静态流程 completed
 D-Link 规则：43 callers → 6 reachable（review 3/unresolved 3）
 D-Link Agent：local/loop 均 insufficient（strict guard 生效）
@@ -618,6 +619,7 @@ bench/ac15-full333-rule-summary.json
 bench/fwmap-ac15-full333-reference.json
 bench/fwmap-ac15-full333-truth-eval.json
 bench/ac15-full333-rule-legacy-summary.json
+bench/ac20-rule-legacy-summary.json
 docs/2026-12-17-loop-fix.md
 docs/2026-12-17-fwmap-complete-path.md
 docs/2026-12-17-tool-integration-simplified.md
@@ -625,6 +627,7 @@ docs/2026-12-17-ac20-rootfs-check.md
 tools/rootfs_check.py
 tools/eval_fwmap_truth.py
 docs/2026-12-17-full333-ac15.md
+docs/2026-12-18-legacy-rule-regression.md
 tools/validate_rule_candidates.py（legacy 默认；wide 可选）
 bench/dlink-rule-validation.json
 bench/agent-eval-dlink-results.json

@@ -477,6 +477,19 @@ filtered 14 / review 41 / demoted 13 / unresolved 100
 非 keep 分类与旧文档不同，旧基线包含旧 study/fact/model 复核层。  
 Agent 侧未改；通用入口/链/来源能力保留；规则验证仍分钟级。
 
+### 5.8.1 AC20 跨厂商回归（2026-12-18）
+
+详细报告：`docs/2026-12-18-legacy-rule-regression.md`
+
+```text
+IDA：AC20
+truth19：keep 8/19（旧 study 7/19）
+decisions：keep 8 / demoted 2 / unresolved 9
+misses 未增加；fromSetWirelessRepeat 由 review 变 keep
+```
+
+TRENDnet / D-Link 待 IDA 切换后补跑。
+
 准确率/负样本补记：
 
 ```text
