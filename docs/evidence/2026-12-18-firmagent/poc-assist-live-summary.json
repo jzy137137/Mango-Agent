@@ -1,0 +1,101 @@
+{
+  "schema": "mango-poc-assist-live-summary/1",
+  "model": "deepseek-chat",
+  "chains": [
+    {
+      "function": "formWriteFacMac",
+      "model": "deepseek-chat",
+      "counts": {
+        "chains_considered": 1,
+        "chains_suggested": 1,
+        "candidates_valid": 3,
+        "candidates_rejected": 0,
+        "candidates_verified": 3,
+        "candidates_positive": 0
+      },
+      "candidates": [
+        {
+          "param": "mac",
+          "value_len": 75,
+          "reason": "在 doSystemCmd 拼接 \"cfm mac %s\" 后，用分号终止命令并追加双引号外的确定性探针命令，验证命令拼接是否可注入。",
+          "status": "no-crash"
+        },
+        {
+          "param": "mac",
+          "value_len": 87,
+          "reason": "尝试闭合格式串拼出的双引号并追加探针命令，验证引号上下文逃逸。",
+          "status": "no-crash"
+        },
+        {
+          "param": "mac",
+          "value_len": 78,
+          "reason": "使用逻辑与连接符构造不同的 shell 分隔路径，验证 MAC 参数是否直接进入 shell 命令。",
+          "status": "no-crash"
+        }
+      ]
+    },
+    {
+      "function": "GetParentControlInfo",
+      "model": "deepseek-chat",
+      "counts": {
+        "chains_considered": 1,
+        "chains_suggested": 1,
+        "candidates_valid": 1,
+        "candidates_rejected": 0,
+        "candidates_verified": 1,
+        "candidates_positive": 0
+      },
+      "candidates": [
+        {
+          "param": "mac",
+          "value_len": 1571,
+          "reason": "在已有 64/200/512 字节无崩溃的基础上，用更长但不超过 max_value_len 的输入验证 mac 经 strcpy 写入 0x254 字节堆缓冲时的截断或崩溃行为。",
+          "status": "no-crash"
+        }
+      ]
+    },
+    {
+      "function": "formSetPPTPServer",
+      "model": "deepseek-chat",
+      "counts": {
+        "chains_considered": 1,
+        "chains_suggested": 1,
+        "candidates_valid": 3,
+        "candidates_rejected": 0,
+        "candidates_verified": 3,
+        "candidates_positive": 0
+      },
+      "candidates": [
+        {
+          "param": "startIp",
+          "value_len": 7,
+          "reason": "使用合法点分十进制的 startIp，可满足 sscanf 四段解析并在后续 sprintf 拼接路径上形成确定性对照输入。",
+          "status": "no-crash"
+        },
+        {
+          "param": "startIp",
+          "value_len": 15,
+          "reason": "包含额外分隔内容的输入会改变 sscanf/sprintf 拼接边界，用于验证解析与拼接处理是否对长度或分隔符敏感。",
+          "status": "no-crash"
+        },
+        {
+          "param": "startIp",
+          "value_len": 106,
+          "reason": "保持前三段可解析、末段显著加长，在不超过上限的前提下测试拼接写入对长末段的处理。",
+          "status": "no-crash"
+        }
+      ]
+    }
+  ],
+  "counts": {
+    "chains": 3,
+    "candidates_valid": 7,
+    "candidates_verified": 7,
+    "candidates_positive": 0
+  },
+  "notes": [
+    "live model proposals were deterministic-rule verified only in the VM",
+    "all 7 live candidates were no-crash; no new positive on these three chains",
+    "a fake-chat candidate for formSetFirewallCfg was separately verified crash"
+  ]
+}

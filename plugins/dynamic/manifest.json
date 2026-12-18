@@ -1,0 +1,90 @@
+{
+  "schema": "agent-plugin/1",
+  "id": "dynamic",
+  "name": "Dynamic validation tools",
+  "description": "Run dynamic validation, three-control route probing, BOF threshold/offset search and support-profile service observation against a local Study run directory. Requires Linux with qemu-user and the target runtime.",
+  "entrypoint": "plugin.py",
+  "timeout_seconds": 300,
+  "tools": [
+    {
+      "name": "validate",
+      "description": "Run Mango dynamic validation on an existing Study directory. This is a long-running target execution; use the binary/rootfs/Study path known to you.",
+      "max_calls": 1,
+      "properties": {
+        "run_dir": {"type": "string", "description": "Study run directory containing report.json"},
+        "binary": {"type": "string", "description": "Target ELF (optional if the report path exists)"},
+        "rootfs": {"type": "string", "description": "Extracted rootfs"},
+        "host": {"type": "string", "description": "Target service host"},
+        "port": {"type": "integer", "description": "Target service port"},
+        "bootstrap": {"type": "string", "description": "Cookie bootstrap path such as /main.html"},
+        "only": {"type": "string", "description": "Only chain functions containing this substring"},
+        "cmd": {"type": "string", "description": "Command to run for command-injection chains"},
+        "check": {"type": "string", "description": "Guest-side effect file"},
+        "one_shot": {"type": "boolean", "description": "Start a fresh service per payload"},
+        "no_retry": {"type": "boolean", "description": "Disable page-field retry"},
+        "max_payloads": {"type": "integer", "description": "Payloads per chain"},
+        "timeout": {"type": "integer", "description": "Per-request timeout seconds"},
+        "allow_stale": {"type": "boolean", "description": "Allow a binary hash mismatch"}
+      },
+      "required": ["run_dir"]
+    },
+    {
+      "name": "routes",
+      "description": "Run negative/positive/candidate three-control HTTP route probing for a Study's endpoint mapping and/or explicit paths.",
+      "max_calls": 1,
+      "properties": {
+        "run_dir": {"type": "string", "description": "Study run directory"},
+        "binary": {"type": "string", "description": "Target ELF (optional if the report path exists)"},
+        "rootfs": {"type": "string", "description": "Extracted rootfs"},
+        "host": {"type": "string", "description": "Target service host"},
+        "port": {"type": "integer", "description": "Target service port"},
+        "bootstrap": {"type": "string", "description": "Cookie bootstrap path"},
+        "paths": {"type": "array", "description": "Extra candidate URL paths"},
+        "method": {"type": "string", "description": "HTTP method, GET or POST"},
+        "positive_path": {"type": "string", "description": "Positive control path"},
+        "timeout": {"type": "integer", "description": "Per-request timeout seconds"}
+      },
+      "required": ["run_dir"]
+    },
+    {
+      "name": "bof",
+      "description": "BOF analysis: by default binary-search the minimum crashing length; with offset=true use gdb + cyclic to locate the exact PC/link-register offset.",
+      "max_calls": 1,
+      "properties": {
+        "run_dir": {"type": "string", "description": "Study run directory"},
+        "binary": {"type": "string", "description": "Target ELF (optional if the report path exists)"},
+        "rootfs": {"type": "string", "description": "Extracted rootfs"},
+        "host": {"type": "string", "description": "Target service host"},
+        "port": {"type": "integer", "description": "Target service port"},
+        "bootstrap": {"type": "string", "description": "Cookie bootstrap path"},
+        "only": {"type": "string", "description": "Only chain functions containing this substring"},
+        "lo": {"type": "integer", "description": "Lower binary-search bound"},
+        "hi": {"type": "integer", "description": "Upper binary-search bound that must crash"},
+        "timeout": {"type": "integer", "description": "Per-request timeout seconds"},
+        "offset": {"type": "boolean", "description": "Run exact gdb cyclic offset probe (requires root, qemu -g, gdb-multiarch)"},
+        "lengths": {"type": "array", "description": "Payload lengths for offset mode, e.g. [128, 256]"}
+      },
+      "required": ["run_dir"]
+    },
+    {
+      "name": "observe",
+      "description": "Observe target service health, static resource consistency and service logs for a Study directory; profile selects support-profile checks and generates health.html; optionally build an offline observation pack.",
+      "max_calls": 1,
+      "properties": {
+        "run_dir": {"type": "string", "description": "Study run directory"},
+        "binary": {"type": "string", "description": "Target ELF (optional if the report path exists)"},
+        "rootfs": {"type": "string", "description": "Extracted rootfs"},
+        "host": {"type": "string", "description": "Target service host"},
+        "port": {"type": "integer", "description": "Target service port"},
+        "bootstrap": {"type": "string", "description": "Cookie bootstrap path"},
+        "timeout": {"type": "integer", "description": "Per-request timeout seconds"},
+        "resources": {"type": "array", "description": "Static resource URL paths to compare"},
+        "log_files": {"type": "array", "description": "Guest log file paths to snapshot"},
+        "profile": {"type": "string", "description": "Service profile name or auto for profile-driven health checks and health.html"},
+        "pack": {"type": "string", "description": "Output offline observation zip path"},
+        "run_id": {"type": "string", "description": "Observation pack run identifier"}
+      },
+      "required": ["run_dir"]
+    }
+  ]
+}

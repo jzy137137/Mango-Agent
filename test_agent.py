@@ -12,6 +12,7 @@ import agent
 class TestAgent(unittest.TestCase):
     def setUp(self):
         self.calls = []
+        self.sha = 'abc'
         self.model_prompts = []
         owner = self
         class Handler(BaseHTTPRequestHandler):
@@ -24,6 +25,23 @@ class TestAgent(unittest.TestCase):
                     packet = None if data['messages'][0]['content'].startswith('Return strictly valid JSON') else json.loads(data['messages'][1]['content'])
                     if packet is None:
                         decision = {'status': 'ok'}
+                    elif packet.get('analysis_kind') == 'autonomous':
+                        steps = [('function_by_name', {'name': 'system'}),
+                                 ('xrefs', {'address': '0x1000'}),
+                                 ('decompile', {'address': '0x2000'})]
+                        if packet['round'] < len(steps):
+                            tool, args = steps[packet['round']]
+                            decision = {'action': 'tools', 'requests': [{'tool': tool, 'args': args,
+                                        'reason': 'SYNTHETIC discovery, no Mango alert'}]}
+                        else:
+                            decision = {'action': 'finish', 'status': 'supported',
+                                'summary': 'SYNTHETIC ONLY: static candidate for manual review',
+                                'evidence': [{'id': 'E0005', 'claim': 'synthetic source-to-sink code'}],
+                                'missing_evidence': ['real reachability'], 'next_steps': ['manual review'],
+                                'findings': [{'title': 'SYNTHETIC ONLY command injection candidate',
+                                    'address': '0x2000', 'status': 'supported',
+                                    'evidence': [{'id': 'E0005', 'claim': 'synthetic code'}],
+                                    'missing_evidence': ['real input validation']} ]}
                     elif packet['round'] == 0:
                         decision = {'action':'tools','requests':[{'tool':'callers',
                             'args':{'address':'0x1000'},'reason':'synthetic: inspect caller'}]}
@@ -35,9 +53,14 @@ class TestAgent(unittest.TestCase):
                     result = {'choices':[{'message':{'content':json.dumps(decision)}}]}
                 else:
                     owner.calls.append(data['method'])
-                    values = {'get_metadata':{'sha256':'abc'},
+                    values = {'get_metadata':{'sha256':owner.sha},
                               'decompile_function':'SYNTHETIC_CODE_ONLY',
-                              'get_callers':[{'address':'0x2000','name':'synthetic_caller'}]}
+                              'get_callers':[{'address':'0x2000','name':'synthetic_caller'}],
+                              'list_functions': {'data': [{'address': '0x2000', 'name': 'synthetic_handler'}], 'next_offset': None},
+                              'list_strings': {'data': [{'address': '0x3000', 'string': 'SYNTHETIC'}], 'next_offset': None},
+                              'list_strings_filter': {'data': [{'address': '0x3000', 'string': 'SYNTHETIC'}], 'next_offset': None},
+                              'get_function_by_name': {'address': '0x1000', 'name': 'system'},
+                              'get_xrefs_to': [{'address': '0x2010', 'function': {'address': '0x2000'}}]}
                     result = {'jsonrpc':'2.0','id':1,'result':values.get(data['method'])}
                 body = json.dumps(result).encode()
                 self.send_response(200)
@@ -119,6 +142,134 @@ class TestAgent(unittest.TestCase):
                 credentials.save_key('dummy-key-for-test-only')
                 self.assertNotIn(b'dummy-key-for-test-only', path.read_bytes())
                 self.assertEqual(credentials.load_key('NONEXISTENT_MANGO_TEST_KEY'), 'dummy-key-for-test-only')
+
+    def start_synthetic_exploration(self, folder, mode='api'):
+        import hashlib
+        binary = Path(folder) / 'synthetic.elf'
+        binary.write_bytes(b'\x7fELF-SYNTHETIC-FIXTURE-NOT-EXECUTABLE')
+        self.sha = hashlib.sha256(binary.read_bytes()).hexdigest()
+        self.config.update(max_rounds=5, max_tool_calls=8, results='DOES-NOT-EXIST.json')
+        return agent.start_exploration(binary, 'cmdi', mode, self.ida, self.config, run_root=folder)
+
+    def test_autonomous_http_model_and_ida_without_mango_results(self):
+        with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder, patch.dict('os.environ', {'SYNTHETIC_TEST_KEY': 'synthetic-not-a-secret'}):
+            self.ida.mango = object()  # previous run's capability must not leak into default-off exploration
+            run_dir, state = self.start_synthetic_exploration(folder)
+            agent.run_loop(run_dir, state, self.ida, self.config)
+            self.assertEqual(state['status'], 'completed')
+            self.assertIsNone(state['candidate'])
+            self.assertNotIn('mango', [e['tool'] for e in state['evidence']])
+            self.assertEqual(state['evidence'][-1]['tool'], 'decompile')
+            self.assertEqual(state['review']['findings'][0]['address'], '0x2000')
+            packet = agent.request_packet(state, self.config)
+            self.assertFalse(packet['mango_enabled'])
+            self.assertNotIn('Additional tool: mango(', packet['instructions'])
+            with self.assertRaises(ValueError):
+                self.ida.execute('mango', {'category': 'cmdi', 'timeout_seconds': 1})
+            report = agent.read_json(run_dir / 'report.json')
+            self.assertEqual(report['manual_verification'], 'pending')
+            self.assertNotIn('Mango 原始排名', (run_dir / 'report.md').read_text(encoding='utf-8'))
+            self.assertTrue((run_dir / 'model-request-1.json').is_file())
+            self.assertTrue((run_dir / 'model-response-1.json').is_file())
+
+    def test_discovery_pagination_and_address_validation(self):
+        for tool, args in [('functions', {'offset': 0, 'count': 0}),
+                           ('string_page', {'offset': -1, 'count': 10}),
+                           ('functions', {'offset': 0, 'count': True}),
+                           ('functions', {'offset': 0, 'count': 101}),
+                           ('decompile', {'address': '-0x1'}),
+                           ('function_by_name', {'name': ''})]:
+            with self.assertRaises(ValueError):
+                self.ida.execute(tool, args)
+        self.assertEqual(self.calls, [])
+
+    def test_changed_ida_database_blocks_further_queries(self):
+        with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder:
+            _, state = self.start_synthetic_exploration(folder, 'handoff')
+            self.sha = 'different-database'
+            evidence = agent.record(state, 'decompile', {'address': '0x2000'}, 'test identity guard', self.ida, self.config)
+            self.assertFalse(evidence['ok'])
+            self.assertNotIn('decompile_function', self.calls)
+
+    def test_autonomous_handoff_can_resume_without_mango(self):
+        with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder:
+            run_dir, state = self.start_synthetic_exploration(folder, 'handoff')
+            cfg = Path(folder) / 'config.json'
+            agent.save_json(cfg, self.config)
+            response = Path(folder) / 'response.json'
+            agent.save_json(response, {'action': 'finish', 'status': 'insufficient_evidence',
+                                      'summary': 'SYNTHETIC ONLY bounded analysis', 'evidence': [],
+                                      'findings': [], 'missing_evidence': ['code'], 'next_steps': []})
+            import sys
+            with patch.object(sys, 'argv', ['agent.py', '--config', str(cfg), 'resume', str(run_dir), '--response', str(response)]):
+                agent.main()
+            self.assertEqual(agent.read_json(run_dir / 'state.json')['status'], 'completed')
+
+    def test_autonomous_finish_rejects_unobserved_finding(self):
+        with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder:
+            _, state = self.start_synthetic_exploration(folder)
+            finish = {'action': 'finish', 'status': 'supported', 'summary': 'synthetic',
+                      'evidence': [{'id': 'E0001', 'claim': 'synthetic'}], 'missing_evidence': [], 'next_steps': [],
+                      'findings': [{'title': 'synthetic', 'address': '0x2000', 'status': 'supported',
+                                    'evidence': [{'id': 'NONEXISTENT', 'claim': 'fake'}], 'missing_evidence': []}]}
+            with self.assertRaises(ValueError):
+                agent.validate_finish(finish, state)
+
+    def test_non_json_model_response_is_logged_and_bounded(self):
+        with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder:
+            run_dir, state = self.start_synthetic_exploration(folder)
+            self.config['max_rounds'] = 2
+            with patch.object(agent, 'model_request', return_value='not JSON'):
+                agent.run_loop(run_dir, state, self.ida, self.config)
+            self.assertEqual(state['status'], 'budget_exhausted')
+            self.assertEqual(state['round'], 2)
+            self.assertEqual(agent.read_json(run_dir / 'model-response-1.json')['content'], 'not JSON')
+
+    def test_failed_tool_cannot_be_final_evidence_and_rejection_is_saved(self):
+        with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder:
+            run_dir, state = self.start_synthetic_exploration(folder)
+            state['evidence'].append({'id': 'E0003', 'tool': 'decompile', 'args': {'address': '0x1000'},
+                                      'reason': 'synthetic failure', 'ok': False, 'error': 'unavailable'})
+            state['tool_calls'] = 3
+            self.config['max_rounds'] = 1
+            packet = agent.request_packet(state, self.config)
+            self.assertEqual(packet['failed_request_ids_do_not_cite'], ['E0003'])
+            self.assertNotIn('E0003', packet['successful_evidence_ids'])
+            self.assertTrue(packet['finish_required'])
+            finish = {'action': 'finish', 'status': 'insufficient_evidence',
+                      'summary': 'SYNTHETIC INVALID', 'evidence': [{'id': 'E0003', 'claim': 'invalid'}],
+                      'findings': [], 'missing_evidence': [], 'next_steps': []}
+            with patch.object(agent, 'model_request', return_value=json.dumps(finish)):
+                agent.run_loop(run_dir, state, self.ida, self.config)
+            self.assertEqual(state['status'], 'budget_exhausted')
+            self.assertEqual(state['rejected_finish']['decision'], finish)
+            self.assertIn('Invalid or unobserved', state['rejected_finish']['validation_error'])
+            self.assertEqual(agent.read_json(run_dir / 'state.json')['rejected_finish']['decision'], finish)
+
+    def test_connection_retry_is_bounded_and_does_not_repeat_tools(self):
+        with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder:
+            run_dir, state = self.start_synthetic_exploration(folder)
+            reply = json.dumps({'action': 'finish', 'status': 'insufficient_evidence',
+                                'summary': 'synthetic', 'evidence': [], 'findings': [],
+                                'missing_evidence': [], 'next_steps': []})
+            with patch.object(agent, 'model_request', side_effect=[agent.ConnectionFailure('synthetic'), reply]) as mock, patch.object(agent.time, 'sleep'):
+                agent.run_loop(run_dir, state, self.ida, self.config)
+            self.assertEqual(state['status'], 'completed')
+            self.assertEqual(mock.call_count, 2)
+            self.assertEqual(state['round'], 1)
+            self.assertEqual(state['tool_calls'], 2)
+            self.assertEqual(len(agent.read_json(run_dir / 'network-events.json')), 1)
+
+class TestJsonModeCompatibility(unittest.TestCase):
+    def test_json_mode_adds_instruction_without_mutating_caller(self):
+        messages = [{'role': 'user', 'content': 'Return facts only.'}]
+        config = {'timeout_seconds': 3, 'llm_options': {'response_format': {'type': 'json_object'}}}
+        reply = {'choices': [{'message': {'content': '{"facts":{}}'}}]}
+        with patch.object(agent, 'model_settings', return_value=('https://example.invalid', 'test', 'secret')), patch.object(agent, 'http_json', return_value=reply) as request:
+            agent.model_request(config, messages)
+        sent = request.call_args.args[1]['messages']
+        self.assertTrue(any('json' in m['content'].lower() for m in sent))
+        self.assertEqual(messages, [{'role': 'user', 'content': 'Return facts only.'}])
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,0 +1,84 @@
+{
+ "schema": 1,
+ "name": "ac15-httpd",
+ "version": 1,
+ "display": "Tenda AC15 (bin/httpd)",
+ "arch": "armel",
+ "firmware": {
+  "model": "Tenda AC15",
+  "binary": "bin/httpd",
+  "elf_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+ },
+ "service": {
+  "binary": "bin/httpd",
+  "host": "192.168.0.1",
+  "port": 80,
+  "bootstrap": "/main.html"
+ },
+ "runtime_env": {
+  "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+ },
+ "offline_setup": "ac15-httpd.setup.sh",
+ "offline_assets": [
+  {
+   "src": "ac15-httpd.assets/libnvram_shim.so",
+   "dst": "lib/libnvram_shim.so"
+  },
+  {
+   "src": "ac15-httpd.assets/nvram",
+   "dst": "dev/nvram"
+  }
+ ],
+ "checks": [
+  {
+   "id": "web.root",
+   "method": "GET",
+   "path": "/",
+   "accept_status": [302],
+   "ok_text": "根路径返回 302 登录引导"
+  },
+  {
+   "id": "web.main",
+   "method": "GET",
+   "path": "/main.html",
+   "accept_status": [200],
+   "markers": ["Tenda WiFi"],
+   "expect_file": "webroot_ro/main.html",
+   "ok_text": "主页面包含 Tenda WiFi 标识，响应与解包文件一致"
+  },
+  {
+   "id": "web.index",
+   "method": "GET",
+   "path": "/index.html",
+   "accept_status": [200],
+   "markers": ["Tenda WiFi"],
+   "expect_file": "webroot_ro/index.html",
+   "ok_text": "首页响应与解包文件一致"
+  },
+  {
+   "id": "web.css",
+   "method": "GET",
+   "path": "/css/reasy-ui.css",
+   "accept_status": [200],
+   "expect_file": "webroot_ro/css/reasy-ui.css",
+   "ok_text": "CSS 静态资源与解包文件一致"
+  },
+  {
+   "id": "web.js",
+   "method": "GET",
+   "path": "/js/index.js",
+   "accept_status": [200],
+   "expect_file": "webroot_ro/js/index.js",
+   "ok_text": "首页脚本与解包文件一致"
+  },
+  {
+   "id": "web.login",
+   "method": "GET",
+   "path": "/login.html",
+   "accept_status": [302],
+   "ok_text": "登录页请求由服务端 302 响应"
+  }
+ ],
+ "log_files": [],
+ "notes": "AC15 需要先按目标环境启动 cfmd，并通过 /main.html 取得 Tenda 口令 Cookie。此档案只覆盖服务启动后的网页健康与静态资源一致性，不代表登录、漏洞或整机行为。"
+}
