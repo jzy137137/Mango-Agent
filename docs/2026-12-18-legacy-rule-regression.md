@@ -124,9 +124,37 @@ AC20 truth keep：7/19 → 8/19
 两者在 truth 集上可比；旧 study 还带模型/事实复核层，所以分类不完全相同
 ```
 
-## 4. 仍未验证
+## 4. D-Link / AC20 补充回归
 
-### 4.1 AC20 全量候选：默认 cmdi focus 只有 32，改用 general 后 246
+### 4.0 D-Link DIR-816L 回归（已完成）
+
+IDA 切到 D-Link DIR-816L httpd 后：
+
+```text
+batch：runs\dlink-rule-validate\batch-20261217-165050-b97f16
+candidates：43
+roles：handler 2 / handler_callee 4 / unreachable 37
+reachable：6
+decisions：review 3 / unresolved 3
+```
+
+与 baseline `bench/dlink-rule-validation.json` 对比：
+
+```text
+roles / reachable / decisions 完全一致
+没有 keep，strict guard 行为不变
+```
+
+说明：
+
+```text
+D-Link 没有 CVE 真值标签
+本次只验证规则线和 legacy 恢复后不回归，不算准确率
+```
+
+产物：`bench/dlink-rule-legacy-summary.json`
+
+## 4.1 AC20 全量候选：默认 cmdi focus 只有 32，改用 general 后 246
 
 第一次用默认参数跑 AC20 collect-only：
 

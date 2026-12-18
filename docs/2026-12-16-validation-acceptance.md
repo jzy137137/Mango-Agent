@@ -35,6 +35,7 @@ external_report：通过 --accept-external-report / --complete-tool 显式采信
 | fwmap 完整工具主路径 | AC15 调用结果与 fwmap 自己测试一致 | 114 chains / 52 kept / 143 unprotected 完全一致；Agent complete-only supported；本地工具可选 | 通过（AC15） |
 | 工具接入简化 | 三步接入、一条验证命令、Agent 少参数 | verify_tool VERIFIED=true；`--complete-tool` 自动 prelude/allowlist/external 模式；AC15 smoke supported | 通过 |
 | AC20 规则 legacy 回归 | 规则恢复后不下降；全量候选可运行 | truth keep 8/19；general 全量 246 候选，keep 18（8 truth + 10 未标注），CVE 标签占比 8/18=44.4%，负样本 0 keep；Agent 未改 | 通过（truth 样本 + general 全量；精确率待标注） |
+| D-Link 规则 legacy 回归 | 不回归 | 43 candidates → 6 reachable；review 3 / unresolved 3；与 baseline 完全一致 | 通过（smoke，无真值） |
 | AC20 rootfs 完整性/_ro 布局 | 确认“固件不完整”是否真实 | check 只有 warnings；etc_ro/webroot_ro + rcS 复制；analysis view check 结构正常；AC15 同警告 | 通过（误报；无原镜像做字节对比） |
 | AC20 fwmap 完整流程 | 调用结果与 fwmap 自跑一致；评估 truth 召回 | 166 chains / 78 kept 完全一致；kept 5/19，any chain 7/19 | 通过（一致性）；召回低于规则/Agent |
 | AC20 fwmap 全候选 | httpd limit333 全候选 | 97 chains / 39 kept；函数 18；truth kept 5/19，any 7/19，函数级占比 27.8% | 通过（一致性）；召回低于本地规则 |
@@ -433,6 +434,22 @@ truth19：kept 5/19（26.3%），any chain 7/19（36.8%）
 ```
 
 全 108 ELF 未跑（小时级）；19 条 truth 全在 httpd，不影响 truth 召回。
+
+### 4.12 D-Link 规则 legacy 回归（2026-12-18）
+
+详细报告：`docs/2026-12-18-legacy-rule-regression.md`
+
+```text
+IDA：D-Link DIR-816L httpd
+batch：43 candidates
+roles：handler 2 / handler_callee 4 / unreachable 37
+reachable：6
+decisions：review 3 / unresolved 3
+→ 与 bench/dlink-rule-validation.json baseline 完全一致
+无 keep；strict guard 行为不变
+```
+
+TRENDnet 仍待 IDA 切换。
 ```
 
 范围限制：

@@ -526,6 +526,15 @@ truth19：kept 5/19（26.3%）；any chain 7/19（36.8%）
 全 108 ELF 未跑；truth19 全在 httpd，不影响 truth 召回
 ```
 
+## 5.10 D-Link 规则 legacy 回归（2026-12-18）
+
+```text
+43 候选 / reachable 6（handler 2、handler_callee 4）
+decisions：review 3 / unresolved 3
+与 bench/dlink-rule-validation.json baseline 完全一致
+无 keep；strict guard 不变；无 CVE 真值，仅 smoke
+```
+
 准确率/负样本补记：
 
 ```text
