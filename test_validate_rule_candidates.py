@@ -17,6 +17,14 @@ class TestValidateRuleCandidates(unittest.TestCase):
             'handler_callee', 'sub_1000', '0x1000', 'legacy',
             {'strategy': 'data-table', 'via': 'sub_guard'})
         self.assertEqual(len(mapped_callee['endpoints']), 1)
+        strcmp_callee = validator.build_keep_context(
+            'handler_callee', 'sub_1000', '0x1000', 'legacy',
+            {'strategy': 'strcmp-chain', 'via': 'sub_guard'})
+        self.assertEqual(len(strcmp_callee['endpoints']), 1)
+        registration_callee = validator.build_keep_context(
+            'handler_callee', 'sub_1000', '0x1000', 'legacy',
+            {'strategy': 'registration', 'via': 'formHandler'})
+        self.assertEqual(registration_callee['endpoints'], [])
         wide = validator.build_keep_context('handler', 'formA', '0x1000', 'wide')
         self.assertNotIn('handler_only', wide)
         self.assertNotIn('readonly_filter', wide)
