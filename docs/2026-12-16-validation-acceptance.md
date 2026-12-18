@@ -36,6 +36,7 @@ external_report：通过 --accept-external-report / --complete-tool 显式采信
 | 工具接入简化 | 三步接入、一条验证命令、Agent 少参数 | verify_tool VERIFIED=true；`--complete-tool` 自动 prelude/allowlist/external 模式；AC15 smoke supported | 通过 |
 | AC20 规则 legacy 回归 | 规则恢复后不下降；全量候选可运行 | truth keep 8/19；general 全量 246 候选，keep 18（8 truth + 10 未标注），CVE 标签占比 8/18=44.4%，负样本 0 keep；Agent 未改 | 通过（truth 样本 + general 全量；精确率待标注） |
 | D-Link 规则 legacy 回归 | 不回归 | 43 candidates → 6 reachable；review 3 / unresolved 3；与 baseline 完全一致 | 通过（smoke，无真值） |
+| D-Link 规则 vs fwmap | 仅对比覆盖/行为，不算准确率 | 规则 6 可达/0 keep；fwmap httpd 1 endpoint/9 chains/1 kept（FUN_00408e70）；无可比真值 | 已对比（无真值，不能判谁更准） |
 | AC20 rootfs 完整性/_ro 布局 | 确认“固件不完整”是否真实 | check 只有 warnings；etc_ro/webroot_ro + rcS 复制；analysis view check 结构正常；AC15 同警告 | 通过（误报；无原镜像做字节对比） |
 | AC20 fwmap 完整流程 | 调用结果与 fwmap 自跑一致；评估 truth 召回 | 166 chains / 78 kept 完全一致；kept 5/19，any chain 7/19 | 通过（一致性）；召回低于规则/Agent |
 | AC20 fwmap 全候选 | httpd limit333 全候选 | 97 chains / 39 kept；函数 18；truth kept 5/19，any 7/19，函数级占比 27.8% | 通过（一致性）；召回低于本地规则 |
@@ -450,6 +451,17 @@ decisions：review 3 / unresolved 3
 ```
 
 TRENDnet 仍待 IDA 切换。
+
+D-Link 与 fwmap 对比（同一 httpd）：
+
+```text
+规则 legacy：43 候选 → 6 可达；review 3 / unresolved 3 / keep 0
+fwmap httpd：1 endpoint / 9 chains / kept 1（FUN_00408e70）/ unprotected 1
+fwmap 完整 rootfs：自动选中 bin/wscd（42 chains / 27 kept）→ 不是同一二进制
+→ D-Link 无 CVE 真值，不能判断谁准确率更高
+```
+
+产物：`bench/dlink-fwmap-compare.json`
 ```
 
 范围限制：
