@@ -1,0 +1,82 @@
+"""Tests for the bounded coverage-feedback length-extension pilot."""
+import json
+import tempfile
+import unittest
+import urllib.parse
+from pathlib import Path
+from unittest import mock
+
+from mango.dynamic import dynamic_coverage_feedback as cf
+
+
+class TestCoverageFeedback(unittest.TestCase):
+    def test_with_value_replaces_source_field_and_preserves_others(self):
+        req = {"param": "x", "value": "old", "body": "x=old&other=keep",
+               "headers": {"Content-Length": "15",
+                           "Content-Type": "application/x-www-form-urlencoded"}}
+        out = cf.with_value(req, "new")
+        self.assertEqual(out["value"], "new")
+        self.assertEqual(dict(urllib.parse.parse_qsl(out["body"])),
+                         {"x": "new", "other": "keep"})
+        self.assertEqual(out["headers"]["Content-Length"], str(len(out["body"])))
+        self.assertEqual(req["value"], "old")
+
+    def test_positive_length_extension_is_recorded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            req = {"param": "x", "value": "A" * 200,
+                   "body": "x=" + "A" * 200, "channel": "form", "method": "POST",
+                   "headers": {"Content-Type": "application/x-www-form-urlencoded"}}
+            dynamic = {
+                "measurements": {"rootfs": tmp, "binary": "httpd", "arch": "armel",
+                                 "host": "127.0.0.1", "port": 80},
+                "results": [{"function": "formTest", "chain_index": 0,
+                             "verdict": "dynamic_no_crash", "sink_category": "bof",
+                             "source_param": "x", "rows": [{"req": req}]}],
+            }
+            (folder / "dynamic.json").write_text(json.dumps(dynamic), encoding="utf-8")
+            results = iter([
+                {"ok": True, "pcs": {1, 2}, "exit": None},
+                {"ok": True, "pcs": {1, 2, 3}, "exit": None},
+                {"ok": True, "pcs": {1, 2, 3, 4}, "exit": -11},
+            ])
+            calls = []
+
+            def fake_collect(request, **kwargs):
+                calls.append(len(request["value"]))
+                return next(results)
+
+            with mock.patch.object(cf.dynamic_coverage, "collect_for_request",
+                                   side_effect=fake_collect):
+                doc = cf.run_for_folder(folder, max_length=800, max_rounds=4,
+                                        dfilter="0x8000..0xefce0",
+                                        log=lambda *a: None)
+            chain = doc["chains"][0]
+            self.assertTrue(chain["positive"])
+            self.assertEqual([s["length"] for s in chain["steps"]], [200, 400, 800])
+            self.assertEqual(calls, [200, 400, 800])
+            self.assertEqual(doc["positive_chains"], [{"chain_index": 0,
+                                                       "function": "formTest"}])
+            self.assertTrue((folder / "coverage-feedback.json").is_file())
+
+    def test_no_new_coverage_stops_extension(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            req = {"param": "x", "value": "A" * 64, "body": "x=" + "A" * 64}
+            dynamic = {"measurements": {"rootfs": tmp, "binary": "httpd"},
+                       "results": [{"function": "formTest", "chain_index": 0,
+                                    "verdict": "dynamic_no_crash", "sink_category": "bof",
+                                    "source_param": "x", "rows": [{"req": req}]}]}
+            (folder / "dynamic.json").write_text(json.dumps(dynamic), encoding="utf-8")
+            fake = iter([{"ok": True, "pcs": {1}, "exit": None},
+                         {"ok": True, "pcs": {1}, "exit": None}])
+            with mock.patch.object(cf.dynamic_coverage, "collect_for_request",
+                                   side_effect=lambda request, **kw: next(fake)):
+                doc = cf.run_for_folder(folder, max_length=4096, max_rounds=4,
+                                        log=lambda *a: None)
+            self.assertFalse(doc["chains"][0]["positive"])
+            self.assertEqual(len(doc["chains"][0]["steps"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
