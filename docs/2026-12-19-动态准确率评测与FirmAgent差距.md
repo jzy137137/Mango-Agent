@@ -1,0 +1,90 @@
+# 动态准确率首测与 FirmAgent 差距（2026-12-19）
+
+## 1. 评测器与口径
+
+新增 `mango/evaluation/truth_dynamic.py`（`python -X utf8 -m mango.evaluation.truth_dynamic`），
+用于读取 `dynamic.json`，按函数汇总链级 verdict，再与 `data/truth-ac15.json` 的
+35 个 CVE-named 真值函数比较。`--overlay` 可把第二轮（补全静态模板后）的结果按
+`chain_index` 合并进 baseline。
+
+- **动态阳性**：该函数至少一条链是 `dynamic_crash` 或 `dynamic_confirmed`。
+- **已测真值函数召回** = 有动态阳性的已测真值函数 / 有动态结果的 truth 函数。
+- **全 35 真值的观测命中占比** = 有动态阳性的 truth 函数 / 35。尚未跑的 truth
+  函数不假装成“阴性”，所以这不是完整召回率。
+- 现阶段**没有 precision / accuracy**：`truth-ac15` 只有“CVE 点名的函数”这一层
+  正例标签，没有负例，也没有“某条链应不应该触发”的链级真值。因此评测器把
+  precision/accuracy 明确输出为 `null`，并保留原因。
+
+## 2. AC15 现有 15 函数的结果
+
+| 口径 | baseline（静态模板预算 3） | 补全模板后（预算 6） |
+|---|---:|---:|
+| 已测函数 | 15 | 15 |
+| 已测 truth 函数 | 15/35 | 15/35 |
+| 有动态阳性的函数 | 5 | 6 |
+| 已测真值函数的动态召回 | **33.3%**（5/15） | **40.0%**（6/15） |
+| 全 35 truth 的观测命中占比 | 14.3% | 17.1% |
+| 命令执行确认的函数 | 1 | 1 |
+| 至少一条崩溃链的函数 | 4 | 5 |
+| 链级 verdict | confirmed 2 / crash 5 / no_crash 11 | confirmed 2 / crash 7 / no_crash 9 |
+| precision / accuracy | 无法估计 | 无法估计 |
+
+补模板后新增有阳性的函数为 `formSetFirewallCfg`（`formWifiBasicSet` 原本已由另一条
+链崩过，所以函数数只从 5 增至 6）。当前阳性函数：
+`addWifiMacFilter`、`form_fast_setting_wifi_set`、`formSetFirewallCfg`、
+`formSetIptv`、`formWifiBasicSet`、`fromNatStaticSetting`。
+
+数字来自：
+[baseline](evidence/2026-12-19-dynamic-truth/truth-dynamic-baseline.json) /
+[expanded](evidence/2026-12-19-dynamic-truth/truth-dynamic-expanded.json)。
+注意：这 15 个是上游选择过的 truth 正例，不是随机样本；因此上面的 40% 只能说明
+这一批已测函数的动态检出率，不能外推成完整 AC15 召回率。
+
+## 3. FirmAgent 的 91% 是什么口径
+
+FirmAgent Table IV 在 **14 个固件样本、200 个 alert、182 个人工/实机确认的真实
+漏洞**上得到 **precision=91%**。这是 alert→真实漏洞的 precision，不是 recall。
+论文没有给出同一口径的 recall 数值。论文另有 91.8% 是自动生成 PoC 的有效率，
+94.2% 是 fuzzing 找到的 source point 占人工确认 source 的比例，二者也不是 recall。
+所以它不能和上面的 40% 直接相减比较。
+
+
+## 4. 逐项差距（按 FirmAgent 论文结构）
+
+| 环节 | FirmAgent | Mango 当前 | 差距/影响 |
+|---|---|---|---|
+| 静态前处理 | IDA 提取 handler、参数关键词字典、sink 范围和到 sink 的距离 | 有 handler/chain/sink 静态报告；但当前 35 个 truth 静态报告里只有 15 个函数有可用 HTTP endpoint，恰好也是已动态测的 15 个 | 其余 20 个无法进入动态执行：17 个有 dynamic_queue 但无 endpoint，3 个连 queue 都没有 |
+| 隐藏 URI / source 点 | 字典 + fuzzing 覆盖隐藏 URI 和参数 | 主要依赖页面/JS 映射和少量静态来源 | **当前最大覆盖缺口**：不是“请求没崩”，而是请求很可能没到对应 handler |
+| 运行时污点 | 自研插桩 QEMU 收集污点传播、间接调用信息 | gdb 断点记录 handler/source/sink wrapper 是否命中；没有运行时污点流 | 不能区分真实 data-flow 与被其他 handler 触发的公共 getter；`source_reached` 单独不能证明这条链被走到 |
+| 覆盖面反馈 | 用 QEMU 覆盖率/trace 和到 sink 的距离做 greybox fuzzing | 固定 6 个静态模板 + 可选 LLM 候选；没有覆盖率反馈，也没有变异循环 | 只能发现模板恰好能触发的漏洞；AC15 从 5→6 个阳性函数就说明了模板预算的敏感度 |
+| LLM taint / PoC | LLM 参与污点传播、约束补全、PoC 生成；报告 91.8% PoC 有效率 | 可选 `poc-assist` 只对 no_crash 链提出 1–3 个候选并做隔离验证；live 小样本 3 链 7 候选全 no-crash | 还没接入 taint 校验、约束求解或覆盖反馈，也不是主要召回来源 |
+| 评测 | 14 固件、200 alert、人工确认、precision 91% | 15/35 truth 函数；全是正例，无负样本、无逐链真值、无人工确认协议 | 只能报“已测 truth 子集召回”，不能报严格 precision/accuracy |
+
+## 5. 刚验证的一个关键差距：endpoint 不到 handler
+
+从 `mango-sync/runs/study-bench/ac15-truth35-regression/runs` 的 35 份静态报告看：
+
+- 32/35 有 `dynamic_queue`，共 54 条链；
+- 只有 15 个函数有真实 endpoint（而且正好就是之前动态测的 15 个）；
+- 另外 20 个中，17 个有 queue（例如 `formSetCfm`），3 个没有 queue。
+
+对 `formSetCfm` 用默认兜底路径 `/goform/formSetCfm` 试了一发动态并做 gdb 可达性：
+
+- HTTP 返回 200，`dynamic_no_crash`（2 条链）；
+- gdb 断点：handler **0** 次，公共 source getter 命中；`handler_reached=false`。
+- 即 `/goform/formSetCfm` 并不是它的 handler 路径，这次 no-crash 是**假阴性**。
+
+这一条证明了：下一阶段优先要补的不是“多放几个 BOF 模板”，而是 FirmAgent 的
+**隐藏 URI/参数字典发现 + 端点确认**；否则跑满 35 个函数也会把“没路由到 handler”
+误记成 no-crash。日志：[pilot reachability log](evidence/2026-12-19-dynamic-truth/pilot_C0179_formSetCfm_reachability.log)。
+
+## 6. 下一轮计划
+
+1. 对 truth35 的 17 个“有 queue、无 endpoint”函数做路由发现：从二进制字符串、
+   页面/JS 字典和 handler 注册表产生候选路径；用三对照 + gdb handler 命中确认，
+   把真实 endpoint 写回后跑动态验证。
+2. 建负例集合（非 CVE 函数、明确的非漏洞 handler）和人工确认协议；只有有了负例和
+   链级/函数级真值，才能把 precision/accuracy 作为正式指标。
+3. 在能稳定到 handler 的前提下，按论文加入基本块覆盖率/trace 和覆盖反馈变异
+   （先做小规模，不直接引入自定义 QEMU 插件）。
+4. 将 LLM 候选接入约束/字段补全，并纳入统一预算，避免 LLM 候选成为额外收益来源。
