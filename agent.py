@@ -743,6 +743,20 @@ def main():
                               help='把 gdb 确认的 endpoint 写回 report.json')
     endpoint_cli.add_argument('--no-write', action='store_true',
                               help='不写 endpoint-discovery.json')
+    guard_cli = sub.add_parser(
+        'guard-probe', help='从静态 guard 生成字段补齐候选并重打 no-crash 链')
+    guard_cli.add_argument('run_dir', help='已有 dynamic.json 的 Study 运行目录')
+    guard_cli.add_argument('--only', help='只处理函数名包含该子串的链')
+    guard_cli.add_argument('--max-payloads', type=int, default=6)
+    guard_cli.add_argument('--max-field-variants', type=int, default=16)
+    guard_cli.add_argument('--max-attempts', type=int, default=30)
+    guard_cli.add_argument('--binary')
+    guard_cli.add_argument('--rootfs')
+    guard_cli.add_argument('--arch')
+    guard_cli.add_argument('--host')
+    guard_cli.add_argument('--port', type=int)
+    guard_cli.add_argument('--bootstrap')
+    guard_cli.add_argument('--timeout', type=float)
     plan = sub.add_parser(
         'plan', help='确定性 planner：按 Study 状态自动调用动态验证和 BOF，不调用模型')
     plan.add_argument('run_dir', help='Study 运行目录')
@@ -1205,6 +1219,26 @@ def main():
             'confirmed': result.get('confirmed'),
             'candidate_paths': [row.get('path') for row in result.get('candidates') or []],
             'endpoint_discovery_json': str(folder / 'endpoint-discovery.json'),
+        }, ensure_ascii=False, indent=2))
+        return
+    if args.command == 'guard-probe':
+        from mango.dynamic import dynamic_guard_probe
+        folder = Path(args.run_dir).resolve(strict=True)
+        document = dynamic_guard_probe.run_for_folder(
+            folder, only=args.only, binary=args.binary, rootfs=args.rootfs,
+            arch=args.arch, host=args.host, port=args.port,
+            bootstrap_path=args.bootstrap, timeout=args.timeout,
+            max_payloads=args.max_payloads,
+            max_field_variants=args.max_field_variants,
+            max_attempts=args.max_attempts, write=True)
+        print(json.dumps({
+            'schema': document.get('schema'),
+            'chains': [{'chain_index': c.get('chain_index'),
+                        'original_verdict': c.get('original_verdict'),
+                        'probe_verdict': c.get('probe_verdict'),
+                        'positive': c.get('positive')}
+                       for c in document.get('chains') or []],
+            'report_json': str(folder / 'guard-probe.json'),
         }, ensure_ascii=False, indent=2))
         return
     if args.command == 'offline':

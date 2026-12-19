@@ -108,6 +108,9 @@ python -X utf8 agent.py reachability runs\study-xxx
 # 隐藏 endpoint 发现：候选路径必须被 gdb 的 handler 断点命中才确认
 python -X utf8 agent.py endpoint-discover runs\study-xxx --scan --rootfs D:\fw\squashfs-root --apply
 
+# 静态 guard 字段补齐：对 no-crash 链尝试完整表单字段，结果单独写 guard-probe.json
+python -X utf8 agent.py guard-probe runs\study-xxx
+
 # 可选 LLM PoC 候选：模型只提议；候选值与拒绝原因写入 poc-assist.json/md
 python -X utf8 agent.py poc-assist runs\study-xxx --only form_test --max-candidates 3
 # 可选：在 Linux+qemu 侧用隔离服务实际验证候选（不改 dynamic.json 判定）
@@ -173,6 +176,10 @@ python -X utf8 agent.py offline auto runs\study-xxx --profile ac15-httpd `
 - `endpoint-discover` 从页面/JS 扫描出的 endpoint 池和 handler 名称候选里选择路径，
   只有 gdb 的 handler 断点命中才写入 `endpoint-discovery.json`；`--apply` 才把
   确认的路径写回 `report.json` 的 `endpoints`。HTTP 200 或无响应都不算命中。
+- `guard-probe` 汇总同一函数多个 flow chain 的 guard：从 `sub_2BA8C` 字段名和
+  `strcmp` 字面量生成表单字段候选，配合 BOF/CI 载荷重打 no-crash 链；结果只写
+  `guard-probe.json`，不改 `dynamic.json` 的原 verdict。字段候选是 best-effort，
+  没命中不证明没漏洞。
 - `dyn` / `plan` 的 `--max-payloads` 默认改为 6，覆盖内置静态模板（BOF 5 个、
   命令注入 6 个）。AC15 15 函数对照中，11 条 no_crash 里有 2 条在补测未使用的
   静态模板后变成崩溃，并把 BOF 阈值从“未命中”推进到可测量结果。
