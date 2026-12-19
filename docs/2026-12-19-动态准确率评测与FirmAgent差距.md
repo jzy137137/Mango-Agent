@@ -153,3 +153,29 @@ endpoint**（27 条候选里 14 条命中，命中一次就确认该路径派发
 基础。试验日志：
 [coverage_trial_formSetCfm.log](evidence/2026-12-19-dynamic-truth/coverage_trial_formSetCfm.log)。
 新增 2 个 coverage 单元测试；全量回归 **301 tests OK（2 skipped）**。
+
+## 9. 静态 guard 字段提示找回 formSetCfm（2026-12-19 继续）
+
+`formSetCfm` 在正确 endpoint 下仍为 no_crash，原因是动态请求只发了
+`funcpara1`。静态 guard 显示 `funcname == "save_list_data"` 才会调用
+`sub_4EC58(funcpara1, funcpara2, 0x7E)`，里面才会走到 `sprintf(s, "%s.list%d", ...)`；
+而 `funcname` 等字段不在该 sink 链自己的 guard 里，必须汇总同一函数的所有
+flow chain guard 才能看到。
+
+按此发送完整字段 `funcname=save_list_data`、`funcpara2=AAAAA`，`funcpara1`
+分别为 64/200/512/1024/2048 字节 A：
+
+- 64B：no-crash
+- **200/512/1024/2048B：crash SIGSEGV / exit -11**
+
+新增 `mango/dynamic/guard_fields.py`：从多个 flow chain 汇总 `sub_2BA8C` 字段名、
+`strcmp` 字符串字面量，并枚举有界 field candidate；用汇总后的候选复测
+`save_list_data` 仍 crash，而 `LoadDhcpService` / `changelanip` 分支 no-crash。
+证据：[guard_fields_probe_formSetCfm.log](evidence/2026-12-19-dynamic-truth/guard_fields_probe_formSetCfm.log)、
+[guard_fields_candidate_probe_formSetCfm.log](evidence/2026-12-19-dynamic-truth/guard_fields_candidate_probe_formSetCfm.log)。
+
+如果把这一函数级新阳性计入，29 个已测 truth 函数中有阳性的将从 11 变为 **12/29 =
+41.4%**，全 35 truth 命中占比变为 12/35=34.3%。但这份 guard-field 证据还没有
+接入 `dynamic_runner` 的自动 verdict 流程，因此 `truth-dynamic-combined-29.json`
+保持原样；目前只能作为补充发现。这说明单发 source 参数是另一个真实假阴性来源，
+也对应 FirmAgent 用参数关键词字典/守卫条件来补全输入的做法。
