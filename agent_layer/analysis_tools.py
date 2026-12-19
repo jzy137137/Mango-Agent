@@ -51,17 +51,32 @@ def _extract_chains(ida, args):
     if isinstance(function, dict) and function.get('address'):
         address = str(function['address'])
     engine = _engine(ida)
+    used_engine = engine
     if engine == 'statement':
         rows = statement_taint.analyze(ida, address)
     elif engine in {'own_ctree', 'ctree'}:
         rows = ctree_taint.analyze(ida, address)
+    elif engine == 'auto':
+        rows = statement_taint.analyze(ida, address)
+        if not rows:
+            # Evidence-gated fallback: only when statement has no chain, try
+            # the may-flow engine (same source-to-sink chains used by study's
+            # hybrid mode).  This keeps already resolved targets on their
+            # baseline path and gives the agent a chance on no-chain targets.
+            fallback = _flow_chains(ida, {'address': address})
+            rows = fallback.get('chains') or []
+            if rows:
+                used_engine = 'flow_chains'
+        else:
+            used_engine = 'statement'
     else:
         raise ValueError(f'extract_chains does not support chain_engine={engine!r}')
     if not isinstance(rows, list):
         raise ValueError('analysis engine returned a non-list chain result')
     source_classes = _source_classes(ida, address, rows)
     return {'tool': 'extract_chains', 'address': address,
-            'requested_address': requested, 'engine': engine,
+            'requested_address': requested, 'engine': used_engine,
+            'requested_engine': engine,
             'count': len(rows), 'chains': rows,
             'source_classes': source_classes}
 

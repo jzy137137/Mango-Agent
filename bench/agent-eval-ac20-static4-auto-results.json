@@ -1,0 +1,218 @@
+[
+  {
+    "arm": "local",
+    "name": "formSetPPTPServer",
+    "address": "0x478690",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 4,
+    "tool_calls": 8,
+    "elapsed_seconds": 17.69,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "xrefs",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "triage_called": false,
+    "evidence_classes": {
+      "local_evidence": 8
+    },
+    "findings": [
+      [
+        "0x478690",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x478690",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "target_attributed": true,
+    "supported_addresses": [
+      "0x478690"
+    ],
+    "summary": "静态链证据显示，可达处理器 formSetPPTPServer（entry_role 为 handler）在非 apclient 分支下调用 sub_478164；该辅助函数用 websGetVar（classify_source 为 request_api）读取请求参数 startIp/endIp，随后把未限制字段宽度的值送入 sscanf 的 %[^.] 与 %s 转换，写入仅 8/40 字节的栈缓冲区 v10/v11/v12/v13，构成缓冲区溢出的静态风险假设。extract_chains(0x478690) 返回了从 request_api 源到该 bof 类 sink 的链，且辅助函数已反编译解析并归属到该 handler。此为静态假设，未验证运行时可达性、认证状态及实际输入长度。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261219-210252-e1788e"
+  },
+  {
+    "arm": "local",
+    "name": "form_fast_setting_wifi_set",
+    "address": "0x442148",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 4,
+    "tool_calls": 12,
+    "elapsed_seconds": 16.29,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "decompile",
+      "decompile",
+      "decompile",
+      "extract_chains",
+      "callers",
+      "backward_slices"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "triage_called": false,
+    "evidence_classes": {
+      "local_evidence": 12
+    },
+    "findings": [
+      [
+        "0x442148",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x442148",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "target_attributed": true,
+    "supported_addresses": [
+      "0x442148"
+    ],
+    "summary": "静态链证据显示：可达 handler form_fast_setting_wifi_set(0x442148) 经 helper sub_441F30 从请求参数 timeZone 取值，并在未限定宽度的情况下用 sscanf(\"%[^:]:%s\") 写入各仅 4 字节的栈缓冲区 v8/v9，随后还有 strcpy((char *)&v7, v9) 写入同尺寸目标，形成请求输入到不安全写 sink 的静态路径，支持缓冲区溢出假设（未做动态验证）。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261219-210310-d9f8f6"
+  },
+  {
+    "arm": "local",
+    "name": "formSetPPTPUserList",
+    "address": "0x479714",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 9,
+    "tool_calls": 19,
+    "elapsed_seconds": 29.2,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "decompile",
+      "decompile",
+      "decompile",
+      "classify_source",
+      "function_by_name",
+      "callers",
+      "decompile",
+      "callers",
+      "classify_source",
+      "backward_slices",
+      "backward_slices",
+      "xrefs",
+      "xrefs",
+      "function_by_name"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "triage_called": false,
+    "evidence_classes": {
+      "local_evidence": 19
+    },
+    "findings": [
+      [
+        "0x479714",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x479714",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "target_attributed": true,
+    "supported_addresses": [
+      "0x479714"
+    ],
+    "summary": "静态分析支持 formSetPPTPUserList（0x479714）存在请求驱动的栈缓冲区溢出风险假设：该函数为可达 handler，请求参数 list 经 websGetVar 进入 set_pptpuser_list，在 getEachListFromWeb 中使用无宽度限制的 %[^;] / %s sscanf 写入 456 字节的 v33 及相邻栈缓冲区，并且后续 sprintf/strcpy 也缺少长度约束；此外 GetValue 的配置值路径也可进入无宽度 sscanf，但配置源不满足严格请求源守卫。未证明可利用性或运行时边界，需人工复核。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261219-210326-f8e2cc"
+  },
+  {
+    "arm": "local",
+    "name": "fromSetSysTime",
+    "address": "0x496834",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "supported",
+    "rounds": 3,
+    "tool_calls": 8,
+    "elapsed_seconds": 14.52,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "decompile",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "triage_called": false,
+    "evidence_classes": {
+      "local_evidence": 8
+    },
+    "findings": [
+      [
+        "0x496834",
+        "supported"
+      ],
+      [
+        "0x496834",
+        "supported"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x496834",
+        "supported"
+      ],
+      [
+        "0x496834",
+        "supported"
+      ]
+    ],
+    "target_supported": true,
+    "target_attributed": true,
+    "supported_addresses": [
+      "0x496834",
+      "0x496834"
+    ],
+    "summary": "静态分析显示 fromSetSysTime 是可达 handler，其 \"timeType\" 取值为 \"sync\" 时调用 sub_4960C4；该 helper 从请求参数 timeZone 取得外部输入，并直接通过 strcpy 写入栈上固定缓冲区 v6[8]（16 字节），另一分支还在 sscanf 的 %[^:] 和 %s 无宽度限制。另一 manual 分支 sub_4964A4 也对请求参数 time 使用无宽度限制的 sscanf 写入固定栈缓冲区。链证据和可达性均已建立，存在请求输入到栈缓冲区溢出的静态风险假设；运行时输入长度、认证状态和实际可达路径尚需动态或人工验证。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261219-210356-10fac5"
+  }
+]

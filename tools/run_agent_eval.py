@@ -95,7 +95,8 @@ def _state_summary(state, case):
     }
 
 
-def run_case(case, arm, manifest, timeout, max_rounds=10, max_tools=24):
+def run_case(case, arm, manifest, timeout, max_rounds=10, max_tools=24,
+             chain_engine=None):
     binary = manifest['binary']
     focus = case.get('focus') or 'general'
     label = LABELS.get(case.get('truth') or case.get('focus') or '', '漏洞')
@@ -109,6 +110,8 @@ def run_case(case, arm, manifest, timeout, max_rounds=10, max_tools=24):
         command += [task, '--binary', binary, '--focus', focus, '--objective', 'balanced',
                     '--seed', case['address'], '--max-rounds', str(max_rounds),
                     '--max-tools', str(max_tools)]
+        if chain_engine:
+            command += ['--chain-engine', chain_engine]
     elif arm == 'complete':
         rootfs = manifest.get('rootfs') or ''
         task = (f"调用 plugin.fwmap.triage 对 rootfs 做完整分析，并直接采用它的最终 "
@@ -168,6 +171,9 @@ def main():
     parser.add_argument('--timeout', type=int, default=900)
     parser.add_argument('--max-rounds', type=int, default=10)
     parser.add_argument('--max-tools', type=int, default=24)
+    parser.add_argument('--chain-engine',
+                        choices=('statement', 'own_ctree', 'ctree', 'auto'),
+                        help='Agent local extract_chains engine; auto falls back only when statement has no chain')
     args = parser.parse_args()
     manifest = json.loads(Path(args.manifest).read_text(encoding='utf-8'))
     cases = manifest.get('cases') or []
@@ -184,7 +190,8 @@ def main():
                 continue
             print(f"[{arm}] {case['name']} {case['address']}", flush=True)
             result = run_case(case, arm, manifest, args.timeout,
-                              max_rounds=args.max_rounds, max_tools=args.max_tools)
+                              max_rounds=args.max_rounds, max_tools=args.max_tools,
+                              chain_engine=args.chain_engine if arm == 'local' else None)
             row = {'arm': arm, 'name': case['name'], 'address': case['address'],
                    'label': case.get('label'), 'truth': case.get('truth')}
             row.update(result)

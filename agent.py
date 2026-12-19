@@ -1508,6 +1508,9 @@ def main():
                          help='本次期望的 wall-clock 秒数；低于 profile 估算时自动降档')
     explore.add_argument('--plan', action='store_true',
                          help='用有限动作集搜索并给模型一条成本感知的建议路径')
+    explore.add_argument('--chain-engine',
+                         choices=('statement', 'own_ctree', 'ctree', 'auto'),
+                         help='Agent extract_chains 的链引擎；auto = statement 无链时回退 flow_chains')
     explore.add_argument('--escalate', action='store_true',
                          help='API 运行未 supported 时，用更大预算复跑一次')
     auto = sub.add_parser('auto', help='一条命令：任务 → explore；通过 objective 控制速度和证据深度')
@@ -1520,6 +1523,9 @@ def main():
                       help='本次期望的 wall-clock 秒数；低于 profile 估算时自动降档')
     auto.add_argument('--plan', action='store_true',
                       help='用有限动作集搜索并给模型一条成本感知的建议路径')
+    auto.add_argument('--chain-engine',
+                      choices=('statement', 'own_ctree', 'ctree', 'auto'),
+                      help='Agent extract_chains 的链引擎；auto = statement 无链时回退 flow_chains')
     auto.add_argument('--escalate', action='store_true',
                       help='API 运行未 supported 时，用更大预算复跑一次')
     auto.add_argument('--allow-mango', action='store_true', help='显式允许模型调用 Mango')
@@ -1842,6 +1848,8 @@ def main():
     if args.command == 'explore':
         if not isinstance(args.task, str) or len(args.task) > 4000:
             raise ValueError('Task must be at most 4000 characters')
+        if getattr(args, 'chain_engine', None):
+            config['chain_engine'] = args.chain_engine
         route = command_route(args, config, 'autonomous_static_analysis')
         if route:
             if args.task or args.max_rounds is not None or args.max_tools is not None:
