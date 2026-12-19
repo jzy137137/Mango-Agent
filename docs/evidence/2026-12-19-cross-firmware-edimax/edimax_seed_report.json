@@ -1,0 +1,251 @@
+{
+  "schema": "mango-study-seed/1",
+  "function": "formStaDrvSetup",
+  "address": "0x4914e8",
+  "binary": "/home/vboxuser/cross-fw/edimax/rootfs/bin/webs",
+  "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958",
+  "architecture": "mipsel",
+  "flow": {
+    "chains": [
+      {
+        "source": {
+          "api": "websGetVar",
+          "kind": "external_direct",
+          "arguments": [
+            "a1",
+            "\"rootAPmac\""
+          ],
+          "source_param": "rootAPmac",
+          "function_address": "0x4914e8"
+        },
+        "sink": {
+          "api": "system",
+          "sink_category": "ci",
+          "arguments": [
+            "cmd"
+          ],
+          "via": "cmd",
+          "function_address": "0x4914e8"
+        },
+        "guard": "while (*pcVar14 != ';') { pcVar14++; }\u0000sprintf(acStack, \"echo '%s' > /tmp/apcli0_rootMAC\", pcVar9)"
+      }
+    ]
+  },
+  "dynamic_queue": [
+    {
+      "function": "formStaDrvSetup",
+      "address": "0x4914e8",
+      "chain_index": 0,
+      "source": "websGetVar",
+      "source_param": "rootAPmac",
+      "sink": "system",
+      "sink_category": "ci"
+    }
+  ],
+  "endpoints": [
+    {
+      "endpoint": "/goform/formStaDrvSetup",
+      "handler_name": "formStaDrvSetup",
+      "handler_address": "0x4914e8",
+      "mapping_status": "found",
+      "source": "fwmap-public-case-2026-11-25",
+      "method": "fwmap_public_static_case"
+    }
+  ],
+  "reviews": [],
+  "keep": {
+    "decision": "seeded-from-fwmap-static-case"
+  },
+  "notes": [
+    "Seeded dynamic verification from fwmap's public Edimax case; not a Mango static Study."
+  ],
+  "dynamic": {
+    "schema": "mango-dynamic/1",
+    "runtime": "chroot+qemu-mipsel",
+    "counts": {
+      "crash": 0,
+      "no-crash": 0,
+      "no-listener": 0,
+      "not-run": 0,
+      "env-broken": 0,
+      "exec-confirmed": 1
+    },
+    "verdicts": {
+      "dynamic_confirmed": 1,
+      "dynamic_crash": 0,
+      "dynamic_unverified": 0,
+      "dynamic_no_crash": 0
+    },
+    "positive": 1,
+    "retry_on_error": true,
+    "control": "no-crash",
+    "env_broken": false,
+    "measurements": {
+      "arch": "mipsel",
+      "runtime": "chroot+qemu-mipsel",
+      "binary": "/home/vboxuser/cross-fw/edimax/rootfs/bin/webs",
+      "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958",
+      "port": 80,
+      "dry_run": false,
+      "max_payloads": 6,
+      "timeout": 4.0,
+      "cmd": "cp /etc/passwd /tmp/fwmap_mango_proof",
+      "check": "/tmp/fwmap_mango_proof",
+      "one_shot": true,
+      "retry_on_error": true,
+      "rootfs": "/home/vboxuser/cross-fw/edimax/rootfs",
+      "host": "127.0.0.1",
+      "bootstrap_path": null
+    },
+    "chains": [
+      {
+        "chain_index": 0,
+        "function": "formStaDrvSetup",
+        "source_param": "rootAPmac",
+        "sink": "system",
+        "sink_category": "ci",
+        "endpoint": "/goform/formStaDrvSetup",
+        "verdict": "dynamic_confirmed",
+        "rows": 1,
+        "retried": false
+      }
+    ],
+    "report_json": "/home/vboxuser/cross-fw/edimax/study-mango/dynamic.json",
+    "report_md": "/home/vboxuser/cross-fw/edimax/study-mango/dynamic.md"
+  },
+  "dynamic_validation": "performed",
+  "triage": {
+    "schema": "firmware-study-triage/1",
+    "chains": 1,
+    "sites": 1,
+    "groups": 1,
+    "compression": 1.0,
+    "bucket_counts": {
+      "A": 0,
+      "B": 0,
+      "C": 1,
+      "D": 0
+    },
+    "bucket_labels": {
+      "A": "必看：外部/推断源 + 命令执行或无界拷贝",
+      "B": "快看：弱/配置来源 + 危险调用，或外部输入 + 有界写入",
+      "C": "低优先：有界/常量/重复路径",
+      "D": "查漏：0 链但存在危险调用线索"
+    },
+    "sites_view": [
+      {
+        "site_id": "S001",
+        "function": "0x4914e8",
+        "address": "0x4914e8",
+        "sink": "system",
+        "code": "",
+        "bucket": "C",
+        "paths": 1,
+        "sources": [
+          {
+            "api": "websGetVar",
+            "kind": "external_direct"
+          }
+        ],
+        "chain_indices": [
+          0
+        ],
+        "memory_write": null,
+        "endpoint_status": "mapped",
+        "endpoints": [
+          "/goform/formStaDrvSetup"
+        ],
+        "reachability": "mapped",
+        "auth_status": "unknown",
+        "auth_evidence": null,
+        "cve": [],
+        "dynamic_verdicts": [
+          "dynamic_confirmed"
+        ],
+        "group_id": "G001"
+      }
+    ],
+    "groups_view": [
+      {
+        "group_id": "G001",
+        "function": "0x4914e8",
+        "address": "0x4914e8",
+        "sink": "system",
+        "site_ids": [
+          "S001"
+        ],
+        "paths": 1,
+        "buckets": [
+          "C"
+        ],
+        "sources": [
+          {
+            "api": "websGetVar",
+            "kind": "external_direct"
+          }
+        ],
+        "endpoints": [
+          "/goform/formStaDrvSetup"
+        ],
+        "reachability": "mapped",
+        "auth_status": "unknown",
+        "dynamic_verdicts": [
+          "dynamic_confirmed"
+        ]
+      }
+    ],
+    "functions": [
+      {
+        "function": "0x4914e8",
+        "address": "0x4914e8",
+        "sites": 1,
+        "paths": 1,
+        "buckets": {
+          "A": 0,
+          "B": 0,
+          "C": 1
+        },
+        "site_ids": [
+          "S001"
+        ],
+        "endpoint_status": "mapped",
+        "endpoints": [
+          "/goform/formStaDrvSetup"
+        ],
+        "reachability": "mapped",
+        "auth_status": "unknown",
+        "auth_evidence": null,
+        "cve": false,
+        "dynamic_verdicts": [
+          "dynamic_confirmed"
+        ]
+      }
+    ],
+    "no_chain": [],
+    "dynamic": {
+      "schema": "mango-dynamic/1",
+      "runtime": "chroot+qemu-mipsel",
+      "counts": {
+        "crash": 0,
+        "no-crash": 0,
+        "no-listener": 0,
+        "not-run": 0,
+        "env-broken": 0,
+        "exec-confirmed": 1
+      },
+      "verdicts": {
+        "dynamic_confirmed": 1,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive": 1,
+      "control": "no-crash",
+      "env_broken": false,
+      "retry_on_error": true,
+      "report_json": "/home/vboxuser/cross-fw/edimax/study-mango/dynamic.json",
+      "report_md": "/home/vboxuser/cross-fw/edimax/study-mango/dynamic.md"
+    },
+    "meaning": "分诊只是减少人工入口；原始链与证据不变，分桶不代表漏洞结论"
+  }
+}
