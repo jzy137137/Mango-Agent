@@ -591,6 +591,9 @@ def main():
     study.add_argument('--retry-failed', action='store_true')
     study.add_argument('--add-questions', type=int, default=0)
     study.add_argument('--add-tools', type=int, default=0)
+    study.add_argument('--chain-engine',
+                       choices=('statement', 'own_ctree', 'hybrid', 'backward', 'may_flow'),
+                       help='覆盖配置中的静态链引擎；AC20 unresolved 可用 hybrid（statement+backward）')
     study.add_argument('--model', action='store_true', help='显式调用配置的外部模型提取事实')
     study.add_argument('--dynamic', action='store_true', help='静态完成后接着做动态验证（需 Linux+qemu）')
     study.add_argument('--rootfs', help='动态验证用的解包 rootfs')
@@ -935,7 +938,10 @@ def main():
     if args.command == 'study':
         from mango.tools.study_pipeline import Pipeline
         folder = Path(args.run_dir).resolve() if args.run_dir else ROOT / 'runs' / ('study-' + uuid.uuid4().hex[:12])
-        pipeline = Pipeline(args.binary, args.address, config, IDA(config), folder,
+        study_config = config
+        if getattr(args, 'chain_engine', None):
+            study_config = dict(config, chain_engine=args.chain_engine)
+        pipeline = Pipeline(args.binary, args.address, study_config, IDA(study_config), folder,
                             args.max_tools, args.depth, args.max_questions)
         if args.retry_failed:
             pipeline.retry_failed(args.add_questions, args.add_tools)
