@@ -1,0 +1,215 @@
+[
+  {
+    "arm": "local",
+    "name": "formSetPPTPServer",
+    "address": "0x478690",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "insufficient_evidence",
+    "rounds": 7,
+    "tool_calls": 12,
+    "elapsed_seconds": 23.97,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "decompile",
+      "backward_slices",
+      "flow_chains",
+      "extract_chains",
+      "callers",
+      "callees"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "triage_called": false,
+    "evidence_classes": {
+      "local_evidence": 12
+    },
+    "findings": [
+      [
+        "0x478690",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x478690",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_supported": false,
+    "target_attributed": false,
+    "supported_addresses": [],
+    "summary": "无法建立 formSetPPTPServer(0x478690) 的缓冲区溢出静态风险假设。针对 seed 调用的 flow_chains 虽发现 websGetVar 的 startIp/endIp 经无宽度 sscanf 与 sprintf 写入本地数组（E0009），但 extract_chains(0x478690) 未产出任何 source-to-sink 链（E0008 均为 unresolved），不满足 supported guard。实际含 sink 的 helper sub_478164 虽有 request_api 来源的候选链（E0010），但 callers(0x478164) 与 callees(0x478690) 均为空（E0011/E0012），无法静态确认其由 seed handler 调用，因此不能归因为 handler 级 finding。当前证据不足以判定存在或不存在溢出，需进一步的调用关系和函数内路径佐证。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261219-205526-046a73"
+  },
+  {
+    "arm": "local",
+    "name": "form_fast_setting_wifi_set",
+    "address": "0x442148",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "insufficient_evidence",
+    "rounds": 7,
+    "tool_calls": 16,
+    "elapsed_seconds": 21.33,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "decompile",
+      "decompile",
+      "decompile",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "classify_source",
+      "extract_chains",
+      "entry_role"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "triage_called": false,
+    "evidence_classes": {
+      "": 1,
+      "local_evidence": 15
+    },
+    "findings": [
+      [
+        "0x442148",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x442148",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_supported": false,
+    "target_attributed": false,
+    "supported_addresses": [],
+    "summary": "静态证据显示 form_fast_setting_wifi_set 是可达 handler，并在 ssid 非空时经 sub_441F30 处理请求参数 timeZone；sub_441F30 中 websGetVar 请求源到达 4 字节 v7/v8/v9 缓冲区上的 sscanf/strcpy bof sink。但严格 guard 要求直接对 handler 0x442148 的 extract_chains 返回至少一条链，而该调用实际返回 count=0、chains=[]。因此未能独立建立 handler 级的 request-to-sink 链，结论为 insufficient_evidence。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261219-205550-0805d4"
+  },
+  {
+    "arm": "local",
+    "name": "formSetPPTPUserList",
+    "address": "0x479714",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "budget_exhausted",
+    "review": "insufficient_evidence",
+    "rounds": 10,
+    "tool_calls": 20,
+    "elapsed_seconds": 27.17,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "callees",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "backward_slices",
+      "extract_chains",
+      "function_by_name",
+      "function_by_name",
+      "decompile",
+      "decompile",
+      "classify_source",
+      "callers",
+      "xrefs",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "triage_called": false,
+    "evidence_classes": {
+      "local_evidence": 20
+    },
+    "findings": [],
+    "target_findings": [],
+    "target_supported": false,
+    "target_attributed": false,
+    "supported_addresses": [],
+    "summary": "达到查询/轮次上限，未完成结论。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261219-205612-180d3c"
+  },
+  {
+    "arm": "local",
+    "name": "fromSetSysTime",
+    "address": "0x496834",
+    "label": "positive",
+    "truth": "overflow",
+    "status": "completed",
+    "review": "insufficient_evidence",
+    "rounds": 7,
+    "tool_calls": 14,
+    "elapsed_seconds": 22.03,
+    "tools": [
+      "functions",
+      "string_page",
+      "decompile",
+      "extract_chains",
+      "entry_role",
+      "classify_source",
+      "decompile",
+      "decompile",
+      "backward_slices",
+      "callers",
+      "decompile",
+      "function_by_name",
+      "extract_chains",
+      "decompile"
+    ],
+    "plugin_tools": [],
+    "complete_called": false,
+    "triage_called": false,
+    "evidence_classes": {
+      "local_evidence": 14
+    },
+    "findings": [
+      [
+        "0x496834",
+        "insufficient_evidence"
+      ],
+      [
+        "0x496834",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_findings": [
+      [
+        "0x496834",
+        "insufficient_evidence"
+      ],
+      [
+        "0x496834",
+        "insufficient_evidence"
+      ]
+    ],
+    "target_supported": false,
+    "target_attributed": false,
+    "supported_addresses": [],
+    "summary": "fromSetSysTime 被判定为注册 handler，且 websGetVar 属于请求输入源；静态反编译显示 manual 分支通过 sub_4964A4 将 time 参数送入无宽度限制的 sscanf，辅助证据也显示该参数传播到 sscanf。但 extract_chains(0x496834) 对 handler 本身未返回任何 source-to-sink 链，严格 supported guard 要求 finding 地址本身具备 extract_chains 链，因此不能把 helper 级链直接作为 fromSetSysTime 的独立 supported finding。sync 分支的 strcpy 风险同样缺少 handler 级 extract_chains 链。缓冲区精确容量、请求长度限制、鉴权与运行时可达性均未验证，故以 insufficient_evidence 结束。",
+    "error": null,
+    "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261219-205639-34de29"
+  }
+]
