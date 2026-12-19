@@ -88,3 +88,42 @@ FirmAgent Table IV 在 **14 个固件样本、200 个 alert、182 个人工/实�
 3. 在能稳定到 handler 的前提下，按论文加入基本块覆盖率/trace 和覆盖反馈变异
    （先做小规模，不直接引入自定义 QEMU 插件）。
 4. 将 LLM 候选接入约束/字段补全，并纳入统一预算，避免 LLM 候选成为额外收益来源。
+
+## 7. 第二轮：候选 endpoint + gdb handler 确认（2026-12-19 继续）
+
+对 16 个“有 queue、无 endpoint”的函数，先使用页面/JS 扫描结果、fwmap endpoint
+清单和 handler 名称 token 匹配生成 27 条候选路径，再用 `probe_request` 对
+**每个候选路径下 handler 地址断点是否命中** 做确认。结果：**14 个函数找到真实
+endpoint**（27 条候选里 14 条命中，命中一次就确认该路径派发到目标 handler；
+`formSetCfm` 除 handler 外 source 也命中）。
+
+确认到的路径包括 `formSetCfm -> /goform/setcfm`、`formSetVirtualSer ->
+/goform/SetVirtualServerCfg`、`setSchedWifi -> /goform/openSchedWifi`、
+`setSmartPowerManagement -> /goform/PowerSaveSet` 等；完整对照见
+[endpoint-discovery.json](evidence/2026-12-19-dynamic-truth/endpoint-discovery.json)。
+把确认后的 endpoint 写回副本，再以 `max_payloads=6` 跑动态验证，新增 14 个已测
+函数（24 条链）：
+
+- 新增动态结果：**8 条链 crash、16 条 no-crash**；
+- 新增有动态阳性的函数 5 个：`formSetPPTPUserList`、`formSetVirtualSer`、
+  `fromAdvSetLanip`、`fromSetRouteStatic`、`setSmartPowerManagement`；
+- 与之前的 15 个函数合并：**29/35 个 truth 函数已测，42 条链，
+  dynamic_crash=15、dynamic_confirmed=2、dynamic_no_crash=25**；
+- 函数级有动态阳性证据 **11/29 = 37.9%**（其中命令执行确认 1 个、崩溃 10 个）；
+- 全 35 truth 的已命中占比 **11/35 = 31.4%**（仍未测完 6 个）。
+
+这使已测 truth 函数从 15 增加到 29，有阳性证据的函数从 6 增加到 11。注意
+新增 14 个函数的子集阳性率是 5/14=35.7%，和之前 6/15=40% 不矛盾，不能只挑
+更高的数字报。precision/accuracy 仍然是 `null`，原因不变。
+
+合并后的评测：[truth-dynamic-combined-29.json](evidence/2026-12-19-dynamic-truth/truth-dynamic-combined-29.json)；
+14 个函数的动态结果摘要：[discovered14-batch-summary.json](evidence/2026-12-19-dynamic-truth/discovered14-batch-summary.json)。
+
+仍未进入动态的 6 个 truth 函数：
+
+- 有 queue 但猜测 endpoint 没命中：`formWifiWpsStart`、`formSetQosBand`、
+  `R7WebsSecurityHandler`；
+- 没有 dynamic queue：`formQuickIndex`、`formSetSafeWanWebMan`、`fromWizardHandle`。
+
+当前 endpoint candidate probe 还是一次 VM 侧脚本（`runs/truth35-dynamic-20261219/`）；
+下一步需要把候选生成 + gdb 确认固化为可复用的动态模块/CLI，并补回归测试。
