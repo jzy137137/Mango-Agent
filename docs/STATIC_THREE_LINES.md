@@ -43,6 +43,9 @@ python -X utf8 agent.py study <ELF> --address 0x... [--model] [--dynamic]
 
 `--model` 是可选的事实复核；不加模型也能跑纯规则。
 
+链引擎可显式选择，或用 `--chain-engine auto`：先用 `statement`，只有在
+`statement` 没有链时才回退 `hybrid`（may-flow + backward）。
+
 ```mermaid
 flowchart TD
     A["入口<br/>study --address<br/>或 batch --method study"] --> B["读目标函数<br/>decompile / callers / xrefs"]
