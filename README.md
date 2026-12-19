@@ -101,6 +101,11 @@ python -X utf8 agent.py observe runs\study-xxx --binary D:\fw\squashfs-root\bin\
 # 一页动态报告：汇总服务健康/登录日志/动态验证/BOF/planner
 python -X utf8 agent.py dynamic-report runs\study-xxx
 
+# 动态前只读环境检查（供终端/页面按钮判断 ready，不启动目标）
+python -X utf8 agent.py dyn-doctor runs\study-xxx \
+  --binary D:\fw\squashfs-root\bin\httpd --rootfs D:\fw\squashfs-root \
+  --host 192.168.0.1 --bootstrap /main.html
+
 # 请求可达性：用 gdb 断点记录请求是否执行到 handler / 输入 getter / sink wrapper
 python -X utf8 agent.py reachability runs\study-xxx
 # 默认只查 no_crash/未验证链；--all 查所有链，--only 可按函数名过滤
@@ -175,6 +180,10 @@ python -X utf8 agent.py offline auto runs\study-xxx --profile ac15-httpd `
 - `dynamic-report` 把已有的 `health.json`、`dynamic.json`、`bof*.json` 和
   `planner.json` 汇总成 `dynamic-report.html`/`.json`，只读已有产物，不重新执行或
   改变判定。支持档案观察和确定性 planner 完成后会自动刷新这份报告。
+- `dyn-doctor` 是动态验证前的只读接口：检查 report、dynamic_queue、binary/SHA256、
+  arch、rootfs、qemu runtime 和 Linux 平台，输出 `ready`、带 `required` 的 checks、
+  `suggestions` 与可直接执行的 `next_command`。它不启动服务、不写 verdict；终端或
+  页面据此决定「开始动态」按钮是否可点。
 - `reachability` 把 gdb 断点命中的请求写到 `reachability.json` / `reachability.md`，
   并在动态报告里显示。它只证明请求执行到了地址，不证明污点到达 sink，也不改变
   现有动态判定；sink wrapper 地址来自静态元数据，未命中也不能反推 sink 未执行。
