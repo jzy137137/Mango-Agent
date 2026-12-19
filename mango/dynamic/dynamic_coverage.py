@@ -1,0 +1,110 @@
+"""Small QEMU execution-coverage helper for dynamic requests.
+
+This is the first Mango slice of FirmAgent's coverage feedback: run one request
+under qemu-user with ``-d exec,nochain``, keep only guest PCs from the target
+program's address window, and return the unique basic-block entry set.  It is
+a coverage signal, not taint proof; normal dynamic verdicts stay unchanged.
+"""
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import time
+import uuid
+from pathlib import Path
+
+PC_RE = re.compile(r"\[[0-9a-f]+/([0-9a-f]+)/")
+
+
+def parse_pcs(text: str) -> set[int]:
+    """Extract guest PC values from QEMU ``-d exec`` Trace lines."""
+    return {int(value, 16) for value in PC_RE.findall(text or "")}
+
+
+def coverage_command(runtime: dict, startup_args, trace_path: str,
+                     dfilter: str | None = None) -> list[str]:
+    """Build the chroot qemu command with exec tracing and optional range."""
+    cmd = ["chroot", runtime["root"], runtime["guest_qemu"],
+           "-d", "exec,nochain"]
+    if dfilter:
+        cmd += ["-dfilter", dfilter]
+    cmd += ["-D", trace_path, runtime["guest_bin"], *list(startup_args or [])]
+    return cmd
+
+
+def collect_for_request(request: dict, *, arch: str, rootfs: str, binary: str,
+                        host: str, port: int, bootstrap_path: str | None = None,
+                        timeout: float = 4.0, ready_timeout: float = 15.0,
+                        dfilter: str | None = None, startup_args=None,
+                        log=print) -> dict:
+    """Collect unique executed PCs for one request; does not alter verdicts.
+
+    ``dfilter`` follows QEMU's ``start..end`` syntax (for example the executable
+    segment of the target).  Without it the trace can be very large.
+    """
+    from mango.dynamic import dynamic_bof_offset as offset_probe
+    from mango.dynamic import dynamic_runner
+    runtime, reason = offset_probe.prepare_runtime(arch, rootfs, binary)
+    if not runtime:
+        raise ValueError(reason or "无法准备 qemu runtime")
+    if startup_args is None:
+        startup_args = (dynamic_runner.find_runtime(arch, rootfs, binary) or {}).get("args") or []
+    token = uuid.uuid4().hex[:12]
+    guest_trace = f"/tmp/mango_cov_{token}.log"
+    host_trace = Path(rootfs) / guest_trace.lstrip("/")
+    host_err = Path(rootfs) / "tmp" / f"mango_cov_{token}.err"
+    host_trace.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        host_trace.unlink()
+    except FileNotFoundError:
+        pass
+    cmd = coverage_command(runtime, startup_args, guest_trace, dfilter=dfilter)
+    result = {"ok": False, "ready": False, "cookie": False, "sent": False,
+              "pcs": set(), "lines": 0, "bytes": 0, "error": "", "exit": None}
+    proc = None
+    try:
+        env = dict(os.environ)
+        env.update(runtime.get("env") or {})
+        with host_err.open("wb") as err:
+            proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=err,
+                                    stderr=subprocess.STDOUT, cwd=runtime["root"],
+                                    env=env, start_new_session=True)
+            ready, cookie, ready_error = offset_probe._wait_service(
+                host, port, bootstrap_path, ready_timeout, proc)
+            result["ready"] = bool(ready)
+            result["cookie"] = bool(cookie)
+            if not ready:
+                result["error"] = ready_error or "服务未就绪"
+                return result
+            sent, send_error = offset_probe._send_payload(
+                request, host, port, cookie, timeout)
+            result["sent"] = bool(sent)
+            result["ok"] = bool(sent)
+            result["error"] = send_error or ""
+            time.sleep(0.7)
+            result["exit"] = proc.poll()
+    except Exception as exc:                                  # noqa: BLE001
+        result["error"] = f"{type(exc).__name__}: {exc}"
+    finally:
+        try:
+            offset_probe._kill(proc)
+        except Exception:                                    # noqa: BLE001
+            pass
+        try:
+            raw = host_trace.read_bytes()
+        except OSError:
+            raw = b""
+        result["bytes"] = len(raw)
+        text = raw.decode("latin-1", "replace")
+        result["lines"] = text.count("\n")
+        result["pcs"] = parse_pcs(text)
+        for path in (host_trace, host_err):
+            try:
+                path.unlink()
+            except OSError:
+                pass
+    return result
+
+
+__all__ = ["coverage_command", "parse_pcs", "collect_for_request"]
