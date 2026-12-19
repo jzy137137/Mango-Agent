@@ -1,0 +1,247 @@
+{
+  "schema": "mango-profile-health/1",
+  "status": "ok",
+  "health_ok": true,
+  "service_started": true,
+  "binary": "/home/vboxuser/obs-dir615c2-offline-auto-20261218-dir615c2-login-bc418e90-20261218T081020Z-7a52-runwork/rootfs/sbin/httpd",
+  "binary_sha256": "2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519",
+  "rootfs": "/home/vboxuser/obs-dir615c2-offline-auto-20261218-dir615c2-login-bc418e90-20261218T081020Z-7a52-runwork/rootfs",
+  "arch": "mips",
+  "runtime": "chroot+qemu-mips",
+  "host": "127.0.0.1",
+  "port": 80,
+  "bootstrap_path": null,
+  "timeout": 8.0,
+  "profile": {
+    "name": "dir615c2-login",
+    "version": 2,
+    "display": "D-Link DIR-615 C2（登录请求 + 系统日志采集）",
+    "model": "DIR-615C2",
+    "arch": "mips",
+    "binary": "/home/vboxuser/obs-dir615c2-offline-auto-20261218-dir615c2-login-bc418e90-20261218T081020Z-7a52-runwork/rootfs/sbin/httpd",
+    "expected_sha256": "2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519",
+    "program_sha256": "2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519",
+    "build_verified": true,
+    "profile_digest": "89af8b51fd8ee7224bce0426153785b53c5a88d4530b7949d0454ddf83acb446",
+    "notes": "登录请求用每次运行独立的无敏感标记口令（故意失败），同时起 syslogd 采集 /var/log/messages；请求前后各通过同一 syslog 通道写一条控制记录，验证采集通道确实能落盘。检查时只看请求窗口新增行：先按本次标记确认归属，再比较被检查字段的完整值。"
+  },
+  "profile_summary": {
+    "name": "dir615c2-login",
+    "version": 2,
+    "display": "D-Link DIR-615 C2（登录请求 + 系统日志采集）",
+    "model": "DIR-615C2",
+    "arch": "mips",
+    "expected_sha256": "2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519",
+    "model_binary": "sbin/httpd",
+    "profile_digest": "89af8b51fd8ee7224bce0426153785b53c5a88d4530b7949d0454ddf83acb446"
+  },
+  "checks": [
+    {
+      "id": "web.login",
+      "method": "GET",
+      "path": "/",
+      "ok": true,
+      "outcome": "login_page",
+      "outcome_text": "到达档案标记的登录页",
+      "page_outcome": "login_page",
+      "resource_outcome": null,
+      "http_status": 200,
+      "resp_len": 6131,
+      "truncated": false,
+      "elapsed": 0.03,
+      "error": "",
+      "server": "httpd",
+      "response_sha256": "37f4e22360dac29b1fac07c214b0380a66fa8a0182e71a8a9fd3c841d2799068",
+      "expect_file": null,
+      "expected_size": null,
+      "expected_sha256": null,
+      "resource_missing": false,
+      "resource_match": null,
+      "markers_found": [
+        "LOGIN",
+        "D-LINK"
+      ],
+      "snippet": "<html> <head> <link rel=\"STYLESHEET\" type=\"text/css\" href=\"css_router.css\"> <title>D-LINK CORPORATION, INC | WIRELESS ROUTER | LOGIN</title> <meta http-equiv=Content-Type content=\"text/html; charset=UTF-8\"> <script language=\"Javascript\" src"
+    }
+  ],
+  "checks_total": 1,
+  "checks_ok": 1,
+  "resource_count": 0,
+  "resource_consistent": 0,
+  "resource_mismatch": 0,
+  "prep": [
+    {
+      "path": "/var",
+      "action": "mkdir",
+      "replaced_file": true,
+      "source": "prep.dirs"
+    },
+    {
+      "path": "/var/run",
+      "action": "mkdir",
+      "replaced_file": false,
+      "source": "prep.dirs"
+    },
+    {
+      "path": "/var/tmp",
+      "action": "mkdir",
+      "replaced_file": false,
+      "source": "prep.dirs"
+    },
+    {
+      "path": "/var/log",
+      "action": "mkdir",
+      "replaced_file": false,
+      "source": "prep.dirs"
+    },
+    {
+      "path": "/var/etc",
+      "action": "mkdir",
+      "replaced_file": false,
+      "source": "prep.copy"
+    },
+    {
+      "path": "/var/etc/nvram.conf",
+      "action": "copy",
+      "source": "prep.copy"
+    },
+    {
+      "path": "/sbin/httpd",
+      "action": "chmod",
+      "mode": "0755",
+      "source": "prep.chmod"
+    },
+    {
+      "path": "/bin",
+      "action": "chmod",
+      "mode": "0755",
+      "source": "prep.chmod"
+    },
+    {
+      "path": "/sbin",
+      "action": "chmod",
+      "mode": "0755",
+      "source": "prep.chmod"
+    },
+    {
+      "path": "/usr/bin",
+      "action": "chmod",
+      "mode": "0755",
+      "source": "prep.chmod"
+    }
+  ],
+  "observation": {
+    "schema": 2,
+    "id": "obs-dir615c2-login",
+    "title": "管理员登录请求与系统日志",
+    "profile": "dir615c2-login",
+    "binary": "sbin/httpd",
+    "program_sha256": "2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519",
+    "observation_ok": true,
+    "operation": {
+      "kind": "login",
+      "path": "/login.cgi",
+      "requested": true,
+      "confirmed": true,
+      "authenticated": false,
+      "status": 200,
+      "bytes": 131,
+      "success_marker": "index.asp",
+      "success_marker_found": false,
+      "basis": "收到 HTTP 200（131 字节）；响应里没有成功标记 index.asp，不能据此认定登录成功。HTTP 200 只证明请求被处理，不能证明认证逻辑执行到了写日志的代码。",
+      "error": "响应里没有 index.asp"
+    },
+    "log": {
+      "source": "/var/log/messages",
+      "collected": true,
+      "bytes": 151,
+      "lines": 2,
+      "app_lines": 0,
+      "read_bytes": 151,
+      "read_full": true,
+      "truncated": false,
+      "window": {
+        "start": 75,
+        "end": 151,
+        "base": 0,
+        "line": 2,
+        "lines": 1,
+        "bytes": 76,
+        "complete": true,
+        "start_aligned": true
+      },
+      "window_text": "08:10:47–08:10:47（来宾时钟，本次运行内）",
+      "channel": {
+        "configured": true,
+        "ok": true,
+        "pre": true,
+        "post": true,
+        "pre_line": 1,
+        "post_line": 2,
+        "reason": "",
+        "pre_exit": 0,
+        "pre_error": null,
+        "post_exit": 0,
+        "post_error": null
+      },
+      "created": [
+        {
+          "path": "/var/log/messages",
+          "from_bytes": 0
+        }
+      ],
+      "collector": {
+        "binary": "/sbin/syslogd",
+        "cmd": "/sbin/syslogd -O /var/log/messages",
+        "exit": null,
+        "alive": true,
+        "error": null,
+        "out": ""
+      },
+      "collectors": [
+        {
+          "binary": "/sbin/syslogd",
+          "cmd": "/sbin/syslogd -O /var/log/messages",
+          "exit": null,
+          "alive": true,
+          "error": null,
+          "out": ""
+        }
+      ],
+      "evidence_lines": [
+        "Dec 18 08:10:46 Ubuntu2204 user.notice fwmap: MANGOCHK-CH-483E7BA2503D-PRE",
+        "Dec 18 08:10:47 Ubuntu2204 user.notice fwmap: MANGOCHK-CH-483E7BA2503D-POST"
+      ],
+      "evidence_redacted": true
+    },
+    "result": {
+      "kind": "no_event",
+      "line": 0,
+      "excerpt": "",
+      "text": "本次在 /var/log/messages 未观察到该操作的记录",
+      "related_events": 0,
+      "unattributed": 0,
+      "unattributed_events": [],
+      "events": [],
+      "app_lines": 0,
+      "channel_ok": true,
+      "window_complete": true
+    },
+    "related_events": 0,
+    "events": [],
+    "coverage": "只覆盖本次登录请求和本次采集的 /var/log/messages 中、请求窗口内新增且能归到本次独立标记的记录；其它操作、其它日志源没有一起判定。",
+    "errors": []
+  },
+  "observation_ok": true,
+  "log_files": [],
+  "service_log": "/home/vboxuser/obs-dir615c2-offline-auto-20261218-dir615c2-login-bc418e90-20261218T081020Z-7a52-runwork/result/health-service.log",
+  "service_log_size": 0,
+  "service_log_tail": "",
+  "errors": [],
+  "generated_at": 1797581448.5340755,
+  "note": "观察记录不等于漏洞结论；检查失败不等于安全，也不等于漏洞。",
+  "report_json": "/home/vboxuser/obs-dir615c2-offline-auto-20261218-dir615c2-login-bc418e90-20261218T081020Z-7a52-runwork/result/health.json",
+  "report_md": "/home/vboxuser/obs-dir615c2-offline-auto-20261218-dir615c2-login-bc418e90-20261218T081020Z-7a52-runwork/result/health.md",
+  "report_html": "/home/vboxuser/obs-dir615c2-offline-auto-20261218-dir615c2-login-bc418e90-20261218T081020Z-7a52-runwork/result/health.html",
+  "generated_at_text": "2026-12-18 08:10:48 UC"
+}
