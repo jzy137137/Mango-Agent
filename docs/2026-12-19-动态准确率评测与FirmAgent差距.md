@@ -243,3 +243,25 @@ guest PC 时继续，最多到 16KB；结果写 `coverage-feedback.json`，不�
 [coverage-feedback-batch-summary.json](evidence/2026-12-19-dynamic-truth/coverage-feedback-batch-summary.json)、
 [rerun_delayed_crash_funcs_vm.log](evidence/2026-12-19-dynamic-truth/rerun_delayed_crash_funcs_vm.log)、
 [truth-dynamic-combined-29-final.json](evidence/2026-12-19-dynamic-truth/truth-dynamic-combined-29-final.json)。
+
+## 12. R7WebsSecurityHandler 经 auth 回调端点进入动态（2026-12-19 继续）
+
+`R7WebsSecurityHandler` 是 auth 回调而非普通页面 handler。fwmap endpoint_list
+中有 14 个 endpoint 的 refs 指向它；选择其中 8 个路径做 gdb handler/hits 确认，5 个
+路径命中：`/goform/GetUSBStatus`、`/goform/WifiApScan`、`/goform/ate`、
+`/goform/getWanParameters`、`/goform/telnet`。使用 `/goform/GetUSBStatus`
+写回 `report.json` 后再跑双链动态（第一次运行恰遇 control no-listener，重跑后
+control=no-crash）：两链都是 no_crash。因此 truth 已测从 29 增到 **30/35**。
+
+最终补充口径：**17/30 = 56.7%** 已测 truth 子集有阳性（动态-only 15/30 =
+50.0%）；全 35 truth 已命中 **17/35 = 48.6%**。44 条已测链的 verdict 为
+`dynamic_crash=23, dynamic_confirmed=2, dynamic_no_crash=19`，precision/accuracy
+仍为 null。
+
+剩余 5 个未进入动态的 truth 函数：`formWifiWpsStart`（`/goform/WifiWpsStart`
+即使后加页面 JS 的 `action=wps` 仍 handler 0）、`formSetQosBand`（无 endpoint
+候选命中）、`formQuickIndex`、`formSetSafeWanWebMan`、`fromWizardHandle`
+（后三个没有 dynamic_queue）。日志：
+[try_r7_endpoints_vm.log](evidence/2026-12-19-dynamic-truth/try_r7_endpoints_vm.log)、
+[run_r7_dynamic_vm.log](evidence/2026-12-19-dynamic-truth/run_r7_dynamic_vm.log)、
+[truth-dynamic-combined-30-final.json](evidence/2026-12-19-dynamic-truth/truth-dynamic-combined-30-final.json)。
