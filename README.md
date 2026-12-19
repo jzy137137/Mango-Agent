@@ -67,6 +67,10 @@ Agent 不经 shell 启动入口，通过 stdin 发送一条 `agent-plugin/1` JSO
 python -X utf8 agent.py dyn runs\study-xxx --rootfs D:\fw\squashfs-root --host 192.168.0.1 `
   --bootstrap /main.html --one-shot --cmd "touch /tmp/pwned" --check /tmp/pwned
 
+# 动态 verdict 对 AC15 truth 函数的评测；--overlay 按链合并第二轮结果
+python -X utf8 -m mango.evaluation.truth_dynamic runs\xxx\results\studies `
+  --overlay runs\xxx\results\mutation-probe
+
 # 三对照路由探测；--report 从 Study 目录读取端点，也可用 --path 显式列出
 python -X utf8 agent.py routes D:\fw\squashfs-root\bin\httpd --rootfs D:\fw\squashfs-root `
   --host 192.168.0.1 --bootstrap /main.html --report runs\study-xxx
@@ -172,7 +176,8 @@ python -X utf8 agent.py offline auto runs\study-xxx --profile ac15-httpd `
   `poc-assist.json`（`crash` / `exec-confirmed` / `no-crash`），**不改写**
   `dynamic.json` 的链级 verdict，也不把模型建议当漏洞结论。模型连接失败时只记录
   `model_error`，不影响现有动态判定。验证记录与汇总见
-  [FirmAgent 借鉴验证](docs/2026-12-18-FirmAgent借鉴验证.md)。
+  [FirmAgent 借鉴验证](docs/2026-12-18-FirmAgent借鉴验证.md) 和
+  [动态准确率首测与差距](docs/2026-12-19-动态准确率评测与FirmAgent差距.md)。
 - `envdiff` 对两次动态观察给出三种结论：`same_verified`、`conditions_differ`、
   `unknown_conditions`；它核对程序摘要、档案摘要、运行时、rootfs 准备动作和观察
   结果。`observation share` 生成脱敏 ZIP（README、manifest、health.* 和日志证据），
