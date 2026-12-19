@@ -134,3 +134,22 @@ endpoint**（27 条候选里 14 条命中，命中一次就确认该路径派发
 `--apply` 只写入确认的路径（日志：
 [endpoint_discovery_module_vm.log](evidence/2026-12-19-dynamic-truth/endpoint_discovery_module_vm.log)）。
 新增 3 个 endpoint-discovery 单元测试；全量回归 **299 tests OK（2 skipped）**。
+
+## 8. 覆盖反馈前置：QEMU exec trace（2026-12-19 继续）
+
+实现 `mango/dynamic/dynamic_coverage.py`：被 `-d exec,nochain` 的输出中提取 guest PC
+集合（`parse_pcs`）、构造带 `-dfilter` 的 chroot qemu 命令（`coverage_command`），
+以及对一个请求启动、发送并回收 trace（`collect_for_request`）。
+实测 AC15 `httpd` 的 filter 取 `0x8000..0xefce0`（可执行 LOAD 段）。因为 QEMU 的
+`-dfilter` 语法是 `start..end`，不是 `start-end`（后者报 Invalid range）。
+
+在 `formSetCfm` 的正确 endpoint `/goform/setcfm` 上对 `funcpara1` 做了小规模覆盖试验：
+
+- 64/200/512/1024 字节 A 和 `1`/`0`/`A`/`save_list_data` 都只覆盖 **1844** 个唯一 PC；
+- **2048 字节 A** 覆盖 **1847** 个唯一 PC，新增 3 个基本块入口。
+
+这说明 QEMU 覆盖信号可获取、可区分候选，并且 `2048B` 确实走到了不同路径；但本
+试验没有发现新崩溃，也不会改变任何 verdict。该 helper 是下一步覆盖反馈变异的
+基础。试验日志：
+[coverage_trial_formSetCfm.log](evidence/2026-12-19-dynamic-truth/coverage_trial_formSetCfm.log)。
+新增 2 个 coverage 单元测试；全量回归 **301 tests OK（2 skipped）**。
