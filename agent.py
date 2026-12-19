@@ -721,6 +721,28 @@ def main():
                                 help='调用目标服务验证候选（需 Linux+qemu；不改 dynamic 判定）')
     poc_assist_cli.add_argument('--no-model', action='store_true',
                                 help='不调用模型；与 --verify 合用可验证已有 poc-assist.json')
+    endpoint_cli = sub.add_parser(
+        'endpoint-discover', help='候选 endpoint + gdb handler 命中确认（隐藏路由发现）')
+    endpoint_cli.add_argument('run_dir', help='Study 运行目录')
+    endpoint_cli.add_argument('--candidate', action='append', default=[],
+                              help='直接尝试的候选路径，可重复')
+    endpoint_cli.add_argument('--candidate-file',
+                              help='JSON 字符串列表或 {"endpoints": [...]}，作为自动排名候选池')
+    endpoint_cli.add_argument('--scan', action='store_true',
+                              help='从页面/JS 自动扫描 endpoint 并按 handler 名称排名')
+    endpoint_cli.add_argument('--limit', type=int, default=12,
+                              help='自动排名候选池最多尝试几个路径（默认 12）')
+    endpoint_cli.add_argument('--binary')
+    endpoint_cli.add_argument('--rootfs')
+    endpoint_cli.add_argument('--arch')
+    endpoint_cli.add_argument('--host')
+    endpoint_cli.add_argument('--port', type=int)
+    endpoint_cli.add_argument('--bootstrap')
+    endpoint_cli.add_argument('--timeout', type=float, default=4.0)
+    endpoint_cli.add_argument('--apply', action='store_true',
+                              help='把 gdb 确认的 endpoint 写回 report.json')
+    endpoint_cli.add_argument('--no-write', action='store_true',
+                              help='不写 endpoint-discovery.json')
     plan = sub.add_parser(
         'plan', help='确定性 planner：按 Study 状态自动调用动态验证和 BOF，不调用模型')
     plan.add_argument('run_dir', help='Study 运行目录')
@@ -1140,6 +1162,49 @@ def main():
             'schema': document.get('schema'), 'counts': document.get('counts'),
             'report_json': str(folder / 'poc-assist.json'),
             'report_md': str(folder / 'poc-assist.md'),
+        }, ensure_ascii=False, indent=2))
+        return
+    if args.command == 'endpoint-discover':
+        from mango.dynamic import endpoint_discovery
+        folder = Path(args.run_dir).resolve(strict=True)
+        report = json.loads((folder / 'report.json').read_text(encoding='utf-8'))
+        dynamic_path = folder / 'dynamic.json'
+        dynamic = (json.loads(dynamic_path.read_text(encoding='utf-8'))
+                   if dynamic_path.is_file() else {})
+        measurements = dynamic.get('measurements') or {}
+        rootfs = args.rootfs or measurements.get('rootfs')
+        if args.scan and not rootfs:
+            raise ValueError('--scan 需要 rootfs（可用 --rootfs 或在 dynamic.json 中记录）')
+        extra = []
+        if args.candidate_file:
+            data = json.loads(Path(args.candidate_file).read_text(encoding='utf-8-sig'))
+            if isinstance(data, dict):
+                data = data.get('endpoints') or []
+            extra = [item.get('endpoint') if isinstance(item, dict) else item
+                     for item in data or []]
+        candidates = list(args.candidate)
+        if args.scan:
+            pool = endpoint_discovery.endpoint_pool(rootfs, extra=extra)
+            ranked = endpoint_discovery.candidate_paths(
+                report.get('function') or '', pool, limit=args.limit)
+            candidates += [path for path in ranked if path not in candidates]
+        elif extra:
+            candidates += extra
+        if not candidates:
+            raise ValueError('没有候选 endpoint；使用 --candidate、--candidate-file 或 --scan')
+        result = endpoint_discovery.discover_for_folder(
+            folder, candidates, binary=args.binary or measurements.get('binary'),
+            rootfs=rootfs, arch=args.arch or measurements.get('arch'),
+            host=args.host or measurements.get('host'),
+            port=args.port or measurements.get('port'),
+            bootstrap_path=(args.bootstrap if args.bootstrap is not None
+                            else measurements.get('bootstrap_path')),
+            timeout=args.timeout, write=not args.no_write, apply=args.apply)
+        print(json.dumps({
+            'schema': result.get('schema'), 'function': result.get('function'),
+            'confirmed': result.get('confirmed'),
+            'candidate_paths': [row.get('path') for row in result.get('candidates') or []],
+            'endpoint_discovery_json': str(folder / 'endpoint-discovery.json'),
         }, ensure_ascii=False, indent=2))
         return
     if args.command == 'offline':

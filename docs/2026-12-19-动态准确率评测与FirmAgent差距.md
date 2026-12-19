@@ -125,5 +125,12 @@ endpoint**（27 条候选里 14 条命中，命中一次就确认该路径派发
   `R7WebsSecurityHandler`；
 - 没有 dynamic queue：`formQuickIndex`、`formSetSafeWanWebMan`、`fromWizardHandle`。
 
-当前 endpoint candidate probe 还是一次 VM 侧脚本（`runs/truth35-dynamic-20261219/`）；
-下一步需要把候选生成 + gdb 确认固化为可复用的动态模块/CLI，并补回归测试。
+候选生成 + gdb 确认已固化为 `mango/dynamic/endpoint_discovery.py`：
+`candidate_paths()` 做 token 排名和 handler 名称变体，`discover_for_folder()` 逐个
+用 gdb handler 断点确认并可选写回 endpoints；CLI 是
+`agent.py endpoint-discover <run_dir> --scan|--candidate ... [--apply]`。
+在真实 VM 上用新模块复测了 `formSetCfm`：错误路径
+`/goform/formSetCfm` 的 handler 命中 0 次，正确路径 `/goform/setcfm` 命中 1 次，
+`--apply` 只写入确认的路径（日志：
+[endpoint_discovery_module_vm.log](evidence/2026-12-19-dynamic-truth/endpoint_discovery_module_vm.log)）。
+新增 3 个 endpoint-discovery 单元测试；全量回归 **299 tests OK（2 skipped）**。
