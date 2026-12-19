@@ -482,5 +482,51 @@ class TestBatchHook(unittest.TestCase):
         self.assertIn("C2", batch["dynamic_results"])
 
 
+class _ResponseSocket:
+    def sendall(self, data):
+        return None
+
+    def settimeout(self, timeout):
+        return None
+
+    def recv(self, size):
+        return b"HTTP/1.0 200 OK\r\nContent-Length: 2\r\n\r\n{}"
+
+    def close(self):
+        return None
+
+
+class _DelayedCrashProc:
+    def __init__(self):
+        self.calls = 0
+        self.returncode = -11
+
+    def poll(self):
+        self.calls += 1
+        return None if self.calls == 1 else -11
+
+    def communicate(self, timeout=None):
+        return b"", b""
+
+
+class TestPostResponseCrashWindow(unittest.TestCase):
+    def test_response_then_delayed_sigsegv_is_crash(self):
+        session = dynamic_runner.ServiceSession.__new__(dynamic_runner.ServiceSession)
+        session.ok = True
+        session.cookie = ""
+        session.host = "127.0.0.1"
+        session.port = 80
+        session.proc = _DelayedCrashProc()
+        session.label = "fake"
+        with patch.object(dynamic_runner.socket, "create_connection",
+                          return_value=_ResponseSocket()), \
+                patch.object(poc_build, "render_http", return_value=b"request"):
+            result = session.request(
+                {"method": "GET", "path": "/", "port": 80}, timeout=1.0)
+        self.assertEqual(result["status"], "crash")
+        self.assertEqual(result["exit"], -11)
+        self.assertEqual(result["signal"], "SIGSEGV")
+
+
 if __name__ == "__main__":
     unittest.main()

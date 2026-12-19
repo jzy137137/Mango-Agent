@@ -757,6 +757,13 @@ def main():
     guard_cli.add_argument('--port', type=int)
     guard_cli.add_argument('--bootstrap')
     guard_cli.add_argument('--timeout', type=float)
+    covfb_cli = sub.add_parser(
+        'coverage-feedback', help='用 QEMU 基本块覆盖反馈延长 no-crash BOF 载荷')
+    covfb_cli.add_argument('run_dir', help='已有 dynamic.json 的 Study 运行目录')
+    covfb_cli.add_argument('--only', help='只处理函数名包含该子串的链')
+    covfb_cli.add_argument('--max-length', type=int, default=16384)
+    covfb_cli.add_argument('--max-rounds', type=int, default=4)
+    covfb_cli.add_argument('--dfilter', help='QEMU -dfilter 范围（AC15 可用 0x8000..0xefce0）')
     plan = sub.add_parser(
         'plan', help='确定性 planner：按 Study 状态自动调用动态验证和 BOF，不调用模型')
     plan.add_argument('run_dir', help='Study 运行目录')
@@ -1239,6 +1246,26 @@ def main():
                         'positive': c.get('positive')}
                        for c in document.get('chains') or []],
             'report_json': str(folder / 'guard-probe.json'),
+        }, ensure_ascii=False, indent=2))
+        return
+    if args.command == 'coverage-feedback':
+        from mango.dynamic import dynamic_coverage_feedback
+        if not args.dfilter:
+            raise ValueError('coverage-feedback 必须用 --dfilter 限定日志范围，'
+                             '例如 AC15: 0x8000..0xefce0')
+        folder = Path(args.run_dir).resolve(strict=True)
+        document = dynamic_coverage_feedback.run_for_folder(
+            folder, only=args.only, max_length=args.max_length,
+            max_rounds=args.max_rounds, dfilter=args.dfilter)
+        print(json.dumps({
+            'schema': document.get('schema'),
+            'positive_chains': document.get('positive_chains'),
+            'chains': [{'function': c.get('function'),
+                        'chain_index': c.get('chain_index'),
+                        'positive': c.get('positive'),
+                        'steps': len(c.get('steps') or [])}
+                       for c in document.get('chains') or []],
+            'report_json': str(folder / 'coverage-feedback.json'),
         }, ensure_ascii=False, indent=2))
         return
     if args.command == 'offline':

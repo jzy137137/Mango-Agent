@@ -111,6 +111,9 @@ python -X utf8 agent.py endpoint-discover runs\study-xxx --scan --rootfs D:\fw\s
 # 静态 guard 字段补齐：对 no-crash 链尝试完整表单字段，结果单独写 guard-probe.json
 python -X utf8 agent.py guard-probe runs\study-xxx
 
+# 覆盖反馈：从最长 no-crash 载荷开始，只在 QEMU 覆盖增加时做长度倍增
+python -X utf8 agent.py coverage-feedback runs\study-xxx --dfilter 0x8000..0xefce0
+
 # 可选 LLM PoC 候选：模型只提议；候选值与拒绝原因写入 poc-assist.json/md
 python -X utf8 agent.py poc-assist runs\study-xxx --only form_test --max-candidates 3
 # 可选：在 Linux+qemu 侧用隔离服务实际验证候选（不改 dynamic.json 判定）
@@ -146,6 +149,8 @@ python -X utf8 agent.py offline auto runs\study-xxx --profile ac15-httpd `
   `dynamic_validation` / `dynamic`、`triage.json` / `triage.csv` 的
   `dynamic_verdicts` 和 `report.md` 的动态章节。`retry_on_error` 默认开启
   （命令注入链全部 no-crash 时按页面字段补全重打），可用 `--no-retry` 关闭。
+- `ServiceSession.request()` 收到 HTTP 响应后仍会等最多 0.6 秒观察进程退出；
+  否则响应后才发生的 SIGSEGV 会被误记成 no-crash（AC15 truth 重跑实测找回 4 个函数）。
 - 路由探测的负对照按 `/goform/`、`/cgi-bin/`、`/cgi/` 和根路径分族生成；
   候选没有 HTTP 响应时如实写 `unknown`，不冒充 `handler`，也不冒充 `not-found`。
 - `bof` 默认只测“多长开始崩”的阈值；`--offset` 用 gdb + cyclic 找 PC
@@ -180,6 +185,9 @@ python -X utf8 agent.py offline auto runs\study-xxx --profile ac15-httpd `
   `strcmp` 字面量生成表单字段候选，配合 BOF/CI 载荷重打 no-crash 链；结果只写
   `guard-probe.json`，不改 `dynamic.json` 的原 verdict。字段候选是 best-effort，
   没命中不证明没漏洞。
+- `coverage-feedback` 用 QEMU exec trace 收集每个候选的 guest PC 集合，从最长
+  BOF payload 做 2x 长度扩展，只有新增基本块才继续；结果写
+  `coverage-feedback.json`。缺少 `-dfilter` 时 trace 会很大，CLI 要求显式提供。
 - `dyn` / `plan` 的 `--max-payloads` 默认改为 6，覆盖内置静态模板（BOF 5 个、
   命令注入 6 个）。AC15 15 函数对照中，11 条 no_crash 里有 2 条在补测未使用的
   静态模板后变成崩溃，并把 BOF 阈值从“未命中”推进到可测量结果。

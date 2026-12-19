@@ -411,8 +411,9 @@ class ServiceSession:
         except OSError:
             sent = True                                 # 发出去后对端没了，也算发过
 
-        # 目标常常是「响应写完/连接断掉」之后才退出，poll 早一拍会误判成没崩。
-        if not response and self.proc is not None and self.proc.poll() is None:
+        # 目标常常是「响应写完/连接断掉」之后才退出。响应已经返回时也不能
+        # 立刻 poll，否则会把延迟几十到几百毫秒的 SIGSEGV 误记成 no-crash。
+        if self.proc is not None and self.proc.poll() is None:
             deadline = time.time() + 0.6
             while time.time() < deadline and self.proc.poll() is None:
                 time.sleep(0.05)

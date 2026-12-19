@@ -99,6 +99,11 @@ def collect_for_request(request: dict, *, arch: str, rootfs: str, binary: str,
         text = raw.decode("latin-1", "replace")
         result["lines"] = text.count("\n")
         result["pcs"] = parse_pcs(text)
+        try:
+            result["stderr_tail"] = host_err.read_bytes()[-1200:].decode(
+                "utf-8", "replace")
+        except OSError:
+            result["stderr_tail"] = ""
         for path in (host_trace, host_err):
             try:
                 path.unlink()

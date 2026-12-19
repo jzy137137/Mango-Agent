@@ -1,0 +1,179 @@
+"""Bounded coverage-feedback length extension for no-crash dynamic chains.
+
+Start from the longest BOF source request already tried, collect QEMU exec
+coverage, then grow the payload (length doubling) only while it adds new guest
+basic-block PCs.  This is a minimal coverage-guide loop, not full mutation
+fuzzing.  Results go to ``coverage-feedback.json`` and do not change the
+original ``dynamic.json`` verdict.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import time
+import urllib.parse
+from pathlib import Path
+
+from mango.dynamic import dynamic_coverage
+from mango.dynamic import dynamic_rules
+
+SCHEMA = "mango-coverage-feedback/1"
+
+
+def with_value(request: dict, value: str) -> dict:
+    """Return a copy of a form request whose source field gets ``value``."""
+    req = copy.deepcopy(request)
+    param = str(req.get("param") or "")
+    if not param:
+        raise ValueError("request 没有 param")
+    pairs = urllib.parse.parse_qsl(str(req.get("body") or ""), keep_blank_values=True)
+    if not pairs:
+        pairs = [(param, "")]
+    replaced = False
+    out_pairs = []
+    for key, old in pairs:
+        if key == param and not replaced:
+            out_pairs.append((key, value))
+            replaced = True
+        elif key == param:
+            # keep only one value for the fuzzed field, preserve other fields
+            continue
+        else:
+            out_pairs.append((key, old))
+    if not replaced:
+        out_pairs.append((param, value))
+    body = urllib.parse.urlencode(out_pairs)
+    req["body"] = body
+    req["value"] = value
+    headers = dict(req.get("headers") or {})
+    headers["Content-Length"] = str(len(body))
+    if not str(headers.get("Content-Type") or "").lower().startswith(
+            "application/x-www-form-urlencoded"):
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    req["headers"] = headers
+    return req
+
+
+def _row_status(result: dict) -> str:
+    if dynamic_rules.is_crash_code(result.get("exit")):
+        return "crash"
+    return "ok" if result.get("ok") else "error"
+
+
+def _positive_from_guard_probe(folder: Path) -> set[int]:
+    path = folder / "guard-probe.json"
+    if not path.is_file():
+        return set()
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:                                    # noqa: BLE001
+        return set()
+    return {int(chain["chain_index"]) for chain in doc.get("chains") or []
+            if chain.get("positive") and chain.get("chain_index") is not None}
+
+
+def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
+                   max_rounds: int = 8, dfilter: str | None = None,
+                   verdicts=("dynamic_no_crash", "dynamic_unverified"),
+                   write: bool = True, log=print) -> dict:
+    folder = Path(folder)
+    dynamic = json.loads((folder / "dynamic.json").read_text(encoding="utf-8"))
+    m = dynamic.get("measurements") or {}
+    arch = str(m.get("arch") or "armel")
+    rootfs = str(m.get("rootfs") or "")
+    binary = str(m.get("binary") or "")
+    host = str(m.get("host") or "127.0.0.1")
+    port = int(m.get("port") or 80)
+    bootstrap_path = m.get("bootstrap_path")
+    timeout = float(m.get("timeout") or 8.0)
+    if not rootfs or not binary:
+        raise ValueError("coverage feedback 需要 dynamic.json 的 rootfs/binary")
+    skip_positive = _positive_from_guard_probe(folder)
+    document = {"schema": SCHEMA, "function": dynamic.get("function") or
+                ((dynamic.get("results") or [{}])[0].get("function")),
+                "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+                "dfilter": dfilter, "max_length": max_length, "chains": []}
+    for result in dynamic.get("results") or []:
+        if result.get("verdict") not in set(verdicts or ()):
+            continue
+        index = int(result.get("chain_index") or 0)
+        if index in skip_positive:
+            continue
+        if only and only.lower() not in str(result.get("function") or "").lower():
+            continue
+        if str(result.get("sink_category") or "").lower() != "bof":
+            continue
+        rows = result.get("rows") or []
+        seed = max((r for r in rows if isinstance(r.get("req"), dict) and r["req"].get("param")),
+                   key=lambda r: len(str(r["req"].get("value") or "")), default=None)
+        if not seed:
+            continue
+        request = seed["req"]
+        value = str(request.get("value") or "")
+        doc = {"chain_index": index, "function": result.get("function"),
+               "original_verdict": result.get("verdict"), "source_param": result.get("source_param"),
+               "base_length": len(value), "steps": [], "positive": False}
+        log(f"    coverage-feedback {result.get('function')} chain {index}: "
+            f"base {len(value)}B")
+        seen: set[int] = set()
+        current_len = len(value)
+        try:
+            base = dynamic_coverage.collect_for_request(
+                request, arch=arch, rootfs=rootfs, binary=binary, host=host,
+                port=port, bootstrap_path=bootstrap_path, timeout=timeout,
+                dfilter=dfilter)
+        except Exception as exc:                              # noqa: BLE001
+            doc["error"] = repr(exc)
+            document["chains"].append(doc)
+            continue
+        doc["steps"].append({"length": current_len, "pcs": len(base.get("pcs") or []),
+                             "new_pcs": len(base.get("pcs") or []),
+                             "status": _row_status(base), "bytes": base.get("bytes")})
+        seen |= set(base.get("pcs") or [])
+        if _row_status(base) == "crash":
+            doc["positive"] = True
+            document["chains"].append(doc)
+            continue
+        if not base.get("ok"):
+            doc["error"] = base.get("error") or "base coverage collection failed"
+            document["chains"].append(doc)
+            continue
+        for _ in range(max(0, int(max_rounds))):
+            next_len = min(int(max_length), current_len * 2)
+            if next_len <= current_len:
+                break
+            candidate = with_value(request, "A" * next_len)
+            try:
+                got = dynamic_coverage.collect_for_request(
+                    candidate, arch=arch, rootfs=rootfs, binary=binary, host=host,
+                    port=port, bootstrap_path=bootstrap_path, timeout=timeout,
+                    dfilter=dfilter)
+            except Exception as exc:                          # noqa: BLE001
+                doc["error"] = repr(exc)
+                break
+            pcs = set(got.get("pcs") or [])
+            new_pcs = pcs - seen
+            status = _row_status(got)
+            doc["steps"].append({"length": next_len, "pcs": len(pcs),
+                                 "new_pcs": len(new_pcs), "status": status,
+                                 "bytes": got.get("bytes")})
+            log(f"      {next_len}B -> pcs={len(pcs)} new={len(new_pcs)} status={status}")
+            if status == "crash":
+                doc["positive"] = True
+                break
+            if not got.get("ok") or not new_pcs:
+                break
+            seen |= pcs
+            current_len = next_len
+        document["chains"].append(doc)
+    document["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    document["positive_chains"] = [
+        {"chain_index": c.get("chain_index"), "function": c.get("function")}
+        for c in document["chains"] if c.get("positive")]
+    if write:
+        (folder / "coverage-feedback.json").write_text(
+            json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8")
+    return document
+
+
+__all__ = ["SCHEMA", "with_value", "run_for_folder"]

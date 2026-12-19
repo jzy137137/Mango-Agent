@@ -207,3 +207,39 @@ flow chain guard 才能看到。
 [guard-probe-batch-summary.json](evidence/2026-12-19-dynamic-truth/guard-probe-batch-summary.json)、
 [formSetSpeedWan_guard-probe.json](evidence/2026-12-19-dynamic-truth/formSetSpeedWan_guard-probe.json)、
 [truth-dynamic-combined-29-guard-probe.json](evidence/2026-12-19-dynamic-truth/truth-dynamic-combined-29-guard-probe.json)。
+
+## 11. 覆盖反馈暴露 post-response 崩溃窗口缺陷（2026-12-19 继续）
+
+实现 `mango/dynamic/dynamic_coverage_feedback.py`（CLI `agent.py coverage-feedback`）：
+从最长 no-crash BOF 请求开始，收集 QEMU exec 覆盖，只在长度 2x 扩展带来新的
+guest PC 时继续，最多到 16KB；结果写 `coverage-feedback.json`，不改原 verdict。
+
+在 guard-probe 后剩余的 16 个 no-crash 函数上批跑（13 个 BOF 函数、34 个覆盖步骤）。
+覆盖 pass 用 `exit=-11` 标出了 **5 个函数的 6 条链**：
+`fromAddressNat[4]`、`fromSetSysTime[0]`、`fromDhcpListClient[1]`、
+`saveParentControlInfo[5]`、`formExpandDlnaFile[0,5]`。
+
+但用正常 `dynamic_runner` 复测却仍是 no-crash。进一步用 `ServiceSession` 单独检查
+`formExpandDlnaFile[0]`：`session.request()` 已经返回 no-crash 和 HTTP 200，
+随后 `session.proc.poll()` 已变成 **-11**。根因是 `ServiceSession.request()` 原来
+只在「响应为空」时等 0.6 秒再 poll；响应一返回就立即判 no-crash，会漏掉响应后
+才退出的延迟 SIGSEGV。日志：
+[verify_delayed_crash_vm.log](evidence/2026-12-19-dynamic-truth/verify_delayed_crash_vm.log)。
+
+修复：`ServiceSession.request()` 在拿到任何响应后也等待最多 0.6 秒让进程退出再
+判定，新增一个延迟 -11 的回归测试。用修复后的 runner 重跑：
+
+- 5 个 flagged 函数中 **4 个确认成为新阳性**（5 条链）：
+  `fromAddressNat`、`fromSetSysTime`、`fromDhcpListClient`、`formExpandDlnaFile`；
+- `saveParentControlInfo[5]` 在正常 runner 下没有复现，**不计入**；
+- 其余 12 个 no-crash 函数也用修复后 runner 重新跑过，没有新阳性。
+
+按「动态-only」口径：**15/29 = 51.7%** 已测 truth 有阳性
+（42 链：crash=20、confirmed=2、no_crash=20）。
+再叠加 guard-probe 的 formSetCfm 和 formSetSpeedWan 两项，补充口径为
+**17/29 = 58.6%**，全 35 truth 已命中 **17/35 = 48.6%**
+（42 链：crash=23、confirmed=2、no_crash=17）；precision/accuracy 仍为 null。
+证据：
+[coverage-feedback-batch-summary.json](evidence/2026-12-19-dynamic-truth/coverage-feedback-batch-summary.json)、
+[rerun_delayed_crash_funcs_vm.log](evidence/2026-12-19-dynamic-truth/rerun_delayed_crash_funcs_vm.log)、
+[truth-dynamic-combined-29-final.json](evidence/2026-12-19-dynamic-truth/truth-dynamic-combined-29-final.json)。
