@@ -628,6 +628,16 @@ def main():
                          help='关闭命令注入链全 no-crash 时的页面字段补全重打')
     dynamic.add_argument('--allow-stale', action='store_true',
                          help='报告里的二进制哈希对不上也照打（默认拒绝）')
+    doctor = sub.add_parser(
+        'dyn-doctor', help='动态验证前只读环境检查：输出可供终端/页面判断的 ready JSON')
+    doctor.add_argument('run_dir', help='study-* 运行目录')
+    doctor.add_argument('--binary', help='目标 ELF（默认用报告里记录的路径）')
+    doctor.add_argument('--rootfs', help='解包后的 rootfs')
+    doctor.add_argument('--arch', help='目标架构（默认从 ELF 头读取）')
+    doctor.add_argument('--host', help='目标服务地址（默认用配置或 127.0.0.1）')
+    doctor.add_argument('--port', type=int, help='目标服务端口（默认用配置或 80）')
+    doctor.add_argument('--bootstrap', help='启动后先 GET 此路径以获取 Cookie')
+    doctor.add_argument('--json-out', help='同时把检查 JSON 写到指定文件')
     route_probe = sub.add_parser(
         'routes', help='三对照黑盒探测 URL 是否存在（负对照/正对照/候选）')
     route_probe.add_argument('binary', help='目标 ELF')
@@ -965,6 +975,20 @@ def main():
                 }, ensure_ascii=False))
             except ValueError as exc:
                 print('Plan skipped:', exc)
+        return
+    if args.command == 'dyn-doctor':
+        from mango.dynamic import dynamic_doctor
+        folder = Path(args.run_dir).expanduser().resolve()
+        document = dynamic_doctor.check_for_folder(
+            folder, binary=args.binary, rootfs=args.rootfs, arch=args.arch,
+            host=args.host, port=args.port, bootstrap_path=args.bootstrap,
+            config=config)
+        text = json.dumps(document, ensure_ascii=False, indent=2)
+        if args.json_out:
+            out = Path(args.json_out).expanduser()
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(text + "\n", encoding="utf-8")
+        print(text)
         return
     if args.command == 'dyn':
         from mango.dynamic.dynamic_runner import run_for_folder
