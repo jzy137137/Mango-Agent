@@ -1,0 +1,88 @@
+{
+  "schema": "mango-dynamic-guard-probe/1",
+  "function": "formSetSpeedWan",
+  "started_at": "2026-12-19T09:30:21+0000",
+  "chains": [
+    {
+      "chain_index": 0,
+      "function": "formSetSpeedWan",
+      "original_verdict": "dynamic_no_crash",
+      "probe_verdict": "dynamic_crash",
+      "positive": true,
+      "field_variants": [
+        [
+          "password",
+          "speed_dir",
+          "ucloud_enable"
+        ]
+      ],
+      "attempts": [
+        {
+          "fields": {
+            "ucloud_enable": "AAAAA",
+            "password": "AAAAA",
+            "speed_dir": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+          },
+          "payload_len": 64,
+          "status": "no-crash",
+          "signal": "",
+          "exit": null,
+          "resp_len": 0
+        },
+        {
+          "fields": {
+            "ucloud_enable": "AAAAA",
+            "password": "AAAAA",
+            "speed_dir": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA…200B"
+          },
+          "payload_len": 200,
+          "status": "no-crash",
+          "signal": "",
+          "exit": null,
+          "resp_len": 98
+        },
+        {
+          "fields": {
+            "ucloud_enable": "AAAAA",
+            "password": "AAAAA",
+            "speed_dir": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA…512B"
+          },
+          "payload_len": 512,
+          "status": "no-crash",
+          "signal": "",
+          "exit": null,
+          "resp_len": 98
+        },
+        {
+          "fields": {
+            "ucloud_enable": "AAAAA",
+            "password": "AAAAA",
+            "speed_dir": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA…1024B"
+          },
+          "payload_len": 1024,
+          "status": "no-crash",
+          "signal": "",
+          "exit": null,
+          "resp_len": 98
+        },
+        {
+          "fields": {
+            "ucloud_enable": "AAAAA",
+            "password": "AAAAA",
+            "speed_dir": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA…2048B"
+          },
+          "payload_len": 2048,
+          "status": "crash",
+          "signal": "SIGSEGV",
+          "exit": -11,
+          "resp_len": 0
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "候选字段/值来自静态 guard，属于 best-effort 猜测；未命中也可能是约束未覆盖。",
+    "本结果单独写 guard-probe.json，不修改 dynamic.json 的原 verdict。"
+  ],
+  "finished_at": "2026-12-19T09:30:35+0000"
+}

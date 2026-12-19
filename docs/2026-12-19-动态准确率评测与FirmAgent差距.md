@@ -179,3 +179,31 @@ flow chain guard 才能看到。
 接入 `dynamic_runner` 的自动 verdict 流程，因此 `truth-dynamic-combined-29.json`
 保持原样；目前只能作为补充发现。这说明单发 source 参数是另一个真实假阴性来源，
 也对应 FirmAgent 用参数关键词字典/守卫条件来补全输入的做法。
+
+## 10. 批量 guard 字段补齐与补充召回（2026-12-19 继续）
+
+新增 `mango/dynamic/dynamic_guard_probe.py` 与 CLI
+`agent.py guard-probe <run_dir>`：对 `dynamic_no_crash` / `dynamic_unverified`
+链，用 report 全体 flow chain 汇总出的字段候选重打，每个候选使用
+`poc_build.payloads()` 的载荷长度，并按真实隔离请求结果记录
+`guard-probe.json`。它不修改 `dynamic.json` 的原 verdict。
+
+对 29 个已测 truth 函数中剩余的 **18 个 no-crash 函数** 批跑，共 **89 次尝试**，
+新发现 2 个函数阳性：
+
+- `formSetCfm`：chain 3/4 在 200B 补齐字段后 crash（4 次尝试/链）；
+- `formSetSpeedWan`：补充 `ucloud_enable` / `password` 字段后，`speed_dir`
+  64/200/512/1024B 仍 no-crash，**2048B crash SIGSEGV**。
+
+按 `truth-dynamic-combined-29-guard-probe.json` 的补充口径重算：
+**13/29 = 44.8% 已测 truth 子集有动态阳性**（1 个命令执行确认 + 12 个崩溃），
+全 35 truth 已命中占比 **13/35 = 37.1%**；42 条链为
+`dynamic_crash=18, dynamic_confirmed=2, dynamic_no_crash=22`。
+
+注意：主文件 `truth-dynamic-combined-29.json` 仍是旧口径 11/29（37.9%），
+因为 guard-probe 单独写文件、不覆盖 `dynamic.json`；上面的 13/29 是已带明确
+`Guard-probe supplement` 注记的补充评测 JSON。precision/accuracy 仍为 null。
+批量结果与两个阳性详情：
+[guard-probe-batch-summary.json](evidence/2026-12-19-dynamic-truth/guard-probe-batch-summary.json)、
+[formSetSpeedWan_guard-probe.json](evidence/2026-12-19-dynamic-truth/formSetSpeedWan_guard-probe.json)、
+[truth-dynamic-combined-29-guard-probe.json](evidence/2026-12-19-dynamic-truth/truth-dynamic-combined-29-guard-probe.json)。
