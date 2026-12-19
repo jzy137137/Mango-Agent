@@ -38,3 +38,19 @@ source→sink 链并把函数判为 keep，同时产出两条 dynamic_queue**。
 证据：
 [summary.json](evidence/2026-12-19-edimax-cve-truth-static/summary.json)、
 [完整 Study report](evidence/2026-12-19-edimax-cve-truth-static/edimax_formStaDrvSetup_CVE-2026-10127_study_report.json)。
+
+## 候选发现层：这个 truth 函数确实在候选池里
+
+随后对同一 `webs` 运行 `agent.py batch --collect-only` 检查候选发现阶段：
+
+- `--focus overflow`：119 个候选，含 `C0101 formStaDrvSetup @0x4914e8`，14 个
+  `sprintf` 危险引用
+- `--focus cmdi`：94 个候选，含 `C0071 formStaDrvSetup @0x4914e8`，14 个
+  `system` 危险引用
+
+所以这一步的答案是：**如果全量 batch 确实处理到 `formStaDrvSetup`，它会被
+候选收集发现；而前面已证明，同一地址进 Study 后能到 keep 和 dynamic_queue。**
+仍未做的是把 119/94 个候选全部交给 Study/动态验证（预算与耗时未跑），
+因此还不能保证全量批处理一定会顺序处理到它或中途不被预算截断。
+证据：
+[candidate_discovery_hit.json](evidence/2026-12-19-edimax-cve-truth-static/candidate_discovery_hit.json)。
