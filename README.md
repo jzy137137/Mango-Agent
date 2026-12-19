@@ -105,6 +105,9 @@ python -X utf8 agent.py dynamic-report runs\study-xxx
 python -X utf8 agent.py reachability runs\study-xxx
 # 默认只查 no_crash/未验证链；--all 查所有链，--only 可按函数名过滤
 
+# 隐藏 endpoint 发现：候选路径必须被 gdb 的 handler 断点命中才确认
+python -X utf8 agent.py endpoint-discover runs\study-xxx --scan --rootfs D:\fw\squashfs-root --apply
+
 # 可选 LLM PoC 候选：模型只提议；候选值与拒绝原因写入 poc-assist.json/md
 python -X utf8 agent.py poc-assist runs\study-xxx --only form_test --max-candidates 3
 # 可选：在 Linux+qemu 侧用隔离服务实际验证候选（不改 dynamic.json 判定）
@@ -167,6 +170,9 @@ python -X utf8 agent.py offline auto runs\study-xxx --profile ac15-httpd `
 - `reachability` 把 gdb 断点命中的请求写到 `reachability.json` / `reachability.md`，
   并在动态报告里显示。它只证明请求执行到了地址，不证明污点到达 sink，也不改变
   现有动态判定；sink wrapper 地址来自静态元数据，未命中也不能反推 sink 未执行。
+- `endpoint-discover` 从页面/JS 扫描出的 endpoint 池和 handler 名称候选里选择路径，
+  只有 gdb 的 handler 断点命中才写入 `endpoint-discovery.json`；`--apply` 才把
+  确认的路径写回 `report.json` 的 `endpoints`。HTTP 200 或无响应都不算命中。
 - `dyn` / `plan` 的 `--max-payloads` 默认改为 6，覆盖内置静态模板（BOF 5 个、
   命令注入 6 个）。AC15 15 函数对照中，11 条 no_crash 里有 2 条在补测未使用的
   静态模板后变成崩溃，并把 BOF 阈值从“未命中”推进到可测量结果。
