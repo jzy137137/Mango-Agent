@@ -88,6 +88,21 @@ def page_fields(binary):
     return _PAGE_FIELD_CACHE[key]
 
 
+def select_auto_chains(statement_chains, hybrid_chains):
+    """Choose chains for ``chain_engine=auto``.
+
+    Statement extraction is the default. Hybrid (may-flow + backward) is only
+    tried when statement extraction produced no chain; this keeps already
+    resolved functions on their baseline path while still recovering
+    no-chain functions such as several AC20 truth helpers.
+    """
+    if statement_chains:
+        return list(statement_chains), 'statement'
+    if hybrid_chains:
+        return list(hybrid_chains), 'hybrid'
+    return [], 'statement'
+
+
 class Pipeline:
     def __init__(self, binary, address, config, ida, folder, max_tools=64, depth=3, max_questions=8):
         agent.validate_address(address)
@@ -1162,8 +1177,8 @@ class Pipeline:
             })
         return result
 
-    def merge_chain_engines(self, chains):
-        engine = self.config.get('chain_engine', 'may_flow')
+    def merge_chain_engines(self, chains, engine=None):
+        engine = engine or self.config.get('chain_engine', 'may_flow')
         if engine not in {'hybrid', 'backward'}:
             return chains
         extra = self.backward_chains()
@@ -1178,10 +1193,11 @@ class Pipeline:
                 chains.append(chain)
         return chains
 
-    def ctree_chains(self):
+    def ctree_chains(self, engine=None):
         body = self.body(self.address)
         evidence_id = body.get('evidence_id', 'CTREE')
-        if self.config.get('chain_engine') == 'statement':
+        engine = engine or self.config.get('chain_engine')
+        if engine == 'statement':
             from mango.analysis import statement_taint
             source_rows = statement_taint.analyze(self.ida, str(self.address))
         else:
@@ -1243,7 +1259,19 @@ class Pipeline:
             if not self.engine.chains or ambiguous:
                 self.analyze_upstream_callers(self.config.get('study_max_callers', 4))
             flow = self.engine.result()
-            if self.config.get('chain_engine') in {'own_ctree', 'statement'}:
+            chain_engine = self.config.get('chain_engine', 'may_flow')
+            used_engine = chain_engine
+            if chain_engine == 'auto':
+                statement_chains = self.ctree_chains(engine='statement')
+                if statement_chains:
+                    flow['chains'] = statement_chains
+                    used_engine = 'statement'
+                else:
+                    hybrid_chains = self.merge_chain_engines(
+                        flow['chains'], engine='hybrid')
+                    flow['chains'], used_engine = select_auto_chains(
+                        [], hybrid_chains)
+            elif chain_engine in {'own_ctree', 'statement'}:
                 flow['chains'] = self.ctree_chains()
             else:
                 flow['chains'] = self.merge_chain_engines(flow['chains'])
@@ -1377,6 +1405,8 @@ class Pipeline:
             review_counts = fact_rules.summarize_reviews(self.reviews, len(flow['chains']))
             analysis_status = 'no_chain_extracted' if not flow['chains'] else 'chains_extracted'
             output = {'schema': 'firmware-study/1', 'analysis_status': analysis_status,
+                      'chain_engine': {'requested': chain_engine,
+                                       'used': used_engine},
                       'function': self.functions.get(self.address, {}).get('name', str(self.address)),
                       'address': str(self.functions.get(self.address, {}).get('address', self.address)),
                       'entry_xrefs': self.entry_xrefs,
@@ -1400,8 +1430,8 @@ class Pipeline:
                     {'endpoints': self.mappings, 'auth': self.auth_evidence,
                      'entry_xrefs': self.entry_xrefs,
                      'entry_role': entry_position.get('role'),
-                     'handler_only': self.config.get('chain_engine') not in {'own_ctree', 'statement'},
-                     'readonly_filter': self.config.get('chain_engine') in {'own_ctree', 'statement'},
+                     'handler_only': used_engine not in {'own_ctree', 'statement'},
+                     'readonly_filter': used_engine in {'own_ctree', 'statement'},
                      'target_allowed': (self.target_names is None
                                         or str(output.get('function', '')).lower() in self.target_names),
                      'candidate_allowed': candidate_scope.allows(

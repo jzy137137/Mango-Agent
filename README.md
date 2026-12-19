@@ -42,6 +42,10 @@ flowchart LR
 - 三条线可以单独使用，也可以组合；规则线的 keep 不依赖模型。
 - 更详细的 Mermaid 流程图、代码位置和命令对照见 [`docs/STATIC_THREE_LINES.md`](docs/STATIC_THREE_LINES.md)。
 
+规则线的链引擎可用 `--chain-engine auto` 做证据门控升级：
+`statement` 有链就保持，无链才回退 `hybrid`。说明见
+[`docs/2026-12-19-链引擎自动路由.md`](docs/2026-12-19-链引擎自动路由.md)。
+
 ## 本地工具插件
 
 可通过 `python -X utf8 agent.py plugin init <name>` 创建插件模板，使用
