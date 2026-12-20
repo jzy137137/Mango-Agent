@@ -632,6 +632,30 @@ def main():
                          help='关闭命令注入链全 no-crash 时的页面字段补全重打')
     dynamic.add_argument('--allow-stale', action='store_true',
                          help='报告里的二进制哈希对不上也照打（默认拒绝）')
+    crash_confirm = sub.add_parser(
+        'crash-confirm',
+        help='对已发现的 dynamic_crash 链做重复确认：每条链单独重跑、对照组、信号记录')
+    crash_confirm.add_argument('run_dir', help='已跑过 dyn 的 Study 运行目录')
+    crash_confirm.add_argument('--repeats', type=int, default=3,
+                               help='每条 crash 链重复几次（默认 3）')
+    crash_confirm.add_argument('--only', help='只确认函数名包含该子串的 crash 链')
+    crash_confirm.add_argument('--binary', help='目标 ELF（默认沿用 dynamic.json）')
+    crash_confirm.add_argument('--rootfs', help='解包后的 rootfs（默认沿用 dynamic.json）')
+    crash_confirm.add_argument('--arch', help='目标架构（默认沿用 dynamic.json）')
+    crash_confirm.add_argument('--port', type=int, help='服务端口（默认沿用 dynamic.json）')
+    crash_confirm.add_argument('--host', help='服务地址（默认沿用 dynamic.json）')
+    crash_confirm.add_argument('--bootstrap', help='启动后先 GET 此路径以获取 Cookie')
+    crash_confirm.add_argument('--cmd', help='命令注入类执行的 shell 命令')
+    crash_confirm.add_argument('--check', help='命令执行后查的证据文件')
+    crash_confirm.add_argument('--auth', help='HTTP Basic 认证，格式 user:pass（不写入报告）')
+    crash_confirm.add_argument('--max-payloads', type=int, help='每条链最多试几个载荷')
+    crash_confirm.add_argument('--timeout', type=float, help='单个请求等待秒数')
+    crash_confirm.add_argument('--one-shot', action='store_true', default=None,
+                               help='每个载荷单独起一次服务')
+    crash_confirm.add_argument('--no-retry', action='store_true',
+                               help='关闭命令注入链全 no-crash 时的页面字段补全重打')
+    crash_confirm.add_argument('--allow-stale', action='store_true', default=None,
+                               help='报告里的二进制哈希对不上也照跑')
     doctor = sub.add_parser(
         'dyn-doctor', help='动态验证前只读环境检查：输出可供终端/页面判断的 ready JSON')
     doctor.add_argument('run_dir', help='study-* 运行目录')
@@ -1013,6 +1037,30 @@ def main():
                           'verdicts': result['verdicts'],
                           'report': str(folder / 'dynamic.json')},
                          ensure_ascii=False, indent=2))
+        return
+    if args.command == 'crash-confirm':
+        from mango.dynamic import crash_confirm
+        folder = Path(args.run_dir).resolve(strict=True)
+        summary = crash_confirm.confirm_folder(
+            folder, repeats=args.repeats, only=args.only, config=config,
+            binary=args.binary, rootfs=args.rootfs, arch=args.arch,
+            host=args.host, port=args.port, bootstrap_path=args.bootstrap,
+            cmd=args.cmd, check=args.check, auth=args.auth,
+            max_payloads=args.max_payloads, timeout=args.timeout,
+            one_shot=True if args.one_shot else None,
+            retry_on_error=False if args.no_retry else None,
+            allow_stale=True if args.allow_stale else None)
+        print(json.dumps({
+            'counts': summary['counts'],
+            'chains': [{
+                'chain_index': item['chain_index'],
+                'function': item['function'],
+                'outcome': item['outcome'],
+                'repeats': item['repeats'],
+                'crash_attempts': item['crash_attempts'],
+            } for item in summary['chains']],
+            'report': str(folder / 'crash_confirm.json'),
+        }, ensure_ascii=False, indent=2))
         return
     if args.command == 'routes':
         from mango.dynamic import dynamic_routes
