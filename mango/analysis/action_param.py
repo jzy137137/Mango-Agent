@@ -61,6 +61,212 @@ def _mentions(text, names):
                for name in names if name)
 
 
+_STACK_DECL = re.compile(
+    r'\b([A-Za-z_]\w*)(?:\[[^\]]*\])?\s*;\s*//.*?\[xsp\+([0-9A-Fa-f]+)h\]')
+
+
+def _stack_offsets(lines):
+    """Map local variable names to their xsp offsets from decompiler comments."""
+    offsets = {}
+    for line in lines:
+        match = _STACK_DECL.search(str(line.get('text') or ''))
+        if match:
+            try:
+                offsets[match.group(1)] = int(match.group(2), 16)
+            except ValueError:
+                pass
+    return offsets
+
+
+def _param_names(info):
+    first = (info.get('lines') or [{}])[0].get('text', '')
+    match = re.search(r'\((.*)\)', first)
+    if not match:
+        return []
+    return [re.findall(r'[A-Za-z_]\w*', part)[-1]
+            for part in match.group(1).split(',') if part.strip()]
+
+
+def _field_offset(text, param):
+    match = re.search(rf'\b{re.escape(param)}\s*\+\s*(0x[0-9a-fA-F]+|\d+)', str(text or ''))
+    return int(match.group(1), 0) if match else None
+
+
+def _callee_info(ida, name):
+    cache = getattr(ida, '_action_param_callee_cache', None)
+    if cache is None:
+        cache = {}
+        ida._action_param_callee_cache = cache
+    if name in cache:
+        return cache[name]
+    result = None
+    try:
+        function = ida.execute('function_by_name', {'name': name})
+        address = function.get('address') if isinstance(function, dict) else function
+        if address:
+            result = ida.execute('decompiler_info', {'address': address})
+            result = (address, result)
+    except Exception:
+        result = None
+    cache[name] = result
+    return result
+
+
+def _callee_transfer(callee, arg_index, field_offset):
+    """Summarize a callee for one tainted input field.
+
+    Returns ('field', [(out_arg_index, out_offset), ...]) when the value is
+    copied into a field of an output struct, or ('sink', details) when it
+    reaches a shell wrapper in the callee.
+    """
+    address, info = callee
+    lines = (info or {}).get('lines') or []
+    params = _param_names(info)
+    if arg_index >= len(params):
+        return None
+    param = params[arg_index]
+    statements = list(_logical(lines))
+    derived = set()
+    for _, text in statements:
+        for lhs, rhs in statement_taint._assignments_in(
+                re.sub(r'"(?:\\.|[^"\\])*"', '""', text)):
+            if _field_offset(rhs, param) == field_offset:
+                derived.add(lhs)
+    if not derived:
+        return None
+    for _ in range(2):
+        for _, text in statements:
+            for lhs, rhs in statement_taint._assignments_in(
+                    re.sub(r'"(?:\\.|[^"\\])*"', '""', text)):
+                if _mentions(rhs, derived):
+                    derived.add(lhs)
+    outputs = set()
+    for start, text in statements:
+        for call, args, _ in statement_taint._calls(text):
+            if call in _WRITE_CALLS and len(args) >= 2:
+                if not any(_mentions(value, derived) for value in args[1:]):
+                    continue
+                for index, name in enumerate(params):
+                    offset = _field_offset(args[0], name)
+                    if offset is not None:
+                        outputs.add((index, offset))
+            sink = _sink_from_call(call, args, start, text, derived)
+            if sink:
+                return 'sink', sink
+    return ('field', sorted(outputs)) if outputs else None
+
+
+def _sink_from_call(call, args, start, text, derived):
+    """Return a command-sink descriptor if this call consumes the derived value."""
+    if call in _WRAPPERS and len(args) >= 5 and '%s' in args[4]:
+        for position in range(5, len(args)):
+            if _mentions(args[position], derived):
+                return {'api': 'system', 'wrapper': call, 'arguments': list(args),
+                        'argument_index': position, 'via': args[position],
+                        'callee_index': start, 'callee_code': text}
+    elif call in _SHELL_CALLS and args:
+        for position, value in enumerate(args):
+            if _mentions(value, derived):
+                return {'api': call, 'wrapper': '', 'arguments': list(args),
+                        'argument_index': position, 'via': value,
+                        'callee_index': start, 'callee_code': text}
+    return None
+
+
+def _cross_function_chains(ida, address, lines, stmts, sources, evidence_id,
+                           direct_pairs):
+    """Follow a source field through one helper into a struct, then a shell sink.
+
+    Restricted to stack-local struct fields (xsp offsets from Hex-Rays
+    declarations).  It is intentionally narrow: helper calls with &local and
+    plain local struct arguments, matching one field transform chain.
+    """
+    offsets = _stack_offsets(lines)
+    chains, seen = [], set()
+    for source_var, param, src_line, assign_line in sources:
+        if (src_line, param) in direct_pairs or source_var not in offsets:
+            continue
+        derived = {source_var}
+        fields = set()
+        for start, text in stmts:
+            if start < assign_line:
+                continue
+            for lhs, rhs in statement_taint._assignments_in(
+                    re.sub(r'"(?:\\.|[^"\\])*"', '""', text)):
+                if _mentions(rhs, derived):
+                    derived.add(lhs)
+            for call, args, _ in statement_taint._calls(text):
+                if not call.startswith(('sub_', 'fun_')):
+                    continue
+                for argument_index, argument in enumerate(args):
+                    callee = None
+                    # &struct passed to a helper; source variable may be a
+                    # field of that stack struct at (source xsp - base xsp).
+                    address_of = re.search(r'&\s*([A-Za-z_]\w*)', argument)
+                    if address_of and address_of.group(1) in offsets:
+                        base = address_of.group(1)
+                        base_offset = offsets[base]
+                        for value in derived:
+                            if value not in offsets:
+                                continue
+                            delta = offsets[value] - base_offset
+                            if not (0 <= delta <= 0x1000):
+                                continue
+                            callee = _callee_info(ida, call)
+                            if not callee:
+                                continue
+                            result = _callee_transfer(callee, argument_index, delta)
+                            if result and result[0] == 'field':
+                                for out_index, out_offset in result[1]:
+                                    if out_index < len(args):
+                                        fields.add((_value_ident(args[out_index]), out_offset))
+                    # Plain struct variable later passed to another helper that
+                    # reads the tainted field and reaches the sink.
+                    base = _value_ident(argument)
+                    for field_base, field_offset in fields:
+                        if base != field_base:
+                            continue
+                        callee = callee or _callee_info(ida, call)
+                        if not callee:
+                            continue
+                        result = _callee_transfer(callee, argument_index, field_offset)
+                        if not result or result[0] != 'sink':
+                            continue
+                        sink = result[1]
+                        key = (start, sink['callee_index'], param)
+                        if key in seen:
+                            continue
+                        seen.add(key)
+                        chains.append({
+                            'source': {'api': 'action_parameter',
+                                       'kind': 'external_input_candidate',
+                                       'index': src_line,
+                                       'code': lines[src_line].get('text', '').strip(),
+                                       'source_param': param, 'weak': False,
+                                       'function_address': address, 'evidence_id': evidence_id,
+                                       'location': {'function_address': address,
+                                                    'evidence_id': evidence_id, 'index': src_line}},
+                            'sink': {'api': sink['api'], 'arguments': sink['arguments'],
+                                     'argument_index': sink['argument_index'],
+                                     'via': sink['via'], 'index': start,
+                                     'code': sink['callee_code'], 'wrapper': sink['wrapper'],
+                                     'induced_sink': bool(sink['wrapper']),
+                                     'helper': sink['wrapper'] or None,
+                                     'deep_verified': False, 'sink_category': 'ci',
+                                     'function_address': address, 'evidence_id': evidence_id,
+                                     'callee_address': callee[0], 'callee_name': call,
+                                     'callee_index': sink['callee_index'],
+                                     'location': {'function_address': address,
+                                                  'evidence_id': evidence_id, 'index': start}},
+                            'induced_source': False, 'numeric_narrowed': False,
+                            'taint_killed': False, 'bounded_source': None,
+                            'sink_verified': None, 'propagation': [{'via': source_var}],
+                            'guard': '', 'memory_write': {}, 'chain_engine': 'action_param',
+                            'outer_parameter_index': None, 'validated': None,
+                        })
+    return chains
+
+
 def analyze(ida, address, evidence_id='E0001'):
     info = ida.execute('decompiler_info', {'address': address})
     lines = (info or {}).get('lines') or []
@@ -155,4 +361,8 @@ def analyze(ida, address, evidence_id='E0001'):
                     'guard': '', 'memory_write': {},
                     'chain_engine': 'action_param', 'outer_parameter_index': None, 'validated': None,
                 })
+    direct_pairs = {(chain['source'].get('index'), chain['source'].get('source_param'))
+                    for chain in chains}
+    chains.extend(_cross_function_chains(
+        ida, address, lines, stmts, sources, evidence_id, direct_pairs))
     return chains
