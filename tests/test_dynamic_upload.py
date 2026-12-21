@@ -1,5 +1,6 @@
 """Tests for multipart upload filename request construction."""
 import unittest
+import urllib.parse
 
 from mango.dynamic import poc_build
 
@@ -48,6 +49,41 @@ class TestUploadMultipart(unittest.TestCase):
             self._chain(missing=()), endpoint={"uri": "/flupl/nodered", "params": []},
             cmd="touch flag_dyn")
         self.assertEqual(reqs, [])
+
+
+class TestFpathActionParam(unittest.TestCase):
+    def _chain(self):
+        return {"function": "sub_41B470", "address": "0x41b470",
+                "source_api": "action_parameter", "source_param": "fpath",
+                "sink": "system", "sink_category": "ci", "via": "v37"}
+
+    def test_fpath_request_shape(self):
+        reqs = poc_build.build_requests(
+            self._chain(), endpoint={"uri": "/flupl/self", "params": ["fpath"]},
+            cmd="echo R32_DYN_OK > /tmp/www3/r32_dyn_proof")
+        self.assertEqual(len(reqs), 1)
+        req = reqs[0]
+        self.assertEqual(req["method"], "GET")
+        parsed = urllib.parse.urlsplit(req["path"])
+        self.assertEqual(parsed.path, "/flupl/self")
+        q = urllib.parse.parse_qs(parsed.query)
+        self.assertEqual(q["rd"], ["/"])
+        self.assertEqual(q["query_type"], ["edit"])
+        self.assertEqual(q["fcontent"], ["x"])
+        fpath = q["fpath"][0]
+        self.assertTrue(fpath.startswith("x;"))
+        self.assertNotIn("/", fpath)  # literal / would break pre-sink fopen
+        self.assertIn("$(printf ", fpath)
+        self.assertIn("www3", fpath)
+        self.assertEqual(req["headers"]["API-ACTION"], "self")
+        self.assertRegex(req["headers"]["API-AUTH"], r"^[0-9A-F]{64} \d+$")
+
+    def test_other_action_param_not_guessed(self):
+        chain = {"function": "sub_45EFE0", "source_api": "action_parameter",
+                 "source_param": "TZLocation", "sink": "system",
+                 "sink_category": "ci"}
+        self.assertEqual(poc_build.build_requests(
+            chain, endpoint={"uri": "/foo", "params": []}, cmd="id"), [])
 
 
 if __name__ == "__main__":
