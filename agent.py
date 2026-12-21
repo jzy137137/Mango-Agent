@@ -593,8 +593,9 @@ def main():
     study.add_argument('--add-tools', type=int, default=0)
     study.add_argument(
         '--chain-engine',
-        choices=('auto', 'statement', 'own_ctree', 'hybrid', 'backward', 'may_flow'),
-        help='覆盖配置中的静态链引擎；auto = 先用 statement，无链时回退 hybrid')
+        choices=('auto', 'statement', 'own_ctree', 'hybrid', 'backward', 'may_flow',
+                 'upload_filename', 'action_param'),
+        help='覆盖配置中的静态链引擎；auto = statement → hybrid → upload_filename → action_param')
     study.add_argument('--model', action='store_true', help='显式调用配置的外部模型提取事实')
     study.add_argument('--dynamic', action='store_true', help='静态完成后接着做动态验证（需 Linux+qemu）')
     study.add_argument('--rootfs', help='动态验证用的解包 rootfs')

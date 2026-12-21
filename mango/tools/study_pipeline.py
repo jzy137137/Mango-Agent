@@ -88,18 +88,24 @@ def page_fields(binary):
     return _PAGE_FIELD_CACHE[key]
 
 
-def select_auto_chains(statement_chains, hybrid_chains):
+def select_auto_chains(statement_chains, hybrid_chains, upload_filename_chains=(),
+                       action_param_chains=()):
     """Choose chains for ``chain_engine=auto``.
 
     Statement extraction is the default. Hybrid (may-flow + backward) is only
     tried when statement extraction produced no chain; this keeps already
     resolved functions on their baseline path while still recovering
-    no-chain functions such as several AC20 truth helpers.
+    no-chain functions such as several AC20 truth helpers. Then come the
+    conservative upload-filename and parsed action-parameter fallbacks.
     """
     if statement_chains:
         return list(statement_chains), 'statement'
     if hybrid_chains:
         return list(hybrid_chains), 'hybrid'
+    if upload_filename_chains:
+        return list(upload_filename_chains), 'upload_filename'
+    if action_param_chains:
+        return list(action_param_chains), 'action_param'
     return [], 'statement'
 
 
@@ -1177,6 +1183,20 @@ class Pipeline:
             })
         return result
 
+    def upload_filename_chains(self):
+        """Recover parsed multipart-filename -> vendor shell-wrapper flows."""
+        from mango.analysis import upload_flow
+        body = self.body(self.address)
+        return upload_flow.analyze(
+            self.ida, str(self.address), evidence_id=body.get('evidence_id', 'E0001'))
+
+    def action_parameter_chains(self):
+        """Recover parsed (key, value) action parameter -> shell-wrapper flows."""
+        from mango.analysis import action_param
+        body = self.body(self.address)
+        return action_param.analyze(
+            self.ida, str(self.address), evidence_id=body.get('evidence_id', 'E0001'))
+
     def merge_chain_engines(self, chains, engine=None):
         engine = engine or self.config.get('chain_engine', 'may_flow')
         if engine not in {'hybrid', 'backward'}:
@@ -1269,10 +1289,20 @@ class Pipeline:
                 else:
                     hybrid_chains = self.merge_chain_engines(
                         flow['chains'], engine='hybrid')
+                    upload_chains = ([] if hybrid_chains else
+                                     self.upload_filename_chains())
+                    action_chains = ([] if hybrid_chains or upload_chains else
+                                     self.action_parameter_chains())
                     flow['chains'], used_engine = select_auto_chains(
-                        [], hybrid_chains)
+                        [], hybrid_chains, upload_chains, action_chains)
             elif chain_engine in {'own_ctree', 'statement'}:
                 flow['chains'] = self.ctree_chains()
+            elif chain_engine == 'upload_filename':
+                flow['chains'] = self.upload_filename_chains()
+                used_engine = 'upload_filename'
+            elif chain_engine == 'action_param':
+                flow['chains'] = self.action_parameter_chains()
+                used_engine = 'action_param'
             else:
                 flow['chains'] = self.merge_chain_engines(flow['chains'])
             label_path = self.config.get('reference_label_path')
@@ -1430,7 +1460,8 @@ class Pipeline:
                     {'endpoints': self.mappings, 'auth': self.auth_evidence,
                      'entry_xrefs': self.entry_xrefs,
                      'entry_role': entry_position.get('role'),
-                     'handler_only': used_engine not in {'own_ctree', 'statement'},
+                     'handler_only': used_engine not in {'own_ctree', 'statement',
+                                                          'upload_filename', 'action_param'},
                      'readonly_filter': used_engine in {'own_ctree', 'statement'},
                      'target_allowed': (self.target_names is None
                                         or str(output.get('function', '')).lower() in self.target_names),

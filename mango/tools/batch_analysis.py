@@ -11,7 +11,13 @@ import uuid
 import agent
 
 SINKS = {
-    'cmdi': ['system', 'popen', 'doSystemCmd', 'doSystem', 'CsteSystem', 'twsystem', 'execve'],
+    # Include the libc exec family and common imported vendor shell wrappers.
+    # A target may call only its wrapper (e.g. D-Link's imported _exec_cmd) and
+    # never the raw system() symbol, so omitting these hides its callers before
+    # static Study can even see them.
+    'cmdi': ['system', 'popen', 'doSystemCmd', 'doSystem', 'CsteSystem', 'twsystem',
+             'execve', 'execv', 'execl', 'execlp', 'execle', 'execvp', 'execveat',
+             '_exec_cmd', 'exec_cmd'],
     'overflow': ['strcpy', 'strcat', 'sprintf', 'vsprintf', 'gets', 'sscanf'],
 }
 TERMINAL = {'completed', 'budget_exhausted'}

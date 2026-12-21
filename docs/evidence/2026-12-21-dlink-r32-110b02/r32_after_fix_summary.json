@@ -1,0 +1,79 @@
+{
+  "before_fix": {
+    "candidate_union": 196,
+    "counts": {
+      "count": 196,
+      "decisions": {
+        "unresolved": 166,
+        "review": 23,
+        "keep": 7
+      },
+      "chains": 154,
+      "keep_chains": 40,
+      "dynamic_queue": 11,
+      "engines": {
+        "statement": 190,
+        "upload_filename": 2,
+        "hybrid": 4
+      }
+    },
+    "public_cve_coverage": "0/3 kept; 0x41b470 unresolved; 0x45efe0 absent from union; 0x462490 absent from union"
+  },
+  "after_fix_verified": {
+    "expanded_candidate_union": 239,
+    "breakdown": "baseline 196 (replace 0x41b470 with targeted-v2 result) + delta 43 (includes 0x45efe0)",
+    "counts": {
+      "count": 239,
+      "decisions": {
+        "unresolved": 203,
+        "review": 27,
+        "keep": 9
+      },
+      "chains": 171,
+      "keep_chains": 44,
+      "dynamic_queue": 13,
+      "engines": {
+        "(combined)": "see breakdown"
+      }
+    },
+    "target_41b470": {
+      "function": "sub_41B470",
+      "address": "0x41b470",
+      "engine": {
+        "requested": "auto",
+        "used": "action_param"
+      },
+      "chains": 3,
+      "decision": "keep",
+      "keep_count": 3,
+      "dynamic_queue": 1,
+      "source_params": [
+        "fpath"
+      ],
+      "sinks": [
+        "system",
+        "system",
+        "system"
+      ]
+    },
+    "target_45efe0": {
+      "function": "sub_45EFE0",
+      "address": "0x45efe0",
+      "engine": {
+        "requested": "auto",
+        "used": "action_param"
+      },
+      "chains": 1,
+      "decision": "keep",
+      "keep_count": 1,
+      "dynamic_queue": 1,
+      "source_params": [
+        "TZLocation"
+      ],
+      "sinks": [
+        "system"
+      ]
+    },
+    "note": "Delta 43 actually re-studied with new code; 0x41b470 actually re-studied targeted; pure action_param preview on all baseline 196 found only 0x41b470. Baseline remainder not re-studied end-to-end after the action_param patch."
+  }
+}
