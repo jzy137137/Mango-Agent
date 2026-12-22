@@ -42,7 +42,7 @@ class TestFirmwareAuditorPlugin(unittest.TestCase):
         self.assertTrue(entry['integrated'])
         fwsift = index['fwsift']
         self.assertEqual(fwsift['local_status'], 'validated_in_sandbox')
-        self.assertFalse(fwsift['integrated'])
+        self.assertTrue(fwsift['integrated'])
 
     @unittest.skipUnless(SANDBOX_PY.exists(), 'firmware-auditor sandbox venv not present')
     def test_scan_envelope_is_hint_only(self):

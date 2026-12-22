@@ -59,10 +59,55 @@ def resolve_adapter_spec(recipe, base_dir=None):
     return _read_json(path)
 
 
+def _prevalidated_evidence(recipe, base_dir, entry):
+    """Return validated evidence for a candidate whose sandbox smoke already passed.
+
+    The recipe must point at a ``tool-search-validation/1`` report containing the
+    candidate with status ``smoke_passed``. This skips clone/setup/smoke during
+    onboarding; the caller still has to pass --approve and the generated plugin
+    still has to pass plugin_test before promotion.
+    """
+    value = recipe.get('prevalidated')
+    if not value:
+        return None
+    if isinstance(value, str):
+        report_path = value
+        expected_id = entry['id']
+    elif isinstance(value, dict):
+        report_path = value.get('report') or value.get('path')
+        expected_id = value.get('tool') or entry['id']
+    else:
+        raise ValueError('recipe.prevalidated must be a report path or object')
+    if not isinstance(report_path, str) or not report_path.strip():
+        raise ValueError('recipe.prevalidated requires a report path')
+    path = Path(report_path)
+    if not path.is_absolute() and base_dir:
+        path = Path(base_dir) / path
+    evidence = _read_json(path)
+    if not isinstance(evidence, dict) or evidence.get('schema') != 'tool-search-validation/1':
+        raise ValueError('prevalidated report must have schema tool-search-validation/1')
+    if str(evidence.get('status') or '') != 'smoke_passed':
+        raise ValueError('prevalidated report status must be smoke_passed')
+    candidates = evidence.get('candidates')
+    if not isinstance(candidates, list):
+        raise ValueError('prevalidated report has no candidates list')
+    match = None
+    for item in candidates:
+        if isinstance(item, dict) and str(item.get('id')) == str(expected_id):
+            match = item
+            break
+    if match is None:
+        raise ValueError(f'tool {expected_id!r} not found in prevalidated report')
+    if str(match.get('status') or evidence.get('status')) != 'smoke_passed':
+        raise ValueError(f'tool {expected_id!r} is not smoke_passed in prevalidated report')
+    return {'report': str(path), 'tool': expected_id, 'status': 'smoke_passed'}
+
+
 def build_plan(recipe, base_dir=None):
     entry, indexed = resolve_entry(recipe)
     adapter_spec = resolve_adapter_spec(recipe, base_dir)
     plugin_scaffold.validate_spec(adapter_spec)
+    prevalidated = _prevalidated_evidence(recipe, base_dir, entry)
     if adapter_spec.get('id') != entry['id']:
         raise ValueError('adapter_spec.id must match tool.id')
     sandbox_root = Path(recipe.get('sandbox_root') or DEFAULT_SANDBOX)
@@ -107,9 +152,10 @@ def build_plan(recipe, base_dir=None):
         'promote': promote,
         'promote_target': str(promote_root / entry['id']) if promote else None,
         'approve_dynamic_required': dynamic,
+        'prevalidated': prevalidated,
         'warnings': validation_plan['warnings'] + [
             'This is directory/env isolation, not a VM/container security sandbox.',
-        ],
+        ] + (['Prevalidated sandbox evidence reused; clone/setup/smoke are not rerun.'] if prevalidated else []),
         'status': 'plan_only',
     }
 
@@ -166,15 +212,23 @@ def execute_onboarding(recipe, base_dir=None, approve_dynamic=False):
             return report
     if preflight_results:
         report['preflight'] = preflight_results
-    validation = tool_validation.validate_candidate(
-        entry, sandbox_root=Path(recipe.get('sandbox_root') or DEFAULT_SANDBOX),
-        commit=recipe.get('commit'), setup_command=recipe.get('setup_command'),
-        smoke_command=recipe.get('smoke_command'), approve_clone=True,
-        approve_run=bool(recipe.get('setup_command') or recipe.get('smoke_command')),
-        approve_dynamic=approve_dynamic, timeout=recipe.get('timeout', 180),
-        depth=recipe.get('depth'), reuse_clone=bool(recipe.get('reuse_clone')))
+    prevalidated = _prevalidated_evidence(recipe, base_dir, entry)
+    if prevalidated:
+        validation = {'status': 'prevalidated', 'tool': entry['id'],
+                      'evidence_report': prevalidated['report'],
+                      'evidence_status': prevalidated['status'],
+                      'approve_clone': False, 'approve_run': False,
+                      'note': 'reused external sandbox validation evidence; no clone/setup/smoke rerun'}
+    else:
+        validation = tool_validation.validate_candidate(
+            entry, sandbox_root=Path(recipe.get('sandbox_root') or DEFAULT_SANDBOX),
+            commit=recipe.get('commit'), setup_command=recipe.get('setup_command'),
+            smoke_command=recipe.get('smoke_command'), approve_clone=True,
+            approve_run=bool(recipe.get('setup_command') or recipe.get('smoke_command')),
+            approve_dynamic=approve_dynamic, timeout=recipe.get('timeout', 180),
+            depth=recipe.get('depth'), reuse_clone=bool(recipe.get('reuse_clone')))
     report['validation'] = validation
-    if validation.get('status') not in {'smoke_passed', 'cloned_unvalidated'}:
+    if validation.get('status') not in {'smoke_passed', 'cloned_unvalidated', 'prevalidated'}:
         report['status'] = 'validation_' + str(validation.get('status', 'failed'))
         return report
 

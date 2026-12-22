@@ -1,0 +1,47 @@
+{
+  "id": "fwsift",
+  "name": "fwsift adapter",
+  "description": "Read-only wrapper for the sandbox-validated fwsift 0.2.0 offline quick-check scanner (PyPI wheel). Results are hint-only triage findings, not vulnerability confirmation.",
+  "repo": "https://pypi.org/project/fwsift/0.2.0/",
+  "commit": "sha256:86b0e9f555ffa2cb2b4e9b273bd65dadf5e6672cc2b5344a7c8c4f6a3e837509",
+  "timeout_seconds": 90,
+  "mode": "detail",
+  "summary": "fwsift scan complete (hint only)",
+  "environment": {
+    "static": "passed",
+    "dynamic": "not_available"
+  },
+  "limits": [
+    "read-only offline static triage only; --osv/network is not exposed",
+    "heuristic findings only; not vulnerability confirmation",
+    "validated on AC15 rootfs only"
+  ],
+  "tools": [
+    {
+      "name": "scan",
+      "description": "Run fwsift offline quick-check on one extracted rootfs directory and return its JSON report (hint only). Network paths (--osv) are not used.",
+      "properties": {
+        "rootfs": {"type": "string", "description": "Path to an extracted firmware root filesystem directory"}
+      },
+      "required": ["rootfs"],
+      "max_calls": 2,
+      "command": [
+        "D:\\chatgpt\\tool-sandbox\\fwsift\\.venv\\Scripts\\fwsift.exe",
+        "{rootfs}",
+        "--format", "json",
+        "--no-color"
+      ]
+    },
+    {
+      "name": "version",
+      "description": "Return the fwsift version string.",
+      "properties": {},
+      "required": [],
+      "max_calls": 1,
+      "command": [
+        "D:\\chatgpt\\tool-sandbox\\fwsift\\.venv\\Scripts\\fwsift.exe",
+        "--version"
+      ]
+    }
+  ]
+}

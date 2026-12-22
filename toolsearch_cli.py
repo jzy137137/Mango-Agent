@@ -74,6 +74,12 @@ def render_markdown(result):
             f"github={stats.get('github_requests', 0)} 次；缓存命中 web={stats.get('web_cache_hits', 0)}、"
             f"github={stats.get('github_cache_hits', 0)}")
         lines.append(f"- 预估费用：约 ¥{stats.get('estimated_cost_cny', 0)}")
+        filtered = online.get('filtered_out') or {}
+        if filtered:
+            reasons = filtered.get('reasons') or {}
+            detail = ('（' + ', '.join(f'{key}={value}' for key, value in reasons.items()) + '）'
+                      if reasons else '')
+            lines.append(f"- 过滤：{filtered.get('count', 0)} 条{detail}")
         for source, block in (online.get('per_source') or {}).items():
             if block.get('error'):
                 lines.append(f"- {source}：error（{str(block['error'])[:160]}）")

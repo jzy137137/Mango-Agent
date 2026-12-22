@@ -53,6 +53,23 @@ class TestToolSearchV2(unittest.TestCase):
         self.assertEqual(raw['github'], ['some custom tool query'])
         self.assertIn('some custom tool query', raw['web'][0])
 
+    def test_capability_aliases_and_fuzzy_resolution(self):
+        self.assertEqual(plugin._resolve_capability('firmware_unpacking'), 'firmware_unpack')
+        self.assertEqual(plugin._resolve_capability('firmware_rootfs_audit'),
+                         'firmware_rootfs_audit')
+        self.assertEqual(plugin._resolve_capability('firmware_rootfs_static_audit'),
+                         'firmware_rootfs_audit')
+        self.assertEqual(plugin._resolve_capability('binary_hardening'), 'binary_hardening')
+        self.assertIsNone(plugin._resolve_capability('zzz_magic_unknown'))
+        plan = plugin._plan_online_queries('固件 rootfs 静态安全审计',
+                                           'firmware_rootfs_audit', 1)
+        self.assertEqual(plan['github'], ['firmware rootfs audit'])
+        self.assertIn('github', plan['web'][0])
+        result = plugin._search({'query': '固件 rootfs 静态安全审计',
+                                 'capability': 'firmware_rootfs_audit', 'limit': 8})
+        self.assertEqual(result['resolved_capability'], 'firmware_rootfs_audit')
+        self.assertEqual([card['id'] for card in result['candidates']][0], 'firmware-auditor')
+
     # ---- online web search ----------------------------------------------
     def test_web_search_normalizes_and_marks_untrusted(self):
         reply = {'results': [

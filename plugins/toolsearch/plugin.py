@@ -75,7 +75,62 @@ CAPABILITY_QUERIES = {
     'binary_diff': ['firmware binary diff', 'binary diffing tool'],
     'route_discovery': ['firmware route discovery', 'web endpoint discovery'],
     'endpoint_mapping': ['web endpoint mapping', 'route handler mapping'],
+    'rootfs_audit': ['firmware rootfs audit', 'embedded linux rootfs security audit'],
+    'firmware_rootfs_audit': ['firmware rootfs audit', 'firmware rootfs security audit'],
+    'binary_hardening': ['binary hardening check', 'elf hardening checker'],
+    'filesystem_hygiene': ['firmware filesystem hygiene', 'embedded credentials check'],
+    'credentials': ['firmware default password scanner'],
+    'quick_check': ['firmware quick check scanner'],
 }
+# Explicit aliases for common query slugs. Anything else goes through the
+# token-overlap fuzzy resolver below (e.g. firmware_rootfs_audit -> rootfs_audit).
+CAPABILITY_ALIASES = {
+    'rootfs_security_audit': 'rootfs_audit',
+    'rootfs_static_audit': 'rootfs_audit',
+    'firmware_static_audit': 'static_analysis',
+    'firmware_security_scan': 'vulnerability_scan',
+    'firmware_vuln_scan': 'vulnerability_scan',
+    'firmware_unpacking': 'firmware_unpack',
+    'firmware_extraction': 'firmware_unpack',
+}
+
+
+def _capability_tokens(text):
+    return {part for part in re.split(r'[^a-z0-9]+', str(text or '').lower()) if part}
+
+
+def _resolve_capability(capability):
+    """Map a user/model capability slug to a vocabulary key when reasonable.
+
+    Exact keys win; explicit aliases next; otherwise token overlap with a
+    coverage-weighted score, requiring >= 0.6 confidence. Unknown or English-
+    unrelated capabilities return None and the caller falls back to the query.
+    """
+    raw = ' '.join(str(capability or '').strip().lower().split())
+    if not raw:
+        return None
+    key = raw.replace('-', '_').replace(' ', '_')
+    if key in CAPABILITY_QUERIES:
+        return key
+    if key in CAPABILITY_ALIASES:
+        return CAPABILITY_ALIASES[key]
+    tokens = _capability_tokens(raw)
+    if not tokens:
+        return None
+    best = None
+    best_score = 0.0
+    for candidate in CAPABILITY_QUERIES:
+        candidate_tokens = _capability_tokens(candidate)
+        if not candidate_tokens:
+            continue
+        overlap = len(tokens & candidate_tokens)
+        if not overlap:
+            continue
+        score = 0.6 * (overlap / len(tokens)) + 0.4 * (overlap / len(candidate_tokens))
+        if score > best_score:
+            best_score = score
+            best = candidate
+    return best if best_score >= 0.6 else None
 
 
 def _load_index():
@@ -165,11 +220,14 @@ def _card(entry, score=None, matched=None):
 
 def _offline_search(arguments, entries):
     query = str(arguments.get('query') or '')
-    capability = str(arguments.get('capability') or '')
+    raw_capability = str(arguments.get('capability') or '')
+    capability = _resolve_capability(raw_capability) or raw_capability
     limit = arguments.get('limit', 8)
     if type(limit) is not int or not 1 <= limit <= 20:
         limit = 8
-    terms = _terms(query) + (_terms(capability) if capability else [])
+    terms = _terms(query) + (_terms(raw_capability) if raw_capability else [])
+    if capability != raw_capability:
+        terms += [term for term in _terms(capability) if term not in terms]
     phrases = []
     for part in (query, capability):
         for piece in re.split(r'[\s,，;；/]+', str(part or '').strip()):
@@ -212,7 +270,8 @@ def _plan_online_queries(query, capability, max_queries=1):
     capability = str(capability or '').strip().lower()
     if type(max_queries) is not int or not 1 <= max_queries <= 3:
         max_queries = 1
-    phrases = CAPABILITY_QUERIES.get(capability)
+    resolved = _resolve_capability(capability)
+    phrases = CAPABILITY_QUERIES.get(resolved) if resolved else None
     if not phrases:
         # Unknown capability: keep the user's own query; only fall back to the
         # capability text when there is no query at all.
@@ -602,9 +661,11 @@ GENERIC_WEB_TITLES = {
 # Domain noise: game/console/retro handheld pages that mention "firmware" or
 # "emulation" without being security/binary analysis tools.
 NOISE_TERMS = re.compile(
-    r'\b(ps4|ps5|playstation|xbox|nintendo\s*switch|game\s*boy|gameboy|'
-    r'game\s*dump|game\s*port|game\s*preservation|handheld|retroarch|'
-    r'emulationstation|launcher|rom\s*manager|odroid)\b', re.I)
+    r'\b(psp|ps\s*vita|ps2|ps3|ps4|ps5|playstation|xbox|nintendo|'
+    r'switch\s*emulator|yuzu|ryujinx|game\s*boy|gameboy|game\s*dump|'
+    r'game\s*port|game\s*preservation|game\s*console|handheld|retroarch|'
+    r'emulationstation|launcher|rom\s*manager|odroid|android\s*emulator|'
+    r'emulator\s+guide)\b', re.I)
 SECURITY_TERMS = re.compile(
     r'\b(analy[sz]\w*|reverse|security|vulnerab\w*|exploit\w*|fuzz\w*|'
     r'unpack\w*|extract\w*|decompil\w*|disassembl\w*|scanner|scan|audit\w*|'
@@ -840,6 +901,7 @@ def _search(arguments):
         'tool': 'search',
         'query': query,
         'capability': capability,
+        'resolved_capability': _resolve_capability(capability),
         'source': 'curated_index',
         'index_size': len(entries),
         'count': len(cards),
@@ -867,7 +929,8 @@ def _search(arguments):
 
 def _list(arguments):
     entries = _load_index()
-    capability = str(arguments.get('capability') or '').strip().lower()
+    raw_capability = str(arguments.get('capability') or '').strip().lower()
+    capability = _resolve_capability(raw_capability) or raw_capability
     rows = []
     for entry in entries:
         if capability:

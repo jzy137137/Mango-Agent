@@ -1,0 +1,35 @@
+{
+  "schema": "agent-plugin/1",
+  "id": "fwsift",
+  "name": "fwsift adapter",
+  "description": "Read-only wrapper for the sandbox-validated fwsift 0.2.0 offline quick-check scanner (PyPI wheel). Results are hint-only triage findings, not vulnerability confirmation.",
+  "entrypoint": "plugin.py",
+  "timeout_seconds": 90,
+  "source": {
+    "repo": "https://pypi.org/project/fwsift/0.2.0/",
+    "commit": "sha256:86b0e9f555ffa2cb2b4e9b273bd65dadf5e6672cc2b5344a7c8c4f6a3e837509"
+  },
+  "tools": [
+    {
+      "name": "scan",
+      "description": "Run fwsift offline quick-check on one extracted rootfs directory and return its JSON report (hint only). Network paths (--osv) are not used.",
+      "max_calls": 2,
+      "properties": {
+        "rootfs": {
+          "type": "string",
+          "description": "Path to an extracted firmware root filesystem directory"
+        }
+      },
+      "required": [
+        "rootfs"
+      ]
+    },
+    {
+      "name": "version",
+      "description": "Return the fwsift version string.",
+      "max_calls": 1,
+      "properties": {},
+      "required": []
+    }
+  ]
+}
