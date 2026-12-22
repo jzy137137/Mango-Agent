@@ -65,7 +65,10 @@ python -X utf8 agent.py --config <config.json> dyn <run_dir> `
 - 多个 hook 按 `--hook-file` 顺序串行应用；后一个 patch 的 `expect` 校验
   前面改过的当前字节
 - 这是人工审核后的确定性补丁，不是自动漏洞发现；需要补 gdb reachability证据
-  时，再跑 `agent.py reachability <run_dir> --all`
+  时，可在 `dyn` 同时加 `--verify-hook`（自动对 dynamic_no_crash /
+  dynamic_unverified 链跑 gdb reachability；结果写入 dynamic.json 的
+  `hook_verification`，并要求所有选中链的 handler 均命中），或单独跑
+  `agent.py reachability <run_dir> --all`
 
 ## 已提交的两个 AC18 hook 配置
 
@@ -78,9 +81,12 @@ python -X utf8 agent.py --config <config.json> dyn <run_dir> `
   - offset `0x6c5b4`：`7f6cfeeb` → `0200a0e3`
 
 两个 hook 都已在 Tenda AC18 上通过 `agent.py dyn --hook-file` 端到端回归；
-`dynamic.json` 中确认出现 `runtime_hooks`，结果仍与手工 hook 一致：
-`formWifiWpsStart` 1 条 `dynamic_no_crash`，`sub_7343C` 2 条
-`dynamic_no_crash`。
+`dynamic.json` 中确认出现 `runtime_hooks`。加上新的 `--verify-hook` 后，
+两次实际跑都得到 `hook_verification.status=verified`：
+
+- `formWifiWpsStart`：1 条 `dynamic_no_crash`，handler 1/1 链命中
+- `sub_7343C`：重跑时 `wanMTU=512B` 出现 SIGSEGV，重复确认 3 次中 2 次
+  crash → `intermittent_crash`；chain 2 仍 no-crash
 
 ## 测试
 
@@ -93,4 +99,4 @@ python -X utf8 agent.py --config <config.json> dyn <run_dir> `
 - 多 hook 顺序应用
 - `run_for_folder(hook_files=...)` 传入 hooked hash 与 staged rootfs copy
 
-全量测试：**350 passed（2 skipped）**。
+全量测试：**358 passed（2 skipped）**。

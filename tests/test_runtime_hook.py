@@ -102,6 +102,20 @@ class TestRuntimeHook(unittest.TestCase):
         self.assertEqual(result["runtime_hooks"]["hooked_sha256"], hooked_sha)
         self.assertEqual(result["runtime_hooks"]["staged_binary"], str(staged))
 
+    def test_verify_hook_records_handler_reachability(self):
+        (self.root / "dynamic.json").write_text(json.dumps({"results": []}), encoding="utf-8")
+        result = {"runtime_hooks": {"hooked_sha256": "x"},
+                  "verdicts": {"dynamic_no_crash": 1}}
+        fake = {"counts": {"chains_checked": 1, "handler_reached_chains": 1}}
+        with mock.patch("mango.dynamic.dynamic_reachability.run_for_folder",
+                        return_value=fake) as run:
+            verification = runtime_hook.verify_hook_reachability(self.root, result)
+        run.assert_called_once()
+        self.assertEqual(verification["status"], "verified")
+        self.assertTrue(verification["verified"])
+        saved = json.loads((self.root / "dynamic.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved["hook_verification"]["counts"]["handler_reached_chains"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

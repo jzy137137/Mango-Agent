@@ -181,3 +181,45 @@ def apply_hooks(binary: str | Path, hook_paths, out_dir: str | Path) -> dict:
     (out_dir / "runtime_hook.json").write_text(
         json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
     return metadata
+
+
+def verify_hook_reachability(folder: str | Path, result: dict, only=None) -> dict:
+    """After a hooked dyn run, run gdb reachability for no-crash rows.
+
+    The outcome is attached to dynamic.json under ``hook_verification``.  A
+    hook only counts as verified when all selected chains reached the handler
+    breakpoint (the caller may include 'source' or other breakpoint roles in
+    the reachability report; we only require the handler role).
+    """
+    folder = Path(folder)
+    if not result.get("runtime_hooks"):
+        raise ValueError("hook_verification requires a runtime hook")
+    verdicts = result.get("verdicts") or {}
+    if not any(int(verdicts.get(name) or 0) for name in
+               ("dynamic_no_crash", "dynamic_unverified")):
+        status = "skipped_no_eligible_rows"
+        verification = {"schema": "mango-hook-verification/1", "status": status,
+                        "verified": False, "counts": {},
+                        "note": "no dynamic_no_crash/dynamic_unverified rows to verify"}
+    else:
+        from mango.dynamic import dynamic_reachability
+        reach = dynamic_reachability.run_for_folder(folder, only=only)
+        counts = dict(reach.get("counts") or {})
+        checked = int(counts.get("chains_checked") or 0)
+        reached = int(counts.get("handler_reached_chains") or 0)
+        verified = checked > 0 and reached == checked
+        status = "verified" if verified else "handler_not_reached"
+        verification = {
+            "schema": "mango-hook-verification/1",
+            "status": status,
+            "verified": verified,
+            "counts": counts,
+            "reachability_json": str(folder / "reachability.json"),
+            "reachability_md": str(folder / "reachability.md"),
+        }
+    dynamic_path = folder / "dynamic.json"
+    dynamic = json.loads(dynamic_path.read_text(encoding="utf-8"))
+    dynamic["hook_verification"] = verification
+    dynamic_path.write_text(json.dumps(dynamic, ensure_ascii=False, indent=2) + "\n",
+                            encoding="utf-8")
+    return verification

@@ -635,6 +635,8 @@ def main():
                          help='报告里的二进制哈希对不上也照打（默认拒绝）')
     dynamic.add_argument('--hook-file', action='append', default=[],
                          help='运行时字节补丁 JSON（可重复）；校验原 hash 与 expect 字节后自动生成 hooked 副本')
+    dynamic.add_argument('--verify-hook', action='store_true',
+                         help='配合 --hook-file：dyn 后自动跑 gdb reachability，要求所有 no-crash/unverified 链命中 handler；结果写入 dynamic.json 的 hook_verification')
     crash_confirm = sub.add_parser(
         'crash-confirm',
         help='对已发现的 dynamic_crash 链做重复确认：每条链单独重跑、对照组、信号记录')
@@ -1036,9 +1038,17 @@ def main():
             retry_on_error=not args.no_retry,
             allow_stale=args.allow_stale, only=args.only,
             hook_files=args.hook_file)
+        if args.verify_hook:
+            if not args.hook_file:
+                raise ValueError('--verify-hook 需要同时使用 --hook-file')
+            from mango.dynamic import runtime_hook
+            result['hook_verification'] = runtime_hook.verify_hook_reachability(
+                folder, result, only=args.only)
         print(json.dumps({'runtime': result['measurements']['runtime'],
                           'counts': result['counts'],
                           'verdicts': result['verdicts'],
+                          'hook_verification': (result.get('hook_verification')
+                                                if args.verify_hook else None),
                           'report': str(folder / 'dynamic.json')},
                          ensure_ascii=False, indent=2))
         return
