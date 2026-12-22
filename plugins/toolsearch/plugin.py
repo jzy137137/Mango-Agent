@@ -407,7 +407,8 @@ def _offline_mode():
     """True when toolsearch must never touch the network (satellite/offline)."""
     if os.environ.get('TOOLSEARCH_OFFLINE') == '1':
         return True
-    return bool(_read_config().get('offline_mode'))
+    cfg = _read_config()
+    return bool(cfg.get('offline_mode') or cfg.get('offline_tools'))
 
 
 def _api_key(config):

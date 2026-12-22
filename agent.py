@@ -1792,6 +1792,7 @@ def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_r
              'stability_guard': bool(objective),
              'discovery_mode': not bool(seeds),
              'offline_mode': bool(config.get('offline_mode')),
+             'offline_tools': bool(config.get('offline_tools')),
              'task': agent_task.build(goal=goal,
                                       focus=focus, workflow='autonomous_static_analysis',
                                       binary=str(binary), limits=limits),
@@ -1829,8 +1830,8 @@ def start_tool_discovery(task, config, run_dir=None, allowlist=None, allow_onlin
     """
     if not isinstance(task, str) or not task.strip() or len(task) > 4000:
         raise ValueError('Task must be a non-empty string of at most 4000 characters')
-    if allow_online and config.get('offline_mode'):
-        raise ValueError('offline_mode disallows online tools')
+    if allow_online and (config.get('offline_mode') or config.get('offline_tools')):
+        raise ValueError('offline_mode/offline_tools disallows online tools')
     runtime = PluginOnlyRuntime(config)
     plugin_tools = set(runtime.plugins.tools)
     if allowlist:
@@ -1857,6 +1858,7 @@ def start_tool_discovery(task, config, run_dir=None, allowlist=None, allow_onlin
         'objective': None, 'stability_guard': False, 'discovery_mode': True,
         'allow_online_tools': bool(allow_online),
         'offline_mode': bool(config.get('offline_mode')),
+        'offline_tools': bool(config.get('offline_tools')),
         'task': agent_task.build(goal=task, focus='general', workflow='tool_discovery',
                                  binary=None, limits=limits),
         'limits': limits, 'candidate': None, 'round': 0, 'tool_calls': 0,
@@ -2307,8 +2309,9 @@ def main():
                 config[name] = value
         if not getattr(args, 'no_model', False):
             model_settings(config)
-        if getattr(args, 'allow_online', False) and config.get('offline_mode'):
-            raise ValueError('--allow-online cannot be combined with offline_mode / --offline')
+        if getattr(args, 'allow_online', False) and (config.get('offline_mode')
+                                                    or config.get('offline_tools')):
+            raise ValueError('--allow-online cannot be combined with offline_mode / offline_tools / --offline')
         run_dir, state, runtime = start_tool_discovery(
             args.task, config, run_dir=args.run_dir, allowlist=args.tools,
             allow_online=bool(getattr(args, 'allow_online', False)))

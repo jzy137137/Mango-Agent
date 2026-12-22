@@ -318,5 +318,60 @@ class TestLocalPromptAndFallback(unittest.TestCase):
         self.assertEqual([e['tool'] for e in state['evidence']], ['plugin.toolsearch.search'])
 
 
+class TestTeacherOfflineTools(unittest.TestCase):
+    """offline_tools decouples offline tools from the local-model endpoint."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.config = {'max_rounds': 2, 'max_tool_calls': 4, 'max_evidence_chars': 2000,
+                       'offline_tools': True, 'local_prompt': True}
+
+    def test_cloud_teacher_allowed_with_offline_tools(self):
+        config = {'llm_base_url': 'https://api.deepseek.com', 'llm_model': 'deepseek-chat',
+                  'api_key_env': 'TEACHER_KEY', 'offline_tools': True, 'local_prompt': True}
+        with patch.dict(os.environ, {'TEACHER_KEY': 'x'}):
+            base, model, key = agent.model_settings(config)
+        self.assertEqual((base, model, key), ('https://api.deepseek.com', 'deepseek-chat', 'x'))
+
+    def test_gate_blocks_online_with_offline_tools_but_not_offline_model(self):
+        run_dir = Path(self.tmp.name) / 'run'
+        _, state, runtime = agent.start_tool_discovery(
+            'find a tool', self.config, run_dir=run_dir)
+        self.assertTrue(state['offline_tools'])
+        self.assertFalse(state['offline_mode'])
+        online = {'tool': 'plugin.toolsearch.search',
+                  'args': {'query': 'firmware unpacking', 'online': True}}
+        rejection = gate.check_request(state, online, runtime, self.config)
+        self.assertEqual(rejection['reason'], 'online_not_allowed')
+        self.assertIn('offline_tools', rejection['detail'])
+        fetch = gate.check_request(state, {'tool': 'plugin.toolsearch.fetch',
+                                           'args': {'url': 'https://example.org/x'}},
+                                   runtime, self.config)
+        self.assertEqual(fetch['reason'], 'online_not_allowed')
+        allowed = gate.check_request(state, {'tool': 'plugin.toolsearch.search',
+                                             'args': {'query': 'firmware unpacking',
+                                                      'online': False}},
+                                     runtime, self.config)
+        self.assertIsNone(allowed)
+        with self.assertRaises(ValueError):
+            agent.start_tool_discovery('find a tool', self.config,
+                                       run_dir=Path(self.tmp.name) / 'run2',
+                                       allow_online=True)
+
+    def test_plugin_honors_offline_tools_config(self):
+        cfg_path = Path(self.tmp.name) / 'teacher.json'
+        cfg_path.write_text(json.dumps({'offline_tools': True}), encoding='utf-8')
+        with patch.dict(os.environ, {'TOOLSEARCH_CACHE_DIR': self.tmp.name,
+                                     'TOOLSEARCH_OFFLINE': '',
+                                     'TOOLSEARCH_CONFIG': str(cfg_path)}), \
+                patch.object(plugin, '_http_json', side_effect=AssertionError('network used')):
+            self.assertTrue(plugin._offline_mode())
+            result = plugin._search({'query': 'firmware static analysis',
+                                     'online': True, 'sources': 'github,web', 'limit': 2})
+        self.assertEqual(result['online']['stats']['web_requests'], 0)
+        self.assertEqual(result['online']['stats']['github_requests'], 0)
+
+
 if __name__ == '__main__':
     unittest.main()

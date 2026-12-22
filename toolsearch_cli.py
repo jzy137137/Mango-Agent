@@ -157,7 +157,7 @@ def run(args):
     if config_path:
         try:
             cfg = json.loads(Path(config_path).read_text(encoding='utf-8-sig'))
-            if isinstance(cfg, dict) and cfg.get('offline_mode'):
+            if isinstance(cfg, dict) and (cfg.get('offline_mode') or cfg.get('offline_tools')):
                 offline = True
         except Exception:
             pass

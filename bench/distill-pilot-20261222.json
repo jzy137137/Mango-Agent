@@ -1,0 +1,155 @@
+{
+  "schema": "distill-pilot/1",
+  "date": "2026-12-22",
+  "goal": "Teacher distillation small pilot using local IDA + local Qwen2.5 students",
+  "machine": {
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "vram_total_mib": 6141,
+    "vram_free_mib": 5920,
+    "driver": "592.82",
+    "python_training_packages_installed": false
+  },
+  "teacher": {
+    "model": "deepseek-chat",
+    "endpoint": "https://api.deepseek.com",
+    "mode": "offline_tools=true, offline_mode=false, local_prompt=true, ida_backend=mcp (local IDA)"
+  },
+  "offline_tools_mode": {
+    "implemented": true,
+    "semantics": [
+      "offline_mode: local model only + offline tools",
+      "offline_tools: cloud teacher allowed, tools/search/fetch offline",
+      "gate/plugin/toolsearch_cli honor offline_tools"
+    ],
+    "tests": 3,
+    "test_file": "test_local_profile.py"
+  },
+  "pilot_tasks": "bench/distill-pilot-tasks-20261222.json",
+  "teacher_runs_record": "bench/distill-teacher-runs-20261222.json",
+  "teacher_runs": [
+    {
+      "task": "T1-tool-discover-rootfs-audit",
+      "split": "train",
+      "status": "completed",
+      "rounds": 3,
+      "tools": 2,
+      "model_requests": 3,
+      "seconds": 10.3,
+      "review": "insufficient_evidence"
+    },
+    {
+      "task": "T2-explore-fromAdvSetLanip",
+      "split": "train",
+      "status": "completed",
+      "rounds": 2,
+      "tools": 7,
+      "model_requests": 2,
+      "seconds": 22.4,
+      "review": "insufficient_evidence",
+      "findings": 1
+    },
+    {
+      "task": "T3-explore-sub_42210",
+      "split": "train",
+      "status": "completed",
+      "rounds": 4,
+      "tools": 11,
+      "model_requests": 4,
+      "seconds": 22.7,
+      "review": "insufficient_evidence",
+      "findings": 0
+    },
+    {
+      "task": "T4-explore-sub_12950",
+      "split": "train",
+      "status": "completed",
+      "rounds": 2,
+      "tools": 7,
+      "model_requests": 2,
+      "seconds": 27.8,
+      "review": "insufficient_evidence",
+      "findings": 1
+    },
+    {
+      "task": "E1-tool-discover-credentials",
+      "split": "eval",
+      "status": "completed",
+      "rounds": 3,
+      "tools": 3,
+      "model_requests": 3,
+      "seconds": 11.0,
+      "review": "insufficient_evidence"
+    },
+    {
+      "task": "E2-explore-R7WebsSecurityHandler",
+      "split": "eval",
+      "status": "completed",
+      "rounds": 4,
+      "tools": 12,
+      "model_requests": 4,
+      "seconds": 28.1,
+      "review": "supported",
+      "findings": 1
+    }
+  ],
+  "teacher_api_usage": {
+    "model_requests": 18,
+    "test_model_calls": 1,
+    "deepseek_search_or_fetch_calls": 0,
+    "note": "small pilot only; no API cost meter available in this session"
+  },
+  "dataset": {
+    "file": "bench/distill-sft-train-20261222.jsonl",
+    "summary": "bench/distill-sft-train-20261222.summary.json",
+    "samples": 11,
+    "by_kind": {
+      "tool-discover": 3,
+      "explore": 8
+    },
+    "tasks": 4,
+    "skipped": 0,
+    "total_messages_chars": 301208,
+    "file_kb": 307,
+    "format": "messages [system,user,assistant]; assistant target = canonicalized teacher decision JSON; train split only, eval excluded"
+  },
+  "baseline_student_3b_eval": {
+    "record": "bench/distill-student-3b-baseline-20261222.json",
+    "E1-tool-discover-credentials": {
+      "status": "completed",
+      "rounds": 3,
+      "tools": 2,
+      "model_requests": 3,
+      "seconds": 88.6,
+      "json_repairs": 2,
+      "review": "insufficient_evidence"
+    },
+    "E2-explore-R7WebsSecurityHandler": {
+      "status": "budget_exhausted",
+      "rounds": 4,
+      "tools": 3,
+      "model_requests": 4,
+      "seconds": 822.8,
+      "json_repairs": 0,
+      "review": "insufficient_evidence",
+      "note": "3B repeatedly produced finish without findings; repair attempts per round failed -> budget exhausted"
+    },
+    "note": "local 3B baseline: E1 complete but weak; E2 failed; strongly motivates distillation"
+  },
+  "gpu_7b_feasibility": {
+    "full_finetune_7b": "not possible on 6GB (needs tens of GB)",
+    "qlora_7b_6gb": "not practical: 4-bit base ~4.3-4.8GB + activations/gradients > 6GB at our 20-35KB prompts (~6-10k tokens); even 2k seq is tight",
+    "3b_qlora_6gb": "realistic with 4-bit QLoRA + gradient checkpointing + batch1 + suitable seq length; to be installed/tested",
+    "recommendation": "train 3B locally first; use cloud GPU >=16-24GB for 7B if needed; CPU offload/truncation not recommended"
+  },
+  "next": [
+    "install training stack on D: (PyTorch CUDA, transformers, peft, bitsandbytes, accelerate, datasets)",
+    "3B QLoRA on 11-sample pilot (pipeline smoke; not expected big gains)",
+    "evaluate on E1/E2 vs baseline & teacher",
+    "scale teacher trajectories after pilot"
+  ],
+  "tests": {
+    "full_suite": 495,
+    "result": "OK",
+    "new_offline_tools_tests": 3
+  }
+}

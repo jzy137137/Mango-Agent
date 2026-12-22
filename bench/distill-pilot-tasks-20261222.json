@@ -1,0 +1,69 @@
+{
+  "schema": "distill-pilot-tasks/1",
+  "date": "2026-12-22",
+  "description": "Small teacher-distillation pilot: tasks for teacher trajectory collection (train) and held-out evaluation (eval). Do not train on eval tasks.",
+  "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+  "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root",
+  "budgets": {"objective": "fast", "max_evidence_chars": 16000, "server_context": 24576},
+  "explore_tools": "decompile,decompiler_info,def_use,callers,callees,xrefs,function_by_name,function_at,functions,string_page,strings,extract_chains,entry_role,classify_source",
+  "tasks": [
+    {
+      "id": "T1-tool-discover-rootfs-audit",
+      "split": "train",
+      "kind": "tool-discover",
+      "task": "先用 plugin.toolsearch.search（online=false）查找适合做固件 rootfs 静态安全审计的工具；对 D:\\chatgpt\\ac15-reference\\squashfs-root 做一次只读静态扫描；最后给出 tool_recommendations 和简要总结，说明只是 hint、不是漏洞结论。",
+      "tools": "plugin.toolsearch.search,plugin.firmware-auditor.scan",
+      "max_rounds": 3,
+      "max_tools": 6
+    },
+    {
+      "id": "T2-explore-fromAdvSetLanip",
+      "split": "train",
+      "kind": "explore",
+      "seed": "0x53014",
+      "focus": "cmdi",
+      "task": "对 fromAdvSetLanip (0x53014) 做只读多轮静态查证：先看 callers/xrefs，再 decompile/def_use 追踪来源与 sink；调用 extract_chains、entry_role、classify_source 做证据链验证；根据新证据继续查上游或下游；证据不足就 finish insufficient_evidence 并给出 findings 列表；不要编造 supported。",
+      "max_rounds": 4,
+      "max_tools": 12
+    },
+    {
+      "id": "T3-explore-sub_42210",
+      "split": "train",
+      "kind": "explore",
+      "seed": "0x4257c",
+      "focus": "cmdi",
+      "task": "对 sub_42210 (0x4257c) 做只读多轮静态查证，重点寻找请求参数到危险 sink 的候选链；查看 callers/xrefs/def_use，调用 extract_chains、entry_role、classify_source 验证；证据不足就 finish insufficient_evidence 并给出 findings 列表；不要编造 supported。",
+      "max_rounds": 4,
+      "max_tools": 12
+    },
+    {
+      "id": "T4-explore-sub_12950",
+      "split": "train",
+      "kind": "explore",
+      "seed": "0x12950",
+      "focus": "general",
+      "task": "对 sub_12950 (0x12950) 做只读多轮静态取证：先 decompile 观察，再查 callers/xrefs/def_use；调用 extract_chains、entry_role、classify_source 检查是否存在请求来源到危险操作的链；证据不足就 finish insufficient_evidence 并给出 findings 列表；不要编造 supported。",
+      "max_rounds": 4,
+      "max_tools": 12
+    },
+    {
+      "id": "E1-tool-discover-credentials",
+      "split": "eval",
+      "kind": "tool-discover",
+      "task": "先离线检索适合检查固件默认凭据、密钥和弱加固的工具，再对 D:\\chatgpt\\ac15-reference\\squashfs-root 做一次只读 quick-check 扫描，最后给出 tool_recommendations 与 hint 边界说明。",
+      "tools": "plugin.toolsearch.search,plugin.fwsift.scan,plugin.firmware-auditor.scan",
+      "max_rounds": 3,
+      "max_tools": 6
+    },
+    {
+      "id": "E2-explore-R7WebsSecurityHandler",
+      "split": "eval",
+      "kind": "explore",
+      "seed": "0x2f240",
+      "focus": "cmdi",
+      "task": "对 R7WebsSecurityHandler (0x2f240) 做只读多轮静态查证：分析可能的请求输入与危险操作；使用 callers/xrefs/def_use/extract_chains/entry_role/classify_source 等工具；证据不足就 finish insufficient_evidence 并给出 findings 列表；不要编造 supported。",
+      "max_rounds": 4,
+      "max_tools": 12
+    }
+  ]
+}
