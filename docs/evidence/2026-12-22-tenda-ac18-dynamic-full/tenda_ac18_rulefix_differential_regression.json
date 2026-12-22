@@ -1,0 +1,86 @@
+{
+  "schema": "tenda-ac18-rulefix-differential-regression/1",
+  "method": "saved-evidence differential replay (not a full live 333 rerun: IDA typed decompile degraded after restart)",
+  "baseline_decisions": {
+    "review": 72,
+    "unresolved": 150,
+    "keep": 34,
+    "demoted": 66,
+    "filtered": 11
+  },
+  "affected_by_profile_keys": [
+    "772b4",
+    "77c84"
+  ],
+  "affected_replay": {
+    "772b4": {
+      "address": "0x772b4",
+      "chains": 0,
+      "decision": "unresolved",
+      "keep_count": 0,
+      "external_source_chain_labels": []
+    },
+    "77c84": {
+      "address": "0x77c84",
+      "chains": 26,
+      "decision": "keep",
+      "keep_count": 5,
+      "external_source_chain_labels": [
+        [
+          "adv.ddns1.en",
+          "GetValue"
+        ],
+        [
+          "adv.ddns1.type",
+          "GetValue"
+        ],
+        [
+          "adv.ddns1.user",
+          "GetValue"
+        ],
+        [
+          "adv.ddns1.pwd",
+          "GetValue"
+        ],
+        [
+          "adv.ddns1.domain",
+          "GetValue"
+        ],
+        [
+          "adv.ddns1.domain",
+          "sprintf"
+        ],
+        [
+          "adv.ddns1.en",
+          "memcpy"
+        ],
+        [
+          "adv.ddns1.type",
+          "memcpy"
+        ],
+        [
+          "adv.ddns1.user",
+          "memcpy"
+        ],
+        [
+          "adv.ddns1.pwd",
+          "memcpy"
+        ],
+        [
+          "adv.ddns1.domain",
+          "memcpy"
+        ]
+      ]
+    }
+  },
+  "expected_decisions_after_fix": {
+    "review": 71,
+    "unresolved": 150,
+    "keep": 35,
+    "demoted": 66,
+    "filtered": 11
+  },
+  "truth_ac15_before": "32/35",
+  "truth_changed": false,
+  "note": "Only functions whose saved main decompile references profiled adv.ddns1.* keys can gain external GetValue chains; only 77c84 changes. 772b4 has 0 chains unchanged. Full live rerun still pending with restored typed IDA baseline."
+}
