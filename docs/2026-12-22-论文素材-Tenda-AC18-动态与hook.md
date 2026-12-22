@@ -108,9 +108,15 @@ cfmd 后，gdb 对 `sub_7343C` 的 handler 命中仍为 0。
 - hook 后 gdb：2/2 条链、10/10 行都命中 `sub_7343C` handler（1/请求）
 - 2 条 queue / 10 请求结果 `dynamic_no_crash`，现在计入
 
-最终 57/57 中，`formWifiWpsStart` 和 `sub_7343C` 是在上述两个最小 hook 版
-`httpd` 下跑出的；其余 32 个函数是原版 AC18 `httpd`。论文里必须注明这个
-区别，不能把所有结果说成“原版零修改配置”。
+后续 `--verify-hook` 复测时 `sub_7343C` 出现新结果：`wanMTU=512B` 触发
+SIGSEGV，repeat=3 中 2 次 crash，记为 intermittent_crash。进一步去掉 hook，
+改用原版 httpd 和两步请求也能复现：`setcfm` 写 `wans.flag=2` 后
+`AdvSetMacMtuWan` 发 512B 的 `wanMTU`，3 轮中 2 轮 SIGSEGV；`wans.flag=0`
+控件 3 轮均 no-crash。它是一个尚未在旧 truth 中的新动态崩溃候选。
+
+最终 59/59 中，`formWifiWpsStart` 和 `sub_7343C` 最初是在上述两个最小 hook
+版 `httpd` 下跑出的；其余 33 个函数是原版 AC18 `httpd`。论文里必须注明
+这个区别，不能把所有结果说成“原版零修改配置”。
 
 ## 7. 证据索引
 
