@@ -119,6 +119,16 @@ class TestConfirmFolder(unittest.TestCase):
             self.assertTrue((folder / "crash_confirm.json").is_file())
             self.assertIn("intermittent_crash", (folder / "crash_confirm.md").read_text(
                 encoding="utf-8"))
+            dynamic = json.loads((folder / "dynamic.json").read_text(encoding="utf-8"))
+            crash = next(x for x in dynamic["results"] if x["chain_index"] == 2)
+            stable = next(x for x in dynamic["results"] if x["chain_index"] == 3)
+            self.assertEqual(crash["crash_stability"]["outcome"], "intermittent_crash")
+            self.assertEqual(crash["crash_stability"]["repeats"], 3)
+            self.assertNotIn("crash_stability", stable)
+            self.assertTrue(dynamic["crash_confirmation"]["complete"])
+            self.assertEqual(dynamic["crash_confirmation"]["repeats"], 3)
+            self.assertEqual(dynamic["verdicts_after_crash_confirm"]["intermittent_crash"], 1)
+            self.assertEqual(dynamic["verdicts_after_crash_confirm"]["dynamic_no_crash"], 1)
             # Original static report is not modified by this stage.
             original = json.loads((folder / "report.json").read_text(encoding="utf-8"))
             self.assertEqual(len(original["dynamic_queue"]), 2)

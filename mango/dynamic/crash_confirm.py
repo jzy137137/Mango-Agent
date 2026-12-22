@@ -11,6 +11,7 @@ from __future__ import annotations
 import copy
 import json
 import shutil
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -86,6 +87,59 @@ def _markdown(summary):
     lines += ['', '说明：这只是稳定复现的进程崩溃（DoS 类）判断，不提供崩溃栈/根因，'
                   '也不等同于命令执行确认。']
     return '\n'.join(lines) + '\n'
+
+
+def merge_into_dynamic(folder, summary):
+    """Fold crash repeat outcomes into the dynamic result as final stability.
+
+    The original first-pass ``verdicts`` are kept untouched.  Each dynamic
+    crash result gets a ``crash_stability`` record and, after a complete
+    confirmation pass, ``verdicts_after_crash_confirm`` replaces the
+    unconfirmed ``dynamic_crash`` bucket by the concrete repeat outcome.
+    """
+    folder = Path(folder)
+    dynamic_path = folder / 'dynamic.json'
+    if not dynamic_path.is_file():
+        raise ValueError(f'{folder} 缺少 dynamic.json')
+    dynamic = json.loads(dynamic_path.read_text(encoding='utf-8'))
+    by_chain = {item.get('chain_index'): item for item in summary.get('chains') or []}
+    for item in dynamic.get('results') or []:
+        confirmed = by_chain.get(item.get('chain_index'))
+        if confirmed is None:
+            continue
+        item['crash_stability'] = {
+            'outcome': confirmed.get('outcome'),
+            'repeats': confirmed.get('repeats'),
+            'crash_attempts': confirmed.get('crash_attempts'),
+        }
+    dynamic['crash_confirmation'] = {
+        'schema': summary.get('schema'),
+        'repeats': summary.get('repeats'),
+        'only': summary.get('only') or '',
+        'complete': not bool(summary.get('only')),
+        'counts': dict(summary.get('counts') or {}),
+        'chains': [
+            {'chain_index': item.get('chain_index'),
+             'function': item.get('function'),
+             'outcome': item.get('outcome'),
+             'repeats': item.get('repeats'),
+             'crash_attempts': item.get('crash_attempts')}
+            for item in summary.get('chains') or []
+        ],
+    }
+    if not summary.get('only'):
+        after = Counter()
+        for item in dynamic.get('results') or []:
+            verdict = item.get('verdict')
+            if verdict == 'dynamic_crash':
+                outcome = (item.get('crash_stability') or {}).get('outcome')
+                after[outcome or 'unverified'] += 1
+            elif verdict:
+                after[verdict] += 1
+        dynamic['verdicts_after_crash_confirm'] = dict(after)
+    dynamic_path.write_text(json.dumps(dynamic, ensure_ascii=False, indent=2) + '\n',
+                            encoding='utf-8')
+    return dynamic
 
 
 def confirm_folder(folder, *, repeats=3, only=None, config=None,
@@ -197,4 +251,5 @@ def confirm_folder(folder, *, repeats=3, only=None, config=None,
     json_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + '\n',
                          encoding='utf-8')
     md_path.write_text(_markdown(summary), encoding='utf-8')
+    merge_into_dynamic(folder, summary)
     return summary
