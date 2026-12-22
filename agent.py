@@ -633,6 +633,8 @@ def main():
                          help='关闭命令注入链全 no-crash 时的页面字段补全重打')
     dynamic.add_argument('--allow-stale', action='store_true',
                          help='报告里的二进制哈希对不上也照打（默认拒绝）')
+    dynamic.add_argument('--hook-file', action='append', default=[],
+                         help='运行时字节补丁 JSON（可重复）；校验原 hash 与 expect 字节后自动生成 hooked 副本')
     crash_confirm = sub.add_parser(
         'crash-confirm',
         help='对已发现的 dynamic_crash 链做重复确认：每条链单独重跑、对照组、信号记录')
@@ -1032,7 +1034,8 @@ def main():
             max_payloads=args.max_payloads, timeout=args.timeout,
             dry_run=args.dry_run, one_shot=args.one_shot,
             retry_on_error=not args.no_retry,
-            allow_stale=args.allow_stale, only=args.only)
+            allow_stale=args.allow_stale, only=args.only,
+            hook_files=args.hook_file)
         print(json.dumps({'runtime': result['measurements']['runtime'],
                           'counts': result['counts'],
                           'verdicts': result['verdicts'],

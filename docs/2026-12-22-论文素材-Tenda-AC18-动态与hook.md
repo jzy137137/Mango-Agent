@@ -115,3 +115,12 @@ cfmd 后，gdb 对 `sub_7343C` 的 handler 命中仍为 0。
 6. 失败/异常及根因
 7. 证据文件路径与 commit
 8. 可直接引用的图和一句话结论
+
+## 9. hook 的工具化
+
+两个 AC18 hook 已从临时手工 patch 固化成 `hooks/*.json` 配置，并通过
+`agent.py dyn ... --hook-file hooks/xxx.json` 运行。工具会校验原二进制
+SHA-256 和每条 patch 的 `expect` 字节，再生成 `runtime_hook/` 下的 hooked
+副本；`dynamic.json` 会记录原 hash、hooked hash 和 patch 内容。
+
+对应说明：[runtime-hook 配置化动态验证](2026-12-22-runtime-hook配置化动态验证.md)。

@@ -755,6 +755,11 @@ def _markdown(result: dict) -> str:
              "",
              "> `no-listener` 表示服务没起来，**不是**「没有漏洞」；",
              "> `no-crash` 只表示这一发没打出崩溃，也不等于安全。", ""]
+    runtime_hooks = result.get("runtime_hooks") or {}
+    if runtime_hooks:
+        names = ", ".join(h.get("name", "?") for h in runtime_hooks.get("hooks") or [])
+        lines += [f"- Runtime hook: `{names}`；hooked SHA-256 "
+                  f"`{runtime_hooks.get('hooked_sha256', '?')}`。"]
     if result.get("env_broken"):
         lines += ["> ⚠ 对照组也崩了：这是环境不完整（缺 NVRAM / 缺设备），"
                   "下面的结果全部只能算「未验证」。", ""]
@@ -884,6 +889,8 @@ def attach_to_report(folder, result: dict, json_path: Path, md_path: Path) -> No
         "report_json": str(json_path),
         "report_md": str(md_path),
     }
+    if result.get("runtime_hooks"):
+        report["dynamic"]["runtime_hooks"] = result["runtime_hooks"]
     report["dynamic_validation"] = "performed" if executed else "not_performed"
     try:
         from mango.rules import triage
@@ -910,7 +917,7 @@ def attach_to_report(folder, result: dict, json_path: Path, md_path: Path) -> No
                            encoding="utf-8")
 
 
-def run_for_folder(folder, config: dict | None = None, **overrides) -> dict:
+def run_for_folder(folder, config: dict | None = None, hook_files=None, **overrides) -> dict:
     """在已有 study 目录上跑动态验证并落盘。"""
     config = config or {}
     folder = Path(folder)
@@ -923,17 +930,40 @@ def run_for_folder(folder, config: dict | None = None, **overrides) -> dict:
         raise ValueError("报告里没有二进制路径，请用 --binary 指定")
     if not os.path.isfile(binary):
         raise ValueError(f"二进制不存在：{binary}")
+    source_binary = binary
+    hook_files = overrides.pop("hook_files", hook_files)
     rootfs = overrides.pop("rootfs", None) or config.get("dyn_rootfs")
     if not rootfs:
         try:
             from mango.analysis import page_endpoint_analysis
-            rootfs = page_endpoint_analysis.locate_rootfs(Path(binary))
+            rootfs = page_endpoint_analysis.locate_rootfs(Path(source_binary))
         except Exception:                               # noqa: BLE001
             rootfs = None
+    hook_metadata = None
+    if hook_files:
+        from mango.dynamic import runtime_hook
+        hook_metadata = runtime_hook.apply_hooks(
+            binary, hook_files, folder / "runtime_hook")
+        binary = hook_metadata["hooked_binary"]
+        # The report pins the original binary.  The hooked copy is the binary
+        # actually executed, so use its hash for the normal stale check.
+        report = dict(report, binary_sha256=hook_metadata["hooked_sha256"])
+        if rootfs:
+            # find_runtime only selects the chroot runtime when the binary path
+            # is inside the rootfs. Stage the hooked copy there as well (the
+            # original run-dir copy remains the durable evidence).
+            stage = Path(rootfs) / "tmp" / "mango-runtime-hook" / Path(source_binary).name
+            stage.parent.mkdir(parents=True, exist_ok=True)
+            stage.write_bytes(Path(binary).read_bytes())
+            os.chmod(stage, 0o755)
+            hook_metadata["staged_binary"] = str(stage)
+            binary = str(stage)
     host = overrides.pop("host", None) or config.get("dyn_host") or "127.0.0.1"
     bootstrap_path = overrides.pop("bootstrap_path", None) or config.get("dyn_bootstrap")
     result = run_queue(report, binary, rootfs=rootfs, host=host,
                        bootstrap_path=bootstrap_path, **overrides)
+    if hook_metadata:
+        result["runtime_hooks"] = hook_metadata
     json_path, md_path = write_outputs(folder, result)
     attach_to_report(folder, result, json_path, md_path)
     return result

@@ -1,0 +1,22 @@
+{
+  "schema": "mango-runtime-hook-run/1",
+  "original_binary": "/home/vboxuser/ac15-rootfs/bin/httpd-ac18",
+  "original_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+  "hooked_binary": "/home/vboxuser/cross-fw/tenda-ac18/dyn-unmapped/formWifiWpsStart/runtime_hook/httpd-ac18.hooked",
+  "hooked_sha256": "f1f1de526455063d25cb8e19077edf5c681d53b1c75b304a9a0bab9c2fdf50d2",
+  "hooks": [
+    {
+      "name": "tenda-ac18-wps-start-route",
+      "description": "The WifiWpsStart registration is overwritten by the later duplicate formStartWifiWps entry. Redirect the second handler pointer to formWifiWpsStart so /goform/WifiWpsStart reaches the original chain target.",
+      "target_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+      "patches": [
+        {
+          "offset": "0x35f8",
+          "expect": "bcc20900",
+          "write": "2ca40900",
+          "note": "handler pointer: formStartWifiWps (0x9C2BC) -> formWifiWpsStart (0x9A42C)"
+        }
+      ]
+    }
+  ]
+}

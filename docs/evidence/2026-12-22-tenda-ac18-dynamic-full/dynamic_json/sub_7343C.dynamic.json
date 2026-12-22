@@ -382,7 +382,7 @@
   "measurements": {
     "arch": "armel",
     "runtime": "chroot+qemu-arm",
-    "binary": "/home/vboxuser/ac15-rootfs/bin/httpd-hook-wan",
+    "binary": "/home/vboxuser/ac15-rootfs/tmp/mango-runtime-hook/httpd-ac18",
     "binary_sha256": "969872fec38dbd0787a88b29e7e620b1f823336613f505b5706300c907475c7f",
     "port": 80,
     "dry_run": false,
@@ -396,6 +396,29 @@
     "host": "192.168.0.1",
     "bootstrap_path": "/main.html"
   },
-  "generated_at": 1797926195.8139465,
-  "binary": "/home/vboxuser/ac15-rootfs/bin/httpd-hook-wan"
+  "generated_at": 1797926927.6528075,
+  "binary": "/home/vboxuser/ac15-rootfs/tmp/mango-runtime-hook/httpd-ac18",
+  "runtime_hooks": {
+    "schema": "mango-runtime-hook-run/1",
+    "original_binary": "/home/vboxuser/ac15-rootfs/bin/httpd-ac18",
+    "original_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+    "hooked_binary": "/home/vboxuser/cross-fw/tenda-ac18/dyn-unmapped/sub_7343C/runtime_hook/httpd-ac18.hooked",
+    "hooked_sha256": "969872fec38dbd0787a88b29e7e620b1f823336613f505b5706300c907475c7f",
+    "hooks": [
+      {
+        "name": "tenda-ac18-wan-loop",
+        "description": "fromAdvSetMacMtuWan uses atoi(GetValue(\"wans.flag\")) as its loop count and did not enter sub_7343C under the local NVRAM state. Force the atoi result to 2 so two WAN entries reach sub_7343C.",
+        "target_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+        "patches": [
+          {
+            "offset": "0x6c5b4",
+            "expect": "7f6cfeeb",
+            "write": "0200a0e3",
+            "note": "BL atoi -> MOV R0,#2 (force wans.flag loop count v10=2)"
+          }
+        ]
+      }
+    ],
+    "staged_binary": "/home/vboxuser/ac15-rootfs/tmp/mango-runtime-hook/httpd-ac18"
+  }
 }

@@ -1,0 +1,14 @@
+{
+  "schema": "mango-runtime-hook/1",
+  "name": "tenda-ac18-wps-start-route",
+  "target_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+  "description": "The WifiWpsStart registration is overwritten by the later duplicate formStartWifiWps entry. Redirect the second handler pointer to formWifiWpsStart so /goform/WifiWpsStart reaches the original chain target.",
+  "patches": [
+    {
+      "offset": "0x35f8",
+      "expect": "bcc20900",
+      "write": "2ca40900",
+      "note": "handler pointer: formStartWifiWps (0x9C2BC) -> formWifiWpsStart (0x9A42C)"
+    }
+  ]
+}
