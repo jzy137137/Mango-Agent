@@ -31,6 +31,27 @@ def load_index(path=None):
             if isinstance(item, dict) and item.get('id')}
 
 
+def load_candidate(path):
+    """Load a toolsearch candidate card (new candidate not yet in the index).
+
+    The card is an untrusted discovery lead; only identity fields used by the
+    sandbox flow are read. Nothing in it is executed.
+    """
+    data = json.loads(Path(path).read_text(encoding='utf-8-sig'))
+    if not isinstance(data, dict) or data.get('schema') != 'tool-search-candidate/1':
+        raise ValueError('candidate JSON requires schema tool-search-candidate/1')
+    tool_id = str(data.get('id') or '').strip()
+    name = str(data.get('name') or '').strip()
+    repo = str(data.get('repo') or '').strip()
+    if not re.fullmatch(r'[a-z][a-z0-9_-]{0,47}', tool_id):
+        raise ValueError('candidate JSON requires a safe id ([a-z][a-z0-9_-]{0,47})')
+    if not name or not repo.startswith('https://github.com/'):
+        raise ValueError('candidate JSON requires name and a https://github.com/ repo')
+    return {'id': tool_id, 'name': name, 'repo': repo,
+            'license': data.get('license') or 'unknown',
+            'safety': data.get('safety') or 'local_read_only_static'}
+
+
 def _clean_env():
     env = dict(os.environ)
     env['PYTHONUTF8'] = '1'

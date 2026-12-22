@@ -181,7 +181,7 @@ class TestToolSearchV2(unittest.TestCase):
         self.assertEqual(merged[0]['index_id'], 'unblob')
         self.assertEqual(merged[0]['index_match'], 'name')
 
-    def test_merge_drops_dotfiles_and_ranks_relevant_above_noise(self):
+    def test_merge_drops_dotfiles_and_noise_and_ranks_relevant_above_adjacent(self):
         raw = [
             {'name': 'zszszszsz/.config',
              'repo': 'https://github.com/zszszszsz/.config',
@@ -190,7 +190,7 @@ class TestToolSearchV2(unittest.TestCase):
              'matched_query': 'firmware binary diff'},
             {'name': 'HayatoG/iss_pc',
              'repo': 'https://github.com/HayatoG/iss_pc',
-             'description': 'Native PC port of a PS4 game, in development',
+             'description': 'Native PC port of a PS4 game; runs your game dump; no game or firmware files included',
              'source': 'github_search', 'stars': 900,
              'matched_query': 'firmware emulation'},
             {'name': 'pr0v3rbs/FirmAE',
@@ -198,15 +198,88 @@ class TestToolSearchV2(unittest.TestCase):
              'description': 'Large-scale emulation of IoT firmware for dynamic analysis',
              'source': 'github_search', 'stars': 300,
              'matched_query': 'firmware emulation'},
+            {'name': 'someone/emulation-notes',
+             'repo': 'https://github.com/someone/emulation-notes',
+             'description': 'Notes about emulation',
+             'source': 'github_search', 'stars': 500,
+             'matched_query': 'firmware emulation'},
         ]
-        merged = plugin._annotate_online(raw, self.entries, query='firmware emulation')
+        dropped = []
+        merged = plugin._annotate_online(raw, self.entries, query='firmware emulation',
+                                         dropped=dropped)
         names = [item['name'] for item in merged]
         self.assertNotIn('zszszszsz/.config', names)
+        self.assertNotIn('HayatoG/iss_pc', names)
+        reasons = {item['name']: item['reason'] for item in dropped}
+        self.assertEqual(reasons['zszszszsz/.config'], 'dotfile_or_config_repo')
+        self.assertEqual(reasons['HayatoG/iss_pc'], 'non_security_domain')
         by_name = {item['name']: item for item in merged}
         self.assertGreater(by_name['pr0v3rbs/FirmAE']['relevance'],
-                           by_name['HayatoG/iss_pc']['relevance'])
+                           by_name['someone/emulation-notes']['relevance'])
         self.assertGreater(by_name['pr0v3rbs/FirmAE']['rank_score'],
-                           by_name['HayatoG/iss_pc']['rank_score'])
+                           by_name['someone/emulation-notes']['rank_score'])
+
+    def test_noise_filter_keeps_security_switch_tool_and_drops_game_port(self):
+        raw = [
+            {'name': 'AmberELEC/AmberELEC',
+             'repo': 'https://github.com/AmberELEC/AmberELEC',
+             'description': 'Handheld firmware optimized for Anbernic devices',
+             'topics': ['emulation', 'retroarch'],
+             'source': 'github_search', 'matched_query': 'firmware emulation'},
+            {'name': 'retro-esp32/RetroESP32',
+             'repo': 'https://github.com/retro-esp32/RetroESP32',
+             'description': 'Odroid Go Launcher, Emulator and ROM Manager',
+             'source': 'github_search', 'matched_query': 'firmware emulation'},
+            {'name': 'TomOstt/SwitchBlade',
+             'repo': 'https://github.com/TomOstt/SwitchBlade',
+             'description': 'Reverse engineering platform for Nintendo Switch firmware analysis',
+             'source': 'github_search', 'matched_query': 'firmware emulation'},
+        ]
+        dropped = []
+        merged = plugin._annotate_online(raw, self.entries, query='firmware emulation',
+                                         dropped=dropped)
+        self.assertEqual([item['name'] for item in merged], ['TomOstt/SwitchBlade'])
+        self.assertEqual({item['reason'] for item in dropped}, {'non_security_domain'})
+
+    def test_web_noise_pages_and_duplicate_names_are_filtered(self):
+        raw = [
+            {'name': 'Build software better, together',
+             'title': 'Build software better, together',
+             'url': 'https://github.com/topics/binary-diff#1',
+             'description': 'Here are 18 public repositories matching this topic',
+             'source': 'web_search', 'matched_query': 'firmware binary diff'},
+            {'name': 'Add files via upload',
+             'title': 'Add files via upload',
+             'url': 'https://github.com/mtlabs-dev/fw_region_diff/commit/a650bcb#1',
+             'description': 'Firmware region diff commit page',
+             'source': 'web_search', 'matched_query': 'firmware binary diff'},
+            {'name': 'Rust Crates', 'title': 'Rust Crates',
+             'url': 'https://crates.xuanwu.openatom.cn/crate/hereticus?version=0.4.0#1',
+             'description': 'hereticus: compare functions between two binaries',
+             'source': 'web_search', 'matched_query': 'firmware binary diff'},
+            {'name': 'hereticus', 'title': 'hereticus',
+             'url': 'https://crates.xuanwu.openatom.cn/crate/hereticus-image?version=0.4.0#1',
+             'description': 'hereticus-image: parse ELF, Mach-O and PE files',
+             'source': 'web_search', 'matched_query': 'firmware binary diff'},
+            {'name': 'hereticus', 'title': 'hereticus',
+             'url': 'https://crates.xuanwu.openatom.cn/crate/hereticus-unpack?version=0.7.0#1',
+             'description': 'hereticus-unpack: unpack firmware containers',
+             'source': 'web_search', 'matched_query': 'firmware binary diff'},
+            {'name': 'wc0x2b/hereticus', 'title': 'GitHub - wc0x2b/hereticus: Compare two versions',
+             'url': 'https://github.com/wc0x2b/hereticus#1',
+             'description': 'Compare two versions of a binary or firmware',
+             'source': 'web_search', 'matched_query': 'firmware binary diff'},
+        ]
+        dropped = []
+        merged = plugin._annotate_online(raw, self.entries, query='firmware binary diff',
+                                         dropped=dropped)
+        names = [item['name'] for item in merged]
+        self.assertEqual(names.count('hereticus'), 1)
+        self.assertIn('wc0x2b/hereticus', names)
+        reasons = [item['reason'] for item in dropped]
+        self.assertEqual(reasons.count('generic_aggregator_page'), 1)
+        self.assertIn('github_listing_page', reasons)
+        self.assertIn('github_non_tool_page', reasons)
 
     # ---- cost/safety switches --------------------------------------------
     def test_disable_online_reports_all_sources_error(self):

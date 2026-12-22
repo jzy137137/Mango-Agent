@@ -1,0 +1,107 @@
+{
+  "schema": "tool-search-validation/1",
+  "date": "2026-12-22",
+  "scope": "两个 toolsearch 新候选的受控沙箱验证：--help smoke + 只读静态扫描 AC15 rootfs",
+  "sandbox_root": "D:\\chatgpt\\tool-sandbox",
+  "isolation": "目录隔离 + 清理敏感环境变量；不是 VM/容器安全沙箱；不自动接入框架、不自动调用",
+  "status": "smoke_passed",
+  "candidates": [
+    {
+      "id": "firmware-auditor",
+      "name": "RichJJ98/firmware-auditor",
+      "source": {
+        "registry": "github",
+        "query": "firmware static analysis",
+        "capability": "static_analysis",
+        "candidate_card": "bench/tool-search-candidates/firmware-auditor.json"
+      },
+      "repo": "https://github.com/RichJJ98/firmware-auditor",
+      "commit": "cc6e25ef5f98777dbf04e36ca9767e26f198d82d",
+      "pinned": true,
+      "license": "unknown (no LICENSE file found at reviewed commit)",
+      "language": "Python",
+      "dependencies": "pyelftools==0.33 (wheel sha256 f215ad5f47d3f1373a21496a6c9e0707c622840d0622f23ff7ce08678b020036)",
+      "sandbox": "D:\\chatgpt\\tool-sandbox\\firmware-auditor",
+      "venv": ".venv (Python 3.11.9)",
+      "steps": [
+        {"step": "dry_run_plan", "status": "plan_only", "approve_clone": true, "approve_run": false},
+        {"step": "clone", "status": "network_flaky_then_reused_precloned_copy", "commit": "cc6e25ef5f98777dbf04e36ca9767e26f198d82d"},
+        {"step": "setup", "command": ".venv\\Scripts\\python.exe -m pip install --no-index --find-links D:\\chatgpt\\tool-sandbox\\_wheels pyelftools==0.33", "returncode": 0},
+        {"step": "smoke_help", "command": ".venv\\Scripts\\python.exe cli.py --help", "returncode": 0},
+        {"step": "scan_ac15", "command": ".venv\\Scripts\\python.exe cli.py D:\\chatgpt\\ac15-reference\\squashfs-root --format json --output scan-ac15.json --fail-on none", "returncode": 0, "seconds": 5.405}
+      ],
+      "scan": {
+        "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root",
+        "complete": true,
+        "summary": {"total": 613, "critical": 249, "high": 1, "medium": 361, "low": 1, "info": 1, "errors": 0},
+        "analyzers": [
+          {"name": "binary_hardening", "findings": 329, "seconds": 5.35, "binaries": 187, "shared_objects": 45, "files_skipped": 70, "unreadable_count": 55},
+          {"name": "filesystem_hygiene", "findings": 284, "seconds": 0.053}
+        ],
+        "top_rules": {"FWK-PERM-002": 212, "FWK-CANARY-001": 130, "FWK-RELRO-001": 121, "FWK-PIE-001": 76, "FWK-PERM-001": 70, "FWK-KEY-001": 1, "FWK-NX-001": 1, "FWK-RELRO-002": 1, "FWK-KEY-004": 1},
+        "report_in_sandbox": "D:\\chatgpt\\tool-sandbox\\firmware-auditor\\scan-ac15.json"
+      },
+      "reports": [
+        "bench/tool-search-validation-firmware-auditor-help.json",
+        "bench/tool-search-validation-firmware-auditor-scan-ac15.json"
+      ],
+      "notes": [
+        "只做只读静态扫描；没有执行固件或动态运行",
+        "249 个 critical 中大部分是文件权限类规则（FWK-PERM-002/001），可能是 Windows 解包后权限统一为 777 的产物，不能直接当漏洞",
+        "55 个内核模块等文件 unreadable/skipped，扫描并非全量",
+        "613 条是代码安全姿态（hardening/hygiene）发现，不是 CVE 结论"
+      ]
+    },
+    {
+      "id": "fwsift",
+      "name": "fwsift",
+      "source": {
+        "registry": "pypi",
+        "query": "firmware vulnerability scanner",
+        "capability": "vulnerability_scan",
+        "candidate_card": "bench/tool-search-candidates/fwsift.json"
+      },
+      "version": "0.2.0",
+      "wheel": "fwsift-0.2.0-py3-none-win_amd64.whl",
+      "wheel_sha256": "86b0e9f555ffa2cb2b4e9b273bd65dadf5e6672cc2b5344a7c8c4f6a3e837509",
+      "license": "MIT OR Apache-2.0",
+      "repo": "https://github.com/reflex-hs/hwntools/tree/main/crates/fwsift",
+      "sandbox": "D:\\chatgpt\\tool-sandbox\\fwsift",
+      "venv": ".venv (Python 3.11.9)",
+      "steps": [
+        {"step": "download_wheel", "from": "pypi.org", "bytes": 2662730, "sha256": "86b0e9f555ffa2cb2b4e9b273bd65dadf5e6672cc2b5344a7c8c4f6a3e837509"},
+        {"step": "setup", "command": ".venv\\Scripts\\python.exe -m pip install --no-index --find-links D:\\chatgpt\\tool-sandbox\\_wheels fwsift==0.2.0", "returncode": 0},
+        {"step": "smoke_help", "command": ".venv\\Scripts\\fwsift.exe --help", "returncode": 0},
+        {"step": "scan_ac15", "command": ".venv\\Scripts\\fwsift.exe D:\\chatgpt\\ac15-reference\\squashfs-root --format json --output scan-ac15.json --fail-on critical --min-severity info", "returncode": 1, "seconds": 0.16, "note": "returncode 1 = --fail-on critical threshold reached (6 critical findings), not a tool failure"}
+      ],
+      "scan": {
+        "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root",
+        "offline": true,
+        "network_flag_used": false,
+        "osv_used": false,
+        "summary": {"critical": 6, "high": 11, "medium": 35, "low": 327, "info": 17, "total": 396},
+        "top_rules": {"ELF-004": 128, "ELF-003": 121, "ELF-002": 76, "CRED-006": 20, "ELF-005": 16, "CRED-004": 6, "CRED-003": 6, "ELF-006": 6, "CRED-002": 5, "CRED-005": 4, "COMP-001": 4, "KEY-001": 1},
+        "report_in_sandbox": "D:\\chatgpt\\tool-sandbox\\fwsift\\scan-ac15.json"
+      },
+      "reports": ["D:\\chatgpt\\tool-sandbox\\fwsift\\_smoke_log.json (sandbox-local)"],
+      "notes": [
+        "没有传 --osv，因此没有联网查漏洞库；只做离线静态扫描",
+        "输出中的密码/密钥均已被 fwsift 脱敏；本文档不记录任何实际凭据",
+        "396 条是 triage 级启发式发现（含默认口令、弱 ELF 加固、组件版本等），不是 CVE 结论",
+        "目录隔离 + 清理环境变量，不是 VM/容器强隔离"
+      ]
+    }
+  ],
+  "cost": {
+    "llm_api_calls": 0,
+    "deepseek_search_calls": 0,
+    "estimated_cost_cny": 0,
+    "network_only": "git clone / PyPI wheel 下载 / 原有沙箱运行"
+  },
+  "caveats": [
+    "两个候选都只是 ‘smoke + 只读扫描通过’，还没有生成 Mango 插件适配器，也没有进入自动调用",
+    "firmware-auditor 没有 LICENSE 文件；fwsift 许可证 MIT OR Apache-2.0",
+    "AC15 rootfs 在 Windows 上解包，文件权限类发现可能受解包方式影响，不能直接当作真实设备漏洞",
+    "静态安全姿态 ≠ 漏洞确认；需要人工复核"
+  ]
+}

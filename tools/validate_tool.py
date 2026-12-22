@@ -19,7 +19,9 @@ from agent_layer import tool_validation  # noqa: E402
 
 def main():
     parser = argparse.ArgumentParser(description='Controlled candidate-tool validation.')
-    parser.add_argument('--tool-id', required=True, help='Index id, e.g. binwalk')
+    parser.add_argument('--tool-id', help='Index id, e.g. binwalk (required unless --candidate-json is given)')
+    parser.add_argument('--candidate-json',
+                        help='Toolsearch candidate card JSON (new candidate not yet in the curated index)')
     parser.add_argument('--commit', help='Commit/tag to pin after cloning')
     parser.add_argument('--setup-command', help='Human-supplied setup command (requires --approve-run)')
     parser.add_argument('--smoke-command', help='Human-supplied smoke command (requires --approve-run)')
@@ -35,11 +37,24 @@ def main():
     parser.add_argument('--timeout', type=int, default=180)
     args = parser.parse_args()
 
-    tools = tool_validation.load_index()
-    if args.tool_id not in tools:
-        print(f'unknown tool id: {args.tool_id}')
-        return 2
-    entry = tools[args.tool_id]
+    if args.candidate_json:
+        if args.tool_id:
+            print('use either --tool-id or --candidate-json; the card carries its own id')
+            return 2
+        try:
+            entry = tool_validation.load_candidate(args.candidate_json)
+        except (OSError, ValueError) as exc:
+            print(f'invalid candidate json: {exc}')
+            return 2
+    else:
+        if not args.tool_id:
+            print('--tool-id or --candidate-json is required')
+            return 2
+        tools = tool_validation.load_index()
+        if args.tool_id not in tools:
+            print(f'unknown tool id: {args.tool_id}')
+            return 2
+        entry = tools[args.tool_id]
     report = tool_validation.validate_candidate(
         entry, sandbox_root=args.sandbox_root, commit=args.commit,
         setup_command=args.setup_command, smoke_command=args.smoke_command,

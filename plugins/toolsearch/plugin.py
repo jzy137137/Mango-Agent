@@ -594,7 +594,65 @@ def _relevance(item, query):
     return round(hits / len(terms), 2)
 
 
-def _annotate_online(candidates, entries, query=''):
+GENERIC_WEB_TITLES = {
+    'rust crates',
+    'build software better, together',
+    'github topics',
+}
+# Domain noise: game/console/retro handheld pages that mention "firmware" or
+# "emulation" without being security/binary analysis tools.
+NOISE_TERMS = re.compile(
+    r'\b(ps4|ps5|playstation|xbox|nintendo\s*switch|game\s*boy|gameboy|'
+    r'game\s*dump|game\s*port|game\s*preservation|handheld|retroarch|'
+    r'emulationstation|launcher|rom\s*manager|odroid)\b', re.I)
+SECURITY_TERMS = re.compile(
+    r'\b(analy[sz]\w*|reverse|security|vulnerab\w*|exploit\w*|fuzz\w*|'
+    r'unpack\w*|extract\w*|decompil\w*|disassembl\w*|scanner|scan|audit\w*|'
+    r'diff\w*|taint\w*|symbolic|inspect\w*|forensic\w*|malware|pentest\w*|'
+    r'research|emulation\s+framework|emulator\s+platform|debug\w*)\b', re.I)
+
+
+def _noise_reason(item):
+    """Return a short reason when an online candidate is clearly not a tool."""
+    source = str(item.get('source') or '')
+    name = str(item.get('name') or '')
+    url = str(item.get('url') or '')
+    if source == 'web_search':
+        parsed = urllib.parse.urlparse(url)
+        host = (parsed.hostname or '').lower()
+        path = parsed.path.lower()
+        if host == 'github.com' and re.match(r'^/(topics|explore|collections)(/|$)', path):
+            return 'github_listing_page'
+        if host == 'github.com' and re.search(r'/(commit|blob|tree|raw|releases|issues|pull)/', path):
+            return 'github_non_tool_page'
+        if host == 'raw.githubusercontent.com':
+            return 'raw_file_page'
+        title = str(item.get('title') or name or '').strip().lower()
+        if title in GENERIC_WEB_TITLES or 'alternatives and similar packages' in title \
+                or title.endswith(' - related repos') or title.startswith('github topics:') \
+                or 'ecosyste.ms:' in title:
+            return 'generic_aggregator_page'
+    text = ' '.join([
+        name, str(item.get('title') or ''), str(item.get('description') or ''),
+        ' '.join(str(topic) for topic in (item.get('topics') or [])),
+    ])
+    if NOISE_TERMS.search(text) and not SECURITY_TERMS.search(text):
+        return 'non_security_domain'
+    return None
+
+
+def _web_name_key(item):
+    """Collapse duplicate web package/doc pages that share the tool name."""
+    if str(item.get('source') or '') != 'web_search':
+        return None
+    name = ' '.join(str(item.get('name') or item.get('title') or '').strip().lower().split())
+    if not name or len(name) > 40 or '@' in name or ':' in name or ' - ' in name \
+            or name.startswith('github - ') or name in GENERIC_WEB_TITLES:
+        return None
+    return 'webname:' + name
+
+
+def _annotate_online(candidates, entries, query='', dropped=None):
     """Dedupe across sources, mark curated-index matches and new candidates."""
     lookup = {}
     for entry in entries:
@@ -609,8 +667,23 @@ def _annotate_online(candidates, entries, query=''):
         # Drop obvious dotfiles/config repos that match query words in config text.
         name = str(item.get('name') or '')
         if name.startswith('.') or name.endswith('/.config'):
+            if dropped is not None:
+                dropped.append({'name': name, 'source': item.get('source'),
+                                'url': item.get('url') or item.get('repo'),
+                                'reason': 'dotfile_or_config_repo'})
             continue
-        key = _repo_key(item.get('repo') or item.get('url') or item.get('name') or '')
+        reason = _noise_reason(item)
+        if reason:
+            if dropped is not None:
+                dropped.append({'name': name, 'source': item.get('source'),
+                                'url': item.get('url') or item.get('repo'),
+                                'reason': reason})
+            continue
+        repo_key = _repo_key(item.get('repo') or item.get('url') or item.get('name') or '')
+        if repo_key and repo_key.startswith('github:'):
+            key = repo_key
+        else:
+            key = _web_name_key(item) or repo_key or ('id:' + str(item.get('id')))
         match_keys = _candidate_keys(item)
         entry = None
         match_type = None
@@ -714,7 +787,8 @@ def _run_online(arguments, entries, query, capability, limit):
         elif block.get('query_errors'):
             block['error'] = block['query_errors'][-1]['error']
         per_source[source] = block
-    merged = _annotate_online(raw, entries, query=query)
+    dropped = []
+    merged = _annotate_online(raw, entries, query=query, dropped=dropped)
     known = [item for item in merged if item.get('known_in_index')]
     new = [item for item in merged if not item.get('known_in_index')]
     known.sort(key=lambda item: (item.get('rank_score', 0), item.get('stars') or 0), reverse=True)
@@ -737,6 +811,12 @@ def _run_online(arguments, entries, query, capability, limit):
         'new_candidates': new,
         'per_source': per_source,
         'stats': stats,
+        'filtered_out': {
+            'count': len(dropped),
+            'reasons': {reason: sum(1 for item in dropped if item.get('reason') == reason)
+                        for reason in sorted({item.get('reason') for item in dropped})},
+            'items': dropped[:20],
+        },
         'untrusted': True,
         'recommendation_only': True,
         'install_allowed': False,
