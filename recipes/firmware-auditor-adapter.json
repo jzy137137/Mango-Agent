@@ -1,0 +1,50 @@
+{
+  "id": "firmware-auditor",
+  "name": "firmware-auditor adapter",
+  "description": "Read-only wrapper for the sandbox-validated firmware-auditor 1.0.0 static posture auditor. Results are hint-only rootfs hardening/hygiene findings, not vulnerability evidence.",
+  "repo": "https://github.com/RichJJ98/firmware-auditor",
+  "commit": "cc6e25ef5f98777dbf04e36ca9767e26f198d82d",
+  "timeout_seconds": 120,
+  "mode": "detail",
+  "summary": "firmware-auditor scan complete (hint only)",
+  "environment": {
+    "static": "passed",
+    "dynamic": "not_available"
+  },
+  "limits": [
+    "read-only static posture audit only; no firmware execution",
+    "permission rules may reflect how a rootfs was extracted; findings are not vulnerability confirmation",
+    "validated on AC15 rootfs only"
+  ],
+  "tools": [
+    {
+      "name": "scan",
+      "description": "Run firmware-auditor read-only static audit on one extracted rootfs directory and return its JSON report (hint only).",
+      "properties": {
+        "rootfs": {"type": "string", "description": "Path to an extracted firmware root filesystem directory"}
+      },
+      "required": ["rootfs"],
+      "max_calls": 2,
+      "command": [
+        "D:\\chatgpt\\tool-sandbox\\firmware-auditor\\.venv\\Scripts\\python.exe",
+        "D:\\chatgpt\\tool-sandbox\\firmware-auditor\\cli.py",
+        "{rootfs}",
+        "--format", "json",
+        "--fail-on", "none",
+        "--min-severity", "info"
+      ]
+    },
+    {
+      "name": "list_analyzers",
+      "description": "List firmware-auditor's available read-only analyzers.",
+      "properties": {},
+      "required": [],
+      "max_calls": 1,
+      "command": [
+        "D:\\chatgpt\\tool-sandbox\\firmware-auditor\\.venv\\Scripts\\python.exe",
+        "D:\\chatgpt\\tool-sandbox\\firmware-auditor\\cli.py",
+        "--list-analyzers"
+      ]
+    }
+  ]
+}

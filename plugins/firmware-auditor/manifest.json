@@ -1,0 +1,35 @@
+{
+  "schema": "agent-plugin/1",
+  "id": "firmware-auditor",
+  "name": "firmware-auditor adapter",
+  "description": "Read-only wrapper for the sandbox-validated firmware-auditor 1.0.0 static posture auditor. Results are hint-only rootfs hardening/hygiene findings, not vulnerability evidence.",
+  "entrypoint": "plugin.py",
+  "timeout_seconds": 120,
+  "source": {
+    "repo": "https://github.com/RichJJ98/firmware-auditor",
+    "commit": "cc6e25ef5f98777dbf04e36ca9767e26f198d82d"
+  },
+  "tools": [
+    {
+      "name": "scan",
+      "description": "Run firmware-auditor read-only static audit on one extracted rootfs directory and return its JSON report (hint only).",
+      "max_calls": 2,
+      "properties": {
+        "rootfs": {
+          "type": "string",
+          "description": "Path to an extracted firmware root filesystem directory"
+        }
+      },
+      "required": [
+        "rootfs"
+      ]
+    },
+    {
+      "name": "list_analyzers",
+      "description": "List firmware-auditor's available read-only analyzers.",
+      "max_calls": 1,
+      "properties": {},
+      "required": []
+    }
+  ]
+}

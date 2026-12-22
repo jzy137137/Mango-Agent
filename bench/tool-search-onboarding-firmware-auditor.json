@@ -1,0 +1,131 @@
+{
+  "plan": {
+    "tool": {
+      "id": "firmware-auditor",
+      "name": "firmware-auditor",
+      "repo": "https://github.com/RichJJ98/firmware-auditor",
+      "license": "unknown (no LICENSE file found at cc6e25e)",
+      "safety": "local_read_only_static"
+    },
+    "indexed": true,
+    "dynamic": false,
+    "sandbox": "D:\\chatgpt\\tool-sandbox\\firmware-auditor",
+    "commit": "cc6e25ef5f98777dbf04e36ca9767e26f198d82d",
+    "depth": null,
+    "reuse_clone": true,
+    "setup_command": null,
+    "smoke_command": ".venv\\Scripts\\python.exe cli.py --help",
+    "timeout": 180,
+    "plugin_outdir": "D:\\chatgpt\\tool-sandbox\\firmware-auditor-plugin\\plugins",
+    "plugin_tools": [
+      "scan",
+      "list_analyzers"
+    ],
+    "plugin_test": {
+      "tool": "scan",
+      "arguments": {
+        "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+      }
+    },
+    "environment": {
+      "static": "passed",
+      "dynamic": "not_available"
+    },
+    "preflight": [],
+    "promote": true,
+    "promote_target": "D:\\chatgpt\\mango-sync\\plugins\\firmware-auditor",
+    "approve_dynamic_required": false,
+    "warnings": [
+      "Directory/environment isolation only; not a security sandbox.",
+      "Use a VM/container for untrusted binaries or dynamic execution.",
+      "Cloning and running commands require explicit approval flags.",
+      "This is directory/env isolation, not a VM/container security sandbox."
+    ],
+    "status": "plan_only"
+  },
+  "status": "promoted",
+  "validation": {
+    "tool": "firmware-auditor",
+    "name": "firmware-auditor",
+    "repo": "https://github.com/RichJJ98/firmware-auditor",
+    "license": "unknown (no LICENSE file found at cc6e25e)",
+    "safety": "local_read_only_static",
+    "sandbox": "D:\\chatgpt\\tool-sandbox\\firmware-auditor",
+    "pinned_commit": "cc6e25ef5f98777dbf04e36ca9767e26f198d82d",
+    "clone_depth": null,
+    "setup_command": null,
+    "smoke_command": ".venv\\Scripts\\python.exe cli.py --help",
+    "requires": {
+      "approve_clone": true,
+      "approve_run": true,
+      "approve_dynamic": false
+    },
+    "warnings": [
+      "Directory/environment isolation only; not a security sandbox.",
+      "Use a VM/container for untrusted binaries or dynamic execution.",
+      "Cloning and running commands require explicit approval flags."
+    ],
+    "status": "smoke_passed",
+    "env_removed": [],
+    "approve_clone": true,
+    "approve_run": true,
+    "approve_dynamic": false,
+    "reused_clone": true,
+    "checkout": {
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "HEAD is now at cc6e25e Revise README content and structure\n"
+    },
+    "commit": "cc6e25ef5f98777dbf04e36ca9767e26f198d82d",
+    "shallow": false,
+    "pinned": true,
+    "smoke": {
+      "returncode": 0,
+      "stdout": "usage: firmware-auditor [-h] [--version] [--list-analyzers]\n                        [-f {console,json,sarif}] [-o PATH]\n                        [-m {info,low,medium,high,critical}]\n                        [--fail-on {info,low,medium,high,critical,none}]\n                        [-a NAME[,NAME...]] [-x GLOB] [-j N]\n                        [--timeout SECONDS] [--group | --no-group]\n                        [--max-rows N] [--color | --no-color] [-v] [-q]\n                        [ROOTFS]\n\nStatic security posture auditor for extracted firmware rootfs images. Read-only: nothing is executed, mounted or modified.\n\npositional arguments:\n  ROOTFS                directory containing the extracted firmware filesystem\n                        (e.g. squashfs-root). Required unless --list-analyzers\n                        is used.\n\noptions:\n  -h, --help            show this help message and exit\n  --version             show the tool version and exit\n  --list-analyzers      list the available analyzers and exit\n  -f {console,json,sarif}, --format {console,json,sarif}\n                        report format (default: console)\n  -o PATH, --output PATH\n                        write the report to PATH (UTF-8, LF line endings) in\n                        addition to stdout\n  -m {info,low,medium,high,critical}, --min-severity {info,low,medium,high,critical}\n                        lowest severity included in the report (default: info)\n  --fail-on {info,low,medium,high,critical,none}\n                        severity that makes the command exit with code 1, for\n                        CI gating; 'none' never fails (default: high)\n  -a NAME[,NAME...], --analyzers NAME[,NAME...]\n                        run only these analyzers (repeatable, comma-separated;\n                        default: all)\n  -x GLOB, --exclude GLOB\n                        skip paths matching GLOB (repeatable), on top of the\n                        built-in excludes\n  -j N, --jobs N        run N analyzers concurrently; 0 selects an automatic\n                        value (default: 1)\n  --timeout SECONDS     overall wall-clock budget for the analyzer phase\n                        (default: unbounded)\n  --group, --no-group   group console findings by rule with counts and sample\n                        paths (default: on)\n  --max-rows N          maximum console rows before summarising the remainder\n                        (default: 50)\n  --color, --no-color   force ANSI colours on or off (default: auto-detect a\n                        TTY)\n  -v, --verbose         include exception tracebacks in error reports\n                        (repeatable)\n  -q, --quiet           suppress stdout entirely; rely on the exit code and\n                        --output\n\nexit codes:\n  0    audit completed and no finding reached --fail-on\n  1    findings reached --fail-on (CI gate tripped)\n  2    invalid arguments, unusable rootfs, or an analyzer failed\n  130  interrupted\n\nThe effective severity filter is the lower of --min-severity and --fail-on:\nfindings that decide the exit code are never hidden from the report.\n\nexamples:\n  firmware-auditor rootfs/\n  firmware-auditor rootfs/ --min-severity medium --format console\n  firmware-auditor rootfs/ --format sarif --output firmware.sarif --fail-on high\n  firmware-auditor rootfs/ --analyzers filesystem_hygiene --jobs 4\n  python -m cli rootfs/ --format json --output report.json --quiet\n",
+      "stderr": ""
+    }
+  },
+  "scaffold": {
+    "tool": "firmware-auditor",
+    "target": "D:\\chatgpt\\tool-sandbox\\firmware-auditor-plugin\\plugins\\firmware-auditor",
+    "files": [
+      "manifest.json",
+      "plugin.py"
+    ],
+    "status": "created",
+    "requires": {
+      "approve_write": true
+    }
+  },
+  "plugin_test": {
+    "loaded": true,
+    "errors": [],
+    "tools": [
+      "plugin.firmware-auditor.list_analyzers",
+      "plugin.firmware-auditor.scan"
+    ],
+    "executed": true,
+    "tool": "plugin.firmware-auditor.scan",
+    "content_mode": "detail",
+    "status": null,
+    "evidence_class": "tool_reported",
+    "environment": {
+      "static": "passed",
+      "dynamic": "not_available"
+    },
+    "artifacts": {},
+    "hint_only": true,
+    "provenance": "firmware-auditor",
+    "summary": "firmware-auditor scan complete (hint only)",
+    "ok": true
+  },
+  "promote": {
+    "target": "D:\\chatgpt\\mango-sync\\plugins\\firmware-auditor",
+    "tools": [
+      "plugin.firmware-auditor.list_analyzers",
+      "plugin.firmware-auditor.scan"
+    ],
+    "errors": []
+  },
+  "approved": true
+}
