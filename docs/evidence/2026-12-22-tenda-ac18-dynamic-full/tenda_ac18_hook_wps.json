@@ -1,0 +1,17 @@
+{
+  "target": "formWifiWpsStart",
+  "original_binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+  "hook_binary_sha256": "f1f1de526455063d25cb8e19077edf5c681d53b1c75b304a9a0bab9c2fdf50d2",
+  "patch": "file offset 0x35f8: little-endian pointer 0x009C2BC (formStartWifiWps) -> 0x009A42C (formWifiWpsStart)",
+  "reason": "WifiWpsStart name registered twice; sub_1FCF0 overwrites earlier handler with formStartWifiWps. Hooking the second registration pointer makes /goform/WifiWpsStart reach formWifiWpsStart.",
+  "verification": {
+    "dynamic": "dynamic_no_crash (5 payloads)",
+    "gdb_handler_hits_per_request": 1,
+    "gdb_source_hits_per_request": 3,
+    "reachability": "1/1 chains handler reached"
+  },
+  "evidence": [
+    "dynamic_json/formWifiWpsStart.dynamic.json",
+    "hook_reachability_formWifiWpsStart.json"
+  ]
+}
