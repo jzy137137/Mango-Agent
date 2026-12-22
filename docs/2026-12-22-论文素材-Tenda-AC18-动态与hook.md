@@ -42,6 +42,11 @@ truth 函数对照得到 **32/35**、keep 精度 **32/34**。随后对 keep 函�
   - dynamic_no_crash：48 条链
 - 所有 34 个 control 均 no-crash，env_broken=false
 
+Crash 重复确认（`crash-confirm --repeats 3`）：7/8 条 crash 链可重复；只有
+`formWifiWpsOOB` chain 3 初次出现 crash 但重复 3 次均未复现，不能把这条算作
+稳定崩溃证据。证据见 `tenda_ac18_crash_confirm_summary.json` 与
+`crash_confirm/`。
+
 ## 5. 动态端点的两个发现
 
 ### 注册名不等于函数名
