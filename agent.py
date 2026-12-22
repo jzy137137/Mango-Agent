@@ -757,6 +757,49 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          'ones yourself. Do not use rule keep prefiltering; use extract_chains, '
                          'classify_source, entry_role and other available tools on selected candidates '
                          'before finishing.')
+    if local_prompt and state.get('analysis_kind') == 'autonomous':
+        succeeded = [e for e in (state.get('evidence') or []) if e.get('ok')]
+        grouped = {}
+        for item in succeeded:
+            grouped.setdefault(str(item.get('tool') or ''), []).append(item.get('args') or {})
+        if succeeded:
+            brief = []
+            for tool_name in ('functions', 'string_page', 'decompile', 'decompiler_info', 'def_use',
+                              'callers', 'callees', 'xrefs', 'strings', 'classify_source',
+                              'extract_chains', 'entry_role'):
+                if tool_name not in grouped:
+                    continue
+                values = []
+                for args in grouped[tool_name]:
+                    value = (args.get('address') or args.get('name') or args.get('query')
+                             if isinstance(args, dict) else None)
+                    if value and str(value) not in values:
+                        values.append(str(value))
+                brief.append(tool_name + '(' + ', '.join(values[:4]) + ')')
+            instructions += ('\nAlready successful tool calls (do NOT repeat the same tool+args): '
+                             + '; '.join(brief[:16]) + '.')
+        recent_feedback = state.get('protocol_feedback') or []
+        if state.get('gate_blocked') or any(
+                isinstance(item, dict) and item.get('reason') == 'duplicate_request'
+                for item in recent_feedback):
+            instructions += ('\nYour previous request was rejected as duplicate_request. Do not call '
+                             'those tools/addresses again. Either call a genuinely new tool/address, '
+                             'or finish now with the existing evidence.')
+        local_used = set(grouped)
+        if {'extract_chains', 'entry_role'} <= local_used:
+            instructions += ('\nLocal chain evidence requirements are already satisfied '
+                             '(extract_chains and entry_role succeeded). You may finish now with '
+                             'status insufficient_evidence and findings [] when the evidence does not '
+                             'prove a vulnerability; do not loop on the same functions.')
+        instructions += ('\nTool argument reminder: strings={"query":str}; functions/string_page='
+                         '{"offset":int,"count":int}; callers/callees/xrefs/function_at/decompile/'
+                         'decompiler_info/def_use/extract_chains/map_endpoints/auth_profile='
+                         '{"address":str}; function_by_name/entry_role/classify_source={"name":str}.')
+        instructions += ('\nIf an xrefs entry has "function": null or type "data", it is not a '
+                         'function: do NOT call decompile/function_at on that address. If a tool '
+                         'reports "evidence pack missing RPC", that address is outside the '
+                         'precomputed pack; do not retry it; use exported functions or finish with '
+                         'missing_evidence.')
     firmware_profile = state.get('firmware_profile')
     if firmware_profile:
         instructions += (f"\nFirmware profile hint: {firmware_profile.get('vendor')} "

@@ -262,6 +262,30 @@ class TestLocalPromptAndFallback(unittest.TestCase):
         self.assertEqual(len(state['json_repairs']), 1)
         self.assertIn('findings', state['json_repairs'][0]['error'])
 
+    def test_local_autonomous_guidance_lists_successful_calls_and_duplicate_feedback(self):
+        config = dict(self.config)
+        _, state, _ = agent.start_tool_discovery(
+            'analyze a function', config, run_dir=self.run_dir,
+            allowlist='plugin.toolsearch.search')
+        state['analysis_kind'] = 'autonomous'
+        state['evidence'] = [
+            {'id': 'E0001', 'tool': 'decompile', 'ok': True, 'args': {'address': '0x1000'}},
+            {'id': 'E0002', 'tool': 'xrefs', 'ok': True, 'args': {'address': '0x1000'}},
+            {'id': 'E0003', 'tool': 'extract_chains', 'ok': True, 'args': {'address': '0x1000'}},
+            {'id': 'E0004', 'tool': 'entry_role', 'ok': True, 'args': {'name': 'fn_name'}},
+        ]
+        state['protocol_feedback'] = [
+            {'tool': 'callers', 'args': {'address': '0x1000'}, 'reason': 'duplicate_request'}]
+        state['gate_blocked'] = True
+        instructions = agent.request_packet(state, config)['instructions']
+        self.assertIn('Already successful tool calls', instructions)
+        self.assertIn('do NOT repeat', instructions)
+        self.assertIn('rejected as duplicate_request', instructions)
+        self.assertIn('requirements are already satisfied', instructions)
+        self.assertIn('Tool argument reminder', instructions)
+        self.assertIn('strings={"query":str}', instructions)
+        self.assertIn('evidence pack missing RPC', instructions)
+
     def test_deterministic_no_model_uses_offline_search_and_scan(self):
         root = Path(self.tmp.name) / 'rootfs'
         (root / 'etc').mkdir(parents=True)

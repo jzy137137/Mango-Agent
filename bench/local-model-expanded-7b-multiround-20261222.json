@@ -1,0 +1,106 @@
+{
+  "schema": "local-model-expanded-multiround/1",
+  "date": "2026-12-22",
+  "question": "本地模型免费，扩大预算后能否做多轮循环查证？",
+  "setup": {
+    "model": "qwen2.5-7b-instruct",
+    "backend": "evidence_pack (bench/ida-pack-ac18-httpd-0x53014-20261222.json)",
+    "server_context": 24576,
+    "max_evidence_chars": 16000,
+    "max_rounds": 6,
+    "max_tool_calls": 20,
+    "objective": "fast（stability guard on）",
+    "seed": "0x53014 (fromAdvSetLanip)",
+    "focus": "cmdi",
+    "allowlist": [
+      "decompile",
+      "decompiler_info",
+      "def_use",
+      "callers",
+      "callees",
+      "xrefs",
+      "function_by_name",
+      "function_at",
+      "functions",
+      "string_page",
+      "strings",
+      "extract_chains",
+      "entry_role",
+      "classify_source"
+    ],
+    "config": "D:\\chatgpt\\mango-agent\\local-model\\config.local.7b.pack-expanded.json"
+  },
+  "attempt_a_without_guidance": {
+    "run_dir": "runs/explore-20261222-220039-6b5a1d",
+    "outcome": "stopped manually before budget exhausted (stuck in duplicate loop)",
+    "rounds_reached": 2,
+    "tool_calls": 10,
+    "evidence": 10,
+    "trajectory": [
+      "R1 callers, xrefs, classify_source, extract_chains (all ok)",
+      "R2 callers(dup rejected), callees, def_use, strings(invalid args: extra offset/count)",
+      "R3 callers, xrefs (both duplicate) → gate retry callers,xrefs,decompile (all duplicate)"
+    ],
+    "note": "模型在已有证据后反复请求相同 callers/xrefs/decompile，未自行停止；印证小模型停止/去重决策弱。"
+  },
+  "attempt_b_with_dynamic_guidance": {
+    "run_dir": "runs/explore-20261222-221822-121f5f",
+    "status": "completed",
+    "rounds": 4,
+    "model_requests": 4,
+    "tool_calls": 13,
+    "evidence_records": 13,
+    "failed_tool_calls": 2,
+    "elapsed_seconds": 1127.31,
+    "json_repairs": [
+      {
+        "round": 4,
+        "error": "Autonomous finish requires findings list (can be empty)",
+        "repaired": true
+      }
+    ],
+    "review_status": "insufficient_evidence",
+    "findings": 0,
+    "review_summary": "fromAdvSetLanip 发现外部输入候选，但未能确认来源和输入长度；entry_role 确认为 unreachable、未找到 handler，因此证据不足。",
+    "evidence_cited": [
+      "E0011 entry_role",
+      "E0012 extract_chains"
+    ],
+    "round_flow": [
+      "R1: callers, callees, xrefs, classify_source → 全部成功",
+      "R2: decompile(0xa9e4, data xref → pack missing RPC, fail), callers(0x4257c, ok), xrefs(0xff5f4, data xref → pack missing RPC, fail), entry_role(fromAdvSetLanip, ok)",
+      "R3: callers & callees(seed, duplicate → gate partial reject), extract_chains(ok), strings(ok)",
+      "R4: finish insufficient_evidence（缺 findings → 自动修复一次后通过）"
+    ],
+    "request_chars": [
+      28915,
+      30987,
+      33649,
+      34511
+    ],
+    "cloud_api_calls": 0,
+    "local_model_calls": 4
+  },
+  "conclusion": [
+    "Yes：扩大预算并加入动态去重/完成指导后，本地 7B 完成了 4 轮多轮查证（不只是 tool-discover 的短循环）：会根据 xrefs 跟进新地址、调用 extract_chains/entry_role/classify_source、基于失败/证据调整，最终给出有证据引用的 insufficient_evidence。",
+    "但仍有限制：证据包只有 2 个函数/18 个响应，跟随 data xref 时 2 次因 missing RPC 失败；模型仍重复 callers/callees（gate 拒绝 2 次）；第 4 轮 finish 缺 findings 需 1 次 repair；约 1127s（~19min），比 8k 短预算慢很多；没有得出 supported（证据不足）。",
+    "因此：循环能力在正确配置+提示下成立；要得到更强/更稳定的多轮查证，需要扩大证据包覆盖、减少重复、以及可能更合适的 seed/函数与更大/更快硬件。"
+  ],
+  "improvements_added": [
+    "动态列出已成功工具+参数，禁止重复",
+    "gate 因 duplicate_request 拒绝后明确提示不要重发",
+    "extract_chains+entry_role 成功后提示可以 finish",
+    "工具参数 reminder（strings 只接受 query 等）",
+    "xref function:null/data 地址不要 decompile；pack missing RPC 不要重试"
+  ],
+  "tests": {
+    "test_local_profile": "19 条（新增 autonomous 去重/完成指导断言）",
+    "full_suite": "492 条通过"
+  },
+  "remaining": [
+    "扩大/改进 exporter 覆盖 data xrefs 与更多邻域函数",
+    "把 pack 覆盖函数列表写进提示，减少 missing RPC",
+    "评估 3B 在扩大预算下的表现",
+    "真实卫星前选更合适的 seed/handler 与 OS 级无网络隔离"
+  ]
+}
