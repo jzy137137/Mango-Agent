@@ -359,6 +359,87 @@ class IDA:
         return self.rpc(method, args)
 
 
+class EvidencePackBackend(IDA):
+    """Precomputed/headless replacement for the IDA MCP JSON-RPC backend.
+
+    A pack is built on the ground (or by a headless IDA/Ghidra exporter) with
+    a metadata block and responses keyed by ``method|canonical-json-params``.
+    On the satellite, ``ida_backend=evidence_pack`` serves those responses
+    without any IDA process or network connection. Missing RPCs fail closed
+    and become normal tool evidence errors instead of fabricated answers.
+    """
+
+    def __init__(self, config):
+        self.config = config
+        self.url = 'evidence-pack://' + str(config.get('ida_pack_path') or '')
+        self.timeout = config.get('timeout_seconds', 60)
+        path = config.get('ida_pack_path')
+        if not path:
+            raise ValueError('ida_backend=evidence_pack requires ida_pack_path')
+        pack_path = Path(path)
+        if not pack_path.is_file():
+            raise ValueError('IDA evidence pack not found: ' + str(pack_path))
+        pack = json.loads(pack_path.read_text(encoding='utf-8-sig'))
+        if not isinstance(pack, dict) or pack.get('schema') != 'ida-evidence-pack/1':
+            raise ValueError('Unsupported IDA evidence pack schema')
+        if not isinstance(pack.get('metadata'), dict) or not isinstance(pack.get('responses'), dict):
+            raise ValueError('IDA evidence pack missing metadata/responses')
+        self.pack = pack
+        self.pack_path = str(pack_path)
+        self._responses = pack['responses']
+        self._strings = pack.get('strings') if isinstance(pack.get('strings'), list) else []
+        self.expected_sha256 = None
+        self.plugins = None
+        self.mango = None
+        self.firmware_profile = None
+        self.task_focus = None
+
+    @staticmethod
+    def _key(method, params):
+        return (str(method) + '|' +
+                json.dumps(params or {}, sort_keys=True, ensure_ascii=False,
+                           separators=(',', ':')))
+
+    def metadata(self):
+        return self.pack['metadata']
+
+    def rpc(self, method, params=None):
+        key = self._key(method, params)
+        if key in self._responses:
+            return self._responses[key]
+        if method == 'list_strings' and self._strings:
+            offset = int((params or {}).get('offset') or 0)
+            count = int((params or {}).get('count') or 30)
+            page = self._strings[offset:offset + count]
+            return {'data': page,
+                    'next_offset': offset + len(page) if offset + len(page) < len(self._strings) else None}
+        if method == 'list_strings_filter' and self._strings:
+            query = str((params or {}).get('filter') or '').lower()
+            offset = int((params or {}).get('offset') or 0)
+            count = int((params or {}).get('count') or 30)
+            matched = [item for item in self._strings
+                       if query in str(item.get('string') or '').lower()]
+            page = matched[offset:offset + count]
+            return {'data': page,
+                    'next_offset': offset + len(page) if offset + len(page) < len(matched) else None}
+        raise RuntimeError('evidence pack missing RPC: ' + str(method) + ' ' +
+                           json.dumps(params or {}, ensure_ascii=False)[:200])
+
+
+def create_ida(config):
+    """Create the configured IDA-compatible backend.
+
+    ``ida_backend=mcp`` (default) uses the loopback IDA JSON-RPC service.
+    ``ida_backend=evidence_pack`` reads a precomputed pack for offline use.
+    """
+    backend = str(config.get('ida_backend') or 'mcp').strip().lower()
+    if backend in {'mcp', 'ida', 'ida_mcp'}:
+        return IDA(config)
+    if backend in {'evidence_pack', 'pack', 'precomputed', 'headless'}:
+        return EvidencePackBackend(config)
+    raise ValueError('unsupported ida_backend: ' + backend)
+
+
 class PluginOnlyRuntime:
     """Minimal tool runtime for tool-discovery mode: registered plugins only.
 
@@ -570,6 +651,17 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
         instructions += ('\nAfter toolsearch, call an eligible integrated plugin tool when the task '
                          'provides a target path. Never treat plugin output as a vulnerability '
                          'confirmation; finish with insufficient_evidence and tool_recommendations.')
+        if local_prompt:
+            succeeded = [item for item in (state.get('evidence') or []) if item.get('ok')]
+            if any(str(item.get('tool', '')).endswith('.scan') for item in succeeded):
+                instructions += ('\nA scan already succeeded and its evidence is available in this '
+                                 'request. Do NOT call toolsearch.search or the scan tool again. '
+                                 'Call finish NOW with status insufficient_evidence, cite the exact '
+                                 'successful evidence id, and include tool_recommendations.')
+            elif any(item.get('tool') == 'plugin.toolsearch.search' for item in succeeded):
+                instructions += ('\nToolsearch already succeeded and its results are in this request. '
+                                 'Do NOT search again. Call an eligible integrated scan tool on the '
+                                 'rootfs path if present, then finish.')
     elif plugin_descriptions and state.get('discovery_mode'):
         instructions += ('\nAdditional registered plugins (invoke only when useful; their results are '
                          'hints, not evidence): ' + json.dumps(plugin_descriptions, ensure_ascii=False))
@@ -1410,6 +1502,21 @@ def _decision_shape_error(decision, analysis_kind=None):
     return None
 
 
+def _local_decision_error(decision, state):
+    """Shape + semantic validation for local-model decisions (before spending a round)."""
+    error = _decision_shape_error(decision, state.get('analysis_kind'))
+    if error:
+        return error
+    if isinstance(decision, dict) and decision.get('action') == 'finish':
+        try:
+            # Validate on a copy so apply_decision still owns the real decision.
+            candidate = json.loads(json.dumps(decision, ensure_ascii=False))
+            validate_finish(candidate, state)
+        except (ValueError, KeyError, TypeError) as exc:
+            return str(exc)[:300]
+    return None
+
+
 def model_decision(state, config, run_dir=None):
     packet = request_packet(state, config)
     instructions = packet.pop("instructions")
@@ -1435,8 +1542,10 @@ def model_decision(state, config, run_dir=None):
             time.sleep(1)
     if run_dir is not None:
         save_json(run_dir / f'model-response-{state["round"] + 1}.json', {'content': raw})
-    local_active = bool(config.get('local_model')
-                        or _is_loopback_url(config.get('llm_base_url', '')))
+    # Local model profile: only this profile gets repair/shape pre-validation.
+    # A loopback OpenAI-compatible mock without these flags keeps cloud behavior.
+    local_active = bool(config.get('local_model') or config.get('local_prompt')
+                        or config.get('offline_mode'))
     configured = config.get('json_repair_retries')
     if configured is None:
         configured = 1 if local_active else 0
@@ -1448,7 +1557,7 @@ def model_decision(state, config, run_dir=None):
     try:
         decision = parse_decision(raw)
         if local_active:
-            error = _decision_shape_error(decision, state.get('analysis_kind'))
+            error = _local_decision_error(decision, state)
     except (ValueError, TypeError) as exc:
         error = str(exc)
     if error is None:
@@ -1456,6 +1565,11 @@ def model_decision(state, config, run_dir=None):
     if configured < 1:
         raise ValueError(error)
     initial_error = error
+    repair_hint = ''
+    if state.get('analysis_kind') == 'autonomous':
+        repair_hint = (' Autonomous finish MUST include a "findings" list; when evidence is '
+                       'insufficient use status "insufficient_evidence" and "findings": []. '
+                       'Do not use status "supported" unless findings contains a supported finding.')
     for attempt in range(configured):
         repair_messages = list(messages) + [
             {'role': 'assistant', 'content': raw},
@@ -1463,7 +1577,8 @@ def model_decision(state, config, run_dir=None):
                 'Your previous reply was invalid: ' + str(error)[:300] +
                 '. Reply with ONLY the corrected JSON object. For tool calls use action "tools" '
                 'with requests [{tool,args,reason}], using exact tool names from Registered plugin '
-                'tools; to finish use action "finish". No markdown or explanation.')}]
+                'tools; to finish use action "finish".' + repair_hint +
+                ' No markdown or explanation.')}]
         try:
             raw = model_request(config, repair_messages)
         except ConnectionFailure:
@@ -1480,7 +1595,7 @@ def model_decision(state, config, run_dir=None):
         try:
             decision = parse_decision(raw)
             if local_active:
-                error = _decision_shape_error(decision, state.get('analysis_kind'))
+                error = _local_decision_error(decision, state)
         except (ValueError, TypeError) as exc:
             error = str(exc)
         if error is None:
@@ -1875,6 +1990,8 @@ def main():
     p.add_argument("--config", default=str(ROOT / "config.json"))
     p.add_argument("--offline", action="store_true",
                    help="卫星/离线模式：模型仅允许本机 loopback，禁用联网工具（也可在 config 设 offline_mode=true）")
+    p.add_argument("--ida-pack",
+                   help="离线证据包路径（等价于 config: ida_backend=evidence_pack, ida_pack_path=...）")
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor")
     sub.add_parser('test-model')
@@ -2134,6 +2251,9 @@ def main():
     config = read_json(args.config)
     if getattr(args, 'offline', False):
         config['offline_mode'] = True
+    if getattr(args, 'ida_pack', None):
+        config['ida_backend'] = 'evidence_pack'
+        config['ida_pack_path'] = str(Path(args.ida_pack).resolve())
     if args.command == 'tool-discover':
         objective = getattr(args, 'objective', None) or 'fast'
         apply_objective(config, objective)
@@ -2163,7 +2283,7 @@ def main():
     if args.command == 'study':
         from study_pipeline import Pipeline
         folder = Path(args.run_dir).resolve() if args.run_dir else ROOT / 'runs' / ('study-' + uuid.uuid4().hex[:12])
-        pipeline = Pipeline(args.binary, args.address, config, IDA(config), folder,
+        pipeline = Pipeline(args.binary, args.address, config, create_ida(config), folder,
                             args.max_tools, args.depth, args.max_questions)
         if args.retry_failed:
             pipeline.retry_failed(args.add_questions, args.add_tools)
@@ -2204,7 +2324,7 @@ def main():
         return
     if args.command in {'batch', 'batch-resume'}:
         import batch_analysis
-        ida = IDA(config)
+        ida = create_ida(config)
         if args.command == 'batch':
             route = command_route(args, config, 'batch_candidate_review')
             if route:
@@ -2303,7 +2423,7 @@ def main():
                   "model_configured": bool(config.get("llm_base_url") and config.get("llm_model")),
                   "api_key_present": bool(load_key(config['api_key_env']))}
         try:
-            checks["ida"] = IDA(config).metadata()
+            checks["ida"] = create_ida(config).metadata()
         except Exception as exc:
             checks["ida_error"] = str(exc)
         print(json.dumps(checks, ensure_ascii=False, indent=2))
@@ -2326,7 +2446,7 @@ def main():
         for i, c in enumerate(data["closures"]):
             print(f'{i}: {c["sink"]["function"]} @ {c["sink"]["ins_addr"]}; rank={c.get("rank")}; depth={c.get("depth")}')
         return
-    ida = IDA(config)
+    ida = create_ida(config)
     if args.command in {'review', 'explore', 'triage'} and args.mode == 'api':
         model_settings(config)
     if args.command == 'triage':

@@ -1,0 +1,164 @@
+{
+  "schema": "local-model-p4-p6-eval/1",
+  "date": "2026-12-22",
+  "p4_offline_bundle": {
+    "builder": "tools/offline_bundle.py",
+    "output": "D:\\chatgpt\\mango-agent\\offline-bundle",
+    "verify": "ok=true, checked=166 small files; models=2; nvd=true",
+    "small_files": 166,
+    "small_bytes": 1881780,
+    "large_trees_hardlinked": {
+      "local-model": {
+        "files": 69,
+        "bytes": 6888580002
+      },
+      "sandbox": {
+        "files": 16496,
+        "bytes": 1700638883
+      },
+      "fwmap": {
+        "files": 6244,
+        "bytes": 969889587
+      }
+    },
+    "nvd_bytes": 1632886784,
+    "rewritten_sandbox_plugins": 3,
+    "bundled_contents": [
+      "app code/plugins/docs/bench/configs",
+      "local-model runtime+7B/3B",
+      "sandbox firmware-auditor/fwsift/binwalk/_wheels",
+      "fwmap-main+Ghidra",
+      "data/nvd.sqlite3"
+    ],
+    "bundle_smoke": {
+      "toolsearch_offline_cards": "2 index_only cards, fetch=0, cost ¥0",
+      "deterministic_no_model": "completed, firmware-auditor scan 613 findings, 2 tools, 0 failed"
+    },
+    "notes": [
+      "large payloads hardlinked on same D: volume (no physical copy)",
+      "create_time/read-only cargo cache cleanup handled",
+      "moving bundle requires rebuild/re-onboard because sandbox paths rewritten to bundle"
+    ]
+  },
+  "p5_ida_backend": {
+    "abstraction": "agent.EvidencePackBackend(IDA) + create_ida(config): mcp | evidence_pack",
+    "cli": "--ida-pack PATH",
+    "exporter": "tools/export_ida_pack.py (uses live loopback IDA MCP at ground export time)",
+    "pack": "bench/ida-pack-ac18-httpd-0x53014-20261222.json (234,850 bytes; 18 responses; 2 functions fromAdvSetLanip 0x53014 + sub_42210; 200 strings; 0 errors)",
+    "offline_explore_run": {
+      "run_dir": "runs/explore-20261222-181147-5d45b2",
+      "model": "qwen2.5-3b-instruct",
+      "backend": "evidence_pack",
+      "status": "completed",
+      "rounds": 1,
+      "tools": 3,
+      "failed": 0,
+      "elapsed_seconds": 58.45,
+      "json_repairs": 1,
+      "evidence": [
+        "functions",
+        "string_page",
+        "decompile"
+      ],
+      "review": "insufficient_evidence",
+      "findings": 0,
+      "live_ida_contacted": false
+    },
+    "notes": [
+      "pack missing RPCs fail closed as tool errors; no fabricated evidence",
+      "list_strings/list_strings_filter fallback from exported strings",
+      "evidence-pack is the precomputed/headless replacement path; direct headless Ghidra/IDA decompiler bridge remains future work"
+    ]
+  },
+  "p6_comparison_same_task": {
+    "task": "先用 plugin.toolsearch.search（本地索引即可，online=false）查找适合做固件 rootfs 静态安全审计的工具；再从检索结果选择已接入的工具，对 AC15 rootfs 做一次只读静态扫描；最后给出 tool_recommendations 和简要总结（hint 非漏洞结论）",
+    "budget": "objective=fast, max_rounds 3, max_tools 5, tools=plugin.toolsearch.search,plugin.firmware-auditor.scan",
+    "cloud_deepseek": {
+      "run_dir": "runs/tool-discover-cloud-same-task",
+      "status": "completed",
+      "rounds": 2,
+      "model_requests": 2,
+      "tool_calls": 2,
+      "failed": 0,
+      "elapsed_seconds": 11.73,
+      "json_repairs": 0,
+      "recommendations": 5,
+      "request_chars": [
+        5953,
+        29518
+      ]
+    },
+    "local_7b_compact": {
+      "run_dir": "runs/tool-discover-local-compact-7b-demo-v2",
+      "status": "completed",
+      "rounds": 3,
+      "model_requests": 3,
+      "tool_calls": 2,
+      "failed": 0,
+      "elapsed_seconds": 122.88,
+      "json_repairs": 0,
+      "recommendations": 1,
+      "request_chars": [
+        4483,
+        12712,
+        12598
+      ]
+    },
+    "local_3b_compact": {
+      "run_dir": "runs/tool-discover-local-compact-3b-demo-v3",
+      "status": "completed",
+      "rounds": 3,
+      "model_requests": 3,
+      "tool_calls": 2,
+      "failed": 0,
+      "elapsed_seconds": 67.28,
+      "json_repairs": 1,
+      "recommendations": 1,
+      "request_chars": [
+        4483,
+        12646,
+        12269
+      ]
+    },
+    "first_pass_json_valid": {
+      "cloud": "2/2",
+      "7b": "3/3",
+      "3b": "2/3 + 1 repaired → 100% after retry"
+    },
+    "tool_selection": "all three chose toolsearch.search → firmware-auditor.scan; 0 tool failures",
+    "quality_notes": [
+      "cloud summary detailed (counts/permissions/RELRO) and 5 recommendations including unused fwsift/fwmap/unblob with reasons",
+      "local 7B/3B completed with hint boundary but summaries shorter and only 1 used-tool recommendation",
+      "local 7B compact 3-round v1 stalled by repeating search; added dynamic finish guidance (post-scan) → v2 completed",
+      "local 3B needed 1 shape repair for missing evidence[].claim → completed; local latency 5.7–10.5× cloud on CPU",
+      "0 cloud API calls for local runs; cloud comparison used 2 model requests (~small cost)"
+    ],
+    "earlier_local_runs": {
+      "7b_precompact": {
+        "run_dir": "runs/tool-discover-local-7b-demo",
+        "elapsed_seconds": 159.08,
+        "rounds": 3,
+        "repairs": 0
+      },
+      "3b_offline_precompact": {
+        "run_dir": "runs/tool-discover-local-offline-3b-demo",
+        "elapsed_seconds": 74.53,
+        "rounds": 3,
+        "repairs": 0
+      }
+    }
+  },
+  "tests": {
+    "new_files": [
+      "test_evidence_backend.py (5)",
+      "test_local_profile.py now 18"
+    ],
+    "full_suite": 491,
+    "result": "OK"
+  },
+  "remaining": [
+    "P7: final runbook/handover polish",
+    "optional: direct headless Ghidra/IDA exporter bridge",
+    "optional: larger local model / GPU benchmarking"
+  ]
+}

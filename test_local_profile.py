@@ -209,6 +209,11 @@ class TestLocalPromptAndFallback(unittest.TestCase):
         self.assertNotIn('Your job: find suitable external tools', instructions)
         self.assertIn('"plugin":', instructions)
         self.assertLess(len(instructions), 3200)
+        state['evidence'].append({'id': 'E0001', 'tool': 'plugin.firmware-auditor.scan',
+                                  'ok': True, 'args': {'rootfs': 'D:/fixture'},
+                                  'result': {'result': {'summary': {'total': 1}}}})
+        scan_prompt = agent.request_packet(state, config)['instructions']
+        self.assertIn('Call finish NOW', scan_prompt)
 
     def test_local_json_repair_retries_once(self):
         config = dict(self.config)
@@ -237,6 +242,25 @@ class TestLocalPromptAndFallback(unittest.TestCase):
             with self.assertRaises(ValueError):
                 agent.model_decision(state, config, self.run_dir)
         self.assertEqual(request.call_count, 1)
+
+    def test_local_autonomous_finish_missing_findings_is_repaired(self):
+        config = dict(self.config)
+        _, state, _ = agent.start_tool_discovery(
+            'find a tool', config, run_dir=self.run_dir, allowlist='plugin.toolsearch.search')
+        state['analysis_kind'] = 'autonomous'
+        state['evidence'].append({'id': 'E0001', 'tool': 'decompile', 'ok': True,
+                                  'args': {'address': '0x1000'}, 'result': 'x'})
+        finish = {'action': 'finish', 'status': 'insufficient_evidence',
+                  'summary': 'no target', 'evidence': [], 'missing_evidence': [],
+                  'next_steps': []}
+        repaired = dict(finish, findings=[])
+        with patch.object(agent, 'model_request',
+                          side_effect=[json.dumps(finish), json.dumps(repaired)]) as request:
+            decision = agent.model_decision(state, config, self.run_dir)
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(decision.get('findings'), [])
+        self.assertEqual(len(state['json_repairs']), 1)
+        self.assertIn('findings', state['json_repairs'][0]['error'])
 
     def test_deterministic_no_model_uses_offline_search_and_scan(self):
         root = Path(self.tmp.name) / 'rootfs'

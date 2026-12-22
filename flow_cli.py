@@ -15,7 +15,7 @@ def run(args, config):
         if stream.read(4) != b'\x7fELF':
             raise ValueError('Expected ELF')
     sha = hashlib.sha256(binary.read_bytes()).hexdigest()
-    ida = agent.IDA(config)
+    ida = agent.create_ida(config)
     agent.check_identity({'sha256': sha}, ida.metadata())
     ida.expected_sha256 = sha
     folder = agent.ROOT / 'runs' / ('flow-' + uuid.uuid4().hex[:12])
