@@ -163,8 +163,6 @@ def run(args):
             pass
     if offline and online:
         raise ValueError('offline mode: --online is disabled')
-    if offline and cards:
-        raise ValueError('offline mode: --cards needs page fetch and is not available offline')
     payload = {'query': args.query, 'limit': limit}
     capability = getattr(args, 'capability', None)
     if capability:
@@ -191,13 +189,16 @@ def run(args):
         result['offline_mode'] = bool(offline)
         if cards:
             online_block = result.get('online') or {}
-            pool = (online_block.get('new_candidates') or online_block.get('candidates')
-                    or result.get('candidates') or [])[:cards]
+            if offline:
+                pool = (result.get('candidates') or [])[:cards]
+            else:
+                pool = (online_block.get('new_candidates') or online_block.get('candidates')
+                        or result.get('candidates') or [])[:cards]
             card_payload = {
                 'candidates': [{'name': item.get('name'), 'repo': item.get('repo'),
-                                'url': item.get('url')} for item in pool],
+                                'url': item.get('url'), 'id': item.get('id')} for item in pool],
                 'limit': cards,
-                'use_local_model': local_model,
+                'use_local_model': local_model and not offline,
             }
             card_result = registry.execute('plugin.toolsearch.cards', card_payload)['result']
             result['cards'] = card_result.get('cards') or []

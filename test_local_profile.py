@@ -129,7 +129,9 @@ class TestOfflineToolsearch(unittest.TestCase):
         self.assertFalse(fetched['ok'])
         self.assertIn('offline_mode', fetched['error'])
         self.assertEqual(cards['stats']['fetch_requests'], 0)
-        self.assertEqual(cards['cards'][0]['summary_method'], 'fetch_error')
+        self.assertEqual(cards['stats']['index_cards'], 1)
+        self.assertEqual(cards['cards'][0]['summary_method'], 'index_only')
+        self.assertTrue(cards['cards'][0]['offline'])
 
     def test_offline_config_file_is_honored_by_plugin(self):
         cfg_path = Path(self.tmp.name) / 'satellite.json'
@@ -141,20 +143,33 @@ class TestOfflineToolsearch(unittest.TestCase):
         self.assertTrue(result['ok'])
         self.assertEqual(result['online']['stats']['web_requests'], 0)
 
-    def test_cli_rejects_online_and_cards_in_offline_mode(self):
+    def test_cli_rejects_online_in_offline_mode(self):
         base = dict(limit=5, max_queries=1, online=True, sources='github,web', cards=0,
                     local_model=False, offline=True, no_cache=False, config=None,
                     query='firmware static analysis', capability='static_analysis',
                     out=str(Path(self.tmp.name) / 'out'))
         with self.assertRaises(ValueError):
             toolsearch_cli.run(SimpleNamespace(**base))
-        bad_cards = dict(base, online=False, cards=2)
-        with self.assertRaises(ValueError):
-            toolsearch_cli.run(SimpleNamespace(**bad_cards))
+
+    def test_cli_offline_cards_use_index_only(self):
+        args = SimpleNamespace(limit=5, max_queries=1, online=False, sources='github,web',
+                               cards=2, local_model=False, offline=True, no_cache=False,
+                               config=None, query='firmware static analysis',
+                               capability='static_analysis',
+                               out=str(Path(self.tmp.name) / 'out-cards'))
+        result = toolsearch_cli.run(args)
+        self.assertEqual(len(result['cards']), 2)
+        self.assertTrue(all(card['summary_method'] == 'index_only'
+                            for card in result['cards']))
+        self.assertEqual(result['cards_stats']['fetch_requests'], 0)
+        self.assertEqual(result['cards_stats']['index_cards'], 2)
+        report = (Path(args.out) / 'tool-discovery.md').read_text(encoding='utf-8')
+        self.assertIn('能力卡', report)
+        self.assertIn('index_only', report)
 
     def test_cli_offline_run_uses_index_only(self):
         args = SimpleNamespace(limit=5, max_queries=1, online=False, sources='github,web',
-                               cards=0, local_model=False, offline=True, no_cache=False,
+                               cards=1, local_model=False, offline=True, no_cache=False,
                                config=None, query='firmware static analysis',
                                capability='static_analysis',
                                out=str(Path(self.tmp.name) / 'out'))
@@ -162,9 +177,97 @@ class TestOfflineToolsearch(unittest.TestCase):
         self.assertTrue(result['offline_mode'])
         self.assertIsNone(result.get('online'))
         self.assertTrue(result['candidates'])
+        self.assertEqual(len(result['cards']), 1)
         self.assertTrue((Path(args.out) / 'tool-discovery.json').is_file())
         report = (Path(args.out) / 'tool-discovery.md').read_text(encoding='utf-8')
         self.assertIn('offline', report)
+
+
+class TestLocalPromptAndFallback(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.config = {'max_rounds': 4, 'max_tool_calls': 8, 'max_evidence_chars': 6000,
+                       'local_model': True, 'local_prompt': True, 'offline_mode': True,
+                       'local_max_rounds': 3, 'local_max_tool_calls': 5}
+        self.run_dir = Path(self.tmp.name) / 'run'
+
+    def test_local_prompt_is_compact_and_budget_capped(self):
+        config = dict(self.config)
+        agent.apply_objective(config, 'fast')
+        self.assertEqual(config['max_rounds'], 3)
+        self.assertEqual(config['max_tool_calls'], 5)
+        cloud = {'max_rounds': 4, 'max_tool_calls': 12}
+        agent.apply_objective(cloud, 'fast')
+        self.assertEqual((cloud['max_rounds'], cloud['max_tool_calls']), (4, 12))
+        _, state, _ = agent.start_tool_discovery(
+            'find firmware rootfs audit tool', config, run_dir=self.run_dir,
+            allowlist='plugin.toolsearch.search,plugin.firmware-auditor.scan')
+        packet = agent.request_packet(state, config)
+        instructions = packet['instructions']
+        self.assertIn('Return ONLY one JSON object per turn', instructions)
+        self.assertNotIn('Your job: find suitable external tools', instructions)
+        self.assertIn('"plugin":', instructions)
+        self.assertLess(len(instructions), 3200)
+
+    def test_local_json_repair_retries_once(self):
+        config = dict(self.config)
+        _, state, _ = agent.start_tool_discovery(
+            'find firmware rootfs audit tool', config, run_dir=self.run_dir,
+            allowlist='plugin.toolsearch.search')
+        finish = {'action': 'finish', 'status': 'insufficient_evidence',
+                  'summary': 'no target', 'evidence': [], 'missing_evidence': ['rootfs'],
+                  'next_steps': [], 'tool_recommendations': []}
+        with patch.object(agent, 'model_request',
+                          side_effect=['not JSON at all', json.dumps(finish)]) as request:
+            decision = agent.model_decision(state, config, self.run_dir)
+        self.assertEqual(decision['action'], 'finish')
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(len(state['json_repairs']), 1)
+        self.assertTrue((self.run_dir / 'model-response-1-repair.json').is_file())
+        repair_messages = request.call_args_list[1].args[1]
+        self.assertEqual(repair_messages[-2]['content'], 'not JSON at all')
+
+    def test_non_local_does_not_repair(self):
+        config = {'max_rounds': 2, 'max_tool_calls': 4, 'max_evidence_chars': 2000,
+                  'llm_base_url': 'https://example.invalid/v1'}
+        _, state, _ = agent.start_tool_discovery(
+            'find a tool', config, run_dir=self.run_dir, allowlist='plugin.toolsearch.search')
+        with patch.object(agent, 'model_request', return_value='not JSON') as request:
+            with self.assertRaises(ValueError):
+                agent.model_decision(state, config, self.run_dir)
+        self.assertEqual(request.call_count, 1)
+
+    def test_deterministic_no_model_uses_offline_search_and_scan(self):
+        root = Path(self.tmp.name) / 'rootfs'
+        (root / 'etc').mkdir(parents=True)
+        (root / 'bin').mkdir()
+        (root / 'etc' / 'passwd').write_text('root:x:0:0:root:/root:/bin/sh\n', encoding='utf-8')
+        task = f'对 {root} 做固件 rootfs 静态安全审计并给出工具推荐'
+        _, state, runtime = agent.start_tool_discovery(
+            task, self.config, run_dir=self.run_dir,
+            allowlist='plugin.toolsearch.search,plugin.firmware-auditor.scan')
+        with patch.object(agent, 'model_request', side_effect=AssertionError('model must not be called')):
+            agent.run_deterministic_tool_discovery(self.run_dir, state, runtime, self.config)
+        self.assertEqual(state['status'], 'completed')
+        review = state['review']
+        self.assertEqual(review['status'], 'insufficient_evidence')
+        self.assertIn('不是漏洞确认', review['summary'])
+        self.assertEqual([e['tool'] for e in state['evidence']],
+                         ['plugin.toolsearch.search', 'plugin.firmware-auditor.scan'])
+        self.assertTrue(any(item.get('used') for item in review['tool_recommendations']))
+        self.assertTrue(any(not item.get('used') for item in review['tool_recommendations']))
+        self.assertEqual(state['tool_calls'], 2)
+
+    def test_deterministic_without_rootfs_finishes_with_missing_evidence(self):
+        _, state, runtime = agent.start_tool_discovery(
+            '找适合固件审计的工具并给推荐', self.config, run_dir=self.run_dir,
+            allowlist='plugin.toolsearch.search,plugin.firmware-auditor.scan')
+        agent.run_deterministic_tool_discovery(self.run_dir, state, runtime, self.config)
+        self.assertEqual(state['status'], 'completed')
+        self.assertEqual(state['review']['status'], 'insufficient_evidence')
+        self.assertTrue(any('rootfs' in item for item in state['review']['missing_evidence']))
+        self.assertEqual([e['tool'] for e in state['evidence']], ['plugin.toolsearch.search'])
 
 
 if __name__ == '__main__':

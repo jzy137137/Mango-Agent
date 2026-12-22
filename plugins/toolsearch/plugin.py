@@ -1184,6 +1184,32 @@ def _local_model_card(candidate, page):
             'summary_method': 'local_model', 'local_model': model}
 
 
+def _index_card(candidate):
+    """Offline capability card from the curated index (no page fetch, no model)."""
+    entries = _load_index()
+    wanted = str(candidate.get('id') or candidate.get('name') or '').strip().lower()
+    entry = next((item for item in entries
+                  if str(item.get('id', '')).lower() == wanted
+                  or str(item.get('name', '')).lower() == wanted), None)
+    if entry is None and candidate.get('repo'):
+        entry = next((item for item in entries if item.get('repo') == candidate.get('repo')), None)
+    entry = entry or {}
+    description = str(entry.get('description') or candidate.get('description') or '')
+    capabilities = list(entry.get('capabilities') or candidate.get('capabilities') or [])
+    name = entry.get('name') or candidate.get('name') or ''
+    repo = entry.get('repo') or candidate.get('repo') or candidate.get('url') or ''
+    return {'name': name, 'repo': repo, 'url': repo, 'title': name,
+            'summary': description[:CARD_SUMMARY_CHARS] or '（本地索引无描述）',
+            'capabilities': capabilities[:8],
+            'license_guess': entry.get('license') or 'unknown',
+            'caveats': ['offline/index-only card: no page was fetched; metadata comes from the '
+                        'local curated index / search candidate',
+                        'unverified external metadata'],
+            'summary_method': 'index_only', 'offline': True,
+            'hint_only': True, 'trust': 'untrusted_external',
+            'recommendation_only': True, 'install_allowed': False}
+
+
 def _cards(arguments):
     """Fetch top candidates' pages and build capability cards (cached, bounded)."""
     candidates = arguments.get('candidates')
@@ -1195,16 +1221,22 @@ def _cards(arguments):
     use_local = bool(arguments.get('use_local_model'))
     cards = []
     stats = {'cards': 0, 'fetch_requests': 0, 'fetch_cache_hits': 0,
-             'card_cache_hits': 0, 'local_model_calls': 0, 'local_model_errors': 0}
+             'card_cache_hits': 0, 'local_model_calls': 0, 'local_model_errors': 0,
+             'index_cards': 0}
     for candidate in candidates[:limit]:
         if not isinstance(candidate, dict):
             continue
         url = str(candidate.get('repo') or candidate.get('url') or '').strip()
         if not url.startswith(('http://', 'https://')):
             continue
-        if os.environ.get('TOOLSEARCH_DISABLE_ONLINE') == '1' or _offline_mode():
+        if _offline_mode():
+            cards.append(_index_card(candidate))
+            stats['index_cards'] += 1
+            stats['cards'] += 1
+            continue
+        if os.environ.get('TOOLSEARCH_DISABLE_ONLINE') == '1':
             cards.append({'name': candidate.get('name'), 'repo': candidate.get('repo'),
-                          'url': url, 'error': 'online fetch disabled by offline_mode/TOOLSEARCH_DISABLE_ONLINE',
+                          'url': url, 'error': 'online fetch disabled by TOOLSEARCH_DISABLE_ONLINE',
                           'hint_only': True, 'summary_method': 'fetch_error'})
             continue
         try:

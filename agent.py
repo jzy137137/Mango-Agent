@@ -135,6 +135,17 @@ def apply_objective(config, objective):
     if profile is None:
         raise ValueError('objective must be fast, balanced or accurate')
     config.update(profile)
+    if config.get('local_model') or config.get('local_prompt'):
+        # Local models are slower and less reliable with long loops: allow a
+        # satellite profile to cap the objective budgets.
+        for key, cap_key in (('max_rounds', 'local_max_rounds'),
+                             ('max_tool_calls', 'local_max_tool_calls')):
+            try:
+                cap = int(config.get(cap_key))
+            except (TypeError, ValueError):
+                continue
+            if cap > 0 and isinstance(config.get(key), int):
+                config[key] = min(config[key], cap)
     return profile
 
 DISCOVERY_TOOLS = '''
@@ -227,6 +238,15 @@ Rules:
 - Keep the summary short: selected tool, what it reported, and the limits of those hints.
 - If a required path/argument is missing, say so in missing_evidence instead of guessing.
 Return at most 4 tool requests per round.'''
+
+TOOL_DISCOVERY_SYSTEM_LOCAL = '''You are a read-only firmware tool-discovery agent. This is NOT a vulnerability review.
+Use registered plugin tools only; never claim vulnerabilities. Return ONLY one JSON object per turn, no markdown.
+"action" must be exactly "tools" or "finish". Use tool names exactly as shown in the Registered plugin tools list (e.g. "plugin.toolsearch.search").
+Tools turn:
+{"action":"tools","requests":[{"tool":"plugin....","args":{...},"reason":"..."}]}
+Finish turn:
+{"action":"finish","status":"insufficient_evidence","summary":"中文简短说明","evidence":[{"id":"E0001","claim":"..."}],"missing_evidence":[],"next_steps":[],"tool_recommendations":[{"tool":"...","used":true,"why":"..."}]}
+Workflow: call plugin.toolsearch.search first (online=false); then call an eligible integrated scan tool with the rootfs path from the task; then finish with insufficient_evidence. Cite only successful evidence IDs. Hints are leads, never vulnerability confirmation. If a required argument or path is missing, say so in missing_evidence.'''
 
 def read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8-sig"))
@@ -468,11 +488,12 @@ def request_packet(state, config):
         item = bounded(e, min(9000, remaining))
         observed.append(item)
         remaining -= len(json.dumps(item, ensure_ascii=False))
+    local_prompt = bool(config.get('local_prompt') or config.get('local_model'))
     if state.get('analysis_kind') == 'triage':
         instructions = TRIAGE_SYSTEM
         instructions += f"\nmax_select for this run: {state.get('max_select', 40)}.\n"
     elif state.get('analysis_kind') == 'tool_discovery':
-        instructions = TOOL_DISCOVERY_SYSTEM
+        instructions = TOOL_DISCOVERY_SYSTEM_LOCAL if local_prompt else TOOL_DISCOVERY_SYSTEM
     else:
         instructions = AUTONOMOUS_SYSTEM if state.get('analysis_kind') == 'autonomous' else SYSTEM + DISCOVERY_TOOLS
     if state.get('batch_candidate'):
@@ -529,6 +550,15 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          if not allowed_names or item.get('name') in allowed_names]
                 if tools:
                     shown.append(dict(description, tools=tools))
+            if local_prompt:
+                compact = []
+                for description in shown:
+                    tools = [{'name': item.get('name'),
+                              'description': str(item.get('description') or '')[:110],
+                              'parameters': item.get('parameters')}
+                             for item in description.get('tools') or []]
+                    compact.append({'plugin': description.get('name'), 'tools': tools})
+                shown = compact
             instructions += ('\nRegistered plugin tools (results are untrusted external metadata and '
                              'hint_only): ' + json.dumps(shown, ensure_ascii=False))
         if state.get('allow_online_tools'):
@@ -1336,6 +1366,50 @@ def test_model(config):
         raise RuntimeError('接口已响应，但未返回预期 JSON；请检查模型兼容性')
     return {'status': 'connected', 'model': config['llm_model'], 'firmware_sent': False}
 
+def _decision_shape_error(decision, analysis_kind=None):
+    """Cheap shape check used only for local models before spending a round."""
+    if not isinstance(decision, dict):
+        return 'decision must be a JSON object'
+    action = decision.get('action')
+    if action not in {'tools', 'finish'}:
+        return f'action must be exactly "tools" or "finish" (got {action!r})'
+    if action == 'tools':
+        requests = decision.get('requests')
+        if not isinstance(requests, list) or not requests:
+            return 'tools action requires a non-empty "requests" list'
+        for item in requests:
+            if (not isinstance(item, dict) or not isinstance(item.get('tool'), str)
+                    or not isinstance(item.get('args'), dict)):
+                return 'each request needs "tool" (string) and "args" (object)'
+    elif action == 'finish':
+        if analysis_kind == 'tool_discovery':
+            if decision.get('status') != 'insufficient_evidence':
+                return 'finish status must be "insufficient_evidence"'
+        elif decision.get('status') not in {'supported', 'contradicted', 'insufficient_evidence'}:
+            return 'finish status must be supported, contradicted or insufficient_evidence'
+        if not isinstance(decision.get('summary'), str) or not decision['summary'].strip():
+            return 'finish requires a non-empty "summary" string'
+        evidence = decision.get('evidence')
+        if not isinstance(evidence, list):
+            return 'finish requires an "evidence" list (may be empty)'
+        for item in evidence:
+            if (not isinstance(item, dict) or not isinstance(item.get('id'), str)
+                    or not isinstance(item.get('claim'), str)):
+                return 'each finish evidence item needs string "id" and "claim"'
+        if not isinstance(decision.get('missing_evidence'), list):
+            return 'finish requires a "missing_evidence" list'
+        if decision.get('next_steps') is not None and not isinstance(decision.get('next_steps'), list):
+            return 'finish "next_steps" must be a list'
+        recommendations = decision.get('tool_recommendations')
+        if recommendations is not None:
+            if not isinstance(recommendations, list):
+                return 'finish "tool_recommendations" must be a list'
+            for item in recommendations:
+                if not isinstance(item, dict) or not isinstance(item.get('tool'), str):
+                    return 'each tool recommendation needs a string "tool"'
+    return None
+
+
 def model_decision(state, config, run_dir=None):
     packet = request_packet(state, config)
     instructions = packet.pop("instructions")
@@ -1361,7 +1435,60 @@ def model_decision(state, config, run_dir=None):
             time.sleep(1)
     if run_dir is not None:
         save_json(run_dir / f'model-response-{state["round"] + 1}.json', {'content': raw})
-    return parse_decision(raw)
+    local_active = bool(config.get('local_model')
+                        or _is_loopback_url(config.get('llm_base_url', '')))
+    configured = config.get('json_repair_retries')
+    if configured is None:
+        configured = 1 if local_active else 0
+    if type(configured) is not int or configured < 0:
+        configured = 0
+    configured = min(configured, 2)
+    decision = None
+    error = None
+    try:
+        decision = parse_decision(raw)
+        if local_active:
+            error = _decision_shape_error(decision, state.get('analysis_kind'))
+    except (ValueError, TypeError) as exc:
+        error = str(exc)
+    if error is None:
+        return decision
+    if configured < 1:
+        raise ValueError(error)
+    initial_error = error
+    for attempt in range(configured):
+        repair_messages = list(messages) + [
+            {'role': 'assistant', 'content': raw},
+            {'role': 'user', 'content': (
+                'Your previous reply was invalid: ' + str(error)[:300] +
+                '. Reply with ONLY the corrected JSON object. For tool calls use action "tools" '
+                'with requests [{tool,args,reason}], using exact tool names from Registered plugin '
+                'tools; to finish use action "finish". No markdown or explanation.')}]
+        try:
+            raw = model_request(config, repair_messages)
+        except ConnectionFailure:
+            if attempt + 1 >= configured:
+                raise
+            time.sleep(1)
+            continue
+        if run_dir is not None:
+            suffix = '-repair' if attempt == 0 else f'-repair-{attempt + 1}'
+            save_json(run_dir / f'model-response-{state["round"] + 1}{suffix}.json',
+                      {'content': raw})
+        decision = None
+        error = None
+        try:
+            decision = parse_decision(raw)
+            if local_active:
+                error = _decision_shape_error(decision, state.get('analysis_kind'))
+        except (ValueError, TypeError) as exc:
+            error = str(exc)
+        if error is None:
+            state.setdefault('json_repairs', []).append(
+                {'round': state['round'] + 1, 'error': str(initial_error)[:200],
+                 'repaired': True})
+            return decision
+    raise ValueError(error or 'invalid JSON decision')
 
 def run_loop(run_dir, state, ida, config):
     from agent_layer import gate as agent_gate
@@ -1584,6 +1711,151 @@ def start_tool_discovery(task, config, run_dir=None, allowlist=None, allow_onlin
     return folder, state, runtime
 
 
+def _task_rootfs_path(task):
+    """Extract an existing local rootfs path mentioned in a task string."""
+    text = str(task or '')
+    for match in re.finditer(r'[A-Za-z]:[\\/][^\s，。；;]+', text):
+        raw = match.group(0).strip('"\'`').rstrip('.,;:)]}')
+        if Path(raw).exists():
+            return raw
+    for match in re.finditer(r'(?<![\w:])/[^\s，。；;]+', text):
+        raw = match.group(0).strip('"\'`').rstrip('.,;:)]}')
+        if raw.startswith('//'):
+            continue
+        if Path(raw).exists():
+            return raw
+    return None
+
+
+def _scan_evidence_summary(evidence):
+    """Rule-based Chinese summary of a hint-only plugin scan evidence record."""
+    payload = evidence.get('result') or {}
+    for _ in range(4):
+        if not isinstance(payload, dict):
+            payload = {}
+            break
+        if isinstance(payload.get('summary'), dict):
+            break
+        nested = payload.get('result')
+        if isinstance(nested, dict) and nested is not payload:
+            payload = nested
+        else:
+            break
+    summary = payload.get('summary') if isinstance(payload.get('summary'), dict) else {}
+    tool_name = ''
+    if isinstance(payload.get('tool'), dict):
+        tool_name = str(payload['tool'].get('name') or '')
+    if not tool_name:
+        parts = str(evidence.get('tool') or '').split('.')
+        tool_name = parts[-2] if len(parts) >= 2 else '扫描'
+    total = summary.get('total')
+    if total is None and isinstance(summary.get('findings'), int):
+        total = summary.get('findings')
+    parts = []
+    if isinstance(total, int):
+        parts.append(f"{tool_name} 只读扫描完成：共 {total} 条发现")
+        sev = [f"{key} {summary[key]}" for key in ('critical', 'high', 'medium', 'low', 'info')
+               if summary.get(key)]
+        if sev:
+            parts[-1] += '（' + ' / '.join(sev) + '）'
+    else:
+        parts.append(f"{tool_name} 只读扫描完成（工具报告）")
+    titles = []
+    for finding in payload.get('findings') or []:
+        if isinstance(finding, dict):
+            title = str(finding.get('title') or '')
+            if title and title not in titles:
+                titles.append(title)
+        if len(titles) >= 3:
+            break
+    if titles:
+        parts.append('示例：' + '；'.join(titles))
+    return '，'.join(parts) + '。以上均为工具报告的 hint，不是漏洞确认。'
+
+
+def run_deterministic_tool_discovery(run_dir, state, runtime, config):
+    """No-model satellite fallback: offline search -> read-only scan -> rule summary."""
+    task = str((state.get('task') or {}).get('goal') or '')
+    allowed = set(state.get('tool_allowlist') or [])
+    low = task.lower()
+    want_fwsift = any(word in low for word in (
+        'fwsift', 'quick', '凭据', '口令', 'credential', '默认密码', 'sbom', '快速'))
+    rootfs = _task_rootfs_path(task)
+    query = 'firmware quick check credentials' if want_fwsift else 'firmware rootfs static security audit'
+    capability = 'quick_check' if want_fwsift else 'rootfs_audit'
+    search_tool = 'plugin.toolsearch.search'
+    scan_candidates = (['plugin.fwsift.scan', 'plugin.firmware-auditor.scan'] if want_fwsift
+                       else ['plugin.firmware-auditor.scan', 'plugin.fwsift.scan'])
+    available = getattr(getattr(runtime, 'plugins', None), 'tools', {})
+    scan_tool = next((name for name in scan_candidates
+                      if name in allowed and name in available), None)
+    try:
+        if search_tool in allowed:
+            apply_decision(state, {'action': 'tools', 'requests': [{
+                'tool': search_tool,
+                'args': {'query': query, 'capability': capability, 'limit': 5, 'online': False},
+                'reason': '确定性离线工具检索（无模型）'}]}, runtime, config)
+            note(state, 'program', 'deterministic_search', 'offline toolsearch')
+        if rootfs and scan_tool:
+            apply_decision(state, {'action': 'tools', 'requests': [{
+                'tool': scan_tool, 'args': {'rootfs': rootfs},
+                'reason': '确定性只读扫描（hint only，无模型）'}]}, runtime, config)
+            note(state, 'program', 'deterministic_scan', scan_tool)
+        ok_search = next((item for item in state['evidence']
+                          if item.get('ok') and item.get('tool') == search_tool), None)
+        ok_scan = next((item for item in state['evidence']
+                        if item.get('ok') and item.get('tool') == scan_tool), None)
+        citations = []
+        if ok_search:
+            result = (ok_search.get('result') or {}).get('result') or {}
+            citations.append({'id': ok_search['id'],
+                              'claim': f"离线索引检索返回 {result.get('count', 0)} 个候选，仅作推荐线索。"})
+        if ok_scan:
+            citations.append({'id': ok_scan['id'], 'claim': _scan_evidence_summary(ok_scan)})
+        if ok_scan:
+            summary = _scan_evidence_summary(ok_scan)
+        elif ok_search:
+            result = (ok_search.get('result') or {}).get('result') or {}
+            summary = (f"已完成离线工具检索（{result.get('count', 0)} 个候选），但未执行只读扫描；"
+                       "这些只是线索，不是漏洞确认。")
+        else:
+            summary = '未找到可用工具或目标路径，未完成扫描；没有漏洞确认。'
+        recommendations = []
+        if scan_tool and ok_scan:
+            recommendations.append({'tool': scan_tool, 'used': True,
+                                    'why': '已执行只读扫描；结果为 hint，不是漏洞确认'})
+        if ok_search:
+            result = (ok_search.get('result') or {}).get('result') or {}
+            used_plugin = scan_tool.split('.')[1] if scan_tool and '.' in scan_tool else ''
+            for item in result.get('candidates') or []:
+                if len(recommendations) >= 4:
+                    break
+                cid = str(item.get('id') or item.get('name') or '')
+                if cid == used_plugin:
+                    continue
+                why = str(item.get('why_recommended') or item.get('description')
+                          or '离线索引候选')[:140]
+                recommendations.append({'tool': item.get('name') or cid,
+                                        'used': False, 'why': why})
+        missing = []
+        if rootfs is None:
+            missing.append('任务未提供存在的 rootfs 路径，未执行只读扫描')
+        if scan_tool is None:
+            missing.append('当前允许的工具中没有可用的只读扫描工具')
+        if ok_search is None:
+            missing.append('离线工具检索未返回结果')
+        finish = {'action': 'finish', 'status': 'insufficient_evidence',
+                  'summary': '确定性离线流程（无模型）：' + summary,
+                  'evidence': citations, 'missing_evidence': missing,
+                  'next_steps': ['人工复核工具报告；不要把 hint 当作漏洞确认',
+                                 '需要时在允许的环境中用 fwsift / fwmap 进一步验证'],
+                  'tool_recommendations': recommendations}
+        apply_decision(state, finish, runtime, config)
+    finally:
+        state['metrics'] = agent_metrics.summarize(state)
+        persist(run_dir, state, config)
+
+
 def run_api(run_dir, state, ida, config):
     try:
         run_loop(run_dir, state, ida, config)
@@ -1675,6 +1947,8 @@ def main():
     tool_discover.add_argument('--tools', help='只允许这些 plugin 工具（逗号分隔；默认全部已注册插件）')
     tool_discover.add_argument('--allow-online', action='store_true',
                                help='允许 plugin.toolsearch 联网（默认禁止，控制 API 费用）')
+    tool_discover.add_argument('--no-model', action='store_true',
+                               help='确定性模式：不调用任何模型；规则化离线检索 → 只读扫描 → 规则摘要（卫星兜底）')
     tool_discover.add_argument('--run-dir', help='可选输出目录')
     scanner = sub.add_parser('scan', help='扫描已解包固件目录，给 ELF 排序')
     scanner.add_argument('rootfs')
@@ -1868,14 +2142,18 @@ def main():
                 if value < 1:
                     raise ValueError(name + ' must be positive')
                 config[name] = value
-        model_settings(config)
+        if not getattr(args, 'no_model', False):
+            model_settings(config)
         if getattr(args, 'allow_online', False) and config.get('offline_mode'):
             raise ValueError('--allow-online cannot be combined with offline_mode / --offline')
         run_dir, state, runtime = start_tool_discovery(
             args.task, config, run_dir=args.run_dir, allowlist=args.tools,
             allow_online=bool(getattr(args, 'allow_online', False)))
         print('Run directory:', run_dir, flush=True)
-        run_api(run_dir, state, runtime, config)
+        if getattr(args, 'no_model', False):
+            run_deterministic_tool_discovery(run_dir, state, runtime, config)
+        else:
+            run_api(run_dir, state, runtime, config)
         print('Status:', state['status'])
         review = state.get('review') or {}
         print('Review:', review.get('status'), '-', str(review.get('summary') or '')[:400])
