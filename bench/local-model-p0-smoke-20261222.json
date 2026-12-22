@@ -1,0 +1,93 @@
+{
+  "schema": "local-model-p0-smoke/1",
+  "date": "2026-12-22",
+  "phase": "P0 选型与安装 / 初版 smoke",
+  "host": {
+    "cpu": "13th Gen Intel(R) Core(TM) i5-13500HX (14C/20T)",
+    "ram_gb": 13.7,
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU (6GB, not used)",
+    "disk_d_free_gb_before": 40.5
+  },
+  "install_root": "D:\\chatgpt\\mango-agent\\local-model",
+  "runtime": {
+    "name": "llama.cpp",
+    "build": "b13599 / 1.2.0-dev commit 06a0bf671",
+    "asset": "llama-b13599-bin-win-cpu-x64.zip",
+    "zip_sha256": "c896b0746d087fa1ba0f69546e205f07a852f8fc547cfb453a6ddb941fc928fb"
+  },
+  "models": [
+    {
+      "id": "qwen2.5-7b-instruct",
+      "role": "primary",
+      "file": "qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf (+00002)",
+      "gb": 4.68,
+      "license": "Apache-2.0"
+    },
+    {
+      "id": "qwen2.5-3b-instruct",
+      "role": "fast fallback",
+      "file": "qwen2.5-3b-instruct-q4_k_m.gguf",
+      "gb": 2.1,
+      "license": "Apache-2.0"
+    }
+  ],
+  "server": {
+    "argv": "llama-server.exe -m <gguf> --host 127.0.0.1 --port 18080/18081 -c 8192 -t 12 --no-webui -a <alias> [--api-key local]",
+    "load_seconds_7b": 14.65,
+    "load_seconds_3b": 7.31,
+    "endpoint_7b": "http://127.0.0.1:18080/v1",
+    "endpoint_3b": "http://127.0.0.1:18081/v1"
+  },
+  "test_model": {
+    "7b": {
+      "status": "connected",
+      "seconds": 2.7
+    },
+    "3b": {
+      "status": "connected",
+      "seconds": 1.2
+    }
+  },
+  "tool_discover_smoke": {
+    "task": "先用 plugin.toolsearch.search（本地索引，online=false）找适合固件 rootfs 静态安全审计的工具；对 AC15 rootfs 做只读扫描；给出 tool_recommendations 与 hint 边界说明。",
+    "config": "local-model/config.local.json / config.local.3b.json",
+    "7b": {
+      "run_dir": "runs/tool-discover-local-7b-demo",
+      "status": "completed",
+      "rounds": 3,
+      "model_requests": 3,
+      "tool_calls": 2,
+      "failed": 0,
+      "elapsed_seconds": 159.08,
+      "tools": [
+        "plugin.toolsearch.search(online=false)",
+        "plugin.firmware-auditor.scan"
+      ],
+      "review": "insufficient_evidence"
+    },
+    "3b": {
+      "run_dir": "runs/tool-discover-local-3b-demo",
+      "status": "completed",
+      "rounds": 3,
+      "model_requests": 3,
+      "tool_calls": 2,
+      "failed": 0,
+      "elapsed_seconds": 77.48,
+      "tools": [
+        "plugin.toolsearch.search(online=false)",
+        "plugin.firmware-auditor.scan"
+      ],
+      "review": "insufficient_evidence"
+    },
+    "note": "3B 首轮 toolsearch capability 传 read-only（未知 capability），离线查询仍命中 firmware-auditor；本地小模型对参数命名不稳定，需要 gate/词表容错。"
+  },
+  "cloud_api_calls": 0,
+  "deepseek_search_fetch_calls": 0,
+  "observations": [
+    "7B/3B 都能在 3 轮内完成 toolsearch → firmware-auditor.scan → finish，0 工具失败",
+    "本地 CPU 延迟明显：7B 约 159s、3B 约 77s（3 轮）；后续需精简 prompt/证据与轮次",
+    "7B 摘要更具体（提到 world-writable/RELRO），3B 更短；两者都没有给出 supported，hint 边界保持",
+    "均使用本地 OpenAI 兼容端点；未调用云端模型/联网检索"
+  ],
+  "plan_doc": "docs/2026-12-22-卫星离线本地模型计划.md"
+}
