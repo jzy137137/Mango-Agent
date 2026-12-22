@@ -24,7 +24,7 @@ def classify(chain):
         return "demoted", reason
     if sink not in DANGEROUS:
         m3 = chain.get("m3") or {}
-        if not m3.get("induced_sink"):
+        if not m3.get("induced_sink") and not (chain.get("sink") or {}).get("out_param_sink"):
             return "unresolved", "sink-not-in-keep-set"
     if not chain.get("source", {}).get("api"):
         return "unresolved", "source-missing"

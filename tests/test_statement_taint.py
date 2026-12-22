@@ -261,6 +261,31 @@ class TestStatementTaint(unittest.TestCase):
         self.assertIs(chain["sink_verified"], True)
         self.assertIs(chain["sink"]["deep_verified"], True)
 
+    def test_getvalue_out_param_statement_is_an_external_config_sink_with_profile(self):
+        ida = FakeIDA([
+            "  char pwd[32];",
+            '  GetValue("adv.ddns1.pwd", (int)pwd);',
+        ])
+        profile = {
+            "out_sinks": {"GetValue": 1},
+            "configuration_writable_keys": {"GetValue": ["adv.ddns1.*"]},
+        }
+        rows = statement_taint.analyze(ida, "0x1000", api_profile=profile)
+        chain = next(item for item in rows if item["sink"]["api"] == "GetValue")
+        self.assertTrue(chain["sink"]["out_param_sink"])
+        self.assertEqual(chain["source"]["api"], "GetValue")
+        self.assertEqual(chain["source"]["kind"], "external_input_candidate")
+        self.assertEqual(chain["memory_write"]["destination"]["capacity_bytes"], 32)
+        self.assertEqual(keep_rules.classify(chain), ("keep", ""))
+
+    def test_getvalue_out_param_statement_stays_config_without_writable_profile(self):
+        ida = FakeIDA([
+            "  char pwd[32];",
+            '  GetValue("adv.ddns1.pwd", (int)pwd);',
+        ])
+        rows = statement_taint.analyze(ida, "0x1000")
+        self.assertEqual(rows, [])
+
 
 if __name__ == "__main__":
     unittest.main()

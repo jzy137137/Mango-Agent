@@ -1219,7 +1219,8 @@ class Pipeline:
         engine = engine or self.config.get('chain_engine')
         if engine == 'statement':
             from mango.analysis import statement_taint
-            source_rows = statement_taint.analyze(self.ida, str(self.address))
+            source_rows = statement_taint.analyze(
+                self.ida, str(self.address), api_profile=self.api_profile)
         else:
             source_rows = ctree_taint.analyze(self.ida, str(self.address))
         rows = []

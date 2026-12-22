@@ -5,6 +5,7 @@ This implementation is independent and retains statement/evidence provenance for
 """
 import json
 import re
+from fnmatch import fnmatchcase
 from mango.core import chain_schema
 from mango.core.memory_model import field_reference, reference, destination, describe, scanf_fields
 
@@ -22,6 +23,10 @@ RETURN_SOURCES = {
 }
 OUT_SOURCES = {'GetValue': 1, 'read': 1, 'recv': 1, 'recvfrom': 1, 'fgets': 0,
                'cgiFormString': 1}
+# Some getter APIs also write through a caller-owned buffer.  When the
+# library implementation is known to copy an unbounded value into that
+# buffer, the same call is both a source of the value and an out-param sink.
+OUT_SINKS = {'GetValue': 1}
 SINKS = {'system': [0], '_system': [0], 'popen': [0], 'FCGI_popen': [0],
          'doSystemCmd': None, 'doSystem': None, 'CsteSystem': None,
          'twsystem': None, 'rut_doSystemAction': None,
@@ -181,7 +186,9 @@ class Extractor:
         self.resolve = resolver
         self.return_sources = set(RETURN_SOURCES)
         self.out_sources = dict(OUT_SOURCES)
+        self.out_sinks = dict(OUT_SINKS)
         self.config_sources = set(CONFIG)
+        self.configuration_writable_keys = {}
         self.weak_sources = set(WEAK_SOURCES)
         self.conditional_sources = set()
         self.external_fields = frozenset()
@@ -238,6 +245,27 @@ class Extractor:
                     target[name] = list(index)
                 else:
                     raise ValueError(f'invalid argument index for {field}.{name}')
+        out_sinks = profile.get('out_sinks', {})
+        if not isinstance(out_sinks, dict):
+            raise ValueError('invalid flow API profile field: out_sinks')
+        for name, index in out_sinks.items():
+            if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z_]\w*', name):
+                raise ValueError(f'invalid API name in flow profile: {name!r}')
+            if type(index) is not int or not 0 <= index <= 32:
+                raise ValueError(f'invalid argument index for out_sinks.{name}')
+            self.out_sinks[name] = index
+            # A profile may declare a function that writes through an out
+            # parameter without also listing it in out_sources.
+            self.out_sources.setdefault(name, index)
+        writable = profile.get('configuration_writable_keys', {})
+        if not isinstance(writable, dict):
+            raise ValueError('invalid flow API profile field: configuration_writable_keys')
+        for name, keys in writable.items():
+            if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z_]\w*', name):
+                raise ValueError(f'invalid API name in flow profile: {name!r}')
+            if not isinstance(keys, list) or any(not isinstance(key, str) or not key for key in keys):
+                raise ValueError(f'invalid configuration_writable_keys.{name}')
+            self.configuration_writable_keys[name] = tuple(keys)
 
     @staticmethod
     def _literal_fields(args):
@@ -250,6 +278,12 @@ class Extractor:
     def source_kind(self, name, args, caller=''):
         """Classify a source; vendor getters depend on call site and caller."""
         if name in self.config_sources:
+            patterns = self.configuration_writable_keys.get(name)
+            if patterns and args:
+                match = re.search(r'''["']([^"']+)["']''', str(args[0]))
+                key = match.group(1) if match else ''
+                if key and any(fnmatchcase(key, pattern) for pattern in patterns):
+                    return 'external_input_candidate'
             return 'configuration_unverified'
         if name == 'getenv':
             key = ''
@@ -432,6 +466,46 @@ class Extractor:
                             self.gap('environment_controllability_unverified', loc)
                         if name in CONFIG:
                             self.gap('configuration_writer_unresolved', loc)
+                        # Only a reviewed writable config key (or an
+                        # externally classified source) justifies turning
+                        # an out-param write into a candidate chain.  Emitting
+                        # it for every ordinary config read would flood the
+                        # chain ledger and could mask earlier review chains.
+                        if (name in self.out_sinks and traces
+                                and traces[0]['source'].get('kind') !=
+                                'configuration_unverified'):
+                            index = self.out_sinks[name]
+                            if index < len(args) and traces:
+                                target = target_key(args[index])
+                                if target:
+                                    dest = destination(args[index], buffers)
+                                    write = {'api': name, 'destination': dest,
+                                             'direction': ('into_local_buffer'
+                                                           if dest.get('capacity_status') ==
+                                                           'object_extent_only'
+                                                           else 'destination_not_local_buffer'),
+                                             'length_expression': None,
+                                             'bounds_verdict': 'unverified'}
+                                    if len(self.chains) < self.chain_limit:
+                                        self.chains.append({
+                                            'source': traces[0]['source'],
+                                            'propagation': traces[0]['steps'],
+                                            'sink': dict(loc, api=name, argument_index=index,
+                                                         arguments=args, via=target,
+                                                         sink_category='bof',
+                                                         out_param_sink=True,
+                                                         straight_line_prefix=not control_seen),
+                                            'buffer_declarations': buffers.copy(),
+                                            'guard': guard_text(traces[0]),
+                                            'memory_write': write,
+                                            'status': 'candidate_only',
+                                            'path_feasibility': 'unverified',
+                                            'protection': 'unverified',
+                                            'execution_semantics': 'unverified'})
+                                    else:
+                                        self.gap('chain_budget', loc)
+                                else:
+                                    self.gap('destination_alias_unresolved', loc, name)
                     if name in self.sinks:
                         if name == 'sscanf' and len(args) >= 3 and incoming:
                             for index in range(2, len(args)):

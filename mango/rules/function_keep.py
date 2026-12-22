@@ -174,7 +174,11 @@ def build(chains, reviews, function, address, context=None):
         name = str(function).lower()
         read_only = (name.startswith(("formget", "fromget", "asp"))
                      or (name.startswith("get") and name != "getparentcontrolinfo"))
-        if read_only:
+        has_out_param_sink = any(
+            (chains[index].get("sink") or {}).get("out_param_sink")
+            for index in result.get("kept_chain_indices", [])
+            if isinstance(index, int) and 0 <= index < len(chains))
+        if read_only and not has_out_param_sink:
             result["decision"] = "filtered"
             result["filter_reason"] = "read-only-getter"
     if result["decision"] == "keep" and context.get("target_allowed") is False:

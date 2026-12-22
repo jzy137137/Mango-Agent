@@ -108,6 +108,23 @@ class TestFunctionKeep(unittest.TestCase):
         self.assertEqual(result["review_count"], 1)
         self.assertEqual(result["chain_view"]["review"][0]["reason"], "unresolved-source")
 
+    def test_readonly_getter_is_filtered_for_a_normal_sink(self):
+        row = chain("strcpy", ["dst", "src"], "src")
+        result = function_keep.build([row], [], "formGetThing", "0x1",
+                                     {"readonly_filter": True})
+        self.assertEqual(result["decision"], "filtered")
+        self.assertEqual(result["filter_reason"], "read-only-getter")
+
+    def test_readonly_getter_survives_when_kept_chain_is_out_param_sink(self):
+        row = chain("GetValue", ['"adv.ddns1.pwd"', "buf"], "buf")
+        row["source"] = {"api": "GetValue", "kind": "external_input_candidate"}
+        row["sink"]["out_param_sink"] = True
+        row["memory_write"] = {"destination": {"capacity_bytes": 32}}
+        result = function_keep.build([row], [], "formGetSysToolDDNS", "0x77c84",
+                                     {"readonly_filter": True})
+        self.assertEqual(result["decision"], "keep")
+        self.assertTrue(result["confirmed"])
+
     def test_deep_verified_wrapper_confirms_only_for_registered_handler(self):
         row = chain("strcpy", ["dst", "src"], "src")
         row["sink"] = dict(row["sink"], wrapper="sub_FORWARD")

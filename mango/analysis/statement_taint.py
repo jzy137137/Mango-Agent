@@ -19,8 +19,9 @@ aggregation and reports do not change.
 from __future__ import annotations
 
 import re
+from fnmatch import fnmatchcase
 
-from mango.analysis.flow_analysis import RETURN_SOURCES, SINKS
+from mango.analysis.flow_analysis import RETURN_SOURCES, SINKS, OUT_SINKS
 from mango.analysis import ctree_taint as ct
 from mango.analysis import source_catalog
 
@@ -150,7 +151,7 @@ def _calls(text):
         yield name, ct._split(rest[:end]), match.start()
 
 
-def _source_of(ida, name, args):
+def _source_of(ida, name, args, writable_keys=None):
     """Classify the source instead of assuming every unknown helper is input."""
     classification = source_catalog.classify(ida, name, args)
     parameter = _string_argument(args)
@@ -160,6 +161,11 @@ def _source_of(ida, name, args):
         return {"api": name, "kind": "external_input_candidate", "param": parameter,
                 "induced": True}
     if classification == "config_api":
+        patterns = (writable_keys or {}).get(name)
+        if patterns:
+            key = _string_argument(args or [])
+            if key and any(fnmatchcase(key, pattern) for pattern in patterns):
+                return {"api": name, "kind": "external_input_candidate", "param": parameter}
         return {"api": name, "kind": "configuration_unverified", "param": parameter}
     if name in RETURN_SOURCES:
         return {"api": name, "kind": "external_direct", "param": parameter}
@@ -334,10 +340,10 @@ def _track_buffer_write(env, api, args, line, indent):
         env.pop(destination, None)
 
 
-def _apply_assignment(ida, env, lhs, rhs, line, indent):
+def _apply_assignment(ida, env, lhs, rhs, line, indent, writable_keys=None):
     calls = list(_calls(rhs))
     for name, args, _ in calls:
-        source = _source_of(ida, name, args)
+        source = _source_of(ida, name, args, writable_keys)
         if source:
             env[lhs] = dict(source, line=line, indent=indent, propagation=[lhs],
                             numeric=False, bounded=None)
@@ -509,8 +515,16 @@ def _emit(chains, seen, source, warp, actual, args, position, sink_line, lines,
     })
 
 
-def analyze(ida, address, wrapper_cache=None):
+def analyze(ida, address, wrapper_cache=None, api_profile=None):
     wrapper_cache = wrapper_cache if wrapper_cache is not None else {}
+    profile = api_profile or {}
+    out_sinks = dict(OUT_SINKS)
+    out_sinks.update({name: index for name, index in
+                      (profile.get("out_sinks") or {}).items() if isinstance(index, int)})
+    writable_keys = {}
+    for name, keys in (profile.get("configuration_writable_keys") or {}).items():
+        if isinstance(keys, list):
+            writable_keys[name] = tuple(str(key) for key in keys)
     info = ida.execute("decompiler_info", {"address": address})
     lines = info.get("lines") or []
     capacities = ct._capacities(lines)
@@ -523,8 +537,43 @@ def analyze(ida, address, wrapper_cache=None):
         indent = len(text) - len(text.lstrip())
         assignment = ASSIGN.match(body)
         for left, right in _assignments_in(body):
-            _apply_assignment(ida, env, left, right, line_index, indent)
+            _apply_assignment(ida, env, left, right, line_index, indent, writable_keys)
         for name, args, _ in _calls(body):
+            if name in out_sinks:
+                index = out_sinks[name]
+                source = _source_of(ida, name, args, writable_keys)
+                # Only a reviewed writable config key (or an externally
+                # classified source) should create an out-param chain. Doing
+                # it for every config read floods the chain ledger and can
+                # replace earlier review-tier evidence with config demotions.
+                if (source and source.get("kind") != "configuration_unverified"
+                        and index < len(args)):
+                    dest = _first_ident(args[index])
+                    if dest:
+                        entry = dict(source, line=line_index, indent=indent,
+                                     propagation=[dest], numeric=False, bounded=None)
+                        before = len(chains)
+                        _emit(chains, seen, entry, dest, name, args, index,
+                              line_index, lines, capacities)
+                        if len(chains) > before:
+                            chain = chains[-1]
+                            chain["sink"]["out_param_sink"] = True
+                            info_cap = capacities.get(dest) or {}
+                            destination = {"name": dest}
+                            if info_cap.get("capacity"):
+                                destination.update({
+                                    "capacity_bytes": info_cap["capacity"],
+                                    "capacity_status": "local_array",
+                                    "storage": info_cap.get("storage")})
+                            chain["memory_write"] = {
+                                "api": name, "destination": destination,
+                                "direction": ("into_local_buffer"
+                                              if destination.get("capacity_bytes")
+                                              else "destination_not_local_buffer"),
+                                "length_expression": None,
+                                "bounds_verdict": "unverified"}
+                        env[dest] = entry
+                        continue
             actual, wrapper, inner = None, "", None
             if name in SINKS:
                 actual = name
@@ -578,7 +627,7 @@ def analyze(ida, address, wrapper_cache=None):
                     # Source called directly inside the sink argument:
                     #   strcpy(dst, websGetVar(a1, "x"))
                     for inner_name, inner_args, _ in _calls(argument):
-                        found = _source_of(ida, inner_name, inner_args)
+                        found = _source_of(ida, inner_name, inner_args, writable_keys)
                         if found:
                             inline = dict(found, line=line_index, indent=indent,
                                           propagation=[], numeric=False, bounded=None)
