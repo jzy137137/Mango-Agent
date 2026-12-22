@@ -1626,6 +1626,10 @@ def main():
                             help='每个联网来源最多几条短查询（1..3，默认 1；控制 API 费用）')
     toolsearch.add_argument('--out', help='输出目录；默认 runs/tool-search-<时间>')
     toolsearch.add_argument('--no-cache', action='store_true', help='忽略并跳过本地检索缓存')
+    toolsearch.add_argument('--cards', type=int, default=0,
+                            help='对前 N 个新候选抓页面并生成能力卡（0..5，默认 0；每次未缓存 fetch 约 ¥0.005）')
+    toolsearch.add_argument('--local-model', action='store_true',
+                            help='能力卡摘要用本地 OpenAI 兼容模型（需设置 TOOLSEARCH_LOCAL_MODEL_URL/TOOLSEARCH_LOCAL_MODEL）；默认规则摘要')
     tool_discover = sub.add_parser('tool-discover',
                                    help='轻量工具发现模式：只调用已接入插件做检索/扫描并汇报，不做漏洞链取证')
     tool_discover.add_argument('task')

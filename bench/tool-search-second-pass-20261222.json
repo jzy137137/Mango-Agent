@@ -122,8 +122,8 @@
         ]
       },
       "second_pass": {
-        "online_count": 28,
-        "new_count": 27,
+        "online_count": 27,
+        "new_count": 26,
         "known_in_index": [
           "firmware-auditor"
         ],
@@ -165,10 +165,11 @@
           {
             "name": "microsoft/binskim",
             "stars": 868,
-            "authority": null,
+            "authority": 3,
             "relevance": 1.0,
             "sources": [
-              "github_search"
+              "github_search",
+              "web_search"
             ],
             "repo": "https://github.com/microsoft/binskim",
             "url": null
@@ -245,13 +246,14 @@
     {
       "query": "firmware emulation",
       "first_pass": {
-        "online_count": 11,
-        "new_count": 10,
+        "online_count": 6,
+        "new_count": 5,
         "known_in_index": [
           "firmadyne"
         ],
-        "filtered_out": 5,
+        "filtered_out": 10,
         "filtered_out_reasons": {
+          "developer_board_emulator": 5,
           "github_non_tool_page": 1,
           "non_security_domain": 3,
           "raw_file_page": 1
@@ -327,50 +329,18 @@
             ],
             "repo": null,
             "url": "https://zenodo.org/records/17011106#1"
-          },
-          {
-            "name": "GitHub - mikroverk/esp32sim: Open-source ESP32 emulator. Run real firmware locally or in your browser — no hardware, no cloud, no subscription. · GitHub",
-            "stars": null,
-            "authority": 3,
-            "relevance": 0.5,
-            "sources": [
-              "web_search"
-            ],
-            "repo": "https://github.com/mikroverk/esp32sim?_bhlid=c79eb1e946bfb9a338bc1e8f4285cfef319d41d7#1",
-            "url": "https://github.com/mikroverk/esp32sim?_bhlid=c79eb1e946bfb9a338bc1e8f4285cfef319d41d7#1"
-          },
-          {
-            "name": "GitHub - m5agent/m5stack-esp-emulator: Multi-device M5Stack UIFlow2 virtual-host simulator with esptool flashing, UI capture and input testing · GitHub",
-            "stars": null,
-            "authority": 3,
-            "relevance": 0.5,
-            "sources": [
-              "web_search"
-            ],
-            "repo": "https://github.com/m5agent/m5stack-esp-emulator#1",
-            "url": "https://github.com/m5agent/m5stack-esp-emulator#1"
-          },
-          {
-            "name": "boardemul - BoardEmul",
-            "stars": null,
-            "authority": 4,
-            "relevance": 0.25,
-            "sources": [
-              "web_search"
-            ],
-            "repo": null,
-            "url": "https://pypi.org/project/boardemul/0.3.0/#security#1"
           }
         ]
       },
       "second_pass": {
-        "online_count": 13,
-        "new_count": 12,
+        "online_count": 8,
+        "new_count": 7,
         "known_in_index": [
           "firmadyne"
         ],
-        "filtered_out": 14,
+        "filtered_out": 23,
         "filtered_out_reasons": {
+          "developer_board_emulator": 9,
           "generic_aggregator_page": 1,
           "github_non_tool_page": 3,
           "non_security_domain": 8,
@@ -404,18 +374,6 @@
               "github_search"
             ],
             "repo": "https://github.com/attify/firmware-analysis-toolkit",
-            "url": null
-          },
-          {
-            "name": "mikroverk/esp32sim",
-            "stars": 1424,
-            "authority": 3,
-            "relevance": 1.0,
-            "sources": [
-              "github_search",
-              "web_search"
-            ],
-            "repo": "https://github.com/mikroverk/esp32sim",
             "url": null
           },
           {
@@ -499,5 +457,6 @@
     },
     "note": "第一轮 6 个查询的原始检索成本见 tool-search-bench-20261222.json（6 次 web=¥0.03）。"
   },
-  "conclusion": "第二轮查询对“静态分析”类查询明显增益（+12 个新候选，包括 pharos、binskim、bcov、KUNAI、Nyxelf 等）；对“仿真”类查询收益有限（噪声过滤后只多 2 个边缘候选 AutoVirt/openfugaku-tools，其余为游戏/掌机模拟器被过滤）。保留 --max-queries 1 作为默认，按需对静态分析类查询设 2。"
+  "conclusion": "第二轮查询对“静态分析”类查询明显增益（+11 个新候选，包括 pharos、binskim、bcov、KUNAI、Nyxelf 等）；对“仿真”类查询收益有限（过滤后只多 2 个边缘候选 AutoVirt/openfugaku-tools，其余为游戏/掌机/设备模拟器被过滤）。保留 --max-queries 1 作为默认，按需对静态分析类查询设 2。",
+  "semantic_note": "After adding device/board emulator noise rules, emulation second-pass new candidates dropped from 15 to 7; static from 27 to 26."
 }

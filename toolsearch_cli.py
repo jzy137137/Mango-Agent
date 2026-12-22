@@ -19,6 +19,11 @@ def _validate_args(args):
     max_queries = getattr(args, 'max_queries', 1)
     if type(max_queries) is not int or not 1 <= max_queries <= 3:
         raise ValueError('--max-queries must be 1..3')
+    cards = getattr(args, 'cards', 0)
+    if type(cards) is not int or not 0 <= cards <= 5:
+        raise ValueError('--cards must be 0..5')
+    if getattr(args, 'local_model', False) and cards < 1:
+        raise ValueError('--local-model requires --cards >= 1')
     sources = []
     if getattr(args, 'online', False):
         raw = getattr(args, 'sources', None) or 'github,web'
@@ -32,7 +37,7 @@ def _validate_args(args):
                 sources.append(part)
         if not sources:
             sources = list(SOURCES)
-    return limit, max_queries, sources
+    return limit, max_queries, sources, cards
 
 
 def render_markdown(result):
@@ -112,6 +117,29 @@ def render_markdown(result):
                 lines.append(f"- {item.get('index_id') or item.get('name')}：{','.join(item.get('sources') or [])}（{item.get('repo') or item.get('url') or ''}）")
         else:
             lines.append('（无）')
+    capability_cards = result.get('cards') or []
+    if capability_cards:
+        card_stats = result.get('cards_stats') or {}
+        lines.append('')
+        lines.append(f'## 五、能力卡（{len(capability_cards)} 张）')
+        lines.append('')
+        lines.append(
+            f"- 统计：fetch 请求 {card_stats.get('fetch_requests', 0)} 次（计费），"
+            f"页面缓存命中 {card_stats.get('fetch_cache_hits', 0)}，"
+            f"卡缓存命中 {card_stats.get('card_cache_hits', 0)}；"
+            f"预估费用约 ¥{card_stats.get('estimated_cost_cny', 0)}")
+        for card in capability_cards:
+            lines.append('')
+            lines.append(f"### {card.get('name')}")
+            lines.append(f"- 链接：{card.get('source_url') or card.get('url') or ''}")
+            lines.append(f"- 摘要（{card.get('summary_method', 'rule')}）：{card.get('summary') or card.get('error', '')}")
+            if card.get('capabilities'):
+                lines.append('- 能力标签：' + ', '.join(card['capabilities']))
+            lines.append('- 许可证猜测：' + str(card.get('license_guess') or 'unknown'))
+            if card.get('caveats'):
+                lines.append('- 注意：' + '；'.join(str(item) for item in card['caveats']))
+            if card.get('error'):
+                lines.append('- 错误：' + str(card['error']))
     lines.append('')
     lines.append('---')
     lines.append('详细结构化结果见同目录 `tool-discovery.json`；联网结果仅作线索，接入前需要人工确认、沙箱验证。')
@@ -119,8 +147,9 @@ def render_markdown(result):
 
 
 def run(args):
-    limit, max_queries, sources = _validate_args(args)
+    limit, max_queries, sources, cards = _validate_args(args)
     online = bool(getattr(args, 'online', False))
+    local_model = bool(getattr(args, 'local_model', False))
     payload = {'query': args.query, 'limit': limit}
     capability = getattr(args, 'capability', None)
     if capability:
@@ -141,6 +170,20 @@ def run(args):
         if 'plugin.toolsearch.search' not in registry.tools:
             raise RuntimeError('toolsearch plugin is not installed or failed to load')
         result = registry.execute('plugin.toolsearch.search', payload)['result']
+        if cards:
+            online_block = result.get('online') or {}
+            pool = (online_block.get('new_candidates') or online_block.get('candidates')
+                    or result.get('candidates') or [])[:cards]
+            card_payload = {
+                'candidates': [{'name': item.get('name'), 'repo': item.get('repo'),
+                                'url': item.get('url')} for item in pool],
+                'limit': cards,
+                'use_local_model': local_model,
+            }
+            card_result = registry.execute('plugin.toolsearch.cards', card_payload)['result']
+            result['cards'] = card_result.get('cards') or []
+            result['cards_stats'] = card_result.get('stats') or {}
+            result['summary'] += f" cards={len(result['cards'])}"
     finally:
         for key, value in saved.items():
             if value is None:
@@ -157,6 +200,8 @@ def run(args):
         'summary': result.get('summary'),
         'new_candidates': len((result.get('online') or {}).get('new_candidates') or []),
         'stats': (result.get('online') or {}).get('stats'),
+        'cards': len(result.get('cards') or []),
+        'cards_stats': result.get('cards_stats'),
         'out': str(out),
     }, ensure_ascii=False))
     return result

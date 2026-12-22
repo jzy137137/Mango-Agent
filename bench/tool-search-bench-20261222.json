@@ -275,13 +275,14 @@
         "Qiling",
         "firmware-auditor"
       ],
-      "online_count": 11,
-      "new_count": 10,
+      "online_count": 6,
+      "new_count": 5,
       "known_in_index": [
         "firmadyne"
       ],
-      "filtered_out_count": 5,
+      "filtered_out_count": 10,
       "filtered_out_reasons": {
+        "developer_board_emulator": 5,
         "github_non_tool_page": 1,
         "non_security_domain": 3,
         "raw_file_page": 1
@@ -350,42 +351,6 @@
           "authority": 4,
           "relevance": 0.75,
           "rank_score": 8.6
-        },
-        {
-          "name": "GitHub - mikroverk/esp32sim: Open-source ESP32 emulator. Run real firmware locally or in your browser — no hardware, no cloud, no subscription. · GitHub",
-          "repo": "https://github.com/mikroverk/esp32sim?_bhlid=c79eb1e946bfb9a338bc1e8f4285cfef319d41d7#1",
-          "url": "https://github.com/mikroverk/esp32sim?_bhlid=c79eb1e946bfb9a338bc1e8f4285cfef319d41d7#1",
-          "sources": [
-            "web_search"
-          ],
-          "stars": null,
-          "authority": 3,
-          "relevance": 0.5,
-          "rank_score": 5.66
-        },
-        {
-          "name": "GitHub - m5agent/m5stack-esp-emulator: Multi-device M5Stack UIFlow2 virtual-host simulator with esptool flashing, UI capture and input testing · GitHub",
-          "repo": "https://github.com/m5agent/m5stack-esp-emulator#1",
-          "url": "https://github.com/m5agent/m5stack-esp-emulator#1",
-          "sources": [
-            "web_search"
-          ],
-          "stars": null,
-          "authority": 3,
-          "relevance": 0.5,
-          "rank_score": 5.66
-        },
-        {
-          "name": "boardemul - BoardEmul",
-          "repo": null,
-          "url": "https://pypi.org/project/boardemul/0.3.0/#security#1",
-          "sources": [
-            "web_search"
-          ],
-          "stars": null,
-          "authority": 4,
-          "relevance": 0.25,
-          "rank_score": 5.53
         }
       ],
       "cached_rerun_stats": {
@@ -408,8 +373,8 @@
         "fwsift",
         "Binwalk"
       ],
-      "online_count": 10,
-      "new_count": 10,
+      "online_count": 9,
+      "new_count": 9,
       "known_in_index": [],
       "filtered_out_count": 5,
       "filtered_out_reasons": {
@@ -461,18 +426,6 @@
           "rank_score": 6.15
         },
         {
-          "name": "hereticus",
-          "repo": null,
-          "url": "https://crates.xuanwu.openatom.cn/crate/hereticus-image?version=0.4.0#1",
-          "sources": [
-            "web_search"
-          ],
-          "stars": null,
-          "authority": 3,
-          "relevance": 0.4,
-          "rank_score": 5.08
-        },
-        {
           "name": "TomOstt/SwitchBlade",
           "repo": "https://github.com/TomOstt/SwitchBlade",
           "url": null,
@@ -511,6 +464,18 @@
         {
           "name": "DaniCampusIoT/fw-signature-diff-gui",
           "repo": "https://github.com/DaniCampusIoT/fw-signature-diff-gui",
+          "url": null,
+          "sources": [
+            "github_search"
+          ],
+          "stars": 1,
+          "authority": null,
+          "relevance": 0.67,
+          "rank_score": 0.8
+        },
+        {
+          "name": "cognis-digital/fwxray",
+          "repo": "https://github.com/cognis-digital/fwxray",
           "url": null,
           "sources": [
             "github_search"
@@ -792,13 +757,14 @@
   "totals": {
     "queries": 6,
     "offline_candidates_sum": 48,
-    "online_candidates_sum": 81,
-    "new_candidates_sum": 77,
-    "unique_new_candidates": 73,
+    "online_candidates_sum": 75,
+    "new_candidates_sum": 71,
+    "unique_new_candidates": 67,
     "known_in_index_hits_sum": 4,
-    "filtered_out_total": 14,
+    "filtered_out_total": 19,
     "filtered_out_reasons": {
       "github_non_tool_page": 3,
+      "developer_board_emulator": 5,
       "non_security_domain": 3,
       "raw_file_page": 2,
       "dotfile_or_config_repo": 1,
@@ -813,14 +779,14 @@
       "unique_new_candidates": 89
     },
     "after": {
-      "online_candidates_sum": 81,
-      "new_candidates_sum": 77,
-      "unique_new_candidates": 73
+      "online_candidates_sum": 75,
+      "new_candidates_sum": 71,
+      "unique_new_candidates": 67
     },
     "removed": {
-      "online_candidates": 14,
-      "new_candidates": 16,
-      "unique_new_candidates": 16
+      "online_candidates": 20,
+      "new_candidates": 22,
+      "unique_new_candidates": 22
     },
     "rules": [
       "drop dotfile/.config repos",
@@ -828,10 +794,14 @@
       "drop raw.githubusercontent pages",
       "drop generic aggregator titles (Rust Crates / GitHub topics / ecosyste.ms / related repos)",
       "drop game/console/handheld noise when no security/analysis term is present",
-      "collapse duplicate web pages sharing a short tool name"
+      "collapse duplicate web pages sharing a short tool name",
+      "drop developer/board simulators (esp32sim, m5stack, boardemul, stm32f4-emu, Renode blog) when no security term",
+      "merge short-name web pages into web GitHub repo page by repo basename (hereticus -> wc0x2b/hereticus)",
+      "merge github.com/owner/repo titled web cards into the GitHub repo candidate (binskim proxy page)",
+      "keep Chinese security terms (漏洞/安全/分析/扫描 etc.) so e.g. ctkqiang/FirmwareVuln is not dropped"
     ],
     "notes": [
-      "Second round of noise terms (psp/switch emulator/yuzu/ryujinx/android emulator etc.) added after second-pass experiment; cached rerun cost 0.",
+      "Semantic pass added after second-round review; cached rerun cost 0.",
       "A few right ideas may be lost (e.g. raw-README links such as Renode were dropped); this is a conservative first pass."
     ]
   },
@@ -915,7 +885,8 @@
     "All online candidates are untrusted external hints: recommendation_only=true, install_allowed=false, hint_only=true.",
     "No candidate was downloaded, installed, executed or treated as vulnerability evidence during retrieval.",
     "The six tool-discovery.json files under runs/ tool-search-bench-20261222 reflect a cache-only rerun after ranking/noise changes; first capture cost is recorded in api_usage.",
-    "Benchmark was recomputed from cache after the curated index grew to 17 entries (firmware-auditor, fwsift integrated); offline fields reflect the 17-entry index, online raw results are cached from earlier queries."
+    "Benchmark was recomputed from cache after the curated index grew to 17 entries (firmware-auditor, fwsift integrated); offline fields reflect the 17-entry index, online raw results are cached from earlier queries.",
+    "Semantic layer (device/board emulator filter + duplicate merge) applied; cached rerun cost 0."
   ],
   "index_size_at_benchmark": 17
 }

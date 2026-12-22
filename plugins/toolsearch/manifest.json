@@ -4,7 +4,7 @@
   "name": "external tool discovery",
   "description": "Read-only discovery and recommendation of external analysis tools from a curated capability index plus optional multi-source online search (GitHub repositories + public web). Never downloads, installs, or executes a candidate tool.",
   "entrypoint": "plugin.py",
-  "timeout_seconds": 60,
+  "timeout_seconds": 120,
   "tools": [
     {
       "name": "search",
@@ -46,6 +46,17 @@
         "url": {"type": "string", "description": "Public http(s) URL to fetch, e.g. a GitHub repository or project homepage"}
       },
       "required": ["url"]
+    },
+    {
+      "name": "cards",
+      "description": "Fetch top candidate pages and build hint-only capability cards. Rule-based summary by default; optional local OpenAI-compatible model via TOOLSEARCH_LOCAL_MODEL_URL/TOOLSEARCH_LOCAL_MODEL (no cloud model by default). One Fetch API request per uncached candidate; pages and cards are cached.",
+      "max_calls": 2,
+      "properties": {
+        "candidates": {"type": "array", "description": "Candidate objects (name/repo/url) to enrich, e.g. online.new_candidates[:N]"},
+        "limit": {"type": "integer", "description": "Maximum candidates to enrich, 1..5 (default 2)"},
+        "use_local_model": {"type": "boolean", "description": "Use a configured local OpenAI-compatible model for the summary (default false -> rule-based)"}
+      },
+      "required": ["candidates"]
     }
   ]
 }

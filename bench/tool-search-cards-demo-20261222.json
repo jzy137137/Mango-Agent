@@ -1,0 +1,102 @@
+{
+  "schema": "tool-search-cards-demo/1",
+  "date": "2026-12-22",
+  "purpose": "能力卡补全实测：对 firmware static analysis 第二轮检索 top 2 新候选抓页面 + 规则摘要（默认），无本地模型",
+  "query": "firmware static analysis",
+  "capability": "static_analysis",
+  "candidates_pool": "top 2 new candidates from max_queries=2 result (pharos, binskim)",
+  "cards": [
+    {
+      "name": "cmu-sei/pharos",
+      "repo": "https://github.com/cmu-sei/pharos",
+      "url": "https://github.com/cmu-sei/pharos",
+      "title": "GitHub - cmu-sei/pharos: Automated static analysis tools for binary programs · GitHub",
+      "summary": "The Pharos static binary analysis framework is a project of the Software Engineering Institute at Carnegie Mellon University. The framework is designed to facilitate the automated analysis of binary programs. It uses the ROSE compiler infrastructure developed by Lawrence Livermor",
+      "capabilities": [
+        "static_analysis",
+        "decompile"
+      ],
+      "license_guess": "BSD",
+      "caveats": [
+        "rule-based summary from one fetched page; unverified external metadata",
+        "page content truncated to 4000 chars"
+      ],
+      "summary_method": "rule",
+      "source_url": "https://github.com/cmu-sei/pharos",
+      "fetched_title": "GitHub - cmu-sei/pharos: Automated static analysis tools for binary programs · GitHub",
+      "content_chars": 4000,
+      "page_truncated": true,
+      "hint_only": true,
+      "trust": "untrusted_external",
+      "recommendation_only": true,
+      "install_allowed": false
+    },
+    {
+      "name": "microsoft/binskim",
+      "repo": "https://github.com/microsoft/binskim",
+      "url": "https://github.com/microsoft/binskim",
+      "title": "GitHub - microsoft/binskim: A binary static analysis tool that checks Windows PE, Linux ELF, and macOS Mach-O binaries for security and build configuration issues. · GitHub",
+      "summary": "BinSkim is a binary static analysis tool that checks compiler, linker, and other security-relevant characteristics of Windows Portable Executable (PE), Linux ELF, and macOS Mach-O files. Results use the Static Analysis Results Interchange Format (SARIF). Download the Microsoft.Co",
+      "capabilities": [
+        "static_analysis"
+      ],
+      "license_guess": "unknown",
+      "caveats": [
+        "rule-based summary from one fetched page; unverified external metadata",
+        "license not detected from fetched page",
+        "page content truncated to 4000 chars"
+      ],
+      "summary_method": "rule",
+      "source_url": "https://github.com/microsoft/binskim",
+      "fetched_title": "GitHub - microsoft/binskim: A binary static analysis tool that checks Windows PE, Linux ELF, and macOS Mach-O binaries for security and build configuration issues. · GitHub",
+      "content_chars": 4000,
+      "page_truncated": true,
+      "hint_only": true,
+      "trust": "untrusted_external",
+      "recommendation_only": true,
+      "install_allowed": false
+    }
+  ],
+  "cards_stats_first_run": {
+    "cards": 2,
+    "fetch_requests": 2,
+    "fetch_cache_hits": 0,
+    "card_cache_hits": 0,
+    "local_model_calls": 0,
+    "estimated_cost_cny": 0.01
+  },
+  "cards_stats_after_cache": {
+    "cards": 2,
+    "fetch_requests": 0,
+    "fetch_cache_hits": 2,
+    "card_cache_hits": 0,
+    "local_model_calls": 0,
+    "local_model_errors": 0,
+    "estimated_cost_cny": 0.0
+  },
+  "summary": "规则摘要成功：pharos → static_analysis/decompile/BSD；binskim → static_analysis/license unknown（页面截断 4000 字符）。",
+  "cost": {
+    "fetch_requests_first": 2,
+    "estimated_cost_cny_first": 0.01,
+    "cached_rerun_cost_cny": 0.0,
+    "deepseek_search_calls": 0,
+    "llm_api_calls": 0
+  },
+  "local_model": {
+    "available_locally": false,
+    "checked": [
+      "ollama",
+      "llama-cli",
+      "llama-server",
+      "lms",
+      "vllm",
+      "text-generation-launcher",
+      "ports 11434/1234/8000/5000"
+    ],
+    "note": "本机没有本地模型运行时/模型文件；默认规则摘要；可选本地 OpenAI 兼容端点通过 TOOLSEARCH_LOCAL_MODEL_URL/TOOLSEARCH_LOCAL_MODEL 接入（未配置时自动回退规则并记录 local_model_error）。"
+  },
+  "notes": [
+    "cards 工具在 plugin.toolsearch 下；CLI 用 --cards N 触发；只处理 top N；fetch 页面与卡片都缓存；每次未缓存 fetch 约 ¥0.005。",
+    "演示后收紧了能力标签词表（避免 binskim 被误标 filesystem_hygiene/credentials），并用页面缓存重建卡片，未再产生 fetch 费用。"
+  ]
+}

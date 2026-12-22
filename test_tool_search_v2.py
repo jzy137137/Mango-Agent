@@ -291,12 +291,50 @@ class TestToolSearchV2(unittest.TestCase):
         merged = plugin._annotate_online(raw, self.entries, query='firmware binary diff',
                                          dropped=dropped)
         names = [item['name'] for item in merged]
-        self.assertEqual(names.count('hereticus'), 1)
-        self.assertIn('wc0x2b/hereticus', names)
+        self.assertEqual(names, ['wc0x2b/hereticus'])
+        self.assertTrue(any('crates' in url or 'hereticus-' in url
+                            for url in merged[0].get('related_urls', [])))
         reasons = [item['reason'] for item in dropped]
         self.assertEqual(reasons.count('generic_aggregator_page'), 1)
         self.assertIn('github_listing_page', reasons)
         self.assertIn('github_non_tool_page', reasons)
+
+    def test_semantic_device_emulator_filter_and_proxy_duplicate_merge(self):
+        raw = [
+            {'name': 'mikroverk/esp32sim', 'repo': 'https://github.com/mikroverk/esp32sim',
+             'description': 'Open-source ESP32 emulator. Run real firmware locally or in your browser - no hardware',
+             'source': 'github_search', 'stars': 1400, 'matched_query': 'firmware emulation'},
+            {'name': 'm5agent/m5stack-esp-emulator',
+             'repo': 'https://github.com/m5agent/m5stack-esp-emulator',
+             'description': 'Multi-device M5Stack UIFlow2 virtual-host simulator',
+             'source': 'github_search', 'stars': 500, 'matched_query': 'firmware emulation'},
+            {'name': 'boardemul - BoardEmul', 'url': 'https://pypi.org/project/boardemul/',
+             'description': 'Run and test your ESP32-S3 firmware without the board.',
+             'source': 'web_search', 'matched_query': 'firmware emulation'},
+            {'name': 'pr0v3rbs/FirmAE', 'repo': 'https://github.com/pr0v3rbs/FirmAE',
+             'description': 'Towards Large-Scale Emulation of IoT Firmware for Dynamic Analysis',
+             'source': 'github_search', 'stars': 987, 'matched_query': 'firmware emulation'},
+            {'name': 'microsoft/binskim', 'repo': 'https://github.com/microsoft/binskim',
+             'description': 'A binary static analysis tool that checks ELF, PE and Mach-O binaries',
+             'source': 'github_search', 'stars': 868, 'matched_query': 'binary static analysis tool'},
+            {'name': 'github.com/microsoft/binskim | proxy.golang.org',
+             'url': 'https://proxy.golang.org/github.com/microsoft/binskim/@v/list',
+             'description': 'proxy page for binskim', 'source': 'web_search',
+             'matched_query': 'binary static analysis tool'},
+        ]
+        dropped = []
+        merged = plugin._annotate_online(raw, self.entries, query='firmware emulation',
+                                         dropped=dropped)
+        names = [item['name'] for item in merged]
+        self.assertIn('pr0v3rbs/FirmAE', names)
+        self.assertIn('microsoft/binskim', names)
+        self.assertNotIn('mikroverk/esp32sim', names)
+        self.assertNotIn('m5agent/m5stack-esp-emulator', names)
+        self.assertEqual(sum(1 for item in merged if 'binskim' in item['name']), 1)
+        binskim = next(item for item in merged if item['name'] == 'microsoft/binskim')
+        self.assertEqual(sorted(binskim['sources']), ['github_search', 'web_search'])
+        reasons = [item['reason'] for item in dropped]
+        self.assertEqual(reasons.count('developer_board_emulator'), 3)
 
     # ---- cost/safety switches --------------------------------------------
     def test_disable_online_reports_all_sources_error(self):
