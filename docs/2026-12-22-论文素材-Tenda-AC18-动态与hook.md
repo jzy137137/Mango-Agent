@@ -54,6 +54,12 @@ Crash 重复确认（`crash-confirm --repeats 3`）：9 条 crash 链中 7 条�
 （`adv.ddns1.type`、`adv.ddns1.user`）。经 gdb 确认 endpoint 是
 `/goform/GetDDNSCfg` 后运行，两种 payload 各 2 个，均为 dynamic_no_crash。
 
+另外手工补做了 CVE-2026-154141 的跨请求复现：先
+`POST /goform/setcfm` 写入 `adv.ddns1.pwd=600×A`，再 `GET
+/goform/GetDDNSCfg`，连续 3 次都是后一步 SIGSEGV；`value0=0` 对照两步
+都 no-crash。它不属于自动 dynamic_queue 的 59 条统计，但证明了规则修复
+找出的 CVE 路径在准备环境中可以实际触发。
+
 ## 5. 动态端点的两个发现
 
 ### 注册名不等于函数名
