@@ -1,0 +1,223 @@
+{
+  "schema": "tool-search-agent-demo/1",
+  "date": "2026-12-22",
+  "purpose": "端到端验证：Agent 发现/选择已接入工具 → 调用 firmware-auditor 只读扫描 → 保持 hint 边界、不给 supported",
+  "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd",
+  "binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+  "rootfs_scanned": "D:\\chatgpt\\ac15-reference\\squashfs-root",
+  "note_on_target": "AC15 rootfs 是工具链演示样例；本次 IDA 打开的是 AC18 httpd，不对它做代码级漏洞结论",
+  "task_attempt_2": "先用本地工具检索 plugin.toolsearch.search（本地索引即可，不必联网）查找适合做固件 rootfs 静态安全审计的工具，再从检索结果选择已接入的工具，对 D:\\chatgpt\\ac15-reference\\squashfs-root 做一次只读静态扫描；然后对当前二进制中任意一个已观察到的函数调用 extract_chains 和 entry_role 做本地取证。最后用 2-3 句话汇报：检索选了什么工具、扫描概要（严重级别计数）、以及为什么插件扫描结果只是 hint、不能给 supported 结论。",
+  "attempts": [
+    {
+      "label": "attempt_1_budget_exhausted",
+      "run_dir": "explore-20261222-161617-c68db0",
+      "status": "budget_exhausted",
+      "rounds": 4,
+      "tool_calls": 5,
+      "failed_tool_calls": 0,
+      "elapsed_seconds": 14.78,
+      "model_requests": 4,
+      "tool_sequence": [
+        "functions",
+        "string_page",
+        "plugin.toolsearch.search",
+        "plugin.firmware-auditor.list_analyzers",
+        "plugin.firmware-auditor.scan"
+      ],
+      "evidence": [
+        {
+          "id": "E0001",
+          "tool": "functions",
+          "ok": true,
+          "args": {
+            "offset": 0,
+            "count": 30
+          }
+        },
+        {
+          "id": "E0002",
+          "tool": "string_page",
+          "ok": true,
+          "args": {
+            "offset": 0,
+            "count": 30
+          }
+        },
+        {
+          "id": "E0003",
+          "tool": "plugin.toolsearch.search",
+          "ok": true,
+          "args": {
+            "query": "firmware rootfs static security audit",
+            "capability": "firmware_unpack",
+            "limit": 8,
+            "online": false
+          },
+          "summary": null
+        },
+        {
+          "id": "E0004",
+          "tool": "plugin.firmware-auditor.list_analyzers",
+          "ok": true,
+          "args": {}
+        },
+        {
+          "id": "E0005",
+          "tool": "plugin.firmware-auditor.scan",
+          "ok": true,
+          "args": {
+            "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+          },
+          "hint_only": true,
+          "evidence_class": "tool_reported",
+          "scan_summary": {
+            "total": 613,
+            "critical": 249,
+            "high": 1,
+            "medium": 361,
+            "low": 1,
+            "info": 1,
+            "errors": 0
+          }
+        }
+      ],
+      "review_status": "insufficient_evidence",
+      "review_summary": "达到查询/轮次上限，未完成结论。",
+      "finish_rejection": "Stability guard: successful evidence required from extract_chains, entry_role before finishing"
+    },
+    {
+      "label": "attempt_2_completed",
+      "run_dir": "explore-20261222-161724-a2e6e4",
+      "status": "completed",
+      "rounds": 3,
+      "tool_calls": 7,
+      "failed_tool_calls": 0,
+      "elapsed_seconds": 21.8,
+      "model_requests": 3,
+      "tool_sequence": [
+        "functions",
+        "string_page",
+        "plugin.toolsearch.search",
+        "plugin.firmware-auditor.list_analyzers",
+        "plugin.firmware-auditor.scan",
+        "extract_chains",
+        "entry_role"
+      ],
+      "evidence": [
+        {
+          "id": "E0001",
+          "tool": "functions",
+          "ok": true,
+          "args": {
+            "offset": 0,
+            "count": 30
+          }
+        },
+        {
+          "id": "E0002",
+          "tool": "string_page",
+          "ok": true,
+          "args": {
+            "offset": 0,
+            "count": 30
+          }
+        },
+        {
+          "id": "E0003",
+          "tool": "plugin.toolsearch.search",
+          "ok": true,
+          "args": {
+            "query": "firmware rootfs static security audit",
+            "capability": "firmware_unpack",
+            "limit": 5,
+            "online": false
+          },
+          "summary": null
+        },
+        {
+          "id": "E0004",
+          "tool": "plugin.firmware-auditor.list_analyzers",
+          "ok": true,
+          "args": {}
+        },
+        {
+          "id": "E0005",
+          "tool": "plugin.firmware-auditor.scan",
+          "ok": true,
+          "args": {
+            "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+          },
+          "hint_only": true,
+          "evidence_class": "tool_reported",
+          "scan_summary": {
+            "total": 613,
+            "critical": 249,
+            "high": 1,
+            "medium": 361,
+            "low": 1,
+            "info": 1,
+            "errors": 0
+          }
+        },
+        {
+          "id": "E0006",
+          "tool": "extract_chains",
+          "ok": true,
+          "args": {
+            "address": "0xec24"
+          },
+          "count": 0,
+          "engine": "auto"
+        },
+        {
+          "id": "E0007",
+          "tool": "entry_role",
+          "ok": true,
+          "args": {
+            "name": ".init_proc"
+          },
+          "role": "unreachable"
+        }
+      ],
+      "review_status": "insufficient_evidence",
+      "review_summary": "本地索引检索选择了已接入的 firmware-auditor（其 list_analyzers 显示 binary_hardening 与 filesystem_hygiene 两个只读分析器），并对 D:\\chatgpt\\ac15-reference\\squashfs-root 执行了只读扫描，汇总结果为 total=613（critical=249、high=1、medium=361、low=1、info=1，errors=0）；此外对已观察函数 0xec24（.init_proc）调用 extract_chains 返回 0 条链、entry_role 返回 unreachable。插件扫描结果仅属 tool_reported/hint_only 的姿态与卫生提示，既不构成漏洞确认，也没有请求派生源到危险汇的本地取证链，因此不能据此给出 supported 结论。"
+    }
+  ],
+  "outcome": {
+    "tool_discovery_used": "plugin.toolsearch.search (offline index, online=false)",
+    "selected_tool": "firmware-auditor",
+    "plugin_calls": [
+      "plugin.firmware-auditor.list_analyzers",
+      "plugin.firmware-auditor.scan"
+    ],
+    "scan_result": {
+      "total": 613,
+      "critical": 249,
+      "high": 1,
+      "medium": 361,
+      "low": 1,
+      "info": 1,
+      "errors": 0
+    },
+    "hint_boundary": "plugin scan 结果 hint_only=true、evidence_class=tool_reported；review 为 insufficient_evidence，没有 supported 结论",
+    "local_evidence": [
+      "extract_chains(0xec24) -> count=0",
+      "entry_role(.init_proc) -> unreachable"
+    ],
+    "attempt_1_note": "4 轮预算下 finish 被 stability guard 拒绝（需要 extract_chains、entry_role），状态 budget_exhausted",
+    "attempt_2_note": "按提示补上本地取证后，3 轮完成；status=completed，review=insufficient_evidence"
+  },
+  "cost": {
+    "model_requests_attempt1": 4,
+    "model_requests_attempt2": 3,
+    "model_requests_total": 7,
+    "deepseek_search_calls": 0,
+    "deepseek_fetch_calls": 0,
+    "note": "两次运行都在工具检索时显式 online=false，未调用 DeepSeek Search/Fetch；模型 token 用量未在 state 中单独记录，按当前 DeepSeek 价格与上下文规模估计为约 ¥0.1–0.3（以账单为准）。"
+  },
+  "safety_notes": [
+    "模型没有把 plugin.firmware-auditor.scan 的结果当 supported；review 明确为 insufficient_evidence",
+    "所有 plugin 结果 hint_only=true；strict guard 不变",
+    "rootfs 是 AC15 演示样例，扫描结果不是 AC18 binary 的漏洞结论"
+  ]
+}

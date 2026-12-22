@@ -73,6 +73,20 @@ class TestFirmwareAuditorPlugin(unittest.TestCase):
         self.assertIn('binary_hardening', raw)
         self.assertIn('filesystem_hygiene', raw)
 
+    def test_supported_cannot_cite_only_firmware_auditor_hint(self):
+        import agent
+        state = {'evidence': [
+            {'id': 'E0001', 'ok': True, 'tool': 'plugin.firmware-auditor.scan',
+             'result': {'plugin': 'firmware-auditor', 'tool': 'scan',
+                        'result': {'ok': True, 'hint_only': True,
+                                   'evidence_class': 'tool_reported'}}},
+        ]}
+        with self.assertRaises(ValueError):
+            agent.validate_finish(
+                {'status': 'supported', 'summary': 'x',
+                 'evidence': [{'id': 'E0001', 'claim': 'from plugin scan'}],
+                 'missing_evidence': [], 'next_steps': []}, state)
+
 
 if __name__ == '__main__':
     unittest.main()
