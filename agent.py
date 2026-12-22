@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 import time
@@ -1267,21 +1268,47 @@ def persist(run_dir, state, config):
              "status": state["status"], "tool_calls": state["tool_calls"]}) + '\n')
     report(run_dir, state)
 
+def _is_loopback_url(base):
+    try:
+        return (urlparse(str(base or '')).hostname or '').lower() in {'localhost', '127.0.0.1', '::1'}
+    except ValueError:
+        return False
+
+
 def model_settings(config):
     base = config.get("llm_base_url", "").rstrip('/')
     model = config.get("llm_model", "")
-    key = load_key(config['api_key_env'])
-    if not base or not model or not key:
-        raise ValueError('请先运行 configure.cmd，配置模型地址、模型名和密钥')
     parsed = urlparse(base)
-    if parsed.scheme != "https" and not (parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1", "::1"}):
+    loopback = _is_loopback_url(base)
+    if parsed.scheme != "https" and not (parsed.scheme == "http" and loopback):
         raise ValueError("Remote LLM endpoints require HTTPS")
+    if config.get('offline_mode') and not loopback:
+        raise ValueError('offline_mode=True：模型端点必须是本机 loopback（http://127.0.0.1 或 localhost）')
+    if not base or not model:
+        raise ValueError('请先配置模型地址和模型名（llm_base_url / llm_model）')
+    env_name = str(config.get('api_key_env') or '')
+    if loopback:
+        # Local model: never fall back to the cloud DPAPI key. A key is optional;
+        # only use an explicit env var (or local_model_key) when the local server
+        # was started with --api-key.
+        key = os.environ.get(env_name, '') if env_name else ''
+        key = key or str(config.get('local_model_key') or '')
+    else:
+        key = load_key(env_name) if env_name else ''
+        if not key:
+            raise ValueError('请先运行 configure.cmd，配置模型地址、模型名和密钥')
     return base, model, key
 
 def model_request(config, messages, **options):
     base, model, key = model_settings(config)
+    loopback = _is_loopback_url(base)
     payload = {'model': model, 'messages': messages}
-    payload.update(config.get('llm_options', {}))
+    model_options = dict(config.get('llm_options', {}))
+    if loopback or config.get('local_model') or config.get('offline_mode'):
+        # DeepSeek-specific options are not part of the portable local profile.
+        for name in ('thinking', 'reasoning_effort', 'response_format'):
+            model_options.pop(name, None)
+    payload.update(model_options)
     payload.update(options)
     # JSON output mode requires an explicit JSON instruction (including on
     # fact-extraction requests). Copy messages so saved caller evidence stays intact.
@@ -1291,8 +1318,9 @@ def model_request(config, messages, **options):
         payload['messages'] = [dict(m) for m in payload['messages']]
         payload['messages'].insert(0, {'role': 'system',
             'content': 'Return strictly valid JSON matching the requested schema.'})
-    reply = http_json(base + '/chat/completions', payload, config['timeout_seconds'], key=key,
-                      proxy=config.get('llm_proxy') or 'direct')
+    proxy = 'direct' if (loopback or config.get('offline_mode')) else (config.get('llm_proxy') or 'direct')
+    reply = http_json(base + '/chat/completions', payload, config['timeout_seconds'], key=key or None,
+                      proxy=proxy)
     choice = reply['choices'][0]
     if choice.get('finish_reason') == 'length':
         raise RuntimeError('模型输出被截断，请增加输出 token 限制或关闭思考模式')
@@ -1478,6 +1506,7 @@ def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_r
              'objective': objective,
              'stability_guard': bool(objective),
              'discovery_mode': not bool(seeds),
+             'offline_mode': bool(config.get('offline_mode')),
              'task': agent_task.build(goal=goal,
                                       focus=focus, workflow='autonomous_static_analysis',
                                       binary=str(binary), limits=limits),
@@ -1515,6 +1544,8 @@ def start_tool_discovery(task, config, run_dir=None, allowlist=None, allow_onlin
     """
     if not isinstance(task, str) or not task.strip() or len(task) > 4000:
         raise ValueError('Task must be a non-empty string of at most 4000 characters')
+    if allow_online and config.get('offline_mode'):
+        raise ValueError('offline_mode disallows online tools')
     runtime = PluginOnlyRuntime(config)
     plugin_tools = set(runtime.plugins.tools)
     if allowlist:
@@ -1540,6 +1571,7 @@ def start_tool_discovery(task, config, run_dir=None, allowlist=None, allow_onlin
         'allow_mango': False, 'firmware_profile': None,
         'objective': None, 'stability_guard': False, 'discovery_mode': True,
         'allow_online_tools': bool(allow_online),
+        'offline_mode': bool(config.get('offline_mode')),
         'task': agent_task.build(goal=task, focus='general', workflow='tool_discovery',
                                  binary=None, limits=limits),
         'limits': limits, 'candidate': None, 'round': 0, 'tool_calls': 0,
@@ -1569,6 +1601,8 @@ def run_api(run_dir, state, ida, config):
 def main():
     p = argparse.ArgumentParser(description="Mango + IDA read-only review agent")
     p.add_argument("--config", default=str(ROOT / "config.json"))
+    p.add_argument("--offline", action="store_true",
+                   help="卫星/离线模式：模型仅允许本机 loopback，禁用联网工具（也可在 config 设 offline_mode=true）")
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor")
     sub.add_parser('test-model')
@@ -1626,6 +1660,8 @@ def main():
                             help='每个联网来源最多几条短查询（1..3，默认 1；控制 API 费用）')
     toolsearch.add_argument('--out', help='输出目录；默认 runs/tool-search-<时间>')
     toolsearch.add_argument('--no-cache', action='store_true', help='忽略并跳过本地检索缓存')
+    toolsearch.add_argument('--offline', action='store_true', default=argparse.SUPPRESS,
+                            help='离线模式：禁止 --online 与 --cards 抓页（也可在 config 设 offline_mode=true）')
     toolsearch.add_argument('--cards', type=int, default=0,
                             help='对前 N 个新候选抓页面并生成能力卡（0..5，默认 0；每次未缓存 fetch 约 ¥0.005）')
     toolsearch.add_argument('--local-model', action='store_true',
@@ -1822,6 +1858,8 @@ def main():
         run(args)
         return
     config = read_json(args.config)
+    if getattr(args, 'offline', False):
+        config['offline_mode'] = True
     if args.command == 'tool-discover':
         objective = getattr(args, 'objective', None) or 'fast'
         apply_objective(config, objective)
@@ -1831,6 +1869,8 @@ def main():
                     raise ValueError(name + ' must be positive')
                 config[name] = value
         model_settings(config)
+        if getattr(args, 'allow_online', False) and config.get('offline_mode'):
+            raise ValueError('--allow-online cannot be combined with offline_mode / --offline')
         run_dir, state, runtime = start_tool_discovery(
             args.task, config, run_dir=args.run_dir, allowlist=args.tools,
             allow_online=bool(getattr(args, 'allow_online', False)))

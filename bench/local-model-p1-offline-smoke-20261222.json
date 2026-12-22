@@ -1,0 +1,103 @@
+{
+  "schema": "local-model-p1-offline-smoke/1",
+  "date": "2026-12-22",
+  "phase": "P1 local profile + P2 offline mode (basic)",
+  "config_example": "config.satellite.example.json",
+  "local_configs": [
+    "D:\\chatgpt\\mango-agent\\local-model\\config.local.json",
+    "D:\\chatgpt\\mango-agent\\local-model\\config.local.3b.json"
+  ],
+  "p1_local_profile": {
+    "loopback_allows_empty_key": true,
+    "dpapi_cloud_key_not_read_for_loopback": true,
+    "offline_rejects_remote_endpoint": true,
+    "deepseek_only_options_stripped_for_local": [
+      "thinking",
+      "reasoning_effort",
+      "response_format"
+    ],
+    "proxy_forced_direct_for_loopback_offline": true,
+    "test_model_without_env_key": {
+      "7b": {
+        "status": "connected",
+        "seconds": 2.5
+      },
+      "3b": {
+        "status": "connected",
+        "seconds": 2.4
+      }
+    }
+  },
+  "p2_offline_gate": {
+    "entrypoints": [
+      "agent.py --offline (global before subcommand)",
+      "config offline_mode=true",
+      "toolsearch_cli --offline",
+      "TOOLSEARCH_OFFLINE=1",
+      "TOOLSEARCH_DISABLE_ONLINE=1"
+    ],
+    "blocked": [
+      "plugin.toolsearch.search online=true",
+      "plugin.toolsearch.fetch",
+      "plugin.toolsearch.cards fetch",
+      "toolsearch_cli --online",
+      "tool-discover --allow-online"
+    ],
+    "allowed": [
+      "offline index search",
+      "plugin.firmware-auditor.scan",
+      "local llama-server loopback chat"
+    ],
+    "evidence": [
+      "test_local_profile.py 11 tests",
+      "plugin._http_json patched to raise -> not called",
+      "offline gate rejection reason=online_not_allowed"
+    ]
+  },
+  "offline_tool_discover_smoke": {
+    "run_dir": "runs/tool-discover-local-offline-3b-demo",
+    "model": "qwen2.5-3b-instruct",
+    "config": "config.local.3b.json",
+    "status": "completed",
+    "offline_mode": true,
+    "allow_online_tools": false,
+    "rounds": 3,
+    "model_requests": 3,
+    "tool_calls": 2,
+    "failed": 0,
+    "elapsed_seconds": 74.53,
+    "evidence": [
+      "E0001 plugin.toolsearch.search {online:false, capability:\"read-only\"}",
+      "E0002 plugin.firmware-auditor.scan"
+    ],
+    "review_status": "insufficient_evidence",
+    "cloud_api_calls": 0
+  },
+  "offline_toolsearch_cli": {
+    "command": "agent.py --config config.local.3b.json toolsearch \"firmware static analysis\" --capability static_analysis --offline --limit 5",
+    "run_dir": "runs/toolsearch-offline-flag-demo",
+    "offline_mode": true,
+    "online": null,
+    "candidates": 5
+  },
+  "tests": {
+    "new_file": "test_local_profile.py",
+    "new_tests": 11,
+    "full_suite": 479,
+    "result": "OK"
+  },
+  "files_changed": [
+    "agent.py",
+    "agent_layer/gate.py",
+    "plugins/toolsearch/plugin.py",
+    "toolsearch_cli.py",
+    "config.satellite.example.json",
+    "test_local_profile.py"
+  ],
+  "remaining": [
+    "P3 compact local prompt / tighter budgets / JSON retry / --no-model fallback",
+    "P4 offline capability cards/pack",
+    "P5 IDA backend abstraction/headless",
+    "P6 comparison evaluation"
+  ]
+}

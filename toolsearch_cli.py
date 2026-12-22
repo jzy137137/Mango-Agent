@@ -50,6 +50,8 @@ def render_markdown(result):
     if capability:
         lines.append(f'- 能力：`{capability}`')
     lines.append(f"- 离线索引：{result.get('index_size', 0)} 个工具")
+    if result.get('offline_mode'):
+        lines.append('- 模式：offline（禁止联网；模型/检索/抓取仅允许本机）')
     lines.append('')
     lines.append('> 仅作工具发现线索：`recommendation_only=true`、`install_allowed=false`、外部内容不可信；不下载、不安装、不执行，也不作为漏洞证据。')
     lines.append('')
@@ -150,6 +152,19 @@ def run(args):
     limit, max_queries, sources, cards = _validate_args(args)
     online = bool(getattr(args, 'online', False))
     local_model = bool(getattr(args, 'local_model', False))
+    config_path = getattr(args, 'config', None)
+    offline = bool(getattr(args, 'offline', False))
+    if config_path:
+        try:
+            cfg = json.loads(Path(config_path).read_text(encoding='utf-8-sig'))
+            if isinstance(cfg, dict) and cfg.get('offline_mode'):
+                offline = True
+        except Exception:
+            pass
+    if offline and online:
+        raise ValueError('offline mode: --online is disabled')
+    if offline and cards:
+        raise ValueError('offline mode: --cards needs page fetch and is not available offline')
     payload = {'query': args.query, 'limit': limit}
     capability = getattr(args, 'capability', None)
     if capability:
@@ -158,18 +173,22 @@ def run(args):
         payload['online'] = True
         payload['sources'] = ','.join(sources)
         payload['max_queries'] = max_queries
-    env_keys = ('TOOLSEARCH_NO_CACHE', 'TOOLSEARCH_DISABLE_ONLINE', 'TOOLSEARCH_CONFIG')
+    env_keys = ('TOOLSEARCH_NO_CACHE', 'TOOLSEARCH_DISABLE_ONLINE', 'TOOLSEARCH_CONFIG',
+                'TOOLSEARCH_OFFLINE')
     saved = {key: os.environ.get(key) for key in env_keys}
     try:
         if getattr(args, 'no_cache', False):
             os.environ['TOOLSEARCH_NO_CACHE'] = '1'
-        config_path = getattr(args, 'config', None)
+        if offline:
+            os.environ['TOOLSEARCH_DISABLE_ONLINE'] = '1'
+            os.environ['TOOLSEARCH_OFFLINE'] = '1'
         if config_path:
             os.environ['TOOLSEARCH_CONFIG'] = str(Path(config_path).resolve())
         registry = PluginRegistry()
         if 'plugin.toolsearch.search' not in registry.tools:
             raise RuntimeError('toolsearch plugin is not installed or failed to load')
         result = registry.execute('plugin.toolsearch.search', payload)['result']
+        result['offline_mode'] = bool(offline)
         if cards:
             online_block = result.get('online') or {}
             pool = (online_block.get('new_candidates') or online_block.get('candidates')
@@ -202,6 +221,7 @@ def run(args):
         'stats': (result.get('online') or {}).get('stats'),
         'cards': len(result.get('cards') or []),
         'cards_stats': result.get('cards_stats'),
+        'offline_mode': bool(result.get('offline_mode')),
         'out': str(out),
     }, ensure_ascii=False))
     return result

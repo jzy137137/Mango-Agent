@@ -403,6 +403,13 @@ def _read_config():
         return {}
 
 
+def _offline_mode():
+    """True when toolsearch must never touch the network (satellite/offline)."""
+    if os.environ.get('TOOLSEARCH_OFFLINE') == '1':
+        return True
+    return bool(_read_config().get('offline_mode'))
+
+
 def _api_key(config):
     env_name = str(config.get('api_key_env') or 'DEEPSEEK_API_KEY')
     key = os.environ.get(env_name, '')
@@ -533,7 +540,7 @@ def _web_fetch(url, timeout=DEFAULT_TIMEOUT):
 
 
 def _github_search(query, limit, timeout=8):
-    if os.environ.get('TOOLSEARCH_DISABLE_ONLINE') == '1':
+    if os.environ.get('TOOLSEARCH_DISABLE_ONLINE') == '1' or _offline_mode():
         raise RuntimeError('online search disabled by TOOLSEARCH_DISABLE_ONLINE')
     q = ' '.join(str(query or '').split())
     if not q:
@@ -885,7 +892,8 @@ def _run_online(arguments, entries, query, capability, limit):
     if type(max_queries) is not int or not 1 <= max_queries <= 3:
         max_queries = 1
     plan = _plan_online_queries(query, capability, max_queries)
-    disabled = os.environ.get('TOOLSEARCH_DISABLE_ONLINE') == '1'
+    offline = _offline_mode()
+    disabled = os.environ.get('TOOLSEARCH_DISABLE_ONLINE') == '1' or offline
     per_source = {}
     errors = []
     web_requests = web_billable = web_cache_hits = 0
@@ -896,7 +904,8 @@ def _run_online(arguments, entries, query, capability, limit):
                  'queries': plan.get(source, []), 'requests': 0, 'cache_hits': 0,
                  'untrusted': True, 'recommendation_only': True, 'install_allowed': False}
         if disabled:
-            message = 'online search disabled by TOOLSEARCH_DISABLE_ONLINE'
+            message = ('online search disabled by offline_mode' if offline
+                       else 'online search disabled by TOOLSEARCH_DISABLE_ONLINE')
             block['error'] = message
             errors.append(message)
             per_source[source] = block
@@ -1193,9 +1202,9 @@ def _cards(arguments):
         url = str(candidate.get('repo') or candidate.get('url') or '').strip()
         if not url.startswith(('http://', 'https://')):
             continue
-        if os.environ.get('TOOLSEARCH_DISABLE_ONLINE') == '1':
+        if os.environ.get('TOOLSEARCH_DISABLE_ONLINE') == '1' or _offline_mode():
             cards.append({'name': candidate.get('name'), 'repo': candidate.get('repo'),
-                          'url': url, 'error': 'online fetch disabled by TOOLSEARCH_DISABLE_ONLINE',
+                          'url': url, 'error': 'online fetch disabled by offline_mode/TOOLSEARCH_DISABLE_ONLINE',
                           'hint_only': True, 'summary_method': 'fetch_error'})
             continue
         try:
@@ -1242,8 +1251,8 @@ def _cards(arguments):
 def _fetch(arguments):
     url = str(arguments.get('url') or '').strip()
     try:
-        if os.environ.get('TOOLSEARCH_DISABLE_ONLINE') == '1':
-            raise RuntimeError('online fetch disabled by TOOLSEARCH_DISABLE_ONLINE')
+        if os.environ.get('TOOLSEARCH_DISABLE_ONLINE') == '1' or _offline_mode():
+            raise RuntimeError('online fetch disabled by offline_mode/TOOLSEARCH_DISABLE_ONLINE')
         page, cache_hit = _get_page(url)
         requests = 0 if cache_hit else 1
         return {'ok': True, 'tool': 'fetch', 'url': url, 'page': page,
