@@ -12,7 +12,7 @@ import re
 SCHEMA = 'agent-task/1'
 FOCUSES = frozenset({'cmdi', 'overflow', 'general'})
 WORKFLOWS = frozenset({'candidate_review', 'autonomous_static_analysis',
-                       'batch_candidate_review'})
+                       'batch_candidate_review', 'tool_discovery'})
 DEFAULT_CONSTRAINTS = ('只读分析', '所有结论引用证据')
 MAX_GOAL = 4000
 _ADDRESS = re.compile(r'^(?:0[xX])?[0-9a-fA-F]{1,16}$')

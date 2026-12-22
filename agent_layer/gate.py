@@ -126,6 +126,11 @@ def check_request(state, request, ida, config):
     if not isinstance(args, dict):
         return {"tool": tool, "args": args, "reason": "invalid_arguments",
                 "detail": "args 必须是对象"}
+    if str(tool).startswith("plugin.toolsearch.") and state.get("allow_online_tools") is False:
+        online = bool(args.get("online")) if str(tool).endswith(".search") else str(tool).endswith(".fetch")
+        if online:
+            return {"tool": tool, "args": args, "reason": "online_not_allowed",
+                    "detail": "本次运行未允许联网检索；如需联网请显式使用 --allow-online 开启"}
     if config.get("agent_gate_scope", "observed") != "off" and tool in ADDRESS_TOOLS:
         address = _normalize(args.get("address"))
         if address is None:
