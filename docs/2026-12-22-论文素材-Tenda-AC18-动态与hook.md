@@ -5,10 +5,12 @@
 
 ## 1. 一句话结论
 
-Tenda AC18 的 333 个静态候选全部完成，34 个 keep 函数；按 AC15 的 35 个 CVE
-truth 函数对照得到 **32/35**、keep 精度 **32/34**。随后对 keep 函数的
-`dynamic_queue` 做动态验证：目前覆盖 **34/34 个函数、57/57 条 queue**，其中
-**1 条链 `dynamic_confirmed`、8 条链 `dynamic_crash`、48 条链 `dynamic_no_crash`**。
+Tenda AC18 的 333 个静态候选全部完成，初始得到 34 个 keep 函数；按 AC15 的
+35 个 CVE truth 函数对照得到 **32/35**、keep 精度 **32/34**。随后对 keep
+函数的 `dynamic_queue` 做动态验证。后来修复 CVE-2026-154141 静态漏报后，
+keep 增加到 35 个，目前覆盖 **35/35 个函数、59/59 条 queue**，首轮动态链
+结论是 **1 条 `dynamic_confirmed`、9 条 `dynamic_crash`、49 条
+`dynamic_no_crash`**。
 
 ## 2. 静态阶段数据（可做表格）
 
@@ -30,22 +32,27 @@ truth 函数对照得到 **32/35**、keep 精度 **32/34**。随后对 keep 函�
 
 ## 4. 动态结果（可做结果表/图）
 
-- 30 个原始/注册名 endpoint 可直达函数 + 2 个通过本地 hook 可达函数 = 34 个
-  函数；57 条 dynamic_queue 全测
+- 初始 34 个 keep 函数（含 2 个通过本地 hook 可达函数）加上规则修复新增的
+  `formGetSysToolDDNS` = 35 个函数；59 条 dynamic_queue 全测
   - dynamic_confirmed：1（`formSetIptv` chain 0，list → doSystemCmd）
-  - dynamic_crash：8 条链，分属 5 个函数
+  - dynamic_crash：9 条链，分属 6 个函数
     - formExpandDlnaFile chain 0/5（filePath → sprintf）
     - formWifiWpsOOB chain 3（index → sprintf）
     - fromAdvSetLanip chain 19（lanMask → strcpy）
     - GetParentControlInfo chain 0/1（mac → strcpy/fprintf）
     - setSmartPowerManagement chain 1/2（time → sprintf）
-  - dynamic_no_crash：48 条链
-- 所有 34 个 control 均 no-crash，env_broken=false
+    - sub_7343C chain 0（wanMTU → strcpy，intermittent）
+  - dynamic_no_crash：49 条链
+- 所有 35 个 control 均 no-crash，env_broken=false
 
-Crash 重复确认（`crash-confirm --repeats 3`）：7/8 条 crash 链可重复；只有
-`formWifiWpsOOB` chain 3 初次出现 crash 但重复 3 次均未复现，不能把这条算作
-稳定崩溃证据。证据见 `tenda_ac18_crash_confirm_summary.json` 与
-`crash_confirm/`。
+Crash 重复确认（`crash-confirm --repeats 3`）：9 条 crash 链中 7 条可重复；
+`formWifiWpsOOB` chain 3 初次 crash 但重复 3 次均未复现（unreproducible）；
+`sub_7343C` chain 0 在 hook 重跑后 3 次中 crash 2 次（intermittent_crash）。
+证据见 `tenda_ac18_crash_confirm_summary.json` 与 `crash_confirm/`。
+
+规则修复新增的 `formGetSysToolDDNS` 有 2 条 dynamic_queue
+（`adv.ddns1.type`、`adv.ddns1.user`）。经 gdb 确认 endpoint 是
+`/goform/GetDDNSCfg` 后运行，两种 payload 各 2 个，均为 dynamic_no_crash。
 
 ## 5. 动态端点的两个发现
 
