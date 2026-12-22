@@ -1,0 +1,13 @@
+{
+  "target": "sub_7343C",
+  "original_binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+  "hook_binary_sha256": "969872fec38dbd0787a88b29e7e620b1f823336613f505b5706300c907475c7f",
+  "patch": "file offset 0x6c5b4 (VA 0x745b4) BL atoi -> MOV R0,#2, forcing wans.flag loop count v10=2",
+  "reason": "fromAdvSetMacMtuWan loops over atoi(GetValue(\"wans.flag\")); baseline NVRAM/config did not execute sub_7343C. Hook forces two iterations.",
+  "verification": {
+    "dynamic": "dynamic_no_crash (2 chains, 10 requests)",
+    "gdb_handler_hits_per_request": 1,
+    "gdb_source_hits_per_request": 3,
+    "reachability": "2/2 chains handler reached (10/10 rows)"
+  }
+}

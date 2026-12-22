@@ -7,9 +7,8 @@
 
 Tenda AC18 的 333 个静态候选全部完成，34 个 keep 函数；按 AC15 的 35 个 CVE
 truth 函数对照得到 **32/35**、keep 精度 **32/34**。随后对 keep 函数的
-`dynamic_queue` 做动态验证：目前覆盖 **33/34 个函数、55/57 条 queue**，其中
-**1 条链 `dynamic_confirmed`、8 条链 `dynamic_crash`、46 条链 `dynamic_no_crash`**，
-剩余 1 个函数 `sub_7343C` 的 2 条 queue 未测。
+`dynamic_queue` 做动态验证：目前覆盖 **34/34 个函数、57/57 条 queue**，其中
+**1 条链 `dynamic_confirmed`、8 条链 `dynamic_crash`、48 条链 `dynamic_no_crash`**。
 
 ## 2. 静态阶段数据（可做表格）
 
@@ -31,8 +30,8 @@ truth 函数对照得到 **32/35**、keep 精度 **32/34**。随后对 keep 函�
 
 ## 4. 动态结果（可做结果表/图）
 
-- 32 个正常 endpoint 函数 + 1 个 hook 函数 = 33 个函数
-- 55 条 dynamic_queue：
+- 30 个原始/注册名 endpoint 可直达函数 + 2 个通过本地 hook 可达函数 = 34 个
+  函数；57 条 dynamic_queue 全测
   - dynamic_confirmed：1（`formSetIptv` chain 0，list → doSystemCmd）
   - dynamic_crash：8 条链，分属 5 个函数
     - formExpandDlnaFile chain 0/5（filePath → sprintf）
@@ -40,9 +39,8 @@ truth 函数对照得到 **32/35**、keep 精度 **32/34**。随后对 keep 函�
     - fromAdvSetLanip chain 19（lanMask → strcpy）
     - GetParentControlInfo chain 0/1（mac → strcpy/fprintf）
     - setSmartPowerManagement chain 1/2（time → sprintf）
-  - dynamic_no_crash：46 条链
-- 尚未测：sub_7343C 2 条 queue（unverified）
-- 所有 33 个 control 均 no-crash，env_broken=false
+  - dynamic_no_crash：48 条链
+- 所有 34 个 control 均 no-crash，env_broken=false
 
 ## 5. 动态端点的两个发现
 
@@ -76,21 +74,34 @@ truth 函数对照得到 **32/35**、keep 精度 **32/34**。随后对 keep 函�
 这可以写成一个可复现的案例：**从静态注册表发现同名覆盖，再通过最小二进制
 hook 恢复目标路径，最后用 gdb handler 计数证明 hook 生效。**
 
-## 6. 还没跑完的 2 条 queue
+## 6. sub_7343C 与 wans.flag loop hook（最后 2 条 queue）
 
 `sub_7343C` 不是注册 handler，而是 `fromAdvSetMacMtuWan` 的子函数；后者在
-`wans.flag` 非 0 时循环调用它。将 `sub_7343C` 映射到父 endpoint
-`/goform/AdvSetMacMtuWan` 后，10 个请求均 no-crash，但 gdb reachability
-对 `sub_7343C` 的 handler 命中 0（source getter 1）。写入 `wans.flag=2` 并
-重启 cfmd 后仍为 0。所以这两条 queue 只记 unverified，不能写成 no-crash。
+`wans.flag` 非 0 时循环调用它。把 `sub_7343C` 的 request endpoint 映射到
+父路由 `/goform/AdvSetMacMtuWan` 后，响应 `{"errCode":0}` 确认进入父函数，
+但其循环次数来自 `atoi(GetValue("wans.flag"))`；仅写 `wans.flag=2` 并重启
+cfmd 后，gdb 对 `sub_7343C` 的 handler 命中仍为 0。
+
+第二个二进制 hook（`httpd-hook-wan`，SHA-256
+`969872fec38dbd0787a88b29e7e620b1f823336613f505b5706300c907475c7f`）：
+
+- 在 file offset `0x6c5b4`（VA `0x745b4`）把 `BL atoi` 换成 `MOV R0,#2`
+- 让 `v10 = atoi(...)` 被强制为 2，因此进入 `sub_7343C` 的两次循环
+- hook 后 gdb：2/2 条链、10/10 行都命中 `sub_7343C` handler（1/请求）
+- 2 条 queue / 10 请求结果 `dynamic_no_crash`，现在计入
+
+最终 57/57 中，`formWifiWpsStart` 和 `sub_7343C` 是在上述两个最小 hook 版
+`httpd` 下跑出的；其余 32 个函数是原版 AC18 `httpd`。论文里必须注明这个
+区别，不能把所有结果说成“原版零修改配置”。
 
 ## 7. 证据索引
 
 - 静态：`docs/evidence/2026-12-21-tenda-ac18-15030519/`
 - 动态：`docs/evidence/2026-12-22-tenda-ac18-dynamic-full/`
   - summary: `tenda_ac18_dynamic_full_summary.json`
-  - 33 份 dynamic.json: `dynamic_json/`
-  - hook 证据: `tenda_ac18_hook_wps.json`、`hook_reachability_formWifiWpsStart.json`
+  - 34 份 dynamic.json: `dynamic_json/`
+  - hook 证据: `tenda_ac18_hook_wps.json`、`hook_reachability_formWifiWpsStart.json`、
+    `tenda_ac18_hook_wan.json`、`hook_reachability_sub_7343C.json`
   - 运行日志: `tenda_ac18_dynamic_full_run.log`
 - 详细测试记录：`docs/2026-12-21-Tenda-AC18-15.03.05.19-测试记录.md`
 
