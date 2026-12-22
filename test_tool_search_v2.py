@@ -1,0 +1,283 @@
+"""Tests for multi-source online tool discovery (toolsearch v2)."""
+import importlib.util
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+PLUGIN_PATH = Path(__file__).parent / 'plugins' / 'toolsearch' / 'plugin.py'
+_spec = importlib.util.spec_from_file_location('toolsearch_plugin_v2', PLUGIN_PATH)
+plugin = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(plugin)
+
+import toolsearch_cli
+
+
+class TestToolSearchV2(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.entries = plugin._load_index()
+        self._env = patch.dict(os.environ, {'TOOLSEARCH_CACHE_DIR': self.tmp.name})
+        self._env.start()
+        self.addCleanup(self._env.stop)
+        self._saved = {key: os.environ.get(key) for key in
+                       ('TOOLSEARCH_DISABLE_ONLINE', 'TOOLSEARCH_NO_CACHE')}
+        for key in self._saved:
+            os.environ.pop(key, None)
+
+    def tearDown(self):
+        for key, value in self._saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+    # ---- query planning -------------------------------------------------
+    def test_plan_uses_short_capability_phrases(self):
+        plan = plugin._plan_online_queries(
+            'firmware unpacking security analysis', 'firmware_unpack', 1)
+        self.assertEqual(plan['github'], ['firmware unpacking'])
+        self.assertEqual(len(plan['web']), 1)
+        self.assertIn('firmware unpacking', plan['web'][0])
+        self.assertIn('github', plan['web'][0])
+        self.assertNotIn('_', plan['github'][0])
+
+    def test_plan_respects_max_queries_and_falls_back_to_query(self):
+        plan = plugin._plan_online_queries('firmware unpacking', 'firmware_unpack', 2)
+        self.assertEqual(plan['github'], ['firmware unpacking', 'firmware extraction'])
+        self.assertEqual(len(plan['web']), 2)
+        raw = plugin._plan_online_queries('some custom tool query', '', 1)
+        self.assertEqual(raw['github'], ['some custom tool query'])
+        self.assertIn('some custom tool query', raw['web'][0])
+
+    # ---- online web search ----------------------------------------------
+    def test_web_search_normalizes_and_marks_untrusted(self):
+        reply = {'results': [
+            {'title': 'OFRAK', 'url': 'https://github.com/redballoonsecurity/ofrak',
+             'snippet': 'unpack modify repack', 'summary': 'summary text',
+             'site_name': 'github.com', 'authority': 3, 'rerank_score': 2.4,
+             'date': '2025-01-01T00:00:00+00:00'},
+            {'title': 'unblob', 'url': 'https://pypi.org/project/unblob/',
+             'snippet': 'extractor', 'summary': 'extractor summary',
+             'site_name': 'pypi.org', 'authority': 4, 'rerank_score': 1.9},
+        ]}
+        with patch.object(plugin, '_http_json', return_value=reply) as http, \
+                patch.object(plugin, '_api_key', return_value='test-key'):
+            result = plugin._search({
+                'query': 'firmware unpacking', 'capability': 'firmware_unpack',
+                'online': True, 'sources': 'web', 'limit': 5})
+        online = result['online']
+        self.assertEqual(online['sources'], ['web'])
+        self.assertEqual(online['count'], 2)
+        self.assertEqual(http.call_count, 1)
+        url, payload = http.call_args[0][0], http.call_args[0][1]
+        self.assertTrue(url.endswith('/v1/tools/search'))
+        self.assertEqual(payload['count'], 5)
+        self.assertFalse(payload['need_content'])
+        self.assertEqual(online['stats']['web_requests'], 1)
+        self.assertEqual(online['stats']['web_billable_requests'], 1)
+        self.assertAlmostEqual(online['stats']['estimated_cost_cny'], 0.005)
+        card = online['candidates'][0]
+        self.assertEqual(card['source'], 'web_search')
+        self.assertEqual(card['trust'], 'untrusted_external')
+        self.assertTrue(card['recommendation_only'])
+        self.assertFalse(card['install_allowed'])
+        self.assertTrue(card['hint_only'])
+        self.assertTrue(card['new_candidate'])
+        self.assertEqual(card['repo'], 'https://github.com/redballoonsecurity/ofrak')
+        self.assertEqual(result['summary'],
+                         f"curated_index candidates={len(result['candidates'])} web=2")
+
+    def test_web_result_matching_curated_index_is_known(self):
+        reply = {'results': [
+            {'title': 'Ghidra', 'url': 'https://github.com/NationalSecurityAgency/ghidra',
+             'snippet': 'NSA reverse engineering', 'summary': 'decompiler',
+             'authority': 4, 'rerank_score': 2.8},
+        ]}
+        with patch.object(plugin, '_http_json', return_value=reply), \
+                patch.object(plugin, '_api_key', return_value='test-key'):
+            result = plugin._search({
+                'query': 'binary decompiler', 'capability': 'decompile',
+                'online': True, 'sources': 'web', 'limit': 5})
+        online = result['online']
+        self.assertEqual(len(online['known_in_index']), 1)
+        self.assertEqual(online['known_in_index'][0]['index_id'], 'ghidra')
+        self.assertEqual(online['new_candidates'], [])
+
+    def test_cache_avoids_second_paid_web_request(self):
+        reply = {'results': [
+            {'title': 'OFRAK', 'url': 'https://github.com/redballoonsecurity/ofrak',
+             'snippet': 'unpack', 'summary': 'unpack', 'authority': 3, 'rerank_score': 2.0},
+        ]}
+        with patch.object(plugin, '_http_json', return_value=reply) as http, \
+                patch.object(plugin, '_api_key', return_value='test-key'):
+            first = plugin._search({'query': 'firmware unpacking', 'online': True,
+                                    'sources': 'web', 'limit': 5})
+            second = plugin._search({'query': 'firmware unpacking', 'online': True,
+                                     'sources': 'web', 'limit': 5})
+        self.assertEqual(http.call_count, 1)
+        self.assertEqual(first['online']['stats']['web_requests'], 1)
+        self.assertAlmostEqual(first['online']['stats']['estimated_cost_cny'], 0.005)
+        self.assertEqual(second['online']['stats']['web_requests'], 0)
+        self.assertEqual(second['online']['stats']['web_cache_hits'], 1)
+        self.assertEqual(second['online']['stats']['estimated_cost_cny'], 0.0)
+        self.assertEqual(second['online']['count'], 1)
+
+    def test_max_queries_limits_web_calls_and_cost(self):
+        fake = [{'id': 'web:x', 'name': 'candidate', 'url': 'https://example.com/tool',
+                 'description': 'x', 'source': 'web_search', 'trust': 'untrusted_external',
+                 'recommendation_only': True, 'install_allowed': False, 'hint_only': True}]
+        with patch.object(plugin, '_web_search', return_value=(fake, True)) as web:
+            result = plugin._search({'query': 'firmware unpacking', 'capability': 'firmware_unpack',
+                                     'online': True, 'sources': 'web', 'limit': 5,
+                                     'max_queries': 2})
+        self.assertEqual(web.call_count, 2)
+        self.assertEqual(result['online']['stats']['web_requests'], 2)
+        self.assertAlmostEqual(result['online']['stats']['estimated_cost_cny'], 0.01)
+
+    # ---- merging and dedupe ---------------------------------------------
+    def test_merge_dedupes_and_splits_known_new(self):
+        raw = [
+            {'name': 'NationalSecurityAgency/ghidra',
+             'repo': 'https://github.com/NationalSecurityAgency/ghidra',
+             'source': 'github_search', 'stars': 1000, 'matched_query': 'decompiler'},
+            {'name': 'redballoonsecurity/ofrak',
+             'repo': 'https://github.com/redballoonsecurity/ofrak',
+             'source': 'github_search', 'stars': 2090, 'matched_query': 'firmware unpacking'},
+            {'name': 'OFRAK', 'url': 'https://github.com/redballoonsecurity/ofrak/',
+             'source': 'web_search', 'authority': 3, 'rerank_score': 2.0,
+             'matched_query': 'firmware unpacking tool github'},
+            {'name': 'some blog', 'url': 'https://example.org/firmware-tools',
+             'source': 'web_search', 'authority': 2, 'rerank_score': 1.5,
+             'matched_query': 'firmware unpacking tool github'},
+        ]
+        merged = plugin._annotate_online(raw, self.entries)
+        self.assertEqual(len(merged), 3)
+        by_key = {plugin._repo_key(item.get('repo') or item.get('url')): item for item in merged}
+        ghidra = by_key['github:nationalsecurityagency/ghidra']
+        self.assertTrue(ghidra['known_in_index'])
+        self.assertEqual(ghidra['index_id'], 'ghidra')
+        ofrak = by_key['github:redballoonsecurity/ofrak']
+        self.assertFalse(ofrak['known_in_index'])
+        self.assertTrue(ofrak['new_candidate'])
+        self.assertEqual(sorted(ofrak['sources']), ['github_search', 'web_search'])
+        self.assertEqual(len(ofrak['matched_queries']), 2)
+        self.assertIn('rank_score', ofrak)
+
+    def test_merge_marks_package_page_as_known_by_name(self):
+        raw = [
+            {'name': 'unblob', 'title': 'unblob',
+             'url': 'https://pypi.org/project/unblob/',
+             'description': 'extract and unpack firmware images',
+             'source': 'web_search', 'authority': 4, 'rerank_score': 2.0,
+             'matched_query': 'firmware unpacking tool github'},
+        ]
+        merged = plugin._annotate_online(raw, self.entries, query='firmware unpacking')
+        self.assertEqual(len(merged), 1)
+        self.assertTrue(merged[0]['known_in_index'])
+        self.assertEqual(merged[0]['index_id'], 'unblob')
+        self.assertEqual(merged[0]['index_match'], 'name')
+
+    def test_merge_drops_dotfiles_and_ranks_relevant_above_noise(self):
+        raw = [
+            {'name': 'zszszszsz/.config',
+             'repo': 'https://github.com/zszszszsz/.config',
+             'description': 'CONFIG_MODULES=y CONFIG_HAVE_DOT_CONFIG',
+             'source': 'github_search', 'stars': 999,
+             'matched_query': 'firmware binary diff'},
+            {'name': 'HayatoG/iss_pc',
+             'repo': 'https://github.com/HayatoG/iss_pc',
+             'description': 'Native PC port of a PS4 game, in development',
+             'source': 'github_search', 'stars': 900,
+             'matched_query': 'firmware emulation'},
+            {'name': 'pr0v3rbs/FirmAE',
+             'repo': 'https://github.com/pr0v3rbs/FirmAE',
+             'description': 'Large-scale emulation of IoT firmware for dynamic analysis',
+             'source': 'github_search', 'stars': 300,
+             'matched_query': 'firmware emulation'},
+        ]
+        merged = plugin._annotate_online(raw, self.entries, query='firmware emulation')
+        names = [item['name'] for item in merged]
+        self.assertNotIn('zszszszsz/.config', names)
+        by_name = {item['name']: item for item in merged}
+        self.assertGreater(by_name['pr0v3rbs/FirmAE']['relevance'],
+                           by_name['HayatoG/iss_pc']['relevance'])
+        self.assertGreater(by_name['pr0v3rbs/FirmAE']['rank_score'],
+                           by_name['HayatoG/iss_pc']['rank_score'])
+
+    # ---- cost/safety switches --------------------------------------------
+    def test_disable_online_reports_all_sources_error(self):
+        with patch.dict(os.environ, {'TOOLSEARCH_DISABLE_ONLINE': '1'}):
+            result = plugin._search({'query': 'firmware source sink', 'online': True, 'limit': 3})
+        self.assertTrue(result['ok'])
+        self.assertIn('github=error', result['summary'])
+        self.assertIn('web=error', result['summary'])
+        self.assertIn('error', result['online'])
+        self.assertEqual(result['online']['candidates'], [])
+        self.assertTrue(result['candidates'])
+
+    def test_online_is_off_by_default(self):
+        with patch.object(plugin, '_http_json') as http:
+            result = plugin._search({'query': 'firmware source sink analysis'})
+        self.assertNotIn('online', result)
+        self.assertEqual(http.call_count, 0)
+        self.assertEqual(result['source'], 'curated_index')
+
+    def test_sources_alone_does_not_trigger_paid_search(self):
+        with patch.object(plugin, '_http_json') as http:
+            result = plugin._search({'query': 'firmware unpacking', 'sources': 'web'})
+        self.assertNotIn('online', result)
+        self.assertEqual(http.call_count, 0)
+
+    # ---- fetch ------------------------------------------------------------
+    def test_fetch_is_untrusted_truncated_and_validates_url(self):
+        long_text = 'x' * 5000
+        with patch.object(plugin, '_http_json', return_value={'title': 'Page', 'content': long_text}), \
+                patch.object(plugin, '_api_key', return_value='test-key'):
+            result = plugin._fetch({'url': 'https://github.com/redballoonsecurity/ofrak'})
+        self.assertTrue(result['ok'])
+        self.assertFalse(result['install_allowed'])
+        self.assertTrue(result['hint_only'])
+        self.assertEqual(result['trust'], 'untrusted_external')
+        self.assertEqual(len(result['page']['content']), 4000)
+        self.assertTrue(result['page']['truncated'])
+        with patch.object(plugin, '_http_json') as http:
+            bad = plugin._fetch({'url': 'http://127.0.0.1/admin'})
+        self.assertFalse(bad['ok'])
+        self.assertEqual(http.call_count, 0)
+        self.assertIn('public web URL', bad['error'])
+
+    # ---- CLI/report -------------------------------------------------------
+    def test_markdown_report_contains_new_candidates_and_cost(self):
+        reply = {'results': [
+            {'title': 'OFRAK', 'url': 'https://github.com/redballoonsecurity/ofrak',
+             'snippet': 'unpack', 'summary': 'unpack modify repack', 'authority': 3,
+             'rerank_score': 2.0},
+        ]}
+        with patch.object(plugin, '_http_json', return_value=reply), \
+                patch.object(plugin, '_api_key', return_value='test-key'):
+            result = plugin._search({'query': 'firmware unpacking',
+                                     'capability': 'firmware_unpack',
+                                     'online': True, 'sources': 'web', 'limit': 5})
+        report = toolsearch_cli.render_markdown(result)
+        self.assertIn('# 外部工具检索报告', report)
+        self.assertIn('新候选', report)
+        self.assertIn('OFRAK', report)
+        self.assertIn('estimated_cost', report.replace('预估费用', 'estimated_cost'))
+        self.assertIn('recommendation_only=true', report)
+
+    def test_cli_rejects_unknown_source(self):
+        class Args:
+            limit = 5
+            max_queries = 1
+            online = True
+            sources = 'github,unknown'
+        with self.assertRaises(ValueError):
+            toolsearch_cli._validate_args(Args())
+
+
+if __name__ == '__main__':
+    unittest.main()

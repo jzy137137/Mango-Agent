@@ -1472,6 +1472,16 @@ def main():
     flow.add_argument('--depth', type=int, default=3)
     flow.add_argument('--max-tools', type=int, default=48)
     flow.add_argument('--max-functions', type=int, default=24)
+    toolsearch = sub.add_parser('toolsearch', help='检索外部工具候选：离线索引 + 可选联网（GitHub / 网页）')
+    toolsearch.add_argument('query')
+    toolsearch.add_argument('--capability', help='能力过滤/查询模板，例如 firmware_unpack、decompile、emulation')
+    toolsearch.add_argument('--limit', type=int, default=8, help='离线候选数及每个联网来源的候选上限（1..20）')
+    toolsearch.add_argument('--online', action='store_true', help='启用联网工具检索（默认关闭）')
+    toolsearch.add_argument('--sources', default='github,web', help='联网来源，逗号分隔：github,web（仅 --online 生效）')
+    toolsearch.add_argument('--max-queries', type=int, default=1,
+                            help='每个联网来源最多几条短查询（1..3，默认 1；控制 API 费用）')
+    toolsearch.add_argument('--out', help='输出目录；默认 runs/tool-search-<时间>')
+    toolsearch.add_argument('--no-cache', action='store_true', help='忽略并跳过本地检索缓存')
     scanner = sub.add_parser('scan', help='扫描已解包固件目录，给 ELF 排序')
     scanner.add_argument('rootfs')
     scanner.add_argument('--top', type=int, default=10)
@@ -1648,6 +1658,10 @@ def main():
                               encoding='utf-8')
             print('Route written:', target, file=sys.stderr)
         print(json.dumps(planned, ensure_ascii=False, indent=2))
+        return
+    if args.command == 'toolsearch':
+        from toolsearch_cli import run
+        run(args)
         return
     config = read_json(args.config)
     if args.command == 'study':

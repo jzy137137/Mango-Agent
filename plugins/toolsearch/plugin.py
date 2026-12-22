@@ -1,23 +1,34 @@
-"""Read-only external tool discovery plugin.
+"""Read-only external tool discovery plugin (v2).
 
-The plugin only *recommends* tools. It never downloads, installs, or executes
-a candidate. Offline search uses the curated capability index in this folder;
-optional online search calls the public GitHub repository search API and marks
-the results as untrusted external hints.
+The plugin only *recommends* tools. It never downloads, installs, or executes a
+candidate. Offline search uses the curated capability index in this folder.
+
+Optional online search covers:
+  * GitHub public repository search (metadata only; GITHUB_TOKEN optional)
+  * DeepSeek Search API (public web results; paid per successful request)
+  * DeepSeek Fetch API (single page title + bounded Markdown; paid)
+
+Cost controls: online is opt-in, one short query per source by default, results
+are cached on disk, and TOOLSEARCH_DISABLE_ONLINE=1 disables every network call.
+All online results are untrusted external metadata and hint_only; they are
+never evidence for supported findings.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-INDEX_PATH = ROOT / 'index.json'
+PLUGIN_DIR = Path(__file__).resolve().parent
+REPO_ROOT = PLUGIN_DIR.parents[1]
+INDEX_PATH = PLUGIN_DIR / 'index.json'
 TOKEN_RE = re.compile(r'[a-z0-9_+.#-]{2,}|[\u4e00-\u9fff]{2,}')
 FIELD_WEIGHTS = (
     ('name', 5),
@@ -28,6 +39,43 @@ FIELD_WEIGHTS = (
     ('recommended_for', 2),
     ('caveats', 1),
 )
+ONLINE_SOURCES = ('github', 'web')
+WEB_SEARCH_COST_CNY = 0.005
+WEB_FETCH_COST_CNY = 0.005
+DEFAULT_WEB_COUNT = 8
+DEFAULT_TIMEOUT = 15
+MAX_WEB_COUNT = 20
+FETCH_CONTENT_CHARS = 4000
+
+# Deterministic, bilingual query templates keyed by curated capability slugs.
+# They avoid sending raw slugs (e.g. firmware_unpack) to search engines and
+# avoid AND-ing a long sentence together, which made GitHub results sparse.
+CAPABILITY_QUERIES = {
+    'firmware_unpack': ['firmware unpacking', 'firmware extraction'],
+    'filesystem_extraction': ['firmware filesystem extraction', 'firmware unpacking'],
+    'nested_extraction': ['firmware unpacking'],
+    'firmware_analysis': ['firmware analysis framework', 'firmware analysis tool'],
+    'firmware_scan': ['firmware security scanner', 'firmware vulnerability scanner'],
+    'decompile': ['binary decompiler', 'decompilation tool'],
+    'disassemble': ['binary disassembler'],
+    'static_analysis': ['firmware static analysis', 'binary static analysis tool'],
+    'source_sink': ['source sink analysis', 'taint analysis'],
+    'taint_analysis': ['taint analysis binary', 'static taint analysis'],
+    'emulation': ['firmware emulation', 'firmware emulator'],
+    'dynamic_analysis': ['firmware dynamic analysis', 'firmware emulation'],
+    'firmware_execution': ['firmware emulation'],
+    'network_emulation': ['firmware network emulation'],
+    'vulnerability_scan': ['firmware vulnerability scanner', 'vulnerability scanner'],
+    'vulnerability_search': ['binary vulnerability search', 'symbolic execution'],
+    'symbolic_execution': ['symbolic execution binary'],
+    'component_scan': ['sbom component scanner', 'cve binary scanner'],
+    'cve_lookup': ['cve lookup database tool'],
+    'sbom': ['sbom generator firmware'],
+    'binary_diffing': ['firmware binary diff', 'binary diffing tool'],
+    'binary_diff': ['firmware binary diff', 'binary diffing tool'],
+    'route_discovery': ['firmware route discovery', 'web endpoint discovery'],
+    'endpoint_mapping': ['web endpoint mapping', 'route handler mapping'],
+}
 
 
 def _load_index():
@@ -148,30 +196,289 @@ def _offline_search(arguments, entries):
     return cards
 
 
-def _github_search(query, capability, limit, timeout=8):
+# ---------------------------------------------------------------------------
+# Online search: query planning, cache, budget and normalization
+# ---------------------------------------------------------------------------
+
+def _plan_online_queries(query, capability, max_queries=1):
+    """Return short per-source queries.
+
+    A capability slug selects concise human-readable phrases instead of the raw
+    slug; without a capability the user query is used as-is. Every web query
+    asks for a tool/repo page so that official docs, package indexes, awesome
+    lists and GitHub entries can all be discovered.
+    """
+    query = ' '.join(str(query or '').split())
+    capability = str(capability or '').strip().lower()
+    if type(max_queries) is not int or not 1 <= max_queries <= 3:
+        max_queries = 1
+    phrases = CAPABILITY_QUERIES.get(capability)
+    if not phrases:
+        # Unknown capability: keep the user's own query; only fall back to the
+        # capability text when there is no query at all.
+        phrases = [query] if query else ([capability.replace('_', ' ')] if capability else [])
+    if not phrases:
+        phrases = [query] if query else []
+    github_queries = []
+    for phrase in phrases:
+        phrase = ' '.join(str(phrase or '').split())
+        if phrase and phrase not in github_queries:
+            github_queries.append(phrase)
+    github_queries = github_queries[:max_queries]
+    web_queries = []
+    for phrase in github_queries:
+        lower = phrase.lower()
+        suffix = '' if ('tool' in lower or 'framework' in lower) else ' tool'
+        web_query = f'{phrase}{suffix} github'
+        if web_query not in web_queries:
+            web_queries.append(web_query)
+    return {'github': github_queries, 'web': web_queries}
+
+
+def _parse_sources(value, online=False):
+    if not online:
+        return []
+    if isinstance(value, str) and value.strip():
+        parts = [part.strip().lower() for part in value.split(',') if part.strip()]
+    elif isinstance(value, list):
+        parts = [str(part).strip().lower() for part in value if str(part).strip()]
+    else:
+        parts = list(ONLINE_SOURCES)
+    sources = []
+    for part in parts:
+        if part not in ONLINE_SOURCES:
+            raise ValueError('Unsupported online source: ' + part)
+        if part not in sources:
+            sources.append(part)
+    return sources or list(ONLINE_SOURCES)
+
+
+def _cache_dir():
+    return Path(os.environ.get('TOOLSEARCH_CACHE_DIR') or (REPO_ROOT / 'runs' / 'tool-search-cache'))
+
+
+def _cache_disabled():
+    return os.environ.get('TOOLSEARCH_NO_CACHE') == '1'
+
+
+def _cache_ttl():
+    try:
+        ttl = int(os.environ.get('TOOLSEARCH_CACHE_TTL') or (7 * 86400))
+    except ValueError:
+        ttl = 7 * 86400
+    return max(0, ttl)
+
+
+def _cache_path(source, query, limit):
+    digest = hashlib.sha256(json.dumps(
+        [source, str(query), int(limit)], ensure_ascii=False).encode('utf-8')).hexdigest()
+    return _cache_dir() / f'{source}-{digest[:24]}.json'
+
+
+def _cache_get(source, query, limit):
+    if _cache_disabled():
+        return None
+    path = _cache_path(source, query, limit)
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+        if not isinstance(data, dict):
+            return None
+        if time.time() - float(data.get('created', 0)) > _cache_ttl():
+            return None
+        return data.get('payload')
+    except Exception:
+        return None
+
+
+def _cache_put(source, query, limit, payload):
+    if _cache_disabled():
+        return
+    path = _cache_path(source, query, limit)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix('.tmp')
+        tmp.write_text(json.dumps({'created': time.time(), 'source': source,
+                                   'query': str(query), 'payload': payload},
+                                  ensure_ascii=False), encoding='utf-8')
+        tmp.replace(path)
+    except Exception:
+        pass
+
+
+def _read_config():
+    path = Path(os.environ.get('TOOLSEARCH_CONFIG') or (REPO_ROOT / 'config.json'))
+    try:
+        data = json.loads(path.read_text(encoding='utf-8-sig'))
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _api_key(config):
+    env_name = str(config.get('api_key_env') or 'DEEPSEEK_API_KEY')
+    key = os.environ.get(env_name, '')
+    if key:
+        return key
+    if os.environ.get('DEEPSEEK_API_KEY'):
+        return os.environ['DEEPSEEK_API_KEY']
+    try:
+        if str(REPO_ROOT) not in sys.path:
+            sys.path.insert(0, str(REPO_ROOT))
+        from credentials import load_key
+        return load_key(env_name) or ''
+    except Exception:
+        return ''
+
+
+def _http_error_message(code):
+    messages = {
+        400: '请求格式错误', 401: 'API Key 无效', 402: '账户余额不足',
+        403: '接口权限不足或安全策略拒绝', 404: '接口路径不存在或页面不可用',
+        413: '请求体过大', 408: '读取请求体超时', 429: '请求过于频繁或额度限制',
+        500: '服务端错误', 504: '下游请求超时',
+    }
+    return f'HTTP {code}: {messages.get(code, "接口请求失败")}'
+
+
+def _http_json(url, payload, timeout=DEFAULT_TIMEOUT, key=None, proxy=None):
+    """POST JSON and return the decoded reply. Never logs headers or bodies."""
+    data = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+    headers = {'Content-Type': 'application/json'}
+    if key:
+        headers['Authorization'] = 'Bearer ' + key
+    request = urllib.request.Request(url, data, headers)
+    handlers = []
+    if proxy:
+        handlers.append(urllib.request.ProxyHandler({'http': proxy, 'https': proxy}))
+    opener = urllib.request.build_opener(*handlers)
+    try:
+        with opener.open(request, timeout=timeout) as response:
+            return json.loads(response.read().decode('utf-8', errors='replace'))
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(_http_error_message(exc.code)) from None
+    except urllib.error.URLError:
+        raise RuntimeError('无法连接检索服务：请检查网络或代理') from None
+    except (TimeoutError, ConnectionError):
+        raise RuntimeError('检索服务连接超时') from None
+    except ValueError:
+        raise RuntimeError('检索服务返回了无法解析的内容') from None
+
+
+def _search_base(config):
+    base = str(config.get('llm_base_url') or 'https://api.deepseek.com').rstrip('/')
+    if base.endswith('/v1'):
+        base = base[:-3]
+    parsed = urllib.parse.urlparse(base)
+    if parsed.scheme != 'https' and not (parsed.scheme == 'http' and parsed.hostname in {'localhost', '127.0.0.1', '::1'}):
+        raise ValueError('web search base URL must use HTTPS')
+    return base
+
+
+def _web_search(query, count=DEFAULT_WEB_COUNT, timeout=DEFAULT_TIMEOUT):
+    """Call the DeepSeek Search API. Returns (candidates, billable)."""
+    config = _read_config()
+    key = _api_key(config)
+    if not key:
+        raise RuntimeError('web search requires a DeepSeek API key (api_key_env)')
+    base = _search_base(config)
+    count = max(1, min(int(count or DEFAULT_WEB_COUNT), MAX_WEB_COUNT))
+    reply = _http_json(base + '/v1/tools/search',
+                       {'query': str(query), 'count': count, 'need_content': False},
+                       timeout=timeout, key=key,
+                       proxy=config.get('llm_proxy') or None)
+    rows = reply.get('results') if isinstance(reply, dict) else None
+    if not isinstance(rows, list):
+        raise RuntimeError('web search returned no results list')
+    candidates = []
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        url = str(item.get('url') or '').strip()
+        if not url.startswith(('http://', 'https://')):
+            continue
+        title = str(item.get('title') or '').strip()[:200]
+        candidates.append({
+            'id': 'web:' + hashlib.sha1(url.encode('utf-8')).hexdigest()[:16],
+            'name': (title or str(item.get('site_name') or url))[:200],
+            'title': title,
+            'url': url[:1000],
+            'repo': url if re.search(r'github\.com/[^/]+/[^/]+', url, re.I) else None,
+            'description': str(item.get('summary') or item.get('snippet') or '')[:600],
+            'snippet': str(item.get('snippet') or '')[:400],
+            'site_name': item.get('site_name'),
+            'authority': item.get('authority'),
+            'rerank_score': item.get('rerank_score'),
+            'date': item.get('date'),
+            'source': 'web_search',
+            'trust': 'untrusted_external',
+            'recommendation_only': True,
+            'install_allowed': False,
+            'hint_only': True,
+            'why_recommended': 'public web search match; metadata only, not reviewed',
+        })
+    # DeepSeek bills only HTTP 200 requests that produced at least one result.
+    return candidates, bool(candidates)
+
+
+def _web_fetch(url, timeout=DEFAULT_TIMEOUT):
+    """Fetch one public page through the DeepSeek Fetch API (bounded)."""
+    config = _read_config()
+    parsed = urllib.parse.urlparse(str(url or '').strip())
+    if parsed.scheme not in {'http', 'https'} or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError('fetch URL must be an http(s) URL without credentials')
+    if parsed.hostname in {'localhost', '127.0.0.1', '::1'} or parsed.hostname.endswith('.local'):
+        raise ValueError('fetch URL must be a public web URL')
+    key = _api_key(config)
+    if not key:
+        raise RuntimeError('web fetch requires a DeepSeek API key (api_key_env)')
+    base = _search_base(config)
+    reply = _http_json(base + '/v1/tools/fetch', {'url': str(url)},
+                       timeout=timeout, key=key, proxy=config.get('llm_proxy') or None)
+    content = str((reply or {}).get('content') or '')
+    return {
+        'title': str((reply or {}).get('title') or '')[:300],
+        'content': content[:FETCH_CONTENT_CHARS],
+        'truncated': len(content) > FETCH_CONTENT_CHARS,
+        'content_chars': min(len(content), FETCH_CONTENT_CHARS),
+    }
+
+
+def _github_search(query, limit, timeout=8):
     if os.environ.get('TOOLSEARCH_DISABLE_ONLINE') == '1':
         raise RuntimeError('online search disabled by TOOLSEARCH_DISABLE_ONLINE')
-    q = ' '.join(part for part in (query, capability) if part).strip()
+    q = ' '.join(str(query or '').split())
     if not q:
         return []
     params = urllib.parse.urlencode({
         'q': q,
         'sort': 'stars',
         'order': 'desc',
-        'per_page': max(1, min(limit, 10)),
+        'per_page': max(1, min(int(limit), 10)),
     })
     request = urllib.request.Request(
         'https://api.github.com/search/repositories?' + params,
         headers={
             'Accept': 'application/vnd.github+json',
-            'User-Agent': 'mango-sync-toolsearch/1',
+            'User-Agent': 'mango-sync-toolsearch/2',
             'X-GitHub-Api-Version': '2022-11-28',
         })
     token = os.environ.get('GITHUB_TOKEN')
     if token:
         request.add_header('Authorization', 'Bearer ' + token)
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        payload = json.loads(response.read().decode('utf-8', errors='replace'))
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = json.loads(response.read().decode('utf-8', errors='replace'))
+    except urllib.error.HTTPError as exc:
+        if exc.code in (403, 429):
+            hint = ''
+            if not token:
+                hint = '；GitHub 未认证搜索约 10 次/分钟，稍后重试或设置 GITHUB_TOKEN'
+            raise RuntimeError(f'GitHub 搜索被限流（HTTP {exc.code}）{hint}') from None
+        raise RuntimeError(f'GitHub 搜索失败（HTTP {exc.code}）') from None
+    except urllib.error.URLError:
+        raise RuntimeError('无法连接 GitHub 搜索 API：请检查网络或代理') from None
+    except (TimeoutError, ConnectionError):
+        raise RuntimeError('GitHub 搜索连接超时') from None
     candidates = []
     for item in (payload.get('items') or [])[:limit]:
         license_info = item.get('license') or {}
@@ -190,20 +497,269 @@ def _github_search(query, capability, limit, timeout=8):
             'trust': 'untrusted_external',
             'recommendation_only': True,
             'install_allowed': False,
+            'hint_only': True,
             'why_recommended': 'public GitHub repository search match; metadata only, not reviewed',
         })
     return candidates
+
+
+def _repo_key(value):
+    """Canonical dedupe key: github:owner/repo when possible, else URL."""
+    text = str(value or '').strip()
+    if not text:
+        return None
+    match = re.search(r'github\.com/([^/#?\s]+)/([^/#?\s]+)', text, re.I)
+    if match:
+        owner = match.group(1).lower()
+        name = match.group(2).lower()
+        if name.endswith('.git'):
+            name = name[:-4]
+        return 'github:' + owner + '/' + name
+    parsed = urllib.parse.urlparse(text if '://' in text else 'https://' + text)
+    host = (parsed.hostname or '').lower()
+    if host.startswith('www.'):
+        host = host[4:]
+    path = parsed.path.rstrip('/').lower()
+    return ('url:' + host + path) if host else None
+
+
+def _rank_score(item):
+    """Cheap deterministic ordering: stars for GitHub, authority/rerank for web."""
+    stars = item.get('stars')
+    try:
+        stars = int(stars) if stars is not None else 0
+    except (TypeError, ValueError):
+        stars = 0
+    authority = item.get('authority')
+    try:
+        authority = float(authority) if authority is not None and float(authority) >= 0 else 0.0
+    except (TypeError, ValueError):
+        authority = 0.0
+    rerank = item.get('rerank_score')
+    try:
+        rerank = float(rerank) if rerank is not None else 0.0
+    except (TypeError, ValueError):
+        rerank = 0.0
+    if stars:
+        return round(min(100.0, stars ** 0.5), 2)
+    return round(min(100.0, authority * 2.0 + max(0.0, rerank)), 2)
+
+
+def _index_keys(entry):
+    keys = set()
+    repo_key = _repo_key(entry.get('repo'))
+    if repo_key:
+        keys.add(repo_key)
+    for value in (entry.get('id'), entry.get('name')):
+        text = ' '.join(str(value or '').strip().lower().split())
+        if text:
+            keys.add('name:' + text)
+    return keys
+
+
+def _candidate_keys(item):
+    """Identity keys for level matching: repo URL, exact name/title, package page."""
+    keys = set()
+    repo_key = _repo_key(item.get('repo') or item.get('url') or '')
+    if repo_key:
+        keys.add(repo_key)
+    for value in (item.get('name'), item.get('title')):
+        text = ' '.join(str(value or '').strip().lower().split())
+        if text:
+            keys.add('name:' + text)
+    parsed = urllib.parse.urlparse(str(item.get('url') or ''))
+    host = (parsed.hostname or '').lower()
+    parts = [part for part in parsed.path.split('/') if part]
+    if host.endswith('pypi.org') and len(parts) >= 2 and parts[0] == 'project':
+        keys.add('name:' + parts[1].lower())
+    if host.endswith('npmjs.com') and len(parts) >= 2 and parts[0] == 'package':
+        keys.add('name:' + '/'.join(parts[1:]).lower())
+    if host.endswith('crates.io') and len(parts) >= 2 and parts[0] == 'crates':
+        keys.add('name:' + parts[1].lower())
+    if 'pkg.go.dev' in host and parts:
+        keys.add('name:' + parts[-1].split('@')[0].lower())
+    return keys
+
+
+def _relevance(item, query):
+    terms = _terms(query)
+    if not terms:
+        return 0.0
+    haystack = ' '.join([
+        str(item.get('name') or ''), str(item.get('title') or ''),
+        str(item.get('description') or ''),
+        ' '.join(str(topic) for topic in (item.get('topics') or [])),
+    ]).lower()
+    hits = sum(1 for term in terms if term in haystack)
+    return round(hits / len(terms), 2)
+
+
+def _annotate_online(candidates, entries, query=''):
+    """Dedupe across sources, mark curated-index matches and new candidates."""
+    lookup = {}
+    for entry in entries:
+        for key in _index_keys(entry):
+            lookup.setdefault(key, entry)
+    merged = []
+    seen = {}
+    for candidate in candidates:
+        if not isinstance(candidate, dict):
+            continue
+        item = dict(candidate)
+        # Drop obvious dotfiles/config repos that match query words in config text.
+        name = str(item.get('name') or '')
+        if name.startswith('.') or name.endswith('/.config'):
+            continue
+        key = _repo_key(item.get('repo') or item.get('url') or item.get('name') or '')
+        match_keys = _candidate_keys(item)
+        entry = None
+        match_type = None
+        for match_key in match_keys:
+            if match_key in lookup:
+                entry = lookup[match_key]
+                match_type = 'repo' if match_key.startswith('github:') else 'name'
+                break
+        item['known_in_index'] = bool(entry)
+        item['index_id'] = entry.get('id') if entry else None
+        item['index_match'] = match_type
+        item['new_candidate'] = not bool(entry)
+        matched_query = item.pop('matched_query', None)
+        if key and key in seen:
+            existing = seen[key]
+            sources = existing.get('sources') or ([existing.get('source')] if existing.get('source') else [])
+            if item.get('source') and item.get('source') not in sources:
+                sources.append(item.get('source'))
+            existing['sources'] = sources
+            if matched_query:
+                queries = existing.setdefault('matched_queries', [])
+                if matched_query not in queries:
+                    queries.append(matched_query)
+            for field in ('stars', 'language', 'license', 'updated_at', 'archived',
+                          'topics', 'authority', 'rerank_score', 'site_name', 'date'):
+                if existing.get(field) in (None, '', []) and item.get(field) not in (None, '', []):
+                    existing[field] = item.get(field)
+            continue
+        item['sources'] = [item.get('source')] if item.get('source') else []
+        item['matched_queries'] = [matched_query] if matched_query else []
+        seen[key or ('id:' + str(item.get('id')))] = item
+        merged.append(item)
+    for item in merged:
+        short_query = (item.get('matched_queries') or [query])[0] or query
+        item['relevance'] = _relevance(item, short_query)
+        item['rank_score'] = round(_rank_score(item) * (0.4 + 0.6 * item['relevance']), 2)
+    return merged
+
+
+def _run_online(arguments, entries, query, capability, limit):
+    # `sources` alone must not trigger paid requests; online must be explicit.
+    if not bool(arguments.get('online')):
+        return None
+    sources = _parse_sources(arguments.get('sources'), online=True)
+    max_queries = arguments.get('max_queries', 1)
+    if type(max_queries) is not int or not 1 <= max_queries <= 3:
+        max_queries = 1
+    plan = _plan_online_queries(query, capability, max_queries)
+    disabled = os.environ.get('TOOLSEARCH_DISABLE_ONLINE') == '1'
+    per_source = {}
+    errors = []
+    web_requests = web_billable = web_cache_hits = 0
+    github_requests = github_cache_hits = 0
+    raw = []
+    for source in sources:
+        block = {'source': source, 'count': 0, 'candidates': [],
+                 'queries': plan.get(source, []), 'requests': 0, 'cache_hits': 0,
+                 'untrusted': True, 'recommendation_only': True, 'install_allowed': False}
+        if disabled:
+            message = 'online search disabled by TOOLSEARCH_DISABLE_ONLINE'
+            block['error'] = message
+            errors.append(message)
+            per_source[source] = block
+            continue
+        collected = []
+        for short_query in plan.get(source, [])[:max_queries]:
+            cached = _cache_get(source, short_query, limit)
+            if cached is not None:
+                block['cache_hits'] += 1
+                if source == 'web':
+                    web_cache_hits += 1
+                else:
+                    github_cache_hits += 1
+                items = cached.get('candidates') if isinstance(cached, dict) else cached
+                items = items if isinstance(items, list) else []
+            else:
+                try:
+                    if source == 'github':
+                        items = _github_search(short_query, limit)
+                        github_requests += 1
+                    else:
+                        items, billable = _web_search(short_query, count=min(limit, DEFAULT_WEB_COUNT))
+                        web_requests += 1
+                        web_billable += 1 if billable else 0
+                    _cache_put(source, short_query, limit, {'candidates': items})
+                except Exception as exc:
+                    block.setdefault('query_errors', []).append(
+                        {'query': short_query, 'error': str(exc)[:300]})
+                    errors.append(str(exc)[:300])
+                    continue
+            for item in items:
+                if isinstance(item, dict):
+                    copy = dict(item)
+                    copy['matched_query'] = short_query
+                    collected.append(copy)
+                    raw.append(copy)
+        block['candidates'] = collected
+        block['count'] = len(collected)
+        if collected:
+            block['queries'] = plan.get(source, [])
+        elif block.get('query_errors'):
+            block['error'] = block['query_errors'][-1]['error']
+        per_source[source] = block
+    merged = _annotate_online(raw, entries, query=query)
+    known = [item for item in merged if item.get('known_in_index')]
+    new = [item for item in merged if not item.get('known_in_index')]
+    known.sort(key=lambda item: (item.get('rank_score', 0), item.get('stars') or 0), reverse=True)
+    new.sort(key=lambda item: (item.get('rank_score', 0), item.get('stars') or 0), reverse=True)
+    stats = {
+        'web_requests': web_requests,
+        'web_billable_requests': web_billable,
+        'web_cache_hits': web_cache_hits,
+        'github_requests': github_requests,
+        'github_cache_hits': github_cache_hits,
+        'estimated_cost_cny': round(web_billable * WEB_SEARCH_COST_CNY, 4),
+    }
+    online = {
+        'sources': sources,
+        'queries': plan,
+        'max_queries': max_queries,
+        'count': len(merged),
+        'candidates': merged,
+        'known_in_index': known,
+        'new_candidates': new,
+        'per_source': per_source,
+        'stats': stats,
+        'untrusted': True,
+        'recommendation_only': True,
+        'install_allowed': False,
+        'hint_only': True,
+    }
+    if errors and not merged:
+        online['error'] = '; '.join(dict.fromkeys(errors))[:600]
+    return online
 
 
 def _search(arguments):
     entries = _load_index()
     cards = _offline_search(arguments, entries)
     query = str(arguments.get('query') or '')
+    capability = arguments.get('capability')
+    limit = arguments.get('limit', 8)
+    if type(limit) is not int or not 1 <= limit <= 20:
+        limit = 8
     result = {
         'ok': True,
         'tool': 'search',
         'query': query,
-        'capability': arguments.get('capability'),
+        'capability': capability,
         'source': 'curated_index',
         'index_size': len(entries),
         'count': len(cards),
@@ -214,21 +770,18 @@ def _search(arguments):
         'provenance': 'toolsearch',
         'summary': f"curated_index candidates={len(cards)}"
     }
-    if arguments.get('online'):
-        limit = arguments.get('limit', 8)
-        if type(limit) is not int or not 1 <= limit <= 20:
-            limit = 8
-        try:
-            online = _github_search(query, str(arguments.get('capability') or ''), limit)
-            result['online'] = {'source': 'github_search', 'count': len(online),
-                                'candidates': online,
-                                'untrusted': True, 'recommendation_only': True,
-                                'install_allowed': False}
-            result['summary'] += f" github={len(online)}"
-        except Exception as exc:
-            result['online'] = {'source': 'github_search', 'error': str(exc)[:300],
-                                'candidates': [], 'untrusted': True}
-            result['summary'] += ' github=error'
+    online = _run_online(arguments, entries, query, capability, limit)
+    if online is not None:
+        result['online'] = online
+        result['stats'] = online['stats']
+        for source in online.get('sources', []):
+            block = online['per_source'].get(source) or {}
+            if block.get('count'):
+                result['summary'] += f" {source}={block['count']}"
+            elif block.get('error'):
+                result['summary'] += f" {source}=error"
+            else:
+                result['summary'] += f" {source}=0"
     return result
 
 
@@ -266,6 +819,26 @@ def _describe(arguments):
             'install_allowed': False, 'hint_only': True, 'provenance': 'toolsearch'}
 
 
+def _fetch(arguments):
+    url = str(arguments.get('url') or '').strip()
+    try:
+        if os.environ.get('TOOLSEARCH_DISABLE_ONLINE') == '1':
+            raise RuntimeError('online fetch disabled by TOOLSEARCH_DISABLE_ONLINE')
+        page = _web_fetch(url)
+        return {'ok': True, 'tool': 'fetch', 'url': url, 'page': page,
+                'source': 'web_fetch', 'trust': 'untrusted_external',
+                'hint_only': True, 'recommendation_only': True,
+                'install_allowed': False, 'provenance': 'toolsearch',
+                'stats': {'web_fetch_requests': 1,
+                          'estimated_cost_cny': WEB_FETCH_COST_CNY},
+                'summary': 'fetched title=' + str(page.get('title') or '')[:80]}
+    except Exception as exc:
+        return {'ok': False, 'tool': 'fetch', 'url': url, 'error': str(exc)[:300],
+                'hint_only': True, 'recommendation_only': True,
+                'install_allowed': False, 'provenance': 'toolsearch',
+                'summary': 'fetch=error'}
+
+
 def main():
     request = json.load(sys.stdin)
     tool = request.get('tool')
@@ -276,6 +849,8 @@ def main():
         result = _list(arguments)
     elif tool == 'describe':
         result = _describe(arguments)
+    elif tool == 'fetch':
+        result = _fetch(arguments)
     else:
         result = {'ok': False, 'summary': f'unknown tool: {tool}'}
     print(json.dumps(result, ensure_ascii=False))
