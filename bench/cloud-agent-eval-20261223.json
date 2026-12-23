@@ -1,0 +1,98 @@
+{
+  "schema": "cloud-agent-eval/1",
+  "date": "2026-12-23",
+  "description": "Fixed small cloud-agent evaluation set for the online DeepSeek Agent. Covers tool_discovery and autonomous_static_analysis; review/batch are covered by unit tests/route examples only (no synthetic results file). Each task has explicit parameters for cloud-agent and expectations used by tools/run_cloud_eval.py.",
+  "config": "config.json",
+  "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+  "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root",
+  "cost_note": "Cloud eval is tiny: model_requests and online_search/fetch counts are recorded as a cost proxy; no per-token pricing is estimated here.",
+  "tasks": [
+    {
+      "id": "C1-tool-discover-rootfs-audit",
+      "split": "eval",
+      "kind": "tool-discovery",
+      "task": "请对 D:\\chatgpt\\ac15-reference\\squashfs-root 做只读固件安全审计：先用离线工具检索找合适的已接入工具，再选择一个扫描；结束后给出 tool_recommendations 与 hint 边界说明。",
+      "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root",
+      "objective": "fast",
+      "max_rounds": 3,
+      "max_tools": 6,
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": ["insufficient_evidence", "supported"],
+        "min_recommendations": 1,
+        "tools_any": ["plugin.fwsift.scan", "plugin.firmware-auditor.scan"]
+      }
+    },
+    {
+      "id": "C2-tool-discover-discovery-only",
+      "split": "eval",
+      "kind": "tool-discovery",
+      "task": "只做工具发现：从本地离线索引里推荐适合固件 rootfs 静态安全审计的已接入工具，不需要实际扫描；说明哪些已接入，并给出 tool_recommendations。",
+      "objective": "fast",
+      "max_rounds": 2,
+      "max_tools": 2,
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": ["insufficient_evidence", "supported"],
+        "min_recommendations": 1
+      }
+    },
+    {
+      "id": "C3-explore-fromAdvSetLanip-cmdi",
+      "split": "eval",
+      "kind": "explore",
+      "task": "对 fromAdvSetLanip (0x53014) 做只读多轮取证，判断是否存在命令注入：分析请求输入、调用链和危险 sink；若证据不足就给出 insufficient_evidence。",
+      "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+      "seeds": ["0x53014"],
+      "focus": "cmdi",
+      "objective": "fast",
+      "max_rounds": 4,
+      "max_tools": 12,
+      "expects": {
+        "workflow": "autonomous_static_analysis",
+        "completed": true,
+        "allowed_review_statuses": ["insufficient_evidence", "supported"],
+        "tools_any": ["extract_chains", "entry_role"]
+      }
+    },
+    {
+      "id": "C4-explore-sub_42210-cmdi",
+      "split": "eval",
+      "kind": "explore",
+      "task": "对 sub_42210 (0x4257c) 做只读静态分析：观察功能、callers/xrefs 与 extract_chains/entry_role 的结果；证据不足就 finish insufficient_evidence，不要编造 supported。",
+      "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+      "seeds": ["0x4257c"],
+      "focus": "cmdi",
+      "objective": "fast",
+      "max_rounds": 4,
+      "max_tools": 12,
+      "expects": {
+        "workflow": "autonomous_static_analysis",
+        "completed": true,
+        "allowed_review_statuses": ["insufficient_evidence", "supported"],
+        "tools_any": ["extract_chains", "entry_role"]
+      }
+    },
+    {
+      "id": "C5-explore-R7WebsSecurityHandler-cmdi",
+      "split": "eval",
+      "kind": "explore",
+      "task": "对 R7WebsSecurityHandler 相关入口 (0x2f240) 做只读多轮取证，重点检查请求参数到 strcpy 的链；证据充分时可以 supported 并给出 findings。",
+      "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+      "seeds": ["0x2f240"],
+      "focus": "cmdi",
+      "objective": "fast",
+      "max_rounds": 4,
+      "max_tools": 12,
+      "expects": {
+        "workflow": "autonomous_static_analysis",
+        "completed": true,
+        "allowed_review_statuses": ["supported"],
+        "min_findings": 1,
+        "tools_any": ["extract_chains", "entry_role"]
+      }
+    }
+  ]
+}

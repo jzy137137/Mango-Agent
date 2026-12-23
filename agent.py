@@ -2325,7 +2325,7 @@ def main():
             focus=args.focus, objective=args.objective,
             max_rounds=args.max_rounds, max_tool_calls=args.max_tools,
             scope_addresses=args.scope, allow_online=args.allow_online, config=config)
-        print(json.dumps(route, ensure_ascii=False, indent=2))
+        print(json.dumps(route, ensure_ascii=False, indent=2), flush=True)
         if args.dry_run:
             return
         if route.get('requires_user_input'):

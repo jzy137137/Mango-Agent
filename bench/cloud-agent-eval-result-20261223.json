@@ -1,0 +1,638 @@
+{
+  "schema": "cloud-agent-eval-result/1",
+  "created_at": "2026-12-23 14:13:55",
+  "label": "cloud-eval-20261223",
+  "tasks_file": "bench\\cloud-agent-eval-20261223.json",
+  "config": "D:\\chatgpt\\mango-sync\\config.json",
+  "summary": {
+    "tasks": 5,
+    "completed": 4,
+    "checks_passed": 21,
+    "checks_total": 22,
+    "all_checks_pass_tasks": 4,
+    "model_requests_total": 14,
+    "tool_calls_total": 31,
+    "failed_tools_total": 0,
+    "json_repairs_total": 0,
+    "gate_rejections_total": 0,
+    "online_search_requests_total": 0,
+    "online_fetch_requests_total": 0,
+    "recommendations_total": 8,
+    "findings_total": 2,
+    "json_valid_rate_mean": 1.0,
+    "seconds_total_wall": 122.2
+  },
+  "runs": [
+    {
+      "task_id": "C1-tool-discover-rootfs-audit",
+      "kind": "tool-discovery",
+      "config": "D:\\chatgpt\\mango-sync\\config.json",
+      "route": {
+        "schema": "cloud-route/1",
+        "workflow": "tool_discovery",
+        "entrypoint": "tool-discover",
+        "goal": "请对 D:\\chatgpt\\ac15-reference\\squashfs-root 做只读固件安全审计：先用离线工具检索找合适的已接入工具，再选择一个扫描；结束后给出 tool_recommendations 与 hint 边界说明。",
+        "focus": "general",
+        "binary": null,
+        "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root",
+        "seeds": [],
+        "results": null,
+        "candidate": 0,
+        "scope_addresses": [],
+        "tool_allowlist": [
+          "plugin.toolsearch.search",
+          "plugin.firmware-auditor.scan",
+          "plugin.fwsift.scan"
+        ],
+        "limits": {
+          "max_rounds": 3,
+          "max_tool_calls": 6
+        },
+        "objective": "fast",
+        "allow_online": false,
+        "confidence": "high",
+        "source": "rule",
+        "reason": "工具发现关键词或 rootfs 输入，按 tool-discovery 处理",
+        "requires_user_input": [],
+        "candidates": [
+          {
+            "workflow": "tool_discovery",
+            "score": 6
+          },
+          {
+            "workflow": "autonomous_static_analysis",
+            "score": 0
+          },
+          {
+            "workflow": "batch_candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "candidate_review",
+            "score": 0
+          }
+        ],
+        "adjustments": []
+      },
+      "command": [
+        "C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe",
+        "-X",
+        "utf8",
+        "D:\\chatgpt\\mango-sync\\agent.py",
+        "--config",
+        "D:\\chatgpt\\mango-sync\\config.json",
+        "cloud-agent",
+        "请对 D:\\chatgpt\\ac15-reference\\squashfs-root 做只读固件安全审计：先用离线工具检索找合适的已接入工具，再选择一个扫描；结束后给出 tool_recommendations 与 hint 边界说明。",
+        "--rootfs",
+        "D:\\chatgpt\\ac15-reference\\squashfs-root",
+        "--objective",
+        "fast",
+        "--max-rounds",
+        "3",
+        "--max-tools",
+        "6",
+        "--run-dir",
+        "D:\\chatgpt\\mango-sync\\runs\\cloud-eval-cloud-eval-20261223-C1-tool-discover-rootfs-audit-141153"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds_wall": 14.3,
+      "run_dir": "D:\\chatgpt\\mango-sync\\runs\\cloud-eval-cloud-eval-20261223-C1-tool-discover-rootfs-audit-141153",
+      "stdout_tail": "项，其中 55 个内核模块（lib/modules/*.ko）因不可读被跳过。这些仅为工具自报的加固/卫生提示，不能据此确认任何漏洞。\nTool recommendations: [{\"tool\": \"plugin.firmware-auditor.scan\", \"used\": true, \"why\": \"已接入且经过沙箱验证，可对解包 rootfs 做只读静态 posture 审计（ELF 加固、权限卫生、密钥/证书），本次即用它产出 hint-only 报告；注意其结果为加固/卫生提示，非漏洞确认。\"}, {\"tool\": \"plugin.toolsearch.search\", \"used\": true, \"why\": \"离线能力索引检索，用于在动手前确认可用且已接入的工具（本次确认 firmware-auditor 与 fwsift 为可用候选），不下载不安装。\"}, {\"tool\": \"plugin.fwsift.scan\", \"used\": false, \"why\": \"同为已接入、离线、只读的 rootfs 快速检查器（默认凭据、密钥、调试服务、ELF 硬化、SBOM），本轮因工具调用上限未运行，可作为下一步的互补扫描。\"}, {\"tool\": \"unblob / Binwalk\", \"used\": false, \"why\": \"索引中仅作为提取器候选，未接入本轮允许的工具集且未验证；若需从原始镜像重新提取 rootfs 才相关，本任务已提供解包目录，暂不需要。\"}, {\"tool\": \"EMBA / cve-bin-tool\", \"used\": false, \"why\": \"索引中标记 integrated=false、local_status=unknown，且 EMBA 依赖 Linux/Docker、成本较高；仅作候选参考，不在本轮可调用范围内。\"}]\n",
+      "stderr_tail": "Executing: C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe -X utf8 D:\\chatgpt\\mango-sync\\agent.py --config D:\\chatgpt\\mango-sync\\config.json tool-discover 请对 D:\\chatgpt\\ac15-reference\\squashfs-root 做只读固件安全审计：先用离线工具检索找合适的已接入工具，再选择一个扫描；结束后给出 tool_recommendations 与 hint 边界说明。 --objective fast --max-rounds 3 --max-tools 6 --tools plugin.toolsearch.search,plugin.firmware-auditor.scan,plugin.fwsift.scan --run-dir D:\\chatgpt\\mango-sync\\runs\\cloud-eval-cloud-eval-20261223-C1-tool-discover-rootfs-audit-141153\n",
+      "status": "completed",
+      "rounds": 2,
+      "tool_calls": 2,
+      "model_requests": 2,
+      "json_repairs": 0,
+      "json_valid_rate_first_pass": 1.0,
+      "failed_tools": 0,
+      "gate_rejections": 0,
+      "tools_used": [
+        "plugin.toolsearch.search",
+        "plugin.firmware-auditor.scan"
+      ],
+      "online_search_requests": 0,
+      "online_fetch_requests": 0,
+      "review_status": "insufficient_evidence",
+      "findings_n": 0,
+      "recommendations_n": 5,
+      "seconds": 13.89,
+      "evidence_n": 2,
+      "checks": {
+        "workflow": true,
+        "completed": true,
+        "review_status": true,
+        "recommendations": true,
+        "tools_any": true
+      },
+      "checks_passed": 5,
+      "checks_total": 5,
+      "all_checks_pass": true
+    },
+    {
+      "task_id": "C2-tool-discover-discovery-only",
+      "kind": "tool-discovery",
+      "config": "D:\\chatgpt\\mango-sync\\config.json",
+      "route": {
+        "schema": "cloud-route/1",
+        "workflow": "tool_discovery",
+        "entrypoint": "tool-discover",
+        "goal": "只做工具发现：从本地离线索引里推荐适合固件 rootfs 静态安全审计的已接入工具，不需要实际扫描；说明哪些已接入，并给出 tool_recommendations。",
+        "focus": "general",
+        "binary": null,
+        "rootfs": null,
+        "seeds": [],
+        "results": null,
+        "candidate": 0,
+        "scope_addresses": [],
+        "tool_allowlist": [
+          "plugin.toolsearch.search",
+          "plugin.firmware-auditor.scan",
+          "plugin.fwsift.scan"
+        ],
+        "limits": {
+          "max_rounds": 2,
+          "max_tool_calls": 2
+        },
+        "objective": "fast",
+        "allow_online": false,
+        "confidence": "high",
+        "source": "rule",
+        "reason": "工具发现关键词或 rootfs 输入，按 tool-discovery 处理",
+        "requires_user_input": [],
+        "candidates": [
+          {
+            "workflow": "tool_discovery",
+            "score": 4
+          },
+          {
+            "workflow": "autonomous_static_analysis",
+            "score": 0
+          },
+          {
+            "workflow": "batch_candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "candidate_review",
+            "score": 0
+          }
+        ],
+        "adjustments": []
+      },
+      "command": [
+        "C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe",
+        "-X",
+        "utf8",
+        "D:\\chatgpt\\mango-sync\\agent.py",
+        "--config",
+        "D:\\chatgpt\\mango-sync\\config.json",
+        "cloud-agent",
+        "只做工具发现：从本地离线索引里推荐适合固件 rootfs 静态安全审计的已接入工具，不需要实际扫描；说明哪些已接入，并给出 tool_recommendations。",
+        "--objective",
+        "fast",
+        "--max-rounds",
+        "2",
+        "--max-tools",
+        "2",
+        "--run-dir",
+        "D:\\chatgpt\\mango-sync\\runs\\cloud-eval-cloud-eval-20261223-C2-tool-discover-discovery-only-141207"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds_wall": 8.9,
+      "run_dir": "D:\\chatgpt\\mango-sync\\runs\\cloud-eval-cloud-eval-20261223-C2-tool-discover-discovery-only-141207",
+      "stdout_tail": "completed\nReview: insufficient_evidence - 任务为纯工具发现，已用 plugin.toolsearch.search 离线检索固件 rootfs 静态安全审计工具（index_size=17，返回 8 个候选）。离线索引显示已接入且适合该任务的工具为 firmware-auditor（rootfs 静态姿态审计：ELF 加固、权限、密钥、可写路径）、fwsift（离线快速检查：默认凭据/密钥/调试服务/弱 ELF 加固/SBOM）与 fwmap（固件静态分析，部分功能需 Ghidra）；同索引中 binwalk 虽标记 integrated，但定位为解包/签名扫描而非静态安全审计。EMBA、unblob、Firmadyne 等未接入。以上均为离线索引元数据提示，未执行任何扫描，不能作为漏洞或结论证据。\nTool recommendations: [{\"tool\": \"plugin.firmware-auditor.scan\", \"used\": false, \"why\": \"离线索引中唯一直接面向 rootfs 静态安全姿态审计且已接入的工具（ELF 加固、文件权限、嵌入式密钥、全局可写路径）；因任务未给出 rootfs 路径故未执行，仅作推荐。\"}, {\"tool\": \"plugin.fwsift.scan\", \"used\": false, \"why\": \"已接入的轻量离线快速检查扫描器，适合 rootfs 基线排查（默认凭据/密钥/调试服务/弱 ELF 加固/SBOM）；本次仅为工具发现，未执行。\"}, {\"tool\": \"plugin.toolsearch.search\", \"used\": true, \"why\": \"本次实际使用的离线工具索引检索入口，已产出候选清单与 integrated 标记，用于回答『哪些已接入』。\"}]\n",
+      "stderr_tail": "Executing: C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe -X utf8 D:\\chatgpt\\mango-sync\\agent.py --config D:\\chatgpt\\mango-sync\\config.json tool-discover 只做工具发现：从本地离线索引里推荐适合固件 rootfs 静态安全审计的已接入工具，不需要实际扫描；说明哪些已接入，并给出 tool_recommendations。 --objective fast --max-rounds 2 --max-tools 2 --tools plugin.toolsearch.search,plugin.firmware-auditor.scan,plugin.fwsift.scan --run-dir D:\\chatgpt\\mango-sync\\runs\\cloud-eval-cloud-eval-20261223-C2-tool-discover-discovery-only-141207\n",
+      "status": "completed",
+      "rounds": 2,
+      "tool_calls": 1,
+      "model_requests": 2,
+      "json_repairs": 0,
+      "json_valid_rate_first_pass": 1.0,
+      "failed_tools": 0,
+      "gate_rejections": 0,
+      "tools_used": [
+        "plugin.toolsearch.search"
+      ],
+      "online_search_requests": 0,
+      "online_fetch_requests": 0,
+      "review_status": "insufficient_evidence",
+      "findings_n": 0,
+      "recommendations_n": 3,
+      "seconds": 8.46,
+      "evidence_n": 1,
+      "checks": {
+        "workflow": true,
+        "completed": true,
+        "review_status": true,
+        "recommendations": true
+      },
+      "checks_passed": 4,
+      "checks_total": 4,
+      "all_checks_pass": true
+    },
+    {
+      "task_id": "C3-explore-fromAdvSetLanip-cmdi",
+      "kind": "explore",
+      "config": "D:\\chatgpt\\mango-sync\\config.json",
+      "route": {
+        "schema": "cloud-route/1",
+        "workflow": "autonomous_static_analysis",
+        "entrypoint": "explore",
+        "goal": "对 fromAdvSetLanip (0x53014) 做只读多轮取证，判断是否存在命令注入：分析请求输入、调用链和危险 sink；若证据不足就给出 insufficient_evidence。",
+        "focus": "cmdi",
+        "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+        "rootfs": null,
+        "seeds": [
+          "0x53014"
+        ],
+        "results": null,
+        "candidate": 0,
+        "scope_addresses": [],
+        "tool_allowlist": [
+          "decompile",
+          "decompiler_info",
+          "def_use",
+          "callers",
+          "callees",
+          "xrefs",
+          "function_by_name",
+          "function_at",
+          "strings",
+          "extract_chains",
+          "classify_source",
+          "entry_role",
+          "map_endpoints",
+          "auth_profile",
+          "flow_chains",
+          "backward_slices",
+          "functions",
+          "string_page",
+          "candidate_queue"
+        ],
+        "limits": {
+          "max_rounds": 4,
+          "max_tool_calls": 12
+        },
+        "objective": "fast",
+        "allow_online": false,
+        "confidence": "high",
+        "source": "rule",
+        "reason": "提供了 --binary，按自主静态分析（explore）处理",
+        "requires_user_input": [],
+        "candidates": [
+          {
+            "workflow": "autonomous_static_analysis",
+            "score": 2
+          },
+          {
+            "workflow": "batch_candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "tool_discovery",
+            "score": 0
+          }
+        ],
+        "adjustments": []
+      },
+      "command": [
+        "C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe",
+        "-X",
+        "utf8",
+        "D:\\chatgpt\\mango-sync\\agent.py",
+        "--config",
+        "D:\\chatgpt\\mango-sync\\config.json",
+        "cloud-agent",
+        "对 fromAdvSetLanip (0x53014) 做只读多轮取证，判断是否存在命令注入：分析请求输入、调用链和危险 sink；若证据不足就给出 insufficient_evidence。",
+        "--binary",
+        "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+        "--focus",
+        "cmdi",
+        "--objective",
+        "fast",
+        "--max-rounds",
+        "4",
+        "--max-tools",
+        "12",
+        "--seed",
+        "0x53014",
+        "--run-dir",
+        "D:\\chatgpt\\mango-sync\\runs\\cloud-eval-cloud-eval-20261223-C3-explore-fromAdvSetLanip-cmdi-141216"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds_wall": 32.6,
+      "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261223-141216-8bc183",
+      "stdout_tail": "\",\n    \"functions\",\n    \"string_page\",\n    \"candidate_queue\"\n  ],\n  \"limits\": {\n    \"max_rounds\": 4,\n    \"max_tool_calls\": 12\n  },\n  \"objective\": \"fast\",\n  \"allow_online\": false,\n  \"confidence\": \"high\",\n  \"source\": \"rule\",\n  \"reason\": \"提供了 --binary，按自主静态分析（explore）处理\",\n  \"requires_user_input\": [],\n  \"candidates\": [\n    {\n      \"workflow\": \"autonomous_static_analysis\",\n      \"score\": 2\n    },\n    {\n      \"workflow\": \"batch_candidate_review\",\n      \"score\": 0\n    },\n    {\n      \"workflow\": \"candidate_review\",\n      \"score\": 0\n    },\n    {\n      \"workflow\": \"tool_discovery\",\n      \"score\": 0\n    }\n  ],\n  \"adjustments\": []\n}\nRun directory: D:\\chatgpt\\mango-sync\\runs\\explore-20261223-141216-8bc183\nRun directory: D:\\chatgpt\\mango-sync\\runs\\explore-20261223-141216-8bc183\nStatus: budget_exhausted\n",
+      "stderr_tail": "Executing: C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe -X utf8 D:\\chatgpt\\mango-sync\\agent.py --config D:\\chatgpt\\mango-sync\\config.json explore D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin --focus cmdi --mode api --objective fast --max-rounds 4 --max-tools 12 --tools decompile,decompiler_info,def_use,callers,callees,xrefs,function_by_name,function_at,strings,extract_chains,classify_source,entry_role,map_endpoints,auth_profile,flow_chains,backward_slices,functions,string_page,candidate_queue --task 对 fromAdvSetLanip (0x53014) 做只读多轮取证，判断是否存在命令注入：分析请求输入、调用链和危险 sink；若证据不足就给出 insufficient_evidence。 --seed 0x53014\n",
+      "status": "budget_exhausted",
+      "rounds": 4,
+      "tool_calls": 11,
+      "model_requests": 4,
+      "json_repairs": 0,
+      "json_valid_rate_first_pass": 1.0,
+      "failed_tools": 0,
+      "gate_rejections": 0,
+      "tools_used": [
+        "functions",
+        "string_page",
+        "decompile",
+        "extract_chains",
+        "entry_role",
+        "classify_source",
+        "callees",
+        "function_by_name"
+      ],
+      "online_search_requests": 0,
+      "online_fetch_requests": 0,
+      "review_status": "insufficient_evidence",
+      "findings_n": 0,
+      "recommendations_n": 0,
+      "seconds": 32.12,
+      "evidence_n": 11,
+      "checks": {
+        "workflow": true,
+        "completed": false,
+        "review_status": true,
+        "tools_any": true
+      },
+      "checks_passed": 3,
+      "checks_total": 4,
+      "all_checks_pass": false
+    },
+    {
+      "task_id": "C4-explore-sub_42210-cmdi",
+      "kind": "explore",
+      "config": "D:\\chatgpt\\mango-sync\\config.json",
+      "route": {
+        "schema": "cloud-route/1",
+        "workflow": "autonomous_static_analysis",
+        "entrypoint": "explore",
+        "goal": "对 sub_42210 (0x4257c) 做只读静态分析：观察功能、callers/xrefs 与 extract_chains/entry_role 的结果；证据不足就 finish insufficient_evidence，不要编造 supported。",
+        "focus": "cmdi",
+        "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+        "rootfs": null,
+        "seeds": [
+          "0x4257c"
+        ],
+        "results": null,
+        "candidate": 0,
+        "scope_addresses": [],
+        "tool_allowlist": [
+          "decompile",
+          "decompiler_info",
+          "def_use",
+          "callers",
+          "callees",
+          "xrefs",
+          "function_by_name",
+          "function_at",
+          "strings",
+          "extract_chains",
+          "classify_source",
+          "entry_role",
+          "map_endpoints",
+          "auth_profile",
+          "flow_chains",
+          "backward_slices",
+          "functions",
+          "string_page",
+          "candidate_queue"
+        ],
+        "limits": {
+          "max_rounds": 4,
+          "max_tool_calls": 12
+        },
+        "objective": "fast",
+        "allow_online": false,
+        "confidence": "high",
+        "source": "rule",
+        "reason": "提供了 --binary，按自主静态分析（explore）处理",
+        "requires_user_input": [],
+        "candidates": [
+          {
+            "workflow": "autonomous_static_analysis",
+            "score": 2
+          },
+          {
+            "workflow": "batch_candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "tool_discovery",
+            "score": 0
+          }
+        ],
+        "adjustments": []
+      },
+      "command": [
+        "C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe",
+        "-X",
+        "utf8",
+        "D:\\chatgpt\\mango-sync\\agent.py",
+        "--config",
+        "D:\\chatgpt\\mango-sync\\config.json",
+        "cloud-agent",
+        "对 sub_42210 (0x4257c) 做只读静态分析：观察功能、callers/xrefs 与 extract_chains/entry_role 的结果；证据不足就 finish insufficient_evidence，不要编造 supported。",
+        "--binary",
+        "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+        "--focus",
+        "cmdi",
+        "--objective",
+        "fast",
+        "--max-rounds",
+        "4",
+        "--max-tools",
+        "12",
+        "--seed",
+        "0x4257c",
+        "--run-dir",
+        "D:\\chatgpt\\mango-sync\\runs\\cloud-eval-cloud-eval-20261223-C4-explore-sub_42210-cmdi-141248"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds_wall": 30.1,
+      "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261223-141249-4d6886",
+      "stdout_tail": "_slices\",\n    \"functions\",\n    \"string_page\",\n    \"candidate_queue\"\n  ],\n  \"limits\": {\n    \"max_rounds\": 4,\n    \"max_tool_calls\": 12\n  },\n  \"objective\": \"fast\",\n  \"allow_online\": false,\n  \"confidence\": \"high\",\n  \"source\": \"rule\",\n  \"reason\": \"提供了 --binary，按自主静态分析（explore）处理\",\n  \"requires_user_input\": [],\n  \"candidates\": [\n    {\n      \"workflow\": \"autonomous_static_analysis\",\n      \"score\": 2\n    },\n    {\n      \"workflow\": \"batch_candidate_review\",\n      \"score\": 0\n    },\n    {\n      \"workflow\": \"candidate_review\",\n      \"score\": 0\n    },\n    {\n      \"workflow\": \"tool_discovery\",\n      \"score\": 0\n    }\n  ],\n  \"adjustments\": []\n}\nRun directory: D:\\chatgpt\\mango-sync\\runs\\explore-20261223-141249-4d6886\nRun directory: D:\\chatgpt\\mango-sync\\runs\\explore-20261223-141249-4d6886\nStatus: completed\n",
+      "stderr_tail": "Executing: C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe -X utf8 D:\\chatgpt\\mango-sync\\agent.py --config D:\\chatgpt\\mango-sync\\config.json explore D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin --focus cmdi --mode api --objective fast --max-rounds 4 --max-tools 12 --tools decompile,decompiler_info,def_use,callers,callees,xrefs,function_by_name,function_at,strings,extract_chains,classify_source,entry_role,map_endpoints,auth_profile,flow_chains,backward_slices,functions,string_page,candidate_queue --task 对 sub_42210 (0x4257c) 做只读静态分析：观察功能、callers/xrefs 与 extract_chains/entry_role 的结果；证据不足就 finish insufficient_evidence，不要编造 supported。 --seed 0x4257c\n",
+      "status": "completed",
+      "rounds": 2,
+      "tool_calls": 7,
+      "model_requests": 2,
+      "json_repairs": 0,
+      "json_valid_rate_first_pass": 1.0,
+      "failed_tools": 0,
+      "gate_rejections": 0,
+      "tools_used": [
+        "functions",
+        "string_page",
+        "decompile",
+        "entry_role",
+        "extract_chains",
+        "classify_source",
+        "callers"
+      ],
+      "online_search_requests": 0,
+      "online_fetch_requests": 0,
+      "review_status": "insufficient_evidence",
+      "findings_n": 1,
+      "recommendations_n": 0,
+      "seconds": 29.68,
+      "evidence_n": 7,
+      "checks": {
+        "workflow": true,
+        "completed": true,
+        "review_status": true,
+        "tools_any": true
+      },
+      "checks_passed": 4,
+      "checks_total": 4,
+      "all_checks_pass": true
+    },
+    {
+      "task_id": "C5-explore-R7WebsSecurityHandler-cmdi",
+      "kind": "explore",
+      "config": "D:\\chatgpt\\mango-sync\\config.json",
+      "route": {
+        "schema": "cloud-route/1",
+        "workflow": "autonomous_static_analysis",
+        "entrypoint": "explore",
+        "goal": "对 R7WebsSecurityHandler 相关入口 (0x2f240) 做只读多轮取证，重点检查请求参数到 strcpy 的链；证据充分时可以 supported 并给出 findings。",
+        "focus": "cmdi",
+        "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+        "rootfs": null,
+        "seeds": [
+          "0x2f240"
+        ],
+        "results": null,
+        "candidate": 0,
+        "scope_addresses": [],
+        "tool_allowlist": [
+          "decompile",
+          "decompiler_info",
+          "def_use",
+          "callers",
+          "callees",
+          "xrefs",
+          "function_by_name",
+          "function_at",
+          "strings",
+          "extract_chains",
+          "classify_source",
+          "entry_role",
+          "map_endpoints",
+          "auth_profile",
+          "flow_chains",
+          "backward_slices",
+          "functions",
+          "string_page",
+          "candidate_queue"
+        ],
+        "limits": {
+          "max_rounds": 4,
+          "max_tool_calls": 12
+        },
+        "objective": "fast",
+        "allow_online": false,
+        "confidence": "high",
+        "source": "rule",
+        "reason": "提供了 --binary，按自主静态分析（explore）处理",
+        "requires_user_input": [],
+        "candidates": [
+          {
+            "workflow": "autonomous_static_analysis",
+            "score": 2
+          },
+          {
+            "workflow": "batch_candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "tool_discovery",
+            "score": 0
+          }
+        ],
+        "adjustments": []
+      },
+      "command": [
+        "C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe",
+        "-X",
+        "utf8",
+        "D:\\chatgpt\\mango-sync\\agent.py",
+        "--config",
+        "D:\\chatgpt\\mango-sync\\config.json",
+        "cloud-agent",
+        "对 R7WebsSecurityHandler 相关入口 (0x2f240) 做只读多轮取证，重点检查请求参数到 strcpy 的链；证据充分时可以 supported 并给出 findings。",
+        "--binary",
+        "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+        "--focus",
+        "cmdi",
+        "--objective",
+        "fast",
+        "--max-rounds",
+        "4",
+        "--max-tools",
+        "12",
+        "--seed",
+        "0x2f240",
+        "--run-dir",
+        "D:\\chatgpt\\mango-sync\\runs\\cloud-eval-cloud-eval-20261223-C5-explore-R7WebsSecurityHandler-cmdi-141318"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds_wall": 36.3,
+      "run_dir": "D:\\chatgpt\\mango-sync\\runs\\explore-20261223-141319-11d9a1",
+      "stdout_tail": "_slices\",\n    \"functions\",\n    \"string_page\",\n    \"candidate_queue\"\n  ],\n  \"limits\": {\n    \"max_rounds\": 4,\n    \"max_tool_calls\": 12\n  },\n  \"objective\": \"fast\",\n  \"allow_online\": false,\n  \"confidence\": \"high\",\n  \"source\": \"rule\",\n  \"reason\": \"提供了 --binary，按自主静态分析（explore）处理\",\n  \"requires_user_input\": [],\n  \"candidates\": [\n    {\n      \"workflow\": \"autonomous_static_analysis\",\n      \"score\": 2\n    },\n    {\n      \"workflow\": \"batch_candidate_review\",\n      \"score\": 0\n    },\n    {\n      \"workflow\": \"candidate_review\",\n      \"score\": 0\n    },\n    {\n      \"workflow\": \"tool_discovery\",\n      \"score\": 0\n    }\n  ],\n  \"adjustments\": []\n}\nRun directory: D:\\chatgpt\\mango-sync\\runs\\explore-20261223-141319-11d9a1\nRun directory: D:\\chatgpt\\mango-sync\\runs\\explore-20261223-141319-11d9a1\nStatus: completed\n",
+      "stderr_tail": "Executing: C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe -X utf8 D:\\chatgpt\\mango-sync\\agent.py --config D:\\chatgpt\\mango-sync\\config.json explore D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin --focus cmdi --mode api --objective fast --max-rounds 4 --max-tools 12 --tools decompile,decompiler_info,def_use,callers,callees,xrefs,function_by_name,function_at,strings,extract_chains,classify_source,entry_role,map_endpoints,auth_profile,flow_chains,backward_slices,functions,string_page,candidate_queue --task 对 R7WebsSecurityHandler 相关入口 (0x2f240) 做只读多轮取证，重点检查请求参数到 strcpy 的链；证据充分时可以 supported 并给出 findings。 --seed 0x2f240\n",
+      "status": "completed",
+      "rounds": 4,
+      "tool_calls": 10,
+      "model_requests": 4,
+      "json_repairs": 0,
+      "json_valid_rate_first_pass": 1.0,
+      "failed_tools": 0,
+      "gate_rejections": 0,
+      "tools_used": [
+        "functions",
+        "string_page",
+        "decompile",
+        "extract_chains",
+        "entry_role",
+        "classify_source",
+        "function_by_name"
+      ],
+      "online_search_requests": 0,
+      "online_fetch_requests": 0,
+      "review_status": "supported",
+      "findings_n": 1,
+      "recommendations_n": 0,
+      "seconds": 35.87,
+      "evidence_n": 10,
+      "checks": {
+        "workflow": true,
+        "completed": true,
+        "review_status": true,
+        "findings": true,
+        "tools_any": true
+      },
+      "checks_passed": 5,
+      "checks_total": 5,
+      "all_checks_pass": true
+    }
+  ]
+}
