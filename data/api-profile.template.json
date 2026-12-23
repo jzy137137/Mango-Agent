@@ -1,0 +1,75 @@
+{
+  "schema": "fwmap-inspired-api-profile/1",
+  "_assembly_notes": [
+    "Copy this file to data/<vendor>-<model>-api-profile.json and point config.flow_api_profile at it.",
+    "Only studied, evidence-backed facts belong here. Engine code must remain vendor-neutral.",
+    "return_sources are request getter function names that were proven to return attacker-controlled data.",
+    "object_dispatch_chains are reviewed witnesses for object-field and function-table paths.",
+    "After adding a witness, compare Study with and without the profile and record both numbers."
+  ],
+  "return_sources": [
+    "<request value getter helper name>"
+  ],
+  "out_sinks": {
+    "<optional out-param wrapper name>": 0
+  },
+  "copy_wrappers": {
+    "<optional manual copy helper name>": {
+      "source_index": 1,
+      "destination_index": 0
+    }
+  },
+  "object_dispatch_chains": [
+    {
+      "function": "<handler function name>",
+      "address": "0x00000000",
+      "source": {
+        "api": "<source api e.g. getenv>",
+        "kind": "external_direct",
+        "source_param": "<parameter name>"
+      },
+      "sink": {
+        "api": "<dangerous sink e.g. system>",
+        "arguments": [
+          "<sink argument expression>"
+        ],
+        "argument_index": 0,
+        "via": "<variable>",
+        "sink_category": "cmdi"
+      },
+      "sink_verified": true,
+      "path": [
+        {
+          "kind": "object_field_write",
+          "function": "<producer function>",
+          "argument_index": 0,
+          "field": "a1[n]",
+          "offset": 0,
+          "source_param": "<parameter name>"
+        },
+        {
+          "kind": "function_table_dispatch",
+          "function": "<dispatcher function>",
+          "argument_index": 2,
+          "table": "<dispatch table symbol>",
+          "index": 26,
+          "target": "<target function>"
+        },
+        {
+          "kind": "object_field_alias",
+          "function": "<target function>",
+          "argument_index": 1,
+          "field": "a2[n]",
+          "same_as": "a1[n]",
+          "offset": 0
+        },
+        {
+          "kind": "command_sink",
+          "function": "<target function>",
+          "sink": "<system>"
+        }
+      ],
+      "note": "Reviewed manual proof; replace every placeholder with actual evidence."
+    }
+  ]
+}

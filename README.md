@@ -66,6 +66,12 @@ Agent 不经 shell 启动入口，通过 stdin 发送一条 `agent-plugin/1` JSO
 下还需要先启动 `cfmd`、准备 `/proc`、`/sys`、LAN 地址和 NVRAM shim；这些是
 目标环境前置条件，Mango 不代替安装。以下示例中的路径替换为实际路径：
 
+> 可复用的 API profile 装配与动态触发验证步骤见
+> [profile 装配 Playbook](docs/2026-12-25-api-profile-装配与动态验证-Playbook.md)。
+> 数据模板在 `data/api-profile.template.json`；DIR-816L 2.06.B01 的
+> `return_sources` / `object_dispatch_chains` 实例在
+> `data/dlink-dir816l-api-profile.json`。engine 不包含厂商名或地址。
+
 ```powershell
 # 动态验证（也可用 study --dynamic 在静态完成后自动接上）
 python -X utf8 agent.py dyn runs\study-xxx --rootfs D:\fw\squashfs-root --host 192.168.0.1 `

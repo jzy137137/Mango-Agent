@@ -55,3 +55,37 @@ def chains_for_function(profile, function_name, address):
             'missing_evidence': [],
         })
     return rows
+
+
+def validate_object_dispatch_profile(profile):
+    """Return human-readable issues for malformed reviewed witnesses.
+
+    This is intentionally data-only validation: it does not claim that the
+    addresses/fields are true for the binary.  It catches the common profile
+    assembly mistakes (missing source/sink, missing path, no match selector).
+    """
+    issues = []
+    entries = (profile or {}).get('object_dispatch_chains') or []
+    if not isinstance(entries, list):
+        return ['object_dispatch_chains must be a list']
+    for index, entry in enumerate(entries):
+        where = f'object_dispatch_chains[{index}]'
+        if not isinstance(entry, dict):
+            issues.append(f'{where} is not an object')
+            continue
+        if not entry.get('function') and not entry.get('address'):
+            issues.append(f'{where} lacks function/address match selector')
+        source = entry.get('source')
+        sink = entry.get('sink')
+        if not isinstance(source, dict) or not source.get('api'):
+            issues.append(f'{where}.source.api is required')
+        if not isinstance(sink, dict) or not sink.get('api'):
+            issues.append(f'{where}.sink.api is required')
+        elif not isinstance(sink.get('arguments'), list):
+            issues.append(f'{where}.sink.arguments should be a list')
+        path = entry.get('path')
+        if not isinstance(path, list) or not path:
+            issues.append(f'{where}.path should be a non-empty list')
+        elif any(not isinstance(step, dict) for step in path):
+            issues.append(f'{where}.path entries should be objects')
+    return issues
