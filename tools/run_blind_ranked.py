@@ -24,6 +24,10 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from tools import prefilter_gate  # noqa: E402
+
 AGENT = ROOT / 'agent.py'
 RUN_DIR_RE = re.compile(r'^Run directory:\s*(.+?)\s*$', re.MULTILINE)
 TASK_TEMPLATE = ('只分析候选函数 {name} {address}，判断是否存在命令注入或缓冲区溢出等风险；'
@@ -165,6 +169,8 @@ def summarize(runs, *, selected_n, truth_in_selected, negatives_in_selected, cve
         'truth_in_selected': truth_in_selected,
         'negatives_in_selected': negatives_in_selected,
         'processed': len(runs),
+        'prefiltered_candidates': sum(1 for r in runs if r.get('prefiltered')),
+        'api_processed': sum(1 for r in runs if not r.get('prefiltered')),
         'completed': sum(1 for r in runs if r.get('status') == 'completed'),
         'model_error': sum(1 for r in runs if r.get('status') == 'model_error'),
         'truth_supported': len(tp),
@@ -189,6 +195,29 @@ def summarize(runs, *, selected_n, truth_in_selected, negatives_in_selected, cve
         'non_truth_supported_cases': [{'name': r.get('name'), 'address': r.get('address'),
                                         'titles': r.get('supported_titles')} for r in fp],
         'negative_hit_cases': [r.get('name') for r in neg_hits],
+    }
+
+
+def prefiltered_candidate_result(candidate, gate, index, label, ctx):
+    addr = _hex(candidate['address'])
+    truth_case = ctx['by_addr'].get(addr)
+    is_truth = truth_case is not None
+    is_negative = addr in ctx['neg_addrs']
+    # truth/negative flags are scoring-only; local gate never sees them.
+    return {
+        'run_index': index, 'name': candidate.get('name'), 'address': candidate['address'],
+        'truth': is_truth, 'truth_name': truth_case['name'] if truth_case else None,
+        'negative': is_negative,
+        'found_supported_at_candidate': False, 'any_supported': False,
+        'supported_n': 0, 'truth_supported': False, 'non_truth_supported': False,
+        'negative_hit': False, 'cves': [], 'status': 'prefiltered',
+        'review_status': 'insufficient_evidence', 'rounds': 0, 'tool_calls': 0,
+        'model_requests': 0, 'total_tokens': 0, 'prompt_tokens': 0,
+        'completion_tokens': 0, 'seconds': 0, 'seconds_wall': 0,
+        'finish_normalizations': 0, 'run_dir': None, 'supported_titles': [],
+        'prefiltered': True, 'prefilter_reason': gate.get('reason'),
+        'prefilter_chain_count': gate.get('chain_count'), 'prefilter_role': gate.get('role'),
+        'label': label,
     }
 
 
@@ -243,6 +272,9 @@ def main():
     p.add_argument('--task-template', default=TASK_TEMPLATE)
     p.add_argument('--label', default='blind-ranked-pilot')
     p.add_argument('--record', default='')
+    p.add_argument('--strict-prefilter', action='store_true',
+                   help='run extract_chains/entry_role locally first; skip the LLM for candidates '
+                        'that can never pass the strict supported guard (no chain / not handler).')
     args = p.parse_args()
     truth, by_addr, cve_to_func, neg_addrs = load_context(args.truth, args.negatives)
     binary = args.binary or truth.get('binary')
@@ -255,6 +287,7 @@ def main():
               'created_at': time.strftime('%Y-%m-%d %H:%M:%S'),
               'label': args.label, 'binary': binary,
               'binary_sha256': truth.get('binary_sha256'),
+              'strict_prefilter': bool(args.strict_prefilter),
               'truth_file': str(args.truth), 'negatives_file': str(args.negatives),
               'candidates_file': str(args.candidates), 'role': args.role,
               'offset': args.offset, 'limit': args.limit,
@@ -263,10 +296,28 @@ def main():
                           'workers': args.workers, 'timeout': args.timeout},
               'runs': [], 'summary': {}}
     ctx = {'by_addr': by_addr, 'cve_to_func': cve_to_func, 'neg_addrs': neg_addrs}
+    prefilter_backend = None
+    if args.strict_prefilter:
+        import agent
+        try:
+            prefilter_backend = agent.create_ida(agent.read_json(args.config))
+            print('strict prefilter enabled; backend=', type(prefilter_backend).__name__, flush=True)
+        except Exception as exc:  # noqa: BLE001
+            print('strict prefilter unavailable (fail open):', type(exc).__name__, str(exc)[:200], flush=True)
 
     def job(pair):
         i, c = pair
         print(f'=== ranked candidate {i}/{len(candidates)}: {c.get("name")} {c["address"]} ...', flush=True)
+        if prefilter_backend is not None:
+            gate = prefilter_gate.evaluate(
+                prefilter_backend, name=c.get('name') or '', address=c['address'],
+                expected_sha256=truth.get('binary_sha256'))
+            if gate.get('skip'):
+                r = prefiltered_candidate_result(c, gate, i, args.label, ctx)
+                print(json.dumps({k: r.get(k) for k in ('run_index', 'name', 'status',
+                                                        'prefilter_reason', 'prefilter_chain_count',
+                                                        'prefilter_role')}, ensure_ascii=False), flush=True)
+                return r
         r = run_one(c, binary, args.config, args.focus, args.objective, args.max_rounds,
                     args.max_tools, args.timeout, args.label, i, args.task_template, ctx)
         print(json.dumps({k: r.get(k) for k in (

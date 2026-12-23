@@ -24,6 +24,10 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from tools import prefilter_gate  # noqa: E402
+
 AGENT = ROOT / 'agent.py'
 RUN_DIR_RE = re.compile(r'^Run directory:\s*(.+?)\s*$', re.MULTILINE)
 
@@ -165,6 +169,31 @@ def run_one(case, binary, config_path, *, entry, objective, max_rounds, max_tool
     return result
 
 
+def prefiltered_result(case, gate, label):
+    """A zero-API result for a case that cannot pass the strict supported guard."""
+    truth = case.get('label') != 'negative'
+    return {
+        'case': case['name'], 'truth': case.get('truth'), 'address': case.get('address'),
+        'label': case.get('label'), 'focus': case.get('focus'),
+        'status': 'prefiltered', 'review_status': 'insufficient_evidence',
+        'findings_n': 0, 'supported_n': 0,
+        'supported_at_truth': False if truth else None,
+        'supported_any': False if truth else None,
+        'false_positive': False if not truth else None,
+        'citations_ok': None, 'citations_non_hint': None,
+        'rounds': 0, 'tool_calls': 0, 'model_requests': 0,
+        'seconds': 0, 'seconds_wall': 0,
+        'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0,
+        'prompt_chars': 0, 'online_searches': 0, 'online_fetches': 0,
+        'finish_normalizations': 0, 'run_dir': None,
+        'finding_titles': [], 'finding_addresses': [],
+        'prefiltered': True, 'prefilter_reason': gate.get('reason'),
+        'prefilter_chain_count': gate.get('chain_count'),
+        'prefilter_role': gate.get('role'),
+        'label_run': label, 'exit_code': None, 'timed_out': False,
+    }
+
+
 def summarize(results):
     truth = [r for r in results if r.get('label') != 'negative']
     neg = [r for r in results if r.get('label') == 'negative']
@@ -190,7 +219,10 @@ def summarize(results):
         'evidence_verified_rate': round(len(verified) / len(supported_all), 4) if supported_all else None,
         'completed': sum(1 for r in results if r.get('status') == 'completed'),
         'errors': sum(1 for r in results if r.get('status') not in ('completed', 'budget_exhausted',
-                                                                   'model_error') and r.get('status') is not None),
+                                                                   'model_error', 'prefiltered')
+                                                                    and r.get('status') is not None),
+        'prefiltered_cases': sum(1 for r in results if r.get('prefiltered')),
+        'api_cases': sum(1 for r in results if not r.get('prefiltered')),
         'model_requests_total': usage('model_requests'),
         'prompt_tokens_total': usage('prompt_tokens'),
         'completion_tokens_total': usage('completion_tokens'),
@@ -248,6 +280,9 @@ def main():
     p.add_argument('--timeout', type=int, default=600)
     p.add_argument('--label', default='accuracy-r0')
     p.add_argument('--record', default='')
+    p.add_argument('--strict-prefilter', action='store_true',
+                   help='run extract_chains/entry_role locally first; skip the LLM when the strict '
+                        'supported guard can never pass (no chain / not handler). No API cost.')
     args = p.parse_args()
     truth = json.loads(Path(args.truth).read_text(encoding='utf-8-sig'))
     neg = json.loads(Path(args.negatives).read_text(encoding='utf-8-sig'))
@@ -268,15 +303,34 @@ def main():
               'created_at': time.strftime('%Y-%m-%d %H:%M:%S'),
               'label': args.label, 'entry': args.entry, 'objective': args.objective,
               'escalate': bool(args.escalate), 'binary': binary,
+              'strict_prefilter': bool(args.strict_prefilter),
               'binary_sha256': truth.get('binary_sha256'),
               'truth_file': str(args.truth), 'negatives_file': str(args.negatives),
               'cases_file_note': truth.get('note'),
               'setting': {'max_rounds': args.max_rounds, 'max_tools': args.max_tools,
                           'workers': args.workers, 'timeout': args.timeout},
               'runs': [], 'summary': {}}
+    prefilter_backend = None
+    if args.strict_prefilter:
+        import agent
+        try:
+            prefilter_backend = agent.create_ida(agent.read_json(args.config))
+            print('strict prefilter enabled; backend=', type(prefilter_backend).__name__, flush=True)
+        except Exception as exc:  # noqa: BLE001
+            print('strict prefilter unavailable (fail open):', type(exc).__name__, str(exc)[:200], flush=True)
 
     def run_case(case):
         print('=== running', case['name'], case['address'], case.get('label'), '...', flush=True)
+        if prefilter_backend is not None:
+            gate = prefilter_gate.evaluate(
+                prefilter_backend, name=case['name'], address=case['address'],
+                expected_sha256=truth.get('binary_sha256'))
+            if gate.get('skip'):
+                r = prefiltered_result(case, gate, args.label)
+                print(json.dumps({k: r.get(k) for k in ('case', 'status', 'prefilter_reason',
+                                                        'prefilter_chain_count', 'prefilter_role')},
+                                 ensure_ascii=False), flush=True)
+                return r
         r = run_one(case, binary, args.config, entry=args.entry, objective=args.objective,
                     max_rounds=args.max_rounds, max_tools=args.max_tools,
                     escalate=args.escalate, timeout=args.timeout, label=args.label)
