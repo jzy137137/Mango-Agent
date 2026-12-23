@@ -1,0 +1,50 @@
+{
+  "schema": "blind-non-truth-audit/1",
+  "date": "2026-12-23",
+  "source": "bench/accuracy-blind-ranked-ghidra-20261223.json",
+  "note": "agent plausibility audit only, not independent human review; NVD truth does not label these functions; 6/6 are static hypotheses, some plausible real NVD-unlisted findings.",
+  "cases": [
+    {
+      "name": "form_fast_setting_internet_set",
+      "address": "0x66814",
+      "title": "form_fast_setting_internet_set 中请求参数 mac 经 cloneType==2 分支进入 printf 的静态风险",
+      "agent_audit_note": "printf 格式串参数内容未解析；mac 进入 printf 第二参数，是否 %s/可控格式未确认——弱假设",
+      "summary": "form_fast_setting_internet_set 是已注册的 HTTP handler（entry_role=handler）。链分析显示请求取值助手 FUN_0002ba8c（classify_source=request_getter）读取的 mac 参数被保存到 local_28，随后在 cloneType==\"2\" 分支作为 printf 的第二个参数使用（extract_chains 报告 external_input_candidate -> printf bof sink）。同时该 handler 内多处使用 sprintf/memset 到固定 256 字节栈缓冲，但可确定的请求来源到 printf 的路径足以支撑静态风险假设；命令注入部分仅见常量字符串传入 doSystemCmd，未见请求值拼接。"
+    },
+    {
+      "name": "formSetParentControlEnable",
+      "address": "0x87564",
+      "title": "formSetParentControlEnable 请求参数进入受限栈缓冲区与无宽度 sscanf/sprintf 链",
+      "agent_audit_note": "sscanf %s 无宽度写 1024 缓冲 + 日志格式串；有请求输入链，但格式/可达性未验证——中等偏弱",
+      "summary": "静态分析显示 formSetParentControlEnable 是经数据表引用的 HTTP handler，其参数由请求读取函数 FUN_0002ba8c 提供。extract_chains 给出的链显示请求可控的 mac 参数被写入 64 字节栈缓冲区 acStack_570（经日志 printf 路径）并进一步参与 sprintf 到 1024 字节 acStack_530，但真正的长度风险集中在：sscanf(\"%d;%d;%[^;];%s\") 的 %s 无宽度限制写入 1024 字节 acStack_970，以及日志语句中 acStack_570 被当作格式串使用（格式串可控，可能构成漏洞链）；另有 mac 参数在调试日志中被作为 printf 格式串参数传递（sink_category=bof）。请求参数到不安全格式化/复制的静态路径成立，但运行时长度与鉴权状态未验证，属静态风险假设。"
+    },
+    {
+      "name": "formsetNotUpgrade",
+      "address": "0x5d4dc",
+      "title": "formsetNotUpgrade 通过未验证边界的 GetValue 向 128 字节栈缓冲区写入配置值，存在栈缓冲区溢出假设",
+      "agent_audit_note": "GetValue(\"uc_new_version\") 写 128 栈缓冲；需空 newVersion + action=1 触发；GetValue 长度/配置可控性未证——中等",
+      "summary": "formsetNotUpgrade 是注册的 HTTP 表单 handler（entry_role=handler，via setNotUpgrade）。它通过 FUN_0002ba8c（被分类为 request_getter，内部经 FUN_0001fbf4/FUN_0002014c 在请求参数链中按名称查找并返回请求字符串指针）读取 newVersion 与 action。当 action 等于 \"1\" 且 newVersion 为空串时，local_18 被改为 GetValue(\"uc_new_version\", acStack_19c) 填充的 128 字节栈缓冲区，之后直接 SetValue(\"not.notice.version\", local_18)。这里 GetValue 是否对 acStack_19c 做长度限制未经证实；若 uc_new_version 配置值超过 128 字节，则会发生栈缓冲区溢出，且请求可通过携带 action=1 与空 newVersion 触发该分支。extract_chains 给出了 external_input_candidate 源到 printf(%s, local_18) 的链（经 local_18 传播）。属于静态风险假设，非已证实可利用漏洞。"
+    },
+    {
+      "name": "fromSysToolChangePwd",
+      "address": "0x7a5dc",
+      "title": "fromSysToolChangePwd 将请求参数 SYSOPS 作为 printf 格式串使用",
+      "agent_audit_note": "SYSOPS 请求字段直接作为 printf 格式串；若 printf 变体允许 %n/写内存，可能为真实格式串漏洞（NVD truth 未列）——较强/需人工",
+      "summary": "候选函数 fromSysToolChangePwd (0x7a5dc) 经 entry_role 确认为注册的 handler (role=handler, via SysToolChangePwd)。其通过请求参数读取 helper FUN_0002ba8c（classify_source=request_getter）获取 SYSOPS/SYSPS/SYSPS2 三个请求字段，其中 local_1c(SYSOPS) 被直接作为 printf 的格式串参数（extract_chains 链：source external_input_candidate(FUN_0002ba8c, SYSOPS) → sink printf, sink_category=bof, argument_index=2）。该 helper(x0x2ba8c) 仅按名称查找请求字段并返回其值指针，不复制到固定缓冲，也不做格式/长度校验，因此请求可控内容直接进入格式化输出，存在格式串/写内存的静态风险假设。另一路径 doSystemCmd(\"alipwdchange.sh\") 使用常量字符串，未受请求字段影响，故不作为命令注入证据。需运行时确认 SYSOPS 字段是否可携带格式说明符、请求是否已认证，以及 printf 变体对参数与栈/写入行为的实际影响。"
+    },
+    {
+      "name": "formWifiMacFilterSet",
+      "address": "0x963f4",
+      "title": "formWifiMacFilterSet 请求参数 ssid_index 未做长度校验即格式化写入 8 字节栈缓冲区，存在潜在缓冲区溢出",
+      "agent_audit_note": "ssid_index atoi 后 \"%d\" 写 8 字节栈缓冲；INT_MIN 等极端值≥11 字符可能溢出——中等偏弱/需实际缓冲布局",
+      "summary": "formWifiMacFilterSet 是注册的 HTTP handler（entry_role=handler）。请求参数 ssid_index 经 FUN_0009e1dc（request_getter）取得后用 atoi 转为 local_1c，随后在 FUN_0008f08c 内以 \"%d\" 格式 sprintf 写入 8 字节局部缓冲区 local_14，并在 handler 内的 sprintf(local_3c,\"%d;%s\",...) 写入 8 字节 local_3c；extract_chains 给出 handler 到 sprintf 的 source→sink 链，源为 external_input_candidate。未见对 ssid_index 长度的格式或范围校验（atoi 的返回值范围未验证，且 %d 对 INT_MIN 等极端值产生的字符数超过 8 字节）。这是静态风险假设，非已证实的可利用漏洞。"
+    },
+    {
+      "name": "formDLNAserver",
+      "address": "0xb1fdc",
+      "title": "formDLNAserver 中 scanList 请求字段经 strtok 后无界写入栈缓冲区 acStack_116c",
+      "agent_audit_note": "scanList strtok 后 sprintf 累加写 4096 栈缓冲，无长度校验；可能是真实溢出（NVD truth 未列）——较强/需人工",
+      "summary": "formDLNAserver 为注册可达的处理器（entry_role=handler）。它通过请求取值辅助函数 FUN_0002ba8c（classify_source=request_getter）读取请求字段 scanList 到 local_28，随后在 U 盘目录非空时对其做 strtok 拆分，并用 sprintf 以累加偏移 local_18 写入 4096 字节栈缓冲区 acStack_116c，循环中无任何长度校验或截断，构成潜在的栈缓冲区溢出链。未发现命令注入路径（未见 system/popen 等命令执行汇）。该结论为静态风险假设，未验证运行时长度上限与鉴权状态。"
+    }
+  ]
+}
