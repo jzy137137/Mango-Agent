@@ -521,6 +521,16 @@ def analyze(ida, address, wrapper_cache=None, api_profile=None):
     out_sinks = dict(OUT_SINKS)
     out_sinks.update({name: index for name, index in
                       (profile.get("out_sinks") or {}).items() if isinstance(index, int)})
+    copy_wrappers = {}
+    for name, spec in (profile.get("copy_wrappers") or {}).items():
+        if not isinstance(spec, dict):
+            raise ValueError(f"invalid copy_wrappers.{name}")
+        source_index = spec.get("source_index")
+        destination_index = spec.get("destination_index")
+        if (type(source_index) is not int or type(destination_index) is not int
+                or source_index < 0 or destination_index < 0):
+            raise ValueError(f"invalid argument index for copy_wrappers.{name}")
+        copy_wrappers[name] = (source_index, destination_index)
     writable_keys = {}
     for name, keys in (profile.get("configuration_writable_keys") or {}).items():
         if isinstance(keys, list):
@@ -574,6 +584,24 @@ def analyze(ida, address, wrapper_cache=None, api_profile=None):
                                 "bounds_verdict": "unverified"}
                         env[dest] = entry
                         continue
+            if name in copy_wrappers:
+                source_index, destination_index = copy_wrappers[name]
+                if source_index < len(args) and destination_index < len(args):
+                    tainted_vars = [variable for variable in _idents(args[source_index])
+                                    if variable in env]
+                    if tainted_vars:
+                        # A reviewed custom copy loop: source arg -> destination
+                        # arg. Emit it with the strcpy schema so keep rules see
+                        # a dangerous sink, but keep the real wrapper name for
+                        # provenance. argument_index is the source position in
+                        # the canonical (destination, source) argument list.
+                        canonical_args = [args[destination_index], args[source_index]]
+                        for variable in tainted_vars:
+                            _emit(chains, seen, env[variable], variable, "strcpy",
+                                  canonical_args, 1, line_index, lines, capacities,
+                                  wrapper=name, verified=True)
+                        _track_buffer_write(env, name, args, line_index, indent)
+                    continue
             actual, wrapper, inner = None, "", None
             if name in SINKS:
                 actual = name

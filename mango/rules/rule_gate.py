@@ -19,6 +19,44 @@ def _numeric_only(fmt):
     return bool(specs) and all(spec in "diouxXc%" for spec in specs)
 
 
+def _numeric_format_max_len(fmt):
+    """Conservative maximum output length for a numeric-only format string.
+
+    Numeric formatting means the input cannot carry arbitrary bytes, but a
+    32-bit ``%d`` still expands to up to 11 characters.  A numeric sprintf into
+    a tiny stack buffer can therefore still overflow (for example
+    ``sprintf(v4[4], "%d%d:%d", ..., v6)``).  Count the widest normal 32-bit
+    representation of each conversion and all literal characters.
+    """
+    text = str(fmt or "").strip()
+    if len(text) >= 2 and text[0] == '"' and text[-1] == '"':
+        text = text[1:-1]
+    total = 0
+    i = 0
+    while i < len(text):
+        if text[i] != "%":
+            total += 1
+            i += 1
+            continue
+        match = re.match(r"%[-+ #0]*\d*(?:\.\d+)?(?:hh|h|ll|l|z|j|t)?([diouxXc%])",
+                         text[i:])
+        if not match:
+            return None
+        conv = match.group(1)
+        if conv == "%":
+            total += 1
+        elif conv == "c":
+            total += 1
+        else:
+            # Signed decimal can be "-2147483648"; unsigned/octal/hex use
+            # a similarly small upper bound.  An explicit field width only
+            # increases the bound.
+            width = re.search(r"%[-+ #0]*(\d+)", match.group(0))
+            total += max(11, int(width.group(1)) if width else 0)
+        i += len(match.group(0))
+    return total
+
+
 def _contains(expression, variable):
     return bool(variable) and bool(re.search(rf"\b{re.escape(variable)}\b", str(expression or "")))
 
@@ -111,7 +149,12 @@ def classify(chain):
     if kind in {"controllability_unverified", "unknown", "unresolved"}:
         return "demoted", "unresolved-source"
 
-    if api in DST_ARG0 and via and args:
+    # For a two-hop verified wrapper, ``arguments`` are the *outer* call's
+    # arguments (kept for provenance); their positions are not the destination
+    # / source slots of the inner strcpy/sprintf.  Reading position 0 as the
+    # destination demotes real paths such as
+    #   sub_B6C60(remoteIp, "255.255.255.255", 4) -> initIpAddrInfo -> strcpy.
+    if api in DST_ARG0 and via and args and not sink.get("deep_verified"):
         in_dst = _contains(args[0], via)
         in_src = any(_contains(arg, via) for arg in args[1:])
         if in_dst and not in_src:
@@ -172,7 +215,7 @@ def classify(chain):
         if bound is not None and capacity and capacity // 2 <= bound <= capacity:
             return "demoted", "length-checked"
 
-    if via and len(args) >= 2 and _contains(args[0], via):
+    if via and len(args) >= 2 and _contains(args[0], via) and not sink.get("deep_verified"):
         others = args[1:]
         if all(arg.strip().startswith('"') or re.fullmatch(r"-?0x[0-9a-fA-F]+|-?\d+", arg.strip())
                for arg in others):
@@ -182,8 +225,14 @@ def classify(chain):
         fmt = args[1].strip()
         if not fmt.startswith('"'):
             return "ambiguous", ""
+        numeric_max_length = (_numeric_format_max_len(fmt)
+                              if _numeric_only(fmt) else None)
         if _numeric_only(fmt):
-            return "demoted", "numeric-format-only"
+            # A 32-bit %d can expand to 11 chars.  Only call it harmless when
+            # the destination is known and the widest numeric output cannot
+            # reach the buffer size (leaving one byte for NUL).
+            if numeric_max_length is None or not capacity or numeric_max_length < capacity:
+                return "demoted", "numeric-format-only"
         if via:
             index = next((i for i, arg in enumerate(args) if _contains(arg, via)), -1)
             if index >= 2:
@@ -191,6 +240,9 @@ def classify(chain):
                     r"%[-+ #0]*\d*(?:\.\d+)?(?:hh|h|ll|l|z|j|t)?([a-zA-Z%])", fmt)
                 field = index - 2
                 if field < len(conversions) and conversions[field] in "diouxXc%":
+                    if (numeric_max_length is not None and capacity
+                            and numeric_max_length >= capacity):
+                        return "ambiguous", ""
                     return "demoted", "numeric-format-arg"
         return "ambiguous", ""
 

@@ -14,6 +14,13 @@ class TestRuleGate(unittest.TestCase):
         row = chain("strcpy", ["dst", "other"], "dst")
         self.assertEqual(rule_gate.classify(row), ("demoted", "taint-in-destination"))
 
+    def test_deep_verified_wrapper_outer_arguments_are_not_inner_positions(self):
+        row = chain("strcpy", ["remoteIp", '"255.255.255.255"', "4"], "remoteIp")
+        row["sink"].update({"wrapper": "sub_B6C60", "deep_verified": True})
+        row["sink_verified"] = True
+        self.assertNotEqual(rule_gate.classify(row), ("demoted", "taint-in-destination"))
+        self.assertEqual(rule_gate.classify(row)[0], "ambiguous")
+
     def test_normal_copy_is_ambiguous(self):
         row = chain("strcpy", ["dst", "src"], "src")
         self.assertEqual(rule_gate.classify(row)[0], "ambiguous")
@@ -60,6 +67,16 @@ class TestRuleGate(unittest.TestCase):
     def test_numeric_narrowing_only_applies_to_numeric_sinks(self):
         row = {**chain("strcpy", ["dst", "src"], "src"), "numeric_narrowed": True}
         self.assertNotEqual(rule_gate.classify(row), ("demoted", "numeric-narrowed-source"))
+
+    def test_numeric_sprintf_into_tiny_buffer_is_not_safe(self):
+        row = chain("sprintf", ["v4", '"%d%d:%d"', "v7 / 10", "v7 % 10", "v6"], "v6")
+        row["memory_write"] = {"destination": {"name": "v4", "capacity_bytes": 4}}
+        self.assertNotEqual(rule_gate.classify(row), ("demoted", "numeric-format-only"))
+
+    def test_numeric_sprintf_with_room_for_32bit_int_is_demoted(self):
+        row = chain("sprintf", ["buf", '"%d"', "x"], "x")
+        row["memory_write"] = {"destination": {"name": "buf", "capacity_bytes": 16}}
+        self.assertEqual(rule_gate.classify(row), ("demoted", "numeric-format-only"))
 
     def test_upper_bound_close_to_capacity_is_length_checked(self):
         row = {**chain("strcpy", ["dst", "src"], "src"),

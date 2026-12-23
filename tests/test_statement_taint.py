@@ -286,6 +286,23 @@ class TestStatementTaint(unittest.TestCase):
         rows = statement_taint.analyze(ida, "0x1000")
         self.assertEqual(rows, [])
 
+    def test_profile_copy_wrapper_emits_strcpy_schema_for_manual_copy_loop(self):
+        ida = FakeIDA([
+            "  char dst[72];",
+            '  src = sub_2BA8C(a1, "PPPOEPassword", "x");',
+            "  sub_4F87C(src, dst);",
+        ])
+        profile = {"copy_wrappers": {
+            "sub_4F87C": {"source_index": 0, "destination_index": 1}}}
+        rows = statement_taint.analyze(ida, "0x1000", api_profile=profile)
+        chain = next(item for item in rows if item["sink"]["api"] == "strcpy")
+        self.assertEqual(chain["sink"]["wrapper"], "sub_4F87C")
+        self.assertEqual(chain["sink"]["argument_index"], 1)
+        self.assertEqual(chain["sink"]["arguments"], ["dst", "src"])
+        self.assertEqual(chain["memory_write"]["destination"]["capacity_bytes"], 72)
+        self.assertIs(chain["sink_verified"], True)
+        self.assertEqual(keep_rules.classify(chain), ("keep", ""))
+
 
 if __name__ == "__main__":
     unittest.main()
