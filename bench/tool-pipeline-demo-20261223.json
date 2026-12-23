@@ -1,0 +1,126 @@
+{
+  "schema": "tool-pipeline-demo/1",
+  "date": "2026-12-23",
+  "note": "Approval-gated tool pipeline demonstrations. All runs are plan-only; modified=false; no clone, no command execution, no plugin/index writes. The online search was served by cache (web_requests=0).",
+  "demos": [
+    {
+      "name": "D1-offline-needs-selection",
+      "report": "runs/tool-pipeline-demo-offline/pipeline.json",
+      "status": "needs_candidate_selection",
+      "modified": false,
+      "candidate": null,
+      "stages": [
+        {
+          "stage": "search",
+          "status": "ok"
+        },
+        {
+          "stage": "select",
+          "status": "needs_candidate_selection"
+        }
+      ],
+      "next_action": "请用 --tool-id 指定候选；候选：firmware-auditor, emba, fwmap, qiling, firmadyne, semgrep, codeql, ghidra"
+    },
+    {
+      "name": "D2-already-indexed-firmware-auditor",
+      "report": "runs/tool-pipeline-demo-indexed/pipeline.json",
+      "status": "already_indexed",
+      "modified": false,
+      "candidate": "firmware-auditor",
+      "stages": [
+        {
+          "stage": "search",
+          "status": "ok"
+        },
+        {
+          "stage": "select",
+          "status": "ok"
+        },
+        {
+          "stage": "select",
+          "status": "already_indexed"
+        }
+      ],
+      "next_action": "firmware-auditor 已在索引中，不重复接入；如只预览计划可加 --allow-indexed"
+    },
+    {
+      "name": "D3-prevalidated-fwsift-onboarding-plan",
+      "report": "runs/tool-pipeline-demo-plan/pipeline.json",
+      "status": "onboarding_plan_only",
+      "modified": false,
+      "candidate": "fwsift",
+      "stages": [
+        {
+          "stage": "search",
+          "status": "ok"
+        },
+        {
+          "stage": "select",
+          "status": "ok"
+        },
+        {
+          "stage": "validate",
+          "status": "prevalidated"
+        },
+        {
+          "stage": "onboard",
+          "status": "plan_only"
+        }
+      ],
+      "next_action": "人工审阅 onboarding-plan.json 后加 --approve-onboard 执行；默认不会写插件/改索引"
+    },
+    {
+      "name": "D4-online-new-candidate-needs-selection",
+      "report": "runs/tool-pipeline-demo-online/pipeline.json",
+      "status": "needs_candidate_selection",
+      "modified": false,
+      "candidate": null,
+      "stages": [
+        {
+          "stage": "search",
+          "status": "ok"
+        },
+        {
+          "stage": "select",
+          "status": "needs_candidate_selection"
+        }
+      ],
+      "next_action": "请用 --tool-id 指定候选；候选：firmware-auditor, emba, fwmap, qiling, firmadyne, semgrep, codeql, ghidra, github:ucsb-seclab/karonte, web:7869af1e125d4701, github:pointblank-club/vestigo, web:35d540cb75010665, web:391dff05768a68c3, github:jackfromeast/BambooFuzz, web:7a89f7ae3dbb0ee2, web:956896ed9d5731aa, web:dbf9936f5c8982e8, web:1a36fc62d3136c77, github:secjey/static-firmware-analysis, github:Srikanth-Rudrarapu/firm-lens"
+    },
+    {
+      "name": "D5-online-karonte-validation-plan",
+      "report": "runs/tool-pipeline-demo-online-validate/pipeline.json",
+      "status": "validation_plan_only",
+      "modified": false,
+      "candidate": "karonte",
+      "stages": [
+        {
+          "stage": "search",
+          "status": "loaded"
+        },
+        {
+          "stage": "select",
+          "status": "ok"
+        },
+        {
+          "stage": "validate",
+          "status": "plan_only"
+        }
+      ],
+      "next_action": "需要人工 --approve-clone（+ --approve-run 若需执行 setup/smoke） 或提供 --validation-report"
+    }
+  ],
+  "online_search": {
+    "query": "firmware static analysis",
+    "new_candidates": 15,
+    "stats": {
+      "web_requests": 0,
+      "web_billable_requests": 0,
+      "web_cache_hits": 1,
+      "github_requests": 0,
+      "github_cache_hits": 1,
+      "estimated_cost_cny": 0.0
+    },
+    "estimated_cost_cny": 0.0
+  }
+}
