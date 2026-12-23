@@ -1,0 +1,176 @@
+{
+  "schema": "handler-attribution-score/1",
+  "record": "D:\\chatgpt\\mango-sync\\bench\\accuracy-blind-ranked-ac20-ghidra-handlers-helper-20261223.json",
+  "truth": "D:\\chatgpt\\mango-sync\\bench\\ac20-truth19-20261223.json",
+  "function_level": {
+    "truth_n": 19,
+    "supported_total": 17,
+    "tp": 12,
+    "fp": 5,
+    "recall": 0.631578947368421,
+    "precision": 0.7058823529411765,
+    "tp_names": [
+      "GetParentControlInfo",
+      "formSetFirewallCfg",
+      "formSetPPTPServer",
+      "formSetPPTPUserList",
+      "form_fast_setting_wifi_set",
+      "fromAdvSetMacMtuWan",
+      "fromSetRouteStatic",
+      "fromSetSysTime",
+      "fromSetWifiGusetBasic",
+      "saveParentControlInfo",
+      "setSchedWifi",
+      "setSmartPowerManagement"
+    ],
+    "fp_names": [
+      "FUN_0048c1d8",
+      "R7WebsSecurityHandler",
+      "formSetParentControlEnable",
+      "formSetVirtualSer",
+      "fromSetIpMacBind"
+    ]
+  },
+  "handler_attributed": {
+    "truth_n": 19,
+    "supported_total": 17,
+    "tp_cases": 14,
+    "tp_supported": 14,
+    "fp": 3,
+    "recall": 0.7368421052631579,
+    "precision": 0.8235294117647058,
+    "tp_names": [
+      "GetParentControlInfo",
+      "formSetFirewallCfg",
+      "formSetPPTPServer",
+      "formSetPPTPUserList",
+      "formSetVirtualSer",
+      "form_fast_setting_wifi_set",
+      "fromAdvSetMacMtuWan",
+      "fromSetIpMacBind",
+      "fromSetRouteStatic",
+      "fromSetSysTime",
+      "fromSetWifiGusetBasic",
+      "saveParentControlInfo",
+      "setSchedWifi",
+      "setSmartPowerManagement"
+    ],
+    "fp_names": [
+      "FUN_0048c1d8",
+      "R7WebsSecurityHandler",
+      "formSetParentControlEnable"
+    ],
+    "attributed_cases": [
+      {
+        "truth": "GetParentControlInfo",
+        "via": "self",
+        "supported": true
+      },
+      {
+        "truth": "formSetPPTPServer",
+        "via": "self",
+        "supported": true
+      },
+      {
+        "truth": "form_fast_setting_wifi_set",
+        "via": "self",
+        "supported": true
+      },
+      {
+        "truth": "formSetPPTPUserList",
+        "via": "self",
+        "supported": true
+      },
+      {
+        "truth": "setSchedWifi",
+        "via": "self",
+        "supported": true
+      },
+      {
+        "truth": "setSmartPowerManagement",
+        "via": "self",
+        "supported": true
+      },
+      {
+        "truth": "fromSetRouteStatic",
+        "via": "self",
+        "supported": true
+      },
+      {
+        "truth": "fromSetSysTime",
+        "via": "self",
+        "supported": true
+      },
+      {
+        "truth": "formSetFirewallCfg",
+        "via": "self",
+        "supported": true
+      },
+      {
+        "truth": "fromSetWifiGusetBasic",
+        "via": "self",
+        "supported": true
+      },
+      {
+        "truth": "saveParentControlInfo",
+        "via": "self",
+        "supported": true
+      },
+      {
+        "truth": "sub_46A2AC",
+        "via": "parent_handler",
+        "parent": "formSetMacFilterCfg",
+        "parent_address": "0x468f10",
+        "supported": false
+      },
+      {
+        "truth": "set_qosMib_list",
+        "via": "parent_handler",
+        "parent": "formSetQosBand",
+        "parent_address": "0x4a71c4",
+        "supported": false
+      },
+      {
+        "truth": "save_virtualser_data",
+        "via": "parent_handler",
+        "parent": "formSetVirtualSer",
+        "parent_address": "0x481b1c",
+        "supported": true
+      },
+      {
+        "truth": "sub_48E628",
+        "via": "parent_handler",
+        "parent": "fromSetIpMacBind",
+        "parent_address": "0x48ea68",
+        "supported": true
+      },
+      {
+        "truth": "fromAdvSetMacMtuWan",
+        "via": "self",
+        "supported": true
+      }
+    ]
+  },
+  "mapping_used": {
+    "sub_46A2AC": {
+      "parent_name": "formSetMacFilterCfg",
+      "parent_address": "0x468f10",
+      "evidence": "manifest handler_address; CVE-2025-9046 /goform/setMacFilterCfg"
+    },
+    "set_qosMib_list": {
+      "parent_name": "formSetQosBand",
+      "parent_address": "0x4a71c4",
+      "evidence": "manifest handler_address; CVE-2025-9087 /goform/SetNetControlList"
+    },
+    "save_virtualser_data": {
+      "parent_name": "formSetVirtualSer",
+      "parent_address": "0x481b1c",
+      "evidence": "CVE-2025-9088 /goform/formSetVirtualSer; manifest handler is None; parent handler name from route"
+    },
+    "sub_48E628": {
+      "parent_name": "fromSetIpMacBind",
+      "parent_address": "0x48ea68",
+      "evidence": "manifest handler_address; CVE-2025-9089 /goform/SetIpMacBind"
+    }
+  }
+}
