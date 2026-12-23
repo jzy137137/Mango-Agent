@@ -186,3 +186,15 @@ strace child 会显示：
 - `data/dlink-dir816l-api-profile.json`（真实例：return_sources + object_dispatch_chains）
 - `mango/analysis/object_dispatch_taint.py`（通用消费 + 校验）
 - `tests/test_object_dispatch_taint.py`（合成 witness 测试）
+- `data/dlink-dir816l-2.06-dynamic-trigger-recipes.json`（本次学到的动态触发配方）
+- `mango/dynamic/trigger_recipes.py`（配方加载/校验/按 handler 查询）
+
+配方查询：
+
+```powershell
+python -X utf8 -m mango.dynamic.trigger_recipes
+python -X utf8 -m mango.dynamic.trigger_recipes soapcgi_main
+```
+
+配方是下一步动态 planner 的输入：按静态 handler 匹配后，应优先尝试这些
+已知 request 模板和 evidence 检查，而不是只依赖通用长度/命令字典。
