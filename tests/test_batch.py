@@ -101,6 +101,23 @@ class TestBatch(unittest.TestCase):
         self.assertEqual(batch['counts']['pending'], 3)
         self.assertFalse((folder / 'candidates').exists())
 
+    def test_named_main_entry_is_seeded_without_a_direct_sink_reference(self):
+        self.ida.functions.extend([
+            {'address': '0x2300', 'name': 'SYNTHETIC_HANDLER_main', 'size': '0x30'},
+            {'address': '0x2400', 'name': 'main', 'size': '0x20'},
+            {'address': '0x2500', 'name': '__uClibc_main', 'size': '0x20'},
+        ])
+        folder, batch = self.prepare()
+        self.run_batch(folder, batch, collect_only=True)
+        self.assertEqual(batch['counts']['discovered'], 4)
+        seeded = batch['discovery']['named_main_candidates']
+        self.assertEqual([item['name'] for item in seeded],
+                         ['SYNTHETIC_HANDLER_main'])
+        candidate = next(c for c in batch['candidates']
+                         if c['function']['name'] == 'SYNTHETIC_HANDLER_main')
+        self.assertEqual(candidate['references'], [])
+        self.assertTrue(any('*_main' in note for note in batch['discovery']['notes']))
+
     def test_quota_resume_and_report_keep_unchecked_candidates(self):
         folder, batch = self.prepare()
         self.run_batch(folder, batch)

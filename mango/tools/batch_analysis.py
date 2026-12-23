@@ -479,15 +479,47 @@ def collect(folder, batch, ida):
         if discovery.get('filtered_references'):
             discovery['notes'].append(f'另有 {len(discovery["filtered_references"])} 个短点前缀函数引用疑似导入跳板，'
                                       '未进入业务候选；详情保存在 discovery.filtered_references。这是启发式过滤，不是安全结论。')
+        # Sink-xref discovery alone misses entry handlers that only reach a sink
+        # through a helper or a dispatch table (for example a *_main function).
+        # Seed these named entry functions as candidates too; this is unbiased
+        # function-list-based discovery, not a firmware-specific allow-list.
+        known_addresses = {c['function']['address'] for c in batch['candidates']}
+        seeded = []
+        for function in discovery['functions']:
+            name = function['name'].lstrip('.')
+            if (not name.endswith('_main') or name in {'main', '__uClibc_main'}
+                    or name.startswith('__')):
+                continue
+            if function['address'] in known_addresses:
+                continue
+            candidate = {'id': f'C{len(batch["candidates"]) + 1:04d}',
+                         'function': function, 'references': [],
+                         'status': 'pending', 'tool_calls': 0, 'rounds': 0}
+            batch['candidates'].append(candidate)
+            known_addresses.add(function['address'])
+            seeded.append({'id': candidate['id'], 'name': name,
+                           'address': function['address']})
+        if seeded:
+            discovery['named_main_candidates'] = seeded
+            discovery['notes'].append(
+                f'另按命名入口（*_main）补充 {len(seeded)} 个候选；'
+                '这些函数没有直接危险符号引用，但可能是间接到达 sink 的 handler。')
         # Round-robin across sink groups gives different sink families a turn, without a vulnerability score.
         pending = list(batch['candidates'])
         ordered = []
         while pending:
+            progressed = False
             for sink in batch['sinks']:
                 candidate = next((c for c in pending if any(r['sink'] == sink for r in c['references'])), None)
                 if candidate is not None:
                     ordered.append(candidate)
                     pending.remove(candidate)
+                    progressed = True
+            if not progressed:
+                # Named-entry candidates have no direct sink reference.  Keep
+                # them after the sink-ordered queue instead of spinning.
+                ordered.extend(pending)
+                pending = []
         batch['candidates'] = ordered
         batch['status'] = 'ready' if ordered else 'no_candidates'
         persist(folder, batch)
