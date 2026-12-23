@@ -1,0 +1,29 @@
+{
+  "schema": "ln1400-jnap-http-attempts/1",
+  "server": "lighttpd 1.4.39 under chroot+qemu-arm, minimal config",
+  "http": {
+    "static_fwupdate_html": 200,
+    "direct_jnap_run": "jnap prints its own 404 HTML when called without CGI request environment",
+    "jnap_post": "HTTP 200 JSON {\"result\":\"_ErrorUnknownAction\"}"
+  },
+  "attempts": [
+    {
+      "path": "/JNAP/index.cgi",
+      "headers": {
+        "X-JNAP-ACTION": "http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed"
+      },
+      "body": {"delayTimer": "0"},
+      "response": "_ErrorUnknownAction"
+    },
+    {
+      "path": "/JNAP/index.cgi",
+      "headers": {
+        "X-JNAP-ACTION": "http://linksys.com/jnap/core/Transaction"
+      },
+      "body": [{"action": "http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed", "request": {"delayTimer": "0"}}],
+      "response": "_ErrorUnknownAction"
+    }
+  ],
+  "module_paths_tried": ["/JNAP/modules", "/JNAP/modules/lan"],
+  "next": "check jnap module loader expected module path or why setup_server actions failed to load"
+}
