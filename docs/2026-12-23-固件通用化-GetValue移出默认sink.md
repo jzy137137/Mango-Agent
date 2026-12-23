@@ -44,3 +44,16 @@
   固件 profile 只提供 reviewed facts
 
 后续可继续给 `copy_wrappers` 加通用手写复制循环自动识别，减少逐固件人工项。
+
+## 全量回归结果（full-static-v6）
+
+清空 engine 默认后再次完整跑 AC18 333：
+
+- keep 40、review 70、demoted 63、filtered 11、unresolved 149
+- 与 v5 决策差异 0
+- AC15 truth 35/35
+- 总链 1822、keep 链 215、queue 66
+- 唯一非决策差异：formSetClientState keep_count 4→5
+
+这验证了 AC18 的 GetValue out-sink 结果现在完全来自 profile，而不是
+engine 全局默认。
