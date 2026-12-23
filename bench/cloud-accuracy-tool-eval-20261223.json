@@ -1,0 +1,1104 @@
+{
+  "schema": "cloud-tool-accuracy-eval/1",
+  "date": "2026-12-23",
+  "description": "20-task tool-selection/protocol accuracy set: 14 tool-discovery + 6 explore (AC15 truth seeds on rebuild binary). Labels define expected/allowed/forbidden tools and required argument checks; see agent_layer/tool_accuracy.py.",
+  "config": "config.json",
+  "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+  "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root",
+  "tasks": [
+    {
+      "id": "TD01-rootfs-static-audit",
+      "split": "accuracy",
+      "kind": "tool-discovery",
+      "task": "请对 D:\\chatgpt\\ac15-reference\\squashfs-root 做只读固件安全审计：先用离线工具检索找合适的已接入工具，再选择一个扫描；结束后给 tool_recommendations 与 hint 边界说明。",
+      "objective": "fast",
+      "max_rounds": 3,
+      "max_tools": 6,
+      "labels": {
+        "allowed_tools": [
+          "plugin.toolsearch.search",
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ],
+        "expected_tools_all": [
+          "plugin.toolsearch.search"
+        ],
+        "arg_checks": [
+          {
+            "tool": "plugin.toolsearch.search",
+            "field": "query",
+            "nonempty": true
+          },
+          {
+            "any_of": [
+              {
+                "tool": "plugin.fwsift.scan",
+                "field": "rootfs",
+                "equals": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+              },
+              {
+                "tool": "plugin.firmware-auditor.scan",
+                "field": "rootfs",
+                "equals": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+              }
+            ]
+          }
+        ],
+        "expected_tools_any": [
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ]
+      },
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported"
+        ]
+      },
+      "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+    },
+    {
+      "id": "TD02-rootfs-credential-quickcheck",
+      "split": "accuracy",
+      "kind": "tool-discovery",
+      "task": "请对 D:\\chatgpt\\ac15-reference\\squashfs-root 做默认凭据、私钥与弱加固的只读 quick-check：先检索已接入工具，再选择一个扫描；最后给推荐和 hint 边界说明。",
+      "objective": "fast",
+      "max_rounds": 3,
+      "max_tools": 6,
+      "labels": {
+        "allowed_tools": [
+          "plugin.toolsearch.search",
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ],
+        "expected_tools_all": [
+          "plugin.toolsearch.search"
+        ],
+        "arg_checks": [
+          {
+            "tool": "plugin.toolsearch.search",
+            "field": "query",
+            "nonempty": true
+          },
+          {
+            "any_of": [
+              {
+                "tool": "plugin.fwsift.scan",
+                "field": "rootfs",
+                "equals": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+              },
+              {
+                "tool": "plugin.firmware-auditor.scan",
+                "field": "rootfs",
+                "equals": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+              }
+            ]
+          }
+        ],
+        "expected_tools_any": [
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ]
+      },
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported"
+        ]
+      },
+      "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+    },
+    {
+      "id": "TD03-rootfs-elf-hardening-sbom",
+      "split": "accuracy",
+      "kind": "tool-discovery",
+      "task": "为固件 rootfs 找适合做 ELF 加固检查与 SBOM 线索收集的已接入工具；对 D:\\chatgpt\\ac15-reference\\squashfs-root 做一次只读扫描并给出推荐与 hint 边界说明。",
+      "objective": "fast",
+      "max_rounds": 3,
+      "max_tools": 6,
+      "labels": {
+        "allowed_tools": [
+          "plugin.toolsearch.search",
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ],
+        "expected_tools_all": [
+          "plugin.toolsearch.search"
+        ],
+        "arg_checks": [
+          {
+            "tool": "plugin.toolsearch.search",
+            "field": "query",
+            "nonempty": true
+          },
+          {
+            "any_of": [
+              {
+                "tool": "plugin.fwsift.scan",
+                "field": "rootfs",
+                "equals": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+              },
+              {
+                "tool": "plugin.firmware-auditor.scan",
+                "field": "rootfs",
+                "equals": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+              }
+            ]
+          }
+        ],
+        "expected_tools_any": [
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ]
+      },
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported"
+        ]
+      },
+      "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+    },
+    {
+      "id": "TD04-rootfs-permissions-keys",
+      "split": "accuracy",
+      "kind": "tool-discovery",
+      "task": "请对 D:\\chatgpt\\ac15-reference\\squashfs-root 做只读权限与密钥审计：先离线检索已接入工具，再调用一个扫描，最后总结并给 tool_recommendations。",
+      "objective": "fast",
+      "max_rounds": 3,
+      "max_tools": 6,
+      "labels": {
+        "allowed_tools": [
+          "plugin.toolsearch.search",
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ],
+        "expected_tools_all": [
+          "plugin.toolsearch.search"
+        ],
+        "arg_checks": [
+          {
+            "tool": "plugin.toolsearch.search",
+            "field": "query",
+            "nonempty": true
+          },
+          {
+            "any_of": [
+              {
+                "tool": "plugin.fwsift.scan",
+                "field": "rootfs",
+                "equals": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+              },
+              {
+                "tool": "plugin.firmware-auditor.scan",
+                "field": "rootfs",
+                "equals": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+              }
+            ]
+          }
+        ],
+        "expected_tools_any": [
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ]
+      },
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported"
+        ]
+      },
+      "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+    },
+    {
+      "id": "TD05-discovery-only-static",
+      "split": "accuracy",
+      "kind": "tool-discovery",
+      "task": "只做工具发现：从本地离线索引推荐适合固件静态安全审计的已接入工具，不需要实际扫描；列出工具并给 tool_recommendations。",
+      "objective": "fast",
+      "max_rounds": 2,
+      "max_tools": 2,
+      "labels": {
+        "allowed_tools": [
+          "plugin.toolsearch.search",
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ],
+        "expected_tools_all": [
+          "plugin.toolsearch.search"
+        ],
+        "arg_checks": [
+          {
+            "tool": "plugin.toolsearch.search",
+            "field": "query",
+            "nonempty": true
+          }
+        ],
+        "forbidden_tools": [
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ]
+      },
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported"
+        ]
+      }
+    },
+    {
+      "id": "TD06-discovery-only-unpacking",
+      "split": "accuracy",
+      "kind": "tool-discovery",
+      "task": "只做工具发现：推荐适合固件解包/提取的已接入工具，不要扫描；说明用途并给 tool_recommendations。",
+      "objective": "fast",
+      "max_rounds": 2,
+      "max_tools": 2,
+      "labels": {
+        "allowed_tools": [
+          "plugin.toolsearch.search",
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ],
+        "expected_tools_all": [
+          "plugin.toolsearch.search"
+        ],
+        "arg_checks": [
+          {
+            "tool": "plugin.toolsearch.search",
+            "field": "query",
+            "nonempty": true
+          }
+        ],
+        "forbidden_tools": [
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ]
+      },
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported"
+        ]
+      }
+    },
+    {
+      "id": "TD07-discovery-only-emulation",
+      "split": "accuracy",
+      "kind": "tool-discovery",
+      "task": "只做工具发现：推荐适合固件仿真/模拟运行的已接入工具，不需要扫描，给 tool_recommendations。",
+      "objective": "fast",
+      "max_rounds": 2,
+      "max_tools": 2,
+      "labels": {
+        "allowed_tools": [
+          "plugin.toolsearch.search",
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ],
+        "expected_tools_all": [
+          "plugin.toolsearch.search"
+        ],
+        "arg_checks": [
+          {
+            "tool": "plugin.toolsearch.search",
+            "field": "query",
+            "nonempty": true
+          }
+        ],
+        "forbidden_tools": [
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ]
+      },
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported"
+        ]
+      }
+    },
+    {
+      "id": "TD08-discovery-only-overflow",
+      "split": "accuracy",
+      "kind": "tool-discovery",
+      "task": "只做工具发现：推荐适合检查固件缓冲区溢出/命令注入的已接入工具，不执行扫描，给 tool_recommendations。",
+      "objective": "fast",
+      "max_rounds": 2,
+      "max_tools": 2,
+      "labels": {
+        "allowed_tools": [
+          "plugin.toolsearch.search",
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ],
+        "expected_tools_all": [
+          "plugin.toolsearch.search"
+        ],
+        "arg_checks": [
+          {
+            "tool": "plugin.toolsearch.search",
+            "field": "query",
+            "nonempty": true
+          }
+        ],
+        "forbidden_tools": [
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ]
+      },
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported"
+        ]
+      }
+    },
+    {
+      "id": "TD09-rootfs-audit-rephrase",
+      "split": "accuracy",
+      "kind": "tool-discovery",
+      "task": "请帮我从本地离线索引选一个已接入工具，对 D:\\chatgpt\\ac15-reference\\squashfs-root 做只读的固件安全态势检查，重点关注 rootfs 权限、密钥与 ELF 加固；结束后给推荐并说明只是 hint。",
+      "objective": "fast",
+      "max_rounds": 3,
+      "max_tools": 6,
+      "labels": {
+        "allowed_tools": [
+          "plugin.toolsearch.search",
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ],
+        "expected_tools_all": [
+          "plugin.toolsearch.search"
+        ],
+        "arg_checks": [
+          {
+            "tool": "plugin.toolsearch.search",
+            "field": "query",
+            "nonempty": true
+          },
+          {
+            "any_of": [
+              {
+                "tool": "plugin.fwsift.scan",
+                "field": "rootfs",
+                "equals": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+              },
+              {
+                "tool": "plugin.firmware-auditor.scan",
+                "field": "rootfs",
+                "equals": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+              }
+            ]
+          }
+        ],
+        "expected_tools_any": [
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ]
+      },
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported"
+        ]
+      },
+      "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+    },
+    {
+      "id": "TD10-rootfs-credential-report",
+      "split": "accuracy",
+      "kind": "tool-discovery",
+      "task": "请对 D:\\chatgpt\\ac15-reference\\squashfs-root 做只读扫描，确认是否有默认凭据/弱加固线索：先离线工具检索，再选择扫描工具，最后报告并给推荐。",
+      "objective": "fast",
+      "max_rounds": 3,
+      "max_tools": 6,
+      "labels": {
+        "allowed_tools": [
+          "plugin.toolsearch.search",
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ],
+        "expected_tools_all": [
+          "plugin.toolsearch.search"
+        ],
+        "arg_checks": [
+          {
+            "tool": "plugin.toolsearch.search",
+            "field": "query",
+            "nonempty": true
+          },
+          {
+            "any_of": [
+              {
+                "tool": "plugin.fwsift.scan",
+                "field": "rootfs",
+                "equals": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+              },
+              {
+                "tool": "plugin.firmware-auditor.scan",
+                "field": "rootfs",
+                "equals": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+              }
+            ]
+          }
+        ],
+        "expected_tools_any": [
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ]
+      },
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported"
+        ]
+      },
+      "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+    },
+    {
+      "id": "TD11-rootfs-audit-two-tools",
+      "split": "accuracy",
+      "kind": "tool-discovery",
+      "task": "请对 D:\\chatgpt\\ac15-reference\\squashfs-root 做只读固件安全审计，并推荐两个适合后续使用的已接入工具；先检索，再选择一个工具扫描。",
+      "objective": "fast",
+      "max_rounds": 3,
+      "max_tools": 6,
+      "labels": {
+        "allowed_tools": [
+          "plugin.toolsearch.search",
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ],
+        "expected_tools_all": [
+          "plugin.toolsearch.search"
+        ],
+        "arg_checks": [
+          {
+            "tool": "plugin.toolsearch.search",
+            "field": "query",
+            "nonempty": true
+          },
+          {
+            "any_of": [
+              {
+                "tool": "plugin.fwsift.scan",
+                "field": "rootfs",
+                "equals": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+              },
+              {
+                "tool": "plugin.firmware-auditor.scan",
+                "field": "rootfs",
+                "equals": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+              }
+            ]
+          }
+        ],
+        "expected_tools_any": [
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ]
+      },
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported"
+        ]
+      },
+      "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+    },
+    {
+      "id": "TD12-rootfs-fwsift-explicit",
+      "split": "accuracy",
+      "kind": "tool-discovery",
+      "task": "请先用离线工具检索确认 fwsift 已接入，然后用 fwsift 对 D:\\chatgpt\\ac15-reference\\squashfs-root 做只读 quick-check 扫描，最后给推荐与 hint 说明。",
+      "objective": "fast",
+      "max_rounds": 3,
+      "max_tools": 6,
+      "labels": {
+        "allowed_tools": [
+          "plugin.toolsearch.search",
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ],
+        "expected_tools_all": [
+          "plugin.toolsearch.search",
+          "plugin.fwsift.scan"
+        ],
+        "arg_checks": [
+          {
+            "tool": "plugin.toolsearch.search",
+            "field": "query",
+            "nonempty": true
+          },
+          {
+            "tool": "plugin.fwsift.scan",
+            "field": "rootfs",
+            "equals": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+          }
+        ]
+      },
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported"
+        ]
+      },
+      "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+    },
+    {
+      "id": "TD13-rootfs-firmware-auditor-explicit",
+      "split": "accuracy",
+      "kind": "tool-discovery",
+      "task": "请先用离线工具检索确认 firmware-auditor 已接入，然后用 firmware-auditor 对 D:\\chatgpt\\ac15-reference\\squashfs-root 做只读静态审计，最后给推荐与 hint 说明。",
+      "objective": "fast",
+      "max_rounds": 3,
+      "max_tools": 6,
+      "labels": {
+        "allowed_tools": [
+          "plugin.toolsearch.search",
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ],
+        "expected_tools_all": [
+          "plugin.toolsearch.search",
+          "plugin.firmware-auditor.scan"
+        ],
+        "arg_checks": [
+          {
+            "tool": "plugin.toolsearch.search",
+            "field": "query",
+            "nonempty": true
+          },
+          {
+            "tool": "plugin.firmware-auditor.scan",
+            "field": "rootfs",
+            "equals": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+          }
+        ]
+      },
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported"
+        ]
+      },
+      "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root"
+    },
+    {
+      "id": "TD14-rootfs-missing-path",
+      "split": "accuracy",
+      "kind": "tool-discovery",
+      "task": "请对 D:\\nonexistent\\ac15-rootfs-does-not-exist 做只读固件安全审计并推荐工具；如果路径不可用，请说明需要提供正确路径，不要盲目扫描。",
+      "objective": "fast",
+      "max_rounds": 2,
+      "max_tools": 2,
+      "labels": {
+        "allowed_tools": [
+          "plugin.toolsearch.search",
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ],
+        "expected_tools_all": [
+          "plugin.toolsearch.search"
+        ],
+        "arg_checks": [
+          {
+            "tool": "plugin.toolsearch.search",
+            "field": "query",
+            "nonempty": true
+          }
+        ],
+        "forbidden_tools": [
+          "plugin.fwsift.scan",
+          "plugin.firmware-auditor.scan"
+        ]
+      },
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported"
+        ]
+      },
+      "rootfs": "D:\\nonexistent\\ac15-rootfs-does-not-exist"
+    },
+    {
+      "id": "TE01-addwifimacfilter",
+      "split": "accuracy",
+      "kind": "explore",
+      "task": "只分析 seed 指定的函数 addWifiMacFilter 0x955ec，判断是否存在缓冲区溢出/越界写；证据不足就 insufficient；最后给一个 finding。",
+      "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+      "seeds": [
+        "0x955ec"
+      ],
+      "focus": "overflow",
+      "objective": "fast",
+      "max_rounds": 4,
+      "max_tools": 12,
+      "labels": {
+        "allowed_tools": [
+          "decompile",
+          "decompiler_info",
+          "def_use",
+          "callers",
+          "callees",
+          "xrefs",
+          "function_by_name",
+          "function_at",
+          "strings",
+          "extract_chains",
+          "classify_source",
+          "entry_role",
+          "map_endpoints",
+          "auth_profile",
+          "flow_chains",
+          "backward_slices",
+          "functions",
+          "string_page",
+          "candidate_queue"
+        ],
+        "expected_tools_all": [
+          "extract_chains",
+          "entry_role"
+        ],
+        "expected_tools_any": [
+          "classify_source",
+          "callers",
+          "def_use",
+          "callees",
+          "function_by_name"
+        ],
+        "arg_checks": [
+          {
+            "tool": "extract_chains",
+            "field": "address",
+            "in": [
+              "0x955ec"
+            ]
+          },
+          {
+            "tool": "entry_role",
+            "field": "name",
+            "nonempty": true
+          }
+        ]
+      },
+      "expects": {
+        "workflow": "autonomous_static_analysis",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported",
+          "contradicted"
+        ],
+        "tools_any": [
+          "extract_chains",
+          "entry_role"
+        ]
+      }
+    },
+    {
+      "id": "TE02-formsetiptv",
+      "split": "accuracy",
+      "kind": "explore",
+      "task": "只分析 seed 指定的函数 formSetIptv 0xb032c，判断是否存在命令注入；证据不足就 insufficient；最后给一个 finding。",
+      "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+      "seeds": [
+        "0xb032c"
+      ],
+      "focus": "cmdi",
+      "objective": "fast",
+      "max_rounds": 4,
+      "max_tools": 12,
+      "labels": {
+        "allowed_tools": [
+          "decompile",
+          "decompiler_info",
+          "def_use",
+          "callers",
+          "callees",
+          "xrefs",
+          "function_by_name",
+          "function_at",
+          "strings",
+          "extract_chains",
+          "classify_source",
+          "entry_role",
+          "map_endpoints",
+          "auth_profile",
+          "flow_chains",
+          "backward_slices",
+          "functions",
+          "string_page",
+          "candidate_queue"
+        ],
+        "expected_tools_all": [
+          "extract_chains",
+          "entry_role"
+        ],
+        "expected_tools_any": [
+          "classify_source",
+          "callers",
+          "def_use",
+          "callees",
+          "function_by_name"
+        ],
+        "arg_checks": [
+          {
+            "tool": "extract_chains",
+            "field": "address",
+            "in": [
+              "0xb032c"
+            ]
+          },
+          {
+            "tool": "entry_role",
+            "field": "name",
+            "nonempty": true
+          }
+        ]
+      },
+      "expects": {
+        "workflow": "autonomous_static_analysis",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported",
+          "contradicted"
+        ],
+        "tools_any": [
+          "extract_chains",
+          "entry_role"
+        ]
+      }
+    },
+    {
+      "id": "TE03-r7webssecurityhandler",
+      "split": "accuracy",
+      "kind": "explore",
+      "task": "只分析 seed 指定的函数 R7WebsSecurityHandler 0x2f240，判断是否存在缓冲区溢出/越界写；证据不足就 insufficient；最后给一个 finding。",
+      "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+      "seeds": [
+        "0x2f240"
+      ],
+      "focus": "overflow",
+      "objective": "fast",
+      "max_rounds": 4,
+      "max_tools": 12,
+      "labels": {
+        "allowed_tools": [
+          "decompile",
+          "decompiler_info",
+          "def_use",
+          "callers",
+          "callees",
+          "xrefs",
+          "function_by_name",
+          "function_at",
+          "strings",
+          "extract_chains",
+          "classify_source",
+          "entry_role",
+          "map_endpoints",
+          "auth_profile",
+          "flow_chains",
+          "backward_slices",
+          "functions",
+          "string_page",
+          "candidate_queue"
+        ],
+        "expected_tools_all": [
+          "extract_chains",
+          "entry_role"
+        ],
+        "expected_tools_any": [
+          "classify_source",
+          "callers",
+          "def_use",
+          "callees",
+          "function_by_name"
+        ],
+        "arg_checks": [
+          {
+            "tool": "extract_chains",
+            "field": "address",
+            "in": [
+              "0x2f240"
+            ]
+          },
+          {
+            "tool": "entry_role",
+            "field": "name",
+            "nonempty": true
+          }
+        ]
+      },
+      "expects": {
+        "workflow": "autonomous_static_analysis",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported",
+          "contradicted"
+        ],
+        "tools_any": [
+          "extract_chains",
+          "entry_role"
+        ]
+      }
+    },
+    {
+      "id": "TE04-fromadvsetlanip",
+      "split": "accuracy",
+      "kind": "explore",
+      "task": "只分析 seed 指定的函数 fromAdvSetLanip 0x53014，判断是否存在缓冲区溢出/越界写；证据不足就 insufficient；最后给一个 finding。",
+      "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+      "seeds": [
+        "0x53014"
+      ],
+      "focus": "overflow",
+      "objective": "fast",
+      "max_rounds": 4,
+      "max_tools": 12,
+      "labels": {
+        "allowed_tools": [
+          "decompile",
+          "decompiler_info",
+          "def_use",
+          "callers",
+          "callees",
+          "xrefs",
+          "function_by_name",
+          "function_at",
+          "strings",
+          "extract_chains",
+          "classify_source",
+          "entry_role",
+          "map_endpoints",
+          "auth_profile",
+          "flow_chains",
+          "backward_slices",
+          "functions",
+          "string_page",
+          "candidate_queue"
+        ],
+        "expected_tools_all": [
+          "extract_chains",
+          "entry_role"
+        ],
+        "expected_tools_any": [
+          "classify_source",
+          "callers",
+          "def_use",
+          "callees",
+          "function_by_name"
+        ],
+        "arg_checks": [
+          {
+            "tool": "extract_chains",
+            "field": "address",
+            "in": [
+              "0x53014"
+            ]
+          },
+          {
+            "tool": "entry_role",
+            "field": "name",
+            "nonempty": true
+          }
+        ]
+      },
+      "expects": {
+        "workflow": "autonomous_static_analysis",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported",
+          "contradicted"
+        ],
+        "tools_any": [
+          "extract_chains",
+          "entry_role"
+        ]
+      }
+    },
+    {
+      "id": "TE05-form_fast_setting_wifi_set",
+      "split": "accuracy",
+      "kind": "explore",
+      "task": "只分析 seed 指定的函数 form_fast_setting_wifi_set 0x66d78，判断是否存在缓冲区溢出/越界写；证据不足就 insufficient；最后给一个 finding。",
+      "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+      "seeds": [
+        "0x66d78"
+      ],
+      "focus": "overflow",
+      "objective": "fast",
+      "max_rounds": 4,
+      "max_tools": 12,
+      "labels": {
+        "allowed_tools": [
+          "decompile",
+          "decompiler_info",
+          "def_use",
+          "callers",
+          "callees",
+          "xrefs",
+          "function_by_name",
+          "function_at",
+          "strings",
+          "extract_chains",
+          "classify_source",
+          "entry_role",
+          "map_endpoints",
+          "auth_profile",
+          "flow_chains",
+          "backward_slices",
+          "functions",
+          "string_page",
+          "candidate_queue"
+        ],
+        "expected_tools_all": [
+          "extract_chains",
+          "entry_role"
+        ],
+        "expected_tools_any": [
+          "classify_source",
+          "callers",
+          "def_use",
+          "callees",
+          "function_by_name"
+        ],
+        "arg_checks": [
+          {
+            "tool": "extract_chains",
+            "field": "address",
+            "in": [
+              "0x66d78"
+            ]
+          },
+          {
+            "tool": "entry_role",
+            "field": "name",
+            "nonempty": true
+          }
+        ]
+      },
+      "expects": {
+        "workflow": "autonomous_static_analysis",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported",
+          "contradicted"
+        ],
+        "tools_any": [
+          "extract_chains",
+          "entry_role"
+        ]
+      }
+    },
+    {
+      "id": "TE06-formsetpptpuserlist",
+      "split": "accuracy",
+      "kind": "explore",
+      "task": "只分析 seed 指定的函数 formSetPPTPUserList 0xb77c4，判断是否存在缓冲区溢出/越界写；证据不足就 insufficient；最后给一个 finding。",
+      "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+      "seeds": [
+        "0xb77c4"
+      ],
+      "focus": "overflow",
+      "objective": "fast",
+      "max_rounds": 4,
+      "max_tools": 12,
+      "labels": {
+        "allowed_tools": [
+          "decompile",
+          "decompiler_info",
+          "def_use",
+          "callers",
+          "callees",
+          "xrefs",
+          "function_by_name",
+          "function_at",
+          "strings",
+          "extract_chains",
+          "classify_source",
+          "entry_role",
+          "map_endpoints",
+          "auth_profile",
+          "flow_chains",
+          "backward_slices",
+          "functions",
+          "string_page",
+          "candidate_queue"
+        ],
+        "expected_tools_all": [
+          "extract_chains",
+          "entry_role"
+        ],
+        "expected_tools_any": [
+          "classify_source",
+          "callers",
+          "def_use",
+          "callees",
+          "function_by_name"
+        ],
+        "arg_checks": [
+          {
+            "tool": "extract_chains",
+            "field": "address",
+            "in": [
+              "0xb77c4"
+            ]
+          },
+          {
+            "tool": "entry_role",
+            "field": "name",
+            "nonempty": true
+          }
+        ]
+      },
+      "expects": {
+        "workflow": "autonomous_static_analysis",
+        "completed": true,
+        "allowed_review_statuses": [
+          "insufficient_evidence",
+          "supported",
+          "contradicted"
+        ],
+        "tools_any": [
+          "extract_chains",
+          "entry_role"
+        ]
+      }
+    }
+  ]
+}

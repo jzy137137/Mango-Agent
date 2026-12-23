@@ -155,6 +155,14 @@ def collect_metrics(run_dir, task, route):
         checks['online_fetch_cap'] = online_fetch <= int(expects['max_online_fetches'])
     checks_total = len(checks)
     checks_passed = sum(1 for value in checks.values() if value)
+    accuracy = None
+    if task.get('labels'):
+        from agent_layer import tool_accuracy
+        accuracy = tool_accuracy.evaluate(
+            task['labels'], tools_used, evidence, status=state.get('status'),
+            json_valid_rate=json_valid_rate, failed_tools=failed_tools,
+            gate_rejections=gate_rejections, json_repairs=len(repair_responses),
+            review_status=review_status)
 
     return {
         'status': state.get('status'),
@@ -188,6 +196,7 @@ def collect_metrics(run_dir, task, route):
         'checks_passed': checks_passed,
         'checks_total': checks_total,
         'all_checks_pass': checks_passed == checks_total if checks_total else None,
+        'accuracy': accuracy,
     }
 
 
@@ -229,11 +238,13 @@ def run_one(task, config_path, label, timeout, run_dir_hint=None):
 
 
 def summarize(runs):
+    from agent_layer import tool_accuracy
     complete = [r for r in runs if r.get('status') == 'completed']
     checks_total = sum((r.get('checks_total') or 0) for r in runs)
     checks_passed = sum((r.get('checks_passed') or 0) for r in runs)
     valid_rates = [r['json_valid_rate_first_pass'] for r in runs
                    if r.get('json_valid_rate_first_pass') is not None]
+    accs = [r['accuracy'] for r in runs if isinstance(r.get('accuracy'), dict)]
     return {
         'tasks': len(runs),
         'completed': len(complete),
@@ -260,6 +271,7 @@ def summarize(runs):
         'finish_normalizations_total': sum(r.get('finish_normalizations') or 0 for r in runs),
         'json_valid_rate_mean': round(sum(valid_rates) / len(valid_rates), 3) if valid_rates else None,
         'seconds_total_wall': round(sum(r.get('seconds_wall') or 0 for r in runs), 1),
+        'accuracy': tool_accuracy.summarize(accs) if accs else None,
     }
 
 
@@ -286,6 +298,10 @@ def render_markdown(record):
             findings=r.get('findings_n') or 0, recs=r.get('recommendations_n') or 0,
             secs=r.get('seconds') if r.get('seconds') is not None else r.get('seconds_wall'),
             checks=checks))
+    if record['summary'].get('accuracy'):
+        lines += ['', '## Tool/protocol accuracy', '', '```json',
+                  json.dumps(record['summary']['accuracy'], ensure_ascii=False, indent=2),
+                  '```']
     lines += ['', '## Notes', '',
               '- `checks` are derived from each task\'s `expects` in the eval JSON; they are diagnostic, not a formal proof of correctness.',
               '- `json_valid_rate_first_pass = (initial responses - repair responses) / initial responses` is a repair-based proxy, not a tokenizer/parser re-run.',

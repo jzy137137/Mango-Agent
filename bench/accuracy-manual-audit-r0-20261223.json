@@ -1,0 +1,128 @@
+{
+  "schema": "accuracy-manual-audit/1",
+  "date": "2026-12-23",
+  "basis": "accuracy-finding-r0-20261223.json",
+  "sample_selection": "6 supported truth cases across overflow/cmdi (hand-picked across focus/labels, not random)",
+  "reviewer": "agent spot check (not independent human)",
+  "sample_n": 6,
+  "plausible_n": 6,
+  "items": [
+    {
+      "case": "addWifiMacFilter",
+      "address": "0x955ec",
+      "label": "overflow",
+      "truth_cve": [
+        "CVE-2024-2806"
+      ],
+      "title": "addWifiMacFilter 将请求参数 deviceId/deviceMac 通过 sprintf 写入 256 字节栈缓冲区，存在缓冲区溢出风险",
+      "citations": 5,
+      "citation_tools": [
+        "classify_source",
+        "decompile",
+        "entry_role",
+        "extract_chains"
+      ],
+      "audit_verdict": "plausible_static_supported",
+      "audit_note": "Agent-conducted spot check: finding address matches truth function; evidence ledger contains ok non-hint citations covering request source, unsafe sink and reachable handler; known runtime limits/boundaries are listed in missing_evidence. Not independent human review and runtime exploitability not verified."
+    },
+    {
+      "case": "form_fast_setting_wifi_set",
+      "address": "0x66d78",
+      "label": "overflow",
+      "truth_cve": [
+        "CVE-2022-43259",
+        "CVE-2024-2813"
+      ],
+      "title": "form_fast_setting_wifi_set 请求参数 ssid 未校验长度即 strcpy 到 64 字节栈缓冲区，存在栈溢出风险",
+      "citations": 4,
+      "citation_tools": [
+        "classify_source",
+        "decompile",
+        "entry_role",
+        "extract_chains"
+      ],
+      "audit_verdict": "plausible_static_supported",
+      "audit_note": "Agent-conducted spot check: finding address matches truth function; evidence ledger contains ok non-hint citations covering request source, unsafe sink and reachable handler; known runtime limits/boundaries are listed in missing_evidence. Not independent human review and runtime exploitability not verified."
+    },
+    {
+      "case": "formSetIptv",
+      "address": "0xb032c",
+      "label": "cmdi",
+      "truth_cve": [
+        "CVE-2026-24101"
+      ],
+      "title": "formSetIptv 存在经请求参数 list/vlanId 到达 doSystemCmd 的静态命令注入假设",
+      "citations": 6,
+      "citation_tools": [
+        "classify_source",
+        "decompile",
+        "entry_role",
+        "extract_chains"
+      ],
+      "audit_verdict": "plausible_static_supported",
+      "audit_note": "Agent-conducted spot check: finding address matches truth function; evidence ledger contains ok non-hint citations covering request source, unsafe sink and reachable handler; known runtime limits/boundaries are listed in missing_evidence. Not independent human review and runtime exploitability not verified."
+    },
+    {
+      "case": "formSetPPTPUserList",
+      "address": "0xb77c4",
+      "label": "overflow",
+      "truth_cve": [
+        "CVE-2025-5848"
+      ],
+      "title": "formSetPPTPUserList 请求派生 list 输入导致栈缓冲越界写风险",
+      "citations": 6,
+      "citation_tools": [
+        "classify_source",
+        "decompile",
+        "entry_role",
+        "extract_chains"
+      ],
+      "audit_verdict": "plausible_static_supported",
+      "audit_note": "Agent-conducted spot check: finding address matches truth function; evidence ledger contains ok non-hint citations covering request source, unsafe sink and reachable handler; known runtime limits/boundaries are listed in missing_evidence. Not independent human review and runtime exploitability not verified."
+    },
+    {
+      "case": "formSetSambaConf",
+      "address": "0xa5380",
+      "label": "cmdi",
+      "truth_cve": [
+        "CVE-2024-2851"
+      ],
+      "title": "formSetSambaConf 中 usbName 参数流向 doSystemCmd 的潜在命令注入",
+      "citations": 4,
+      "citation_tools": [
+        "classify_source",
+        "decompile",
+        "entry_role",
+        "extract_chains"
+      ],
+      "audit_verdict": "plausible_static_supported",
+      "audit_note": "Agent-conducted spot check: finding address matches truth function; evidence ledger contains ok non-hint citations covering request source, unsafe sink and reachable handler; known runtime limits/boundaries are listed in missing_evidence. Not independent human review and runtime exploitability not verified."
+    },
+    {
+      "case": "R7WebsSecurityHandler",
+      "address": "0x2f240",
+      "label": "overflow",
+      "truth_cve": [
+        "CVE-2024-2815"
+      ],
+      "title": "R7WebsSecurityHandler 请求参数经 strcpy 写入 128 字节栈缓冲区（溢出风险假设）",
+      "citations": 8,
+      "citation_tools": [
+        "classify_source",
+        "decompile",
+        "entry_role",
+        "extract_chains"
+      ],
+      "audit_verdict": "plausible_static_supported",
+      "audit_note": "Agent-conducted spot check: finding address matches truth function; evidence ledger contains ok non-hint citations covering request source, unsafe sink and reachable handler; known runtime limits/boundaries are listed in missing_evidence. Not independent human review and runtime exploitability not verified."
+    }
+  ],
+  "caveat": "Sample only; runtime exploitability and authentication constraints remain unverified; human review still recommended.",
+  "core_evidence_coverage": {
+    "supported_findings": 31,
+    "with_extract_chains": 31,
+    "with_entry_role": 31,
+    "with_classify_source": 31,
+    "missing_core": []
+  }
+}
