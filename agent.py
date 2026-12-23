@@ -2244,6 +2244,24 @@ def main():
     router.add_argument('--model', action='store_true',
                         help='规则不确定时允许模型生成 route 草案（程序仍会校验）')
     router.add_argument('--write', help='把 route JSON 写到指定文件，供 --route 使用')
+    cloud = sub.add_parser('cloud-agent',
+                           help='统一云端 Agent 路由：任务→tool-discover/explore/review/batch')
+    cloud.add_argument('task')
+    cloud.add_argument('--binary')
+    cloud.add_argument('--rootfs')
+    cloud.add_argument('--seed', action='append', default=[])
+    cloud.add_argument('--focus', choices=['cmdi', 'overflow', 'general'])
+    cloud.add_argument('--workflow', choices=['auto', 'tool-discover', 'explore', 'review', 'batch'])
+    cloud.add_argument('--results')
+    cloud.add_argument('--candidate', type=int, default=0)
+    cloud.add_argument('--scope', help='任务范围地址，逗号分隔')
+    cloud.add_argument('--objective', choices=sorted(OBJECTIVE_PROFILES), default='fast')
+    cloud.add_argument('--max-rounds', type=int)
+    cloud.add_argument('--max-tools', type=int)
+    cloud.add_argument('--allow-online', action='store_true')
+    cloud.add_argument('--run-dir')
+    cloud.add_argument('--mode', choices=['api', 'handoff'], default='api')
+    cloud.add_argument('--dry-run', action='store_true', help='只打印 cloud-route/1，不执行')
     args = p.parse_args()
     if args.command == 'auto':
         # `auto` is the one-command explore entry point; it never consumes a
@@ -2299,6 +2317,30 @@ def main():
     if getattr(args, 'ida_pack', None):
         config['ida_backend'] = 'evidence_pack'
         config['ida_pack_path'] = str(Path(args.ida_pack).resolve())
+    if args.command == 'cloud-agent':
+        from agent_layer import cloud_router
+        route = cloud_router.plan(
+            args.task, binary=args.binary, rootfs=args.rootfs, seeds=args.seed,
+            results=args.results, candidate=args.candidate, workflow=args.workflow,
+            focus=args.focus, objective=args.objective,
+            max_rounds=args.max_rounds, max_tool_calls=args.max_tools,
+            scope_addresses=args.scope, allow_online=args.allow_online, config=config)
+        print(json.dumps(route, ensure_ascii=False, indent=2))
+        if args.dry_run:
+            return
+        if route.get('requires_user_input'):
+            raise SystemExit('cloud-agent: ' + '; '.join(route['requires_user_input']))
+        cmd = cloud_router.build_command(
+            route, python=sys.executable, agent_path=str(Path(__file__).resolve()),
+            config_path=str(Path(args.config).resolve()),
+            offline=bool(getattr(args, 'offline', False)), ida_pack=args.ida_pack,
+            run_dir=args.run_dir, mode=args.mode)
+        print('Executing:', ' '.join(cmd), file=sys.stderr, flush=True)
+        import subprocess
+        result = subprocess.run(cmd)
+        if result.returncode:
+            raise SystemExit(result.returncode)
+        return
     if args.command == 'tool-discover':
         objective = getattr(args, 'objective', None) or 'fast'
         apply_objective(config, objective)

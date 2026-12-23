@@ -1,0 +1,448 @@
+{
+  "schema": "cloud-agent-route-examples/1",
+  "date": "2026-12-23",
+  "note": "dry-run routes produced by agent_layer.cloud_router.plan; no model calls; commands are illustrative argv only",
+  "cases": [
+    {
+      "name": "tool_discovery_rootfs",
+      "route": {
+        "schema": "cloud-route/1",
+        "workflow": "tool_discovery",
+        "entrypoint": "tool-discover",
+        "goal": "对 D:\\chatgpt\\ac15-reference\\squashfs-root 做只读安全审计并推荐合适工具",
+        "focus": "general",
+        "binary": null,
+        "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root",
+        "seeds": [],
+        "results": null,
+        "candidate": 0,
+        "scope_addresses": [],
+        "tool_allowlist": [
+          "plugin.toolsearch.search",
+          "plugin.firmware-auditor.scan",
+          "plugin.fwsift.scan"
+        ],
+        "limits": {
+          "max_rounds": 4,
+          "max_tool_calls": 12
+        },
+        "objective": "fast",
+        "allow_online": false,
+        "confidence": "high",
+        "source": "rule",
+        "reason": "工具发现关键词或 rootfs 输入，按 tool-discovery 处理",
+        "requires_user_input": [],
+        "candidates": [
+          {
+            "workflow": "tool_discovery",
+            "score": 3
+          },
+          {
+            "workflow": "autonomous_static_analysis",
+            "score": 0
+          },
+          {
+            "workflow": "batch_candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "candidate_review",
+            "score": 0
+          }
+        ],
+        "adjustments": []
+      },
+      "command": [
+        "python",
+        "-X",
+        "utf8",
+        "agent.py",
+        "--config",
+        "config.json",
+        "tool-discover",
+        "对 D:\\chatgpt\\ac15-reference\\squashfs-root 做只读安全审计并推荐合适工具",
+        "--objective",
+        "fast",
+        "--max-rounds",
+        "4",
+        "--max-tools",
+        "12",
+        "--tools",
+        "plugin.toolsearch.search,plugin.firmware-auditor.scan,plugin.fwsift.scan"
+      ]
+    },
+    {
+      "name": "tool_discovery_search_only",
+      "route": {
+        "schema": "cloud-route/1",
+        "workflow": "tool_discovery",
+        "entrypoint": "tool-discover",
+        "goal": "只做工具发现：从本地离线索引推荐适合固件静态审计的已接入工具，不需要实际扫描",
+        "focus": "general",
+        "binary": null,
+        "rootfs": null,
+        "seeds": [],
+        "results": null,
+        "candidate": 0,
+        "scope_addresses": [],
+        "tool_allowlist": [
+          "plugin.toolsearch.search",
+          "plugin.firmware-auditor.scan",
+          "plugin.fwsift.scan"
+        ],
+        "limits": {
+          "max_rounds": 4,
+          "max_tool_calls": 12
+        },
+        "objective": "fast",
+        "allow_online": false,
+        "confidence": "high",
+        "source": "rule",
+        "reason": "工具发现关键词或 rootfs 输入，按 tool-discovery 处理",
+        "requires_user_input": [],
+        "candidates": [
+          {
+            "workflow": "tool_discovery",
+            "score": 4
+          },
+          {
+            "workflow": "autonomous_static_analysis",
+            "score": 0
+          },
+          {
+            "workflow": "batch_candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "candidate_review",
+            "score": 0
+          }
+        ],
+        "adjustments": []
+      },
+      "command": [
+        "python",
+        "-X",
+        "utf8",
+        "agent.py",
+        "--config",
+        "config.json",
+        "tool-discover",
+        "只做工具发现：从本地离线索引推荐适合固件静态审计的已接入工具，不需要实际扫描",
+        "--objective",
+        "fast",
+        "--max-rounds",
+        "4",
+        "--max-tools",
+        "12",
+        "--tools",
+        "plugin.toolsearch.search,plugin.firmware-auditor.scan,plugin.fwsift.scan"
+      ]
+    },
+    {
+      "name": "explore_seed_53014",
+      "route": {
+        "schema": "cloud-route/1",
+        "workflow": "autonomous_static_analysis",
+        "entrypoint": "explore",
+        "goal": "分析 fromAdvSetLanip (0x53014) 是否存在命令注入",
+        "focus": "cmdi",
+        "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+        "rootfs": null,
+        "seeds": [
+          "0x53014"
+        ],
+        "results": null,
+        "candidate": 0,
+        "scope_addresses": [],
+        "tool_allowlist": [
+          "decompile",
+          "decompiler_info",
+          "def_use",
+          "callers",
+          "callees",
+          "xrefs",
+          "function_by_name",
+          "function_at",
+          "strings",
+          "extract_chains",
+          "classify_source",
+          "entry_role",
+          "map_endpoints",
+          "auth_profile",
+          "flow_chains",
+          "backward_slices",
+          "functions",
+          "string_page",
+          "candidate_queue"
+        ],
+        "limits": {
+          "max_rounds": 4,
+          "max_tool_calls": 12
+        },
+        "objective": "fast",
+        "allow_online": false,
+        "confidence": "high",
+        "source": "rule",
+        "reason": "提供了 --binary，按自主静态分析（explore）处理",
+        "requires_user_input": [],
+        "candidates": [
+          {
+            "workflow": "autonomous_static_analysis",
+            "score": 2
+          },
+          {
+            "workflow": "batch_candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "tool_discovery",
+            "score": 0
+          }
+        ],
+        "adjustments": []
+      },
+      "command": [
+        "python",
+        "-X",
+        "utf8",
+        "agent.py",
+        "--config",
+        "config.json",
+        "explore",
+        "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+        "--focus",
+        "cmdi",
+        "--mode",
+        "api",
+        "--objective",
+        "fast",
+        "--max-rounds",
+        "4",
+        "--max-tools",
+        "12",
+        "--tools",
+        "decompile,decompiler_info,def_use,callers,callees,xrefs,function_by_name,function_at,strings,extract_chains,classify_source,entry_role,map_endpoints,auth_profile,flow_chains,backward_slices,functions,string_page,candidate_queue",
+        "--task",
+        "分析 fromAdvSetLanip (0x53014) 是否存在命令注入",
+        "--seed",
+        "0x53014"
+      ]
+    },
+    {
+      "name": "candidate_review_example",
+      "route": {
+        "schema": "cloud-route/1",
+        "workflow": "candidate_review",
+        "entrypoint": "review",
+        "goal": "复核这个候选是否成立",
+        "focus": "general",
+        "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+        "rootfs": null,
+        "seeds": [],
+        "results": "D:\\chatgpt\\mango-sync\\results\\candidate.json",
+        "candidate": 1,
+        "scope_addresses": [],
+        "tool_allowlist": [
+          "decompile",
+          "decompiler_info",
+          "def_use",
+          "callers",
+          "callees",
+          "xrefs",
+          "function_by_name",
+          "function_at",
+          "strings",
+          "extract_chains",
+          "classify_source",
+          "entry_role",
+          "map_endpoints",
+          "auth_profile",
+          "flow_chains",
+          "backward_slices"
+        ],
+        "limits": {
+          "max_rounds": 4,
+          "max_tool_calls": 12
+        },
+        "objective": "fast",
+        "allow_online": false,
+        "confidence": "high",
+        "source": "rule",
+        "reason": "提供了 --results，按已有候选复核处理",
+        "requires_user_input": [],
+        "candidates": [
+          {
+            "workflow": "candidate_review",
+            "score": 4
+          },
+          {
+            "workflow": "autonomous_static_analysis",
+            "score": 2
+          },
+          {
+            "workflow": "batch_candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "tool_discovery",
+            "score": 0
+          }
+        ],
+        "adjustments": []
+      },
+      "command": [
+        "python",
+        "-X",
+        "utf8",
+        "agent.py",
+        "--config",
+        "config.json",
+        "review",
+        "--results",
+        "D:\\chatgpt\\mango-sync\\results\\candidate.json",
+        "--mode",
+        "api",
+        "--objective",
+        "fast",
+        "--tools",
+        "decompile,decompiler_info,def_use,callers,callees,xrefs,function_by_name,function_at,strings,extract_chains,classify_source,entry_role,map_endpoints,auth_profile,flow_chains,backward_slices",
+        "--candidate",
+        "1",
+        "--binary",
+        "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin"
+      ]
+    },
+    {
+      "name": "batch_example",
+      "route": {
+        "schema": "cloud-route/1",
+        "workflow": "batch_candidate_review",
+        "entrypoint": "batch",
+        "goal": "批量检查所有危险符号引用的调用者",
+        "focus": "general",
+        "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+        "rootfs": null,
+        "seeds": [],
+        "results": null,
+        "candidate": 0,
+        "scope_addresses": [],
+        "tool_allowlist": [
+          "decompile",
+          "decompiler_info",
+          "def_use",
+          "callers",
+          "callees",
+          "xrefs",
+          "function_by_name",
+          "function_at",
+          "strings",
+          "extract_chains",
+          "classify_source",
+          "entry_role",
+          "map_endpoints",
+          "auth_profile",
+          "flow_chains",
+          "backward_slices"
+        ],
+        "limits": {
+          "max_rounds": 4,
+          "max_tool_calls": 12
+        },
+        "objective": "fast",
+        "allow_online": false,
+        "confidence": "high",
+        "source": "rule",
+        "reason": "提供了 --binary 且任务含批量关键词",
+        "requires_user_input": [],
+        "candidates": [
+          {
+            "workflow": "batch_candidate_review",
+            "score": 5
+          },
+          {
+            "workflow": "autonomous_static_analysis",
+            "score": 2
+          },
+          {
+            "workflow": "candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "tool_discovery",
+            "score": 0
+          }
+        ],
+        "adjustments": []
+      },
+      "command": [
+        "python",
+        "-X",
+        "utf8",
+        "agent.py",
+        "--config",
+        "config.json",
+        "batch",
+        "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+        "--focus",
+        "general",
+        "--task",
+        "批量检查所有危险符号引用的调用者",
+        "--objective",
+        "fast"
+      ]
+    },
+    {
+      "name": "ambiguous_clarify",
+      "route": {
+        "schema": "cloud-route/1",
+        "workflow": null,
+        "entrypoint": null,
+        "goal": "帮我看看这个情况",
+        "focus": "general",
+        "binary": null,
+        "rootfs": null,
+        "seeds": [],
+        "results": null,
+        "candidate": 0,
+        "scope_addresses": [],
+        "tool_allowlist": [],
+        "limits": {
+          "max_rounds": 4,
+          "max_tool_calls": 12
+        },
+        "objective": "fast",
+        "allow_online": false,
+        "confidence": "low",
+        "source": "rule",
+        "reason": "规则无法确定工作流（候选 [{'workflow': 'autonomous_static_analysis', 'score': 0}, {'workflow': 'batch_candidate_review', 'score': 0}, {'workflow': 'candidate_review', 'score': 0}, {'workflow': 'tool_discovery', 'score': 0}]）",
+        "requires_user_input": [
+          "无法确定工作流，请提供 --binary / --rootfs / --results 或 --workflow"
+        ],
+        "candidates": [
+          {
+            "workflow": "autonomous_static_analysis",
+            "score": 0
+          },
+          {
+            "workflow": "batch_candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "tool_discovery",
+            "score": 0
+          }
+        ],
+        "adjustments": []
+      }
+    }
+  ]
+}
