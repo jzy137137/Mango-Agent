@@ -161,6 +161,8 @@ def summarize(runs, *, selected_n, truth_in_selected, negatives_in_selected, cve
     neg_hits = [r for r in runs if r.get('negative_hit')]
     cves = sorted({c for r in tp for c in (r.get('cves') or [])})
     truth_in_processed = sum(1 for r in runs if r.get('truth'))
+    truth_n = len({name for names in cve_to_func.values() for name in names})
+    cve_n = len(cve_to_func)
     def mean(key):
         vals = [r[key] for r in runs if r.get(key) is not None]
         return round(sum(vals) / len(vals), 2) if vals else None
@@ -177,9 +179,13 @@ def summarize(runs, *, selected_n, truth_in_selected, negatives_in_selected, cve
         'truth_in_processed': truth_in_processed,
         'recall_over_processed_truth': (round(len(tp) / truth_in_processed, 4)
                                         if truth_in_processed else None),
+        'truth_n': truth_n, 'cve_n': cve_n,
         'recall_over_selected_truth': round(len(tp) / truth_in_selected, 4) if truth_in_selected else None,
-        'recall_over_all_truth35': round(len(tp) / 35, 4),
-        'cves_supported': len(cves), 'cve_recall_over_43': round(len(cves) / len(cve_to_func), 4),
+        'recall_over_all_truth': round(len(tp) / truth_n, 4) if truth_n else None,
+        'recall_over_all_truth35': round(len(tp) / 35, 4) if truth_n == 35 else None,
+        'cves_supported': len(cves),
+        'cve_recall_over_all': round(len(cves) / cve_n, 4) if cve_n else None,
+        'cve_recall_over_43': round(len(cves) / cve_n, 4) if cve_n == 43 else None,
         'supported_candidates_total': len(tp) + len(fp),
         'non_truth_supported': len(fp),
         'precision_relative_nvd': (round(len(tp) / (len(tp) + len(fp)), 4)
@@ -247,7 +253,7 @@ def render_markdown(record):
               '- Blind: candidates are discovered from candidate_queue and filtered by the tool\'s own entry_role=handler; no truth is passed to the agent.',
               '- Per-candidate task only gives the discovered candidate name/address and a generic focus=general question.',
               '- precision_relative_nvd = truth candidates with supported finding / all candidates with supported finding; non-truth supported may include real bugs not in NVD truth.',
-              '- If selection is partial (limit N), recall_over_selected_truth is the honest rate for that subset; recall_over_all_truth35 is a lower-bound projection.']
+              '- If selection is partial (limit N), recall_over_selected_truth is the honest rate for that subset; recall_over_all_truth is a lower-bound projection.']
     return '\n'.join(lines) + '\n'
 
 

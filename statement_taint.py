@@ -159,7 +159,11 @@ def _source_of(ida, name, args):
     classification = source_catalog.classify(ida, name, args)
     parameter = _string_argument(args)
     if classification == "request_api":
-        return {"api": name, "kind": "external_direct", "param": parameter}
+        # A direct request API (e.g. websGetVar) is a request-derived source too.
+        # Use the same strong source kind as request_getter so the strict guard,
+        # rule-mock and rule prefilter all treat it as request evidence.
+        return {"api": name, "kind": "external_input_candidate", "param": parameter,
+                "induced": False}
     if classification == "request_getter":
         return {"api": name, "kind": "external_input_candidate", "param": parameter,
                 "induced": True}
