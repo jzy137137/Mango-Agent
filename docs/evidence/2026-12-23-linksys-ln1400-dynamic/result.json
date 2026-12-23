@@ -1,0 +1,17 @@
+{
+  "schema": "ln1400-cve-2026-155219-function-level-dynamic/1",
+  "target": "Linksys LN1400 1.0.14.216698",
+  "runtime": "chroot rootfs + /usr/bin/qemu-arm-static /usr/bin/lua (ARM32 little-endian)",
+  "entry": "setup.stopBlinkingNodeLed(sc, {delayTimer=...}) called directly with a stub sc.readlock; this is function-level, not yet full JNAP HTTP",
+  "injection": {
+    "delayTimer": "0; touch /tmp/ln1400_pwn_by_delaytimer",
+    "library_call_ok": true,
+    "marker_created": true
+  },
+  "control": {
+    "delayTimer": "0",
+    "library_call_ok": true,
+    "marker_created": false
+  },
+  "note": "Proves the realized Lua string-format to os.execute chain is command-injectable; still need JNAP route/auth end-to-end."
+}
