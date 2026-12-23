@@ -243,7 +243,7 @@ class TestLocalPromptAndFallback(unittest.TestCase):
                 agent.model_decision(state, config, self.run_dir)
         self.assertEqual(request.call_count, 1)
 
-    def test_local_autonomous_finish_missing_findings_is_repaired(self):
+    def test_local_autonomous_finish_missing_findings_is_normalized(self):
         config = dict(self.config)
         _, state, _ = agent.start_tool_discovery(
             'find a tool', config, run_dir=self.run_dir, allowlist='plugin.toolsearch.search')
@@ -257,10 +257,10 @@ class TestLocalPromptAndFallback(unittest.TestCase):
         with patch.object(agent, 'model_request',
                           side_effect=[json.dumps(finish), json.dumps(repaired)]) as request:
             decision = agent.model_decision(state, config, self.run_dir)
-        self.assertEqual(request.call_count, 2)
+        self.assertEqual(request.call_count, 1)
         self.assertEqual(decision.get('findings'), [])
-        self.assertEqual(len(state['json_repairs']), 1)
-        self.assertIn('findings', state['json_repairs'][0]['error'])
+        self.assertEqual(len(state['finish_normalizations']), 1)
+        self.assertEqual(state['finish_normalizations'][0]['field'], 'findings')
 
     def test_local_autonomous_guidance_lists_successful_calls_and_duplicate_feedback(self):
         config = dict(self.config)

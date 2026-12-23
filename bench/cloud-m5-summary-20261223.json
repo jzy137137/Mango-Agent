@@ -1,0 +1,61 @@
+{
+  "schema": "cloud-m5-summary/1",
+  "date": "2026-12-23",
+  "what": "M5 prompt/context compaction + usage observability + finish findings normalization; single-task C3 A/B (default vs compact config), one run each",
+  "configs": {
+    "default": "config.json",
+    "compact": "config.cloud.compact.json (max_evidence_chars 24000->12000, evidence_item_cap_chars=3000, prompt_plugin_desc_chars=120)"
+  },
+  "c3_default": {
+    "status": "completed",
+    "rounds": 4,
+    "tool_calls": 12,
+    "model_requests": 4,
+    "review_status": "insufficient_evidence",
+    "seconds": 43.61,
+    "prompt_tokens": 50007,
+    "completion_tokens": 1499,
+    "total_tokens": 51506,
+    "prompt_chars_total": 138499,
+    "prompt_chars_max": 37886,
+    "finish_normalizations": 1,
+    "checks": {
+      "workflow": true,
+      "completed": true,
+      "review_status": true,
+      "tools_any": true
+    }
+  },
+  "c3_compact": {
+    "status": "completed",
+    "rounds": 4,
+    "tool_calls": 12,
+    "model_requests": 4,
+    "review_status": "insufficient_evidence",
+    "seconds": 45.78,
+    "prompt_tokens": 30766,
+    "completion_tokens": 1168,
+    "total_tokens": 31934,
+    "prompt_chars_total": 96212,
+    "prompt_chars_max": 25484,
+    "finish_normalizations": 0,
+    "checks": {
+      "workflow": true,
+      "completed": true,
+      "review_status": true,
+      "tools_any": true
+    }
+  },
+  "delta": {
+    "prompt_tokens_pct": 38.5,
+    "completion_tokens_pct": 22.1,
+    "total_tokens_pct": 38.0,
+    "prompt_chars_pct": 30.5
+  },
+  "caveats": [
+    "single task, one run per arm; latency difference (43.61s vs 45.78s) is noise",
+    "both arms completed with identical rounds/tools/review; quality still insufficient_evidence on C3 (no supported finding)",
+    "compact config is optional; default M5 behavior keeps config defaults but prompt is compressed via missing-findings normalization + compact plugin descriptions; evidence cap 9000 default",
+    "usage tokens came from DeepSeek API response usage; old runs have no usage captured"
+  ]
+}

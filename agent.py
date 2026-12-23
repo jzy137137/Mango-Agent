@@ -559,14 +559,16 @@ def _complete_payload(value):
 
 def request_packet(state, config):
     # Recent results first, with an explicit total context budget.
+    from agent_layer import prompt_compact
     remaining = config["max_evidence_chars"]
+    item_cap = prompt_compact.evidence_item_cap(config)
     observed = []
     omitted = []
     for e in reversed(state["evidence"]):
         if remaining < 300:
             omitted.append(e["id"])
             continue
-        item = bounded(e, min(9000, remaining))
+        item = bounded(e, min(item_cap, remaining))
         observed.append(item)
         remaining -= len(json.dumps(item, ensure_ascii=False))
     local_prompt = bool(config.get('local_prompt') or config.get('local_model'))
@@ -580,6 +582,9 @@ def request_packet(state, config):
     if state.get('analysis_kind') != 'tool_discovery':
         from agent_layer import online_policy as _online_policy
         instructions += '\n' + _online_policy.prompt_for(state, config)
+    if state.get('analysis_kind') == 'autonomous':
+        instructions += ('\nFinish schema reminder: always include "findings" (a list, possibly []); '
+                         'use "findings": [] with status "insufficient_evidence" when no finding is supported.')
     if state.get('batch_candidate'):
         instructions += '''
 This is ONE assigned batch candidate, not an open-ended search. Analyze candidate.function and its
@@ -666,8 +671,11 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                                  'Do NOT search again. Call an eligible integrated scan tool on the '
                                  'rootfs path if present, then finish.')
     elif plugin_descriptions and (state.get('discovery_mode') or state.get('allow_online_tools')):
+        compact_desc = prompt_compact.compact_plugins(
+            plugin_descriptions, state.get('tool_allowlist'),
+            desc_chars=int(config.get('prompt_plugin_desc_chars', 160)))
         instructions += ('\nAdditional registered plugins (invoke only when useful; their results are '
-                         'hints, not evidence): ' + json.dumps(plugin_descriptions, ensure_ascii=False))
+                         'hints, not evidence): ' + json.dumps(compact_desc, ensure_ascii=False))
         instructions += ('\nFor firmware-level route/endpoint/source discovery, prefer an eligible '
                          'registered plugin tool when its description fits the question; after using '
                          'a plugin hint, verify the candidate with local chain and entry evidence '
@@ -995,6 +1003,16 @@ def _function_start_map(state):
 def validate_finish(decision, state):
     if decision.get("status") not in {"supported", "contradicted", "insufficient_evidence"}:
         raise ValueError("Invalid review status")
+    if (state.get('analysis_kind') == 'autonomous'
+            and decision.get('status') == 'insufficient_evidence'
+            and 'findings' not in decision):
+        # Many models omit the optional empty findings list on an
+        # insufficient_evidence finish. For that status the only valid empty
+        # value is [], so default it instead of failing a whole round (and
+        # possibly exhausting the budget on the last round).
+        decision['findings'] = []
+        state.setdefault('finish_normalizations', []).append(
+            {'field': 'findings', 'default': [], 'round': state.get('round')})
     if not isinstance(decision.get("summary"), str) or not decision["summary"].strip():
         raise ValueError("Missing summary")
     for field in ["evidence", "missing_evidence"]:
@@ -1467,7 +1485,52 @@ def model_settings(config):
             raise ValueError('请先运行 configure.cmd，配置模型地址、模型名和密钥')
     return base, model, key
 
+LAST_MODEL_USAGE = None
+
+
+def _remember_model_usage(reply):
+    """Store the latest API usage dict (or None) for the caller to record."""
+    global LAST_MODEL_USAGE
+    usage = reply.get('usage') if isinstance(reply, dict) else None
+    if isinstance(usage, dict):
+        LAST_MODEL_USAGE = {
+            'prompt_tokens': usage.get('prompt_tokens'),
+            'completion_tokens': usage.get('completion_tokens'),
+            'total_tokens': usage.get('total_tokens'),
+        }
+    else:
+        LAST_MODEL_USAGE = None
+    return LAST_MODEL_USAGE
+
+
+def record_model_usage(state, round_no, kind='initial'):
+    """Append one successful model-call usage event (or mark usage missing)."""
+    usage = LAST_MODEL_USAGE
+    event = {'round': round_no, 'kind': kind, 'usage_missing': not isinstance(usage, dict)}
+    if isinstance(usage, dict):
+        for key in ('prompt_tokens', 'completion_tokens', 'total_tokens'):
+            event[key] = usage.get(key)
+    state.setdefault('model_usage', []).append(event)
+    return event
+
+
+def record_prompt_metrics(state, round_no, instructions, user_content, packet):
+    """Record per-round prompt sizes without touching the evidence ledger."""
+    stats = {
+        'round': round_no,
+        'system_chars': len(instructions),
+        'user_chars': len(user_content),
+        'total_chars': len(instructions) + len(user_content),
+        'observations_n': len(packet.get('observations') or []),
+        'omitted_evidence_n': len(packet.get('omitted_evidence_ids') or []),
+    }
+    state.setdefault('prompt_metrics', []).append(stats)
+    return stats
+
+
 def model_request(config, messages, **options):
+    global LAST_MODEL_USAGE
+    LAST_MODEL_USAGE = None
     base, model, key = model_settings(config)
     loopback = _is_loopback_url(base)
     payload = {'model': model, 'messages': messages}
@@ -1489,6 +1552,7 @@ def model_request(config, messages, **options):
     proxy = 'direct' if (loopback or config.get('offline_mode')) else (config.get('llm_proxy') or 'direct')
     reply = http_json(base + '/chat/completions', payload, config['timeout_seconds'], key=key or None,
                       proxy=proxy)
+    _remember_model_usage(reply)
     choice = reply['choices'][0]
     if choice.get('finish_reason') == 'length':
         raise RuntimeError('模型输出被截断，请增加输出 token 限制或关闭思考模式')
@@ -1554,6 +1618,12 @@ def _local_decision_error(decision, state):
     if error:
         return error
     if isinstance(decision, dict) and decision.get('action') == 'finish':
+        if (state.get('analysis_kind') == 'autonomous'
+                and decision.get('status') == 'insufficient_evidence'
+                and 'findings' not in decision):
+            decision['findings'] = []
+            state.setdefault('finish_normalizations', []).append(
+                {'field': 'findings', 'default': [], 'round': state.get('round')})
         try:
             # Validate on a copy so apply_decision still owns the real decision.
             candidate = json.loads(json.dumps(decision, ensure_ascii=False))
@@ -1566,8 +1636,10 @@ def _local_decision_error(decision, state):
 def model_decision(state, config, run_dir=None):
     packet = request_packet(state, config)
     instructions = packet.pop("instructions")
+    user_content = json.dumps(packet, ensure_ascii=False)
     messages = [{"role": "system", "content": instructions},
-                {"role": "user", "content": json.dumps(packet, ensure_ascii=False)}]
+                {"role": "user", "content": user_content}]
+    record_prompt_metrics(state, state["round"] + 1, instructions, user_content, packet)
     if run_dir is not None:
         save_json(run_dir / f'model-request-{state["round"] + 1}.json', messages)
     retries = config.get('llm_connection_retries', 2)
@@ -1576,6 +1648,7 @@ def model_decision(state, config, run_dir=None):
     for attempt in range(retries + 1):
         try:
             raw = model_request(config, messages)
+            record_model_usage(state, state["round"] + 1, 'initial')
             break
         except ConnectionFailure as exc:
             event = {'round': state['round'] + 1, 'attempt': attempt + 1,
@@ -1627,6 +1700,7 @@ def model_decision(state, config, run_dir=None):
                 ' No markdown or explanation.')}]
         try:
             raw = model_request(config, repair_messages)
+            record_model_usage(state, state["round"] + 1, 'repair')
         except ConnectionFailure:
             if attempt + 1 >= configured:
                 raise

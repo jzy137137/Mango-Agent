@@ -98,6 +98,8 @@ def collect_metrics(run_dir, task, route):
     review = state.get('review') or {}
     evidence = state.get('evidence') or []
     trajectory = state.get('trajectory') or []
+    usage = metrics.get('model_usage') or {}
+    prompt_metrics = metrics.get('prompt') or {}
 
     responses = sorted(run_dir.glob('model-response-*.json'))
     initial_responses = [p for p in responses if 'repair' not in p.name]
@@ -167,6 +169,16 @@ def collect_metrics(run_dir, task, route):
         'online_search_requests': online_search,
         'online_fetch_requests': online_fetch,
         'online_cost_upper_bound_cny': online_cost_upper,
+        'usage_calls': usage.get('calls'),
+        'calls_with_usage': usage.get('calls_with_usage'),
+        'calls_missing_usage': usage.get('calls_missing_usage'),
+        'prompt_tokens': usage.get('prompt_tokens'),
+        'completion_tokens': usage.get('completion_tokens'),
+        'total_tokens': usage.get('total_tokens'),
+        'prompt_chars_total': prompt_metrics.get('total_chars_total'),
+        'prompt_chars_max': prompt_metrics.get('max_total_chars'),
+        'finish_normalizations': metrics.get('finish_normalizations',
+                                             len(state.get('finish_normalizations') or [])),
         'review_status': review_status,
         'findings_n': findings_n,
         'recommendations_n': recommendations_n,
@@ -239,6 +251,13 @@ def summarize(runs):
             r.get('online_cost_upper_bound_cny') or 0 for r in runs), 3),
         'recommendations_total': sum(r.get('recommendations_n') or 0 for r in runs),
         'findings_total': sum(r.get('findings_n') or 0 for r in runs),
+        'prompt_tokens_total': sum(r.get('prompt_tokens') or 0 for r in runs),
+        'completion_tokens_total': sum(r.get('completion_tokens') or 0 for r in runs),
+        'total_tokens_total': sum(r.get('total_tokens') or 0 for r in runs),
+        'calls_with_usage_total': sum(r.get('calls_with_usage') or 0 for r in runs),
+        'calls_missing_usage_total': sum(r.get('calls_missing_usage') or 0 for r in runs),
+        'prompt_chars_total': sum(r.get('prompt_chars_total') or 0 for r in runs),
+        'finish_normalizations_total': sum(r.get('finish_normalizations') or 0 for r in runs),
         'json_valid_rate_mean': round(sum(valid_rates) / len(valid_rates), 3) if valid_rates else None,
         'seconds_total_wall': round(sum(r.get('seconds_wall') or 0 for r in runs), 1),
     }
@@ -254,14 +273,15 @@ def render_markdown(record):
              '## Summary', '', '```json',
              json.dumps(record['summary'], ensure_ascii=False, indent=2), '```', '',
              '## Per task', '',
-             '| task | workflow | status | rounds | tools | reqs | failed | repairs | review | findings | recs | secs | checks |',
-             '|---|---|---|---:|---:|---:|---:|---:|---|---:|---:|---:|---|']
+             '| task | workflow | status | rounds | tools | reqs | tokens | failed | repairs | review | findings | recs | secs | checks |',
+             '|---|---|---|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---|']
     for r in record['runs']:
         checks = ', '.join(f"{k}={'✓' if v else '✗'}" for k, v in (r.get('checks') or {}).items()) or '-'
-        lines.append('| {task} | {wf} | {status} | {rounds} | {tools} | {reqs} | {failed} | {repairs} | {review} | {findings} | {recs} | {secs} | {checks} |'.format(
+        lines.append('| {task} | {wf} | {status} | {rounds} | {tools} | {reqs} | {tokens} | {failed} | {repairs} | {review} | {findings} | {recs} | {secs} | {checks} |'.format(
             task=r.get('task_id'), wf=(r.get('route') or {}).get('workflow') or '-',
             status=r.get('status'), rounds=r.get('rounds'), tools=r.get('tool_calls'),
-            reqs=r.get('model_requests'), failed=r.get('failed_tools'),
+            reqs=r.get('model_requests'), tokens=r.get('total_tokens') if r.get('total_tokens') is not None else '-',
+            failed=r.get('failed_tools'),
             repairs=r.get('json_repairs'), review=r.get('review_status') or '-',
             findings=r.get('findings_n') or 0, recs=r.get('recommendations_n') or 0,
             secs=r.get('seconds') if r.get('seconds') is not None else r.get('seconds_wall'),
