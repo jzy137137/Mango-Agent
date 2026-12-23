@@ -16,6 +16,7 @@ import ctree_taint
 import endpoint_analysis
 import entry_chain
 import flow_analysis
+import helper_copy_rule
 import source_catalog
 import statement_taint
 
@@ -54,10 +55,20 @@ def _extract_chains(ida, args):
     used_engine = engine
     if engine == 'statement':
         rows = statement_taint.analyze(ida, address)
+        if not rows:
+            helper_rows = helper_copy_rule.analyze(ida, address)
+            if helper_rows:
+                rows = helper_rows
+                used_engine = 'statement+helper_copy'
     elif engine in {'own_ctree', 'ctree'}:
         rows = ctree_taint.analyze(ida, address)
     elif engine == 'auto':
         rows = statement_taint.analyze(ida, address)
+        if not rows:
+            helper_rows = helper_copy_rule.analyze(ida, address)
+            if helper_rows:
+                rows = helper_rows
+                used_engine = 'statement+helper_copy'
         if not rows:
             # Evidence-gated fallback: only when statement has no chain, try
             # the may-flow engine (same source-to-sink chains used by study's
