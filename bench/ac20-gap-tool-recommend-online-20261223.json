@@ -1,0 +1,367 @@
+{
+  "schema": "post-firmware-gap-report/1",
+  "created_at": "2026-12-23 22:43:52",
+  "record": "D:\\chatgpt\\mango-sync\\bench\\accuracy-blind-ranked-ac20-ghidra-20261223.json",
+  "label": "blind-ranked-ac20-ghidra",
+  "binary": "D:\\chatgpt\\ac20-reference\\squashfs-root\\bin\\httpd",
+  "online_allowed": true,
+  "summary": {
+    "runs": 69,
+    "prefiltered": 51,
+    "api": 18,
+    "completed": 15,
+    "budget_exhausted": 3,
+    "model_error": 0,
+    "truth_supported": 7,
+    "non_truth_supported": 3,
+    "prefilter_reasons": {
+      "no_chain": 51
+    },
+    "truth_total": 19
+  },
+  "gaps": [
+    {
+      "category": "no_chain",
+      "label": "prefilter no_chain（链/数据流缺口）",
+      "count": 51,
+      "examples": [
+        {
+          "name": "formSetPPTPServer",
+          "address": "0x478690",
+          "status": "prefiltered",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": "no_chain"
+        },
+        {
+          "name": "form_fast_setting_wifi_set",
+          "address": "0x442148",
+          "status": "prefiltered",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": "no_chain"
+        },
+        {
+          "name": "formSetPPTPUserList",
+          "address": "0x479714",
+          "status": "prefiltered",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": "no_chain"
+        },
+        {
+          "name": "TendaTelnet",
+          "address": "0x498798",
+          "status": "prefiltered",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": "no_chain"
+        },
+        {
+          "name": "fromAdvSetMacMtuWan",
+          "address": "0x44deec",
+          "status": "prefiltered",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": "no_chain"
+        },
+        {
+          "name": "getSchedWifi",
+          "address": "0x461600",
+          "status": "prefiltered",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": "no_chain"
+        },
+        {
+          "name": "formGetPPTPServer",
+          "address": "0x479a3c",
+          "status": "prefiltered",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": "no_chain"
+        },
+        {
+          "name": "formGetVirtualSer",
+          "address": "0x481cb4",
+          "status": "prefiltered",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": "no_chain"
+        }
+      ]
+    },
+    {
+      "category": "candidate_coverage",
+      "label": "truth 不在 handler 候选集（候选覆盖缺口）",
+      "count": 6,
+      "examples": [
+        {
+          "name": "formSetRebootTimer",
+          "address": "0x4972dc",
+          "status": "not_in_record",
+          "review_status": null,
+          "prefilter_reason": null
+        },
+        {
+          "name": "fromSetSysTime",
+          "address": "0x496834",
+          "status": "not_in_record",
+          "review_status": null,
+          "prefilter_reason": null
+        },
+        {
+          "name": "sub_46A2AC",
+          "address": "0x46a2ac",
+          "status": "not_in_record",
+          "review_status": null,
+          "prefilter_reason": null
+        },
+        {
+          "name": "set_qosMib_list",
+          "address": "0x47f0bc",
+          "status": "not_in_record",
+          "review_status": null,
+          "prefilter_reason": null
+        },
+        {
+          "name": "save_virtualser_data",
+          "address": "0x4813c0",
+          "status": "not_in_record",
+          "review_status": null,
+          "prefilter_reason": null
+        },
+        {
+          "name": "sub_48E628",
+          "address": "0x48e628",
+          "status": "not_in_record",
+          "review_status": null,
+          "prefilter_reason": null
+        }
+      ]
+    },
+    {
+      "category": "budget_exhausted",
+      "label": "预算用尽（候选优先级/预算缺口）",
+      "count": 3,
+      "examples": [
+        {
+          "name": "formAddMacfilterRule",
+          "address": "0x46d4ec",
+          "status": "budget_exhausted",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": null
+        },
+        {
+          "name": "formDelMacfilterRule",
+          "address": "0x46f094",
+          "status": "budget_exhausted",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": null
+        },
+        {
+          "name": "fromAdvSetLanip",
+          "address": "0x48a0b8",
+          "status": "budget_exhausted",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": null
+        }
+      ]
+    },
+    {
+      "category": "insufficient_evidence",
+      "label": "模型判 insufficient（证据不足）",
+      "count": 1,
+      "examples": [
+        {
+          "name": "fromSetWirelessRepeat",
+          "address": "0x45d628",
+          "status": "completed",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": null
+        }
+      ]
+    }
+  ],
+  "recommendations": [
+    {
+      "category": "no_chain",
+      "query": "Ghidra p-code taint analysis script",
+      "online": true,
+      "offline_mode": false,
+      "summary": "curated_index candidates=4 github=0 web=4",
+      "stats": {
+        "web_requests": 1,
+        "web_billable_requests": 1,
+        "web_cache_hits": 0,
+        "github_requests": 1,
+        "github_cache_hits": 0,
+        "estimated_cost_cny": 0.005
+      },
+      "offline_candidates": [
+        {
+          "name": "Ghidra",
+          "capabilities": [
+            "decompile",
+            "disassemble",
+            "static_analysis",
+            "headless",
+            "xrefs",
+            "call_graph",
+            "scripting"
+          ],
+          "repo": "https://github.com/NationalSecurityAgency/ghidra",
+          "url": null,
+          "why": "matched query/capability terms: ghidra, analysis, script, p-code"
+        },
+        {
+          "name": "Semgrep",
+          "capabilities": [
+            "source_static_analysis",
+            "pattern_matching",
+            "taint_analysis",
+            "rule_scan"
+          ],
+          "repo": "https://github.com/semgrep/semgrep",
+          "url": null,
+          "why": "matched query/capability terms: taint, analysis"
+        },
+        {
+          "name": "radare2",
+          "capabilities": [
+            "disassemble",
+            "static_analysis",
+            "xrefs",
+            "call_graph",
+            "scripting",
+            "json_output"
+          ],
+          "repo": "https://github.com/radareorg/radare2",
+          "url": null,
+          "why": "matched query/capability terms: analysis, script"
+        },
+        {
+          "name": "CodeQL",
+          "capabilities": [
+            "source_static_analysis",
+            "data_flow",
+            "taint_analysis",
+            "queries"
+          ],
+          "repo": "https://github.com/github/codeql",
+          "url": null,
+          "why": "matched query/capability terms: taint, analysis"
+        }
+      ],
+      "online_candidates": [
+        {
+          "name": "GitHub - overkazaf/VulnHunter4Ghidra: Hybrid High P-Code SSA & angr VEX/Z3 binary taint analysis & CWE vulnerability scanner for Ghidra and SARIF CI/CD (ELF, PE, Mach-O, JNI .so, firmware) — https://o",
+          "repo": "https://github.com/overkazaf/VulnHunter4Ghidra#1",
+          "url": "https://github.com/overkazaf/VulnHunter4Ghidra#1",
+          "description": "# GitHub - overkazaf/VulnHunter4Ghidra: Hybrid High P-Code SSA & angr VEX/Z3 binary taint analysis & CWE vulnerability scanner for Ghidra and SARIF CI/CD (ELF, PE, Mach-O, JNI .so, firmware) — https://overkazaf.github.io/VulnHunter4Ghidra/ · GitHub\n**Hybrid High P-Code SSA & angr VEX/Z3 vulnerabilit",
+          "source": "web_search"
+        },
+        {
+          "name": "microtaint",
+          "repo": null,
+          "url": "https://pypi.org/project/microtaint/0.2.0/#1",
+          "description": "# Microtaint\nMicrotaint is a lightweight, strictly typed Python library for generating bit-precise taint dataflow rules directly from raw instruction bytestrings.\nUsing pypcode (the Ghidra P-Code lifter under the hood), Microtaint translates machine instructions (x86, AMD64, ARM64, etc.) into interm",
+          "source": "web_search"
+        },
+        {
+          "name": "ctadl",
+          "repo": null,
+          "url": "https://pypi.org/project/ctadl/0.11.1/#1",
+          "description": "# CTADL\nCTADL (pronounced \"citadel\" or mispronounced \"see-taddle\") is a static program slicer and taint analyzer.\nIt takes Java/Dex bytecode and Ghidra Pcode programs and allows you to query data flows inside and across procedures. CTADL — which stands for Compositional Taint Analysis in DataLog — i",
+          "source": "web_search"
+        }
+      ],
+      "toolsearch_out": "bench\\ac20-gap-tool-recommend-online-20261223-toolsearch\\no_chain"
+    },
+    {
+      "category": "candidate_coverage",
+      "query": "firmware HTTP handler discovery Ghidra script",
+      "online": true,
+      "offline_mode": false,
+      "summary": "curated_index candidates=4 github=0 web=4",
+      "stats": {
+        "web_requests": 1,
+        "web_billable_requests": 1,
+        "web_cache_hits": 0,
+        "github_requests": 1,
+        "github_cache_hits": 0,
+        "estimated_cost_cny": 0.005
+      },
+      "offline_candidates": [
+        {
+          "name": "fwmap",
+          "capabilities": [
+            "firmware_scan",
+            "route_discovery",
+            "endpoint_mapping",
+            "source_sink",
+            "auth",
+            "chain_analysis",
+            "firmware_profile"
+          ],
+          "repo": "https://github.com/hhd-yry/fwmap",
+          "url": null,
+          "why": "matched query/capability terms: firmware, discovery, handler, ghidra"
+        },
+        {
+          "name": "Ghidra",
+          "capabilities": [
+            "decompile",
+            "disassemble",
+            "static_analysis",
+            "headless",
+            "xrefs",
+            "call_graph",
+            "scripting"
+          ],
+          "repo": "https://github.com/NationalSecurityAgency/ghidra",
+          "url": null,
+          "why": "matched query/capability terms: ghidra, script"
+        },
+        {
+          "name": "firmware-auditor",
+          "capabilities": [
+            "static_analysis",
+            "binary_hardening",
+            "filesystem_hygiene",
+            "rootfs_audit",
+            "sbom"
+          ],
+          "repo": "https://github.com/RichJJ98/firmware-auditor",
+          "url": null,
+          "why": "matched query/capability terms: firmware"
+        },
+        {
+          "name": "Binwalk",
+          "capabilities": [
+            "firmware_unpack",
+            "signature_scan",
+            "filesystem_extraction"
+          ],
+          "repo": "https://github.com/ReFirmLabs/binwalk",
+          "url": null,
+          "why": "matched query/capability terms: firmware"
+        }
+      ],
+      "online_candidates": [
+        {
+          "name": "command-inj... | tangjunyi23/IOTAgent Agent Skill | SkillsMP",
+          "repo": null,
+          "url": "https://skillsmp.com/de/creators/tangjunyi23/iotagent/skills-command-injection#1",
+          "description": "# command-injection\nCommand injection vulnerability hunting in IoT firmware. Use when analyzing CGI binaries, web server handlers, SOAP/UPnP interfaces, or any user-input-to-system-call path in embedded devices. Triggers on searching for OS command injection (CWE-78), argument injection (CWE-88), or",
+          "source": "web_search"
+        },
+        {
+          "name": "reverser-firmware Agent Skill | Bit…ty/Decepticon | SkillsMP",
+          "repo": null,
+          "url": "https://skillsmp.com/ko/creators/bittersecurity/decepticon/packages-decepticon-decepticon-skills-standard-reverser-firmware#1",
+          "description": "# reverser-firmware\nRouter / IoT firmware extraction pipeline — unpack nested filesystems, locate web server, identify backdoor credentials.\n## 소스 정보\n- 저장소\n- BitterSecurity/Decepticon\n- 최근 소스 활동\n- 2026년 10월 8일 04:03\n- 감지된 SKILL.md 언어\n- 영어\n## 설치 방법\n기본적으로 소스를 먼저 확인하는 Prompt가 선택됩니다. 직접 명령으로 전환하거나 로컬 사본",
+          "source": "web_search"
+        }
+      ],
+      "toolsearch_out": "bench\\ac20-gap-tool-recommend-online-20261223-toolsearch\\candidate_coverage"
+    }
+  ],
+  "notes": [
+    "Gap report is generated after the mining run; no online call happens during the local loop.",
+    "Recommendations are discovery hints only; always human-review, then use approval-gated tool_pipeline before onboarding.",
+    "External tool content is untrusted; do not install/execute without sandbox + approval."
+  ]
+}

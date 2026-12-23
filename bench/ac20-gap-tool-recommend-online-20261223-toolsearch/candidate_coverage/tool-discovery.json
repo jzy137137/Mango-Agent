@@ -1,0 +1,511 @@
+{
+  "ok": true,
+  "tool": "search",
+  "query": "firmware HTTP handler discovery Ghidra script",
+  "capability": null,
+  "resolved_capability": null,
+  "source": "curated_index",
+  "index_size": 17,
+  "count": 4,
+  "candidates": [
+    {
+      "id": "fwmap",
+      "name": "fwmap",
+      "repo": "https://github.com/hhd-yry/fwmap",
+      "description": "Firmware-oriented static analysis kit: target scan, route/endpoint discovery, handler mapping, source/sink chains, auth checks, and firmware profile knowledge.",
+      "capabilities": [
+        "firmware_scan",
+        "route_discovery",
+        "endpoint_mapping",
+        "source_sink",
+        "auth",
+        "chain_analysis",
+        "firmware_profile"
+      ],
+      "languages": [
+        "Python"
+      ],
+      "dependencies": [
+        "Python 3.11+",
+        "Ghidra for m2/m3/auth",
+        "JDK"
+      ],
+      "platforms": [
+        "Windows",
+        "Linux",
+        "macOS"
+      ],
+      "license": "see repository",
+      "maturity": "active",
+      "cost": "light for scan/check/routes; heavy for Ghidra-based m2/m3/auth",
+      "safety": "local_read_only_static",
+      "local_status": "available",
+      "integrated": true,
+      "recommended_for": [
+        "firmware route discovery",
+        "endpoint to handler mapping",
+        "source to sink chain leads"
+      ],
+      "caveats": [
+        "m2/m3/auth require Ghidra and JDK",
+        "results are leads; validate with local evidence chain"
+      ],
+      "install_hint": "Not installed by this plugin; obtain human approval and validate in a sandbox before adapting.",
+      "recommendation_only": true,
+      "install_allowed": false,
+      "score": 21,
+      "matched_terms": [
+        "firmware",
+        "discovery",
+        "handler",
+        "ghidra"
+      ],
+      "why_recommended": "matched query/capability terms: firmware, discovery, handler, ghidra"
+    },
+    {
+      "id": "ghidra",
+      "name": "Ghidra",
+      "repo": "https://github.com/NationalSecurityAgency/ghidra",
+      "description": "NSA reverse engineering suite with headless analysis, decompiler, disassembler, scriptable P-code, and binary metadata extraction.",
+      "capabilities": [
+        "decompile",
+        "disassemble",
+        "static_analysis",
+        "headless",
+        "xrefs",
+        "call_graph",
+        "scripting"
+      ],
+      "languages": [
+        "Java"
+      ],
+      "dependencies": [
+        "JDK 25 for Ghidra 12.2"
+      ],
+      "platforms": [
+        "Windows",
+        "Linux",
+        "macOS"
+      ],
+      "license": "Apache-2.0",
+      "maturity": "mature",
+      "cost": "heavy",
+      "safety": "local_read_only_static",
+      "local_status": "available_via_fwmap",
+      "integrated": false,
+      "recommended_for": [
+        "deep binary decompilation",
+        "custom headless scripts",
+        "cross-architecture analysis"
+      ],
+      "caveats": [
+        "JVM startup cost",
+        "x86/ARM/MIPS analysis quality depends on loader and analysis"
+      ],
+      "install_hint": "Not installed by this plugin; obtain human approval and validate in a sandbox before adapting.",
+      "recommendation_only": true,
+      "install_allowed": false,
+      "score": 17,
+      "matched_terms": [
+        "ghidra",
+        "script"
+      ],
+      "why_recommended": "matched query/capability terms: ghidra, script"
+    },
+    {
+      "id": "firmware-auditor",
+      "name": "firmware-auditor",
+      "repo": "https://github.com/RichJJ98/firmware-auditor",
+      "description": "Static security posture auditor for extracted firmware rootfs: ELF hardening, file permissions, embedded secrets/keys and world-writable paths; console/JSON/SARIF reports.",
+      "capabilities": [
+        "static_analysis",
+        "binary_hardening",
+        "filesystem_hygiene",
+        "rootfs_audit",
+        "sbom"
+      ],
+      "languages": [
+        "Python"
+      ],
+      "dependencies": [
+        "Python >= 3.10",
+        "pyelftools>=0.29 (0.33 validated)"
+      ],
+      "platforms": [
+        "Windows",
+        "Linux",
+        "macOS"
+      ],
+      "license": "unknown (no LICENSE file found at cc6e25e)",
+      "maturity": "new",
+      "cost": "light",
+      "safety": "local_read_only_static",
+      "local_status": "validated_in_sandbox",
+      "integrated": true,
+      "recommended_for": [
+        "unpacked rootfs hardening triage",
+        "ELF mitigation checks",
+        "filesystem permission hygiene"
+      ],
+      "caveats": [
+        "no LICENSE file found at reviewed commit",
+        "permission findings may reflect how the rootfs was extracted",
+        "posture/hygiene findings are not vulnerability confirmation",
+        "validated at commit cc6e25e; sandbox venv path is machine-specific"
+      ],
+      "install_hint": "Not installed by this plugin; obtain human approval and validate in a sandbox before adapting.",
+      "recommendation_only": true,
+      "install_allowed": false,
+      "score": 11,
+      "matched_terms": [
+        "firmware"
+      ],
+      "why_recommended": "matched query/capability terms: firmware"
+    },
+    {
+      "id": "binwalk",
+      "name": "Binwalk",
+      "repo": "https://github.com/ReFirmLabs/binwalk",
+      "description": "Firmware image signature scanning and extraction for filesystems and embedded payloads.",
+      "capabilities": [
+        "firmware_unpack",
+        "signature_scan",
+        "filesystem_extraction"
+      ],
+      "languages": [
+        "Rust",
+        "Python"
+      ],
+      "dependencies": [
+        "filesystem extraction tools"
+      ],
+      "platforms": [
+        "Linux",
+        "macOS"
+      ],
+      "license": "MIT",
+      "maturity": "mature",
+      "cost": "medium",
+      "safety": "local_extraction",
+      "local_status": "validated_in_sandbox",
+      "integrated": true,
+      "recommended_for": [
+        "firmware image triage",
+        "finding SquashFS/JFFS payloads"
+      ],
+      "caveats": [
+        "extraction output completeness varies",
+        "Windows support is limited",
+        "locally validated at commit 2671397; sandbox binary path is machine-specific"
+      ],
+      "install_hint": "Not installed by this plugin; obtain human approval and validate in a sandbox before adapting.",
+      "recommendation_only": true,
+      "install_allowed": false,
+      "score": 8,
+      "matched_terms": [
+        "firmware"
+      ],
+      "why_recommended": "matched query/capability terms: firmware"
+    }
+  ],
+  "recommendation_only": true,
+  "install_allowed": false,
+  "hint_only": true,
+  "provenance": "toolsearch",
+  "summary": "curated_index candidates=4 github=0 web=4",
+  "online": {
+    "sources": [
+      "github",
+      "web"
+    ],
+    "queries": {
+      "github": [
+        "firmware HTTP handler discovery Ghidra script"
+      ],
+      "web": [
+        "firmware HTTP handler discovery Ghidra script tool github"
+      ]
+    },
+    "max_queries": 1,
+    "count": 2,
+    "candidates": [
+      {
+        "id": "web:ae4ef9a6f6cfefcf",
+        "name": "command-inj... | tangjunyi23/IOTAgent Agent Skill | SkillsMP",
+        "title": "command-inj... | tangjunyi23/IOTAgent Agent Skill | SkillsMP",
+        "url": "https://skillsmp.com/de/creators/tangjunyi23/iotagent/skills-command-injection#1",
+        "repo": null,
+        "description": "# command-injection\nCommand injection vulnerability hunting in IoT firmware. Use when analyzing CGI binaries, web server handlers, SOAP/UPnP interfaces, or any user-input-to-system-call path in embedded devices. Triggers on searching for OS command injection (CWE-78), argument injection (CWE-88), or code injection in firmware binaries and scripts.\n## Quellinformationen\n- Repository\n- tangjunyi23/IOTAgent\n- Letzte Quellaktivität\n- 25. Februar 2026 um 12:15\n## Installationsoptionen\nnpx skills add https://github.com/tangjunyi23/IOTAgent --skill command-injection\n## Command Injection Hunting\nFind ",
+        "snippet": "Command injection vulnerability hunting in IoT firmware. Use when analyzing CGI binaries, web server handlers, SOAP/UPnP interfaces, or any user-input-to-system-call path in embedded devices. Triggers on searching for OS command injection (CWE-78), argument injection (CWE-88), or code injection in firmware binaries and scripts.\n## Quellinformationen\n- Repository\n- tangjunyi23/IOTAgent\n### Workflow",
+        "site_name": "SkillsMP",
+        "authority": 2,
+        "rerank_score": 1.1965386867523193,
+        "date": "2026-02-25T00:00:00+08:00",
+        "source": "web_search",
+        "trust": "untrusted_external",
+        "recommendation_only": true,
+        "install_allowed": false,
+        "hint_only": true,
+        "why_recommended": "public web search match; metadata only, not reviewed",
+        "known_in_index": false,
+        "index_id": null,
+        "index_match": null,
+        "new_candidate": true,
+        "sources": [
+          "web_search"
+        ],
+        "matched_queries": [
+          "firmware HTTP handler discovery Ghidra script tool github"
+        ],
+        "relevance": 0.62,
+        "rank_score": 4.01
+      },
+      {
+        "id": "web:b273453baad54f68",
+        "name": "reverser-firmware Agent Skill | Bit…ty/Decepticon | SkillsMP",
+        "title": "reverser-firmware Agent Skill | Bit…ty/Decepticon | SkillsMP",
+        "url": "https://skillsmp.com/ko/creators/bittersecurity/decepticon/packages-decepticon-decepticon-skills-standard-reverser-firmware#1",
+        "repo": null,
+        "description": "# reverser-firmware\nRouter / IoT firmware extraction pipeline — unpack nested filesystems, locate web server, identify backdoor credentials.\n## 소스 정보\n- 저장소\n- BitterSecurity/Decepticon\n- 최근 소스 활동\n- 2026년 10월 8일 04:03\n- 감지된 SKILL.md 언어\n- 영어\n## 설치 방법\n기본적으로 소스를 먼저 확인하는 Prompt가 선택됩니다. 직접 명령으로 전환하거나 로컬 사본을 다운로드할 수도 있습니다.\n## 소스 파일 검토\n- {\"subdomain\":\"reverse-engineering\",\"when_to_use\":\"firmware extraction router iot binwalk nested filesystem web server backdoor credential squashfs cramfs\",\"mitre_attack\":[\"T1542\",\"T1078.001\"]}\n# Firmware Extraction Playbook ## 1. Extract ```bash apt-get install -y binw",
+        "snippet": "# reverser-firmware\nWeb server binary ```bash find \"$ROOT\" -name \"httpd\" -o -name \"lighttpd\" -o -name \"nginx\" -o -name \"boa\" # For each: bin_identify + bin_strings + bin_symbols_report ``` CGI binaries under `www/cgi-bin/` are the highest-yield targets — often one file per endpoint with direct `system()` calls from query params. ## 4.",
+        "site_name": "SkillsMP",
+        "authority": 2,
+        "rerank_score": 1.1355708837509155,
+        "date": null,
+        "source": "web_search",
+        "trust": "untrusted_external",
+        "recommendation_only": true,
+        "install_allowed": false,
+        "hint_only": true,
+        "why_recommended": "public web search match; metadata only, not reviewed",
+        "known_in_index": false,
+        "index_id": null,
+        "index_match": null,
+        "new_candidate": true,
+        "sources": [
+          "web_search"
+        ],
+        "matched_queries": [
+          "firmware HTTP handler discovery Ghidra script tool github"
+        ],
+        "relevance": 0.12,
+        "rank_score": 2.43
+      }
+    ],
+    "known_in_index": [],
+    "new_candidates": [
+      {
+        "id": "web:ae4ef9a6f6cfefcf",
+        "name": "command-inj... | tangjunyi23/IOTAgent Agent Skill | SkillsMP",
+        "title": "command-inj... | tangjunyi23/IOTAgent Agent Skill | SkillsMP",
+        "url": "https://skillsmp.com/de/creators/tangjunyi23/iotagent/skills-command-injection#1",
+        "repo": null,
+        "description": "# command-injection\nCommand injection vulnerability hunting in IoT firmware. Use when analyzing CGI binaries, web server handlers, SOAP/UPnP interfaces, or any user-input-to-system-call path in embedded devices. Triggers on searching for OS command injection (CWE-78), argument injection (CWE-88), or code injection in firmware binaries and scripts.\n## Quellinformationen\n- Repository\n- tangjunyi23/IOTAgent\n- Letzte Quellaktivität\n- 25. Februar 2026 um 12:15\n## Installationsoptionen\nnpx skills add https://github.com/tangjunyi23/IOTAgent --skill command-injection\n## Command Injection Hunting\nFind ",
+        "snippet": "Command injection vulnerability hunting in IoT firmware. Use when analyzing CGI binaries, web server handlers, SOAP/UPnP interfaces, or any user-input-to-system-call path in embedded devices. Triggers on searching for OS command injection (CWE-78), argument injection (CWE-88), or code injection in firmware binaries and scripts.\n## Quellinformationen\n- Repository\n- tangjunyi23/IOTAgent\n### Workflow",
+        "site_name": "SkillsMP",
+        "authority": 2,
+        "rerank_score": 1.1965386867523193,
+        "date": "2026-02-25T00:00:00+08:00",
+        "source": "web_search",
+        "trust": "untrusted_external",
+        "recommendation_only": true,
+        "install_allowed": false,
+        "hint_only": true,
+        "why_recommended": "public web search match; metadata only, not reviewed",
+        "known_in_index": false,
+        "index_id": null,
+        "index_match": null,
+        "new_candidate": true,
+        "sources": [
+          "web_search"
+        ],
+        "matched_queries": [
+          "firmware HTTP handler discovery Ghidra script tool github"
+        ],
+        "relevance": 0.62,
+        "rank_score": 4.01
+      },
+      {
+        "id": "web:b273453baad54f68",
+        "name": "reverser-firmware Agent Skill | Bit…ty/Decepticon | SkillsMP",
+        "title": "reverser-firmware Agent Skill | Bit…ty/Decepticon | SkillsMP",
+        "url": "https://skillsmp.com/ko/creators/bittersecurity/decepticon/packages-decepticon-decepticon-skills-standard-reverser-firmware#1",
+        "repo": null,
+        "description": "# reverser-firmware\nRouter / IoT firmware extraction pipeline — unpack nested filesystems, locate web server, identify backdoor credentials.\n## 소스 정보\n- 저장소\n- BitterSecurity/Decepticon\n- 최근 소스 활동\n- 2026년 10월 8일 04:03\n- 감지된 SKILL.md 언어\n- 영어\n## 설치 방법\n기본적으로 소스를 먼저 확인하는 Prompt가 선택됩니다. 직접 명령으로 전환하거나 로컬 사본을 다운로드할 수도 있습니다.\n## 소스 파일 검토\n- {\"subdomain\":\"reverse-engineering\",\"when_to_use\":\"firmware extraction router iot binwalk nested filesystem web server backdoor credential squashfs cramfs\",\"mitre_attack\":[\"T1542\",\"T1078.001\"]}\n# Firmware Extraction Playbook ## 1. Extract ```bash apt-get install -y binw",
+        "snippet": "# reverser-firmware\nWeb server binary ```bash find \"$ROOT\" -name \"httpd\" -o -name \"lighttpd\" -o -name \"nginx\" -o -name \"boa\" # For each: bin_identify + bin_strings + bin_symbols_report ``` CGI binaries under `www/cgi-bin/` are the highest-yield targets — often one file per endpoint with direct `system()` calls from query params. ## 4.",
+        "site_name": "SkillsMP",
+        "authority": 2,
+        "rerank_score": 1.1355708837509155,
+        "date": null,
+        "source": "web_search",
+        "trust": "untrusted_external",
+        "recommendation_only": true,
+        "install_allowed": false,
+        "hint_only": true,
+        "why_recommended": "public web search match; metadata only, not reviewed",
+        "known_in_index": false,
+        "index_id": null,
+        "index_match": null,
+        "new_candidate": true,
+        "sources": [
+          "web_search"
+        ],
+        "matched_queries": [
+          "firmware HTTP handler discovery Ghidra script tool github"
+        ],
+        "relevance": 0.12,
+        "rank_score": 2.43
+      }
+    ],
+    "per_source": {
+      "github": {
+        "source": "github",
+        "count": 0,
+        "candidates": [],
+        "queries": [
+          "firmware HTTP handler discovery Ghidra script"
+        ],
+        "requests": 0,
+        "cache_hits": 0,
+        "untrusted": true,
+        "recommendation_only": true,
+        "install_allowed": false
+      },
+      "web": {
+        "source": "web",
+        "count": 4,
+        "candidates": [
+          {
+            "id": "web:55724872c365795d",
+            "name": "deep-researcher/iot_security/docs/03_iot_firmware_analysis.md at f7f2f5badc7d785d053b5cf52e7cef7842f4e6e9 · thxa/deep-researcher - Web Interface Testing",
+            "title": "deep-researcher/iot_security/docs/03_iot_firmware_analysis.md at f7f2f5badc7d785d053b5cf52e7cef7842f4e6e9 · thxa/deep-researcher - Web Interface Testing",
+            "url": "https://github.com/thxa/deep-researcher/blob/f7f2f5badc7d785d053b5cf52e7cef7842f4e6e9/iot_security/docs/03_iot_firmware_analysis.md#2",
+            "repo": "https://github.com/thxa/deep-researcher/blob/f7f2f5badc7d785d053b5cf52e7cef7842f4e6e9/iot_security/docs/03_iot_firmware_analysis.md#2",
+            "description": "### Web Interface Testing\n# Start emulated firmware\n# FirmAE: ./scratch/run.sh -a Brand image_id\n# Discover web server and CGI\nfind / -name \"*.cgi\" -o -name \"httpd\" -o -name \"lighttpd\" | head -20\nfind / -name \"*.lua\" | head -20\n# Enumerate CGI endpoints\nstrings bin/httpd | grep -E '\\.(cgi|php|asp|lua)' | sort -u\n# Active scan with Nikto\nnikto -h http://192.168.1.1\n# Active scan with OWASP ZAP (automated)\n# Or manual fuzzing:\nffuf -u http://192.168.1.1/FUZZ -w /usr/share/seclists/Discovery/Web-Content/CGIs.txt\nffuf -u http://192.168.1.1/cgi-bin/FUZZ -w /usr/share/seclists/Discovery/Web-Content/",
+            "snippet": "### Web Interface Testing\n# Start emulated firmware\n# Discover web server and CGI\nfind / -name \"*.cgi\" -o -name \"httpd\" -o -name \"lighttpd\" | head -20\nfind / -name \"*.lua\" | head -20\n# Enumerate CGI endpoints\nstrings bin/httpd | grep -E '\\.(cgi|php|asp|lua)' | sort -u\n### Binary Analysis with GDB",
+            "site_name": "GitHub",
+            "authority": 3,
+            "rerank_score": 1.5556807816028595,
+            "date": "2026-04-09T00:00:00+08:00",
+            "source": "web_search",
+            "trust": "untrusted_external",
+            "recommendation_only": true,
+            "install_allowed": false,
+            "hint_only": true,
+            "why_recommended": "public web search match; metadata only, not reviewed",
+            "matched_query": "firmware HTTP handler discovery Ghidra script tool github"
+          },
+          {
+            "id": "web:ae4ef9a6f6cfefcf",
+            "name": "command-inj... | tangjunyi23/IOTAgent Agent Skill | SkillsMP",
+            "title": "command-inj... | tangjunyi23/IOTAgent Agent Skill | SkillsMP",
+            "url": "https://skillsmp.com/de/creators/tangjunyi23/iotagent/skills-command-injection#1",
+            "repo": null,
+            "description": "# command-injection\nCommand injection vulnerability hunting in IoT firmware. Use when analyzing CGI binaries, web server handlers, SOAP/UPnP interfaces, or any user-input-to-system-call path in embedded devices. Triggers on searching for OS command injection (CWE-78), argument injection (CWE-88), or code injection in firmware binaries and scripts.\n## Quellinformationen\n- Repository\n- tangjunyi23/IOTAgent\n- Letzte Quellaktivität\n- 25. Februar 2026 um 12:15\n## Installationsoptionen\nnpx skills add https://github.com/tangjunyi23/IOTAgent --skill command-injection\n## Command Injection Hunting\nFind ",
+            "snippet": "Command injection vulnerability hunting in IoT firmware. Use when analyzing CGI binaries, web server handlers, SOAP/UPnP interfaces, or any user-input-to-system-call path in embedded devices. Triggers on searching for OS command injection (CWE-78), argument injection (CWE-88), or code injection in firmware binaries and scripts.\n## Quellinformationen\n- Repository\n- tangjunyi23/IOTAgent\n### Workflow",
+            "site_name": "SkillsMP",
+            "authority": 2,
+            "rerank_score": 1.1965386867523193,
+            "date": "2026-02-25T00:00:00+08:00",
+            "source": "web_search",
+            "trust": "untrusted_external",
+            "recommendation_only": true,
+            "install_allowed": false,
+            "hint_only": true,
+            "why_recommended": "public web search match; metadata only, not reviewed",
+            "matched_query": "firmware HTTP handler discovery Ghidra script tool github"
+          },
+          {
+            "id": "web:8fc52c453e654026",
+            "name": "deep-researcher/iot_security/docs/03_iot_firmware_analysis.md at 4f646302d58eec7326504a54c98c22d5f42ce43e · thxa/deep-researcher - Enumerate CGI endpoints",
+            "title": "deep-researcher/iot_security/docs/03_iot_firmware_analysis.md at 4f646302d58eec7326504a54c98c22d5f42ce43e · thxa/deep-researcher - Enumerate CGI endpoints",
+            "url": "https://github.com/thxa/deep-researcher/blob/4f646302d58eec7326504a54c98c22d5f42ce43e/iot_security/docs/03_iot_firmware_analysis.md#2",
+            "repo": "https://github.com/thxa/deep-researcher/blob/4f646302d58eec7326504a54c98c22d5f42ce43e/iot_security/docs/03_iot_firmware_analysis.md#2",
+            "description": "# Enumerate CGI endpoints\nstrings bin/httpd | grep -E '\\.(cgi|php|asp|lua)' | sort -u\n# Active scan with Nikto\nnikto -h http://192.168.1.1\n# Active scan with OWASP ZAP (automated)\n# Or manual fuzzing:\nffuf -u http://192.168.1.1/FUZZ -w /usr/share/seclists/Discovery/Web-Content/CGIs.txt\nffuf -u http://192.168.1.1/cgi-bin/FUZZ -w /usr/share/seclists/Discovery/Web-Content/common.txt\n### Binary Analysis with GDB\n# GDB multiarch\napt install gdb-multiarch\n# Start QEMU with GDB stub\nqemu-system-arm -M versatilepb -kernel vmlinux -drive file=rootfs.ext2 \\\n-append \"root=/dev/sda1 console=ttyAMA0\" -nogr",
+            "snippet": "# Enumerate CGI endpoints\nstrings bin/httpd | grep -E '\\.(cgi|php|asp|lua)' | sort -u\n# Active scan with Nikto\nnikto -h http://192.168.1.1\n# Active scan with OWASP ZAP (automated)\n# Or manual fuzzing:\n### Binary Analysis with GDB\n# Install Diaphora for Ghidra:\nExport both binaries from Ghidra as SQLite databases",
+            "site_name": "GitHub",
+            "authority": 3,
+            "rerank_score": 1.4420924484729767,
+            "date": "2026-04-09T00:00:00+08:00",
+            "source": "web_search",
+            "trust": "untrusted_external",
+            "recommendation_only": true,
+            "install_allowed": false,
+            "hint_only": true,
+            "why_recommended": "public web search match; metadata only, not reviewed",
+            "matched_query": "firmware HTTP handler discovery Ghidra script tool github"
+          },
+          {
+            "id": "web:b273453baad54f68",
+            "name": "reverser-firmware Agent Skill | Bit…ty/Decepticon | SkillsMP",
+            "title": "reverser-firmware Agent Skill | Bit…ty/Decepticon | SkillsMP",
+            "url": "https://skillsmp.com/ko/creators/bittersecurity/decepticon/packages-decepticon-decepticon-skills-standard-reverser-firmware#1",
+            "repo": null,
+            "description": "# reverser-firmware\nRouter / IoT firmware extraction pipeline — unpack nested filesystems, locate web server, identify backdoor credentials.\n## 소스 정보\n- 저장소\n- BitterSecurity/Decepticon\n- 최근 소스 활동\n- 2026년 10월 8일 04:03\n- 감지된 SKILL.md 언어\n- 영어\n## 설치 방법\n기본적으로 소스를 먼저 확인하는 Prompt가 선택됩니다. 직접 명령으로 전환하거나 로컬 사본을 다운로드할 수도 있습니다.\n## 소스 파일 검토\n- {\"subdomain\":\"reverse-engineering\",\"when_to_use\":\"firmware extraction router iot binwalk nested filesystem web server backdoor credential squashfs cramfs\",\"mitre_attack\":[\"T1542\",\"T1078.001\"]}\n# Firmware Extraction Playbook ## 1. Extract ```bash apt-get install -y binw",
+            "snippet": "# reverser-firmware\nWeb server binary ```bash find \"$ROOT\" -name \"httpd\" -o -name \"lighttpd\" -o -name \"nginx\" -o -name \"boa\" # For each: bin_identify + bin_strings + bin_symbols_report ``` CGI binaries under `www/cgi-bin/` are the highest-yield targets — often one file per endpoint with direct `system()` calls from query params. ## 4.",
+            "site_name": "SkillsMP",
+            "authority": 2,
+            "rerank_score": 1.1355708837509155,
+            "date": null,
+            "source": "web_search",
+            "trust": "untrusted_external",
+            "recommendation_only": true,
+            "install_allowed": false,
+            "hint_only": true,
+            "why_recommended": "public web search match; metadata only, not reviewed",
+            "matched_query": "firmware HTTP handler discovery Ghidra script tool github"
+          }
+        ],
+        "queries": [
+          "firmware HTTP handler discovery Ghidra script tool github"
+        ],
+        "requests": 0,
+        "cache_hits": 0,
+        "untrusted": true,
+        "recommendation_only": true,
+        "install_allowed": false
+      }
+    },
+    "stats": {
+      "web_requests": 1,
+      "web_billable_requests": 1,
+      "web_cache_hits": 0,
+      "github_requests": 1,
+      "github_cache_hits": 0,
+      "estimated_cost_cny": 0.005
+    },
+    "filtered_out": {
+      "count": 2,
+      "reasons": {
+        "github_non_tool_page": 2
+      },
+      "items": [
+        {
+          "name": "deep-researcher/iot_security/docs/03_iot_firmware_analysis.md at f7f2f5badc7d785d053b5cf52e7cef7842f4e6e9 · thxa/deep-researcher - Web Interface Testing",
+          "source": "web_search",
+          "url": "https://github.com/thxa/deep-researcher/blob/f7f2f5badc7d785d053b5cf52e7cef7842f4e6e9/iot_security/docs/03_iot_firmware_analysis.md#2",
+          "reason": "github_non_tool_page"
+        },
+        {
+          "name": "deep-researcher/iot_security/docs/03_iot_firmware_analysis.md at 4f646302d58eec7326504a54c98c22d5f42ce43e · thxa/deep-researcher - Enumerate CGI endpoints",
+          "source": "web_search",
+          "url": "https://github.com/thxa/deep-researcher/blob/4f646302d58eec7326504a54c98c22d5f42ce43e/iot_security/docs/03_iot_firmware_analysis.md#2",
+          "reason": "github_non_tool_page"
+        }
+      ]
+    },
+    "untrusted": true,
+    "recommendation_only": true,
+    "install_allowed": false,
+    "hint_only": true
+  },
+  "stats": {
+    "web_requests": 1,
+    "web_billable_requests": 1,
+    "web_cache_hits": 0,
+    "github_requests": 1,
+    "github_cache_hits": 0,
+    "estimated_cost_cny": 0.005
+  },
+  "offline_mode": false
+}

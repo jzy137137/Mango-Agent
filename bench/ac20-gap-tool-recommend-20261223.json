@@ -1,0 +1,500 @@
+{
+  "schema": "post-firmware-gap-report/1",
+  "created_at": "2026-12-23 22:43:37",
+  "record": "D:\\chatgpt\\mango-sync\\bench\\accuracy-blind-ranked-ac20-ghidra-20261223.json",
+  "label": "blind-ranked-ac20-ghidra",
+  "binary": "D:\\chatgpt\\ac20-reference\\squashfs-root\\bin\\httpd",
+  "online_allowed": false,
+  "summary": {
+    "runs": 69,
+    "prefiltered": 51,
+    "api": 18,
+    "completed": 15,
+    "budget_exhausted": 3,
+    "model_error": 0,
+    "truth_supported": 7,
+    "non_truth_supported": 3,
+    "prefilter_reasons": {
+      "no_chain": 51
+    },
+    "truth_total": 19
+  },
+  "gaps": [
+    {
+      "category": "no_chain",
+      "label": "prefilter no_chain（链/数据流缺口）",
+      "count": 51,
+      "examples": [
+        {
+          "name": "formSetPPTPServer",
+          "address": "0x478690",
+          "status": "prefiltered",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": "no_chain"
+        },
+        {
+          "name": "form_fast_setting_wifi_set",
+          "address": "0x442148",
+          "status": "prefiltered",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": "no_chain"
+        },
+        {
+          "name": "formSetPPTPUserList",
+          "address": "0x479714",
+          "status": "prefiltered",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": "no_chain"
+        },
+        {
+          "name": "TendaTelnet",
+          "address": "0x498798",
+          "status": "prefiltered",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": "no_chain"
+        },
+        {
+          "name": "fromAdvSetMacMtuWan",
+          "address": "0x44deec",
+          "status": "prefiltered",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": "no_chain"
+        },
+        {
+          "name": "getSchedWifi",
+          "address": "0x461600",
+          "status": "prefiltered",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": "no_chain"
+        },
+        {
+          "name": "formGetPPTPServer",
+          "address": "0x479a3c",
+          "status": "prefiltered",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": "no_chain"
+        },
+        {
+          "name": "formGetVirtualSer",
+          "address": "0x481cb4",
+          "status": "prefiltered",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": "no_chain"
+        }
+      ]
+    },
+    {
+      "category": "candidate_coverage",
+      "label": "truth 不在 handler 候选集（候选覆盖缺口）",
+      "count": 6,
+      "examples": [
+        {
+          "name": "formSetRebootTimer",
+          "address": "0x4972dc",
+          "status": "not_in_record",
+          "review_status": null,
+          "prefilter_reason": null
+        },
+        {
+          "name": "fromSetSysTime",
+          "address": "0x496834",
+          "status": "not_in_record",
+          "review_status": null,
+          "prefilter_reason": null
+        },
+        {
+          "name": "sub_46A2AC",
+          "address": "0x46a2ac",
+          "status": "not_in_record",
+          "review_status": null,
+          "prefilter_reason": null
+        },
+        {
+          "name": "set_qosMib_list",
+          "address": "0x47f0bc",
+          "status": "not_in_record",
+          "review_status": null,
+          "prefilter_reason": null
+        },
+        {
+          "name": "save_virtualser_data",
+          "address": "0x4813c0",
+          "status": "not_in_record",
+          "review_status": null,
+          "prefilter_reason": null
+        },
+        {
+          "name": "sub_48E628",
+          "address": "0x48e628",
+          "status": "not_in_record",
+          "review_status": null,
+          "prefilter_reason": null
+        }
+      ]
+    },
+    {
+      "category": "budget_exhausted",
+      "label": "预算用尽（候选优先级/预算缺口）",
+      "count": 3,
+      "examples": [
+        {
+          "name": "formAddMacfilterRule",
+          "address": "0x46d4ec",
+          "status": "budget_exhausted",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": null
+        },
+        {
+          "name": "formDelMacfilterRule",
+          "address": "0x46f094",
+          "status": "budget_exhausted",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": null
+        },
+        {
+          "name": "fromAdvSetLanip",
+          "address": "0x48a0b8",
+          "status": "budget_exhausted",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": null
+        }
+      ]
+    },
+    {
+      "category": "insufficient_evidence",
+      "label": "模型判 insufficient（证据不足）",
+      "count": 1,
+      "examples": [
+        {
+          "name": "fromSetWirelessRepeat",
+          "address": "0x45d628",
+          "status": "completed",
+          "review_status": "insufficient_evidence",
+          "prefilter_reason": null
+        }
+      ]
+    }
+  ],
+  "recommendations": [
+    {
+      "category": "no_chain",
+      "query": "Ghidra p-code taint analysis script",
+      "online": false,
+      "offline_mode": true,
+      "summary": "curated_index candidates=5",
+      "stats": null,
+      "offline_candidates": [
+        {
+          "name": "Ghidra",
+          "capabilities": [
+            "decompile",
+            "disassemble",
+            "static_analysis",
+            "headless",
+            "xrefs",
+            "call_graph",
+            "scripting"
+          ],
+          "repo": "https://github.com/NationalSecurityAgency/ghidra",
+          "url": null,
+          "why": "matched query/capability terms: ghidra, analysis, script, p-code"
+        },
+        {
+          "name": "Semgrep",
+          "capabilities": [
+            "source_static_analysis",
+            "pattern_matching",
+            "taint_analysis",
+            "rule_scan"
+          ],
+          "repo": "https://github.com/semgrep/semgrep",
+          "url": null,
+          "why": "matched query/capability terms: taint, analysis"
+        },
+        {
+          "name": "radare2",
+          "capabilities": [
+            "disassemble",
+            "static_analysis",
+            "xrefs",
+            "call_graph",
+            "scripting",
+            "json_output"
+          ],
+          "repo": "https://github.com/radareorg/radare2",
+          "url": null,
+          "why": "matched query/capability terms: analysis, script"
+        },
+        {
+          "name": "CodeQL",
+          "capabilities": [
+            "source_static_analysis",
+            "data_flow",
+            "taint_analysis",
+            "queries"
+          ],
+          "repo": "https://github.com/github/codeql",
+          "url": null,
+          "why": "matched query/capability terms: taint, analysis"
+        },
+        {
+          "name": "Rizin",
+          "capabilities": [
+            "disassemble",
+            "static_analysis",
+            "xrefs",
+            "scripting",
+            "json_output"
+          ],
+          "repo": "https://github.com/rizinorg/rizin",
+          "url": null,
+          "why": "matched query/capability terms: analysis, script"
+        }
+      ],
+      "online_candidates": [],
+      "toolsearch_out": "bench\\ac20-gap-tool-recommend-20261223-toolsearch\\no_chain"
+    },
+    {
+      "category": "candidate_coverage",
+      "query": "firmware HTTP handler discovery Ghidra script",
+      "online": false,
+      "offline_mode": true,
+      "summary": "curated_index candidates=5",
+      "stats": null,
+      "offline_candidates": [
+        {
+          "name": "fwmap",
+          "capabilities": [
+            "firmware_scan",
+            "route_discovery",
+            "endpoint_mapping",
+            "source_sink",
+            "auth",
+            "chain_analysis",
+            "firmware_profile"
+          ],
+          "repo": "https://github.com/hhd-yry/fwmap",
+          "url": null,
+          "why": "matched query/capability terms: firmware, discovery, handler, ghidra"
+        },
+        {
+          "name": "Ghidra",
+          "capabilities": [
+            "decompile",
+            "disassemble",
+            "static_analysis",
+            "headless",
+            "xrefs",
+            "call_graph",
+            "scripting"
+          ],
+          "repo": "https://github.com/NationalSecurityAgency/ghidra",
+          "url": null,
+          "why": "matched query/capability terms: ghidra, script"
+        },
+        {
+          "name": "firmware-auditor",
+          "capabilities": [
+            "static_analysis",
+            "binary_hardening",
+            "filesystem_hygiene",
+            "rootfs_audit",
+            "sbom"
+          ],
+          "repo": "https://github.com/RichJJ98/firmware-auditor",
+          "url": null,
+          "why": "matched query/capability terms: firmware"
+        },
+        {
+          "name": "Binwalk",
+          "capabilities": [
+            "firmware_unpack",
+            "signature_scan",
+            "filesystem_extraction"
+          ],
+          "repo": "https://github.com/ReFirmLabs/binwalk",
+          "url": null,
+          "why": "matched query/capability terms: firmware"
+        },
+        {
+          "name": "EMBA",
+          "capabilities": [
+            "firmware_analysis",
+            "static_analysis",
+            "vulnerability_scan",
+            "reporting",
+            "firmware_unpack"
+          ],
+          "repo": "https://github.com/e-m-b-a/emba",
+          "url": null,
+          "why": "matched query/capability terms: firmware"
+        }
+      ],
+      "online_candidates": [],
+      "toolsearch_out": "bench\\ac20-gap-tool-recommend-20261223-toolsearch\\candidate_coverage"
+    },
+    {
+      "category": "budget_exhausted",
+      "query": "binary static analysis candidate prioritization tool",
+      "online": false,
+      "offline_mode": true,
+      "summary": "curated_index candidates=5",
+      "stats": null,
+      "offline_candidates": [
+        {
+          "name": "Ghidra",
+          "capabilities": [
+            "decompile",
+            "disassemble",
+            "static_analysis",
+            "headless",
+            "xrefs",
+            "call_graph",
+            "scripting"
+          ],
+          "repo": "https://github.com/NationalSecurityAgency/ghidra",
+          "url": null,
+          "why": "matched query/capability terms: static, analysis, binary"
+        },
+        {
+          "name": "firmware-auditor",
+          "capabilities": [
+            "static_analysis",
+            "binary_hardening",
+            "filesystem_hygiene",
+            "rootfs_audit",
+            "sbom"
+          ],
+          "repo": "https://github.com/RichJJ98/firmware-auditor",
+          "url": null,
+          "why": "matched query/capability terms: binary, static, analysis"
+        },
+        {
+          "name": "Rizin",
+          "capabilities": [
+            "disassemble",
+            "static_analysis",
+            "xrefs",
+            "scripting",
+            "json_output"
+          ],
+          "repo": "https://github.com/rizinorg/rizin",
+          "url": null,
+          "why": "matched query/capability terms: static, analysis, binary"
+        },
+        {
+          "name": "Joern",
+          "capabilities": [
+            "source_static_analysis",
+            "code_property_graph",
+            "data_flow",
+            "queries"
+          ],
+          "repo": "https://github.com/joernio/joern",
+          "url": null,
+          "why": "matched query/capability terms: static, analysis, binary"
+        },
+        {
+          "name": "angr",
+          "capabilities": [
+            "symbolic_execution",
+            "binary_analysis",
+            "cfg",
+            "data_flow",
+            "vulnerability_search"
+          ],
+          "repo": "https://github.com/angr/angr",
+          "url": null,
+          "why": "matched query/capability terms: binary, analysis"
+        }
+      ],
+      "online_candidates": [],
+      "toolsearch_out": "bench\\ac20-gap-tool-recommend-20261223-toolsearch\\budget_exhausted"
+    },
+    {
+      "category": "insufficient_evidence",
+      "query": "Ghidra decompiler dataflow vulnerability analysis script",
+      "online": false,
+      "offline_mode": true,
+      "summary": "curated_index candidates=5",
+      "stats": null,
+      "offline_candidates": [
+        {
+          "name": "Ghidra",
+          "capabilities": [
+            "decompile",
+            "disassemble",
+            "static_analysis",
+            "headless",
+            "xrefs",
+            "call_graph",
+            "scripting"
+          ],
+          "repo": "https://github.com/NationalSecurityAgency/ghidra",
+          "url": null,
+          "why": "matched query/capability terms: ghidra, analysis, script, decompiler"
+        },
+        {
+          "name": "radare2",
+          "capabilities": [
+            "disassemble",
+            "static_analysis",
+            "xrefs",
+            "call_graph",
+            "scripting",
+            "json_output"
+          ],
+          "repo": "https://github.com/radareorg/radare2",
+          "url": null,
+          "why": "matched query/capability terms: analysis, script, decompiler"
+        },
+        {
+          "name": "Rizin",
+          "capabilities": [
+            "disassemble",
+            "static_analysis",
+            "xrefs",
+            "scripting",
+            "json_output"
+          ],
+          "repo": "https://github.com/rizinorg/rizin",
+          "url": null,
+          "why": "matched query/capability terms: analysis, script, decompiler"
+        },
+        {
+          "name": "EMBA",
+          "capabilities": [
+            "firmware_analysis",
+            "static_analysis",
+            "vulnerability_scan",
+            "reporting",
+            "firmware_unpack"
+          ],
+          "repo": "https://github.com/e-m-b-a/emba",
+          "url": null,
+          "why": "matched query/capability terms: vulnerability, analysis"
+        },
+        {
+          "name": "angr",
+          "capabilities": [
+            "symbolic_execution",
+            "binary_analysis",
+            "cfg",
+            "data_flow",
+            "vulnerability_search"
+          ],
+          "repo": "https://github.com/angr/angr",
+          "url": null,
+          "why": "matched query/capability terms: vulnerability, analysis"
+        }
+      ],
+      "online_candidates": [],
+      "toolsearch_out": "bench\\ac20-gap-tool-recommend-20261223-toolsearch\\insufficient_evidence"
+    }
+  ],
+  "notes": [
+    "Gap report is generated after the mining run; no online call happens during the local loop.",
+    "Recommendations are discovery hints only; always human-review, then use approval-gated tool_pipeline before onboarding.",
+    "External tool content is untrusted; do not install/execute without sandbox + approval."
+  ]
+}
