@@ -303,6 +303,31 @@ class TestStatementTaint(unittest.TestCase):
         self.assertIs(chain["sink_verified"], True)
         self.assertEqual(keep_rules.classify(chain), ("keep", ""))
 
+    def test_profile_return_sources_adds_vendor_request_getter(self):
+        ida = FakeIDA([
+            "  char buf[32];",
+            '  src = sobj_get_string(a1);',
+            "  strcpy(buf, src);",
+        ])
+        self.assertFalse(any(item["sink"]["api"] == "strcpy"
+                             for item in statement_taint.analyze(ida, "0x1000")))
+        rows = statement_taint.analyze(
+            ida, "0x1000", api_profile={"return_sources": ["sobj_get_string"]})
+        chain = next(item for item in rows if item["sink"]["api"] == "strcpy")
+        self.assertEqual(chain["source"]["api"], "sobj_get_string")
+        self.assertEqual(chain["source"]["kind"], "external_direct")
+        self.assertEqual(chain["sink"]["argument_index"], 1)
+
+    def test_profile_return_sources_does_not_leak_to_next_analysis(self):
+        ida = FakeIDA([
+            "  char buf[32];",
+            '  src = sobj_get_string(a1);',
+            "  strcpy(buf, src);",
+        ])
+        statement_taint.analyze(
+            ida, "0x1000", api_profile={"return_sources": ["sobj_get_string"]})
+        self.assertEqual(statement_taint.analyze(ida, "0x1000"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

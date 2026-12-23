@@ -151,7 +151,7 @@ def _calls(text):
         yield name, ct._split(rest[:end]), match.start()
 
 
-def _source_of(ida, name, args, writable_keys=None):
+def _source_of(ida, name, args, writable_keys=None, return_sources=None):
     """Classify the source instead of assuming every unknown helper is input."""
     classification = source_catalog.classify(ida, name, args)
     parameter = _string_argument(args)
@@ -167,7 +167,7 @@ def _source_of(ida, name, args, writable_keys=None):
             if key and any(fnmatchcase(key, pattern) for pattern in patterns):
                 return {"api": name, "kind": "external_input_candidate", "param": parameter}
         return {"api": name, "kind": "configuration_unverified", "param": parameter}
-    if name in RETURN_SOURCES:
+    if name in (RETURN_SOURCES if return_sources is None else return_sources):
         return {"api": name, "kind": "external_direct", "param": parameter}
     if name.lower().startswith(("sub_", "fun_")):
         return {"api": name, "kind": "controllability_unverified", "param": parameter}
@@ -340,10 +340,11 @@ def _track_buffer_write(env, api, args, line, indent):
         env.pop(destination, None)
 
 
-def _apply_assignment(ida, env, lhs, rhs, line, indent, writable_keys=None):
+def _apply_assignment(ida, env, lhs, rhs, line, indent, writable_keys=None,
+                      return_sources=None):
     calls = list(_calls(rhs))
     for name, args, _ in calls:
-        source = _source_of(ida, name, args, writable_keys)
+        source = _source_of(ida, name, args, writable_keys, return_sources)
         if source:
             env[lhs] = dict(source, line=line, indent=indent, propagation=[lhs],
                             numeric=False, bounded=None)
@@ -535,6 +536,12 @@ def analyze(ida, address, wrapper_cache=None, api_profile=None):
     for name, keys in (profile.get("configuration_writable_keys") or {}).items():
         if isinstance(keys, list):
             writable_keys[name] = tuple(str(key) for key in keys)
+    # Per-firmware API profiles may declare vendor request getters (for
+    # example a SOBJ/URI accessor) as return sources.  Keep them scoped to
+    # this analysis instead of mutating the generic source catalog.
+    return_sources = frozenset(RETURN_SOURCES) | frozenset(
+        name for name in (profile.get("return_sources") or [])
+        if isinstance(name, str))
     info = ida.execute("decompiler_info", {"address": address})
     lines = info.get("lines") or []
     capacities = ct._capacities(lines)
@@ -547,11 +554,13 @@ def analyze(ida, address, wrapper_cache=None, api_profile=None):
         indent = len(text) - len(text.lstrip())
         assignment = ASSIGN.match(body)
         for left, right in _assignments_in(body):
-            _apply_assignment(ida, env, left, right, line_index, indent, writable_keys)
+            _apply_assignment(ida, env, left, right, line_index, indent,
+                              writable_keys, return_sources)
         for name, args, _ in _calls(body):
             if name in out_sinks:
                 index = out_sinks[name]
-                source = _source_of(ida, name, args, writable_keys)
+                source = _source_of(ida, name, args, writable_keys,
+                                    return_sources)
                 # Only a reviewed writable config key (or an externally
                 # classified source) should create an out-param chain. Doing
                 # it for every config read floods the chain ledger and can
@@ -655,7 +664,8 @@ def analyze(ida, address, wrapper_cache=None, api_profile=None):
                     # Source called directly inside the sink argument:
                     #   strcpy(dst, websGetVar(a1, "x"))
                     for inner_name, inner_args, _ in _calls(argument):
-                        found = _source_of(ida, inner_name, inner_args, writable_keys)
+                        found = _source_of(ida, inner_name, inner_args,
+                                           writable_keys, return_sources)
                         if found:
                             inline = dict(found, line=line_index, indent=indent,
                                           propagation=[], numeric=False, bounded=None)
