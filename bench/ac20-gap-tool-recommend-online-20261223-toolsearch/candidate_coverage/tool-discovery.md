@@ -19,8 +19,8 @@
 - 来源：github, web
 - 每个来源的最多查询数：1
 - 短查询：`{"github": ["firmware HTTP handler discovery Ghidra script"], "web": ["firmware HTTP handler discovery Ghidra script tool github"]}`
-- 请求：web=1 次（计费 1 次），github=1 次；缓存命中 web=0、github=0
-- 预估费用：约 ¥0.005
+- 请求：web=0 次（计费 0 次），github=0 次；缓存命中 web=1、github=1
+- 预估费用：约 ¥0.0
 - 过滤：2 条（github_non_tool_page=2）
 
 ## 三、新候选（索引外，2 个）

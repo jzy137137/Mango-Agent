@@ -1,6 +1,6 @@
 {
   "schema": "post-firmware-gap-report/1",
-  "created_at": "2026-12-23 22:43:52",
+  "created_at": "2026-12-23 22:46:17",
   "record": "D:\\chatgpt\\mango-sync\\bench\\accuracy-blind-ranked-ac20-ghidra-20261223.json",
   "label": "blind-ranked-ac20-ghidra",
   "binary": "D:\\chatgpt\\ac20-reference\\squashfs-root\\bin\\httpd",
@@ -179,16 +179,28 @@
     {
       "category": "no_chain",
       "query": "Ghidra p-code taint analysis script",
+      "ready_online_tool_count": 3,
+      "offline_candidate_count": 4,
+      "fallback": {
+        "suggestion": "现有链引擎没有覆盖该路径：可尝试自研/改造 Ghidra p-code、函数指针解析或符号执行脚本；也可先人工复核关键 helper。",
+        "questions": [
+          "no_chain 里是否优先处理 PTR_LAB 间接调用、helper 内复制循环等特定模式？",
+          "是否允许引入或自研需要本地编译/运行的 Ghidra/符号执行脚本？",
+          "该固件是否允许 QEMU/FirmAE 等动态或仿真验证，还是只做纯静态？"
+        ],
+        "status": "online_candidates_found_need_human_review",
+        "next_action": "review_then_tool_pipeline"
+      },
       "online": true,
       "offline_mode": false,
       "summary": "curated_index candidates=4 github=0 web=4",
       "stats": {
-        "web_requests": 1,
-        "web_billable_requests": 1,
-        "web_cache_hits": 0,
-        "github_requests": 1,
-        "github_cache_hits": 0,
-        "estimated_cost_cny": 0.005
+        "web_requests": 0,
+        "web_billable_requests": 0,
+        "web_cache_hits": 1,
+        "github_requests": 0,
+        "github_cache_hits": 1,
+        "estimated_cost_cny": 0.0
       },
       "offline_candidates": [
         {
@@ -273,16 +285,28 @@
     {
       "category": "candidate_coverage",
       "query": "firmware HTTP handler discovery Ghidra script",
+      "ready_online_tool_count": 2,
+      "offline_candidate_count": 4,
+      "fallback": {
+        "suggestion": "truth/重点函数不在 handler 候选集：可把 handler-map 全量纳入候选，或增加 handler_callee 的归因/入口规则；需要先确认 truth 口径。",
+        "questions": [
+          "handler_callee 的函数（如 helper）是否也应作为 truth？如果是，按函数地址还是按所属 handler 记？",
+          "是否允许把 handler-map 的 197 个 handler 全量作为候选（会增加 API 成本）？",
+          "candidate_coverage 的漏候选是候选队列问题，还是 NVD 函数名/地址映射问题？"
+        ],
+        "status": "online_candidates_found_need_human_review",
+        "next_action": "review_then_tool_pipeline"
+      },
       "online": true,
       "offline_mode": false,
       "summary": "curated_index candidates=4 github=0 web=4",
       "stats": {
-        "web_requests": 1,
-        "web_billable_requests": 1,
-        "web_cache_hits": 0,
-        "github_requests": 1,
-        "github_cache_hits": 0,
-        "estimated_cost_cny": 0.005
+        "web_requests": 0,
+        "web_billable_requests": 0,
+        "web_cache_hits": 1,
+        "github_requests": 0,
+        "github_cache_hits": 1,
+        "estimated_cost_cny": 0.0
       },
       "offline_candidates": [
         {
@@ -357,6 +381,32 @@
         }
       ],
       "toolsearch_out": "bench\\ac20-gap-tool-recommend-online-20261223-toolsearch\\candidate_coverage"
+    }
+  ],
+  "questions_for_teacher_or_user": [
+    {
+      "gap": "no_chain",
+      "question": "no_chain 里是否优先处理 PTR_LAB 间接调用、helper 内复制循环等特定模式？"
+    },
+    {
+      "gap": "no_chain",
+      "question": "是否允许引入或自研需要本地编译/运行的 Ghidra/符号执行脚本？"
+    },
+    {
+      "gap": "no_chain",
+      "question": "该固件是否允许 QEMU/FirmAE 等动态或仿真验证，还是只做纯静态？"
+    },
+    {
+      "gap": "candidate_coverage",
+      "question": "handler_callee 的函数（如 helper）是否也应作为 truth？如果是，按函数地址还是按所属 handler 记？"
+    },
+    {
+      "gap": "candidate_coverage",
+      "question": "是否允许把 handler-map 的 197 个 handler 全量作为候选（会增加 API 成本）？"
+    },
+    {
+      "gap": "candidate_coverage",
+      "question": "candidate_coverage 的漏候选是候选队列问题，还是 NVD 函数名/地址映射问题？"
     }
   ],
   "notes": [

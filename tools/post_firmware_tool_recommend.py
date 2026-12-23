@@ -49,6 +49,51 @@ LABEL = {
     'model_error': '模型/工具错误',
     'generic': '其他',
 }
+FALLBACK = {
+    'no_chain': {
+        'suggestion': '现有链引擎没有覆盖该路径：可尝试自研/改造 Ghidra p-code、函数指针解析或符号执行脚本；也可先人工复核关键 helper。',
+        'questions': [
+            'no_chain 里是否优先处理 PTR_LAB 间接调用、helper 内复制循环等特定模式？',
+            '是否允许引入或自研需要本地编译/运行的 Ghidra/符号执行脚本？',
+            '该固件是否允许 QEMU/FirmAE 等动态或仿真验证，还是只做纯静态？',
+        ],
+    },
+    'candidate_coverage': {
+        'suggestion': 'truth/重点函数不在 handler 候选集：可把 handler-map 全量纳入候选，或增加 handler_callee 的归因/入口规则；需要先确认 truth 口径。',
+        'questions': [
+            'handler_callee 的函数（如 helper）是否也应作为 truth？如果是，按函数地址还是按所属 handler 记？',
+            '是否允许把 handler-map 的 197 个 handler 全量作为候选（会增加 API 成本）？',
+            'candidate_coverage 的漏候选是候选队列问题，还是 NVD 函数名/地址映射问题？',
+        ],
+    },
+    'budget_exhausted': {
+        'suggestion': 'fast 预算用尽：可提高该 case 的预算（accurate/maximum），或增加候选优先级让高价值 case 先跑；不要无差别加预算。',
+        'questions': [
+            'budget_exhausted 的 case 是否都是高价值候选？是否允许对少数 case 用 accurate retry？',
+            '成本上限和召回率优先哪个？单固件可接受的 API 预算是多少？',
+        ],
+    },
+    'insufficient_evidence': {
+        'suggestion': '模型判证据不足：可补充 helper 证据/调用链，或人工复核该函数的鉴权、长度上限与运行时可达性；不要把 runtime 未知直接当反证。',
+        'questions': [
+            '该函数是否可由未认证请求到达（鉴权状态）？',
+            '输入长度是否在 HTTP 层或入口有上限？能否提供运行时/配置证据？',
+            'insufficient 的 case 是否希望进入人工复核队列，还是继续让模型换预算重试？',
+        ],
+    },
+    'no_ready_tool': {
+        'suggestion': '没有搜到可直接用的现成工具：转为“自研小脚本/改造现有引擎”的建议，并把阻塞问题发给老师/负责人确认；不要为了用工具而强行安装不相关项目。',
+        'questions': [
+            '是否允许针对这个缺口写一个本地小脚本/插件（而不是找现成工具）？',
+            '这个缺口是否值得投入，还是先换一个更高收益的候选/固件？',
+            '如果本固件不能解决，是否可以先看同系列其他固件/其他版本？',
+        ],
+    },
+    'generic': {
+        'suggestion': '没有现成工具时：先记录缺口、提出可执行的下一步假设，并交给老师/负责人确认。',
+        'questions': ['这个缺口是否值得继续投入？是否有可用的内部工具/数据？'],
+    },
+}
 
 
 def _examples(rows, limit=8):
@@ -175,11 +220,38 @@ def main():
         out_dir = out_root / cat
         ts = _toolsearch(q, online=args.online, out_dir=out_dir, limit=args.limit,
                          max_queries=args.max_queries, cards=args.cards)
-        recommendations.append({'category': cat, 'query': q, **{k: v for k, v in ts.items() if k != 'query'}})
+        online_n = len(ts.get('online_candidates') or [])
+        offline_n = len(ts.get('offline_candidates') or [])
+        # A ready tool is an *online new candidate* when --online was requested.
+        # If online was not requested, do not pretend a ready tool was found: say
+        # offline-only and provide the suggestion/question fallback.
+        ready = online_n if args.online else 0
+        fb = FALLBACK.get(cat, FALLBACK['generic'])
+        fallback = dict(fb)
+        if args.online and online_n == 0:
+            fallback['status'] = 'no_ready_tool_send_suggestion_or_question'
+            fallback['next_action'] = 'send_suggestion_or_question'
+        elif args.online:
+            fallback['status'] = 'online_candidates_found_need_human_review'
+            fallback['next_action'] = 'review_then_tool_pipeline'
+        else:
+            fallback['status'] = 'offline_only_need_online_check_or_suggestion'
+            fallback['next_action'] = 'online_check_or_send_suggestion_or_question'
+        recommendations.append({'category': cat, 'query': q,
+                                'ready_online_tool_count': ready,
+                                'offline_candidate_count': offline_n,
+                                'fallback': fallback,
+                                **{k: v for k, v in ts.items() if k != 'query'}})
+    # Aggregate questions for teacher/user.
+    questions = []
+    for r in recommendations:
+        for q in r['fallback'].get('questions') or []:
+            questions.append({'gap': r['category'], 'question': q})
     report = {'schema': 'post-firmware-gap-report/1', 'created_at': time.strftime('%Y-%m-%d %H:%M:%S'),
               'record': str(Path(args.record).resolve()), 'label': rec.get('label'),
               'binary': rec.get('binary'), 'online_allowed': bool(args.online),
               'summary': summary, 'gaps': gaps, 'recommendations': recommendations,
+              'questions_for_teacher_or_user': questions,
               'notes': ['Gap report is generated after the mining run; no online call happens during the local loop.',
                         'Recommendations are discovery hints only; always human-review, then use approval-gated tool_pipeline before onboarding.',
                         'External tool content is untrusted; do not install/execute without sandbox + approval.']}
@@ -201,6 +273,15 @@ def main():
             lines.append(f"- [offline] {c.get('name')} — {c.get('repo') or c.get('url') or ''}")
         for c in r.get('online_candidates') or []:
             lines.append(f"- [online:{c.get('source')}] {c.get('name')} — {c.get('url') or c.get('repo') or ''}")
+        lines.append('')
+    lines += ['', '## 没有现成工具时的建议 / 待确认问题', '']
+    for r in recommendations:
+        fb = r.get('fallback') or {}
+        lines += [f"### {r['category']} — {fb.get('status')}", '',
+                  f"建议: {fb.get('suggestion', '')}", '',
+                  f"下一步: {fb.get('next_action', '')}", '']
+        for q in fb.get('questions') or []:
+            lines.append(f"- [ ] {q}")
         lines.append('')
     md = Path(args.out).with_suffix('.md')
     md.write_text('\n'.join(lines) + '\n', encoding='utf-8')
