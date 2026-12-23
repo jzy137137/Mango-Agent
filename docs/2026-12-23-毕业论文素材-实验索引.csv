@@ -27,3 +27,19 @@ E25,2026-12-23,LoRA E1 v2,2048 26 样本 E1,bench/distill-student-3b-lora-v2-eva
 E26,2026-12-23,LoRA E2,HF adapter 长 prompt OOM,bench/distill-student-3b-lora-v2-e2-eval-20261223.json,model_error；28KB prompt 尝试 5.11GiB
 E27,2026-12-23,LoRA E2,LoRA->GGUF -> llama.cpp E2,bench/distill-student-3b-lora-v2-e2-gguf-eval-20261223.json,model_error；4 轮/5 请求/1129s；重复 decompile；输出截断
 E28,2026-12-23,≥4k 阻塞,4096 三次尝试,bench/distill-lora-v2-20261223.json,A OOM；B >26min 未完成；C >16min 仅 5/6 步；需云 GPU
+E29,2026-12-23,Ghidra 对比,addWifiMacFilter IDA vs Ghidra,bench/ghidra-deepseek-pilot-20261223.json,IDA R0 2轮/7工具 supported；IDA R1 5轮/14 insufficient；Ghidra 2轮/7 supported；chains3 一致
+E30,2026-12-23,Ghidra seeded,Ghidra seeded 35+5（strict prefilter）,bench/accuracy-ghidra-seeded-r0-20261223.json,"TP32/35=91.43%；FP0/5；precision1.0；116 req/1,169,031 tokens/386.9s"
+E31,2026-12-23,Ghidra blind,Ghidra blind 125（旧版）,bench/accuracy-blind-ranked-ghidra-20261223.json,"TP32/35=91.43%；precision32/38=84.21%；neg0/4；139 req/1,279,840 tokens"
+E32,2026-12-23,工具修复,helper-copy 规则恢复 formQuickIndex,bench/ghidra-helpercopy-pilot-20261223.json,"seeded pilot supported（2轮/7工具/13,428 tokens）；blind pilot supported（3轮/9工具/20,417 tokens）"
+E33,2026-12-23,独立固件,AC20 盲测（独立 binary）,bench/accuracy-blind-ranked-ac20-ghidra-handlers-helper-20261223.json,"TP12/19=63.16%；precision12/17=70.59%；neg0/4；API30；757,578 tokens"
+E34,2026-12-23,独立固件,AC20 规则-only（去噪后）,bench/accuracy-blind-ranked-ac20-ghidra-rule-denoise-20261223.json,TP14/19=73.68%；precision14/24=58.33%；non-truth10；0 API
+E35,2026-12-23,AC18 truth33,AC18 truth33 盲测（旧引擎）,bench/accuracy-blind-ranked-ac18-ghidra-20261223.json,TP26/33=78.79%；precision26/42=61.90%；neg0/4
+E36,2026-12-23,AC18 truth-ext,AC18 extended truth（48 函数/86 CVE）,bench/ac18-truth-extended-20261223.json,重评 TP32/48=66.67%；precision32/42=76.19%；high-only45:30/45=66.67%/71.43%
+E37,2026-12-23,AC15 全量复测,AC15 full blind（当前引擎）,bench/accuracy-blind-ranked-ghidra-handlers-helper-20261223.json,"TP30/35=85.71%；precision30/38=78.95%；API58；1,734,393 tokens"
+E38,2026-12-23,AC15 retry,AC15 3 个 targeted retry,bench/accuracy-blind-ranked-ghidra-denoise-pilot-qos-20261223.json；bench/accuracy-blind-ranked-ghidra-denoise-pilot-acc-20261223.json,qos fast + virtualser/route accurate → 合并 33/35=94.29%；precision33/41=80.49%；retry非盲
+E39,2026-12-23,归因口径,AC20 handler_callee 父 handler 归因,bench/callee-attribution-ac20-20261223.json,function-level12/19=63.16%/70.59%；handler-attributed14/19=73.68%/82.35%
+E40,2026-12-23,完全无 seed,Ghidra 5 次无 seed,bench/accuracy-blind-unseeded-ghidra-5runs-20261223.json,"mean recall4.0%；union4/35=11.43%；precision1.0；368,413 tokens"
+E41,2026-12-23,工具循环,Ghidra 工具循环统计,bench/agent-tool-loop-stats-ghidra-20261223.json,seeded mean3.38轮/9.56工具；blind mean2.67轮/8.35工具；17 supported需>2轮
+E42,2026-12-23,固件后推荐,gap→toolsearch 离线/在线推荐,bench/ac20-gap-tool-recommend-20261223.json；bench/ac20-gap-tool-recommend-online-20261223.json,AC20 gaps: no_chain51/coverage6/budget3/insufficient1；2 在线查询→VulnHunter4Ghidra/microtaint/ctadl 等
+E43,2026-12-23,失败实验,规则引导第二次循环,bench/accuracy-blind-ranked-ghidra-rule-guided-retry-20261223.json,14 cases：truth1/2，non-truth+2；合并precision80.49%<84.62% → 不采用
+E44,2026-12-23,过拟合评估,高置信规则自动支持,bench/accuracy-blind-ranked-ghidra-rule-helpercopy-20261223.json；bench/accuracy-blind-ranked-partial-20261223.json,Ghidra nchains>=7 8/8 truth；IDA held-out 11/17 → 拒绝 auto-support
