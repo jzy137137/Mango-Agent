@@ -71,5 +71,18 @@
     "crash": "n=2500 child 5886 SIGSEGV SIGSEGV at 0x7c914141",
     "file": "runs/dir816l-fresh-20261223/dir816_wait.trace"
   },
-  "verdict": "dynamic_crash (manual single httpd session; repeated n>=2500 zero-body; SIGSEGV observed for 2500; not yet Mango crash-confirm/exact minimal offset)"
+  "verdict": "dynamic_crash_reproducible_manual (3/3 n=2500 SIGSEGV, controls pass)",
+  "reproducibility": {
+    "sequence": "n=16,n=2500 repeated 3x; all n=16 ->200/160, all n=2500 ->200/0",
+    "sigsegv_count_in_strace": 3,
+    "after_recovery": "n=16 still 200/160"
+  },
+  "threshold_probe": {
+    "2000": "200/160",
+    "2050": "200/160",
+    "2070": "200/0",
+    "2090": "200/0",
+    "2100": "200/0",
+    "note": "threshold varied with run/stack state around ~2050-2070; exact deterministic boundary needs controlled restart"
+  }
 }

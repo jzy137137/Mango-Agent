@@ -58,3 +58,12 @@ SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_ACCERR, si_addr=0x7c914141}
 证据：
 - `docs/evidence/2026-12-23-dir816l-indexcgi-static/multipart_contenttype_crash.json`
 - `docs/evidence/2026-12-23-dir816l-indexcgi-static/multipart_wait.trace`
+
+## 复现与阈值
+
+- 交替序列 n=16,2500 重复 3 次：n=16 全部 200/160；n=2500 全部 200/0
+- strace wait4 记录 **SIGSEGV_COUNT=3**（3 次 2500 各一次信号）
+- 每个 2500 后 n=16 仍恢复登录页 160，httpd 未整体挂掉
+- 阈值粗测：n=2000、2050 约 200/160；n=2070、2090、2100 已 200/0
+  （阈值受栈布局影响会波动；还要在固定重启条件下二分求最小 offset）
+- 证据：`multipart_wait_repeat.trace` 和 `multipart_contenttype_crash.json`
