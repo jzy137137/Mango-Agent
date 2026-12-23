@@ -176,5 +176,23 @@
     "error": "模型输出被截断，请增加输出 token 限制或关闭思考模式",
     "trajectory_summary": "R1/R2 repeatedly requested decompile(0x2f240) (duplicate_request); gate retries also duplicate; R3 retry finally called extract_chains+entry_role; R4 again decompile+extract_chains duplicates; finish attempt/repair hit output length limit at max_tokens 1024 -> model_error",
     "conclusion": "GGUF-LoRA route works technically (can run long context on llama.cpp), but the v2 LoRA E2 behavior is poor: duplicate decompile loop and truncated output; E2 LoRA still failed. Base 3B E2 was budget_exhausted; teacher E2 was supported."
-  }
+  },
+  "context_4096_attempts": [
+    {
+      "attempt": "A standard full-sequence loss, 11 samples 2 epochs",
+      "result": "CUDA OOM (tried to allocate 2.32 GiB)",
+      "round": "round1"
+    },
+    {
+      "attempt": "B assistant-only loss, 11 samples 2 epochs (22 steps)",
+      "result": "ran >26 min without finishing; stopped",
+      "round": "round2"
+    },
+    {
+      "attempt": "C assistant-only loss, 6 samples 1 epoch (6 steps), rank 8, no expandable_segments",
+      "result": "ran >16 min without finishing; stopped",
+      "round": "round3"
+    }
+  ],
+  "blocker": "6GB RTX 4050 cannot practically train 3B QLoRA at >=4k context; 2048 is the practical limit. E2 LoRA eval failed (HF server OOM; GGUF+llama.cpp route ran but LoRA repeated duplicate decompile and hit output truncation). A cloud GPU (16-24GB) and larger teacher dataset are required for the stated >=4k / reliable distillation goal."
 }
