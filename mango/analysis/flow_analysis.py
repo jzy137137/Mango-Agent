@@ -26,7 +26,11 @@ OUT_SOURCES = {'GetValue': 1, 'read': 1, 'recv': 1, 'recvfrom': 1, 'fgets': 0,
 # Some getter APIs also write through a caller-owned buffer.  When the
 # library implementation is known to copy an unbounded value into that
 # buffer, the same call is both a source of the value and an out-param sink.
-OUT_SINKS = {'GetValue': 1}
+# This is a firmware-specific API fact, not a universal libc semantic: the
+# same symbol name may be safe (or absent) on another firmware.  Reviewed
+# entries therefore live in a per-firmware API profile's ``out_sinks``;
+# the global default is intentionally empty.
+OUT_SINKS = {}
 SINKS = {'system': [0], '_system': [0], 'popen': [0], 'FCGI_popen': [0],
          'doSystemCmd': None, 'doSystem': None, 'CsteSystem': None,
          'twsystem': None, 'rut_doSystemAction': None,

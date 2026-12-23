@@ -63,7 +63,8 @@ class TestMemoryFlow(unittest.TestCase):
                 '}')
         entry = function('formGetSysToolDDNS', code, '0x1000')
         engine = Extractor(lambda name: None,
-                           api_profile={'configuration_writable_keys':
+                           api_profile={'out_sinks': {'GetValue': 1},
+                                        'configuration_writable_keys':
                                         {'GetValue': ['adv.ddns1.*']}})
         engine.analyze(entry)
         result = engine.result()
@@ -76,6 +77,15 @@ class TestMemoryFlow(unittest.TestCase):
         self.assertEqual(chain['memory_write']['destination']['capacity_bytes'], 32)
         self.assertEqual(chain['memory_write']['destination']['capacity_status'],
                          'object_extent_only')
+
+    def test_getvalue_out_sink_requires_firmware_profile(self):
+        code = ('void formGetSysToolDDNS(void *wp) { '
+                'char pwd[32]; GetValue("adv.ddns1.pwd", (int)pwd); }')
+        entry = function('formGetSysToolDDNS', code, '0x1000')
+        engine = Extractor(lambda name: None)
+        engine.analyze(entry)
+        self.assertFalse(any(c['sink']['api'] == 'GetValue'
+                             for c in engine.result()['chains']))
 
     def test_profile_can_declare_an_out_param_sink(self):
         code = 'void handler(void *wp) { char out[16]; custom_get("key", (int)out); }'
