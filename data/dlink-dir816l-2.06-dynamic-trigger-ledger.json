@@ -1,0 +1,108 @@
+{
+  "schema": "mango.dynamic-trigger-ledger/1",
+  "target": "DIR-816L 2.06.B01",
+  "date": "2026-12-24",
+  "definitions": {
+    "handler_reached": "a real request reached the handler that owns the CVE",
+    "triggered": "a concrete vulnerability effect (crash/core or command execution) was observed",
+    "native": "no binary patch and no manual runtime state workaround was needed for the trigger",
+    "harness_assisted": "the trigger needed a documented harness patch or manual runtime state change"
+  },
+  "entries": [
+    {
+      "cve": "CVE-2025-13188",
+      "handler": "authenticationcgi_main",
+      "handler_reached": true,
+      "triggered": true,
+      "native": true,
+      "harness_assisted": false,
+      "evidence": [
+        "docs/2026-12-24-DIR816L-2.06-authenticationcgi-dynamic-crash.md",
+        "docs/evidence/2026-12-24-dir816l-206-cve-truth/authenticationcgi_1200_strace_wait4.txt"
+      ]
+    },
+    {
+      "cve": "CVE-2025-9727",
+      "handler": "soapcgi_main",
+      "handler_reached": true,
+      "triggered": true,
+      "native": true,
+      "harness_assisted": false,
+      "evidence": [
+        "docs/2026-12-25-DIR816L-2.06-soapcgi-dynamic-trigger.md",
+        "docs/evidence/2026-12-24-dir816l-206-cve-truth/soapcgi_9727_service_injection_strace.txt"
+      ]
+    },
+    {
+      "cve": "CVE-2025-13191",
+      "handler": "soapcgi_main",
+      "handler_reached": true,
+      "triggered": true,
+      "native": true,
+      "harness_assisted": false,
+      "evidence": [
+        "docs/2026-12-25-DIR816L-2.06-soapcgi-dynamic-trigger.md",
+        "docs/evidence/2026-12-24-dir816l-206-cve-truth/soapcgi_13191_soapaction_crash_strace.txt"
+      ]
+    },
+    {
+      "cve": "CVE-2025-13189",
+      "handler": "genacgi_main",
+      "handler_reached": true,
+      "triggered": true,
+      "native": true,
+      "harness_assisted": false,
+      "evidence": [
+        "docs/2026-12-25-DIR816L-2.06-dynamic-trigger-all.md",
+        "docs/evidence/2026-12-24-dir816l-206-cve-truth/gena_13189_http_service_overflow_strace.txt"
+      ]
+    },
+    {
+      "cve": "CVE-2025-13190",
+      "handler": "scandir_main",
+      "handler_reached": true,
+      "triggered": true,
+      "native": true,
+      "harness_assisted": false,
+      "evidence": [
+        "docs/2026-12-25-DIR816L-2.06-dynamic-trigger-all.md",
+        "docs/evidence/2026-12-24-dir816l-206-cve-truth/scandir_13190_authenticated_en_overflow_strace.txt"
+      ]
+    },
+    {
+      "cve": "CVE-2025-7836",
+      "handler": "ssdpcgi_main",
+      "handler_reached": true,
+      "triggered": true,
+      "native": true,
+      "harness_assisted": false,
+      "evidence": [
+        "docs/2026-12-25-DIR816L-2.06-dynamic-trigger-all.md",
+        "docs/evidence/2026-12-24-dir816l-206-cve-truth/ssdpcgi_7836_httpst_callback_strace.txt"
+      ]
+    },
+    {
+      "cve": "CVE-2026-151771",
+      "handler": "genacgi_main",
+      "handler_reached": true,
+      "triggered": true,
+      "native": true,
+      "harness_assisted": false,
+      "evidence": [
+        "docs/2026-12-25-DIR816L-2.06-dynamic-trigger-all.md"
+      ]
+    },
+    {
+      "cve": "CVE-2026-147590",
+      "handler": "fileaccess.cgi sub_40F700",
+      "handler_reached": true,
+      "triggered": true,
+      "native": false,
+      "harness_assisted": true,
+      "evidence": [
+        "docs/2026-12-25-DIR816L-2.06-GetDirectServer-dynamic-command-injection.md",
+        "docs/evidence/2026-12-24-dir816l-206-cve-truth/fileaccess_getdirectserver_dynamic_exec.json"
+      ]
+    }
+  ]
+}
