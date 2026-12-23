@@ -22,6 +22,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 AGENT = ROOT / 'agent.py'
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 
 def _parse_first_json(text):
@@ -88,6 +90,7 @@ def build_eval_command(task, config_path, run_dir=None):
 
 def collect_metrics(run_dir, task, route):
     """Read state.json / run files and derive evaluation metrics."""
+    from agent_layer import online_policy
     run_dir = Path(run_dir)
     state_path = run_dir / 'state.json'
     state = json.loads(state_path.read_text(encoding='utf-8')) if state_path.is_file() else {}
@@ -124,6 +127,7 @@ def collect_metrics(run_dir, task, route):
     review_status = review.get('status')
     findings_n = len(review.get('findings') or [])
     recommendations_n = len(review.get('tool_recommendations') or [])
+    online_cost_upper = online_policy.cost_upper_bound_cny(state)
     workflow = (route or {}).get('workflow')
 
     expects = task.get('expects') or {}
@@ -141,6 +145,12 @@ def collect_metrics(run_dir, task, route):
     if expects.get('tools_any'):
         wanted = set(expects['tools_any'])
         checks['tools_any'] = bool(set(tools_used) & wanted)
+    if expects.get('max_online_searches') is not None:
+        checks['online_search_cap'] = online_search <= int(expects['max_online_searches'])
+    if expects.get('min_online_searches') is not None:
+        checks['online_search_used'] = online_search >= int(expects['min_online_searches'])
+    if expects.get('max_online_fetches') is not None:
+        checks['online_fetch_cap'] = online_fetch <= int(expects['max_online_fetches'])
     checks_total = len(checks)
     checks_passed = sum(1 for value in checks.values() if value)
 
@@ -156,6 +166,7 @@ def collect_metrics(run_dir, task, route):
         'tools_used': tools_used,
         'online_search_requests': online_search,
         'online_fetch_requests': online_fetch,
+        'online_cost_upper_bound_cny': online_cost_upper,
         'review_status': review_status,
         'findings_n': findings_n,
         'recommendations_n': recommendations_n,
@@ -224,6 +235,8 @@ def summarize(runs):
         'gate_rejections_total': sum(r.get('gate_rejections') or 0 for r in runs),
         'online_search_requests_total': sum(r.get('online_search_requests') or 0 for r in runs),
         'online_fetch_requests_total': sum(r.get('online_fetch_requests') or 0 for r in runs),
+        'online_cost_upper_bound_cny_total': round(sum(
+            r.get('online_cost_upper_bound_cny') or 0 for r in runs), 3),
         'recommendations_total': sum(r.get('recommendations_n') or 0 for r in runs),
         'findings_total': sum(r.get('findings_n') or 0 for r in runs),
         'json_valid_rate_mean': round(sum(valid_rates) / len(valid_rates), 3) if valid_rates else None,

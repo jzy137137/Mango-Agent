@@ -577,6 +577,9 @@ def request_packet(state, config):
         instructions = TOOL_DISCOVERY_SYSTEM_LOCAL if local_prompt else TOOL_DISCOVERY_SYSTEM
     else:
         instructions = AUTONOMOUS_SYSTEM if state.get('analysis_kind') == 'autonomous' else SYSTEM + DISCOVERY_TOOLS
+    if state.get('analysis_kind') != 'tool_discovery':
+        from agent_layer import online_policy as _online_policy
+        instructions += '\n' + _online_policy.prompt_for(state, config)
     if state.get('batch_candidate'):
         instructions += '''
 This is ONE assigned batch candidate, not an open-ended search. Analyze candidate.function and its
@@ -662,7 +665,7 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                 instructions += ('\nToolsearch already succeeded and its results are in this request. '
                                  'Do NOT search again. Call an eligible integrated scan tool on the '
                                  'rootfs path if present, then finish.')
-    elif plugin_descriptions and state.get('discovery_mode'):
+    elif plugin_descriptions and (state.get('discovery_mode') or state.get('allow_online_tools')):
         instructions += ('\nAdditional registered plugins (invoke only when useful; their results are '
                          'hints, not evidence): ' + json.dumps(plugin_descriptions, ensure_ascii=False))
         instructions += ('\nFor firmware-level route/endpoint/source discovery, prefer an eligible '
@@ -1764,7 +1767,11 @@ def complete_tool_allowlist(tool, raw_tools=None):
 
 def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_root=None,
                       allowlist=None, scope=None, seeds=None, objective=None,
-                      initial_catalog=True):
+                      initial_catalog=True, allow_online=False):
+    if allow_online and (config.get('offline_mode') or config.get('offline_tools')):
+        raise ValueError('offline_mode/offline_tools disallows online tools')
+    from agent_layer import online_policy
+    online_caps = online_policy.caps_from(config=config)
     binary = Path(binary).resolve(strict=True)
     with binary.open('rb') as stream:
         if stream.read(4) != b'\x7fELF':
@@ -1791,6 +1798,8 @@ def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_r
              'objective': objective,
              'stability_guard': bool(objective),
              'discovery_mode': not bool(seeds),
+             'allow_online_tools': bool(allow_online),
+             **online_caps,
              'offline_mode': bool(config.get('offline_mode')),
              'offline_tools': bool(config.get('offline_tools')),
              'task': agent_task.build(goal=goal,
@@ -1850,6 +1859,8 @@ def start_tool_discovery(task, config, run_dir=None, allowlist=None, allow_onlin
     folder = (Path(run_dir) if run_dir else
               ROOT / 'runs' / ('tool-discover-' + time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:6]))
     folder.mkdir(parents=True)
+    from agent_layer import online_policy
+    online_caps = online_policy.caps_from(config=config)
     state = {
         'schema': SCHEMA, 'analysis_kind': 'tool_discovery', 'status': 'pending_model',
         'mode': 'api', 'bound_binary': None, 'binary_sha256': '',
@@ -1857,6 +1868,7 @@ def start_tool_discovery(task, config, run_dir=None, allowlist=None, allow_onlin
         'allow_mango': False, 'firmware_profile': None,
         'objective': None, 'stability_guard': False, 'discovery_mode': True,
         'allow_online_tools': bool(allow_online),
+        **online_caps,
         'offline_mode': bool(config.get('offline_mode')),
         'offline_tools': bool(config.get('offline_tools')),
         'task': agent_task.build(goal=task, focus='general', workflow='tool_discovery',
@@ -2134,6 +2146,8 @@ def main():
     explore.add_argument('--focus', choices=['cmdi', 'overflow', 'general'], default='cmdi')
     explore.add_argument('--mode', choices=['api', 'handoff'], default='handoff')
     explore.add_argument('--allow-mango', action='store_true', help='可选启用模型调用 Mango，默认关闭')
+    explore.add_argument('--allow-online', action='store_true',
+                         help='显式允许本 run 的 plugin.toolsearch 联网检索/抓取（受 online_max_* 上限约束）')
     explore.add_argument('--task', default='', help='本次自定义分析任务，最多4000字符')
     explore.add_argument('--max-rounds', type=int, help='本次模型决策轮数')
     explore.add_argument('--max-tools', type=int, help='本次工具查询预算')
@@ -2169,6 +2183,8 @@ def main():
     auto.add_argument('--escalate', action='store_true',
                       help='API 运行未 supported 时，用更大预算复跑一次')
     auto.add_argument('--allow-mango', action='store_true', help='显式允许模型调用 Mango')
+    auto.add_argument('--allow-online', action='store_true',
+                      help='显式允许本 run 的 plugin.toolsearch 联网检索/抓取（受 online_max_* 上限约束）')
     auto.add_argument('--max-rounds', type=int)
     auto.add_argument('--max-tools', type=int)
     auto.add_argument('--tools')
@@ -2620,7 +2636,8 @@ def main():
             args.accept_external_report = True
         run_dir, state = start_exploration(args.binary, focus, args.mode, ida, config, args.allow_mango,
                                            allowlist=allowlist, scope=scope, seeds=args.seed,
-                                           objective=objective)
+                                           objective=objective,
+                                           allow_online=bool(getattr(args, 'allow_online', False)))
         if getattr(args, 'accept_external_report', False):
             state['accept_external_report'] = True
         if complete_tool:
@@ -2674,7 +2691,8 @@ def main():
                 escalated['max_tool_calls'] = max(escalated.get('max_tool_calls', 16), 24)
                 run_dir, state = start_exploration(
                     args.binary, focus, args.mode, ida, escalated, args.allow_mango,
-                    allowlist=allowlist, scope=scope, seeds=args.seed, objective=objective)
+                    allowlist=allowlist, scope=scope, seeds=args.seed, objective=objective,
+                    allow_online=bool(getattr(args, 'allow_online', False)))
                 if getattr(args, 'accept_external_report', False):
                     state['accept_external_report'] = True
                 if args.task:

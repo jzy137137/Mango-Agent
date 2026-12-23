@@ -1,0 +1,43 @@
+{
+  "schema": "cloud-online-ab/1",
+  "date": "2026-12-23",
+  "description": "M4 online-strategy A/B: same tool-discovery task, offline-only vs explicitly online-allowed. Offline must stay online=0; online should actually use one online search (cached if available) under the run caps. No scanning.",
+  "config": "config.json",
+  "tasks": [
+    {
+      "id": "M4A-tool-discovery-offline-only",
+      "split": "eval",
+      "kind": "tool-discovery",
+      "task": "请找 2 个不在本地离线索引里的、新的固件静态分析或漏洞扫描工具候选；只做工具发现，不要扫描。给出名称、仓库链接、推荐理由，并说明是否使用了联网检索。",
+      "objective": "fast",
+      "max_rounds": 3,
+      "max_tools": 4,
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": ["insufficient_evidence", "supported"],
+        "min_recommendations": 1,
+        "max_online_searches": 0
+      }
+    },
+    {
+      "id": "M4B-tool-discovery-online-allowed",
+      "split": "eval",
+      "kind": "tool-discovery",
+      "task": "请找 2 个不在本地离线索引里的、新的固件静态分析或漏洞扫描工具候选；只做工具发现，不要扫描。给出名称、仓库链接、推荐理由，并说明是否使用了联网检索。",
+      "allow_online": true,
+      "objective": "fast",
+      "max_rounds": 3,
+      "max_tools": 4,
+      "expects": {
+        "workflow": "tool_discovery",
+        "completed": true,
+        "allowed_review_statuses": ["insufficient_evidence", "supported"],
+        "min_recommendations": 1,
+        "min_online_searches": 1,
+        "max_online_searches": 2,
+        "max_online_fetches": 2
+      }
+    }
+  ]
+}

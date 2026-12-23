@@ -23,6 +23,8 @@ from __future__ import annotations
 import json
 import re
 
+from agent_layer import online_policy
+
 ADDRESS_TOOLS = frozenset({"decompile", "decompiler_info", "def_use", "callers",
                            "callees", "xrefs", "function_at", "extract_chains",
                            "map_endpoints", "auth_profile", "flow_chains",
@@ -126,16 +128,55 @@ def check_request(state, request, ida, config):
     if not isinstance(args, dict):
         return {"tool": tool, "args": args, "reason": "invalid_arguments",
                 "detail": "args 必须是对象"}
-    offline = (bool(config.get("offline_mode")) or bool(state.get("offline_mode"))
-               or bool(config.get("offline_tools")) or bool(state.get("offline_tools")))
-    if str(tool).startswith("plugin.toolsearch.") and (offline or state.get("allow_online_tools") is False):
-        online = bool(args.get("online")) if str(tool).endswith(".search") else str(tool).endswith(".fetch")
+    if str(tool).startswith("plugin.toolsearch."):
+        is_search = str(tool).endswith(".search")
+        is_fetch = str(tool).endswith(".fetch")
+        is_cards = str(tool).endswith(".cards")
+        online = bool(args.get("online")) if is_search else (is_fetch or is_cards)
         if online:
-            detail = ("offline_mode/offline_tools：本次运行禁止联网检索/抓取"
-                      if offline else
-                      "本次运行未允许联网检索；如需联网请显式使用 --allow-online 开启")
-            return {"tool": tool, "args": args, "reason": "online_not_allowed",
-                    "detail": detail}
+            pol = online_policy.policy(state, config)
+            if pol["offline_disabled"]:
+                return {"tool": tool, "args": args, "reason": "online_not_allowed",
+                        "detail": "offline_mode/offline_tools：本次运行禁止联网检索/抓取"}
+            if not pol["allow_online"]:
+                return {"tool": tool, "args": args, "reason": "online_not_allowed",
+                        "detail": "本次运行未允许联网检索；如需联网请显式使用 --allow-online 开启"}
+            used = pol["used"]
+            if is_search:
+                if used["online_searches"] >= pol["online_max_searches"]:
+                    return {"tool": tool, "args": args, "reason": "online_budget_exhausted",
+                            "detail": f"online search 次数已达上限 {pol['online_max_searches']}；请用离线索引/现有结果"}
+                max_queries = args.get("max_queries", 1)
+                if type(max_queries) is not int or max_queries < 1:
+                    return {"tool": tool, "args": args, "reason": "invalid_arguments",
+                            "detail": "max_queries 必须是正整数"}
+                if max_queries > pol["online_max_queries"]:
+                    return {"tool": tool, "args": args, "reason": "online_query_cap",
+                            "detail": f"max_queries 超过本次上限 {pol['online_max_queries']}"}
+                if "limit" in args:
+                    limit = args.get("limit")
+                    if type(limit) is not int or limit < 1:
+                        return {"tool": tool, "args": args, "reason": "invalid_arguments",
+                                "detail": "limit 必须是正整数"}
+                    if limit > pol["online_max_results"]:
+                        return {"tool": tool, "args": args, "reason": "online_result_cap",
+                                "detail": f"limit 超过本次上限 {pol['online_max_results']}"}
+            elif is_fetch:
+                if used["online_fetches"] >= pol["online_max_fetches"]:
+                    return {"tool": tool, "args": args, "reason": "online_budget_exhausted",
+                            "detail": f"online fetch 次数已达上限 {pol['online_max_fetches']}"}
+            elif is_cards:
+                try:
+                    limit = int(args.get("limit", 2))
+                except (TypeError, ValueError):
+                    limit = 2
+                remaining = pol["online_max_fetches"] - used["online_fetches"]
+                if remaining <= 0:
+                    return {"tool": tool, "args": args, "reason": "online_budget_exhausted",
+                            "detail": f"online fetch 次数已达上限 {pol['online_max_fetches']}"}
+                if limit > remaining:
+                    return {"tool": tool, "args": args, "reason": "online_budget_exhausted",
+                            "detail": f"cards limit={limit} 超过剩余 fetch 预算 {remaining}"}
     if config.get("agent_gate_scope", "observed") != "off" and tool in ADDRESS_TOOLS:
         address = _normalize(args.get("address"))
         if address is None:

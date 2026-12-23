@@ -352,17 +352,21 @@ def plan(goal, *, binary=None, rootfs=None, seeds=None, results=None, candidate=
         focus = 'general'
     if selected is not None:
         focus = _detect_focus(goal, focus)
-    if allow_online and selected != 'tool_discovery':
-        adjustments.append('allow_online 只在 tool_discovery 生效；该 workflow 未开启')
+    online_workflows = ('tool_discovery', 'autonomous_static_analysis')
+    if allow_online and selected not in online_workflows:
+        adjustments.append('allow_online 只在 tool_discovery / autonomous_static_analysis 生效；该 workflow 未开启')
     if selected != 'autonomous_static_analysis' and all_seeds:
         all_seeds = []
     meta = meta_map.get(selected) if selected else None
     if meta is None:
         # Keep a valid, non-executable route so --dry-run can show the clarification.
         meta = {'entrypoint': None, 'tool_allowlist': ()}
+    elif selected == 'autonomous_static_analysis' and allow_online:
+        meta = dict(meta)
+        meta['tool_allowlist'] = tuple(meta['tool_allowlist']) + ('plugin.toolsearch.search',)
     route = _route(selected, meta, goal, focus if focus is not None else _detect_focus(goal, None),
                    binary, rootfs, all_seeds, results, candidate, scope, limits,
-                   objective, bool(allow_online) if selected == 'tool_discovery' else False,
+                   objective, bool(allow_online) if selected in online_workflows else False,
                    source, confidence, reason, requires, candidates, adjustments)
     validate(route, require_executable=False)
     return route
@@ -392,7 +396,10 @@ def validate(route, *, require_executable=False, config=None):
     tools = route.get('tool_allowlist')
     if not isinstance(tools, list) or not tools:
         raise RouteError('tool_allowlist must be a nonempty list')
-    if not set(tools) <= set(meta['tool_allowlist']):
+    allowed = set(meta['tool_allowlist'])
+    if workflow == 'autonomous_static_analysis' and route.get('allow_online'):
+        allowed.add('plugin.toolsearch.search')
+    if not set(tools) <= allowed:
         raise RouteError('tool_allowlist exceeds workflow allowlist')
     limits = route.get('limits')
     if not isinstance(limits, dict):
@@ -469,6 +476,8 @@ def build_command(route, *, python=None, agent_path=None, config_path=None,
                  '--max-tools', str(limits['max_tool_calls']),
                  '--tools', _join_tools(route['tool_allowlist']),
                  '--task', route['goal']]
+        if route.get('allow_online'):
+            argv.append('--allow-online')
         for seed in route.get('seeds') or []:
             argv += ['--seed', seed]
     elif workflow == 'candidate_review':

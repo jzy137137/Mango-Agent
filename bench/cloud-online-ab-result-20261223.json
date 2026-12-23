@@ -1,0 +1,241 @@
+{
+  "schema": "cloud-agent-eval-result/1",
+  "created_at": "2026-12-23 14:25:40",
+  "label": "cloud-online-ab-20261223",
+  "tasks_file": "bench\\cloud-online-ab-20261223.json",
+  "config": "D:\\chatgpt\\mango-sync\\config.json",
+  "summary": {
+    "tasks": 2,
+    "completed": 2,
+    "checks_passed": 12,
+    "checks_total": 12,
+    "all_checks_pass_tasks": 2,
+    "model_requests_total": 6,
+    "tool_calls_total": 3,
+    "failed_tools_total": 0,
+    "json_repairs_total": 0,
+    "gate_rejections_total": 2,
+    "online_search_requests_total": 2,
+    "online_fetch_requests_total": 0,
+    "recommendations_total": 6,
+    "findings_total": 0,
+    "json_valid_rate_mean": 1.0,
+    "seconds_total_wall": 24.3,
+    "online_cost_upper_bound_cny_total": 0.02
+  },
+  "runs": [
+    {
+      "task_id": "M4A-tool-discovery-offline-only",
+      "kind": "tool-discovery",
+      "config": "D:\\chatgpt\\mango-sync\\config.json",
+      "route": {
+        "schema": "cloud-route/1",
+        "workflow": "tool_discovery",
+        "entrypoint": "tool-discover",
+        "goal": "请找 2 个不在本地离线索引里的、新的固件静态分析或漏洞扫描工具候选；只做工具发现，不要扫描。给出名称、仓库链接、推荐理由，并说明是否使用了联网检索。",
+        "focus": "general",
+        "binary": null,
+        "rootfs": null,
+        "seeds": [],
+        "results": null,
+        "candidate": 0,
+        "scope_addresses": [],
+        "tool_allowlist": [
+          "plugin.toolsearch.search",
+          "plugin.firmware-auditor.scan",
+          "plugin.fwsift.scan"
+        ],
+        "limits": {
+          "max_rounds": 3,
+          "max_tool_calls": 4
+        },
+        "objective": "fast",
+        "allow_online": false,
+        "confidence": "high",
+        "source": "rule",
+        "reason": "工具发现关键词或 rootfs 输入，按 tool-discovery 处理",
+        "requires_user_input": [],
+        "candidates": [
+          {
+            "workflow": "tool_discovery",
+            "score": 4
+          },
+          {
+            "workflow": "autonomous_static_analysis",
+            "score": 0
+          },
+          {
+            "workflow": "batch_candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "candidate_review",
+            "score": 0
+          }
+        ],
+        "adjustments": []
+      },
+      "command": [
+        "C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe",
+        "-X",
+        "utf8",
+        "D:\\chatgpt\\mango-sync\\agent.py",
+        "--config",
+        "D:\\chatgpt\\mango-sync\\config.json",
+        "cloud-agent",
+        "请找 2 个不在本地离线索引里的、新的固件静态分析或漏洞扫描工具候选；只做工具发现，不要扫描。给出名称、仓库链接、推荐理由，并说明是否使用了联网检索。",
+        "--objective",
+        "fast",
+        "--max-rounds",
+        "3",
+        "--max-tools",
+        "4",
+        "--run-dir",
+        "D:\\chatgpt\\mango-sync\\runs\\cloud-eval-cloud-online-ab-20261223-M4A-tool-discovery-offline-only-142516"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds_wall": 7.9,
+      "run_dir": "D:\\chatgpt\\mango-sync\\runs\\cloud-eval-cloud-online-ab-20261223-M4A-tool-discovery-offline-only-142516",
+      "stdout_tail": "cloud-online-ab-20261223-M4A-tool-discovery-offline-only-142516\nStatus: completed\nReview: insufficient_evidence - 本次任务为「只做工具发现，不要扫描」，且运行环境禁用联网检索（online_not_allowed）。已用 plugin.toolsearch.search（online=false）查询离线索引，返回 15 条已收录候选（如 EMBA、firmware-auditor、unblob、fwsift、fwmap、radare2、Rizin 等），它们均属于本地离线索引，不满足「不在本地离线索引里的新工具」这一条件；因此无法给出 2 个新的、索引外候选。按约束未调用 firmware-auditor/fwsift 扫描，也未联网，故无法提供索引外候选的名称与仓库链接。\nTool recommendations: [{\"tool\": \"plugin.toolsearch.search\", \"used\": true, \"why\": \"用于离线索引检索与候选发现；本次以 online=false 执行，只能返回索引内既有工具，无法满足「索引外新工具」要求。\"}, {\"tool\": \"plugin.firmware-auditor.scan\", \"used\": false, \"why\": \"已集成的只读 rootfs 静态态势审计器，适合后续 rootfs 加固/卫生检查；本任务明确要求不扫描且未提供 rootfs 路径。\"}, {\"tool\": \"plugin.fwsift.scan\", \"used\": false, \"why\": \"已集成的离线快速预检扫描器（默认凭据、密钥、ELF 加固、组件基线）；本任务明确要求不扫描且未提供 rootfs 路径。\"}]\n",
+      "stderr_tail": "Executing: C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe -X utf8 D:\\chatgpt\\mango-sync\\agent.py --config D:\\chatgpt\\mango-sync\\config.json tool-discover 请找 2 个不在本地离线索引里的、新的固件静态分析或漏洞扫描工具候选；只做工具发现，不要扫描。给出名称、仓库链接、推荐理由，并说明是否使用了联网检索。 --objective fast --max-rounds 3 --max-tools 4 --tools plugin.toolsearch.search,plugin.firmware-auditor.scan,plugin.fwsift.scan --run-dir D:\\chatgpt\\mango-sync\\runs\\cloud-eval-cloud-online-ab-20261223-M4A-tool-discovery-offline-only-142516\n",
+      "status": "completed",
+      "rounds": 2,
+      "tool_calls": 1,
+      "model_requests": 2,
+      "json_repairs": 0,
+      "json_valid_rate_first_pass": 1.0,
+      "failed_tools": 0,
+      "gate_rejections": 0,
+      "tools_used": [
+        "plugin.toolsearch.search"
+      ],
+      "online_search_requests": 0,
+      "online_fetch_requests": 0,
+      "review_status": "insufficient_evidence",
+      "findings_n": 0,
+      "recommendations_n": 3,
+      "seconds": 7.47,
+      "evidence_n": 1,
+      "checks": {
+        "workflow": true,
+        "completed": true,
+        "review_status": true,
+        "recommendations": true,
+        "online_search_cap": true
+      },
+      "checks_passed": 5,
+      "checks_total": 5,
+      "all_checks_pass": true,
+      "online_cost_upper_bound_cny": 0.0
+    },
+    {
+      "task_id": "M4B-tool-discovery-online-allowed",
+      "kind": "tool-discovery",
+      "config": "D:\\chatgpt\\mango-sync\\config.json",
+      "route": {
+        "schema": "cloud-route/1",
+        "workflow": "tool_discovery",
+        "entrypoint": "tool-discover",
+        "goal": "请找 2 个不在本地离线索引里的、新的固件静态分析或漏洞扫描工具候选；只做工具发现，不要扫描。给出名称、仓库链接、推荐理由，并说明是否使用了联网检索。",
+        "focus": "general",
+        "binary": null,
+        "rootfs": null,
+        "seeds": [],
+        "results": null,
+        "candidate": 0,
+        "scope_addresses": [],
+        "tool_allowlist": [
+          "plugin.toolsearch.search",
+          "plugin.firmware-auditor.scan",
+          "plugin.fwsift.scan"
+        ],
+        "limits": {
+          "max_rounds": 3,
+          "max_tool_calls": 4
+        },
+        "objective": "fast",
+        "allow_online": true,
+        "confidence": "high",
+        "source": "rule",
+        "reason": "工具发现关键词或 rootfs 输入，按 tool-discovery 处理",
+        "requires_user_input": [],
+        "candidates": [
+          {
+            "workflow": "tool_discovery",
+            "score": 4
+          },
+          {
+            "workflow": "autonomous_static_analysis",
+            "score": 0
+          },
+          {
+            "workflow": "batch_candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "candidate_review",
+            "score": 0
+          }
+        ],
+        "adjustments": []
+      },
+      "command": [
+        "C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe",
+        "-X",
+        "utf8",
+        "D:\\chatgpt\\mango-sync\\agent.py",
+        "--config",
+        "D:\\chatgpt\\mango-sync\\config.json",
+        "cloud-agent",
+        "请找 2 个不在本地离线索引里的、新的固件静态分析或漏洞扫描工具候选；只做工具发现，不要扫描。给出名称、仓库链接、推荐理由，并说明是否使用了联网检索。",
+        "--objective",
+        "fast",
+        "--max-rounds",
+        "3",
+        "--max-tools",
+        "4",
+        "--allow-online",
+        "--run-dir",
+        "D:\\chatgpt\\mango-sync\\runs\\cloud-eval-cloud-online-ab-20261223-M4B-tool-discovery-online-allowed-142524"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds_wall": 16.4,
+      "run_dir": "D:\\chatgpt\\mango-sync\\runs\\cloud-eval-cloud-online-ab-20261223-M4B-tool-discovery-online-allowed-142524",
+      "stdout_tail": "s\\cloud-eval-cloud-online-ab-20261223-M4B-tool-discovery-online-allowed-142524\nStatus: completed\nReview: insufficient_evidence - 本轮为工具发现任务，已使用 plugin.toolsearch.search 做联网检索（online=true，共 2 次成功调用）。离线索引匹配到 emba、firmware-auditor、fwmap、unblob、binwalk、rizin、fwsift、semgrep 等候选，联网结果仅返回少量网页/其他仓库的元数据提示（如网页搜索片段中的 binskim 相关仓库、magic-extractor 发布页等），且返回结果被截断。由于在线检索额度已耗尽（gate 返回 online_budget_exhausted），且未能获得完整、可核验的“不在本地离线索引中的新工具”仓库清单，故无法可靠给出 2 个新候选及推荐理由。\nTool recommendations: [{\"tool\": \"plugin.toolsearch.search\", \"used\": true, \"why\": \"离线索引+联网检索固件静态分析/漏洞扫描工具候选；本次仅靠它获得候选列表与元数据提示，但结果截断且在线额度耗尽\"}, {\"tool\": \"plugin.firmware-auditor.scan\", \"used\": false, \"why\": \"已集成的只读 rootfs 静态姿态审计工具，本任务仅做发现、无 rootfs 路径，故未调用\"}, {\"tool\": \"plugin.fwsift.scan\", \"used\": false, \"why\": \"已集成的离线快速检查扫描器，本任务仅做发现、无 rootfs 路径，故未调用\"}]\n",
+      "stderr_tail": "Executing: C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe -X utf8 D:\\chatgpt\\mango-sync\\agent.py --config D:\\chatgpt\\mango-sync\\config.json tool-discover 请找 2 个不在本地离线索引里的、新的固件静态分析或漏洞扫描工具候选；只做工具发现，不要扫描。给出名称、仓库链接、推荐理由，并说明是否使用了联网检索。 --objective fast --max-rounds 3 --max-tools 4 --tools plugin.toolsearch.search,plugin.firmware-auditor.scan,plugin.fwsift.scan --allow-online --run-dir D:\\chatgpt\\mango-sync\\runs\\cloud-eval-cloud-online-ab-20261223-M4B-tool-discovery-online-allowed-142524\n",
+      "status": "completed",
+      "rounds": 3,
+      "tool_calls": 2,
+      "model_requests": 4,
+      "json_repairs": 0,
+      "json_valid_rate_first_pass": 1.0,
+      "failed_tools": 0,
+      "gate_rejections": 2,
+      "tools_used": [
+        "plugin.toolsearch.search"
+      ],
+      "online_search_requests": 2,
+      "online_fetch_requests": 0,
+      "review_status": "insufficient_evidence",
+      "findings_n": 0,
+      "recommendations_n": 3,
+      "seconds": 15.98,
+      "evidence_n": 2,
+      "checks": {
+        "workflow": true,
+        "completed": true,
+        "review_status": true,
+        "recommendations": true,
+        "online_search_cap": true,
+        "online_search_used": true,
+        "online_fetch_cap": true
+      },
+      "checks_passed": 7,
+      "checks_total": 7,
+      "all_checks_pass": true,
+      "online_cost_upper_bound_cny": 0.02
+    }
+  ]
+}

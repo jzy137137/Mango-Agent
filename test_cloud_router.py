@@ -122,12 +122,18 @@ class CloudRouterPlanTest(unittest.TestCase):
         with self.assertRaises(cloud_router.RouteError):
             cloud_router.plan('', rootfs=tempfile.gettempdir())
 
-    def test_explore_allow_online_is_ignored_and_noted(self):
+    def test_explore_allow_online_adds_search_tool_and_flag(self):
         route = cloud_router.plan('分析漏洞', binary='x.bin', allow_online=True)
+        self.assertTrue(route['allow_online'])
+        self.assertIn('plugin.toolsearch.search', route['tool_allowlist'])
+        cmd = cloud_router.build_command(route, python='py', agent_path='agent.py')
+        self.assertIn('--allow-online', cmd)
+        cloud_router.validate(route, require_executable=True)
+
+    def test_review_allow_online_is_ignored(self):
+        route = cloud_router.plan('复核候选', results='r.json', allow_online=True)
         self.assertFalse(route['allow_online'])
         self.assertTrue(any('allow_online' in note for note in route['adjustments']))
-        cmd = cloud_router.build_command(route, python='py', agent_path='agent.py')
-        self.assertNotIn('--allow-online', cmd)
 
     def test_load_rejects_non_executable(self):
         route = cloud_router.plan('帮我看看')
