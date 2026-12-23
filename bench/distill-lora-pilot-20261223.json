@@ -1,0 +1,93 @@
+{
+  "schema": "distill-lora-pilot/1",
+  "date": "2026-12-23",
+  "environment": {
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU (6141 MiB total, ~5920 MiB free)",
+    "driver": "592.82",
+    "venv": "D:\\chatgpt\\mango-agent\\local-model\\train-venv (Python 3.11)",
+    "packages": "torch 2.6.0+cu124, transformers 5.27.1, peft 0.22.0, bitsandbytes 0.51.0, accelerate 1.16.0, datasets 5.2.0",
+    "notes": [
+      "installed under D: with TEMP/TMP/PIP_CACHE_DIR/HF_HOME on D:",
+      "had to uninstall optional kernels package and pass use_kernels=False to from_pretrained",
+      "3B HF weights (6.18GB) downloaded from ModelScope to local-model/train-models/qwen2.5-3b-instruct with sha256 verification"
+    ]
+  },
+  "training": {
+    "model": "Qwen2.5-3B-Instruct (HF, 4-bit NF4 QLoRA)",
+    "data": "bench/distill-sft-train-20261222.jsonl (11 samples)",
+    "adapter": "D:\\chatgpt\\mango-agent\\local-model\\training\\qwen2.5-3b-lora-pilot\\adapter (114 MB)",
+    "summary": "D:\\chatgpt\\mango-agent\\local-model\\training\\qwen2.5-3b-lora-pilot\\train-summary.json",
+    "oom_at_4096": "CUDA OOM (tried to allocate 2.32GiB; 10.74GiB allocated on 6GB with shared memory)",
+    "success_at_1536": {
+      "max_seq_len": 1536,
+      "epochs": 2,
+      "steps": 22,
+      "rank": 16,
+      "alpha": 32,
+      "lr": 0.0001,
+      "grad_accum": 4,
+      "trainable_params": 29933568,
+      "peak_cuda_allocated_gb": 7.39,
+      "elapsed_seconds": 171.6,
+      "loss_first": 2.3603,
+      "loss_last": 1.4355,
+      "samples": 11,
+      "truncated_samples": "10/11 (only T1 r1 at 1056 tokens was not truncated)"
+    },
+    "caveat": "1536-token truncation keeps prompt head + recent tail + answer; much evidence is lost -> weak training signal"
+  },
+  "eval": {
+    "E1_tool_discover_credentials": {
+      "baseline_3b_llamacpp": {
+        "status": "completed",
+        "rounds": 3,
+        "tools": 2,
+        "requests": 3,
+        "seconds": 88.6,
+        "json_repairs": 2
+      },
+      "lora_3b_hf_adapter": {
+        "run_dir": "runs/distill-student-3b-lora-E1-tool-discover-credentials-110155",
+        "status": "budget_exhausted",
+        "rounds": 3,
+        "tools": 2,
+        "requests": 4,
+        "seconds": 141.2,
+        "json_repairs": 0,
+        "note": "repeated firmware-auditor.scan / toolsearch.search; gate duplicate_request; did not use fwsift; no finish"
+      },
+      "teacher_deepseek": {
+        "status": "completed",
+        "rounds": 3,
+        "tools": 3,
+        "requests": 3,
+        "seconds": 11.0,
+        "review": "insufficient_evidence"
+      }
+    },
+    "E2_explore_R7WebsSecurityHandler": {
+      "status": "not_run",
+      "reason": "IDA MCP at 127.0.0.1:13337 was not running at eval time (connection refused); local IDA cannot be used right now"
+    },
+    "note": "pilot dataset too small & truncated -> LoRA did not improve; base E1 completed, LoRA E1 failed. Negative result is informative: need scale data + longer context (cloud GPU) before expecting gains."
+  },
+  "gpu_7b_feasibility": {
+    "verdict": "7B QLoRA not practical on 6GB for our task context: 3B at 4096 already OOM; 7B 4-bit base ~4.3-4.8GB leaves almost no room for activations/logits. Full fine-tune impossible.",
+    "recommendation": "3B local only with truncation (1536) works as pipeline smoke; for useful distillation use cloud GPU >=16-24GB and 7B or 3B with longer context (4k-8k)"
+  },
+  "next": [
+    "expand teacher dataset (more seeds/tasks; aim 100+ runs) before retraining",
+    "use longer context: cloud GPU (16-24GB) for 3B/7B LoRA at >=4k tokens; don't train on truncated 1536 evidence",
+    "re-run E2 eval when local IDA MCP is available again",
+    "consider DPO/repair pairs for duplicate/stop behavior",
+    "keep base model as fallback; don't deploy LoRA pilot"
+  ],
+  "artifacts": [
+    "tools/train_distill_lora.py",
+    "tools/serve_adapter.py",
+    "local-model/train-venv",
+    "local-model/train-models/qwen2.5-3b-instruct",
+    "local-model/training/qwen2.5-3b-lora-pilot",
+    "bench/distill-student-3b-lora-eval-20261222.json"
+  ]
+}
