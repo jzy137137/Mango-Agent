@@ -1,0 +1,134 @@
+{
+  "schema": "tenda-ac18-dynamic-full-summary/4",
+  "functions_tested": 35,
+  "queues_tested": 59,
+  "queues_total": 59,
+  "still_unmapped_functions": [],
+  "still_unmapped_queues": 0,
+  "chain_verdicts": {
+    "dynamic_no_crash": 47,
+    "dynamic_crash": 11,
+    "dynamic_confirmed": 1
+  },
+  "function_level": {
+    "dynamic_no_crash": 27,
+    "dynamic_crash": 7,
+    "dynamic_confirmed": 1
+  },
+  "positives": [
+    [
+      "formExpandDlnaFile",
+      0,
+      "dynamic_crash",
+      "filePath",
+      "sprintf",
+      "/goform/expandDlnaFile"
+    ],
+    [
+      "formExpandDlnaFile",
+      5,
+      "dynamic_crash",
+      "filePath",
+      "sprintf",
+      "/goform/expandDlnaFile"
+    ],
+    [
+      "formSetIptv",
+      0,
+      "dynamic_confirmed",
+      "list",
+      "doSystemCmd",
+      "/goform/SetIPTVCfg"
+    ],
+    [
+      "formWifiWpsOOB",
+      3,
+      "dynamic_crash",
+      "index",
+      "sprintf",
+      "/goform/WifiWpsOOB"
+    ],
+    [
+      "fromAdvSetLanip",
+      19,
+      "dynamic_crash",
+      "lanMask",
+      "strcpy",
+      "/goform/AdvSetLanip"
+    ],
+    [
+      "GetParentControlInfo",
+      0,
+      "dynamic_crash",
+      "mac",
+      "strcpy",
+      "/goform/GetParentControlInfo"
+    ],
+    [
+      "GetParentControlInfo",
+      1,
+      "dynamic_crash",
+      "mac",
+      "fprintf",
+      "/goform/GetParentControlInfo"
+    ],
+    [
+      "setSmartPowerManagement",
+      1,
+      "dynamic_crash",
+      "time",
+      "sprintf",
+      "/goform/PowerSaveSet"
+    ],
+    [
+      "setSmartPowerManagement",
+      2,
+      "dynamic_crash",
+      "time",
+      "sprintf",
+      "/goform/PowerSaveSet"
+    ],
+    [
+      "sub_7343C",
+      0,
+      "dynamic_crash",
+      "wanMTU",
+      "strcpy",
+      "/goform/AdvSetMacMtuWan"
+    ],
+    [
+      "formGetSysToolDDNS",
+      1,
+      "dynamic_crash",
+      "adv.ddns1.type",
+      "GetValue",
+      "/goform/GetDDNSCfg"
+    ],
+    [
+      "formGetSysToolDDNS",
+      2,
+      "dynamic_crash",
+      "adv.ddns1.user",
+      "GetValue",
+      "/goform/GetDDNSCfg"
+    ]
+  ],
+  "hooked": [
+    "formWifiWpsStart: binary pointer hook 0x35f8 formStartWifiWps->formWifiWpsStart; handler hit1",
+    "sub_7343C: binary hook at 0x6c5b4 (VA 0x745b4) BL atoi -> MOV R0,#2 forcing wans.flag loop count 2; handler hits1 per row; dynamic_no_crash 2 chains"
+  ],
+  "note": "35 keep functions after the CVE-2026-154141 rule fix (34 prior + formGetSysToolDDNS), 59 dynamic_queue all tested; 2 new DDNS queues are dynamic_no_crash under this payload budget.",
+  "verdicts_after_crash_confirm": {
+    "dynamic_no_crash": 47,
+    "reproducible_crash": 9,
+    "dynamic_confirmed": 1,
+    "unreproducible": 1,
+    "intermittent_crash": 1
+  },
+  "crash_stability_outcomes": {
+    "reproducible_crash": 9,
+    "unreproducible": 1,
+    "intermittent_crash": 1
+  },
+  "crash_confirmation_note": "crash-confirm repeats=3 folded into dynamic.json via crash_stability/verdicts_after_crash_confirm; original verdicts preserved."
+}

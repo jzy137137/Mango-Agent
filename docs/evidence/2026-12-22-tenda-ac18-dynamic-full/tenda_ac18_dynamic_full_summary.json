@@ -1,18 +1,18 @@
 {
-  "schema": "tenda-ac18-dynamic-full-summary/4",
-  "functions_tested": 35,
-  "queues_tested": 59,
-  "queues_total": 59,
+  "schema": "tenda-ac18-dynamic-full-summary/5",
+  "functions_tested": 36,
+  "queues_tested": 60,
+  "queues_total": 60,
   "still_unmapped_functions": [],
   "still_unmapped_queues": 0,
   "chain_verdicts": {
     "dynamic_no_crash": 47,
-    "dynamic_crash": 11,
+    "dynamic_crash": 12,
     "dynamic_confirmed": 1
   },
   "function_level": {
     "dynamic_no_crash": 27,
-    "dynamic_crash": 7,
+    "dynamic_crash": 8,
     "dynamic_confirmed": 1
   },
   "positives": [
@@ -111,24 +111,32 @@
       "adv.ddns1.user",
       "GetValue",
       "/goform/GetDDNSCfg"
+    ],
+    [
+      "formGetPortStatus",
+      0,
+      "dynamic_crash",
+      "wan.ipv6.en",
+      "GetValue",
+      "/goform/getPortStatus"
     ]
   ],
   "hooked": [
     "formWifiWpsStart: binary pointer hook 0x35f8 formStartWifiWps->formWifiWpsStart; handler hit1",
     "sub_7343C: binary hook at 0x6c5b4 (VA 0x745b4) BL atoi -> MOV R0,#2 forcing wans.flag loop count 2; handler hits1 per row; dynamic_no_crash 2 chains"
   ],
-  "note": "35 keep functions after the CVE-2026-154141 rule fix (34 prior + formGetSysToolDDNS), 59 dynamic_queue all tested; 2 new DDNS queues are dynamic_no_crash under this payload budget.",
+  "note": "36 keep functions after CVE-2026-154141 and CVE-2026-154140 profile-key fixes (34 baseline + formGetSysToolDDNS + formGetPortStatus); 60 dynamic_queue all tested. 3 new DDNS/status queues now crash in their pre-request stateful reruns; initial single-request no-crash results were superseded by pre-request runs. sub_7343C is a known CVE-2025-60660..60663 family helper, not a new candidate.",
   "verdicts_after_crash_confirm": {
     "dynamic_no_crash": 47,
-    "reproducible_crash": 9,
+    "reproducible_crash": 10,
     "dynamic_confirmed": 1,
     "unreproducible": 1,
     "intermittent_crash": 1
   },
   "crash_stability_outcomes": {
-    "reproducible_crash": 9,
+    "reproducible_crash": 10,
     "unreproducible": 1,
     "intermittent_crash": 1
   },
-  "crash_confirmation_note": "crash-confirm repeats=3 folded into dynamic.json via crash_stability/verdicts_after_crash_confirm; original verdicts preserved."
+  "crash_confirmation_note": "crash-confirm repeats=3 folded into dynamic.json via crash_stability/verdicts_after_crash_confirm; original verdicts preserved. 12 initial dynamic_crash chains: 10 reproducible, 1 unreproducible, 1 intermittent."
 }

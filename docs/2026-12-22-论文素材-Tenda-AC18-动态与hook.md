@@ -7,9 +7,10 @@
 
 Tenda AC18 的 333 个静态候选全部完成，初始得到 34 个 keep 函数；按 AC15 的
 35 个 CVE truth 函数对照得到 **32/35**、keep 精度 **32/34**。随后对 keep
-函数的 `dynamic_queue` 做动态验证。后来修复 CVE-2026-154141 静态漏报后，
-keep 增加到 35 个，目前覆盖 **35/35 个函数、59/59 条 queue**，首轮动态链
-结论是 **1 条 `dynamic_confirmed`、11 条 `dynamic_crash`、47 条
+函数的 `dynamic_queue` 做动态验证。后来修复 CVE-2026-154141 和
+CVE-2026-154140 静态漏报后，keep 增加到 36 个，目前覆盖 **36/36 个函数、
+60/60 条 queue**，首轮动态链结论是 **1 条 `dynamic_confirmed`、12 条
+`dynamic_crash`、47 条
 `dynamic_no_crash`**。
 
 ## 2. 静态阶段数据（可做表格）
@@ -33,9 +34,9 @@ keep 增加到 35 个，目前覆盖 **35/35 个函数、59/59 条 queue**，首
 ## 4. 动态结果（可做结果表/图）
 
 - 初始 34 个 keep 函数（含 2 个通过本地 hook 可达函数）加上规则修复新增的
-  `formGetSysToolDDNS` = 35 个函数；59 条 dynamic_queue 全测
+  `formGetSysToolDDNS`、`formGetPortStatus` = 36 个函数；60 条 dynamic_queue 全测
   - dynamic_confirmed：1（`formSetIptv` chain 0，list → doSystemCmd）
-  - dynamic_crash：11 条链，分属 7 个函数
+- dynamic_crash：12 条链，分属 8 个函数
     - formExpandDlnaFile chain 0/5（filePath → sprintf）
     - formWifiWpsOOB chain 3（index → sprintf）
     - fromAdvSetLanip chain 19（lanMask → strcpy）
@@ -43,13 +44,15 @@ keep 增加到 35 个，目前覆盖 **35/35 个函数、59/59 条 queue**，首
     - setSmartPowerManagement chain 1/2（time → sprintf）
     - sub_7343C chain 0（wanMTU → strcpy，intermittent）
     - formGetSysToolDDNS chain 1/2（adv.ddns1.type/user → GetValue，pre-request）
+    - formGetPortStatus chain 0（wan.ipv6.en → GetValue，pre-request）
   - dynamic_no_crash：47 条链
 - 所有 35 个 control 均 no-crash，env_broken=false
 
-Crash 重复确认（`crash-confirm --repeats 3`）：11 条 crash 链中 9 条可重复；
+Crash 重复确认（`crash-confirm --repeats 3`）：12 条 crash 链中 10 条可重复；
 `formWifiWpsOOB` chain 3 初次 crash 但重复 3 次均未复现（unreproducible）；
 `sub_7343C` chain 0 在 hook 重跑后 3 次中 crash 2 次（intermittent_crash）；
-`formGetSysToolDDNS` chain 1/2 带 pre-request 各 3/3 可重复。
+`formGetSysToolDDNS` chain 1/2 与 `formGetPortStatus` chain 0 带 pre-request
+各 3/3 可重复。
 证据见 `tenda_ac18_crash_confirm_summary.json` 与 `crash_confirm/`。
 
 规则修复新增的 `formGetSysToolDDNS` 有 2 条 dynamic_queue
@@ -65,8 +68,28 @@ Crash 重复确认（`crash-confirm --repeats 3`）：11 条 crash 链中 9 条�
 另外手工补做了 CVE-2026-154141 的跨请求复现：先
 `POST /goform/setcfm` 写入 `adv.ddns1.pwd=600×A`，再 `GET
 /goform/GetDDNSCfg`，连续 3 次都是后一步 SIGSEGV；`value0=0` 对照两步
-都 no-crash。它不属于自动 dynamic_queue 的 59 条统计，进一步印证了
+都 no-crash。它不属于自动 dynamic_queue 的统计，进一步印证了
 规则修复找出的 CVE 路径。
+
+### 接着从 NVD 审计发现第二个同型 CVE：CVE-2026-154140
+
+用 NVD keywordSearch=`Tenda AC18` 的 125 条记录对 333 个函数名匹配，66 条
+CVE 命中 37 个候选函数，其中 10 条 / 7 个函数 baseline 不是 keep。逐条看
+最高优先的 `CVE-2026-154140`：`formGetPortStatus` 的 `GetValue("wan.ipv6.en",
+nptr[256])`，和 154141 完全同型；只是 profile 的 writable key 没列
+`wan.ipv6.en`。加入后定向重跑（只影响三个提到该 key 的候选），
+`formGetPortStatus` review→keep（keep 1 / review 59 / demoted 1），其它
+两个候选决策不变；因此 keep 35→36、review 71→70、queue 59→60。
+
+`formGetPortStatus` 的 endpoint 是 `/goform/getPortStatus`（gdb hit 1）；
+自动 queue 加上 pre-request 后 64/200/512B no-crash、1024B SIGSEGV，
+crash-confirm 3/3 reproducible。动态总合计随之变为 1 confirmed、12 crash、
+47 no-crash；重复确认后 10 reproducible、1 unreproducible、1 intermittent。
+
+审计同时修正了 `sub_7343C` 的“新候选”说法：它对应
+`fromAdvSetMacMtuWan` 的 CVE-2025-60660..60663（mac/cloneType/wanSpeed/
+wanMTU），是同一家族的子函数路径。剩余 9 条 CVE / 6 个函数的漏报和详细
+列表见 `docs/2026-12-23-AC18已知CVE漏报审计-154140.md`。
 
 ## 5. 动态端点的两个发现
 
@@ -120,10 +143,13 @@ cfmd 后，gdb 对 `sub_7343C` 的 handler 命中仍为 0。
 SIGSEGV，repeat=3 中 2 次 crash，记为 intermittent_crash。进一步去掉 hook，
 改用原版 httpd 和两步请求也能复现：`setcfm` 写 `wans.flag=2` 后
 `AdvSetMacMtuWan` 发 512B 的 `wanMTU`，3 轮中 2 轮 SIGSEGV；`wans.flag=0`
-控件 3 轮均 no-crash。它是一个尚未在旧 truth 中的新动态崩溃候选。
+控件 3 轮均 no-crash。NVD 审计又发现这其实不是全新漏洞：`fromAdvSetMacMtuWan`
+有 CVE-2025-60660..60663（参数 mac/cloneType/wanSpeed/wanMTU），而
+`sub_7343C` 正是父函数的 helper，链上的 source 参数完全对应。因此改为
+“已知 CVE 家族的 helper 路径”，不是新候选。
 
-最终 59/59 中，`formWifiWpsStart` 和 `sub_7343C` 最初是在上述两个最小 hook
-版 `httpd` 下跑出的；其余 33 个函数是原版 AC18 `httpd`。论文里必须注明
+最终 60/60 中，`formWifiWpsStart` 和 `sub_7343C` 最初是在上述两个最小 hook
+版 `httpd` 下跑出的；其余 34 个函数是原版 AC18 `httpd`。论文里必须注明
 这个区别，不能把所有结果说成“原版零修改配置”。
 
 ## 7. 证据索引
@@ -131,7 +157,7 @@ SIGSEGV，repeat=3 中 2 次 crash，记为 intermittent_crash。进一步去掉
 - 静态：`docs/evidence/2026-12-21-tenda-ac18-15030519/`
 - 动态：`docs/evidence/2026-12-22-tenda-ac18-dynamic-full/`
   - summary: `tenda_ac18_dynamic_full_summary.json`
-  - 34 份 dynamic.json: `dynamic_json/`
+  - 36 份 dynamic.json: `dynamic_json/`
   - hook 证据: `tenda_ac18_hook_wps.json`、`hook_reachability_formWifiWpsStart.json`、
     `tenda_ac18_hook_wan.json`、`hook_reachability_sub_7343C.json`
   - 运行日志: `tenda_ac18_dynamic_full_run.log`
