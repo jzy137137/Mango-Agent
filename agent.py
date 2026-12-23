@@ -922,6 +922,21 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          'queries, call extract_chains/classify_source/entry_role on the candidate '
                          'functions; a supported finding needs chain and reachability evidence.')
     complete_result = _has_complete_tool_result(state)
+    candidate_name = _seeded_candidate_name(state)
+    if candidate_name and state.get('analysis_kind') == 'autonomous':
+        instructions += ('\nCandidate handler for this task: ' + candidate_name
+                         + '. Call entry_role(' + candidate_name + ') on the candidate function '
+                         'itself before finishing; entry_role on a source getter/helper does NOT '
+                         'establish that the candidate is a handler.')
+        if local_prompt:
+            instructions += ('\nLocal model reminder: if extract_chains(candidate) has a '
+                             'request-derived chain (request_getter/request_api or '
+                             'external_input_candidate) and entry_role(candidate) reports handler, '
+                             'report the candidate as supported; put unproven runtime bounds in '
+                             'missing_evidence. Do not treat backward_slices unresolved/'
+                             'source_not_found or an empty def_use result as counter-evidence: '
+                             'extract_chains(candidate) is authoritative for the source->sink '
+                             'chain.')
     if (state.get('stability_guard') and state.get('analysis_kind') == 'autonomous'
             and not external_mode
             and state.get('tool_calls', 0) >= 1):
@@ -930,6 +945,17 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
         if missing_tools:
             instructions += ('\nStability guard: before finishing, call the missing local '
                              'analysis tool(s): ' + ', '.join(missing_tools) + '.')
+        if candidate_name and not complete_result:
+            has_candidate_role = any(
+                e.get('ok') and e.get('tool') == 'entry_role'
+                and str((e.get('result') or {}).get('name') or (e.get('args') or {}).get('name') or '').casefold()
+                    == candidate_name.casefold()
+                for e in state.get('evidence') or [])
+            if not has_candidate_role:
+                instructions += ('\nStability guard: entry_role(' + candidate_name + ') on the '
+                                 'candidate handler itself is still missing. entry_role on a source '
+                                 'getter/helper does not satisfy this; call entry_role('
+                                 + candidate_name + ').')
         instructions += ('\nStrict supported guard: an independent supported finding must be a '
                          'handler (entry_role role handler), have an extract_chains chain for '
                          'its address, and have request_getter/request_api or an '
@@ -1071,6 +1097,16 @@ def _normalize_address(value):
         return hex(int(str(value), 16)).lower()
     except (TypeError, ValueError):
         return str(value or '').lower()
+
+
+def _seeded_candidate_name(state):
+    """Name of the candidate handler for seeded/autonomous tasks, if any."""
+    candidate = ((state.get('candidate') or {}).get('function') or {})
+    if candidate.get('name'):
+        return str(candidate['name'])
+    goal = str((state.get('task') or {}).get('goal') or '')
+    m = re.search(r'(?:只分析 seed 指定的函数|只分析候选函数|候选函数)\s+(\S+)\s+(0x[0-9a-fA-F]+)', goal)
+    return m.group(1) if m else ''
 
 
 def _function_name_map(state):
@@ -1371,6 +1407,17 @@ def validate_finish(decision, state):
         if missing_tools:
             raise ValueError('Stability guard: successful evidence required from '
                              + ', '.join(missing_tools) + ' before finishing')
+        candidate_name = _seeded_candidate_name(state)
+        if candidate_name:
+            has_candidate_role = any(
+                e.get('ok') and e.get('tool') == 'entry_role'
+                and str((e.get('result') or {}).get('name') or (e.get('args') or {}).get('name') or '').casefold()
+                    == candidate_name.casefold()
+                for e in state.get('evidence') or [])
+            if not has_candidate_role:
+                raise ValueError('Stability guard: entry_role on the candidate handler '
+                                 + candidate_name + ' itself is required; entry_role on a '
+                                 'source getter/helper is not enough')
         if (decision['status'] == 'supported' and 'classify_source' not in successful_tools
                 and not external_available):
             raise ValueError('Stability guard: supported finding requires classify_source evidence')
