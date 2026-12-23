@@ -472,6 +472,25 @@ def reachable(ida, name, address=None, depth=1):
     return role(ida, name, address, depth)["role"] != "unreachable"
 
 
+def _named_multicall_entry(ida, name, address):
+    """A named ``*_main`` function reached through a dispatch data table.
+
+    Multi-call CGI helpers (one executable selected by argv[0]) commonly name
+    their applet entry points ``foo_main`` and keep their addresses in a data
+    table.  Such entries have data references but no ordinary code callers,
+    so caller-walking alone would call them unreachable.  This is a low
+    confidence structural signal: the name must end in ``_main`` (but not be
+    the ordinary ``main``) and the function must have at least one data xref.
+    """
+    if not name or name == "main" or not name.endswith("_main"):
+        return False
+    addr = address or _address(ida, name)
+    if not addr:
+        return False
+    return any(isinstance(ref, dict) and ref.get("type") == "data"
+               for ref in _xrefs(ida, addr))
+
+
 def role(ida, name, address=None, depth=1):
     """Classify the entry position: handler / called by a handler / unreachable.
 
@@ -481,6 +500,9 @@ def role(ida, name, address=None, depth=1):
     if registered(ida, name):
         return {"role": "handler", "via": name, "confidence": "medium",
                 "strategy": "registration"}
+    if _named_multicall_entry(ida, name, address):
+        return {"role": "handler", "via": name, "confidence": "low",
+                "strategy": "named-main"}
     table = table_handlers(ida)
     if table:
         start = _address(ida, name) or address

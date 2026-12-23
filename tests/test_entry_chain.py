@@ -214,6 +214,45 @@ class TestEntryChain(unittest.TestCase):
         self.assertTrue(entry_chain._route_like("backdoor*"))
         self.assertTrue(entry_chain._route_like("goform/wizardset*"))
 
+    def test_named_main_with_data_pointer_table_is_a_multicall_entry(self):
+        ida = FakeIDA()
+        ida.addresses["setx_main"] = "0x9000"
+        ida.xrefs["0x9000"] = [
+            {"type": "data", "address": "0x9100", "function": None}]
+        position = entry_chain.role(ida, "setx_main", "0x9000")
+        self.assertEqual(position["role"], "handler")
+        self.assertEqual(position["strategy"], "named-main")
+        self.assertEqual(position["confidence"], "low")
+        self.assertTrue(entry_chain.reachable(ida, "setx_main", "0x9000"))
+
+    def test_named_main_without_data_reference_is_not_a_multicall_entry(self):
+        ida = FakeIDA()
+        ida.addresses["orphan_main"] = "0x9200"
+        ida.xrefs["0x9200"] = []
+        self.assertEqual(
+            entry_chain.role(ida, "orphan_main", "0x9200")["role"],
+            "unreachable")
+        ida.xrefs["0x9200"] = [
+            {"type": "code", "address": "0x9210",
+             "function": {"name": "helper", "address": "0x9210"}}]
+        self.assertEqual(
+            entry_chain.role(ida, "orphan_main", "0x9200")["role"],
+            "unreachable")
+
+    def test_plain_main_and_other_names_do_not_use_multicall_entry(self):
+        ida = FakeIDA()
+        ida.addresses["main"] = "0x9300"
+        ida.xrefs["0x9300"] = [
+            {"type": "data", "address": "0x9310", "function": None}]
+        self.assertEqual(
+            entry_chain.role(ida, "main", "0x9300")["role"], "unreachable")
+        ida.addresses["not_a_main_helper"] = "0x9400"
+        ida.xrefs["0x9400"] = [
+            {"type": "data", "address": "0x9410", "function": None}]
+        self.assertEqual(
+            entry_chain.role(ida, "not_a_main_helper", "0x9400")["role"],
+            "unreachable")
+
 
 if __name__ == "__main__":
     unittest.main()
