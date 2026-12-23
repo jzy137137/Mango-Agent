@@ -140,5 +140,21 @@
   "tests": {
     "full_suite": 495,
     "note": "agent code untouched in this round; training scripts only"
+  },
+  "e2_attempt": {
+    "timestamp": "2026-12-23 12:08",
+    "ida_mcp": "up (binary httpd-rebuild4.bin, sha256 matches httpd-rebuild.bin)",
+    "adapter": "qwen2.5-3b-lora-pilot-v2-2k",
+    "run_dir": "runs/explore-20261223-120836-8bf9cd",
+    "status": "model_error",
+    "rounds": 0,
+    "evidence": [
+      "functions",
+      "string_page",
+      "decompile"
+    ],
+    "error": "HTTP 500 服务端错误",
+    "server_error": "CUDA out of memory in HF adapter server: tried to allocate 5.11 GiB on 6GB at first 28KB prompt (~prefill logits/KV)",
+    "conclusion": "E2 LoRA eval still pending; HF 4-bit adapter server cannot do long-context generation on 6GB (llama.cpp server handled 24k context for base model, but cannot load PEFT adapter). Need merged GGUF conversion or cloud GPU for E2 LoRA eval."
   }
 }
