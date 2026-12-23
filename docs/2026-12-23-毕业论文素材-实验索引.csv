@@ -1,0 +1,29 @@
+﻿编号,日期,阶段,实验/产物,数据文件,关键结果
+E01,2026-12-22,工具检索,toolsearch 6-query 基准,bench/tool-search-bench-20261222.json,online 75 / new 71 / unique 67 / known 4 / filtered 19；index 17
+E02,2026-12-22,工具检索,第二轮查询 A/B,bench/tool-search-second-pass-20261222.json,static: 15->26 (+11)；emulation: 5->7 (+2)；增量 2 次 Search=¥0.01
+E03,2026-12-22,沙箱验证,firmware-auditor 验证,bench/tool-search-validation-20261222.json,613 findings: 249 cr / 1 hi / 361 med / 1 lo / 1 info；smoke_passed
+E04,2026-12-22,沙箱验证,fwsift 验证,bench/tool-search-validation-20261222.json,396 findings: 6 cr / 11 hi / 35 med / 327 lo / 17 info；smoke_passed
+E05,2026-12-22,插件接入,firmware-auditor onboarding,bench/tool-search-onboarding-firmware-auditor.json,promoted；集成 scan/list_analyzers；index 15->17
+E06,2026-12-22,插件接入,fwsift prevalidated onboarding,bench/tool-search-onboarding-fwsift.json,promoted；validation=prevalidated；scan/version
+E07,2026-12-22,能力卡,cards demo（2 Fetch）,bench/tool-search-cards-demo-20261222.json,pharos(BSD)/binskim；规则摘要；2 Fetch=¥0.01
+E08,2026-12-22,Agent 模式,tool-discover 云端 3 轮,bench/tool-discovery-mode-demo-20261222.json,3 轮/2 tools/0 失败/11.49s；0 Search/Fetch
+E09,2026-12-22,Agent auto,auto 6 轮 completed,bench/tool-search-agent-demo-20261222.json,第一次 4 轮 budget_exhausted；第二次 6 轮 completed
+E10,2026-12-22,本地模型 P0,llama.cpp + 7B/3B 安装 smoke,bench/local-model-p0-smoke-20261222.json,7B/3B 加载 14.7s/7.3s；test-model 2.7s/1.2s；tool-discover 3 轮 completed
+E11,2026-12-22,离线模式 P1/P2,local profile + offline mode,bench/local-model-p1-offline-smoke-20261222.json,离线 3B tool-discover 74.53s；test-model 7B 2.5s/3B 2.4s；479 tests
+E12,2026-12-22,本地稳定性 P3/P4,compact prompt/repair/deterministic/cards,bench/local-model-p3-p4-smoke-20261222.json,3B compact 67.28s；--no-model 3.86s 完成 613 findings；离线卡 2 张 index_only
+E13,2026-12-22,离线包/IDA backend,offline bundle + evidence pack + 对照,bench/local-model-p4-p6-eval-20261222.json,bundle verify ok；证据包 explore 1 轮 58.45s；云 2轮/11.73s vs 7B 3轮/122.88s vs 3B 3轮/67.28s
+E14,2026-12-22,扩预算多轮,7B 24k ctx 多轮（无指导失败）,bench/local-model-expanded-7b-multiround-20261222.json,重复 callers/xrefs；手动停止
+E15,2026-12-22,扩预算多轮,7B 24k ctx 4 轮（加指导）,bench/local-model-expanded-7b-multiround-20261222.json,completed；1127.31s；13 证据；2 失败；insufficient；1 repair
+E16,2026-12-22,蒸馏教师,第一批教师轨迹,bench/distill-teacher-runs-20261222.json,6 runs/18 requests；E2 teacher supported
+E17,2026-12-22,蒸馏数据,SFT 11 条,bench/distill-sft-train-20261222.jsonl,11 条；307KB；tool-discover 3/explore 8
+E18,2026-12-22,蒸馏基线,3B 基线 E1/E2,bench/distill-student-3b-baseline-20261222.json,E1 completed 88.6s/2 repairs；E2 budget_exhausted 822.8s
+E19,2026-12-23,LoRA 训练,1536 pilot（11 样本）,bench/distill-lora-3b-train-summary-20261223.json,22 steps/171.6s；loss 2.36->1.44；peak 7.39GB；10/11 截断
+E20,2026-12-23,LoRA 训练,2048 11 样本,bench/distill-lora-3b-train-summary-2k-20261223.json,22 steps/172.4s；loss 1.94->1.31；peak 6.59GB
+E21,2026-12-23,LoRA E1,2048 11 样本 E1,bench/distill-student-3b-lora-2k-eval-20261223.json,completed 3 轮/2 tools/4 req/215.4s/1 repair；未用 fwsift
+E22,2026-12-23,蒸馏数据 v2,第二批教师轨迹,bench/distill-teacher-runs-v2-20261223.json,7 runs/17 requests；T9 repair 被过滤
+E23,2026-12-23,蒸馏数据 v2,SFT 26 条,bench/distill-sft-train-20261223.jsonl,26 条/611KB；tool-discover 14/explore 12；10 任务
+E24,2026-12-23,LoRA 训练 v2,2048 26 样本,bench/distill-lora-3b-train-summary-v2-2k-20261223.json,52 steps/411.0s；loss 均值 1.66->1.41；peak 6.76GB
+E25,2026-12-23,LoRA E1 v2,2048 26 样本 E1,bench/distill-student-3b-lora-v2-eval-20261223.json,completed 3 轮/2 tools/3 req/197.1s/0 repair；用了 fwsift；但总结/引用错
+E26,2026-12-23,LoRA E2,HF adapter 长 prompt OOM,bench/distill-student-3b-lora-v2-e2-eval-20261223.json,model_error；28KB prompt 尝试 5.11GiB
+E27,2026-12-23,LoRA E2,LoRA->GGUF -> llama.cpp E2,bench/distill-student-3b-lora-v2-e2-gguf-eval-20261223.json,model_error；4 轮/5 请求/1129s；重复 decompile；输出截断
+E28,2026-12-23,≥4k 阻塞,4096 三次尝试,bench/distill-lora-v2-20261223.json,A OOM；B >26min 未完成；C >16min 仅 5/6 步；需云 GPU
