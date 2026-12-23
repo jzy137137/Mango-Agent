@@ -1,0 +1,641 @@
+{
+  "schema": "mango-lua-script-scan/1",
+  "root": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs",
+  "files_seen": 289,
+  "candidate_count": 22,
+  "candidates": [
+    {
+      "file": "usr/local/lib/lua/5.1/bluetooth.lua",
+      "line": 1141,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.btSelfDisconnect",
+        "line": 1135,
+        "args": [
+          "sc",
+          "input"
+        ]
+      },
+      "fields": [
+        {
+          "field": "duration",
+          "line": 1136,
+          "text": "local timeout = input.duration;"
+        }
+      ],
+      "format": {
+        "line": 1141,
+        "text": "os.execute(_M.SYSEVENT_BT_SETUP_RESTART:format(timeout))"
+      },
+      "sink_text": "os.execute(_M.SYSEVENT_BT_SETUP_RESTART:format(timeout))",
+      "confidence": "high",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/bluetooth.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/device.lua",
+      "line": 527,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.reboot",
+        "line": 523,
+        "args": [
+          "sc",
+          "input",
+          "version"
+        ]
+      },
+      "fields": [
+        {
+          "field": "deviceUUID",
+          "line": 525,
+          "text": "if input.deviceUUID then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute('pub_req_device_reboot '..tostring(input.deviceUUID):upper()..' > /dev/null 2>&1')",
+      "confidence": "high",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/device.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/diagnostics.lua",
+      "line": 529,
+      "sink": "io.popen",
+      "function": {
+        "name": "_M.requestSysinfoData2",
+        "line": 479,
+        "args": [
+          "sc",
+          "input"
+        ]
+      },
+      "fields": [
+        {
+          "field": "sections",
+          "line": 505,
+          "text": "if not input.sections then"
+        },
+        {
+          "field": "uploadWhenFinished",
+          "line": 529,
+          "text": "file = io.popen(_M.SYSINFO_REQUEST_CMD:format(args or '\"\"', input.uploadWhenFinished and '1' or '0'))"
+        }
+      ],
+      "format": {
+        "line": 529,
+        "text": "file = io.popen(_M.SYSINFO_REQUEST_CMD:format(args or '\"\"', input.uploadWhenFinished and '1' or '0'))"
+      },
+      "sink_text": "file = io.popen(_M.SYSINFO_REQUEST_CMD:format(args or '\"\"', input.uploadWhenFinished and '1' or '0'))",
+      "confidence": "review",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/diagnostics.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/nodes_diagnostics.lua",
+      "line": 50,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.uploadSysinfoData",
+        "line": 38,
+        "args": [
+          "sc",
+          "input"
+        ]
+      },
+      "fields": [
+        {
+          "field": "uploadRequestUUID",
+          "line": 44,
+          "text": "local requestId = input.uploadRequestUUID"
+        }
+      ],
+      "format": {
+        "line": 50,
+        "text": "local rc = os.execute(_M.PUBLISH_UPLOAD_MSG:format(tostring(requestId)))"
+      },
+      "sink_text": "local rc = os.execute(_M.PUBLISH_UPLOAD_MSG:format(tostring(requestId)))",
+      "confidence": "high",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/nodes_diagnostics.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/nodes_diagnostics.lua",
+      "line": 66,
+      "sink": "io.popen",
+      "function": {
+        "name": "_M.getBackhaulDeviceInfo",
+        "line": 61,
+        "args": [
+          "sc",
+          "version"
+        ]
+      },
+      "fields": [
+        {
+          "field": "uploadRequestUUID",
+          "line": 44,
+          "text": "local requestId = input.uploadRequestUUID"
+        }
+      ],
+      "format": {
+        "line": 52,
+        "text": "platform.logMessage(platform.LOG_ERROR, ('Failed publishing Sysinfo upload command (%d)'):format(rc))"
+      },
+      "sink_text": "local reportJSON = util.chomp(io.popen(_M.BACKHAUL_REPORT_CMD):read(\"*a\"))",
+      "confidence": "high",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/nodes_diagnostics.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/nodes_diagnostics.lua",
+      "line": 262,
+      "sink": "io.popen",
+      "function": {
+        "name": "_M.refreshSlaveBackhaulData",
+        "line": 247,
+        "args": [
+          "sc",
+          "input"
+        ]
+      },
+      "fields": [
+        {
+          "field": "deviceUUID",
+          "line": 260,
+          "text": "if input.deviceUUID then"
+        }
+      ],
+      "format": {
+        "line": 262,
+        "text": "local errorResult = util.chomp(io.popen(_M.REFRESH_BACKHAUL_CMD:format(param)):read('*a'))"
+      },
+      "sink_text": "local errorResult = util.chomp(io.popen(_M.REFRESH_BACKHAUL_CMD:format(param)):read('*a'))",
+      "confidence": "high",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/nodes_diagnostics.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/nodes_diagnostics.lua",
+      "line": 268,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.refreshSlaveBackhaulData",
+        "line": 247,
+        "args": [
+          "sc",
+          "input"
+        ]
+      },
+      "fields": [
+        {
+          "field": "deviceUUID",
+          "line": 260,
+          "text": "if input.deviceUUID then"
+        }
+      ],
+      "format": {
+        "line": 268,
+        "text": "os.execute(_M.REFRESH_BACKHAUL_CMD:format('&'))"
+      },
+      "sink_text": "os.execute(_M.REFRESH_BACKHAUL_CMD:format('&'))",
+      "confidence": "high",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/nodes_diagnostics.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/platform.lua",
+      "line": 1637,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.restoreFactoryDefaults",
+        "line": 1634,
+        "args": [
+          "sc",
+          "input",
+          "version"
+        ]
+      },
+      "fields": [
+        {
+          "field": "deviceUUID",
+          "line": 1637,
+          "text": "os.execute('pub_req_device_reset '..tostring(input.deviceUUID):upper()..' > /dev/null 2>&1')"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute('pub_req_device_reset '..tostring(input.deviceUUID):upper()..' > /dev/null 2>&1')",
+      "confidence": "high",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/platform.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/platform.lua",
+      "line": 1641,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.restoreFactoryDefaults",
+        "line": 1634,
+        "args": [
+          "sc",
+          "input",
+          "version"
+        ]
+      },
+      "fields": [
+        {
+          "field": "deviceUUID",
+          "line": 1637,
+          "text": "os.execute('pub_req_device_reset '..tostring(input.deviceUUID):upper()..' > /dev/null 2>&1')"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(_M.RESET_NODES_CMD)",
+      "confidence": "high",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/platform.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/platform.lua",
+      "line": 1644,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.restoreFactoryDefaults",
+        "line": 1634,
+        "args": [
+          "sc",
+          "input",
+          "version"
+        ]
+      },
+      "fields": [
+        {
+          "field": "deviceUUID",
+          "line": 1637,
+          "text": "os.execute('pub_req_device_reset '..tostring(input.deviceUUID):upper()..' > /dev/null 2>&1')"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(_M.FACTORY_RESET_CMD)",
+      "confidence": "high",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/platform.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/platform.lua",
+      "line": 1653,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.restorePreviousFirmware",
+        "line": 1652,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "deviceUUID",
+          "line": 1637,
+          "text": "os.execute('pub_req_device_reset '..tostring(input.deviceUUID):upper()..' > /dev/null 2>&1')"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(_M.RESTORE_PREVIOUS_FIRMWARE_CMD)",
+      "confidence": "high",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/platform.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/setup.lua",
+      "line": 458,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.startWiredBlinkingNode",
+        "line": 444,
+        "args": [
+          "sc",
+          "input"
+        ]
+      },
+      "fields": [
+        {
+          "field": "macAddress",
+          "line": 433,
+          "text": "local error, data = bluetooth.btGetDeviceID(tostring(input.macAddress))"
+        },
+        {
+          "field": "deviceID",
+          "line": 450,
+          "text": "local id = tostring(input.deviceID):upper()"
+        }
+      ],
+      "format": {
+        "line": 458,
+        "text": "local rc = os.execute(_M.CMD_START_PUB_PRESETUP:format(id))"
+      },
+      "sink_text": "local rc = os.execute(_M.CMD_START_PUB_PRESETUP:format(id))",
+      "confidence": "review",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/setup.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/setup.lua",
+      "line": 496,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.startBlinkingNodeLed",
+        "line": 484,
+        "args": [
+          "sc",
+          "input"
+        ]
+      },
+      "fields": [
+        {
+          "field": "deviceID",
+          "line": 486,
+          "text": "if input.deviceID and not nodes_util.isNodeAMaster(sc) then"
+        }
+      ],
+      "format": {
+        "line": 496,
+        "text": "local rc = os.execute(_M.CMD_START_PUB_BLINK_NODE_LED:format(id))"
+      },
+      "sink_text": "local rc = os.execute(_M.CMD_START_PUB_BLINK_NODE_LED:format(id))",
+      "confidence": "high",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/setup.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/setup.lua",
+      "line": 506,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.startBlinkingNodeLed",
+        "line": 484,
+        "args": [
+          "sc",
+          "input"
+        ]
+      },
+      "fields": [
+        {
+          "field": "deviceID",
+          "line": 486,
+          "text": "if input.deviceID and not nodes_util.isNodeAMaster(sc) then"
+        }
+      ],
+      "format": {
+        "line": 506,
+        "text": "local rc = os.execute(_M.CMD_START_PUB_BLINK_NODE_LED:format(id))"
+      },
+      "sink_text": "local rc = os.execute(_M.CMD_START_PUB_BLINK_NODE_LED:format(id))",
+      "confidence": "high",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/setup.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/setup.lua",
+      "line": 516,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.startBlinkingNodeLed",
+        "line": 484,
+        "args": [
+          "sc",
+          "input"
+        ]
+      },
+      "fields": [
+        {
+          "field": "deviceID",
+          "line": 494,
+          "text": "if not input.deviceID then"
+        }
+      ],
+      "format": {
+        "line": 516,
+        "text": "local rc = os.execute(_M.CMD_START_PUB_BLINK_NODE_LED:format(id))"
+      },
+      "sink_text": "local rc = os.execute(_M.CMD_START_PUB_BLINK_NODE_LED:format(id))",
+      "confidence": "high",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/setup.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/setup.lua",
+      "line": 535,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.stopBlinkingNodeLed",
+        "line": 528,
+        "args": [
+          "sc",
+          "input"
+        ]
+      },
+      "fields": [
+        {
+          "field": "delayTimer",
+          "line": 532,
+          "text": "if input.delayTimer then"
+        }
+      ],
+      "format": {
+        "line": 535,
+        "text": "local rc = os.execute(_M.CMD_STOP_PUB_BLINK_NODE_LED:format(delay))"
+      },
+      "sink_text": "local rc = os.execute(_M.CMD_STOP_PUB_BLINK_NODE_LED:format(delay))",
+      "confidence": "high",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/setup.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/setup.lua",
+      "line": 552,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.startDiscoverUnconfiguredWirelessNodes",
+        "line": 543,
+        "args": [
+          "sc"
+        ]
+      },
+      "fields": [
+        {
+          "field": "delayTimer",
+          "line": 532,
+          "text": "if input.delayTimer then"
+        }
+      ],
+      "format": {
+        "line": 537,
+        "text": "platform.logMessage(platform.LOG_ERROR, ('Failed to publish stop-blink-node-led command (%d)'):format(rc))"
+      },
+      "sink_text": "os.execute(_M.CMD_START_DISCOVER_UNCONFIGURED_NODES..' >/dev/null 2>&1 &')",
+      "confidence": "high",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/setup.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/smartconnect.lua",
+      "line": 571,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.smartConnectConfigure",
+        "line": 540,
+        "args": [
+          "sc",
+          "input"
+        ]
+      },
+      "fields": [
+        {
+          "field": "configApPassphrase",
+          "line": 548,
+          "text": "if not wirelessap.isValidWPAPassphrase(input.configApPassphrase) then"
+        },
+        {
+          "field": "configApSsid",
+          "line": 563,
+          "text": "sc:set_smartconnect_configured_ssid(input.configApSsid);"
+        },
+        {
+          "field": "srpLogin",
+          "line": 565,
+          "text": "sc:set_smartconnect_auth_login(input.srpLogin);"
+        },
+        {
+          "field": "srpPassword",
+          "line": 566,
+          "text": "sc:set_smartconnect_auth_pass(input.srpPassword);"
+        }
+      ],
+      "format": null,
+      "sink_text": "-- TODO: If we want to make this action xsafe, then we need another way of doing these os.execute() commands.",
+      "confidence": "review",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/smartconnect.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/smartconnect.lua",
+      "line": 582,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.smartConnectConfigure",
+        "line": 540,
+        "args": [
+          "sc",
+          "input"
+        ]
+      },
+      "fields": [
+        {
+          "field": "configApSsid",
+          "line": 563,
+          "text": "sc:set_smartconnect_configured_ssid(input.configApSsid);"
+        },
+        {
+          "field": "configApPassphrase",
+          "line": 564,
+          "text": "sc:set_smartconnect_configured_passphrase(input.configApPassphrase);"
+        },
+        {
+          "field": "srpLogin",
+          "line": 565,
+          "text": "sc:set_smartconnect_auth_login(input.srpLogin);"
+        },
+        {
+          "field": "srpPassword",
+          "line": 566,
+          "text": "sc:set_smartconnect_auth_pass(input.srpPassword);"
+        }
+      ],
+      "format": {
+        "line": 574,
+        "text": "local updateCmd = _M.SMCDB_CLI_UPDATE_CMD:format(util.shellEscape(input.configApSsid),"
+      },
+      "sink_text": "os.execute(createCmd)",
+      "confidence": "review",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/smartconnect.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/smartconnect.lua",
+      "line": 583,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.smartConnectConfigure",
+        "line": 540,
+        "args": [
+          "sc",
+          "input"
+        ]
+      },
+      "fields": [
+        {
+          "field": "configApSsid",
+          "line": 563,
+          "text": "sc:set_smartconnect_configured_ssid(input.configApSsid);"
+        },
+        {
+          "field": "configApPassphrase",
+          "line": 564,
+          "text": "sc:set_smartconnect_configured_passphrase(input.configApPassphrase);"
+        },
+        {
+          "field": "srpLogin",
+          "line": 565,
+          "text": "sc:set_smartconnect_auth_login(input.srpLogin);"
+        },
+        {
+          "field": "srpPassword",
+          "line": 566,
+          "text": "sc:set_smartconnect_auth_pass(input.srpPassword);"
+        }
+      ],
+      "format": {
+        "line": 574,
+        "text": "local updateCmd = _M.SMCDB_CLI_UPDATE_CMD:format(util.shellEscape(input.configApSsid),"
+      },
+      "sink_text": "os.execute(updateCmd)",
+      "confidence": "review",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/smartconnect.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/smartconnect.lua",
+      "line": 618,
+      "sink": "io.popen",
+      "function": {
+        "name": "_M.getOnboardingStatus",
+        "line": 589,
+        "args": [
+          "sc",
+          "input"
+        ]
+      },
+      "fields": [
+        {
+          "field": "deviceID",
+          "line": 596,
+          "text": "local deviceID = tostring(input.deviceID):upper()"
+        }
+      ],
+      "format": {
+        "line": 617,
+        "text": "local cmd = string.format('find %s -name client_conn_info 2>/dev/null', path)"
+      },
+      "sink_text": "local connInfoFile = require('util').chomp(io.popen(cmd):read('*a'))",
+      "confidence": "high",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/smartconnect.lua"
+    },
+    {
+      "file": "usr/local/lib/lua/5.1/wirelessap.lua",
+      "line": 1944,
+      "sink": "os.execute",
+      "function": {
+        "name": "_M.clientDeauth",
+        "line": 1942,
+        "args": [
+          "sc",
+          "input"
+        ]
+      },
+      "fields": [
+        {
+          "field": "isMLOEnabled",
+          "line": 1932,
+          "text": "sc:set_wifi_mlo_enabled(input.isMLOEnabled)"
+        },
+        {
+          "field": "macAddress",
+          "line": 1944,
+          "text": "os.execute(\"pub_req_client_deauth \"..tostring(input.macAddress):upper()..' > /dev/null 2>&1')"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"pub_req_client_deauth \"..tostring(input.macAddress):upper()..' > /dev/null 2>&1')",
+      "confidence": "review",
+      "absolute_path": "/home/vboxuser/cross-fw/linksys-ln1400/rootfs/usr/local/lib/lua/5.1/wirelessap.lua"
+    }
+  ]
+}
