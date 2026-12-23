@@ -4,5 +4,61 @@
     "sobj_get_string",
     "sub_412D44"
   ],
-  "limitations": "D-Link SOBJ/URI-parameter getters: parse_uri fills the global object, sobj_get_string returns a request-controlled string. Data-only profile, no engine names."
+  "limitations": "D-Link SOBJ/URI-parameter getters: parse_uri fills the global object, sobj_get_string returns a request-controlled string. Data-only profile, no engine names.",
+  "object_dispatch_chains": [
+    {
+      "function": "sub_40F700",
+      "address": "0x40f700",
+      "source": {
+        "api": "getenv",
+        "kind": "external_direct",
+        "source_param": "HTTP_COOKIE",
+        "weak": false
+      },
+      "sink": {
+        "api": "system",
+        "arguments": [
+          "v25"
+        ],
+        "argument_index": 0,
+        "via": "v25",
+        "sink_category": "cmdi",
+        "sink_verified": true
+      },
+      "sink_verified": true,
+      "path": [
+        {
+          "kind": "object_field_write",
+          "function": "build_DirectServer_arg",
+          "argument_index": 0,
+          "field": "a1[7]",
+          "offset": 4,
+          "source_param": "HTTP_COOKIE"
+        },
+        {
+          "kind": "function_table_dispatch",
+          "function": "muchiii_db_get_data",
+          "argument_index": 2,
+          "table": "off_433014",
+          "index": 26,
+          "target": "sub_404B44"
+        },
+        {
+          "kind": "object_field_alias",
+          "function": "sub_404B44",
+          "argument_index": 1,
+          "field": "*(a2 + 28)",
+          "same_as": "a1[7]",
+          "offset": 4
+        },
+        {
+          "kind": "command_sink",
+          "function": "sub_404B44",
+          "format": "upnpc -z ssl -c %s -m %s",
+          "sink": "system"
+        }
+      ],
+      "note": "Reviewed manual proof for CVE-2026-147590; data-only witness, no engine hard-coded firmware names or addresses."
+    }
+  ]
 }

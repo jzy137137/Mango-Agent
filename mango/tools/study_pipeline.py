@@ -13,6 +13,7 @@ from mango.rules import function_judge
 from mango.analysis.flow_analysis import Extractor, masked, split_args, statements
 from mango.analysis import endpoint_analysis
 from mango.analysis import page_endpoint_analysis
+from mango.analysis import object_dispatch_taint
 from mango.rules import fact_rules
 from mango.rules import triage
 from mango.analysis import auth_catalog
@@ -1235,6 +1236,8 @@ class Pipeline:
                                             'index': None})
                 chain[side] = item
             rows.append(chain)
+        rows.extend(object_dispatch_taint.chains_for_function(
+            self.api_profile, body.get('name', ''), self.address))
         return rows
 
     def run(self, routes=(), use_model=False):
