@@ -1,0 +1,148 @@
+{
+  "schema": "cloud-agent-eval-result/1",
+  "created_at": "2026-12-23 16:43:32",
+  "label": "mock-smoke",
+  "tasks_file": "bench\\cloud-agent-eval-20261223.json",
+  "config": "D:\\chatgpt\\mango-sync\\config.mock.json",
+  "summary": {
+    "tasks": 1,
+    "completed": 1,
+    "checks_passed": 3,
+    "checks_total": 4,
+    "all_checks_pass_tasks": 0,
+    "model_requests_total": 1,
+    "tool_calls_total": 0,
+    "failed_tools_total": 0,
+    "json_repairs_total": 0,
+    "gate_rejections_total": 0,
+    "online_search_requests_total": 0,
+    "online_fetch_requests_total": 0,
+    "online_cost_upper_bound_cny_total": 0,
+    "recommendations_total": 0,
+    "findings_total": 0,
+    "prompt_tokens_total": 1466,
+    "completion_tokens_total": 63,
+    "total_tokens_total": 1529,
+    "calls_with_usage_total": 1,
+    "calls_missing_usage_total": 0,
+    "prompt_chars_total": 5866,
+    "finish_normalizations_total": 0,
+    "json_valid_rate_mean": 1.0,
+    "seconds_total_wall": 0.4,
+    "accuracy": null
+  },
+  "runs": [
+    {
+      "task_id": "C2-tool-discover-discovery-only",
+      "kind": "tool-discovery",
+      "config": "D:\\chatgpt\\mango-sync\\config.mock.json",
+      "route": {
+        "schema": "cloud-route/1",
+        "workflow": "tool_discovery",
+        "entrypoint": "tool-discover",
+        "goal": "只做工具发现：从本地离线索引里推荐适合固件 rootfs 静态安全审计的已接入工具，不需要实际扫描；说明哪些已接入，并给出 tool_recommendations。",
+        "focus": "general",
+        "binary": null,
+        "rootfs": null,
+        "seeds": [],
+        "results": null,
+        "candidate": 0,
+        "scope_addresses": [],
+        "tool_allowlist": [
+          "plugin.toolsearch.search",
+          "plugin.firmware-auditor.scan",
+          "plugin.fwsift.scan"
+        ],
+        "limits": {
+          "max_rounds": 2,
+          "max_tool_calls": 2
+        },
+        "objective": "fast",
+        "allow_online": false,
+        "confidence": "high",
+        "source": "rule",
+        "reason": "工具发现关键词或 rootfs 输入，按 tool-discovery 处理",
+        "requires_user_input": [],
+        "candidates": [
+          {
+            "workflow": "tool_discovery",
+            "score": 4
+          },
+          {
+            "workflow": "autonomous_static_analysis",
+            "score": 0
+          },
+          {
+            "workflow": "batch_candidate_review",
+            "score": 0
+          },
+          {
+            "workflow": "candidate_review",
+            "score": 0
+          }
+        ],
+        "adjustments": []
+      },
+      "command": [
+        "C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe",
+        "-X",
+        "utf8",
+        "D:\\chatgpt\\mango-sync\\agent.py",
+        "--config",
+        "D:\\chatgpt\\mango-sync\\config.mock.json",
+        "cloud-agent",
+        "只做工具发现：从本地离线索引里推荐适合固件 rootfs 静态安全审计的已接入工具，不需要实际扫描；说明哪些已接入，并给出 tool_recommendations。",
+        "--objective",
+        "fast",
+        "--max-rounds",
+        "2",
+        "--max-tools",
+        "2",
+        "--run-dir",
+        "D:\\chatgpt\\mango-sync\\runs\\cloud-eval-mock-smoke-C2-tool-discover-discovery-only-164331"
+      ],
+      "exit_code": 0,
+      "timed_out": false,
+      "seconds_wall": 0.4,
+      "run_dir": "D:\\chatgpt\\mango-sync\\runs\\cloud-eval-mock-smoke-C2-tool-discover-discovery-only-164331",
+      "stdout_tail": "{\n    \"max_rounds\": 2,\n    \"max_tool_calls\": 2\n  },\n  \"objective\": \"fast\",\n  \"allow_online\": false,\n  \"confidence\": \"high\",\n  \"source\": \"rule\",\n  \"reason\": \"工具发现关键词或 rootfs 输入，按 tool-discovery 处理\",\n  \"requires_user_input\": [],\n  \"candidates\": [\n    {\n      \"workflow\": \"tool_discovery\",\n      \"score\": 4\n    },\n    {\n      \"workflow\": \"autonomous_static_analysis\",\n      \"score\": 0\n    },\n    {\n      \"workflow\": \"batch_candidate_review\",\n      \"score\": 0\n    },\n    {\n      \"workflow\": \"candidate_review\",\n      \"score\": 0\n    }\n  ],\n  \"adjustments\": []\n}\nRun directory: D:\\chatgpt\\mango-sync\\runs\\cloud-eval-mock-smoke-C2-tool-discover-discovery-only-164331\nStatus: completed\nReview: insufficient_evidence - mock API: pipeline smoke only; no real model reasoning performed\nTool recommendations: []\n",
+      "stderr_tail": "Executing: C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe -X utf8 D:\\chatgpt\\mango-sync\\agent.py --config D:\\chatgpt\\mango-sync\\config.mock.json tool-discover 只做工具发现：从本地离线索引里推荐适合固件 rootfs 静态安全审计的已接入工具，不需要实际扫描；说明哪些已接入，并给出 tool_recommendations。 --objective fast --max-rounds 2 --max-tools 2 --tools plugin.toolsearch.search,plugin.firmware-auditor.scan,plugin.fwsift.scan --run-dir D:\\chatgpt\\mango-sync\\runs\\cloud-eval-mock-smoke-C2-tool-discover-discovery-only-164331\n",
+      "status": "completed",
+      "rounds": 1,
+      "tool_calls": 0,
+      "model_requests": 1,
+      "json_repairs": 0,
+      "json_valid_rate_first_pass": 1.0,
+      "failed_tools": 0,
+      "gate_rejections": 0,
+      "tools_used": [],
+      "online_search_requests": 0,
+      "online_fetch_requests": 0,
+      "online_cost_upper_bound_cny": 0.0,
+      "usage_calls": 1,
+      "calls_with_usage": 1,
+      "calls_missing_usage": 0,
+      "prompt_tokens": 1466,
+      "completion_tokens": 63,
+      "total_tokens": 1529,
+      "prompt_chars_total": 5866,
+      "prompt_chars_max": 5866,
+      "finish_normalizations": 0,
+      "review_status": "insufficient_evidence",
+      "findings_n": 0,
+      "recommendations_n": 0,
+      "seconds": 0.05,
+      "evidence_n": 0,
+      "checks": {
+        "workflow": true,
+        "completed": true,
+        "review_status": true,
+        "recommendations": false
+      },
+      "checks_passed": 3,
+      "checks_total": 4,
+      "all_checks_pass": false,
+      "accuracy": null
+    }
+  ]
+}
