@@ -18,10 +18,10 @@ import re
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-GOAL_RE = re.compile(r'候选函数\s+(\S+)\s+(0x[0-9a-fA-F]+)')
+GOAL_RE = re.compile(r'(?:候选函数|seed\s*指定的函数)\s+(\S+)\s+(0x[0-9a-fA-F]+)')
 
 
-def _decide(payload):
+def _decide(payload, mode='insufficient'):
     messages = payload.get('messages') or []
     user_text = ''
     for m in reversed(messages):
@@ -54,6 +54,52 @@ def _decide(payload):
                     'requests': [{'tool': tool, 'args': args,
                                   'reason': 'mock pipeline test: collect required local evidence'}
                                  for tool, args in missing]}
+    if mode == 'rule':
+        def _result(obs):
+            r = (obs or {}).get('result')
+            if isinstance(r, str):
+                try:
+                    r = json.loads(r)
+                except ValueError:
+                    return {}
+            return r if isinstance(r, dict) else {}
+        chain_obs = next((o for o in observations
+                          if isinstance(o, dict) and o.get('tool') == 'extract_chains' and o.get('ok')), None)
+        role_obs = next((o for o in observations
+                         if isinstance(o, dict) and o.get('tool') == 'entry_role' and o.get('ok')), None)
+        if chain_obs and role_obs:
+            chain_raw = chain_obs.get('result')
+            chain_count = 0
+            request_ok = False
+            if isinstance(chain_raw, str):
+                # Observations may be JSON/truncated strings for large results.
+                m = re.search(r'"count"\s*:\s*(\d+)', chain_raw)
+                chain_count = int(m.group(1)) if m else 0
+                request_ok = bool(re.search(r'"kind"\s*:\s*"external_input_candidate"', chain_raw))
+            else:
+                chains = (_result(chain_obs)).get('chains') or []
+                chain_count = len(chains)
+                request_ok = any(isinstance(c, dict)
+                                 and (c.get('source') or {}).get('kind') == 'external_input_candidate'
+                                 for c in chains)
+            role_raw = role_obs.get('result')
+            if isinstance(role_raw, str):
+                role = 'handler' if re.search(r'"role"\s*:\s*"handler"', role_raw) else None
+            else:
+                role = ((_result(role_obs)).get('role') or {}).get('role')
+            if chain_count > 0 and role == 'handler' and request_ok:
+                cited = [{'id': chain_obs['id'],
+                          'claim': 'rule mock: extract_chains returned %d chain(s)' % chain_count},
+                         {'id': role_obs['id'],
+                          'claim': 'rule mock: entry_role reports handler'}]
+                finding = {'title': 'rule-mock: chain exists for reachable handler ' + (name or addr),
+                           'address': addr, 'status': 'supported',
+                           'evidence': cited,
+                           'missing_evidence': ['rule-mock only; no LLM reasoning']}
+                return {'action': 'finish', 'status': 'supported',
+                        'summary': 'rule mock: extract_chains has a request-derived chain and entry_role is handler',
+                        'evidence': cited, 'missing_evidence': ['rule-mock only; no LLM reasoning'],
+                        'next_steps': [], 'findings': [finding]}
     return {
         'action': 'finish',
         'status': 'insufficient_evidence',
@@ -95,7 +141,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:  # noqa: BLE001
             self._send(400, {'error': {'message': 'bad json: ' + str(exc)}})
             return
-        decision = _decide(payload)
+        decision = _decide(payload, mode=getattr(self.server, 'mode', 'insufficient'))
         content = json.dumps(decision, ensure_ascii=False)
         prompt_chars = sum(len(str(m.get('content') or '')) for m in payload.get('messages') or [])
         prompt_tokens = max(1, prompt_chars // 4)
@@ -119,9 +165,12 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('--host', default='127.0.0.1')
     p.add_argument('--port', type=int, default=18083)
+    p.add_argument('--mode', choices=['insufficient', 'rule'], default='insufficient',
+                   help='insufficient = original pipeline smoke; rule = deterministic chain-rule baseline (not a model)')
     args = p.parse_args()
     server = ThreadingHTTPServer((args.host, args.port), Handler)
-    print(f'mock OpenAI server on http://{args.host}:{args.port}/v1', flush=True)
+    server.mode = args.mode
+    print(f'mock OpenAI server on http://{args.host}:{args.port}/v1 mode={args.mode}', flush=True)
     server.serve_forever()
 
 

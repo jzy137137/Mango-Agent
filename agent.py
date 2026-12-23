@@ -426,6 +426,222 @@ class EvidencePackBackend(IDA):
                            json.dumps(params or {}, ensure_ascii=False)[:200])
 
 
+class GhidraDumpBackend(IDA):
+    """Offline Ghidra dump backend (second decompiler besides IDA).
+
+    Reads the JSON dump produced by ``tools/build_ghidra_dump.py``:
+    metadata/functions/strings/xrefs/decompile/memory.bin.  Provides the same
+    local-tool surface as the IDA MCP backend, without any IDA process.
+
+    Config:
+      ida_backend=ghidra_dump
+      ghidra_dump_path=<dump directory>
+      chain_engine=statement  (ctree def_use events are IDA-specific; statement
+                               works on decompiled C text + decompiler_info lines)
+    """
+
+    def __init__(self, config):
+        self.config = config
+        self.url = 'ghidra-dump://' + str(config.get('ghidra_dump_path') or '')
+        self.timeout = config.get('timeout_seconds', 60)
+        raw_dir = config.get('ghidra_dump_path')
+        if not raw_dir:
+            raise ValueError('ida_backend=ghidra_dump requires ghidra_dump_path')
+        self.dump_dir = Path(raw_dir)
+        if not self.dump_dir.is_dir():
+            raise ValueError('Ghidra dump directory not found: ' + str(self.dump_dir))
+        self.meta = json.loads((self.dump_dir / 'metadata.json').read_text(encoding='utf-8'))
+        self.functions = json.loads((self.dump_dir / 'functions.json').read_text(encoding='utf-8'))
+        self.strings = json.loads((self.dump_dir / 'strings.json').read_text(encoding='utf-8'))
+        xrefs_path = self.dump_dir / 'xrefs.json'
+        self.xrefs = json.loads(xrefs_path.read_text(encoding='utf-8')) if xrefs_path.is_file() else {}
+        decomp_path = self.dump_dir / 'decompile.json'
+        self.decompile = (json.loads(decomp_path.read_text(encoding='utf-8'))
+                          if decomp_path.is_file() else {})
+        self.memory_path = self.dump_dir / 'memory.bin'
+        self._memory = None
+        self.known_handlers = {}
+        handlers_path = self.dump_dir / 'handlers.json'
+        if handlers_path.is_file():
+            try:
+                hdata = json.loads(handlers_path.read_text(encoding='utf-8'))
+                for addr, info in (hdata.get('handlers') or {}).items():
+                    self.known_handlers[self._norm_addr(addr)] = info
+            except (ValueError, AttributeError):
+                self.known_handlers = {}
+        self._xrefs = {}
+        for key, refs in self.xrefs.items():
+            self._xrefs[self._norm_addr(key)] = refs or []
+        self._by_addr = {self._norm_addr(f['address']): f for f in self.functions}
+        self._by_name = {}
+        for f in self.functions:
+            self._by_name.setdefault(str(f.get('name') or ''), f)
+            self._by_name.setdefault(str(f.get('name') or '').lower(), f)
+        self._fn_ranges = []
+        for f in self.functions:
+            try:
+                start = self._norm_addr(f['address'])
+                size = int(str(f.get('size') or '0'), 16)
+            except (TypeError, ValueError):
+                continue
+            self._fn_ranges.append((start, start + max(size, 1), f))
+        self._fn_ranges.sort(key=lambda x: x[0])
+        self.expected_sha256 = None
+        self.plugins = None
+        self.mango = None
+        self.firmware_profile = None
+        self.task_focus = None
+
+    @staticmethod
+    def _norm_addr(value):
+        text = str(value or '').strip().lower()
+        if text.startswith('0x'):
+            text = text[2:]
+        try:
+            return int(text, 16)
+        except ValueError:
+            return text
+
+    @staticmethod
+    def _hex_addr(value):
+        norm = GhidraDumpBackend._norm_addr(value)
+        return '0x%x' % norm if isinstance(norm, int) else str(value)
+
+    def metadata(self):
+        return self.meta
+
+    def _function_containing(self, addr):
+        target = self._norm_addr(addr)
+        if target in self._by_addr:
+            return self._by_addr[target]
+        if isinstance(target, int):
+            for start, end, fn in self._fn_ranges:
+                if start <= target < end:
+                    return fn
+        return None
+
+    def _function_by_name(self, name):
+        name = str(name or '')
+        if name in self._by_name:
+            return self._by_name[name]
+        if name.lower() in self._by_name:
+            return self._by_name[name.lower()]
+        # IDA-style sub_XXXX / Ghidra-style FUN_XXXXXXXX aliases by address suffix.
+        m = re.match(r'^(?:sub|fun)_([0-9a-fA-F]+)$', name.lower())
+        if m:
+            try:
+                return self._by_addr.get(int(m.group(1), 16))
+            except ValueError:
+                pass
+        return None
+
+    def _page(self, rows, params):
+        offset = int((params or {}).get('offset') or 0)
+        count = int((params or {}).get('count') or 30)
+        page = rows[offset:offset + count]
+        return {'data': page,
+                'next_offset': offset + len(page) if offset + len(page) < len(rows) else None}
+
+    def _memory_bytes(self):
+        if self._memory is None:
+            if not self.memory_path.is_file():
+                raise RuntimeError('ghidra dump missing memory.bin')
+            self._memory = self.memory_path.read_bytes()
+        return self._memory
+
+    def _read_memory(self, params):
+        params = params or {}
+        addr = self._norm_addr(params.get('memory_address') or params.get('address'))
+        size = int(params.get('size') or 0)
+        base = self._norm_addr(self.meta.get('base') or '0')
+        data = self._memory_bytes()
+        start = (addr - base) if isinstance(addr, int) and isinstance(base, int) and addr >= base else -1
+        if start < 0 or start >= len(data) or size <= 0:
+            return ''
+        chunk = data[start:start + size]
+        return ' '.join('%02x' % b for b in chunk)
+
+    def _callees(self, address):
+        fn = self._function_containing(address)
+        if not fn:
+            return []
+        start = self._norm_addr(fn['address'])
+        out = {}
+        for target, refs in self._xrefs.items():
+            if target not in self._by_addr:
+                continue
+            for ref in refs:
+                rf = ref.get('function') if isinstance(ref, dict) else None
+                if not rf:
+                    continue
+                if self._norm_addr(rf.get('address')) == start:
+                    out[self._by_addr[target]['name']] = self._by_addr[target]
+        return list(out.values())
+
+    def rpc(self, method, params=None):
+        method = str(method)
+        params = params or {}
+        if method == 'get_metadata':
+            return self.meta
+        if method == 'list_functions':
+            return self._page(self.functions, params)
+        if method == 'list_strings':
+            return self._page(self.strings, params)
+        if method == 'list_strings_filter':
+            query = str(params.get('filter') or '').lower()
+            rows = [s for s in self.strings if query in str(s.get('string') or '').lower()]
+            return self._page(rows, params)
+        if method == 'get_function_by_name':
+            fn = self._function_by_name(params.get('name'))
+            if fn is None:
+                raise RuntimeError('ghidra dump: function not found: ' + str(params.get('name')))
+            return fn
+        if method == 'get_function_by_address':
+            fn = self._function_containing(params.get('address'))
+            if fn is None:
+                raise RuntimeError('ghidra dump: no function at ' + str(params.get('address')))
+            return fn
+        if method in ('decompile_function', 'decompile'):
+            fn = self._function_containing(params.get('address'))
+            addr = self._hex_addr(fn['address']) if fn else self._hex_addr(params.get('address'))
+            rec = self.decompile.get(addr)
+            if not rec:
+                raise RuntimeError('ghidra dump: decompile missing for ' + addr)
+            return rec.get('code') if isinstance(rec, dict) else rec
+        if method == 'get_decompiler_info':
+            fn = self._function_containing(params.get('address')) or {}
+            addr = self._hex_addr(fn.get('address') or params.get('address'))
+            rec = self.decompile.get(addr) or {}
+            code = rec.get('code') if isinstance(rec, dict) else rec
+            lines = [{'text': line} for line in str(code or '').splitlines()]
+            return {'function': fn.get('name'), 'address': addr, 'entry': addr,
+                    'lvars': [], 'lines': lines}
+        if method == 'get_def_use':
+            fn = self._function_containing(params.get('address')) or {}
+            return {'function': fn.get('name'), 'address': self._hex_addr(fn.get('address') or params.get('address')),
+                    'lvars': [], 'events': []}
+        if method == 'get_xrefs_to':
+            return self._xrefs.get(self._norm_addr(params.get('address')), [])
+        if method == 'get_callers':
+            target = self._norm_addr(params.get('address') or params.get('function_address'))
+            out, seen = [], set()
+            for ref in self._xrefs.get(target, []):
+                rf = ref.get('function') if isinstance(ref, dict) else None
+                if not rf:
+                    continue
+                key = self._norm_addr(rf.get('address'))
+                if key not in seen and key != target and key in self._by_addr:
+                    seen.add(key)
+                    out.append(self._by_addr[key])
+            return out
+        if method == 'get_callees':
+            return self._callees(params.get('address') or params.get('function_address'))
+        if method == 'read_memory_bytes':
+            return self._read_memory(params)
+        raise RuntimeError('ghidra dump unsupported RPC: ' + method + ' ' +
+                           json.dumps(params, ensure_ascii=False)[:160])
+
+
 def create_ida(config):
     """Create the configured IDA-compatible backend.
 
@@ -437,6 +653,8 @@ def create_ida(config):
         return IDA(config)
     if backend in {'evidence_pack', 'pack', 'precomputed', 'headless'}:
         return EvidencePackBackend(config)
+    if backend in {'ghidra', 'ghidra_dump', 'ghidra_backend'}:
+        return GhidraDumpBackend(config)
     raise ValueError('unsupported ida_backend: ' + backend)
 
 

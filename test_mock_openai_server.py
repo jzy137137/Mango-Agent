@@ -30,6 +30,25 @@ class MockOpenAIDecisionTest(unittest.TestCase):
         self.assertEqual(d['status'], 'insufficient_evidence')
         self.assertEqual(d['findings'], [])
 
+    def test_seed_goal_phrase_requests_tools(self):
+        d = mock._decide(_payload('只分析 seed 指定的函数 formSetCfm 0x448a4，判断风险'))
+        self.assertEqual(d['action'], 'tools')
+        self.assertEqual(d['requests'][1]['args'], {'name': 'formSetCfm'})
+
+    def test_rule_mode_supports_when_chain_and_handler(self):
+        obs = [
+            {'id': 'E1', 'tool': 'extract_chains', 'ok': True,
+             'result': {'chains': [{'source': {'kind': 'external_input_candidate'}}]}},
+            {'id': 'E2', 'tool': 'entry_role', 'ok': True,
+             'result': {'role': {'role': 'handler'}}},
+            {'id': 'E3', 'tool': 'classify_source', 'ok': True, 'result': {}},
+        ]
+        d = mock._decide(_payload('只分析 seed 指定的函数 formSetCfm 0x448a4，判断风险', obs),
+                         mode='rule')
+        self.assertEqual(d['action'], 'finish')
+        self.assertEqual(d['status'], 'supported')
+        self.assertEqual(d['findings'][0]['address'], '0x448a4')
+
     def test_no_goal_address_returns_finish_only(self):
         d = mock._decide(_payload('只做工具发现，不扫描'))
         self.assertEqual(d['action'], 'finish')

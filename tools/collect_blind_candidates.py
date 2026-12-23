@@ -52,14 +52,14 @@ def main():
     args = p.parse_args()
     import agent  # local import so unit tests with fake IDA need no config
     cfg = json.loads(Path(args.config).read_text(encoding='utf-8-sig'))
-    ida = agent.IDA(cfg)
+    ida = agent.create_ida(cfg)
     meta = {}
     try:
         meta = ida.metadata() or {}
     except Exception:  # noqa: BLE001
         meta = {}
     rows = collect(ida, focus=args.focus)
-    binary = meta.get('binary') or meta.get('path') or ''
+    binary = meta.get('binary') or meta.get('source_binary') or meta.get('path') or ''
     sha = ''
     try:
         if binary and Path(binary).is_file():

@@ -481,6 +481,20 @@ def role(ida, name, address=None, depth=1):
     ``depth`` bounds how many call levels are followed upwards, so a helper used
     two frames below a registered handler is still recognised as reachable.
     """
+    # Optional backend-supplied handler map (e.g. GhidraDumpBackend's
+    # handlers.json derived from Ghidra's ExtractHandlers + data-ref tables).
+    # IDA MCP backend has no such attribute and falls through to its own logic.
+    known = getattr(ida, "known_handlers", None)
+    if known:
+        key = address or _address(ida, name)
+        try:
+            entry = known.get(int(str(key), 16)) if key else None
+        except (TypeError, ValueError):
+            entry = None
+        if entry:
+            return {"role": "handler", "via": entry.get("via") or name,
+                    "confidence": entry.get("confidence") or "medium",
+                    "strategy": entry.get("strategy") or "ghidra-handler-map"}
     if registered(ida, name):
         return {"role": "handler", "via": name, "confidence": "medium",
                 "strategy": "registration"}
