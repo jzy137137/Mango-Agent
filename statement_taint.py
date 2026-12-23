@@ -511,6 +511,14 @@ def _helper_chains(ida, name, args, outer_env, outer_lines, outer_line_index,
 def _emit(chains, seen, source, warp, actual, args, position, sink_line, lines,
           capacities, wrapper="", inner=None, verified=None, guard_text=None, helper="",
           deep=False):
+    # request_handle is only an inter-procedural tracking token (the HTTP
+    # request context), not attacker-controlled data.  It is useful for
+    # following helpers that read websGetVar, but chains emitted with this
+    # source are weak/noisy and must not be shown as request->sink evidence
+    # (e.g. request_handle(param_1) -> doSystemCmd).  Real sources found inside
+    # a helper are emitted separately with external_input_candidate.
+    if source.get("kind") == "request_handle":
+        return
     signature = (actual, position, source.get("api"), wrapper,
                  tuple(args or ()))
     if signature in seen:
