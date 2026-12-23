@@ -29,6 +29,9 @@ from surface_scan import ghidra  # noqa: E402
 PREFIX = re.compile(r'^.*?DecompileFuncs\.java>\s?')
 SUFFIX = re.compile(r'\s*\(GhidraScript\)\s*$')
 PTR_CALL = re.compile(r'\(\*\(code \*\)\s*PTR_([A-Za-z_]\w*?)_[0-9a-fA-F]+\)\s*\(')
+PTR_LAB = re.compile(
+    r'\(\*\(code \*\)\((PTR_LAB_([0-9a-fA-F]+)'
+    r'(?:\s*\+\s*(-?0x[0-9a-fA-F]+))?)\)\)\s*\(')
 PTR_STRING = re.compile(
     r'PTR_s_[A-Za-z0-9_]*?_([0-9a-fA-F]{8})(?!\w)'
     r'(?:\s*\+\s*(-?0x[0-9a-fA-F]+))?')
@@ -41,6 +44,14 @@ class _DumpMemory:
         meta = json.loads((Path(dump_dir) / 'metadata.json').read_text(encoding='utf-8'))
         self.base = int(meta.get('base') or '0x0', 16)
         self.data = (Path(dump_dir) / 'memory.bin').read_bytes()
+        self.functions = {}
+        fp = Path(dump_dir) / 'functions.json'
+        if fp.is_file():
+            try:
+                for f in json.loads(fp.read_text(encoding='utf-8')):
+                    self.functions[int(f['address'], 16)] = f['name']
+            except Exception:  # noqa: BLE001
+                pass
 
     def u32(self, addr):
         off = addr - self.base
@@ -60,6 +71,9 @@ class _DumpMemory:
         if any(ord(c) < 32 or ord(c) > 126 for c in text):
             raise ValueError('non-printable')
         return text
+
+    def function_name(self, addr):
+        return self.functions.get(addr)
 
 
 def normalize_ghidra_code(code, memory):
@@ -83,6 +97,22 @@ def normalize_ghidra_code(code, memory):
             return m.group(0)
 
     code = PTR_STRING.sub(_repl, code)
+
+    def _repl_lab(m):
+        try:
+            base = int(m.group(2), 16)
+            off = int(m.group(3), 16) if m.group(3) else 0
+            target = (memory.u32(base) + off) & 0xffffffff
+            name = None
+            if hasattr(memory, 'function_name'):
+                name = memory.function_name(target)
+            if name:
+                return name + '('
+        except Exception:  # noqa: BLE001
+            pass
+        return m.group(0)
+
+    code = PTR_LAB.sub(_repl_lab, code)
     return _join_continuations(code)
 
 

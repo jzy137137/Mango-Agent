@@ -5,7 +5,8 @@ from tools import build_ghidra_dump as b
 
 class FakeMemory:
     def __init__(self):
-        self.values = {0x4f269c: 0x1300}
+        self.values = {0x4f269c: 0x1300, 0x4f26f4: 0x480000}
+        self.functions = {0x478164: 'FUN_00478164'}
 
     def u32(self, addr):
         if addr not in self.values:
@@ -16,6 +17,9 @@ class FakeMemory:
         if addr != 0x1300:
             raise ValueError('outside memory')
         return 'mac'
+
+    def function_name(self, addr):
+        return self.functions.get(addr)
 
 
 class GhidraNormalizeTest(unittest.TestCase):
@@ -31,6 +35,12 @@ class GhidraNormalizeTest(unittest.TestCase):
     def test_no_ptr_forms_unchanged_except_join(self):
         code = 'void f()\n{\n  sprintf(buf, "x=%d", 1);\n}'
         self.assertEqual(b.normalize_ghidra_code(code, FakeMemory()), code)
+
+    def test_ptr_lab_indirect_call_resolution(self):
+        code = ('iVar2 = (*(code *)(PTR_LAB_004f26f4 + -0x7e9c))\n'
+                '                    (param_1);')
+        out = b.normalize_ghidra_code(code, FakeMemory())
+        self.assertEqual(out, 'iVar2 = FUN_00478164(param_1);')
 
 
 if __name__ == '__main__':

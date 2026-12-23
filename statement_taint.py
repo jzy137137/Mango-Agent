@@ -352,6 +352,22 @@ def _apply_assignment(ida, env, lhs, rhs, line, indent):
     for name, args, _ in calls:
         source = _source_of(ida, name, args)
         if source:
+            # Unknown helper returning a value derived from a tainted argument
+            # (e.g. AC20 local = FUN_0045cd64(param_1, uVar3, uVar2) where
+            # uVar2/uVar3 are websGetVar results): prefer the request-derived
+            # argument source over the generic controllability_unverified.
+            if source.get("kind") == "controllability_unverified":
+                tainted_args = [variable for argument in args for variable in _idents(argument)
+                                if variable in env]
+                if tainted_args:
+                    preferred = next((variable for variable in tainted_args
+                                      if env[variable].get("kind") != "request_handle"),
+                                     tainted_args[0])
+                    base = env[preferred]
+                    env[lhs] = dict(base, line=line, indent=indent,
+                                    propagation=list(base.get("propagation") or []) + [lhs],
+                                    numeric=bool(base.get("numeric")))
+                    return
             env[lhs] = dict(source, line=line, indent=indent, propagation=[lhs],
                             numeric=False, bounded=None)
             return
@@ -465,7 +481,11 @@ def _helper_chains(ida, name, args, outer_env, outer_lines, outer_line_index,
             continue
         indent = len(text) - len(text.lstrip())
         for left, right in _assignments_in(body):
-            _apply_helper_assignment(env, left, right, indent)
+            # Also recognize request sources read *inside* the helper (e.g.
+            # AC20 formSetPPTPServer -> FUN_00478164(param_1) -> websGetVar);
+            # the old helper path only propagated caller-seeded taint and thus
+            # missed these request-handle helpers.
+            _apply_assignment(ida, env, left, right, line_index, indent)
         for call_name, call_args, _ in _calls(body):
             if call_name in SINKS:
                 for position, argument in enumerate(call_args):
@@ -528,6 +548,21 @@ def analyze(ida, address, wrapper_cache=None):
     lines = info.get("lines") or []
     capacities = ct._capacities(lines)
     env, chains, seen = {}, [], set()
+    # The first parameter of a handler is the HTTP request handle.  Seed it
+    # with a neutral request-handle source so calls that pass it into helper
+    # functions (e.g. AC20 formSetPPTPServer -> FUN_00478164(param_1), where the
+    # helper itself calls websGetVar) are followed.  This source kind is not
+    # external_input_candidate, so it cannot satisfy the strict guard by itself;
+    # only real request sources found inside the helper can.
+    try:
+        sig = ida.execute('decompile', {'address': address})
+        params = ct._param_names(sig)
+        if params:
+            env[params[0]] = {"api": None, "kind": "request_handle", "param": None,
+                              "line": None, "indent": 0, "propagation": [params[0]],
+                              "numeric": False, "bounded": None}
+    except Exception:
+        pass
     for line_index, line in enumerate(lines):
         text = line.get("text") or ""
         body = text.strip()
