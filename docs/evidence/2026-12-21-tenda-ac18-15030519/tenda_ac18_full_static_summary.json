@@ -1,5 +1,5 @@
 {
-  "schema": "tenda-ac18-full-static-v4/1",
+  "schema": "tenda-ac18-full-static-v5/1",
   "firmware": "Tenda AC18 V15.03.05.19(6318)",
   "binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
   "candidate_union": 333,
@@ -7,18 +7,18 @@
   "failed": 0,
   "decisions": {
     "review": 70,
-    "unresolved": 150,
-    "keep": 36,
-    "demoted": 66,
+    "unresolved": 149,
+    "keep": 40,
+    "demoted": 63,
     "filtered": 11
   },
   "engines": {
     "statement": 272,
     "hybrid": 61
   },
-  "chains": 1819,
-  "keep_chains": 204,
-  "dynamic_queue": 60,
+  "chains": 1822,
+  "keep_chains": 214,
+  "dynamic_queue": 66,
   "keeps": [
     {
       "function": "R7WebsSecurityHandler",
@@ -60,15 +60,41 @@
       "status": "completed"
     },
     {
-      "function": "fromAdvSetLanip",
-      "address": "0x53014",
+      "function": "formQuickIndex",
+      "address": "0x4fd88",
       "decision": "keep",
       "keep_count": 1,
       "review_count": 0,
-      "demoted_count": 19,
+      "demoted_count": 0,
+      "unresolved_count": 0,
+      "chains": 1,
+      "dynamic_queue": 1,
+      "used_engine": "statement",
+      "status": "completed"
+    },
+    {
+      "function": "fromWizardHandle",
+      "address": "0x5025c",
+      "decision": "keep",
+      "keep_count": 2,
+      "review_count": 0,
+      "demoted_count": 37,
+      "unresolved_count": 0,
+      "chains": 39,
+      "dynamic_queue": 1,
+      "used_engine": "statement",
+      "status": "completed"
+    },
+    {
+      "function": "fromAdvSetLanip",
+      "address": "0x53014",
+      "decision": "keep",
+      "keep_count": 2,
+      "review_count": 0,
+      "demoted_count": 18,
       "unresolved_count": 0,
       "chains": 20,
-      "dynamic_queue": 1,
+      "dynamic_queue": 2,
       "used_engine": "statement",
       "status": "completed"
     },
@@ -102,9 +128,9 @@
       "function": "formSetClientState",
       "address": "0x611d4",
       "decision": "keep",
-      "keep_count": 5,
+      "keep_count": 4,
       "review_count": 0,
-      "demoted_count": 1,
+      "demoted_count": 2,
       "unresolved_count": 0,
       "chains": 6,
       "dynamic_queue": 2,
@@ -160,6 +186,19 @@
       "unresolved_count": 0,
       "chains": 15,
       "dynamic_queue": 2,
+      "used_engine": "statement",
+      "status": "completed"
+    },
+    {
+      "function": "formSetSafeWanWebMan",
+      "address": "0x74f60",
+      "decision": "keep",
+      "keep_count": 1,
+      "review_count": 0,
+      "demoted_count": 0,
+      "unresolved_count": 0,
+      "chains": 1,
+      "dynamic_queue": 1,
       "used_engine": "statement",
       "status": "completed"
     },
@@ -297,9 +336,9 @@
       "function": "setSchedWifi",
       "address": "0x8d1cc",
       "decision": "keep",
-      "keep_count": 2,
+      "keep_count": 3,
       "review_count": 0,
-      "demoted_count": 10,
+      "demoted_count": 9,
       "unresolved_count": 0,
       "chains": 12,
       "dynamic_queue": 2,
@@ -450,6 +489,19 @@
       "status": "completed"
     },
     {
+      "function": "formSetRebootTimer",
+      "address": "0xb2584",
+      "decision": "keep",
+      "keep_count": 3,
+      "review_count": 0,
+      "demoted_count": 1,
+      "unresolved_count": 0,
+      "chains": 4,
+      "dynamic_queue": 2,
+      "used_engine": "statement",
+      "status": "completed"
+    },
+    {
       "function": "setSmartPowerManagement",
       "address": "0xb3770",
       "decision": "keep",
@@ -466,9 +518,9 @@
       "function": "formSetPPTPServer",
       "address": "0xb713c",
       "decision": "keep",
-      "keep_count": 8,
+      "keep_count": 9,
       "review_count": 0,
-      "demoted_count": 3,
+      "demoted_count": 2,
       "unresolved_count": 0,
       "chains": 11,
       "dynamic_queue": 2,
@@ -491,21 +543,32 @@
   ],
   "checks": {
     "truth_ac15_functions": 35,
-    "truth_keep_hits": 32,
-    "truth_misses": [
-      "formquickindex",
-      "formsetsafewanwebman",
-      "fromwizardhandle"
-    ],
-    "keep_precision": "32/36",
-    "v3_to_v4_changes": [
+    "truth_keep_hits": 35,
+    "truth_misses": [],
+    "keep_precision": "35/40",
+    "v4_to_v5_changes": [
       [
-        "formGetPortStatus",
-        "review",
+        "formQuickIndex",
+        "unresolved",
+        "keep"
+      ],
+      [
+        "fromWizardHandle",
+        "demoted",
+        "keep"
+      ],
+      [
+        "formSetSafeWanWebMan",
+        "demoted",
+        "keep"
+      ],
+      [
+        "formSetRebootTimer",
+        "demoted",
         "keep"
       ]
     ],
-    "changed_count": 1
+    "changed_count": 4
   },
-  "note": "Live full 333 rerun after adding wan.ipv6.en to GetValue writable keys for CVE-2026-154140; the only v3->v4 decision change is formGetPortStatus review->keep."
+  "note": "Live full 333 rerun after three static fixes: copy_wrappers manual copy helper, numeric sprintf max-length, deep_verified wrapper argument positions. Decision changes only: formQuickIndex, fromWizardHandle, formSetSafeWanWebMan, formSetRebootTimer -> keep."
 }
