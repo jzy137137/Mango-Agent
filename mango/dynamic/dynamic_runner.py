@@ -537,7 +537,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
               one_shot: bool = False, retry_on_error: bool = True,
               allow_stale: bool = False,
               only: str | None = None, host: str = "127.0.0.1",
-              bootstrap_path: str | None = None, log=print) -> dict:
+              bootstrap_path: str | None = None, pre_requests=None,
+              log=print) -> dict:
     """跑一轮动态验证，返回结果（不写文件）。"""
     if type(max_payloads) is not int or max_payloads < 1:
         raise ValueError("max_payloads 必须是正整数")
@@ -545,6 +546,9 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
         raise ValueError("port 必须在 1..65535")
     if not isinstance(timeout, (int, float)) or timeout <= 0:
         raise ValueError("timeout 必须大于 0")
+    pre_steps = list((pre_requests or {}).get("steps") or []) if pre_requests else []
+    if pre_steps and one_shot:
+        raise ValueError("pre-request sequence 需要共享服务会话，不能和 --one-shot 同用")
     binary = str(Path(binary).resolve())
     expected = str(report.get("binary_sha256") or "").lower()
     actual = sha256_file(binary)
@@ -567,6 +571,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                     "check": check, "one_shot": one_shot, "retry_on_error": retry_on_error,
                     "rootfs": rootfs,
                     "host": host, "bootstrap_path": bootstrap_path}
+    if pre_requests:
+        measurements["pre_requests"] = pre_requests
 
     control = None
     env_broken = False
@@ -624,6 +630,34 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                 if env_broken:
                     rows.append({"req": request, "result": {"status": "env-broken"}})
                     continue
+                pre_rows = []
+                if pre_steps:
+                    if session is None:
+                        rows.append({"req": request, "pre_requests": pre_rows,
+                                     "result": {"status": "no-listener",
+                                                "detail": "pre-request sequence needs a shared service session"}})
+                        break
+                    from mango.dynamic import dynamic_pre_requests
+                    setup_requests = dynamic_pre_requests.build_requests(
+                        pre_requests, request, host=host, port=effective_port)
+                    setup_failed = False
+                    for pre_request in setup_requests:
+                        pre_request = _with_auth(pre_request, auth)
+                        log(f"      pre-request {pre_request['method']} {pre_request['path']} … ")
+                        pre_result = session.request(pre_request, timeout=timeout)
+                        pre_rows.append({"req": pre_request, "result": pre_result})
+                        log(f"        pre-request {pre_result.get('status')}")
+                        if pre_result.get("status") != "no-crash":
+                            failed = dict(pre_result)
+                            if failed.get("status") == "crash":
+                                failed["status"] = "env-broken"
+                            failed["note"] = "pre-request failed before the trigger request"
+                            rows.append({"req": request, "pre_requests": pre_rows,
+                                         "result": failed})
+                            setup_failed = True
+                            break
+                    if setup_failed:
+                        break
                 if can_exec and effect_path:
                     try:
                         os.remove(effect_path)          # 每条请求前清掉上一轮残留
@@ -645,7 +679,10 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                     result["effect"] = _read_effect(effect_path)
                 log(f"      {result['status']}"
                     + (f" ({result.get('signal')})" if result.get("signal") else ""))
-                rows.append({"req": request, "result": result})
+                row = {"req": request, "result": result}
+                if pre_rows:
+                    row["pre_requests"] = pre_rows
+                rows.append(row)
                 if result["status"] in ("crash", "exec-confirmed"):
                     break                            # 有结论了，不用加码
 
@@ -917,7 +954,8 @@ def attach_to_report(folder, result: dict, json_path: Path, md_path: Path) -> No
                            encoding="utf-8")
 
 
-def run_for_folder(folder, config: dict | None = None, hook_files=None, **overrides) -> dict:
+def run_for_folder(folder, config: dict | None = None, hook_files=None,
+                   pre_requests=None, **overrides) -> dict:
     """在已有 study 目录上跑动态验证并落盘。"""
     config = config or {}
     folder = Path(folder)
@@ -932,6 +970,7 @@ def run_for_folder(folder, config: dict | None = None, hook_files=None, **overri
         raise ValueError(f"二进制不存在：{binary}")
     source_binary = binary
     hook_files = overrides.pop("hook_files", hook_files)
+    pre_requests = overrides.pop("pre_requests", pre_requests)
     rootfs = overrides.pop("rootfs", None) or config.get("dyn_rootfs")
     if not rootfs:
         try:
@@ -961,7 +1000,8 @@ def run_for_folder(folder, config: dict | None = None, hook_files=None, **overri
     host = overrides.pop("host", None) or config.get("dyn_host") or "127.0.0.1"
     bootstrap_path = overrides.pop("bootstrap_path", None) or config.get("dyn_bootstrap")
     result = run_queue(report, binary, rootfs=rootfs, host=host,
-                       bootstrap_path=bootstrap_path, **overrides)
+                       bootstrap_path=bootstrap_path, pre_requests=pre_requests,
+                       **overrides)
     if hook_metadata:
         result["runtime_hooks"] = hook_metadata
     json_path, md_path = write_outputs(folder, result)

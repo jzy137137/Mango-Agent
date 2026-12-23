@@ -219,6 +219,52 @@ class TestRunner(unittest.TestCase):
         self.assertTrue(all(row["result"]["status"] == "no-listener" for row in rows))
         self.assertEqual(result["results"][0]["verdict"], "dynamic_unverified")
 
+    def test_pre_request_sequence_runs_before_payload(self):
+        row_chain = chain()
+        row_chain["source"]["source_param"] = "wanMTU"
+        seq = {"schema": "mango-dynamic-pre-request/1", "steps": [
+            {"method": "POST", "path": "/goform/setcfm",
+             "fields": {"save": "1", "name0": "{{source_param}}",
+                        "value0": "{{value}}"}}]}
+        with patch.object(dynamic_runner, "find_runtime", return_value=self.runtime()), \
+                patch.object(dynamic_runner, "ServiceSession", FakeSession):
+            FakeSession.start_ok, FakeSession.control, FakeSession.effect = True, "no-crash", None
+            result = dynamic_runner.run_queue(
+                self.report(chain_value=row_chain), str(self.binary),
+                pre_requests=seq, max_payloads=1, log=lambda *_: None)
+        row = result["results"][0]["rows"][0]
+        self.assertEqual(row["result"]["status"], "no-crash")
+        pre = row["pre_requests"][0]
+        self.assertEqual(pre["req"]["method"], "POST")
+        self.assertEqual(pre["req"]["path"], "/goform/setcfm")
+        self.assertIn("name0=wanMTU", pre["req"]["body"])
+        self.assertIn("value0=", pre["req"]["body"])
+        self.assertEqual(result["measurements"]["pre_requests"]["steps"][0]["path"],
+                         "/goform/setcfm")
+
+    def test_pre_request_failure_blocks_trigger_and_marks_unverified(self):
+        class SetupCrash(FakeSession):
+            def request(self, request, timeout=8.0):
+                self.seen.append(request)
+                if request["path"] == "/":
+                    return {"status": "no-crash", "exit": 0, "signal": ""}
+                return {"status": "crash", "signal": "SIGSEGV", "exit": -11}
+
+        seq = {"steps": [{"method": "POST", "path": "/goform/setcfm",
+                          "body": "save=1&name0=wans.flag&value0=2"}]}
+        with patch.object(dynamic_runner, "find_runtime", return_value=self.runtime()), \
+                patch.object(dynamic_runner, "ServiceSession", SetupCrash):
+            SetupCrash.start_ok, SetupCrash.control = True, "no-crash"
+            result = dynamic_runner.run_queue(
+                self.report(), str(self.binary), pre_requests=seq,
+                max_payloads=1, log=lambda *_: None)
+        row = result["results"][0]["rows"][0]
+        self.assertEqual(row["result"]["status"], "env-broken")
+        self.assertEqual(row["pre_requests"][0]["result"]["status"], "crash")
+        self.assertEqual(result["results"][0]["verdict"], "dynamic_unverified")
+        self.assertEqual(sum(1 for r in SetupCrash.last.seen
+                             if r["path"] != "/"), 1)
+
     def test_effect_file_confirms_command_execution(self):
         effect = self.folder / "pwned"
         with patch.object(dynamic_runner, "find_runtime", return_value=self.runtime()), \

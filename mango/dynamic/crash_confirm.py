@@ -24,7 +24,7 @@ DEFAULTS = {
     'binary': None, 'rootfs': None, 'arch': None, 'host': None, 'port': None,
     'bootstrap_path': None, 'cmd': None, 'check': None,
     'max_payloads': None, 'timeout': None, 'one_shot': None,
-    'retry_on_error': None, 'allow_stale': None,
+    'retry_on_error': None, 'allow_stale': None, 'pre_requests': None,
 }
 
 

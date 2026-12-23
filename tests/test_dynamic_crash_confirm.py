@@ -139,6 +139,27 @@ class TestConfirmFolder(unittest.TestCase):
             with self.assertRaises(ValueError):
                 crash_confirm.confirm_folder(folder, only="does-not-exist")
 
+    def test_pre_request_sequence_is_carried_into_repeats(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = self._folder(tmp)
+            dynamic = json.loads((folder / "dynamic.json").read_text(encoding="utf-8"))
+            seq = {"steps": [{"method": "POST", "path": "/goform/setcfm",
+                              "body": "save=1&name0=wans.flag&value0=2"}]}
+            dynamic["measurements"]["pre_requests"] = seq
+            (folder / "dynamic.json").write_text(json.dumps(dynamic), encoding="utf-8")
+            seen = []
+
+            def runner(work, config, **kwargs):
+                seen.append(kwargs.get("pre_requests"))
+                return {"verdicts": {"dynamic_crash": 1}, "counts": {},
+                        "control": {"status": "no-crash"}, "env_broken": False,
+                        "results": []}
+
+            summary = crash_confirm.confirm_folder(
+                folder, repeats=2, config={"dummy": True}, runner=runner)
+            self.assertEqual(summary["chains"][0]["outcome"], "reproducible_crash")
+            self.assertEqual(seen, [seq, seq])
+
     def test_missing_dynamic_precondition(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "study"; folder.mkdir()

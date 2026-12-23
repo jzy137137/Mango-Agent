@@ -637,6 +637,8 @@ def main():
                          help='运行时字节补丁 JSON（可重复）；校验原 hash 与 expect 字节后自动生成 hooked 副本')
     dynamic.add_argument('--verify-hook', action='store_true',
                          help='配合 --hook-file：dyn 后自动跑 gdb reachability，要求所有 no-crash/unverified 链命中 handler；结果写入 dynamic.json 的 hook_verification')
+    dynamic.add_argument('--pre-request-file',
+                         help='多步动态序列 JSON：每个 payload 前先发送配置写入/准备请求（支持 {{value}} {{source_param}} 等模板）')
     crash_confirm = sub.add_parser(
         'crash-confirm',
         help='对已发现的 dynamic_crash 链做重复确认：每条链单独重跑、对照组、信号记录')
@@ -1028,7 +1030,10 @@ def main():
         return
     if args.command == 'dyn':
         from mango.dynamic.dynamic_runner import run_for_folder
+        from mango.dynamic import dynamic_pre_requests
         folder = Path(args.run_dir).resolve(strict=True)
+        pre_requests = (dynamic_pre_requests.load_file(args.pre_request_file)
+                        if args.pre_request_file else None)
         result = run_for_folder(
             folder, config, binary=args.binary, rootfs=args.rootfs, arch=args.arch,
             port=args.port, host=args.host, bootstrap_path=args.bootstrap,
@@ -1037,7 +1042,7 @@ def main():
             dry_run=args.dry_run, one_shot=args.one_shot,
             retry_on_error=not args.no_retry,
             allow_stale=args.allow_stale, only=args.only,
-            hook_files=args.hook_file)
+            hook_files=args.hook_file, pre_requests=pre_requests)
         if args.verify_hook:
             if not args.hook_file:
                 raise ValueError('--verify-hook 需要同时使用 --hook-file')

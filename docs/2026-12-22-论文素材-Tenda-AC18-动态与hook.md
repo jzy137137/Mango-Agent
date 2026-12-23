@@ -9,7 +9,7 @@ Tenda AC18 的 333 个静态候选全部完成，初始得到 34 个 keep 函数
 35 个 CVE truth 函数对照得到 **32/35**、keep 精度 **32/34**。随后对 keep
 函数的 `dynamic_queue` 做动态验证。后来修复 CVE-2026-154141 静态漏报后，
 keep 增加到 35 个，目前覆盖 **35/35 个函数、59/59 条 queue**，首轮动态链
-结论是 **1 条 `dynamic_confirmed`、9 条 `dynamic_crash`、49 条
+结论是 **1 条 `dynamic_confirmed`、11 条 `dynamic_crash`、47 条
 `dynamic_no_crash`**。
 
 ## 2. 静态阶段数据（可做表格）
@@ -35,30 +35,38 @@ keep 增加到 35 个，目前覆盖 **35/35 个函数、59/59 条 queue**，首
 - 初始 34 个 keep 函数（含 2 个通过本地 hook 可达函数）加上规则修复新增的
   `formGetSysToolDDNS` = 35 个函数；59 条 dynamic_queue 全测
   - dynamic_confirmed：1（`formSetIptv` chain 0，list → doSystemCmd）
-  - dynamic_crash：9 条链，分属 6 个函数
+  - dynamic_crash：11 条链，分属 7 个函数
     - formExpandDlnaFile chain 0/5（filePath → sprintf）
     - formWifiWpsOOB chain 3（index → sprintf）
     - fromAdvSetLanip chain 19（lanMask → strcpy）
     - GetParentControlInfo chain 0/1（mac → strcpy/fprintf）
     - setSmartPowerManagement chain 1/2（time → sprintf）
     - sub_7343C chain 0（wanMTU → strcpy，intermittent）
-  - dynamic_no_crash：49 条链
+    - formGetSysToolDDNS chain 1/2（adv.ddns1.type/user → GetValue，pre-request）
+  - dynamic_no_crash：47 条链
 - 所有 35 个 control 均 no-crash，env_broken=false
 
-Crash 重复确认（`crash-confirm --repeats 3`）：9 条 crash 链中 7 条可重复；
+Crash 重复确认（`crash-confirm --repeats 3`）：11 条 crash 链中 9 条可重复；
 `formWifiWpsOOB` chain 3 初次 crash 但重复 3 次均未复现（unreproducible）；
-`sub_7343C` chain 0 在 hook 重跑后 3 次中 crash 2 次（intermittent_crash）。
+`sub_7343C` chain 0 在 hook 重跑后 3 次中 crash 2 次（intermittent_crash）；
+`formGetSysToolDDNS` chain 1/2 带 pre-request 各 3/3 可重复。
 证据见 `tenda_ac18_crash_confirm_summary.json` 与 `crash_confirm/`。
 
 规则修复新增的 `formGetSysToolDDNS` 有 2 条 dynamic_queue
 （`adv.ddns1.type`、`adv.ddns1.user`）。经 gdb 确认 endpoint 是
-`/goform/GetDDNSCfg` 后运行，两种 payload 各 2 个，均为 dynamic_no_crash。
+`/goform/GetDDNSCfg`：
+
+- 初始单请求 fuzz 两种 payload 各 2 个，均为 dynamic_no_crash
+- 新通用 `--pre-request-file` 允许在每条请求前先 `POST /goform/setcfm`，
+  用 `{{source_param}}` 当前配置键写 `{{value}}`；启用后两条 queue 的
+  64B payload 都触发 SIGSEGV，crash-confirm 3/3 可重复
+- 这是“配置写入 → 后续请求触发”多步动态能力的首个真实验证
 
 另外手工补做了 CVE-2026-154141 的跨请求复现：先
 `POST /goform/setcfm` 写入 `adv.ddns1.pwd=600×A`，再 `GET
 /goform/GetDDNSCfg`，连续 3 次都是后一步 SIGSEGV；`value0=0` 对照两步
-都 no-crash。它不属于自动 dynamic_queue 的 59 条统计，但证明了规则修复
-找出的 CVE 路径在准备环境中可以实际触发。
+都 no-crash。它不属于自动 dynamic_queue 的 59 条统计，进一步印证了
+规则修复找出的 CVE 路径。
 
 ## 5. 动态端点的两个发现
 
