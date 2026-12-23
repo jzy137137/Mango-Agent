@@ -1,0 +1,144 @@
+{
+  "schema": "distill-lora-v2/1",
+  "date": "2026-12-23",
+  "what_changed": [
+    "custom assistant-only loss: hidden states at answer positions only are projected to vocab (with causal shift); avoids [seq,151936] logits tensor",
+    "fixed causal shift bug: initial custom-loss attempt had loss ~24 and was wrong; corrected to hidden[t] -> label[t+1]",
+    "expanded teacher data from 11 to 26 clean decision samples (17 more cloud requests)",
+    "re-trained 3B QLoRA at 2048 context; evaluated E1 held-out"
+  ],
+  "assistant_only_loss": {
+    "code": "tools/train_distill_lora.py",
+    "oom_at_4096_standard_loss": "CUDA OOM",
+    "4096_with_custom_loss": "ran >26min without finishing, stopped; not practical on 6GB (likely shared-memory/WDDM thrash)",
+    "2048_with_custom_loss": "works: 172.4s for 11 samples/22 steps; 411s for 26 samples/52 steps"
+  },
+  "teacher_batch_v2": {
+    "tasks": "bench/distill-pilot-tasks-v2-20261223.json",
+    "runs": "bench/distill-teacher-runs-v2-20261223.json",
+    "runs_count": 7,
+    "model_requests": 17,
+    "all_completed": true,
+    "task_list": [
+      "T5 tool-discover fwsift",
+      "T6 tool-discover sbom",
+      "T7 discovery-only",
+      "T8 audit rephrase",
+      "T9 explore pack 0x53014 cmdi (repair -> skipped in SFT)",
+      "T10 explore pack 0x4257c general",
+      "T11 explore pack 0x53014 general"
+    ]
+  },
+  "dataset_v2": {
+    "file": "bench/distill-sft-train-20261223.jsonl",
+    "summary": "bench/distill-sft-train-20261223.summary.json",
+    "samples": 26,
+    "by_kind": {
+      "tool-discover": 14,
+      "explore": 12
+    },
+    "tasks": 10,
+    "skipped": [
+      {
+        "task_id": "T9-explore-pack-53014-cmdi",
+        "reason": "repair history / clean filter"
+      }
+    ],
+    "total_messages_chars": 594896,
+    "file_kb": 611
+  },
+  "training_2k_11samples": {
+    "out": "D:\\chatgpt\\mango-agent\\local-model\\training\\qwen2.5-3b-lora-pilot-2k",
+    "examples": 11,
+    "steps": 22,
+    "epochs": 2,
+    "max_seq_len": 2048,
+    "peak_cuda_allocated_gb": 6.59,
+    "elapsed_seconds": 172.4,
+    "loss_first": 1.9366,
+    "loss_last": 1.3055,
+    "mean_epoch1": 1.856,
+    "mean_epoch2": 1.552,
+    "summary": "bench/distill-lora-3b-train-summary-2k-20261223.json"
+  },
+  "training_v2_2k_26samples": {
+    "out": "D:\\chatgpt\\mango-agent\\local-model\\training\\qwen2.5-3b-lora-pilot-v2-2k",
+    "examples": 26,
+    "steps": 52,
+    "epochs": 2,
+    "max_seq_len": 2048,
+    "peak_cuda_allocated_gb": 6.76,
+    "elapsed_seconds": 411.0,
+    "loss_first": 2.3065,
+    "loss_last": 1.8073,
+    "mean_epoch1": 1.664,
+    "mean_epoch2": 1.413,
+    "summary": "bench/distill-lora-3b-train-summary-v2-2k-20261223.json"
+  },
+  "e1_results": {
+    "baseline_3b": {
+      "status": "completed",
+      "rounds": 3,
+      "tools": 2,
+      "requests": 3,
+      "seconds": 88.6,
+      "repairs": 2,
+      "used_fwsift": false
+    },
+    "teacher_deepseek": {
+      "status": "completed",
+      "rounds": 3,
+      "tools": 3,
+      "requests": 3,
+      "seconds": 11.0,
+      "used_fwsift": true
+    },
+    "lora_1536_11samples": {
+      "status": "budget_exhausted",
+      "rounds": 3,
+      "tools": 2,
+      "requests": 4,
+      "seconds": 141.2,
+      "repairs": 0,
+      "used_fwsift": false,
+      "note": "repeated scan/search duplicates"
+    },
+    "lora_2048_11samples": {
+      "run_dir": "runs/distill-student-3b-lora-2k-E1-tool-discover-credentials-114515",
+      "status": "completed",
+      "rounds": 3,
+      "tools": 2,
+      "requests": 4,
+      "seconds": 215.4,
+      "repairs": 1,
+      "used_fwsift": false
+    },
+    "lora_v2_2048_26samples": {
+      "run_dir": "runs/distill-student-3b-lora-v2-E1-tool-discover-credentials-115807",
+      "status": "completed",
+      "rounds": 3,
+      "tools": 2,
+      "requests": 3,
+      "seconds": 197.1,
+      "repairs": 0,
+      "used_fwsift": true,
+      "quality_note": "used fwsift like teacher and needed no repair; but summary is inconsistent (\"未发现可直接用于 rootfs 的工具\" despite successful scan) and citation only E0001, not E0002 -> still unreliable, not ready to deploy"
+    }
+  },
+  "conclusion": [
+    "Custom assistant-only loss made 2048 training work (2k/11 samples in 172s; 26 samples in 411s), but 4096 was still impractical on 6GB.",
+    "Expanded data (11 -> 26 samples) improved E1 from budget_exhausted (1536) / repair-needing-no-fwsift (2k-11) to completed + fwsift + no repair (v2).",
+    "But v2 E1 summary is factually inconsistent and misses the scan evidence citation; quality still below teacher and not ready for deployment.",
+    "0 E1 still a single held-out task; E2 pending because IDA MCP was down. Need more data (100+ runs), longer context (4k+) and cloud GPU for meaningful quality; or DPO/repair training."
+  ],
+  "next": [
+    "scale dataset to 100+ runs (IDA up: more live explore; now use pack/tool-discover)",
+    "evaluate E2 when IDA MCP is available",
+    "try DPO/repair negatives; or train at 4k on cloud GPU",
+    "do not deploy v2 adapter yet"
+  ],
+  "tests": {
+    "full_suite": 495,
+    "note": "agent code untouched in this round; training scripts only"
+  }
+}

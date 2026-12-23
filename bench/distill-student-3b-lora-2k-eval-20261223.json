@@ -1,0 +1,44 @@
+{
+  "schema": "distill-runs/1",
+  "config": "D:\\chatgpt\\mango-agent\\local-model\\config.student.3b.lora.live.json",
+  "label": "student-3b-lora-2k",
+  "runs": [
+    {
+      "task_id": "E1-tool-discover-credentials",
+      "split": "eval",
+      "kind": "tool-discover",
+      "config": "D:\\chatgpt\\mango-agent\\local-model\\config.student.3b.lora.live.json",
+      "command": [
+        "C:\\Users\\hp\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\python\\python.exe",
+        "-X",
+        "utf8",
+        "D:\\chatgpt\\mango-sync\\agent.py",
+        "--config",
+        "D:\\chatgpt\\mango-agent\\local-model\\config.student.3b.lora.live.json",
+        "tool-discover",
+        "先离线检索适合检查固件默认凭据、密钥和弱加固的工具，再对 D:\\chatgpt\\ac15-reference\\squashfs-root 做一次只读 quick-check 扫描，最后给出 tool_recommendations 与 hint 边界说明。",
+        "--objective",
+        "fast",
+        "--max-rounds",
+        "3",
+        "--max-tools",
+        "6",
+        "--tools",
+        "plugin.toolsearch.search,plugin.fwsift.scan,plugin.firmware-auditor.scan",
+        "--run-dir",
+        "D:\\chatgpt\\mango-sync\\runs\\distill-student-3b-lora-2k-E1-tool-discover-credentials-114515"
+      ],
+      "exit_code": 0,
+      "seconds": 215.4,
+      "run_dir": "D:\\chatgpt\\mango-sync\\runs\\distill-student-3b-lora-2k-E1-tool-discover-credentials-114515",
+      "status": "completed",
+      "rounds": 3,
+      "tool_calls": 2,
+      "review_status": "insufficient_evidence",
+      "json_repairs": 1,
+      "model_requests": 4,
+      "evidence_n": 2,
+      "output_tail": "Run directory: D:\\chatgpt\\mango-sync\\runs\\distill-student-3b-lora-2k-E1-tool-discover-credentials-114515\nStatus: completed\nReview: insufficient_evidence - 固件根文件系统目录已通过只读静态审计，未发现固件默认凭据、密钥或弱加固问题。\nTool recommendations: [{\"tool\": \"plugin.firmware-auditor.scan\", \"used\": true, \"why\": \"此工具用于执行只读静态审计，符合任务需求\"}]\n"
+    }
+  ]
+}

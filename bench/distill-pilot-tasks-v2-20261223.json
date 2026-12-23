@@ -1,0 +1,77 @@
+{
+  "schema": "distill-pilot-tasks/1",
+  "date": "2026-12-23",
+  "description": "Second pilot batch for teacher distillation: extra tool-discover tasks and evidence-pack explore tasks (IDA MCP was down). Held-out E1/E2 in distill-pilot-tasks-20261222.json stay untouched.",
+  "binary": "D:\\chatgpt\\cross-fw\\tenda-ac18\\httpd-rebuild.bin",
+  "rootfs": "D:\\chatgpt\\ac15-reference\\squashfs-root",
+  "budgets": {"objective": "fast", "max_evidence_chars": 16000, "server_context": 24576},
+  "explore_tools": "decompile,decompiler_info,def_use,callers,callees,xrefs,function_by_name,function_at,functions,string_page,strings,extract_chains,entry_role,classify_source",
+  "tasks": [
+    {
+      "id": "T5-tool-discover-fwsift-quickcheck",
+      "split": "train",
+      "kind": "tool-discover",
+      "task": "先用 plugin.toolsearch.search（online=false）查找适合检查固件默认凭据、私钥和弱加固的已接入工具；选择一个工具对 D:\\chatgpt\\ac15-reference\\squashfs-root 做只读 quick-check 扫描；最后给出 tool_recommendations 与 hint 边界说明。",
+      "tools": "plugin.toolsearch.search,plugin.fwsift.scan,plugin.firmware-auditor.scan",
+      "max_rounds": 3,
+      "max_tools": 5
+    },
+    {
+      "id": "T6-tool-discover-rootfs-sbom",
+      "split": "train",
+      "kind": "tool-discover",
+      "task": "为固件 rootfs 找适合做 ELF 加固检查、文件权限/凭据审计和 SBOM 线索收集的工具；对 D:\\chatgpt\\ac15-reference\\squashfs-root 做只读扫描并给出推荐与 hint 说明。",
+      "tools": "plugin.toolsearch.search,plugin.firmware-auditor.scan,plugin.fwsift.scan",
+      "max_rounds": 3,
+      "max_tools": 6
+    },
+    {
+      "id": "T7-tool-discover-discovery-only",
+      "split": "train",
+      "kind": "tool-discover",
+      "task": "只做工具发现：从本地索引里推荐适合固件 rootfs 静态安全审计的工具，不需要实际扫描；说明哪些已接入、哪些未接入，并给出 tool_recommendations。",
+      "tools": "plugin.toolsearch.search",
+      "max_rounds": 2,
+      "max_tools": 2
+    },
+    {
+      "id": "T8-tool-discover-rootfs-audit-rephrase",
+      "split": "train",
+      "kind": "tool-discover",
+      "task": "请帮我从本地离线索引选一个已接入工具，对 D:\\chatgpt\\ac15-reference\\squashfs-root 做只读的固件安全态势检查，重点关注 rootfs 权限、密钥与 ELF 加固；结束后给推荐并说明只是 hint。",
+      "tools": "plugin.toolsearch.search,plugin.firmware-auditor.scan,plugin.fwsift.scan",
+      "max_rounds": 3,
+      "max_tools": 5
+    },
+    {
+      "id": "T9-explore-pack-53014-cmdi",
+      "split": "train",
+      "kind": "explore",
+      "seed": "0x53014",
+      "focus": "cmdi",
+      "task": "基于预计算证据包对 fromAdvSetLanip (0x53014) 做只读查证：看 callers/xrefs/def_use，调用 extract_chains 和 entry_role 验证请求来源与 sink 链；证据不足就 finish insufficient_evidence 并给 findings 列表。",
+      "max_rounds": 4,
+      "max_tools": 12
+    },
+    {
+      "id": "T10-explore-pack-4257c-general",
+      "split": "train",
+      "kind": "explore",
+      "seed": "0x4257c",
+      "focus": "general",
+      "task": "对证据包中的 sub_42210 (0x4257c) 做只读静态分析：观察其功能、callers/xrefs 与 extract_chains/entry_role/classify_source 的结果；若无法证明漏洞就 finish insufficient_evidence，不要编造 supported。",
+      "max_rounds": 4,
+      "max_tools": 12
+    },
+    {
+      "id": "T11-explore-pack-53014-general",
+      "split": "train",
+      "kind": "explore",
+      "seed": "0x53014",
+      "focus": "general",
+      "task": "对 fromAdvSetLanip (0x53014) 做只读多轮取证：分析入口角色、请求输入、数据流和可能危险操作；用尽可用证据后给出 insufficient_evidence / findings 与 missing_evidence。",
+      "max_rounds": 4,
+      "max_tools": 12
+    }
+  ]
+}

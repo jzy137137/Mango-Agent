@@ -151,6 +151,10 @@ def main():
                                       'gate_proj', 'up_proj', 'down_proj'])
     model = get_peft_model(model, lora)
     model.train()
+    # For assistant-only loss we bypass the full-sequence logits projection:
+    # only hidden states at answer positions are projected to vocab, which
+    # removes the [seq, 151936] logits tensor that caused 4096-token OOM on 6GB.
+    base_model = model.get_base_model() if hasattr(model, 'get_base_model') else model
     trainable = [p for p in model.parameters() if p.requires_grad]
     trainable_count = sum(p.numel() for p in trainable)
     print('trainable params', trainable_count, 'allocated GB', round(torch.cuda.memory_allocated() / 1e9, 2), flush=True)
@@ -184,8 +188,17 @@ def main():
         for i, index in enumerate(order):
             batch = collate([examples[index]], tokenizer.pad_token_id)
             batch = {k: v.to('cuda') for k, v in batch.items()}
-            outputs = model(**batch)
-            loss = outputs.loss
+            hidden = base_model.model(input_ids=batch['input_ids'],
+                                      attention_mask=batch['attention_mask'],
+                                      use_cache=False).last_hidden_state
+            labels = batch['labels']
+            # Causal LM shift: hidden[t] predicts labels[t+1].
+            shift_hidden = hidden[:, :-1, :]
+            shift_labels = labels[:, 1:]
+            answer_mask = shift_labels != -100
+            selected = shift_hidden[answer_mask]
+            logits = base_model.lm_head(selected)
+            loss = torch.nn.functional.cross_entropy(logits.float(), shift_labels[answer_mask])
             (loss / args.grad_accum).backward()
             item = {'epoch': epoch + 1, 'step': i + 1, 'loss': round(float(loss.detach().cpu()), 4),
                     'id': examples[index]['id'], 'tokens': len(examples[index]['input_ids'])}
@@ -196,7 +209,7 @@ def main():
                 optimizer.step()
                 optimizer.zero_grad()
                 scheduler.step()
-            del batch, outputs, loss
+            del batch, hidden, selected, logits, loss
             torch.cuda.empty_cache()
         if (len(order) % args.grad_accum) != 0:
             torch.nn.utils.clip_grad_norm_(trainable, 1.0)
