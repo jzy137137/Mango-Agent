@@ -156,5 +156,25 @@
     "error": "HTTP 500 服务端错误",
     "server_error": "CUDA out of memory in HF adapter server: tried to allocate 5.11 GiB on 6GB at first 28KB prompt (~prefill logits/KV)",
     "conclusion": "E2 LoRA eval still pending; HF 4-bit adapter server cannot do long-context generation on 6GB (llama.cpp server handled 24k context for base model, but cannot load PEFT adapter). Need merged GGUF conversion or cloud GPU for E2 LoRA eval."
+  },
+  "e2_gguf_lora_attempt": {
+    "timestamp": "2026-12-23 12:13-12:32",
+    "route": "PEFT adapter -> convert_lora_to_gguf.py -> lora-v2-2k-f16.gguf (59.9MB) -> llama-server -m 3B Q4_K_M --lora ... -c 24576",
+    "run_dir": "runs/explore-20261223-121357-58d1e5",
+    "status": "model_error",
+    "rounds": 4,
+    "tool_calls": 5,
+    "model_requests": 5,
+    "seconds": 1129.1,
+    "json_repairs": [
+      {
+        "round": 4,
+        "error": "Autonomous finish requires findings list",
+        "repaired": true
+      }
+    ],
+    "error": "模型输出被截断，请增加输出 token 限制或关闭思考模式",
+    "trajectory_summary": "R1/R2 repeatedly requested decompile(0x2f240) (duplicate_request); gate retries also duplicate; R3 retry finally called extract_chains+entry_role; R4 again decompile+extract_chains duplicates; finish attempt/repair hit output length limit at max_tokens 1024 -> model_error",
+    "conclusion": "GGUF-LoRA route works technically (can run long context on llama.cpp), but the v2 LoRA E2 behavior is poor: duplicate decompile loop and truncated output; E2 LoRA still failed. Base 3B E2 was budget_exhausted; teacher E2 was supported."
   }
 }
