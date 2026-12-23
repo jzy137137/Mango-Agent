@@ -50,10 +50,13 @@ def load_context(truth_path, neg_path):
     return truth, by_addr, cve_to_func, neg_addrs
 
 
-def select_candidates(roles_path, role='handler', limit=None, offset=0):
+def select_candidates(roles_path, role='handler', limit=None, offset=0, order='address'):
     data = json.loads(Path(roles_path).read_text(encoding='utf-8'))
     rows = [c for c in data.get('candidates') or [] if c.get('role') == role]
-    rows.sort(key=lambda c: int(c['address'], 16))
+    if order == 'sink_count':
+        rows.sort(key=lambda c: (-len(c.get('sinks') or []), int(c['address'], 16)))
+    else:
+        rows.sort(key=lambda c: int(c['address'], 16))
     rows = rows[offset:]
     if limit is not None:
         rows = rows[:limit]
@@ -153,6 +156,7 @@ def summarize(runs, *, selected_n, truth_in_selected, negatives_in_selected, cve
     fp = [r for r in runs if r.get('non_truth_supported')]
     neg_hits = [r for r in runs if r.get('negative_hit')]
     cves = sorted({c for r in tp for c in (r.get('cves') or [])})
+    truth_in_processed = sum(1 for r in runs if r.get('truth'))
     def mean(key):
         vals = [r[key] for r in runs if r.get(key) is not None]
         return round(sum(vals) / len(vals), 2) if vals else None
@@ -164,6 +168,9 @@ def summarize(runs, *, selected_n, truth_in_selected, negatives_in_selected, cve
         'completed': sum(1 for r in runs if r.get('status') == 'completed'),
         'model_error': sum(1 for r in runs if r.get('status') == 'model_error'),
         'truth_supported': len(tp),
+        'truth_in_processed': truth_in_processed,
+        'recall_over_processed_truth': (round(len(tp) / truth_in_processed, 4)
+                                        if truth_in_processed else None),
         'recall_over_selected_truth': round(len(tp) / truth_in_selected, 4) if truth_in_selected else None,
         'recall_over_all_truth35': round(len(tp) / 35, 4),
         'cves_supported': len(cves), 'cve_recall_over_43': round(len(cves) / len(cve_to_func), 4),
@@ -177,11 +184,11 @@ def summarize(runs, *, selected_n, truth_in_selected, negatives_in_selected, cve
         'total_model_requests': sum(r.get('model_requests') or 0 for r in runs),
         'total_tokens': sum(r.get('total_tokens') or 0 for r in runs),
         'total_seconds_wall': round(sum(r.get('seconds_wall') or 0 for r in runs), 1),
-        'truth_supported_names': sorted(r['truth_name'] for r in tp),
-        'truth_missed_names': sorted(by['name'] for a, by in []),
-        'non_truth_supported_cases': [{'name': r['name'], 'address': r['address'],
+        'truth_supported_names': sorted(r.get('truth_name') for r in tp),
+        'truth_missed_names': [],
+        'non_truth_supported_cases': [{'name': r.get('name'), 'address': r.get('address'),
                                         'titles': r.get('supported_titles')} for r in fp],
-        'negative_hit_cases': [r['name'] for r in neg_hits],
+        'negative_hit_cases': [r.get('name') for r in neg_hits],
     }
 
 
@@ -225,6 +232,8 @@ def main():
     p.add_argument('--role', default='handler')
     p.add_argument('--offset', type=int, default=0)
     p.add_argument('--limit', type=int)
+    p.add_argument('--order', choices=['address', 'sink_count'], default='address',
+                   help='candidate order; sink_count processes multi-sink handlers first')
     p.add_argument('--focus', choices=['cmdi', 'overflow', 'general'], default='general')
     p.add_argument('--objective', default='fast')
     p.add_argument('--max-rounds', type=int)
@@ -237,7 +246,8 @@ def main():
     args = p.parse_args()
     truth, by_addr, cve_to_func, neg_addrs = load_context(args.truth, args.negatives)
     binary = args.binary or truth.get('binary')
-    candidates = select_candidates(args.candidates, args.role, args.limit, args.offset)
+    candidates = select_candidates(args.candidates, args.role, args.limit, args.offset,
+                                   order=args.order)
     selected_truth = sum(1 for c in candidates if _hex(c['address']) in by_addr)
     selected_neg = sum(1 for c in candidates if _hex(c['address']) in neg_addrs)
     record_path = Path(args.record) if args.record else (ROOT / 'bench' / f'accuracy-blind-ranked-{args.label}.json')
