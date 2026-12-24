@@ -1,0 +1,46 @@
+{
+  "schema": "dlink-m60-uid-gate-analysis/1",
+  "gate": {
+    "apps": [
+      "sub_3BB40",
+      "sub_3BC30"
+    ],
+    "steps": [
+      "sub_3F230(uid) lookup in session table using strncmp(i, uid, 0x18)",
+      "if found, sub_3F750(session, request) -> 0=ACCEPTED else 401; missing session -> 401 (ResponseCode field +0x170=401)"
+    ]
+  },
+  "session_creation": {
+    "function": "sub_2FFE0",
+    "details": "64 random chars from an alphabet, terminated; +0x41 gets 16 hex chars from tv_usec/tv_sec/tid/remote_port; rand seeded via srand(tid+time) on first use; later sub_3F750 parses User-Agent, prints a 16-char prefix, computes SHA256/HMAC with stored secret and compares, then stores a timestamp."
+  },
+  "probes": {
+    "no_cookie": "HTTP/1.1 0 empty on /flupl/restore",
+    "uid_values_tried": [
+      "",
+      "0",
+      "1",
+      "2",
+      "admin",
+      "user",
+      "1234567890",
+      "1798120000"
+    ],
+    "epoch_bruteforce": "time.time() +/-120 all HTTP/1.1 0; no hit",
+    "path_guesses": [
+      "/uir/start.htm",
+      "/uir/",
+      "/index.html",
+      "/login",
+      "/login.cgi",
+      "/login.htm",
+      "/uir/login.htm",
+      "/login.asp",
+      "/index.asp",
+      "/wizard",
+      "/uir/wizard.htm"
+    ],
+    "path_guesses_result": "all HTTP/1.1 404; rootfs has no HTML/JS web root files (find returned none), so UI paths cannot be served in this extracted rootfs"
+  },
+  "conclusion": "uid is a loaded session identifier (first 24 chars), not a raw epoch. Need produce a valid session via login or a still-unidentified unauth endpoint; numeric guesses and simple epoch brute failed."
+}
