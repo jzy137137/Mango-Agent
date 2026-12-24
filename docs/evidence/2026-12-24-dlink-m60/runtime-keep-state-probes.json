@@ -1,0 +1,50 @@
+{
+  "schema": "dlink-m60-runtime-keep-state-probes/1",
+  "harness": "stock csman state restored from www.tgz; no memory patch",
+  "sub_7A660": {
+    "source_file": "/etc/tr_conf.json (missing in extracted rootfs)",
+    "written_json": {
+      "cwmp": {
+        "cpe": {
+          "url": "http://M60_TR069_TEST"
+        }
+      }
+    },
+    "action_try": [
+      "GetTR069Settings",
+      "GetTR069Settings_get",
+      "GetTR069Setting",
+      "TR069",
+      "GetTR069"
+    ],
+    "result": "all 16 one-nibble API-AUTH prefixes returned HTTP 400 empty body for each action; action not reachable via DHMAPI bypass; sub_7A660 not triggered"
+  },
+  "sub_4D430_sub_91B20": {
+    "source_file": "/tmp/topology_json (cJSON parser sub_D8F40 -> sub_D9180/sub_D78A0 linked-list lookup, array count sub_D9110, index sub_D9140)",
+    "written_json": {
+      "topology information": [
+        {
+          "AL MAC": "ALMAC_TEST_AA",
+          "BH Info": [
+            {
+              "connected iface addr": "IFACE_TEST_BB"
+            }
+          ]
+        }
+      ]
+    },
+    "reachable_actions": {
+      "GetClientInfo": "prefix hit -> HTTP 200 body_len=373; ClientInfoLists empty; ALMAC/IFACE not reflected",
+      "GetClientInfov2": "prefix hit -> HTTP 200 body_len=381",
+      "GetMeshSettings": "prefix hit -> HTTP 200 body_len=490"
+    },
+    "result": "all three actions reachable via auth-bypass helper but no client/mesh entries from synthetic topology; minimal JSON shape not accepted or missing required data; dynamic source condition not yet satisfied"
+  },
+  "sub_A2FA0": {
+    "action_try": [
+      "GetUplinkInterface"
+    ],
+    "result": "all 16 prefixes HTTP 400 empty body; action not reachable via DHMAPI bypass; not triggered"
+  },
+  "next": "verify topology_json required field shape (maybe nested Radio Info/BSSINFO); find correct TR069/Uplink action names or HNAP path; do not claim these 4 dynamic confirmed"
+}
