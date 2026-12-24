@@ -67,5 +67,14 @@
     "httpd_log": "[GetUplinkInterface] is not required in current mode[WirelessRouter] for this model (repeated for all 16 prefix attempts)",
     "mode_sweep": "tried all 12 mode bitmasks via explicit in-memory sub_3EE50 patch; all GetUplinkInterface attempts 400/no accepted prefix; still unavailable via DHMAPI action"
   },
-  "next": "verify topology_json required field shape (maybe nested Radio Info/BSSINFO); find correct TR069/Uplink action names or HNAP path; do not claim these 4 dynamic confirmed"
+  "next": "verify topology_json required field shape (maybe nested Radio Info/BSSINFO); find correct TR069/Uplink action names or HNAP path; do not claim these 4 dynamic confirmed",
+  "hnap_route_probe": {
+    "js_finding": "SOAPAction.js selects /HNAP1/ only when currentDevice.featureHNAPUsed; otherwise /DHMAPI/; M60 DHMAPI login/requests work and HNAP1 routes are not registered",
+    "http_probe": {
+      "/HNAP1/": "HTTP 404",
+      "/hnap1/": "HTTP 404",
+      "/hnap/": "HTTP 404"
+    },
+    "conclusion": "no usable HNAP entry found for the gated TR069/Uplink actions on M60 1.20B02"
+  }
 }
