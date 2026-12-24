@@ -6,5 +6,31 @@
   "process_exit": 255,
   "stdout_stderr": "empty",
   "static_cause": "main sub_203F0 calls sub_2C9B0; sub_2C9B0 open_csman() failure returns -1 -> main 0xffffffff (255). Need csman shared-memory service before httpd can start.",
-  "next": "start/provide csman service or emulate its shmem state; then bootstrap/login and validate /flupl/restore CVE-2026-152164 candidate"
+  "next": "start/provide csman service or emulate its shmem state; then bootstrap/login and validate /flupl/restore CVE-2026-152164 candidate",
+  "workaround_chroot_csman": {
+    "steps": [
+      "mkdir -p rootfs/tmp/csman (volatile dir missing after extraction)",
+      "unshare -Urn with dummy br0 192.168.0.1/24",
+      "chroot rootfs /qemu-aarch64-static /usr/sbin/csmanuds -p /var/run/csman.pid (logs Cannot open /dev/mtd2 but stays alive, creates /tmp/csman/s)",
+      "chroot rootfs /qemu-aarch64-static /usr/bin/httpd"
+    ],
+    "result": "port 80 listens (LISTEN *:80); GET / returns HTTP/1.1 404 Not Found with the standard error page; httpd startup no longer exit255",
+    "limits": "csmanuds reports missing /dev/mtd2 (volatile config store absent)",
+    "manual": "needs chroot wrapper; find_runtime prefix alone is not chrooted"
+  },
+  "flupl_gate_probe": {
+    "path": "/flupl/restore",
+    "without_cookie": "HTTP/1.1 0 (empty body) for GET and benign multipart POST",
+    "tried_uid_values": [
+      "",
+      "0",
+      "1",
+      "2",
+      "admin",
+      "user",
+      "1234567890",
+      "1798120000"
+    ],
+    "result": "all HTTP/1.1 0; no oracle difference; valid uid cookie/algorithm still to find"
+  }
 }
