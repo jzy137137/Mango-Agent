@@ -1,0 +1,31 @@
+{
+  "schema": "dir825-global-state-witness/1",
+  "target": "D-Link DIR-825 Rev.B 2.10",
+  "binary_sha256": "6e6b2590d291be3c0cadea95e2dd82ee0b28c7e0c9802511bda970f5d97c508f",
+  "profile": "data/reviewed-profiles/6e6b2590d291be3c0cadea95e2dd82ee0b28c7e0c9802511bda970f5d97c508f.json",
+  "cve": "CVE-2020-10213",
+  "path": "get_cgi(wps_sta_enrollee_pin) -> global enrollee -> return_wps_sta_enrollee_pin -> set_sta_enrollee_pin(a1) -> sprintf(v3, \"wsc_cfg pin %s\", a1) -> system(v3)",
+  "study_callee": {
+    "address": "0x430038",
+    "before": {"decision": "unresolved", "chains": 0},
+    "after": {"decision": "filtered", "keep_count": 1, "confirmed": true, "filter_reason": "no-entry-chain", "chain_engine": "global_state"}
+  },
+  "study_handler": {
+    "address": "0x413c60",
+    "endpoint": ["/set_sta_enrollee_pin.cgi", "/client_pin.cgi"],
+    "before": {"decision": "review", "keep_count": 2, "confirmed": false},
+    "after": {"decision": "keep", "keep_count": 3, "confirmed": true, "entry_role": "handler", "entry_via": "m2-structured-table", "dynamic_queue_chain": 3, "dynamic_queue_source": "wps_sta_enrollee_pin", "dynamic_queue_sink": "system"}
+  },
+  "dynamic_attempt": {
+    "report": "runs/dlink-dir825-20261224/deep-static/413c60-witness/report.json",
+    "rootfs": "/home/vboxuser/cross-fw/dlink-dir825/rootfs2",
+    "host": "192.168.0.1",
+    "max_payloads": 6,
+    "cmd": "touch /tmp/dir825_set_sta_pwn",
+    "check": "/tmp/dir825_set_sta_pwn",
+    "verdicts": {"dynamic_no_crash": 2, "dynamic_crash": 0, "dynamic_confirmed": 0},
+    "row_results": "resp_len=0, no-crash, exit=None",
+    "interpretation": "inconclusive: endpoint likely rejected the unauthenticated request; do not treat this no-crash as exploit or absence evidence"
+  },
+  "note": "Global-state witnesses are reviewed source-level evidence, not live proof. First run Study failed with KeyError 'code' in report.markdown because reviewed witnesses had no code excerpt; fixed to use .get('code','')."
+}

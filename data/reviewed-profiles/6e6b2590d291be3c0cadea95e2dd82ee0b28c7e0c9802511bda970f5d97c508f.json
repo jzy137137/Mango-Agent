@@ -1,0 +1,89 @@
+{
+  "schema": "fwmap-inspired-api-profile/1",
+  "limitations": "Reviewed DIR-825 Rev.B 2.10 HTTPD global-state witnesses. Function names and addresses live in this firmware data file; engine code is vendor-neutral. These are reviewed source-level witnesses, not live exploit proof.",
+  "global_state_chains": [
+    {
+      "function": "set_sta_enrollee_pin",
+      "address": "0x430038",
+      "source": {
+        "api": "get_cgi",
+        "kind": "external_direct",
+        "source_param": "wps_sta_enrollee_pin",
+        "weak": false
+      },
+      "sink": {
+        "api": "system",
+        "arguments": [
+          "v3"
+        ],
+        "argument_index": 0,
+        "via": "v3",
+        "sink_category": "cmdi"
+      },
+      "sink_verified": true,
+      "path": [
+        {
+          "kind": "global_state_write",
+          "function": "sub_413C60",
+          "global": "enrollee",
+          "source_param": "wps_sta_enrollee_pin",
+          "evidence": "sub_413C60: v4 = get_cgi(\"wps_sta_enrollee_pin\"); enrollee = v4"
+        },
+        {
+          "kind": "global_state_read",
+          "function": "return_wps_sta_enrollee_pin",
+          "global": "enrollee",
+          "argument_index": 0,
+          "to": "set_sta_enrollee_pin"
+        },
+        {
+          "kind": "command_sink",
+          "function": "set_sta_enrollee_pin",
+          "sink": "system",
+          "format": "wsc_cfg pin %s"
+        }
+      ],
+      "note": "CVE-2020-10213: /set_sta_enrollee_pin.cgi handler sub_413C60 stores get_cgi(wps_sta_enrollee_pin) in global enrollee; return_wps_sta_enrollee_pin then calls set_sta_enrollee_pin(enrollee), which does sprintf(v3, \"wsc_cfg pin %s\", a1) and system(v3)."
+    },
+    {
+      "function": "sub_413C60",
+      "address": "0x413c60",
+      "source": {
+        "api": "get_cgi",
+        "kind": "external_direct",
+        "source_param": "wps_sta_enrollee_pin",
+        "weak": false
+      },
+      "sink": {
+        "api": "system",
+        "arguments": [
+          "v11"
+        ],
+        "argument_index": 0,
+        "via": "v11",
+        "sink_category": "cmdi"
+      },
+      "sink_verified": true,
+      "path": [
+        {
+          "kind": "global_state_write",
+          "function": "sub_413C60",
+          "global": "enrollee",
+          "source_param": "wps_sta_enrollee_pin"
+        },
+        {
+          "kind": "fork_child_global_state_read",
+          "function": "sub_413C60",
+          "global": "enrollee"
+        },
+        {
+          "kind": "command_sink",
+          "function": "sub_413C60",
+          "sink": "system",
+          "format": "wpatalk ath%%d 'configthem pin=%%s' ..."
+        }
+      ],
+      "note": "CVE-2020-10213: the handler reads get_cgi(wps_sta_enrollee_pin), stores it in global enrollee, then the forked child sprintf+system uses enrollee."
+    }
+  ]
+}

@@ -14,6 +14,7 @@ from mango.analysis.flow_analysis import Extractor, masked, split_args, statemen
 from mango.analysis import endpoint_analysis
 from mango.analysis import page_endpoint_analysis
 from mango.analysis import object_dispatch_taint
+from mango.analysis import global_state_taint
 from mango.rules import fact_rules
 from mango.rules import triage
 from mango.analysis import auth_catalog
@@ -1250,6 +1251,8 @@ class Pipeline:
             rows.append(chain)
         rows.extend(object_dispatch_taint.chains_for_function(
             self.api_profile, body.get('name', ''), self.address))
+        rows.extend(global_state_taint.chains_for_function(
+            self.api_profile, body.get('name', ''), self.address))
         return rows
 
     def run(self, routes=(), use_model=False):
@@ -1644,7 +1647,7 @@ class Pipeline:
                          f'- 输入源：{chain["source"]["api"]}（{chain["source"]["kind"]}）',
                          f'- 危险操作：{chain["sink"]["api"]} @ {chain["sink"]["function_address"]}',
                          f'- 优先级理由：{"；".join(risk.get("reasons", [])) or "没有生成评分"}',
-                         '', '```c', chain['sink']['code'], '```', '',
+                         '', '```c', chain['sink'].get('code', ''), '```', '',
                          '容量与写入描述（不等同于溢出证明）：', '',
                          '```json', json.dumps(chain.get('memory_write'), ensure_ascii=False, indent=2), '```', '',
                          '判定及缺失证据：', '', '```json',
