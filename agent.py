@@ -782,7 +782,39 @@ def request_packet(state, config):
     item_cap = prompt_compact.evidence_item_cap(config)
     observed = []
     omitted = []
-    for e in reversed(state["evidence"]):
+    # Pin essential candidate evidence: long accurate/maximum runs may make
+    # many tool calls, and reverse-order truncation otherwise drops the initial
+    # entry_role / extract_chains / classify_source.  The model then wrongly
+    # reports "no chain/role evidence" although it collected them earlier.
+    candidate_name = _seeded_candidate_name(state).casefold()
+    candidate = (state.get('candidate') or {}).get('function') or {}
+    candidate_addr = _normalize_address(candidate.get('address') or '')
+    if not candidate_addr:
+        m = re.search(r'(?:候选函数|seed 指定的函数)\s+\S+\s+(0x[0-9a-fA-F]+)',
+                      str((state.get('task') or {}).get('goal') or ''))
+        candidate_addr = _normalize_address(m.group(1)) if m else ''
+    pinned = []
+    if candidate_name or candidate_addr:
+        for e in state.get("evidence") or []:
+            tool = e.get('tool'); args = e.get('args') or {}
+            if not e.get('ok'):
+                continue
+            if tool == 'entry_role':
+                nm = str(args.get('name') or '').casefold()
+                if not candidate_name or nm == candidate_name:
+                    pinned.append(e)
+            elif tool == 'extract_chains':
+                if not candidate_addr or _normalize_address(args.get('address')) == candidate_addr:
+                    pinned.append(e)
+            elif tool == 'classify_source':
+                nm = str(args.get('name') or '').casefold()
+                if candidate_name and nm == candidate_name:
+                    pinned.append(e)
+    # keep a bounded number of the most recent pinned items
+    pinned = pinned[-6:]
+    pinned_ids = {e.get('id') for e in pinned}
+    ordered = pinned + [e for e in reversed(state["evidence"]) if e.get('id') not in pinned_ids]
+    for e in ordered:
         if remaining < 300:
             omitted.append(e["id"])
             continue
@@ -847,7 +879,12 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          'a chain from a configuration API (GetValue / config getter) to '
                          'doSystemCmd/system/popen may be supported when the chain is real and '
                          'the finding explains the config path. This does not make unrelated '
-                         'config-only evidence supported; cite the chain.')
+                         'config-only evidence supported; cite the chain. Before supporting it, '
+                         'verify the config key is externally writable: use strings(query=<key/name>) '
+                         'and xrefs(address) to locate writers (e.g. SetValue(key, ...)), then check '
+                         'the writer is a request handler using request data; cite both the writer '
+                         'evidence and the config→command chain. If no writer evidence, finish '
+                         'insufficient_evidence.')
     plan = state.get('path_plan')
     if plan and plan.get('actions'):
         instructions += ('\nBounded plan suggestion: ' + ' -> '.join(plan['actions']) +
