@@ -28,7 +28,8 @@
       "keep_count": 2,
       "endpoint": "/apc_client_pin.cgi",
       "sink": "system",
-      "source": "get_cgi"
+      "source": "get_cgi",
+      "post_validation": "live command injection confirmed via /apc_client_pin.cgi wps_pin (CVE-2024-57595 class)"
     },
     {
       "function": "sub_413C60",
@@ -39,7 +40,8 @@
         "/client_pin.cgi"
       ],
       "sink": "system",
-      "source": "get_cgi"
+      "source": "get_cgi",
+      "post_validation": "live command injection confirmed via /set_sta_enrollee_pin.cgi wps_sta_enrollee_pin (CVE-2020-10213)"
     },
     {
       "function": "sub_414134",
@@ -47,7 +49,8 @@
       "keep_count": 4,
       "endpoint": "/ntp_sync.cgi",
       "sink": "system",
-      "source": "get_cgi"
+      "source": "get_cgi",
+      "post_validation": "live ntp_server command injection and long-parameter SIGSEGV (CVE-2019-9122 / CVE-2020-10214)"
     }
   ],
   "unchanged_original_keep": {
@@ -55,5 +58,5 @@
     "address": "0x41b6b0",
     "keep_count": 4
   },
-  "note": "After keep=4 are NOT the same four reference CVEs: only set_basic_api maps to CVE-2025-10666. sub_413C60 (set_sta) maps to CVE-2020-10213; sub_413868 (/apc_client_pin.cgi) and sub_414134 (/ntp_sync.cgi) are newly promoted candidates and have not yet been individually validated."
+  "note": "After keep=4: set_basic_api maps to CVE-2025-10666; sub_413C60 maps to CVE-2020-10213; sub_413868 and sub_414134 have now been dynamically confirmed (see new-keeps-sub414134-sub413868-live.json). No independent new CVE established."
 }
