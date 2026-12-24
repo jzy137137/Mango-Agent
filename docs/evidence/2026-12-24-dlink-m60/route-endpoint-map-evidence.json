@@ -1,0 +1,101 @@
+{
+  "schema": "dlink-m60-reviewed-endpoint-map-evidence/1",
+  "map_file": "data\\dlink-m60-endpoint-map.json",
+  "map_rows": 7,
+  "by_handler": {
+    "0x34c90": [
+      {
+        "endpoint": "/flupl/restore",
+        "action": "",
+        "method": "fwmap-reviewed-public-advisory-and-dynamic",
+        "confidence": "high",
+        "mapping_status": "found"
+      }
+    ],
+    "0x367a0": [
+      {
+        "endpoint": "/flupl/self",
+        "action": "",
+        "method": "fwmap-reviewed-flupl-self-and-dynamic",
+        "confidence": "high",
+        "mapping_status": "found"
+      }
+    ],
+    "0x4d430": [
+      {
+        "endpoint": "/DHMAPI/",
+        "action": "GetClientInfo",
+        "method": "fwmap-reviewed-response-handler",
+        "confidence": "medium",
+        "mapping_status": "found"
+      },
+      {
+        "endpoint": "/DHMAPI/",
+        "action": "GetClientInfov2",
+        "method": "fwmap-reviewed-response-handler",
+        "confidence": "medium",
+        "mapping_status": "found"
+      }
+    ],
+    "0x7a660": [
+      {
+        "endpoint": "/DHMAPI/",
+        "action": "GetTR069Settings",
+        "method": "fwmap-reviewed-response-handler",
+        "confidence": "medium",
+        "mapping_status": "found"
+      }
+    ],
+    "0x91b20": [
+      {
+        "endpoint": "/DHMAPI/",
+        "action": "GetMeshSettings",
+        "method": "fwmap-reviewed-response-handler",
+        "confidence": "medium",
+        "mapping_status": "found"
+      }
+    ],
+    "0xa2fa0": [
+      {
+        "endpoint": "/DHMAPI/",
+        "action": "GetUplinkInterface",
+        "method": "fwmap-reviewed-response-handler",
+        "confidence": "medium",
+        "mapping_status": "found"
+      }
+    ]
+  },
+  "endpoint_aware_study_sub34c90": {
+    "run": "runs/dlink-m60-20261224/endpoint-study-34c90",
+    "decision": "keep",
+    "endpoint_count": 1,
+    "endpoints": [
+      {
+        "endpoint": "/flupl/restore",
+        "handler": "sub_34C90",
+        "handler_address": "0x34c90",
+        "method": "fwmap-reviewed-public-advisory-and-dynamic",
+        "mapping_status": "found",
+        "confidence": "high",
+        "access_conditions_status": "unverified",
+        "evidence": {
+          "source": "fwmap-m2",
+          "refs": [
+            "CVE-2026-152164 public POST /flupl/restore",
+            "stock-state 202 and /tmp/www3/x marker"
+          ]
+        },
+        "gaps": []
+      }
+    ],
+    "entry_role": "unknown",
+    "mapping_gaps": [
+      "Data reference/callback table needs pointer-layout verification: 0x131d38",
+      "未在 ELF 上级目录找到已解包网页目录；跳过网页 action/参数线索"
+    ]
+  },
+  "notes": [
+    "flupl routes high confidence from public advisory and stock-state live; DHMAPI action rows medium confidence from caller/response literal attribution and need request-level confirmation",
+    "entry_role remains unknown: endpoint mapping is present but entry-chain role resolver was not changed"
+  ]
+}

@@ -29,7 +29,7 @@ def load(path, handler_address=None):
         address = _address(endpoint.get("handler"))
         if wanted and address != wanted:
             continue
-        result.append({
+        mapping = {
             "endpoint": endpoint.get("uri", ""),
             "handler": endpoint.get("handler_name", ""),
             "handler_address": address,
@@ -39,5 +39,8 @@ def load(path, handler_address=None):
             "access_conditions_status": "unverified",
             "evidence": {"source": "fwmap-m2", "refs": endpoint.get("refs", [])},
             "gaps": [] if address else ["fwmap 未解析到 handler"],
-        })
+        }
+        if endpoint.get("action"):
+            mapping["action"] = endpoint["action"]
+        result.append(mapping)
     return result

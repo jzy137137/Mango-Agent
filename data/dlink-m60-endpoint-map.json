@@ -1,0 +1,69 @@
+{
+  "schema": "fwmap-m2-reviewed-endpoints/1",
+  "target": "D-Link M60 A1 1.20.B02",
+  "binary_sha256": "a9062879a448dc756ca6319ef6f1432e0b41c83dd693fce4ef369c1f1ad69f9d",
+  "note": "Reviewed post-hoc endpoint attribution for M60. Flupl routes were confirmed live in stock-state; DHMAPI actions are inferred from the caller's response/action literals and need further request-level confirmation. This file is fwmap-m2-shaped and can be passed through config.fwmap_m2_path.",
+  "endpoints": [
+    {
+      "uri": "/flupl/restore",
+      "handler": "0x34c90",
+      "handler_name": "sub_34C90",
+      "confidence": "high",
+      "strategy": "reviewed-public-advisory-and-dynamic",
+      "refs": ["CVE-2026-152164 public POST /flupl/restore", "stock-state 202 and /tmp/www3/x marker"]
+    },
+    {
+      "uri": "/flupl/self",
+      "handler": "0x367a0",
+      "handler_name": "sub_367A0",
+      "confidence": "high",
+      "strategy": "reviewed-flupl-self-and-dynamic",
+      "refs": ["GET /flupl/self?rd=/&query_type=edit&fpath=... dynamic", "stock-state 303 and /tmp/www3/m60_self_pwn marker"]
+    },
+    {
+      "uri": "/DHMAPI/",
+      "action": "GetClientInfo",
+      "handler": "0x4d430",
+      "handler_name": "sub_4D430",
+      "confidence": "medium",
+      "strategy": "reviewed-response-handler",
+      "refs": ["sub_4F4E0 builds GetClientInfoResponse and calls sub_4D430"]
+    },
+    {
+      "uri": "/DHMAPI/",
+      "action": "GetClientInfov2",
+      "handler": "0x4d430",
+      "handler_name": "sub_4D430",
+      "confidence": "medium",
+      "strategy": "reviewed-response-handler",
+      "refs": ["sub_9FEB0 builds GetClientInfov2Response and calls sub_4D430"]
+    },
+    {
+      "uri": "/DHMAPI/",
+      "action": "GetTR069Settings",
+      "handler": "0x7a660",
+      "handler_name": "sub_7A660",
+      "confidence": "medium",
+      "strategy": "reviewed-response-handler",
+      "refs": ["sub_7ABA0 GetTR069Settings_get calls sub_7A660"]
+    },
+    {
+      "uri": "/DHMAPI/",
+      "action": "GetMeshSettings",
+      "handler": "0x91b20",
+      "handler_name": "sub_91B20",
+      "confidence": "medium",
+      "strategy": "reviewed-response-handler",
+      "refs": ["sub_92AB0 builds GetMeshSettingsResponse and calls sub_91B20"]
+    },
+    {
+      "uri": "/DHMAPI/",
+      "action": "GetUplinkInterface",
+      "handler": "0xa2fa0",
+      "handler_name": "sub_A2FA0",
+      "confidence": "medium",
+      "strategy": "reviewed-response-handler",
+      "refs": ["sub_A3550 GetUplinkInterface_get calls sub_A2FA0"]
+    }
+  ]
+}
