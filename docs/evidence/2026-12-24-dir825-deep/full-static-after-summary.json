@@ -1,0 +1,59 @@
+{
+  "schema": "dir825-full-static-after/1",
+  "target": "DIR-825 Rev.B 2.10 httpd 6e6b...c508f",
+  "method": "rerun all 26 candidates affected by m2 structured route mapping (25) or global-state witness (set_sta 0x430038); reused old decisions for 150 unaffected candidates (no code change could affect them)",
+  "affected_rerun": 26,
+  "completed_candidates": 176,
+  "excluded_decompile_failures": 2,
+  "counts": {
+    "before": {
+      "keep": 1,
+      "review": 26,
+      "demoted": 70,
+      "unresolved": 64,
+      "filtered": 15
+    },
+    "after": {
+      "keep": 4,
+      "review": 28,
+      "demoted": 70,
+      "unresolved": 70,
+      "filtered": 4
+    }
+  },
+  "new_keeps": [
+    {
+      "function": "sub_413868",
+      "address": "0x413868",
+      "keep_count": 2,
+      "endpoint": "/apc_client_pin.cgi",
+      "sink": "system",
+      "source": "get_cgi"
+    },
+    {
+      "function": "sub_413C60",
+      "address": "0x413c60",
+      "keep_count": 3,
+      "endpoint": [
+        "/set_sta_enrollee_pin.cgi",
+        "/client_pin.cgi"
+      ],
+      "sink": "system",
+      "source": "get_cgi"
+    },
+    {
+      "function": "sub_414134",
+      "address": "0x414134",
+      "keep_count": 4,
+      "endpoint": "/ntp_sync.cgi",
+      "sink": "system",
+      "source": "get_cgi"
+    }
+  ],
+  "unchanged_original_keep": {
+    "function": "set_basic_api",
+    "address": "0x41b6b0",
+    "keep_count": 4
+  },
+  "note": "After keep=4 are NOT the same four reference CVEs: only set_basic_api maps to CVE-2025-10666. sub_413C60 (set_sta) maps to CVE-2020-10213; sub_413868 (/apc_client_pin.cgi) and sub_414134 (/ntp_sync.cgi) are newly promoted candidates and have not yet been individually validated."
+}
