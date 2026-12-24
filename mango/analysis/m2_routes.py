@@ -9,10 +9,13 @@ import re
 import struct
 
 PREFIXES = ("/goform/", "/cgi-bin/")
+_CGI_TABLE_ROUTE = re.compile(r"^/?[A-Za-z0-9_./-]+\.cgi\*?$")
+_STRUCTURED_ROUTE_CACHE = {}
 
 
 def is_dynamic_route(route):
-    return route.startswith("/goform/") or route.startswith("/cgi-bin/")
+    return (route.startswith("/goform/") or route.startswith("/cgi-bin/")
+            or route.lower().rstrip("*").endswith(".cgi"))
 
 
 class ELFImage:
@@ -122,6 +125,83 @@ def scan_registration(elf, routes, is_code=None):
         if len({item["route"] for item in items}) >= 2:
             found.extend(items)
     return found
+
+
+def structured_table_mappings(ida, binary_path):
+    """Recover handlers from a repeated route-record table.
+
+    DIR-825's table has six words per row:
+      [route*, content-type*, response-header*, shared-pre, handler, shared-post]
+    A fixed "+4 is handler" assumption misses it.  Instead, collect every
+    nearby code pointer and pick the slot whose values vary across rows; the
+    shared pre/post callbacks repeat and cannot be handlers.
+
+    The scan is deliberately conservative: it needs at least two routelike
+    rows and a slot with at least two distinct function addresses covering
+    60% of rows.  It returns Study-compatible mapping evidence, not a claim
+    that the route is reachable without authentication.
+    """
+    cache_key = (str(binary_path), id(ida))
+    if cache_key in _STRUCTURED_ROUTE_CACHE:
+        return _STRUCTURED_ROUTE_CACHE[cache_key]
+    result = []
+    try:
+        elf = ELFImage(binary_path)
+        functions = _function_addresses(ida)
+        rows = []
+        slot_values = {}
+        for offset, word in elf.data_words(include_exec=False):
+            if offset % 4:
+                continue
+            route = elf.read_cstring(word)
+            if not route or not _CGI_TABLE_ROUTE.fullmatch(route):
+                continue
+            candidates = {}
+            for slot in range(1, 6):
+                pos = offset + slot * 4
+                if pos + 4 > len(elf.data):
+                    break
+                value = struct.unpack_from(elf.endian + "I", elf.data, pos)[0]
+                if value in functions:
+                    candidates[slot] = value
+                    slot_values.setdefault(slot, set()).add(value)
+            if len(candidates) >= 2:
+                rows.append((offset, route, candidates))
+        if len(rows) >= 2:
+            slot = max(slot_values, key=lambda item: len(slot_values[item]))
+            distinct = len(slot_values.get(slot, ()))
+            if distinct >= 2 and distinct >= 0.6 * len(rows):
+                seen = set()
+                for offset, route, candidates in rows:
+                    if slot not in candidates:
+                        continue
+                    address = hex(candidates[slot]).lower()
+                    if (route, address) in seen:
+                        continue
+                    seen.add((route, address))
+                    endpoint = route.rstrip("*")
+                    if not endpoint.startswith("/"):
+                        endpoint = "/" + endpoint
+                    result.append({
+                        "endpoint": endpoint,
+                        "handler": None,
+                        "handler_address": address,
+                        "method": "m2-structured-table",
+                        "mapping_status": "found",
+                        "confidence": "medium",
+                        "access_conditions_status": "unverified",
+                        "evidence": {
+                            "source": "m2_routes.structured_table",
+                            "table_offset": hex(offset),
+                            "handler_slot": slot,
+                            "route_literal": route,
+                        },
+                        "gaps": [],
+                    })
+    except (OSError, ValueError, struct.error):
+        result = []
+    _STRUCTURED_ROUTE_CACHE[cache_key] = result
+    return result
 
 
 def collect_routes(ida, prefixes=PREFIXES):

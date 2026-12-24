@@ -408,6 +408,18 @@ class Pipeline:
                 self.mappings.extend(endpoint_analysis.extract(function, handler_symbol))
             except Exception as exc:
                 self.mapping_gaps.append(str(exc))
+        # D-Link's web dispatcher uses a repeated six-word route record rather
+        # than a plain (route, handler) pair.  Recover it from pointer layout
+        # and add only mappings whose handler is this Study's target.
+        try:
+            from mango.analysis import m2_routes
+            structured = m2_routes.structured_table_mappings(self.ida, str(self.binary))
+            for mapping in structured:
+                if (str(mapping.get("handler_address", "")).lower()
+                        == str(self.address).lower()):
+                    self.mappings.append(mapping)
+        except Exception as exc:
+            self.mapping_gaps.append('structured route-table scan failed: ' + str(exc))
 
         # fwmap-style page/action/parameter clues. A field match is only a lead:
         # IDA registration/callback evidence is still needed to claim a mapping.
@@ -1328,6 +1340,20 @@ class Pipeline:
                 from mango.rules import entry_chain
                 handler_name = self.functions.get(self.address, {}).get('name', '')
                 entry_position = entry_chain.role(self.ida, handler_name, self.address)
+                if entry_position['role'] == 'unreachable':
+                    structured_entry = next((
+                        m for m in self.mappings
+                        if m.get('mapping_status') == 'found'
+                        and m.get('method') == 'm2-structured-table'
+                        and str(m.get('handler_address', '')).lower()
+                        == str(self.address).lower()), None)
+                    if structured_entry:
+                        entry_position = {
+                            'role': 'handler',
+                            'via': structured_entry.get('method'),
+                            'confidence': structured_entry.get('confidence', 'medium'),
+                            'strategy': 'structured-table',
+                        }
                 if entry_position['role'] == 'handler':
                     self.mappings.append({'endpoint': '(registered handler)',
                                           'handler_address': self.address,

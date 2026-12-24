@@ -173,4 +173,4 @@ Study report 做 before/after，dry-run 只生成请求不发包。历史成功�
 - 新增 runner 测试：recipe 覆盖 path、预请求执行、Authorization、recipe_id 记录
 - `tests.test_dynamic_trigger_recipes`, `tests.test_dynamic_planner`,
   `tests.test_dynamic`：48 tests OK（skipped=1）
-- 全量：**402 tests OK, skipped=2**
+- 全量：**403 tests OK, skipped=2**
