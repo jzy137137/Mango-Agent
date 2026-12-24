@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import sys
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 DEFAULT_DIR = (Path(__file__).resolve().parents[2] / "data"
@@ -70,6 +71,56 @@ def recipes_for_param(recipes, source_param):
     wanted = str(source_param or "").strip().lower()
     return [recipe for recipe in (recipes or [])
             if wanted and str((recipe.get("match") or {}).get("source_param") or "").lower() == wanted]
+
+
+def _chain_matches(recipe, item):
+    expected = (recipe.get("match") or {}).get("chain_index")
+    if expected is None:
+        return True
+    actual = item.get("chain_index")
+    return actual is not None and str(expected) == str(actual)
+
+
+def source_param_matches(recipe, source_param):
+    """Match a recipe's source_param, allowing a simple ``*`` glob."""
+    pattern = str((recipe.get("match") or {}).get("source_param") or "").strip()
+    actual = str(source_param or "").strip()
+    if not pattern or not actual:
+        return False
+    return fnmatchcase(actual.lower(), pattern.lower())
+
+
+def recipes_for_queue_item(recipes, item, *, require_source=False):
+    """Return recipes matching one dynamic_queue item's handler/chain/source.
+
+    Hints may fall back to handler-only matches (require_source=False), but
+    executable selection must require the source parameter to match.
+    """
+    matches = [recipe for recipe in recipes_for_handler(recipes, item.get("function"))
+               if _chain_matches(recipe, item)]
+    if require_source:
+        return [recipe for recipe in matches
+                if source_param_matches(recipe, item.get("source_param"))]
+    exact = [recipe for recipe in matches
+             if source_param_matches(recipe, item.get("source_param"))]
+    return exact or matches
+
+
+def select_recipe_for_queue(recipes, item):
+    """Pick one executable recipe by exact handler/source/chain match.
+
+    A recipe is executable when its request block has ``executable: true`` and
+    a simple absolute target.  Other recipes remain planning hints only.
+    """
+    matches = recipes_for_queue_item(recipes, item, require_source=True)
+    for recipe in matches:
+        request = recipe.get("request") or {}
+        target = str(request.get("target") or "")
+        if (request.get("executable") is True and target.startswith("/")
+                and "\n" not in target and "\r" not in target
+                and "{{" not in target and "<" not in target):
+            return recipe
+    return None
 
 
 def main(argv=None):

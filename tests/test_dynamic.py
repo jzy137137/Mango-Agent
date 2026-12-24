@@ -242,6 +242,45 @@ class TestRunner(unittest.TestCase):
         self.assertEqual(result["measurements"]["pre_requests"]["steps"][0]["path"],
                          "/goform/setcfm")
 
+    def test_executable_recipe_overrides_request_and_runs_own_pre_request(self):
+        report = self.report()
+        report["dynamic_queue"][0]["source_param"] = "list"
+        recipe = {
+            "id": "test-recipe", "cves": [],
+            "match": {"handler": "formX", "source_param": "list", "sink": "strcpy"},
+            "request": {
+                "method": "POST", "target": "/goform/recipe-target",
+                "executable": True, "auth": "admin:1234",
+                "pre_requests": [{
+                    "method": "POST", "path": "/goform/setcfm",
+                    "fields": {"save": "1", "name0": "{{source_param}}",
+                               "value0": "{{value}}"}}],
+            },
+        }
+        with patch.object(dynamic_runner, "find_runtime", return_value=self.runtime()), \
+                patch.object(dynamic_runner, "ServiceSession", FakeSession):
+            FakeSession.start_ok, FakeSession.control, FakeSession.effect = True, "no-crash", None
+            before = dynamic_runner.run_queue(
+                report, str(self.binary), max_payloads=1, log=lambda *_: None)
+            before_requests = list(FakeSession.last.seen)
+            after = dynamic_runner.run_queue(
+                report, str(self.binary), max_payloads=1, use_recipes=True,
+                recipes=[recipe], log=lambda *_: None)
+            after_requests = list(FakeSession.last.seen)
+        self.assertEqual(before["results"][0]["recipe_id"], None)
+        self.assertEqual(before_requests[1]["path"], "/goform/setPPTPUserList")
+        self.assertEqual(after["results"][0]["recipe_id"], "test-recipe")
+        self.assertEqual(after["results"][0]["request_source"], "recipe")
+        self.assertEqual(after["results"][0]["endpoint"], "/goform/recipe-target")
+        row = after["results"][0]["rows"][0]
+        self.assertEqual(row["req"]["path"], "/goform/recipe-target")
+        self.assertIn("list=", row["req"]["body"])
+        self.assertEqual(row["pre_requests"][0]["req"]["path"], "/goform/setcfm")
+        self.assertIn("name0=list", row["pre_requests"][0]["req"]["body"])
+        self.assertIn("Authorization", row["req"]["headers"])
+        self.assertEqual([req["path"] for req in after_requests[:3]],
+                         ["/", "/goform/setcfm", "/goform/recipe-target"])
+
     def test_pre_request_failure_blocks_trigger_and_marks_unverified(self):
         class SetupCrash(FakeSession):
             def request(self, request, timeout=8.0):

@@ -141,6 +141,7 @@ class TestDynamicPlanner(unittest.TestCase):
         action = dynamic_planner.decide(state)
         self.assertEqual(action["tool"], "dyn")
         self.assertIn("trigger_recipes", action["why"])
+        self.assertTrue(action["kwargs"]["use_recipes"])
         hint = action["recipe_hints"][0]
         self.assertEqual(hint["match_reason"], "handler+source")
         self.assertEqual([r["id"] for r in hint["recipes"]],

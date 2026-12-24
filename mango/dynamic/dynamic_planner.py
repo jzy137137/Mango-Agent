@@ -112,16 +112,12 @@ def recipe_hints_for_queue(queue, recipes=None):
             continue
         function = str(item.get("function") or "")
         source_param = str(item.get("source_param") or "")
-        handler_matches = trigger_recipes.recipes_for_handler(recipes, function)
-        if source_param:
-            exact = [r for r in handler_matches
-                     if str((r.get("match") or {}).get("source_param") or "").lower()
-                     == source_param.lower()]
-        else:
-            exact = []
-        chosen = exact or handler_matches
+        chosen = trigger_recipes.recipes_for_queue_item(
+            recipes, item, require_source=False)
         if not chosen:
             continue
+        exact = [recipe for recipe in chosen
+                 if trigger_recipes.source_param_matches(recipe, source_param)]
         hints.append({
             "chain_index": item.get("chain_index"),
             "function": function,
@@ -164,10 +160,11 @@ def decide(state: dict) -> dict | None:
                 "host": state.get("host"),
                 "bootstrap_path": state.get("bootstrap_path"),
                 "only": state.get("only"),
-            "max_payloads": state.get("max_payloads", 6),
+                "max_payloads": state.get("max_payloads", 6),
                 "timeout": state.get("timeout", 8.0),
                 "one_shot": state.get("one_shot", False),
                 "retry_on_error": state.get("retry_on_error", True),
+                "use_recipes": bool(hints),
             },
         }
     candidates = state.get("bof_candidates") or []

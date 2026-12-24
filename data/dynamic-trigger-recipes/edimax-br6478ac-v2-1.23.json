@@ -1,0 +1,61 @@
+{
+  "schema": "mango.dynamic-trigger-recipes/1",
+  "target": "Edimax BR-6478AC V2 v1.23",
+  "provenance": "docs/2026-12-20-Edimax全量静态规则与CVE动态验证.md; runs/edimax-full-static-20261220/full-dynamic-summary.jsonl",
+  "recipes": [
+    {
+      "id": "edimax-6478-forml2tpsetup-strcat",
+      "cves": [],
+      "match": {"handler": "formL2TPSetup", "source_param": "L2TPUserName", "sink": "strcat", "chain_index": 3},
+      "transport": "http",
+      "request": {"method": "POST", "target": "/goform/formL2TPSetup", "executable": true, "auth": "admin:1234"},
+      "evidence": {"type": "dynamic_crash"},
+      "preconditions": ["Edimax dyn-full：chain 3 的 L2TPUserName=1024B 为 dynamic_crash；无公开 CVE 归属。"]
+    },
+    {
+      "id": "edimax-6478-formpptpsetup-strcat",
+      "cves": [],
+      "match": {"handler": "formPPTPSetup", "source_param": "pptpUserName", "sink": "strcat", "chain_index": 3},
+      "transport": "http",
+      "request": {"method": "POST", "target": "/goform/formPPTPSetup", "executable": true, "auth": "admin:1234"},
+      "evidence": {"type": "dynamic_crash"},
+      "preconditions": ["Edimax dyn-full：chain 3 的 pptpUserName=2048B 为 dynamic_crash；无公开 CVE 归属。"]
+    },
+    {
+      "id": "edimax-6478-formaccept-submiturl-ci",
+      "cves": [],
+      "match": {"handler": "formAccept", "source_param": "submit-url", "sink": "system"},
+      "transport": "http",
+      "request": {"method": "POST", "target": "/goform/formAccept", "executable": true, "auth": "admin:1234"},
+      "evidence": {"type": "dynamic_confirmed"},
+      "preconditions": ["Edimax dyn-full：submit-url 参数进入 system，dynamic_confirmed；需要 Basic admin:1234。"]
+    },
+    {
+      "id": "edimax-6478-stainfo-interface",
+      "cves": ["CVE-2026-12808"],
+      "match": {"handler": "stainfo", "source_param": "interface", "sink": "system"},
+      "transport": "http",
+      "request": {"method": "POST", "target": "/goform/stainfo", "executable": true, "auth": "admin:1234"},
+      "evidence": {"type": "dynamic_confirmed"},
+      "preconditions": ["Edimax dyn-full：interface=39B 的 command injection dynamic_confirmed；同参数的 chain1 sprintf 在 200B 为 dynamic_crash。", "NVD model/version 匹配含 CVE-2026-12808（stainfo, /goform/stainfo, interface）。"]
+    },
+    {
+      "id": "edimax-6478-mp-command-sprintf",
+      "cves": [],
+      "match": {"handler": "mp", "source_param": "command", "sink": "sprintf", "chain_index": 3},
+      "transport": "http",
+      "request": {"method": "POST", "target": "/goform/mp", "executable": true, "auth": "admin:1234"},
+      "evidence": {"type": "dynamic_crash"},
+      "preconditions": ["Edimax dyn-full：chain 3 的 command=512B 为 dynamic_crash。"]
+    },
+    {
+      "id": "edimax-6478-formstadrvsetup-rootapmac",
+      "cves": ["CVE-2026-10127"],
+      "match": {"handler": "formStaDrvSetup", "source_param": "rootAPmac", "sink": "sprintf", "chain_index": 21},
+      "transport": "http",
+      "request": {"method": "POST", "target": "/goform/formStaDrvSetup", "executable": true, "auth": "admin:1234"},
+      "evidence": {"type": "dynamic_crash"},
+      "preconditions": ["Edimax dyn-full：chain 21 的 rootAPmac=1024B 为 dynamic_crash；CVE-2026-10127 是 NVD name_only 匹配，不是版本匹配的结论。"]
+    }
+  ]
+}

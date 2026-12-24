@@ -538,6 +538,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
               allow_stale: bool = False,
               only: str | None = None, host: str = "127.0.0.1",
               bootstrap_path: str | None = None, pre_requests=None,
+              use_recipes: bool = False, recipes=None,
               log=print) -> dict:
     """跑一轮动态验证，返回结果（不写文件）。"""
     if type(max_payloads) is not int or max_payloads < 1:
@@ -546,9 +547,17 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
         raise ValueError("port 必须在 1..65535")
     if not isinstance(timeout, (int, float)) or timeout <= 0:
         raise ValueError("timeout 必须大于 0")
-    pre_steps = list((pre_requests or {}).get("steps") or []) if pre_requests else []
-    if pre_steps and one_shot:
+    base_pre_steps = list((pre_requests or {}).get("steps") or []) if pre_requests else []
+    if base_pre_steps and one_shot:
         raise ValueError("pre-request sequence 需要共享服务会话，不能和 --one-shot 同用")
+    if use_recipes and recipes is None:
+        from mango.dynamic import trigger_recipes
+        recipes = trigger_recipes.load_recipes()
+    if recipes is None:
+        recipes = []
+    trigger_recipes = None
+    if use_recipes:
+        from mango.dynamic import trigger_recipes
     binary = str(Path(binary).resolve())
     expected = str(report.get("binary_sha256") or "").lower()
     actual = sha256_file(binary)
@@ -570,7 +579,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                     "max_payloads": max_payloads, "timeout": timeout, "cmd": cmd,
                     "check": check, "one_shot": one_shot, "retry_on_error": retry_on_error,
                     "rootfs": rootfs,
-                    "host": host, "bootstrap_path": bootstrap_path}
+                    "host": host, "bootstrap_path": bootstrap_path,
+                    "use_recipes": bool(use_recipes)}
     if pre_requests:
         measurements["pre_requests"] = pre_requests
 
@@ -619,19 +629,44 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                                             page_params=(endpoint or {}).get("params"))
             category = str(adapted.get("sink_category") or "").lower()
             can_exec = bool(cmd) and category in ("ci", "cmd")
-            requests = [_with_auth(request, auth) for request in
-                        poc_build.build_requests(adapted, endpoint, port=effective_port,
+            recipe = (trigger_recipes.select_recipe_for_queue(recipes, item["queue"])
+                      if trigger_recipes is not None else None)
+            build_endpoint = endpoint
+            request_auth = auth
+            item_pre_steps = list(base_pre_steps)
+            if recipe:
+                spec = recipe.get("request") or {}
+                build_endpoint = dict(endpoint or {})
+                build_endpoint["uri"] = str(spec.get("target") or "")
+                if not request_auth:
+                    request_auth = spec.get("auth") or auth
+                item_pre_steps.extend(spec.get("pre_requests") or [])
+            requests = [_with_auth(request, request_auth) for request in
+                        poc_build.build_requests(adapted, build_endpoint, port=effective_port,
                                                  host=host, cmd=cmd)]
             rows = []
             for request in requests[:max_payloads]:
-                if dry_run or not label:
+                if dry_run:
+                    row = {"req": request, "result": {"status": "not-run"}}
+                    if item_pre_steps:
+                        from mango.dynamic import dynamic_pre_requests
+                        preview = dynamic_pre_requests.build_requests(
+                            {"steps": item_pre_steps}, request,
+                            host=host, port=effective_port)
+                        row["pre_requests"] = [
+                            {"req": item, "result": {"status": "not-run"}}
+                            for item in preview
+                        ]
+                    rows.append(row)
+                    continue
+                if not label:
                     rows.append({"req": request, "result": {"status": "not-run"}})
                     continue
                 if env_broken:
                     rows.append({"req": request, "result": {"status": "env-broken"}})
                     continue
                 pre_rows = []
-                if pre_steps:
+                if item_pre_steps:
                     if session is None:
                         rows.append({"req": request, "pre_requests": pre_rows,
                                      "result": {"status": "no-listener",
@@ -639,10 +674,11 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                         break
                     from mango.dynamic import dynamic_pre_requests
                     setup_requests = dynamic_pre_requests.build_requests(
-                        pre_requests, request, host=host, port=effective_port)
+                        {"steps": item_pre_steps}, request,
+                        host=host, port=effective_port)
                     setup_failed = False
                     for pre_request in setup_requests:
-                        pre_request = _with_auth(pre_request, auth)
+                        pre_request = _with_auth(pre_request, request_auth)
                         log(f"      pre-request {pre_request['method']} {pre_request['path']} … ")
                         pre_result = session.request(pre_request, timeout=timeout)
                         pre_rows.append({"req": pre_request, "result": pre_result})
@@ -760,7 +796,9 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                 "chain_index": item["queue"].get("chain_index"),
                 "function": function,
                 "address": address,
-                "endpoint": (endpoint or {}).get("uri", ""),
+                "endpoint": (build_endpoint or {}).get("uri", ""),
+                "recipe_id": recipe.get("id") if recipe else None,
+                "request_source": "recipe" if recipe else "generic",
                 "source": adapted.get("source_api"),
                 "source_param": adapted.get("source_param"),
                 "sink": adapted.get("sink"),
@@ -978,6 +1016,10 @@ def run_for_folder(folder, config: dict | None = None, hook_files=None,
             rootfs = page_endpoint_analysis.locate_rootfs(Path(source_binary))
         except Exception:                               # noqa: BLE001
             rootfs = None
+    if rootfs is not None:
+        # locate_rootfs returns a Path; run_queue stores it in measurements,
+        # which must remain JSON-serializable.
+        rootfs = str(rootfs)
     hook_metadata = None
     if hook_files:
         from mango.dynamic import runtime_hook

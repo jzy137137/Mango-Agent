@@ -639,6 +639,8 @@ def main():
                          help='配合 --hook-file：dyn 后自动跑 gdb reachability，要求所有 no-crash/unverified 链命中 handler；结果写入 dynamic.json 的 hook_verification')
     dynamic.add_argument('--pre-request-file',
                          help='多步动态序列 JSON：每个 payload 前先发送配置写入/准备请求（支持 {{value}} {{source_param}} 等模板）')
+    dynamic.add_argument('--use-recipes', action='store_true',
+                         help='按 dynamic_queue 的 handler/source 自动匹配并执行 trigger_recipes 中可执行的请求形状')
     crash_confirm = sub.add_parser(
         'crash-confirm',
         help='对已发现的 dynamic_crash 链做重复确认：每条链单独重跑、对照组、信号记录')
@@ -1042,7 +1044,8 @@ def main():
             dry_run=args.dry_run, one_shot=args.one_shot,
             retry_on_error=not args.no_retry,
             allow_stale=args.allow_stale, only=args.only,
-            hook_files=args.hook_file, pre_requests=pre_requests)
+            hook_files=args.hook_file, pre_requests=pre_requests,
+            use_recipes=args.use_recipes)
         if args.verify_hook:
             if not args.hook_file:
                 raise ValueError('--verify-hook 需要同时使用 --hook-file')
