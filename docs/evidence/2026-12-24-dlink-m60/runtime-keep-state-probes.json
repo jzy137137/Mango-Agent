@@ -19,7 +19,8 @@
     ],
     "result": "all 16 one-nibble API-AUTH prefixes returned HTTP 400 empty body for each action; action not reachable via DHMAPI bypass; sub_7A660 not triggered",
     "httpd_log": "[GetTR069Settings] is not required in current mode[WirelessRouter] for this model (repeated for all 16 prefix attempts)",
-    "mode_sweep": "tried all 12 mode bitmasks 1..2048 via explicit in-memory sub_3EE50 patch; all GetTR069Settings attempts still 400/no accepted prefix; action is not enabled by any mode bitmask in this M60 handler table"
+    "mode_sweep": "tried all 12 mode bitmasks 1..2048 via explicit in-memory sub_3EE50 patch; all GetTR069Settings attempts still 400/no accepted prefix; action is not enabled by any mode bitmask in this M60 handler table",
+    "action_mode_table_scan": "not present in off_134810 mask list; not reachable by changing mode via sub_3EE50; HNAP1 routes 404"
   },
   "sub_4D430_sub_91B20": {
     "source_file": "/tmp/topology_json (cJSON parser sub_D8F40 -> sub_D9180/sub_D78A0 linked-list lookup, array count sub_D9110, index sub_D9140)",
@@ -65,7 +66,16 @@
     ],
     "result": "all 16 prefixes HTTP 400 empty body; action not reachable via DHMAPI bypass; not triggered",
     "httpd_log": "[GetUplinkInterface] is not required in current mode[WirelessRouter] for this model (repeated for all 16 prefix attempts)",
-    "mode_sweep": "tried all 12 mode bitmasks via explicit in-memory sub_3EE50 patch; all GetUplinkInterface attempts 400/no accepted prefix; still unavailable via DHMAPI action"
+    "mode_sweep": "tried all 12 mode bitmasks via explicit in-memory sub_3EE50 patch; all GetUplinkInterface attempts 400/no accepted prefix; still unavailable via DHMAPI action",
+    "mode_mask": "0x203",
+    "mode_switch_live": {
+      "WirelessAp(1)": "Login 200; GetDeviceSettings 200; GetUplinkInterface prefix0 200, body441",
+      "WirelessMasterAp(2)": "Login 200; GetDeviceSettings 200; GetUplinkInterface 200, body441",
+      "WirelessRepeaterExtender(512)": "Login 200; GetDeviceSettings 200; GetUplinkInterface 200, body441"
+    },
+    "handler_reach": "GetUplinkInterfaceResponse OK; UplinkInterface=LAN; NetworkLayerStatus=true",
+    "source_bound": "sub_A2B90 uses ioctl(SIOCGIFADDR) on br0 -> inet_ntoa -> snprintf into 16-byte dword_4A57C8; strcpy destination v38[4] is 32 bytes. IPv4 string max 15 chars, so the queued br0 chain does not overflow; likely false positive.",
+    "dynamic_verdict": "handler reachable and executed under explicit mode patch 1/2/512; no overflow evidence for the br0 source"
   },
   "next": "verify topology_json required field shape (maybe nested Radio Info/BSSINFO); find correct TR069/Uplink action names or HNAP path; do not claim these 4 dynamic confirmed",
   "hnap_route_probe": {
@@ -90,5 +100,10 @@
       "value": 0
     },
     "implication": "these are the two csman reads in sub_4F4E0/9FEB0 (0xC70001 and 0x190008); 1 and 0 would satisfy v18 && v19<=1, so the earlier assumption that stock takes sub_A1400 may be wrong. This static TLV observation is not yet confirmed via runtime read; topology JSON shape remains the main blocker for sub_4D430."
+  },
+  "action_mode_table_scan": {
+    "table": "off_134810: pairs [name ptr, mode_mask]",
+    "GetTR069Settings": "name pointer 0xe6d30 occurs only at 0x132d80, not in off_134810 mask list; no mode can enable it via sub_3F0A0",
+    "GetUplinkInterface": "entry at 0x135150, mask qword at 0x135158 = 0x203 (bits 1,2,512: WirelessAp, WirelessMasterAp, WirelessRepeaterExtender)"
   }
 }
