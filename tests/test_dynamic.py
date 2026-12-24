@@ -281,6 +281,82 @@ class TestRunner(unittest.TestCase):
         self.assertEqual([req["path"] for req in after_requests[:3]],
                          ["/", "/goform/setcfm", "/goform/recipe-target"])
 
+    def test_raw_http_recipe_takes_precedence_for_soap_chain(self):
+        report = self.report()
+        report["function"] = "soapcgi_main"
+        report["address"] = "0x40e83c"
+        report["flow"]["chains"] = [chain() for _ in range(5)]
+        report["flow"]["chains"][4] = chain(
+            source_api="getenv", source_args=['"REQUEST_URI"'],
+            sink="system", category="ci")
+        report["dynamic_queue"] = [{
+            "function": "soapcgi_main", "address": "0x40e83c",
+            "chain_index": 4, "source": "getenv",
+            "source_param": "REQUEST_URI", "sink": "system"}]
+        result = dynamic_runner.run_queue(
+            report, str(self.binary), dry_run=True, max_payloads=1,
+            use_recipes=True, log=lambda *_: None)
+        item = result["results"][0]
+        self.assertEqual(item["recipe_id"], "dir816l-206-soap-service-cmd")
+        self.assertEqual(item["request_source"], "recipe")
+        request = item["rows"][0]["req"]
+        self.assertEqual(request["method"], "POST")
+        self.assertIn("MANGO_PWNED", request["path"])
+        self.assertEqual(request["port"], 49152)
+        self.assertIn("Envelope", request["body"])
+
+    def test_recipe_webaccess_auth_flow_computes_hmac_digest(self):
+        from mango.dynamic import trigger_recipes
+
+        class AuthSession:
+            host = "192.168.0.1"
+            cookie = ""
+
+            def __init__(self):
+                self.seen = []
+
+            def request(self, request, timeout=8.0):
+                self.seen.append(request)
+                if request["method"] == "GET":
+                    body = '{"status":"ok","uid":"u123","challenge":"c456"}'
+                else:
+                    body = '{"status":"ok","id":"admin","key":"u123"}'
+                return {"status": "no-crash",
+                        "resp": "HTTP/1.1 200 OK\r\n\r\n" + body,
+                        "resp_len": len(body) + 19}
+
+        session = AuthSession()
+        item = {"function": "scandir_main", "chain_index": 0,
+                "source_param": "", "sink": "strcat"}
+        records = dynamic_runner._prepare_auth_flows(
+            session, [{"queue": item}], trigger_recipes.load_recipes(),
+            trigger_recipes, 5.0, log=lambda *_: None)
+        self.assertTrue(records and records[0]["ok"])
+        self.assertEqual(session.cookie, "uid=u123")
+        self.assertEqual([r["method"] for r in session.seen], ["GET", "POST"])
+        import hmac
+        expected = hmac.new(b"", b"adminc456", hashlib.md5).hexdigest()
+        self.assertIn("password=" + expected, session.seen[1]["body"])
+        self.assertEqual(session.seen[1]["headers"]["Cookie"], "uid=u123")
+
+    def test_lua_recipe_selected_by_queue_and_keeps_lua_protocol(self):
+        report = self.report()
+        report["function"] = "setup.stopBlinkingNodeLed"
+        report["address"] = "0x1234"
+        report["flow"]["chains"] = [chain(sink="os.execute", category="ci")]
+        report["dynamic_queue"] = [{
+            "function": "setup.stopBlinkingNodeLed", "address": "0x1234",
+            "chain_index": 0, "source_param": "delayTimer", "sink": "os.execute"}]
+        result = dynamic_runner.run_queue(
+            report, str(self.binary), dry_run=True, max_payloads=1,
+            use_recipes=True, log=lambda *_: None)
+        item = result["results"][0]
+        self.assertEqual(item["recipe_id"], "linksys-ln1400-lua-delaytimer")
+        request = item["rows"][0]["req"]
+        self.assertEqual(request["protocol"], "lua")
+        self.assertEqual(request["method"], "lua_call")
+        self.assertTrue(request["path"].startswith("lua:///"))
+
     def test_pre_request_failure_blocks_trigger_and_marks_unverified(self):
         class SetupCrash(FakeSession):
             def request(self, request, timeout=8.0):

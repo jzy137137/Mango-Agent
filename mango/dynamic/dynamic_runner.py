@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import os
 import platform
@@ -476,6 +477,96 @@ def run_isolated_request(request: dict, runtime: dict, timeout: float = 8.0,
     return result
 
 
+def run_udp_request(request: dict, timeout: float = 8.0) -> dict:
+    """Send one recorded UDP datagram (SSDP M-SEARCH) and report send status."""
+    started = time.time()
+    payload = str(request.get("udp_payload") or "")
+    host = str(request.get("host") or "")
+    port = int(request.get("port") or 1900)
+    sock = None
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.settimeout(timeout)
+        sock.sendto(payload.encode("utf-8"), (host, port))
+        return {"status": "no-crash", "exit": None, "signal": "",
+                "elapsed": round(time.time() - started, 2),
+                "resp": "", "resp_len": 0}
+    except OSError as exc:
+        return {"status": "no-listener", "exit": None, "signal": "",
+                "elapsed": round(time.time() - started, 2),
+                "detail": str(exc), "resp": "", "resp_len": 0}
+    finally:
+        if sock is not None:
+            sock.close()
+
+
+def _response_json(resp):
+    text = str(resp or "")
+    marker = text.find("{")
+    if marker < 0:
+        raise ValueError("auth response did not contain JSON")
+    return json.loads(text[marker:])
+
+
+def _dlink_webaccess_login(session, flow, timeout, log=print):
+    """Perform the WebAccess challenge login used by DIR-816L scands."""
+    host = session.host
+    port = int(flow.get("login_port") or 8181)
+    path = str(flow.get("path") or "/dws/api/Login")
+    user = str(flow.get("user") or "admin")
+    password = str(flow.get("password") or "")
+    request = {
+        "function": "<dlink-webaccess-login>", "method": "GET", "path": path,
+        "host": host, "port": port, "headers": {"Host": f"{host}:{port}"},
+        "body": "", "param": "", "value": "",
+    }
+    challenge_reply = session.request(request, timeout=timeout)
+    challenge_doc = _response_json(challenge_reply.get("resp"))
+    uid = str(challenge_doc.get("uid") or "")
+    challenge = str(challenge_doc.get("challenge") or "")
+    if not uid or not challenge:
+        raise ValueError("WebAccess login challenge missing uid/challenge")
+    digest = hmac.new(password.encode("utf-8"),
+                      (user + challenge).encode("utf-8"), hashlib.md5).hexdigest()
+    body = urllib.parse.urlencode({"id": user, "password": digest})
+    login = {
+        "function": "<dlink-webaccess-login>", "method": "POST", "path": path,
+        "host": host, "port": port,
+        "headers": {"Host": f"{host}:{port}", "Cookie": f"uid={uid}",
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "Content-Length": str(len(body)), "Connection": "close"},
+        "body": body, "param": "password", "value": digest,
+    }
+    login_reply = session.request(login, timeout=timeout)
+    login_doc = _response_json(login_reply.get("resp"))
+    if str(login_doc.get("status")) not in {"ok", "success"}:
+        raise ValueError("WebAccess login was not accepted")
+    session.cookie = f"uid={uid}"
+    log(f"    auth flow dlink-webaccess: uid acquired, login ok")
+    return {"kind": "dlink_webaccess_v1", "ok": True, "login_port": port}
+
+
+def _prepare_auth_flows(session, selected, recipes, recipe_module, timeout, log=print):
+    """Run any auth flow declared by the selected executable recipes."""
+    done = set()
+    records = []
+    for item in selected:
+        recipe = recipe_module.select_recipe_for_queue(recipes, item["queue"])
+        flow = ((recipe or {}).get("request") or {}).get("auth_flow")
+        if not isinstance(flow, dict):
+            continue
+        kind = str(flow.get("kind") or "")
+        key = (kind, flow.get("login_port"), flow.get("path"))
+        if key in done:
+            continue
+        done.add(key)
+        if kind == "dlink_webaccess_v1":
+            records.append(_dlink_webaccess_login(session, flow, timeout, log=log))
+        else:
+            raise ValueError(f"unsupported recipe auth_flow: {kind}")
+    return records
+
+
 def _with_auth(request: dict, auth: str | None) -> dict:
     """Basic Auth：Edimax 这类固件后台不带认证头只会拿到登录页。"""
     if not auth or ":" not in auth:
@@ -571,6 +662,13 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                              "（NVRAM/配置文件无法用 HTTP 请求控制）")
         raise ValueError("dynamic_queue 里没有可验证的 keep 链；先跑 study 并确认 keep 结果")
 
+    lua_only = False
+    if use_recipes and recipes and trigger_recipes is not None:
+        chosen = [trigger_recipes.select_recipe_for_queue(recipes, item["queue"])
+                  for item in selected]
+        lua_only = bool(chosen) and all(
+            recipe and (recipe.get("request") or {}).get("raw_lua") is True
+            for recipe in chosen)
     arch = arch or guess_arch(binary)
     runtime = find_runtime(arch, rootfs, binary)
     label = runtime["label"] if runtime else None
@@ -587,7 +685,10 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
     control = None
     env_broken = False
     session = None
-    if label and not dry_run:
+    if lua_only:
+        control = {"status": "no-crash",
+                   "detail": "Lua function harness; no HTTP service required"}
+    elif label and not dry_run:
         try:
             session = ServiceSession(runtime, port=port, log=log, host=host,
                                      bootstrap_path=bootstrap_path)
@@ -608,6 +709,16 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
         if env_broken:
             log("[!] 对照组也崩了 —— 这是环境问题（缺 NVRAM/缺设备），不是漏洞；"
                 "下面全部按「未验证」算")
+    if session is not None and trigger_recipes is not None:
+        try:
+            auth_flows = _prepare_auth_flows(
+                session, selected, recipes, trigger_recipes, timeout, log=log)
+            if auth_flows:
+                measurements["auth_flows"] = auth_flows
+        except Exception as exc:                          # noqa: BLE001
+            env_broken = True
+            measurements["auth_flow_error"] = str(exc)
+            log(f"[!] 认证流失败，不把后续请求当 no-crash：{exc}")
 
     effect_path = _effect_path(rootfs, check) if check else None
     effective_port = session.port if session is not None else port
@@ -641,9 +752,32 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                 if not request_auth:
                     request_auth = spec.get("auth") or auth
                 item_pre_steps.extend(spec.get("pre_requests") or [])
-            requests = [_with_auth(request, request_auth) for request in
-                        poc_build.build_requests(adapted, build_endpoint, port=effective_port,
-                                                 host=host, cmd=cmd)]
+            item_effect_path = effect_path
+            if recipe and not check:
+                evidence = recipe.get("evidence") or {}
+                marker = str(evidence.get("path") or "")
+                if (evidence.get("type") == "marker_file" and marker.startswith("/")
+                        and rootfs):
+                    item_effect_path = _effect_path(rootfs, marker)
+                    if category in ("ci", "cmd"):
+                        can_exec = True
+            raw_requests = []
+            if recipe and trigger_recipes is not None:
+                raw_requests = trigger_recipes.raw_http_requests(
+                    recipe, item["queue"], host=host, port=effective_port)
+                if not raw_requests:
+                    raw_requests = trigger_recipes.raw_udp_requests(
+                        recipe, item["queue"])
+                if not raw_requests:
+                    raw_requests = trigger_recipes.raw_lua_requests(
+                        recipe, item["queue"])
+            if raw_requests:
+                raw_requests[0]["sink_category"] = category
+                requests = [_with_auth(request, request_auth) for request in raw_requests]
+            else:
+                requests = [_with_auth(request, request_auth) for request in
+                            poc_build.build_requests(adapted, build_endpoint,
+                                                     port=effective_port, host=host, cmd=cmd)]
             rows = []
             for request in requests[:max_payloads]:
                 if dry_run:
@@ -694,13 +828,23 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                             break
                     if setup_failed:
                         break
-                if can_exec and effect_path:
+                if can_exec and item_effect_path:
                     try:
-                        os.remove(effect_path)          # 每条请求前清掉上一轮残留
+                        os.remove(item_effect_path)     # 每条请求前清掉上一轮残留
                     except OSError:
                         pass
                 log(f"      {function} · {request['param']}={len(request['value'])}B … ")
-                if one_shot:
+                if request.get("protocol") == "lua":
+                    from mango.dynamic import lua_runner
+                    try:
+                        result = lua_runner.run_lua_recipe(
+                            recipe, rootfs or "", cmd=cmd, timeout=timeout)
+                    except Exception as exc:               # noqa: BLE001
+                        result = {"status": "no-listener", "detail": str(exc)}
+                elif request.get("protocol") == "udp":
+                    result = run_udp_request(request, timeout=timeout)
+                    time.sleep(0.5)
+                elif one_shot:
                     result = run_isolated_request(
                         request, runtime, timeout=timeout, host=host,
                         bootstrap_path=bootstrap_path)
@@ -710,9 +854,9 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                     result = run_request(request, runtime, timeout=timeout, host=host,
                                          bootstrap_path=bootstrap_path)
                 # 命令注入不一定崩，真正的证据是命令的副作用出现了。
-                if can_exec and effect_path and os.path.exists(effect_path):
+                if can_exec and item_effect_path and os.path.exists(item_effect_path):
                     result["status"] = "exec-confirmed"
-                    result["effect"] = _read_effect(effect_path)
+                    result["effect"] = _read_effect(item_effect_path)
                 log(f"      {result['status']}"
                     + (f" ({result.get('signal')})" if result.get("signal") else ""))
                 row = {"req": request, "result": result}
@@ -763,9 +907,9 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                             "value": first["req"].get("value") or "",
                             "function": function,
                         }
-                        if effect_path:
+                        if item_effect_path:
                             try:
-                                os.remove(effect_path)
+                                os.remove(item_effect_path)
                             except OSError:
                                 pass
                         # 重打必须换一个新服务实例；旧会话里的请求状态可能已经坏了。
@@ -778,9 +922,9 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                         result = run_isolated_request(
                             req2, runtime, timeout=timeout, host=host,
                             bootstrap_path=bootstrap_path)
-                        if can_exec and effect_path and os.path.exists(effect_path):
+                        if can_exec and item_effect_path and os.path.exists(item_effect_path):
                             result["status"] = "exec-confirmed"
-                            result["effect"] = _read_effect(effect_path)
+                            result["effect"] = _read_effect(item_effect_path)
                         head = (result.get("resp") or "").split("\r\n")[0][:40]
                         log(f"      重打结果：{result['status']} "
                             f"{result.get('resp_len')}B {head!r}（body {len(body)}B）")
@@ -1020,6 +1164,20 @@ def run_for_folder(folder, config: dict | None = None, hook_files=None,
         # locate_rootfs returns a Path; run_queue stores it in measurements,
         # which must remain JSON-serializable.
         rootfs = str(rootfs)
+    if overrides.get("use_recipes") and not hook_files:
+        # A recipe may require a provider-specific runtime patch.  The planner
+        # sets use_recipes from its matched hints, so apply those declared
+        # hooks here just as an explicit --hook-file would.
+        from mango.dynamic import trigger_recipes
+        wanted_hooks = []
+        for item in report.get("dynamic_queue") or []:
+            recipe = trigger_recipes.select_recipe_for_queue(
+                trigger_recipes.load_recipes(), item)
+            for hook in ((recipe or {}).get("request") or {}).get("requires_hooks") or []:
+                if hook not in wanted_hooks:
+                    wanted_hooks.append(hook)
+        if wanted_hooks:
+            hook_files = wanted_hooks
     hook_metadata = None
     if hook_files:
         from mango.dynamic import runtime_hook

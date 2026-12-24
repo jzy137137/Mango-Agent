@@ -15,9 +15,11 @@
   - formL2TPSetup、formPPTPSetup、formAccept、stainfo、mp、
     formStaDrvSetup
 - 统一目录仍为 `data/dynamic-trigger-recipes/`，合计 **28 条**
-  - **15 条**带 `request.executable=true`，可被 planner 自动消费
-  - 其余 13 条仍是 hint-only：D-Link 2.06 的 SOAP/GENA/SSDP、R32、M32、
-    DIR-816L 2.5.3、LN1400 和 AC18 WPS hook 等还需要各 transport/字段模型
+  - 截至最后更新 **28 条全部 executable**，可被 planner 选择：
+    - 20 条普通 HTTP builder（AC18 10、Edimax 6、R32 3、M32 1）
+    - 6 条 raw_http：2.06 的 SOAP/GENA/scandir 与 DIR-816L 2.5.3 multipart
+    - 1 条 raw_udp：2.06 SSDP M-SEARCH
+    - 1 条 raw_lua：LN1400 函数级调用
 
 ## 2. 从 hint 到实际请求
 
@@ -25,8 +27,11 @@
 
 - `source_param_matches`：支持简单 `*` 通配
 - `recipes_for_queue_item`：按 handler、chain_index、source_param 匹配
-- `select_recipe_for_queue`：只选择 `request.executable=true` 且 target 为
-  简单绝对路径的配方；hint-only 配方不会被自动执行
+- `select_recipe_for_queue`：按 handler/chain_index/source_param 选择
+  executable 配方；当 handler+chain 只留下唯一 recipe、而 Study 的
+  source_param 只是 REQUEST_URI 等泛化形式时允许 handler fallback
+- raw_http / raw_udp / raw_lua：分别按记录的精确请求、UDP M-SEARCH 或 Lua
+  harness 执行；selection 只接受带 `executable=true` 且形状有效的 recipe
 
 `mango/dynamic/dynamic_runner.py` 的新 `use_recipes` 路径会：
 
@@ -35,6 +40,20 @@
 3. 把 recipe 的 `pre_requests` 拼到该链的发包前（`dynamic_pre_requests` 渲染）
 4. 如 CLI 未给 `--auth`，用 recipe 的默认 `auth` 生成 Basic Auth
 5. 结果中的 `recipe_id` / `request_source` 记录实际用的配方
+
+另外的 adapter：
+
+- `raw_http`：精确 method/path/headers/body，支持 `<600x A>` 这类证据占位符
+  展开，并重算 Content-Length
+- `raw_udp`：把 SSDP headers 转成 M-SEARCH datagram，`run_udp_request` 发送；
+  recipe 的 marker evidence 自动作为 effect 检查路径
+- `raw_lua`：`lua_runner.py` 在 chroot+qemu-arm 下生成 Lua harness，调用
+  `setup.stopBlinkingNodeLed`，marker 出现才算 exec-confirmed
+- `request.requires_hooks`：planner 的 `use_recipes=True` 会由 runner 自动
+  收集并应用 hook 文件（不再只能手工 `--hook-file`）
+- `request.auth_flow=dlink_webaccess_v1`：调用 `/dws/api/Login` 的
+  uid+challenge，HMAC-MD5 提交，拿到 uid cookie；随后 `login_plaintext`
+  pre-request 升级为 portal session
 
 `mango/dynamic/dynamic_planner.py`：
 
@@ -119,10 +138,39 @@ Study report 做 before/after，dry-run 只生成请求不发包。历史成功�
 “按 handler/source 自动选择真实请求形状”生效（before 0 crash → after
 2 crash），**不是新漏洞**；也不能把无效的 no-listener 当作触发。
 
-## 5. 测试
+## 5. 剩余 13 条适配器的对齐结果
 
-- 新增 executable selector / wildcard / chain filter 测试
+对真实 Study report 做 dry-run（只生成请求，不代表已触发）：
+
+- 2.06 的 SOAP(2)、GENA(2)、SSDP(2)、scandir(2)，加 DIR-816L 2.5.3
+  multipart(1)：9 个队列项全部选中 recipe；9 个都从通用猜测路径变为记录
+  中的方法/目标/端口；scandir 带 1 条 login_plaintext pre-request；
+  SSDP 生成 2 条 raw UDP M-SEARCH。
+- R32 fpath + 两个 upload、M32 两个 upload：5 个队列项全部选中；fpath 生成
+  `API-ACTION`/`API-AUTH` 和 fpath query；upload 生成 multipart callback
+  name；路径原本已正确。
+- 合计 14/14 个实际队列项被选择，9 个路径发生变化，2 条 pre-request，2 条
+  UDP 数据报。原始 rows 在
+  [extra-adapters-dryrun.json](evidence/2026-12-24-recipe-consumption-effect/extra-adapters-dryrun.json)
+
+其他类型验证：
+
+- **Lua**：通过新 `lua_runner.py` 在 VM 的 `unshare -Urn` chroot+qemu-arm 中
+  真实运行 LN1400 `setup.stopBlinkingNodeLed`。delayTimer payload
+  `0; touch /tmp/ln1400_pwn_by_delaytimer` 返回 `exec-confirmed`；
+  control `0; true` 为 `no-crash`，marker_hit=false。
+- **WebAccess auth_flow**：单测验证 GET `/dws/api/Login` → HMAC-MD5 digest →
+  POST login → session cookie；未在 VM 对 2.06 完整重跑（其 httpd runtime
+  还没重新搭建）。
+- **runtime hook**：WPS recipe 已 executable，runner 会从
+  `request.requires_hooks` 自动收集并应用 hook；单元测试验证 recipe 选择
+  和 hook 字段。
+
+## 6. 测试
+
+- 新增 executable selector / wildcard / chain filter / handler fallback 测试
+- 新增 raw HTTP（SOAP/GENA）、raw UDP、Lua harness render、WebAccess auth_flow 测试
 - 新增 runner 测试：recipe 覆盖 path、预请求执行、Authorization、recipe_id 记录
 - `tests.test_dynamic_trigger_recipes`, `tests.test_dynamic_planner`,
-  `tests.test_dynamic`：41 tests OK（skipped=1）
-- 后续全量测试结果记在最终回归日志中
+  `tests.test_dynamic`：48 tests OK（skipped=1）
+- 全量：**402 tests OK, skipped=2**

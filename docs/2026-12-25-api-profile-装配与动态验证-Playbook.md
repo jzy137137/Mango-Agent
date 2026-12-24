@@ -202,6 +202,8 @@ python -X utf8 -m mango.dynamic.trigger_recipes soapcgi_main
 source_param 自动匹配到 recipe，写入 dyn action 的 `recipe_hints` 和
 planner.json 的步骤记录；有 hint 时自动传 `use_recipes=True`。
 `dynamic_runner` 会用带 `request.executable=true` 的 recipe 覆盖 target、
-注入 auth 和 pre-requests（当前 15 条可自动消费），CLI 也可显式用
-`agent.py dyn ... --use-recipes`。其余 13 条仍是 hint-only。recipe hint /
+注入 auth 和 pre-requests（28 条全部可自动消费：普通 builder 20、raw_http 6、
+raw_udp 1、raw_lua 1），CLI 也可显式用 `agent.py dyn ... --use-recipes`。
+SOAP/GENA/scandir/multipart 走 raw_http，SSDP 走 raw_udp，LN1400 走 raw_lua。
+recipe hint /
 dry-run 只生成请求，**不是动态证据**；仍需实际执行和 strace/marker 验证。

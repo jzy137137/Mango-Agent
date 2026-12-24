@@ -133,7 +133,7 @@ class TestDynamicPlanner(unittest.TestCase):
 
     def test_decide_auto_matches_trigger_recipes_by_handler_and_source(self):
         self.write_report(dynamic_queue=[{
-            "chain_index": 7, "function": "soapcgi_main",
+            "chain_index": 4, "function": "soapcgi_main",
             "source_param": "service", "address": "0x1000",
         }])
         state = {"folder": str(self.folder), "attempted": set()}

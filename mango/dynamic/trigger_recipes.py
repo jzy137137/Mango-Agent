@@ -9,6 +9,7 @@ the same mechanism by adding another recipe file.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -112,15 +113,122 @@ def select_recipe_for_queue(recipes, item):
     A recipe is executable when its request block has ``executable: true`` and
     a simple absolute target.  Other recipes remain planning hints only.
     """
-    matches = recipes_for_queue_item(recipes, item, require_source=True)
+    handler_matches = [recipe for recipe in recipes_for_handler(recipes, item.get("function"))
+                       if _chain_matches(recipe, item)]
+    exact_source = [recipe for recipe in handler_matches
+                    if source_param_matches(recipe, item.get("source_param"))]
+    # A single handler recipe may describe a trigger whose concrete source
+    # parameter was inferred later in manual trigger work (for example the
+    # SOAP/GENA Study queue says REQUEST_URI while the actual trigger is
+    # service/SOAPAction).  Only use that fallback when the handler+chain
+    # pair leaves exactly one executable recipe.
+    matches = exact_source or (handler_matches if len(handler_matches) == 1 else [])
     for recipe in matches:
         request = recipe.get("request") or {}
         target = str(request.get("target") or "")
-        if (request.get("executable") is True and target.startswith("/")
+        raw = request.get("raw_http") is True
+        raw_udp = request.get("raw_udp") is True
+        raw_lua = request.get("raw_lua") is True
+        target_ok = (raw_lua and target) or (raw_udp and target) or (
+            target.startswith("/")
                 and "\n" not in target and "\r" not in target
-                and "{{" not in target and "<" not in target):
+                and (raw or ("{{" not in target and "<" not in target)))
+        if request.get("executable") is True and target_ok:
             return recipe
     return None
+
+
+_PAYLOAD_HOLE = re.compile(r"<\s*(\d+)\s*x\s*['\"]?([A-Za-z])['\"]?\s*>")
+
+
+def expand_payload_placeholders(text):
+    """Expand evidence shorthand such as ``<600x A>`` into its concrete value."""
+    return _PAYLOAD_HOLE.sub(lambda m: m.group(2) * int(m.group(1)), str(text or ""))
+
+
+def raw_http_requests(recipe, item, *, host, port):
+    """Build the exact HTTP request recorded in a ``raw_http`` recipe.
+
+    These are recipe-level replay/trigger requests, not a substitute for a
+    request-shape builder that synthesizes arbitrary command payloads.  The
+    caller still decides whether the observed result is a trigger.
+    """
+    spec = recipe.get("request") or {}
+    if not spec.get("raw_http") or not spec.get("executable"):
+        return []
+    function = str(item.get("function") or "")
+    target = expand_payload_placeholders(spec.get("target") or "")
+    if not target.startswith("/"):
+        return []
+    method = str(spec.get("method") or "GET").upper()
+    body = expand_payload_placeholders(spec.get("body") or "")
+    headers = {str(k): expand_payload_placeholders(v)
+               for k, v in (spec.get("headers") or {}).items()
+               if str(k).lower() not in {"host", "content-length"}}
+    req_port = int(spec.get("port") or port)
+    headers["Host"] = f"{host}:{req_port}"
+    headers["Content-Length"] = str(len(body.encode("utf-8")))
+    headers.setdefault("Connection", "close")
+    source_param = str(item.get("source_param") or "")
+    return [{
+        "function": function,
+        "sink": str(item.get("sink") or ""),
+        "sink_category": "",
+        "param": source_param or "raw_http",
+        "value": body or target,
+        "path": target, "method": method, "host": host, "port": req_port,
+        "headers": headers, "body": body, "channel": "raw_http",
+        "desc": f"recipe raw HTTP: {recipe.get('id')}",
+    }]
+
+
+def raw_udp_requests(recipe, item):
+    """Build an exact UDP request for a recorded M-SEARCH recipe."""
+    spec = recipe.get("request") or {}
+    if not spec.get("raw_udp") or not spec.get("executable"):
+        return []
+    target = str(spec.get("target") or "")
+    if ":" not in target:
+        return []
+    host, port_text = target.rsplit(":", 1)
+    try:
+        port = int(port_text)
+    except ValueError:
+        return []
+    method = str(spec.get("method") or "M-SEARCH")
+    headers = {str(k): str(v) for k, v in (spec.get("headers") or {}).items()}
+    lines = [f"{method} * HTTP/1.1"]
+    lines.extend(f"{key}: {value}" for key, value in headers.items())
+    payload = "\r\n".join(lines) + "\r\n\r\n"
+    return [{
+        "function": str(item.get("function") or ""),
+        "sink": str(item.get("sink") or ""),
+        "sink_category": "",
+        "param": str(item.get("source_param") or "ST"),
+        "value": headers.get("ST", ""),
+        "path": f"udp://{host}:{port}", "method": method,
+        "host": host, "port": port, "headers": headers, "body": "",
+        "channel": "udp", "protocol": "udp", "udp_payload": payload,
+        "desc": f"recipe raw UDP: {recipe.get('id')}",
+    }]
+
+
+def raw_lua_requests(recipe, item):
+    """Describe a recipe-level Lua function call for the local Lua harness."""
+    spec = recipe.get("request") or {}
+    if not spec.get("raw_lua") or not spec.get("executable"):
+        return []
+    return [{
+        "function": str(item.get("function") or ""),
+        "sink": str(item.get("sink") or ""),
+        "sink_category": "",
+        "param": str(item.get("source_param") or "delayTimer"),
+        "value": str(spec.get("default_value") or ""),
+        "path": f"lua:///{recipe.get('id')}", "method": "lua_call",
+        "host": "", "port": 0, "headers": {}, "body": "",
+        "channel": "lua", "protocol": "lua",
+        "desc": f"recipe Lua call: {recipe.get('id')}",
+    }]
 
 
 def main(argv=None):
