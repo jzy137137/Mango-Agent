@@ -39,6 +39,18 @@ class TestM60Scenarios(unittest.TestCase):
         self.assertEqual(set(m60_scenarios.SCENARIOS),
                          {"cve-2026-152164", "sub_367A0"})
 
+    def test_mode_harness_is_opt_in(self):
+        session = m60_scenarios.M60HarnessSession("unused-rootfs")
+        self.assertFalse(session.mode_harness)
+        self.assertIsNone(session.runtime_state)
+
+    def test_marker_paths_include_webroot_cwd(self):
+        from pathlib import Path
+        paths = m60_scenarios._marker_paths(Path("/rootfs"), "x")
+        self.assertEqual(paths,
+                         [Path("/rootfs") / "x",
+                          Path("/rootfs") / "tmp" / "www3" / "x"])
+
 
 if __name__ == "__main__":
     unittest.main()
