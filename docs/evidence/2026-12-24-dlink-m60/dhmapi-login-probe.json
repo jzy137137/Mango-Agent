@@ -1,0 +1,16 @@
+{
+  "schema": "dlink-m60-dhmapi-login-probe/1",
+  "runtime": "chroot+qemu-aarch64; csmanuds started but /dev/mtd2 missing (volatile config store absent)",
+  "request": "POST /DHMAPI/ HTTPS, Content-Type text/xml, API-Action: Login, SOAP Login/Action=request Username=Admin with empty LoginPassword/Captcha/SaltHash",
+  "result": "HTTP 400 empty body; httpd stdout log: \"[Login] is not required in current mode[] for this model\"",
+  "other_paths": {
+    "/DHMAPI": "404",
+    "/dhmapi/": "404",
+    "/DHMAPI/Login": "400",
+    "/DHMAPI/login": "400",
+    "/DHMAPI/login.cgi": "400",
+    "/DHMAPI/dlcfg.cgi": "401"
+  },
+  "interpretation": "The expected DHMAPI Login challenge did not run because csman config/model/mode is empty (consistent with csmanuds failing to open /dev/mtd2). Need supply the M60 mtd2/csman config (or find an unauth endpoint) before a valid uid session can be minted for /flupl/restore.",
+  "also": "/log, /log/, /log/login with un/pw forms returned 404 - not the login route."
+}
