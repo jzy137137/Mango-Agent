@@ -1,0 +1,72 @@
+{
+  "schema": "dlink-m60-1.20b02-extraction/1",
+  "firmware": {
+    "file": "D:\\chatgpt\\cross-fw\\dlink-m60\\M60_A1_Firmware_1.20.B02.bin",
+    "size": 36842976,
+    "sha256": "5b09ebde48a649006b4259f55205c77c0cfb53fb26a7b0adca6a8776d0a9ab10",
+    "header_magic": "DLK6E8202001"
+  },
+  "dlk_container": {
+    "header_size": 80,
+    "signature_size": 512,
+    "payload_header_offset": 592,
+    "block_size_field": 131072,
+    "block_padding": 32,
+    "total_data_size": 36842304,
+    "data_offset": 672,
+    "key_name": "M60 > v1.10",
+    "key_ascii_hex": "6420da70a975455e4ddd6b8fa5b652e7",
+    "cipher": "AES-256-CBC per block: first 16 bytes IV, rest ciphertext, PKCS7 unpad each block, 282 blocks",
+    "note": "The known-key string is used as the 32 ASCII key bytes (not hex-decoded). Unpadding per block is required."
+  },
+  "inner_tar": {
+    "members": [
+      {
+        "name": "sysupgrade-mt7986a-ax6000-spim-nand-rfb/CONTROL",
+        "size": 35,
+        "offset": 1024
+      },
+      {
+        "name": "sysupgrade-mt7986a-ax6000-spim-nand-rfb/kernel",
+        "size": 4135760,
+        "offset": 2048
+      },
+      {
+        "name": "sysupgrade-mt7986a-ax6000-spim-nand-rfb/root",
+        "size": 32687104,
+        "offset": 4138496
+      }
+    ],
+    "root_offset": 4138496
+  },
+  "rootfs_squashfs": {
+    "size": 32687104,
+    "filesystem_size": 32686558,
+    "magic": "hsqs",
+    "version": "4.0",
+    "endian": "little",
+    "compression": "xz",
+    "block_size": 262144,
+    "inodes": 5977,
+    "fragments": 124,
+    "ids": 1,
+    "flags": 1216,
+    "extraction": "unsquashfs 4.7.5 built from squashfs-tools master with XZ_EXTENDED_OPTIONS=1; source patch accepted the filesystem's 12-byte comp-opts block (first 8 bytes = dictionary_size 262144, flags 0x00090014). Extract wrote 4965 files, 256 dirs, 755 symlinks, exit 2 only because non-root could not create device nodes.",
+    "note": "The 4.5 system unsquashfs and 7-Zip could not read this xz-options variant. The 4.7.5 build required accepting size 12 for comp_opts."
+  },
+  "httpd": {
+    "path": "/usr/bin/httpd",
+    "size": 1207344,
+    "sha256": "a9062879a448dc756ca6319ef6f1432e0b41c83dd693fce4ef369c1f1ad69f9d",
+    "arch": "AArch64",
+    "class": "ELF64 little-endian PIE",
+    "interpreter": "/lib/ld-musl-aarch64.so.1",
+    "stripped": true
+  },
+  "artifacts": {
+    "decrypted_file": "runs/dlink-m60-20261224/decrypted-M60-final.bin",
+    "squashfs": "runs/dlink-m60-20261224/rootfs.sqfs",
+    "httpd_local": "runs/dlink-m60-20261224/httpd"
+  },
+  "status": "extracted; next: open httpd in IDA, first-round candidates, CVE truth"
+}
