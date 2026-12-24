@@ -12,14 +12,19 @@ import json
 import sys
 from pathlib import Path
 
-DEFAULT_PATH = (Path(__file__).resolve().parents[2] / "data"
-                / "dlink-dir816l-2.06-dynamic-trigger-recipes.json")
+DEFAULT_DIR = (Path(__file__).resolve().parents[2] / "data"
+               / "dynamic-trigger-recipes")
 
 
 def load_recipes(path=None):
-    path = Path(path) if path else DEFAULT_PATH
-    document = json.loads(path.read_text(encoding="utf-8"))
-    return list(document.get("recipes") or [])
+    """Load recipes from one file or from the unified recipe directory."""
+    if path:
+        documents = [json.loads(Path(path).read_text(encoding="utf-8"))]
+    else:
+        documents = [json.loads(item.read_text(encoding="utf-8"))
+                     for item in sorted(DEFAULT_DIR.glob("*.json"))]
+    return [recipe for document in documents
+            for recipe in (document.get("recipes") or [])]
 
 
 def validate_recipes(recipes):
@@ -37,8 +42,9 @@ def validate_recipes(recipes):
         elif rid in seen:
             issues.append(f"{where}.id duplicates {rid}")
         seen.add(rid)
-        if not recipe.get("cves"):
-            issues.append(f"{where}.cves is required")
+        cves = recipe.get("cves")
+        if not isinstance(cves, list):
+            issues.append(f"{where}.cves must be a list (may be empty for unreviewed candidates)")
         if not isinstance(recipe.get("match"), dict) or not recipe["match"].get("handler"):
             issues.append(f"{where}.match.handler is required")
         request = recipe.get("request")

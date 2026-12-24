@@ -131,6 +131,21 @@ class TestDynamicPlanner(unittest.TestCase):
         dynamic_planner._refresh(state)
         self.assertIsNone(dynamic_planner.decide(state))
 
+    def test_decide_auto_matches_trigger_recipes_by_handler_and_source(self):
+        self.write_report(dynamic_queue=[{
+            "chain_index": 7, "function": "soapcgi_main",
+            "source_param": "service", "address": "0x1000",
+        }])
+        state = {"folder": str(self.folder), "attempted": set()}
+        dynamic_planner._refresh(state)
+        action = dynamic_planner.decide(state)
+        self.assertEqual(action["tool"], "dyn")
+        self.assertIn("trigger_recipes", action["why"])
+        hint = action["recipe_hints"][0]
+        self.assertEqual(hint["match_reason"], "handler+source")
+        self.assertEqual([r["id"] for r in hint["recipes"]],
+                         ["dir816l-206-soap-service-cmd"])
+
     def test_planner_runs_all_steps_in_order(self):
         with patch.object(dynamic_runner, "run_for_folder",
                           side_effect=self.fake_dyn) as dyn, \

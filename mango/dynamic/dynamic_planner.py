@@ -85,6 +85,7 @@ def _refresh(state: dict) -> dict:
     state["dynamic_done"] = str(report.get("dynamic_validation") or "") == "performed"
     state["dynamic_queue"] = [
         item for item in (report.get("dynamic_queue") or []) if isinstance(item, dict)]
+    state["recipe_hints"] = recipe_hints_for_queue(state["dynamic_queue"])
     results = _dynamic_results(folder, report)
     state["dynamic_results"] = results
     state["bof_candidates"] = _bof_candidates(results, state.get("only"))
@@ -94,6 +95,41 @@ def _refresh(state: dict) -> dict:
     state["bof_rows"] = bof_rows
     state["offset_done"] = (folder / "bof-offset.json").is_file()
     return state
+
+
+def recipe_hints_for_queue(queue, recipes=None):
+    """Match dynamic-queue handler/source pairs to the learned trigger recipes.
+
+    Handler+source matches win over handler-only matches.  The hints are
+    advisory and are never treated as dynamic evidence by themselves.
+    """
+    from mango.dynamic import trigger_recipes
+    recipes = (list(recipes) if recipes is not None
+               else trigger_recipes.load_recipes())
+    hints = []
+    for item in queue or []:
+        if not isinstance(item, dict):
+            continue
+        function = str(item.get("function") or "")
+        source_param = str(item.get("source_param") or "")
+        handler_matches = trigger_recipes.recipes_for_handler(recipes, function)
+        if source_param:
+            exact = [r for r in handler_matches
+                     if str((r.get("match") or {}).get("source_param") or "").lower()
+                     == source_param.lower()]
+        else:
+            exact = []
+        chosen = exact or handler_matches
+        if not chosen:
+            continue
+        hints.append({
+            "chain_index": item.get("chain_index"),
+            "function": function,
+            "source_param": source_param,
+            "match_reason": "handler+source" if exact else "handler",
+            "recipes": chosen,
+        })
+    return hints
 
 
 def _offset_lengths(state: dict) -> list[int]:
@@ -113,8 +149,15 @@ def decide(state: dict) -> dict | None:
     attempted = state.setdefault("attempted", set())
     if (not state.get("dynamic_done") and state.get("dynamic_queue")
             and "dyn" not in attempted):
+        hints = state.get("recipe_hints") or []
+        hint_ids = [str(r.get("id") or "")
+                    for hint in hints for r in (hint.get("recipes") or [])
+                    if str(r.get("id") or "")]
         return {
-            "tool": "dyn", "why": "动态队列尚未执行，先用现有 PoC 做动态验证",
+            "tool": "dyn",
+            "why": ("动态队列尚未执行，先用现有 PoC 做动态验证"
+                    + (f"；自动匹配 trigger_recipes: {', '.join(hint_ids)}" if hint_ids else "")),
+            "recipe_hints": hints,
             "kwargs": {
                 "binary": state.get("binary"), "rootfs": state.get("rootfs"),
                 "arch": state.get("arch"), "port": state.get("port"),
@@ -342,6 +385,8 @@ def run_for_folder(folder, *, binary: str | None = None, rootfs: str | None = No
         state["steps"].append({
             "step": step_no, "tool": tool, "why": action["why"],
             "ok": ok, "error": error, "summary": summary,
+            **({"recipe_hints": action["recipe_hints"]}
+               if "recipe_hints" in action else {}),
         })
         _refresh(state)
         if not ok:

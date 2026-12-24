@@ -71,6 +71,9 @@ Agent 不经 shell 启动入口，通过 stdin 发送一条 `agent-plugin/1` JSO
 > 数据模板在 `data/api-profile.template.json`；DIR-816L 2.06.B01 的
 > `return_sources` / `object_dispatch_chains` 实例在
 > `data/dlink-dir816l-api-profile.json`。engine 不包含厂商名或地址。
+> 学到的动态触发配方统一在 `data/dynamic-trigger-recipes/*.json`
+> （`python -X utf8 -m mango.dynamic.trigger_recipes`）；动态 planner 会按
+> `dynamic_queue` 的 handler/source 自动附加 `recipe_hints`（仅是提示，不是证据）。
 
 ```powershell
 # 动态验证（也可用 study --dynamic 在静态完成后自动接上）
