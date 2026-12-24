@@ -1,0 +1,60 @@
+{
+  "schema": "dlink-m60-remaining-keep-triage/1",
+  "already_live": [
+    "sub_34C90 filename->system via /flupl/restore (harness-assisted)",
+    "sub_367A0 fpath->system via /flupl/self (harness-assisted)"
+  ],
+  "remaining": [
+    {
+      "function": "sub_4D430",
+      "address": "0x4d430",
+      "sink": "strcpy",
+      "sources": [
+        "BSSID",
+        "AL MAC"
+      ],
+      "callers": [
+        "sub_4F4E0 (GetClientInfo response)",
+        "sub_9FEB0 (GetClientInfov2 response)"
+      ],
+      "source_helper": "sub_D9180 -> sub_D78A0 linked-list map lookup",
+      "triage": "reads topology/client data held in memory, not a direct HTTP request parameter; no dynamic confirmation yet"
+    },
+    {
+      "function": "sub_7A660",
+      "address": "0x7a660",
+      "sink": "strcpy/memcpy",
+      "sources": [
+        "cwmp.cpe.url"
+      ],
+      "caller": "sub_7ABA0 (GetTR069Settings_get)",
+      "source_helper": "sub_7CF50 reads /etc/tr_conf.json via sub_7CC00",
+      "triage": "config-sourced; /etc/tr_conf.json is absent in extracted rootfs; needs TR069 config write or config precondition; no dynamic confirmation yet"
+    },
+    {
+      "function": "sub_91B20",
+      "address": "0x91b20",
+      "sink": "strcpy",
+      "sources": [
+        "neighbor almac addr",
+        "empty param"
+      ],
+      "caller": "sub_92AB0 (GetMeshSettings)",
+      "source_helper": "sub_D9180 -> sub_D78A0 linked-list map lookup",
+      "triage": "reads topology/mesh data held in memory, not a direct HTTP request parameter; no dynamic confirmation yet"
+    },
+    {
+      "function": "sub_A2FA0",
+      "address": "0xa2fa0",
+      "sink": "strcpy",
+      "sources": [
+        "br0",
+        "resolv.conf/csman-derived strings"
+      ],
+      "caller": "sub_A3550 (GetUplinkInterface_get)",
+      "source_helper": "sub_A2B90('br0'), sub_A2C80('/etc/resolv.conf'), read_csman",
+      "triage": "runtime interface/config state, not a direct HTTP request parameter; no dynamic confirmation yet"
+    }
+  ],
+  "conclusion": "direct-request keeps sub_34C90 and sub_367A0 are live-confirmed under the mode harness; the other four depend on topology/TR069/interface runtime state and need extra state shaping before dynamic validation"
+}
