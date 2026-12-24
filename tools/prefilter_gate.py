@@ -14,7 +14,7 @@ case is still sent to the model (never skip on uncertain local state).
 from __future__ import annotations
 
 
-def evaluate(ida, *, name, address, expected_sha256=None):
+def evaluate(ida, *, name, address, expected_sha256=None, allow_config_cmdi=False):
     """Return a small dict describing whether the LLM needs this case."""
     try:
         if expected_sha256:
@@ -33,6 +33,13 @@ def evaluate(ida, *, name, address, expected_sha256=None):
             isinstance(c, dict) and (c.get('source') or {}).get('kind') == 'external_input_candidate'
             for c in chains) or any(
                 str(v) in {'request_getter', 'request_api'} for v in source_classes.values())
+        config_cmdi_ok = bool(allow_config_cmdi) and any(
+            isinstance(c, dict)
+            and (c.get('source') or {}).get('kind') == 'configuration_unverified'
+            and (c.get('sink') or {}).get('sink_category') == 'ci'
+            and (c.get('sink') or {}).get('api') in {'doSystemCmd', 'system', 'popen'}
+            for c in chains)
+        request_ok = request_ok or config_cmdi_ok
         classification_errors = 0
         if chain_count > 0 and role == 'handler' and not request_ok:
             # extract_chains normally fills source_classes; if empty, verify the

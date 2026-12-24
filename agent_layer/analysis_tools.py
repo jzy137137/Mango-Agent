@@ -8,6 +8,7 @@ evidence, never a final keep decision.
 """
 from __future__ import annotations
 
+import os
 import re
 
 import auth_catalog
@@ -19,6 +20,45 @@ import flow_analysis
 import helper_copy_rule
 import source_catalog
 import statement_taint
+
+# Evidence ordering for the model: memory-write/command sinks first, logging
+# printf last.  A handler can accumulate dozens of debug-printf chains; the
+# request packet has a char budget and truncates from the end, which previously
+# hid the actual strcpy chain (e.g. AC20 formSetMacFilterCfg -> FUN_0046bc10).
+SINK_PRIORITY = {
+    'strcpy': 0, 'strcat': 0, 'doSystemCmd': 0, 'system': 0, 'popen': 0,
+    'sprintf': 1, 'sscanf': 1, 'vsprintf': 1,
+    'memcpy': 2, 'strncpy': 2, 'memmove': 2, 'snprintf': 2, 'strncat': 2,
+    'printf': 9, 'fprintf': 9, 'websWrite': 9,
+}
+
+
+def _sink_priority(chain):
+    sink = (chain or {}).get('sink') or {}
+    return SINK_PRIORITY.get(str(sink.get('api') or ''), 5)
+
+
+WEAK_SINKS = {'printf', 'fprintf', 'websWrite', 'sprintf', 'vsprintf', 'snprintf'}
+
+
+def _only_weak_chains(rows):
+    """True when depth-1 evidence has only logging/formatting chains."""
+    return bool(rows) and all(
+        str(((c or {}).get('sink') or {}).get('api') or '') in WEAK_SINKS for c in rows)
+
+
+def _merge_chains(base, extra):
+    seen = set()
+    out = []
+    for c in list(base or []) + list(extra or []):
+        s = c.get('sink') or {}
+        src = c.get('source') or {}
+        key = (src.get('api'), s.get('api'), s.get('helper'), s.get('via'),
+               src.get('source_param'), s.get('argument_index'))
+        if key in seen:
+            continue
+        seen.add(key); out.append(c)
+    return out
 
 # Exact argument names are part of the tool protocol; the agent gate rejects
 # unknown or missing arguments just like it does for IDA JSON-RPC tools.
@@ -54,7 +94,28 @@ def _extract_chains(ida, args):
     engine = _engine(ida)
     used_engine = engine
     if engine == 'statement':
-        rows = statement_taint.analyze(ida, address)
+        forced_depth = int(os.environ.get('MANGO_HELPER_DEPTH', '0') or 0)
+        if forced_depth > 0:
+            rows = statement_taint.analyze(ida, address, helper_depth=forced_depth)
+            if forced_depth > 1:
+                used_engine = 'statement+deep_helper'
+        else:
+            rows = statement_taint.analyze(ida, address)
+            if not rows:
+                # Deeper helper chain only as a fallback: keeps depth-1 results
+                # for already-covered functions and avoids global noise while
+                # recovering e.g. AC20 formSetMacFilterCfg -> ... -> FUN_0046bc10.
+                rows = statement_taint.analyze(ida, address, helper_depth=4)
+                if rows:
+                    used_engine = 'statement+deep_helper'
+            elif _only_weak_chains(rows):
+                # Shallow evidence only has printf/sprintf logging chains (e.g.
+                # AC20 fromSetWirelessRepeat -> weak sprintf; formSetMacFilterCfg
+                # -> debug printf); deepen to expose the real strcpy chain.
+                deep = statement_taint.analyze(ida, address, helper_depth=4)
+                if deep:
+                    rows = _merge_chains(rows, deep)
+                    used_engine = 'statement+deep_helper'
         helper_rows = helper_copy_rule.analyze(ida, address)
         if helper_rows:
             rows = list(rows or []) + helper_rows
@@ -62,7 +123,22 @@ def _extract_chains(ida, args):
     elif engine in {'own_ctree', 'ctree'}:
         rows = ctree_taint.analyze(ida, address)
     elif engine == 'auto':
-        rows = statement_taint.analyze(ida, address)
+        forced_depth = int(os.environ.get('MANGO_HELPER_DEPTH', '0') or 0)
+        if forced_depth > 0:
+            rows = statement_taint.analyze(ida, address, helper_depth=forced_depth)
+            if forced_depth > 1:
+                used_engine = 'statement+deep_helper'
+        else:
+            rows = statement_taint.analyze(ida, address)
+            if not rows:
+                rows = statement_taint.analyze(ida, address, helper_depth=4)
+                if rows:
+                    used_engine = 'statement+deep_helper'
+            elif _only_weak_chains(rows):
+                deep = statement_taint.analyze(ida, address, helper_depth=4)
+                if deep:
+                    rows = _merge_chains(rows, deep)
+                    used_engine = 'statement+deep_helper'
         helper_rows = helper_copy_rule.analyze(ida, address)
         if helper_rows:
             rows = list(rows or []) + helper_rows
@@ -83,6 +159,7 @@ def _extract_chains(ida, args):
     if not isinstance(rows, list):
         raise ValueError('analysis engine returned a non-list chain result')
     source_classes = _source_classes(ida, address, rows)
+    rows = sorted(rows, key=_sink_priority)
     return {'tool': 'extract_chains', 'address': address,
             'requested_address': requested, 'engine': used_engine,
             'requested_engine': engine,

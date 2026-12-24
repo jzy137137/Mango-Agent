@@ -307,6 +307,20 @@ def _wrapper_inner(ida, wrapper, actual, outer_args):
 
 
 def _track_buffer_write(env, api, args, line, indent):
+    # Config APIs write into an output buffer (GetValue(key, &buf)); track a
+    # configuration_unverified source so a separate optional config→cmdi policy
+    # can evaluate GetValue -> doSystemCmd chains (e.g. AC20 TendaTelnet).
+    if api in source_catalog.CONFIG_APIS:
+        if len(args) >= 2:
+            destination = _first_ident(args[1])
+            if destination:
+                env[destination] = {
+                    "api": api, "kind": "configuration_unverified",
+                    "param": _string_argument(args[:1]),
+                    "line": line, "indent": indent,
+                    "propagation": [destination], "numeric": False, "bounded": None,
+                }
+        return
     if api not in BUFFER_WRITES or not args:
         return
     destination = _first_ident(args[0])
@@ -550,7 +564,7 @@ def _emit(chains, seen, source, warp, actual, args, position, sink_line, lines,
     })
 
 
-def analyze(ida, address, wrapper_cache=None):
+def analyze(ida, address, wrapper_cache=None, helper_depth=1):
     wrapper_cache = wrapper_cache if wrapper_cache is not None else {}
     info = ida.execute("decompiler_info", {"address": address})
     lines = info.get("lines") or []
@@ -588,8 +602,13 @@ def analyze(ida, address, wrapper_cache=None):
                 tainted_call = any(variable in env for argument in args
                                    for variable in _idents(argument))
                 if tainted_call:
+                    # Follow hander -> wrapper -> wrapper -> sink chains
+                    # (e.g. AC20 formSetMacFilterCfg -> FUN_0046a2ac ->
+                    # FUN_0046a8f8 -> FUN_0046bc10 -> strcpy).  Shallow-depth
+                    # helpers are still cheap; deeper paths are only entered
+                    # when tainted arguments are actually passed.
                     helper_out = _helper_chains(ida, name, args, env, lines,
-                                                line_index, depth=1, stack=set())
+                                                line_index, depth=helper_depth, stack=set())
                     if helper_out:
                         for chain in helper_out:
                             signature = (chain["sink"]["api"],

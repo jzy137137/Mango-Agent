@@ -842,6 +842,12 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
     elif objective == 'balanced':
         instructions += ('\nObjective balanced: balance evidence depth against round/tool budget; '
                          'prefer the cheapest tool that can resolve the current question.')
+    if state.get('allow_config_cmdi'):
+        instructions += ('\nSeparate optional config→command policy is ENABLED for this run: '
+                         'a chain from a configuration API (GetValue / config getter) to '
+                         'doSystemCmd/system/popen may be supported when the chain is real and '
+                         'the finding explains the config path. This does not make unrelated '
+                         'config-only evidence supported; cite the chain.')
     plan = state.get('path_plan')
     if plan and plan.get('actions'):
         instructions += ('\nBounded plan suggestion: ' + ' -> '.join(plan['actions']) +
@@ -1184,6 +1190,15 @@ def strict_supported_issue(state, finding):
                     continue
                 source = chain.get('source') or {}
                 if source.get('kind') == 'external_input_candidate':
+                    request_evidence = True
+                if (source.get('kind') == 'configuration_unverified'
+                        and state.get('allow_config_cmdi')
+                        and (chain.get('sink') or {}).get('sink_category') == 'ci'
+                        and (chain.get('sink') or {}).get('api') in {'doSystemCmd', 'system', 'popen'}):
+                    # Optional separate config→command policy (default off):
+                    # only an explicit config API source chain to a command
+                    # sink counts; this does not make config-only findings
+                    # generally supported.
                     request_evidence = True
                 chains.append(chain)
         elif tool == 'classify_source' and isinstance(result, dict):
@@ -2141,6 +2156,7 @@ def start_exploration(binary, focus, mode, ida, config, allow_mango=False, run_r
              **online_caps,
              'offline_mode': bool(config.get('offline_mode')),
              'offline_tools': bool(config.get('offline_tools')),
+             'allow_config_cmdi': bool(config.get('allow_config_cmdi')),
              'task': agent_task.build(goal=goal,
                                       focus=focus, workflow='autonomous_static_analysis',
                                       binary=str(binary), limits=limits),

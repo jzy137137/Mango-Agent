@@ -91,7 +91,13 @@ def _wrapper_target(ida, name, cache=None, depth=3):
 
 def _param_names(code):
     """Parameter names of a decompiled function, in call order (a1, a2, ...)."""
-    first = next((line for line in str(code or "").splitlines() if line.strip()), "")
+    # Ghidra may prepend block comments such as
+    # "/* WARNING: Removing unreachable block (ram,0x0047f410) */" before the
+    # signature; strip comments first, otherwise the first (...) belongs to the
+    # warning text and parameter mapping becomes ['ram','x0047f410'] (seen on
+    # AC20 set_qosMib_list), which breaks helper taint seeding.
+    text = re.sub(r"/\*.*?\*/", "", str(code or ""), flags=re.S)
+    first = next((line for line in text.splitlines() if line.strip()), "")
     match = re.search(r"\(([^)]*)\)", first)
     if not match:
         return []

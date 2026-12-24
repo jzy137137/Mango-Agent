@@ -317,7 +317,8 @@ def main():
         if prefilter_backend is not None:
             gate = prefilter_gate.evaluate(
                 prefilter_backend, name=c.get('name') or '', address=c['address'],
-                expected_sha256=truth.get('binary_sha256'))
+                expected_sha256=truth.get('binary_sha256'),
+                allow_config_cmdi=bool(agent.read_json(args.config).get('allow_config_cmdi')))
             if gate.get('skip'):
                 r = prefiltered_candidate_result(c, gate, i, args.label, ctx)
                 print(json.dumps({k: r.get(k) for k in ('run_index', 'name', 'status',
