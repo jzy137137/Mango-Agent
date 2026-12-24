@@ -1,0 +1,33 @@
+{
+  "schema": "dlink-m60-sub-a2fa0-resolv-live/1",
+  "function": "sub_A2FA0",
+  "route": "GetUplinkInterface",
+  "mode_precondition": {
+    "action_mask": "0x203",
+    "allowed_modes": [
+      1,
+      2,
+      512
+    ],
+    "verified_modes": [
+      1,
+      2,
+      512
+    ],
+    "how": "temporary in-memory sub_3EE50 return-value patch BEFORE login; harness"
+  },
+  "file_precondition": {
+    "path": "/tmp/rootfs/etc/resolv.conf",
+    "control": "nameserver 8.8.8.8 -> HTTP 200 body441 GetUplinkInterfaceResult=OK UplinkInterface=LAN",
+    "crash": "nameserver AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA -> RemoteDisconnected; qemu killed by SIGSEGV"
+  },
+  "strace": {
+    "file": "docs/evidence/2026-12-24-dlink-m60/sub-a2fa0-resolv-strace.log",
+    "signal": "SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=NULL}",
+    "qemu_log": "qemu: uncaught target signal 11 (Segmentation fault) -- core dumped",
+    "killed": "30908/30909/30919 killed by SIGSEGV (core dumped)"
+  },
+  "code": "sub_A2C80 reads /etc/resolv.conf: fgets(v15,256) then sscanf(v15,'%s %s',&s,&v13); v13 is a small local; nameserver token long -> stack smash; return dword_4A57D8 copied via strcpy to v40[4] (32B).",
+  "note": "The queued br0 source is bounded (sub_A2B90 ioctl/IPv4 <=15) and not shown to overflow. This crash is a different source inside the same sub_A2FA0 handler (/etc/resolv.conf), because mode 1/2/512 opened GetUplinkInterface. Not attributed to a CVE; config file precondition + mode harness.",
+  "limitations": "harness-assisted: mode via sub_3EE50 patch; /etc/resolv.conf written directly (config state precondition); not a remote HTTP request field proof."
+}
