@@ -25,7 +25,7 @@ CORE_TOOLS = ('decompile', 'decompiler_info', 'def_use', 'callers', 'callees',
               'map_endpoints', 'auth_profile', 'flow_chains', 'backward_slices')
 DISCOVERY_TOOLS = ('functions', 'string_page')
 # candidate_queue belongs to discovery, not candidate review/batch child runs.
-AUTONOMOUS_EXTRA = ('candidate_queue',)
+AUTONOMOUS_EXTRA = ('candidate_queue', 'config_write_path')
 _HEX = re.compile(r'^(?:0[xX])?[0-9a-fA-F]{1,16}$')
 
 WORKFLOWS = {
@@ -72,6 +72,7 @@ TOOL_CAPABILITIES = {
     'auth_profile': ('auth', 'read_only'),
     'flow_chains': ('flow_analysis', 'read_only'),
     'backward_slices': ('backward_slice', 'read_only'),
+    'config_write_path': ('chain', 'read_only'),
     'candidate_queue': ('discover', 'read_only'),
     'functions': ('discover', 'read_only'),
     'string_page': ('discover', 'read_only'),

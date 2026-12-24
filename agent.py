@@ -69,6 +69,8 @@ extract_chains(address) runs the current chain engine on one function;
 it also reports source_classes when it recognizes request/config helpers;
 classify_source(name) classifies a called function as request/config/unknown;
 entry_role(name) reports handler / handler_callee / unreachable.
+config_write_path(key) finds functions that call SetValue(key, ...) for an exact
+config key, with entry_role and request-API hints (config→command writer checks).
 classify_source and entry_role take a function NAME; use function_by_name/function_at
 first if you only have an address.
 candidate_queue(focus, offset, count) lists callers of cmdi/overflow dangerous symbols;
@@ -880,11 +882,12 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          'doSystemCmd/system/popen may be supported when the chain is real and '
                          'the finding explains the config path. This does not make unrelated '
                          'config-only evidence supported; cite the chain. Before supporting it, '
-                         'verify the config key is externally writable: use strings(query=<key/name>) '
-                         'and xrefs(address) to locate writers (e.g. SetValue(key, ...)), then check '
-                         'the writer is a request handler using request data; cite both the writer '
-                         'evidence and the config→command chain. If no writer evidence, finish '
-                         'insufficient_evidence.')
+                         'verify the config key is externally writable: call '
+                         'config_write_path(key="<key>") first (it locates SetValue(key, ...) '
+                         'writers, their entry_role and request APIs); use strings/xrefs only as '
+                         'fallback. Then check the writer is a request handler using request data; '
+                         'cite both the writer evidence and the config→command chain. If no writer '
+                         'evidence, finish insufficient_evidence.')
     plan = state.get('path_plan')
     if plan and plan.get('actions'):
         instructions += ('\nBounded plan suggestion: ' + ' -> '.join(plan['actions']) +

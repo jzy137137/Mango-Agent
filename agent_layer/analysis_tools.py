@@ -67,6 +67,7 @@ TOOLS = {
     'extract_chains': {'address'},
     'classify_source': {'name'},
     'entry_role': {'name'},
+    'config_write_path': {'key'},
     'candidate_queue': {'focus', 'offset', 'count'},
     'map_endpoints': {'address'},
     'auth_profile': {'address'},
@@ -75,6 +76,8 @@ TOOLS = {
 }
 CALL = re.compile(r'\b([A-Za-z_]\w*)\s*\(')
 KNOWN_SOURCES = frozenset(source_catalog.REQUEST_APIS) | frozenset(source_catalog.CONFIG_APIS)
+CONFIG_WRITE_APIS = ('SetValue', 'SetValueEx', 'SetIniFileValue', 'SetNvramValue',
+                     'nvram_set', 'nvram_safe_set')
 
 
 def _engine(ida):
@@ -329,6 +332,80 @@ def _backward_slices(ida, args):
             'count': len(rows), 'slices': rows[:20]}
 
 
+def _config_write_path(ida, args):
+    """Find request handlers that write a config key (e.g. SetValue("lan.ip", ...)).
+
+    Deterministic helper for the optional config->command policy: exact string
+    lookup -> xrefs -> decompile writers -> entry_role + request API hints.
+    It only returns evidence hints; the model still has to establish the data
+    flow from request input to the written value and from GetValue to the sink.
+    """
+    key = str(args.get('key') or '').strip()
+    if not key:
+        raise ValueError('config_write_path requires a non-empty key')
+    writer_re = re.compile(
+        r'\b(' + '|'.join(re.escape(api) for api in CONFIG_WRITE_APIS)
+        + r')\s*\(\s*["\']' + re.escape(key) + r'["\']', re.IGNORECASE)
+    raw = ida.execute('strings', {'query': key})
+    data = raw.get('data', []) if isinstance(raw, dict) else (raw or [])
+    strings = [s for s in data if isinstance(s, dict) and str(s.get('string') or '') == key]
+    strings = strings[:20]
+    seen_functions = {}
+    for item in strings:
+        addr = item.get('address')
+        if not addr:
+            continue
+        try:
+            xr = ida.execute('xrefs', {'address': addr})
+            refs = xr if isinstance(xr, list) else ((xr or {}).get('xrefs') or [])
+        except Exception:  # noqa: BLE001
+            refs = []
+        for ref in refs:
+            fn = (ref or {}).get('function') if isinstance(ref, dict) else None
+            if not fn or not fn.get('address'):
+                continue
+            seen_functions.setdefault(str(fn.get('address')),
+                                     {'name': fn.get('name') or '', 'via_string': addr})
+    writers = []
+    for faddr, meta in list(seen_functions.items())[:16]:
+        try:
+            code = ida.execute('decompile', {'address': faddr})
+        except Exception:  # noqa: BLE001
+            continue
+        if not isinstance(code, str):
+            code = str(code or '')
+        set_lines = [line.strip()[:300] for line in code.splitlines()
+                     if writer_re.search(line)]
+        if not set_lines:
+            continue
+        fname = meta['name']
+        try:
+            role = (_entry_role(ida, {'name': fname}) or {}).get('role') or {}
+        except Exception:  # noqa: BLE001
+            role = {}
+        request_apis = sorted({
+            api for api in source_catalog.REQUEST_APIS
+            if re.search(r'\b' + re.escape(api) + r'\s*\(', code)
+        })
+        request_lines = [line.strip()[:300] for line in code.splitlines()
+                         if any(re.search(r'\b' + re.escape(api) + r'\s*\(', line)
+                                for api in request_apis)][:5]
+        writers.append({
+            'name': fname, 'address': faddr, 'via_string': meta['via_string'],
+            'role': role, 'is_handler': role.get('role') == 'handler',
+            'request_apis': request_apis, 'request_lines': request_lines,
+            'set_lines': set_lines[:5],
+        })
+        if len(writers) >= 8:
+            break
+    return {'tool': 'config_write_path', 'key': key,
+            'string_count': len(strings), 'writer_count': len(writers),
+            'writers': writers,
+            'note': ('writers contain writer_api(key, ...) in a function reached '
+                     'from the exact key string; entry_role/request_lines are '
+                     'evidence hints, confirm request -> value -> setter flow')}
+
+
 def _flow_chains(ida, args):
     function = _function_body(ida, args['address'])
     cache = {function['address']: function}
@@ -370,6 +447,8 @@ def execute(ida, tool, args):
         return _classify_source(ida, args)
     if tool == 'entry_role':
         return _entry_role(ida, args)
+    if tool == 'config_write_path':
+        return _config_write_path(ida, args)
     if tool == 'candidate_queue':
         return _candidate_queue(ida, args)
     if tool == 'map_endpoints':
