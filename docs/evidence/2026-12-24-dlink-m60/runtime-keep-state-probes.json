@@ -38,7 +38,16 @@
       "GetClientInfov2": "prefix hit -> HTTP 200 body_len=381",
       "GetMeshSettings": "prefix hit -> HTTP 200 body_len=490"
     },
-    "result": "all three actions reachable via auth-bypass helper but no client/mesh entries from synthetic topology; minimal JSON shape not accepted or missing required data; dynamic source condition not yet satisfied"
+    "result": "all three actions reachable via auth-bypass helper but no client/mesh entries from synthetic topology; minimal JSON shape not accepted or missing required data; dynamic source condition not yet satisfied",
+    "follow_up": {
+      "file_written_after_service_start": {
+        "size": 111,
+        "mode": "0664",
+        "content_seen_by_python": true
+      },
+      "strace": "openat(AT_FDCWD, \"/tmp/topology_json\", O_RDWR) = 15 on GetClientInfo request (so file access/permission is not the blocker)",
+      "observation": "GetClientInfo still returned 373B with empty ClientInfoLists and no ALMAC_TEST_AA; hypothesis remains JSON field nesting / branch precondition or parser input handling"
+    }
   },
   "sub_A2FA0": {
     "action_try": [
