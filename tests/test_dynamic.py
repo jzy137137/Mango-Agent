@@ -657,6 +657,44 @@ class _ResponseSocket:
         return None
 
 
+class _ChunkedResponseSocket:
+    def __init__(self, parts):
+        self.parts = list(parts)
+
+    def sendall(self, data):
+        return None
+
+    def settimeout(self, timeout):
+        return None
+
+    def recv(self, size):
+        return self.parts.pop(0) if self.parts else b""
+
+    def close(self):
+        return None
+
+
+class TestServiceResponseRead(unittest.TestCase):
+    def test_response_body_split_across_packets_is_fully_read(self):
+        header = b"HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\n\r\n"
+        body = b"<wps><pin>00000000</pin></wps>"
+        fake = _ChunkedResponseSocket([header, body])
+        session = dynamic_runner.ServiceSession.__new__(dynamic_runner.ServiceSession)
+        session.ok = True
+        session.cookie = ""
+        session.host = "127.0.0.1"
+        session.port = 80
+        session.proc = None
+        session.label = "fake"
+        with patch.object(dynamic_runner.socket, "create_connection",
+                          return_value=fake), \
+                patch.object(poc_build, "render_http", return_value=b"request"):
+            result = session.request(
+                {"method": "GET", "path": "/", "port": 80}, timeout=1.0)
+        self.assertEqual(result["resp_len"], len(header) + len(body))
+        self.assertIn("<pin>00000000</pin>", result["resp_full"])
+
+
 class _DelayedCrashProc:
     def __init__(self):
         self.calls = 0

@@ -405,7 +405,33 @@ class ServiceSession:
             try:
                 connection.sendall(poc_build.render_http(request))
                 connection.settimeout(timeout)
-                response = connection.recv(4096)
+                # A single recv() can stop between headers and body.  Legacy
+                # D-Link XML responses (e.g. router_info.xml) can otherwise
+                # look empty even though the body arrives in the next TCP
+                # segment.  Keep reading until Content-Length is satisfied or
+                # the peer closes (all recipes use Connection: close).
+                chunks = []
+                while len(response) < 1024 * 1024:
+                    try:
+                        part = connection.recv(4096)
+                    except OSError:                     # timeout after partial read
+                        break
+                    if not part:
+                        break
+                    chunks.append(part)
+                    response = b"".join(chunks)
+                    header_end = response.find(b"\r\n\r\n")
+                    if header_end < 0:
+                        continue
+                    length = None
+                    for line in response[:header_end].split(b"\r\n"):
+                        if line.lower().startswith(b"content-length:"):
+                            try:
+                                length = int(line.split(b":", 1)[1].strip())
+                            except (IndexError, ValueError):
+                                length = None
+                    if length is not None and len(response) >= header_end + 4 + length:
+                        break
             finally:
                 connection.close()
             sent = True
@@ -439,6 +465,7 @@ class ServiceSession:
                 "signal": dynamic_rules.signal_of(text, code) if crashed else "",
                 "elapsed": round(time.time() - started, 1),
                 "resp": response[:300].decode("latin-1", "replace"),
+                "resp_full": response[:65536].decode("latin-1", "replace"),
                 "resp_len": len(response), "runtime": self.label,
                 "stderr": text[:400]}
 
