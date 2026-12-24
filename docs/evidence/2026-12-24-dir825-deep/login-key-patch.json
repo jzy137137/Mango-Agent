@@ -1,0 +1,35 @@
+{
+  "schema": "dir825-login-key-memory-evidence/1",
+  "target": "D-Link DIR-825 Rev.B 2.10",
+  "binary_sha256": "6e6b2590d291be3c0cadea95e2dd82ee0b28c7e0c9802511bda970f5d97c508f",
+  "harness": "Ubuntu2204 VM, unshare -Urn, br0 192.168.0.1/24, chroot+qemu-mips, qemu /proc/<pid>/mem read/write",
+  "addresses": {
+    "con_info": "0x100875cc",
+    "auth_key": "0x100875e0",
+    "loginMacList": "0x10000110",
+    "loginList": "0x10087bf8",
+    "auth_login": "0x10088654"
+  },
+  "before_login_after_bootstrap": {
+    "auth_key_bytes": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+    "loginMacList": 1,
+    "loginList_entry0_all_zero": true
+  },
+  "after_empty_password_admin_login": {
+    "response": "no-crash, 320-byte HTML redirect to index.asp",
+    "loginList_entry0": {
+      "key_pointer": "0x100fc4a0",
+      "fields": [0, 0, 0, 1798105521],
+      "strdup_key_string": ""
+    },
+    "auth_key_after_login": "all zero (17 bytes)",
+    "next_new_connection_GET_index_asp": "7336-byte login page (authenticated state not found)"
+  },
+  "key_patch_experiment": {
+    "patch": "write 17 bytes '00:11:22:33:44:55' to con_info+0x14 at host bias+0x100875e0",
+    "after_patch_login": "no-crash, redirect index.asp",
+    "after_patch_GET_index_asp": "1211-byte HTML document, not login page; login gate passed",
+    "conclusion": "The empty all-zero auth key is the cause of the loginList memcmp(17) mismatch. Filling the missing 17-byte key makes login-list based auth work. The patch is a test-harness repair, not an exploit or vulnerability."
+  },
+  "note": "sub_40B11C (IDA missed the function boundary) appears able to fill con_info+0x14, but in our IPv4 qemu namespace the key remained zero after bootstrap. The static false-negative function-boundary finding and the empirical key-patch finding are both relevant: they point to the runtime initialisation path rather than wrong credentials."
+}
