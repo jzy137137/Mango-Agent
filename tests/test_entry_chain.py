@@ -253,6 +253,31 @@ class TestEntryChain(unittest.TestCase):
             entry_chain.role(ida, "not_a_main_helper", "0x9400")["role"],
             "unreachable")
 
+    def test_image_bytes_prefers_filesize_over_wrapped_metadata_size(self):
+        class HugeSizeIDA(FakeIDA):
+            def __init__(self):
+                super().__init__()
+                self.read_sizes = []
+
+            def metadata(self):
+                # DIR-825 2.10 reports a >250MB size for a 0x84970-byte MIPS
+                # image.  Scanning that wrapped range made every Study take
+                # minutes; the file-backed size is the useful scan bound.
+                return {"base": "0x1000", "size": "0xfcf0e10",
+                        "filesize": "0x400"}
+
+            def rpc(self, method, params):
+                if method == "read_memory_bytes":
+                    self.read_sizes.append(int(params["size"]))
+                    return ""
+                raise AssertionError(method)
+
+        ida = HugeSizeIDA()
+        base, raw = entry_chain._image_bytes(ida)
+        self.assertEqual(base, 0x1000)
+        self.assertEqual(len(raw), 0x400)
+        self.assertEqual(ida.read_sizes, [0x400])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -30,6 +30,7 @@ MIN_ROUTE_STRINGS = 5
 STRING_PAGE = 100
 MAX_ROUTE_STRINGS = 300
 IMAGE_CHUNK = 0x8000
+MAX_IMAGE_READ_BYTES = 32 * 1024 * 1024
 TABLE_WINDOW = 8
 
 
@@ -206,8 +207,17 @@ def _image_bytes(ida):
     try:
         base = int(str(meta.get("base") or "0"), 0)
         size = int(str(meta.get("size") or "0"), 0)
+        filesize = int(str(meta.get("filesize") or "0"), 0)
     except ValueError:
-        base, size = 0, 0
+        base, size, filesize = 0, 0, 0
+    # Some IDA builds report a wrapped/segment-extended size for MIPS images
+    # (DIR-825: size=0xfcf0e10 for a 0x84970-byte file).  Reading that many
+    # 32-KiB chunks takes minutes per function and yields mostly zero padding.
+    # The on-disk image is the useful bound for the data-table scan.
+    if filesize and (size <= 0 or size > filesize):
+        size = filesize
+    if size > MAX_IMAGE_READ_BYTES:
+        size = MAX_IMAGE_READ_BYTES
     result = (0, b"")
     if base and size and hasattr(ida, "rpc"):
         buf = bytearray()

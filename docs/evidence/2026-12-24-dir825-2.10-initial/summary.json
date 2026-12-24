@@ -1,0 +1,130 @@
+{
+  "schema": "dir825-2.10-first-pass/1",
+  "firmware": {
+    "model": "D-Link DIR-825 Rev.B",
+    "version": "2.10",
+    "file": "DIR825B1_FW210WWB01.bin",
+    "sha256": "c0557bf045ad797ddd86633bb38d20788872ff5912c9ab00718de0559dcaedc1",
+    "source_url": "https://ftp.dlink.ru/pub/Router/DIR-825/Firmware/RevB/DIR825B1_FW210WWB01.bin"
+  },
+  "httpd": {
+    "path": "rootfs/sbin/httpd",
+    "sha256": "6e6b2590d291be3c0cadea95e2dd82ee0b28c7e0c9802511bda970f5d97c508f",
+    "size": 543088,
+    "arch": "MIPS32 big-endian",
+    "metadata_size": "0xfcf0e10",
+    "metadata_filesize": "0x84970"
+  },
+  "extraction": "binwalk found uImage + big-endian SquashFS 3.0; unsquashfs failed (gzip uncompress error); 7z successfully extracted 648 files / 65 folders",
+  "candidate_collection": {
+    "overflow": 150,
+    "cmdi": 39,
+    "dedup_union": 178,
+    "config": "config.blind.json (flow_api_profile empty)"
+  },
+  "study": {
+    "reports": 176,
+    "failed": [
+      {
+        "index": 7,
+        "address": "0x422e50",
+        "function": "cmo_get_log",
+        "error": "Decompilation failed at 0x422e50 (address: 0x422fa0)"
+      },
+      {
+        "index": 104,
+        "address": "0x418ef4",
+        "function": "sub_418EF4",
+        "error": "Decompilation failed at 0x418ef4 (address: 0x419058)"
+      }
+    ],
+    "decisions": {
+      "filtered": 15,
+      "unresolved": 64,
+      "demoted": 70,
+      "review": 26,
+      "keep": 1
+    },
+    "total_chains": 922,
+    "keep_chains": 39,
+    "dynamic_queue": 2,
+    "keep_candidates": [
+      {
+        "function": "set_basic_api",
+        "address": "0x41b6b0",
+        "keep_count": 4,
+        "dynamic_queue": 2
+      }
+    ]
+  },
+  "truth_function_named": [
+    {
+      "cve": "CVE-2025-10666",
+      "function": "sub_4106D4",
+      "address": "0x4106d4",
+      "in_candidate_union": true,
+      "study_decisions": {
+        "function": "sub_4106D4",
+        "address": "0x4106d4",
+        "decision": "review",
+        "keep_count": 0,
+        "chains": 6
+      }
+    },
+    {
+      "cve": "CVE-2025-7206",
+      "function": "sub_410DDC",
+      "address": "0x410ddc",
+      "in_candidate_union": false,
+      "study_decisions": {
+        "function": "sub_410DDC",
+        "decision": "filtered",
+        "keep_count": 2,
+        "chains": 3
+      }
+    },
+    {
+      "cve": "CVE-2025-8949",
+      "function": "get_ping_app_stat",
+      "address": "0x42aaf8",
+      "in_candidate_union": false,
+      "study_decisions": {
+        "function": "get_ping_app_stat",
+        "decision": "unresolved",
+        "keep_count": 0,
+        "chains": 0
+      }
+    },
+    {
+      "cve": "CVE-2020-10213",
+      "function": "set_sta_enrollee_pin",
+      "address": "0x430038",
+      "in_candidate_union": true,
+      "study_decisions": {
+        "function": "set_sta_enrollee_pin",
+        "address": "0x430038",
+        "decision": "unresolved",
+        "keep_count": 0,
+        "chains": 0
+      }
+    }
+  ],
+  "other_nvd_endpoint_only_pending": [
+    "CVE-2019-9122",
+    "CVE-2019-9123",
+    "CVE-2019-9126",
+    "CVE-2020-10214",
+    "CVE-2020-10215",
+    "CVE-2020-10216",
+    "CVE-2021-29296"
+  ],
+  "dynamic": {
+    "run": false,
+    "doctor_ready": false,
+    "reason": "host-side dyn-doctor: no runtime / win32 cannot chroot+qemu; endpoint_mapping=false; bootstrap unset; dynamic_queue=2 (keep set_basic_api)"
+  },
+  "notes": [
+    "set_basic_api is a new keep candidate, not a CVE-confirmed vulnerability; entry_role=handler_callee, endpoint unmapped, source_param unknown.",
+    "NVD named-function results are an initial check, not a complete truth set."
+  ]
+}
