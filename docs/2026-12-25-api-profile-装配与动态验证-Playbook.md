@@ -186,9 +186,10 @@ strace child 会显示：
 - `data/dlink-dir816l-api-profile.json`（真实例：return_sources + object_dispatch_chains）
 - `mango/analysis/object_dispatch_taint.py`（通用消费 + 校验）
 - `tests/test_object_dispatch_taint.py`（合成 witness 测试）
-- `data/dynamic-trigger-recipes/*.json`（统一动态触发配方目录：DIR-816L 2.06 六条，
-  AC18 五条，R32 三条，LN1400 一条，M32 一条，DIR-816L 2.5.3 一条）
-- `mango/dynamic/trigger_recipes.py`（配方目录加载/校验/按 handler 查询）
+- `data/dynamic-trigger-recipes/*.json`（统一动态触发配方目录：28 条；AC18 10 条、
+  Edimax 6 条、DIR-816L 2.06 6 条、R32 3 条、LN1400/M32/DIR-816L 2.5.3 各 1 条）
+- `mango/dynamic/trigger_recipes.py`（目录加载/校验、按 handler/source 查询、
+  可执行 recipe 选择）
 
 配方查询：
 
@@ -199,5 +200,8 @@ python -X utf8 -m mango.dynamic.trigger_recipes soapcgi_main
 
 `dynamic_planner._refresh` / `decide` 会把 `dynamic_queue` 的 handler/
 source_param 自动匹配到 recipe，写入 dyn action 的 `recipe_hints` 和
-planner.json 的步骤记录。recipe hint 只提示下一步该试什么，**不是动态证据**；
-仍需实际执行和 strace/marker 验证。
+planner.json 的步骤记录；有 hint 时自动传 `use_recipes=True`。
+`dynamic_runner` 会用带 `request.executable=true` 的 recipe 覆盖 target、
+注入 auth 和 pre-requests（当前 15 条可自动消费），CLI 也可显式用
+`agent.py dyn ... --use-recipes`。其余 13 条仍是 hint-only。recipe hint /
+dry-run 只生成请求，**不是动态证据**；仍需实际执行和 strace/marker 验证。
