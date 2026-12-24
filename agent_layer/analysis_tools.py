@@ -108,7 +108,7 @@ def _extract_chains(ida, args):
                 rows = statement_taint.analyze(ida, address, helper_depth=4)
                 if rows:
                     used_engine = 'statement+deep_helper'
-            elif _only_weak_chains(rows):
+            elif _only_weak_chains(rows) and os.environ.get('MANGO_WEAK_DEEP', '0') == '1':
                 # Shallow evidence only has printf/sprintf logging chains (e.g.
                 # AC20 fromSetWirelessRepeat -> weak sprintf; formSetMacFilterCfg
                 # -> debug printf); deepen to expose the real strcpy chain.
@@ -134,7 +134,7 @@ def _extract_chains(ida, args):
                 rows = statement_taint.analyze(ida, address, helper_depth=4)
                 if rows:
                     used_engine = 'statement+deep_helper'
-            elif _only_weak_chains(rows):
+            elif _only_weak_chains(rows) and os.environ.get('MANGO_WEAK_DEEP', '0') == '1':
                 deep = statement_taint.analyze(ida, address, helper_depth=4)
                 if deep:
                     rows = _merge_chains(rows, deep)

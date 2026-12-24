@@ -23,6 +23,11 @@ class TestCtreeTaint(unittest.TestCase):
         self.assertEqual(ctree_taint.clean_name(
             "\x01(00000005\x01\x08doSystemCmd\x02\x08"), "doSystemCmd")
 
+    def test_param_names_skip_ghidra_warning_comment(self):
+        code = ("/* WARNING: Removing unreachable block (ram,0x0047f410) */\n"
+                "void set_qosMib_list(undefined1 *param_1,char param_2)")
+        self.assertEqual(ctree_taint._param_names(code), ['param_1', 'param_2'])
+
     def test_ctree_chain(self):
         rows = ctree_taint.analyze(FakeIDA(), "0x1000")
         self.assertTrue(rows)
