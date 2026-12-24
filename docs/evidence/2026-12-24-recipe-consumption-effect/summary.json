@@ -237,5 +237,60 @@
         "after_recipe": "edimax-6478-formstadrvsetup-rootapmac"
       }
     ]
+  },
+  "live_validation": {
+    "target": "Tenda AC18 formGetSysToolDDNS",
+    "environment": "Ubuntu2204 VM; unshare -Urn; br0 dummy 192.168.0.1/24; cfmd; QEMU_SET_ENV=LD_PRELOAD=/lib/libnvram_shim.so; chroot+qemu-arm; bootstrap=/main.html; max_payloads=1; timeout=5",
+    "before_no_recipes": {
+      "counts": {
+        "crash": 0,
+        "no-crash": 2,
+        "no-listener": 0,
+        "not-run": 0,
+        "env-broken": 0,
+        "exec-confirmed": 0
+      },
+      "verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "evidence": "ac18-77c84-before-live-dynamic.json"
+    },
+    "after_use_recipes": {
+      "counts": {
+        "crash": 2,
+        "no-crash": 0,
+        "no-listener": 0,
+        "not-run": 0,
+        "env-broken": 0,
+        "exec-confirmed": 0
+      },
+      "verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 2,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "recipe_ids": [
+        "tenda-ac18-formgetsystoolddns-pre-request",
+        "tenda-ac18-formgetsystoolddns-pre-request"
+      ],
+      "evidence": "ac18-77c84-after-live-dynamic.json"
+    },
+    "planner_actual": {
+      "steps": [
+        {
+          "tool": "dyn",
+          "ok": true,
+          "use_recipes": true,
+          "recipe_hints": 2
+        }
+      ],
+      "evidence": "ac18-77c84-planner-live-planner.json",
+      "dynamic": "ac18-77c84-planner-live-dynamic.json"
+    },
+    "note": "After setting up br0+cfmd+QEMU_SET_ENV: without recipes=2 dynamic_no_crash; with --use-recipes=2 dynamic_crash; deterministic planner (use_recipes=true) also=2 dynamic_crash. This reproduces the already-known CVE-2026-154141 family, not a new bug."
   }
 }

@@ -84,26 +84,40 @@ Study report 做 before/after，dry-run 只生成请求不发包。历史成功�
 
 [recipe-consumption-effect/summary.json](evidence/2026-12-24-recipe-consumption-effect/summary.json)
 
-## 4. 真实运行尝试与边界
+## 4. 真实 qemu 复验：从 no-crash 到 2×dynamic_crash
 
-在 Ubuntu 2204 VM 内复制当前代码和 AC18 的 dry-run report，尝试对
-`formGetSysToolDDNS` 做 recipe 驱动 live dyn：
+先说明失败尝试：VM 重启后以 uid=1000 直接运行，回退到 `qemu-arm-static`，
+服务报 `no-listener`（2 条 dynamic_unverified）；这**不是漏洞证据**。
 
-- 当前 VM 用户 uid=1000，不能 `chroot`；运行回退到 `qemu-arm-static`
-- VM 重启后没有 `192.168.0.1` 网络 alias，服务报 `端口 80 没起来`
-- 结果：`no-listener`，2 条 `dynamic_unverified`，**失败，不是 dynamic_crash**，
-  也不计入效果证据
-- 此前成功动态结果的环境是 `chroot+qemu-arm`、host=192.168.0.1、
-  bootstrap=/main.html
+后来在 VM 内用未特权 user+net namespace（`unshare -Urn`）模拟 root 能力，
+创建 `br0` dummy 192.168.0.1/24，启动 chroot 里的 cfmd，并设置
+`QEMU_SET_ENV=LD_PRELOAD=/lib/libnvram_shim.so`，同时在请求中带
+`/main.html` bootstrap。此时运行为 `chroot+qemu-arm`。
 
-因此本轮“效果已测”准确说是：
+对同一 AC18 `formGetSysToolDDNS` Study 报告做真实 live before/after：
 
-- **已实测**：真实旧 Study 报告上的请求生成/路径/pre-request/auth 差异
-  （before → after，20/20 个历史成功链均命中可执行 recipe）
-- **未实测**：新的 recipe 消费代码在 qemu 中是否再一次得到 SIGSEGV/命令执行；
-  需要 root/chroot + 192.168.0.1 alias + prepared rootfs 后才能证明
+- **不使用 recipe**（不传 `--use-recipes`）：
+  - 2 条链都是 `dynamic_no_crash`
+  - 走通用猜测路径、无 pre-request
+- **使用 recipe**（`--use-recipes`）：
+  - 2 条链都是 **dynamic_crash / SIGSEGV**
+  - 两条都先发 setcfm（`adv.ddns1.type` / `adv.ddns1.user`），pre-request 为 no-crash，然后触发 crash
+- **实际 deterministic planner**（不是 CLI 手动）：
+  - 在 VM 内对干净报告调用 `dynamic_planner.run_for_folder(...)`
+  - 第 1 步 dyn：`ok=true`、`use_recipes=true`、2 条 recipe_hints
+  - 产出的 dynamic.json：2 条 `dynamic_crash`，两条 `recipe_id` 都是
+    `tenda-ac18-formgetsystoolddns-pre-request`
 
-不能把 dry-run 或 no-listener 说成“live trigger 成功”。
+证据：
+
+- `evidence/2026-12-24-recipe-consumption-effect/ac18-77c84-before-live-dynamic.json`
+- `evidence/2026-12-24-recipe-consumption-effect/ac18-77c84-after-live-dynamic.json`
+- `evidence/2026-12-24-recipe-consumption-effect/ac18-77c84-planner-live-planner.json`
+- `evidence/2026-12-24-recipe-consumption-effect/ac18-77c84-planner-live-dynamic.json`
+
+边界：这次只再复现了已有的 CVE-2026-154141 家族。它证明 recipe 消费让
+“按 handler/source 自动选择真实请求形状”生效（before 0 crash → after
+2 crash），**不是新漏洞**；也不能把无效的 no-listener 当作触发。
 
 ## 5. 测试
 

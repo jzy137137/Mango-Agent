@@ -384,6 +384,8 @@ def run_for_folder(folder, *, binary: str | None = None, rootfs: str | None = No
             "ok": ok, "error": error, "summary": summary,
             **({"recipe_hints": action["recipe_hints"]}
                if "recipe_hints" in action else {}),
+            **({"use_recipes": bool((action.get("kwargs") or {}).get("use_recipes"))}
+               if tool == "dyn" else {}),
         })
         _refresh(state)
         if not ok:
