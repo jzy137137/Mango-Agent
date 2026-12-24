@@ -17,7 +17,8 @@
       "TR069",
       "GetTR069"
     ],
-    "result": "all 16 one-nibble API-AUTH prefixes returned HTTP 400 empty body for each action; action not reachable via DHMAPI bypass; sub_7A660 not triggered"
+    "result": "all 16 one-nibble API-AUTH prefixes returned HTTP 400 empty body for each action; action not reachable via DHMAPI bypass; sub_7A660 not triggered",
+    "httpd_log": "[GetTR069Settings] is not required in current mode[WirelessRouter] for this model (repeated for all 16 prefix attempts)"
   },
   "sub_4D430_sub_91B20": {
     "source_file": "/tmp/topology_json (cJSON parser sub_D8F40 -> sub_D9180/sub_D78A0 linked-list lookup, array count sub_D9110, index sub_D9140)",
@@ -47,13 +48,16 @@
       },
       "strace": "openat(AT_FDCWD, \"/tmp/topology_json\", O_RDWR) = 15 on GetClientInfo request (so file access/permission is not the blocker)",
       "observation": "GetClientInfo still returned 373B with empty ClientInfoLists and no ALMAC_TEST_AA; hypothesis remains JSON field nesting / branch precondition or parser input handling"
-    }
+    },
+    "post_request_memory_check": "global dword_144600 before=0 after=0; long AL MAC=400 chars still got HTTP200 373B, no crash; sub_4D430 did not copy any entry, so topology JSON object/keys are not yet reaching the branch",
+    "log_capture": "M60HarnessSession now supports capture_log; captured httpd log during GetClientInfo but no topology parse hint found"
   },
   "sub_A2FA0": {
     "action_try": [
       "GetUplinkInterface"
     ],
-    "result": "all 16 prefixes HTTP 400 empty body; action not reachable via DHMAPI bypass; not triggered"
+    "result": "all 16 prefixes HTTP 400 empty body; action not reachable via DHMAPI bypass; not triggered",
+    "httpd_log": "[GetUplinkInterface] is not required in current mode[WirelessRouter] for this model (repeated for all 16 prefix attempts)"
   },
   "next": "verify topology_json required field shape (maybe nested Radio Info/BSSINFO); find correct TR069/Uplink action names or HNAP path; do not claim these 4 dynamic confirmed"
 }

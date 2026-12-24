@@ -194,7 +194,7 @@ class M60HarnessSession:
 
     def __init__(self, rootfs, *, host="192.168.0.1", port=80,
                  timeout=8.0, ready_timeout=15.0, log=print,
-                 mode_harness=False):
+                 mode_harness=False, capture_log=None):
         self.root = Path(rootfs).resolve()
         self.host = host
         self.port = port
@@ -202,6 +202,7 @@ class M60HarnessSession:
         self.ready_timeout = ready_timeout
         self.log = log
         self.mode_harness = mode_harness
+        self.capture_log = capture_log
         self.session = None
         self.csman = None
         self.patches = []
@@ -235,7 +236,7 @@ class M60HarnessSession:
             raise RuntimeError("M60 csmanuds socket /tmp/csman/s did not appear")
         self.session = dynamic_runner.ServiceSession(
             runtime, port=self.port, ready_timeout=self.ready_timeout,
-            host=self.host, log=self.log)
+            host=self.host, log=self.log, capture_log=self.capture_log)
         if not self.session.start():
             self.stop()
             raise RuntimeError(self.session.error or "M60 httpd did not listen")

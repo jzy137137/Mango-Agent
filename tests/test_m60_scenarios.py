@@ -44,6 +44,11 @@ class TestM60Scenarios(unittest.TestCase):
         self.assertFalse(session.mode_harness)
         self.assertIsNone(session.runtime_state)
 
+    def test_capture_log_is_optional(self):
+        session = m60_scenarios.M60HarnessSession(
+            "unused-rootfs", capture_log="/tmp/m60-httpd.log")
+        self.assertEqual(session.capture_log, "/tmp/m60-httpd.log")
+
     def test_marker_paths_include_webroot_cwd(self):
         from pathlib import Path
         paths = m60_scenarios._marker_paths(Path("/rootfs"), "x")
