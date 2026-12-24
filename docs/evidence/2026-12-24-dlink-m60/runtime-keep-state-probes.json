@@ -18,7 +18,8 @@
       "GetTR069"
     ],
     "result": "all 16 one-nibble API-AUTH prefixes returned HTTP 400 empty body for each action; action not reachable via DHMAPI bypass; sub_7A660 not triggered",
-    "httpd_log": "[GetTR069Settings] is not required in current mode[WirelessRouter] for this model (repeated for all 16 prefix attempts)"
+    "httpd_log": "[GetTR069Settings] is not required in current mode[WirelessRouter] for this model (repeated for all 16 prefix attempts)",
+    "mode_sweep": "tried all 12 mode bitmasks 1..2048 via explicit in-memory sub_3EE50 patch; all GetTR069Settings attempts still 400/no accepted prefix; action is not enabled by any mode bitmask in this M60 handler table"
   },
   "sub_4D430_sub_91B20": {
     "source_file": "/tmp/topology_json (cJSON parser sub_D8F40 -> sub_D9180/sub_D78A0 linked-list lookup, array count sub_D9110, index sub_D9140)",
@@ -50,14 +51,21 @@
       "observation": "GetClientInfo still returned 373B with empty ClientInfoLists and no ALMAC_TEST_AA; hypothesis remains JSON field nesting / branch precondition or parser input handling"
     },
     "post_request_memory_check": "global dword_144600 before=0 after=0; long AL MAC=400 chars still got HTTP200 373B, no crash; sub_4D430 did not copy any entry, so topology JSON object/keys are not yet reaching the branch",
-    "log_capture": "M60HarnessSession now supports capture_log; captured httpd log during GetClientInfo but no topology parse hint found"
+    "log_capture": "M60HarnessSession now supports capture_log; captured httpd log during GetClientInfo but no topology parse hint found",
+    "handler_gate_found": {
+      "GetClientInfo": "sub_4F4E0 reads csman 13041665 via read_csman_uc and 1638408 via read_csman_int; only if v18 && v19<=1 calls sub_4D430, else calls sub_A1400",
+      "GetClientInfov2": "same csman gate; calls sub_4D430(a4=1) when enabled"
+    },
+    "forced_branch_test": "patched 0x4f5c0 branch CBZ->B loc_4F694 in qemu memory to force GetClientInfo into sub_4D430; GetClientInfo returned HTTP200 373B empty ClientInfoLists, dword_144600 stayed 0 and ALMAC_TEST_AA was not in response; temporary harness test only",
+    "note": "Even when the handler calls sub_4D430 via the forced branch, our topology JSON still does not yield an add_tmp_mesh_list entry; next likely need actual mapd-style full schema or cJSON root shape verification."
   },
   "sub_A2FA0": {
     "action_try": [
       "GetUplinkInterface"
     ],
     "result": "all 16 prefixes HTTP 400 empty body; action not reachable via DHMAPI bypass; not triggered",
-    "httpd_log": "[GetUplinkInterface] is not required in current mode[WirelessRouter] for this model (repeated for all 16 prefix attempts)"
+    "httpd_log": "[GetUplinkInterface] is not required in current mode[WirelessRouter] for this model (repeated for all 16 prefix attempts)",
+    "mode_sweep": "tried all 12 mode bitmasks via explicit in-memory sub_3EE50 patch; all GetUplinkInterface attempts 400/no accepted prefix; still unavailable via DHMAPI action"
   },
   "next": "verify topology_json required field shape (maybe nested Radio Info/BSSINFO); find correct TR069/Uplink action names or HNAP path; do not claim these 4 dynamic confirmed"
 }
