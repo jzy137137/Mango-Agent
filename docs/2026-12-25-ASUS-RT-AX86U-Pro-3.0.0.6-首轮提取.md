@@ -32,3 +32,17 @@
 - 随后才做 Study、动态场景、CVE 对照和回灌（论文素材/工具）。
 - local Windows 解包 rootfs 时某些路径无效导致 symlink 缺失，**不影响**权威 VM rootfs；
   后续扫描/动态以 VM rootfs 为准。
+
+
+## CVE 基线（2026-12-25 NVD）
+
+- `keywordSearch=RT-AX86U Pro` → total1：**CVE-2021-41435**（CAPTCHA brute-force protection bypass，描述覆盖 RT-AX86 Series 等；旧版本 before 3.0.0.4.386.45898）
+- `keywordSearch=RT-AX86U` → total3：CVE-2020-36109（blocking_request.cgi buffer overflow，旧版 <9.0.0.4_386）、CVE-2021-41435、CVE-2021-41436（HTTP request smuggling，旧版）
+- 这些 2020/2021 CVE 的版本范围在 3.0.0.6.102_37436 之前；不能直接当作当前固件适用。
+- 尚未完成当前固件的 source→sink/auth-logic 扫描，所以 CVE 对照都只是基线。
+
+## IDA 状态
+
+- 尝试从现有 IDA 的 Open 菜单打开 ASUS：文件对话框被 CUA `USER_ACTIVE` 拒绝输入，已 Esc 关闭；
+  当前 IDA 主窗口没有加载数据库，需要用户手动打开
+  `D:\chatgpt\mango-agentunssus-rt-ax86u-pro-20261225\httpd`。
