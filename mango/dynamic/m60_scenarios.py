@@ -194,7 +194,7 @@ class M60HarnessSession:
 
     def __init__(self, rootfs, *, host="192.168.0.1", port=80,
                  timeout=8.0, ready_timeout=15.0, log=print,
-                 mode_harness=False, capture_log=None):
+                 mode_harness=False, capture_log=None, pre_start=None):
         self.root = Path(rootfs).resolve()
         self.host = host
         self.port = port
@@ -203,6 +203,7 @@ class M60HarnessSession:
         self.log = log
         self.mode_harness = mode_harness
         self.capture_log = capture_log
+        self.pre_start = pre_start
         self.session = None
         self.csman = None
         self.patches = []
@@ -219,6 +220,8 @@ class M60HarnessSession:
     def start(self):
         runtime = _runtime(self.root)
         self.runtime_state = prepare_csman_runtime(self.root)
+        if self.pre_start is not None:
+            self.pre_start(self.root)
         for stale in (self.root / "tmp" / "csman" / "s",
                       self.root / "tmp" / "csman" / "socket_type",
                       self.root / "var" / "run" / "csman.pid"):

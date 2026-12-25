@@ -1,0 +1,66 @@
+import struct
+import unittest
+
+from mango.dynamic import m60_runtime_keeps as keeps
+from mango.dynamic import m60_scenarios
+
+
+class TestM60RuntimeKeeps(unittest.TestCase):
+    def test_topology_shape_nests_bh_fields(self):
+        payload = keeps.topology_payload(al_mac="ALMAC_TEST_AA")
+        entry = payload["topology information"][0]
+        self.assertEqual(entry["AL MAC"], "ALMAC_TEST_AA")
+        bh = entry["BH Info"][0]
+        self.assertIn("connected iface addr", bh)
+        self.assertIn("Backhaul Medium Type", bh)
+        self.assertNotIn("Backhaul Medium Type", entry)
+
+    def test_mode_patch_bytes_match_default_64_and_small_values(self):
+        self.assertEqual(keeps.mode_patch_bytes(64).hex(),
+                         m60_scenarios.MODE_PATCH_AFTER.hex())
+        self.assertEqual(len(keeps.mode_patch_bytes(1)), 8)
+        self.assertEqual(keeps.mode_patch_bytes(2)[:4], bytes.fromhex("40008052"))
+        self.assertEqual(keeps.mode_patch_bytes(512)[:4], bytes.fromhex("00408052"))
+
+    def test_csman_records_are_valid_tlv(self):
+        blob = keeps.csman_records_blob()
+        self.assertEqual(len(blob) % 1, 0)
+        key, length = struct.unpack_from("<IH", blob, 0)
+        self.assertEqual(key, 0x80C90001)
+        self.assertEqual(length, 33)
+        self.assertEqual(blob[6:6 + length].split(b"\0", 1)[0],
+                         b"AA:BB:CC:DD:EE:FF")
+        # every record must be parseable
+        at = 0
+        seen = 0
+        while at < len(blob):
+            _key, length = struct.unpack_from("<IH", blob, at)
+            at += 6 + length
+            seen += 1
+        self.assertEqual(at, len(blob))
+        self.assertEqual(seen, 4)
+
+    def test_append_reset_dat_updates_both_sizes_and_inserts_records(self):
+        body = b"\x01\x00\x00\x00\x04\x00\x00\x00\x00\x00"
+        old_size = 16 + len(body) + 4 - 16
+        header = (struct.pack("<I", keeps.CSMAN_MAGIC)
+                  + struct.pack("<I", old_size) + struct.pack("<I", 0)
+                  + struct.pack("<I", old_size))
+        original = header + body + b"\0" * 4
+        out = keeps.append_reset_dat_records(original)
+        self.assertEqual(len(out), len(original) + len(keeps.csman_records_blob()))
+        self.assertEqual(struct.unpack_from("<I", out, 4)[0],
+                         old_size + len(keeps.csman_records_blob()))
+        self.assertEqual(struct.unpack_from("<I", out, 12)[0],
+                         struct.unpack_from("<I", out, 4)[0])
+        self.assertEqual(out[-4:], b"\0" * 4)
+        self.assertEqual(out[:16], header[:4] + out[4:8] + header[8:12] + out[12:16])
+
+    def test_m60_harness_session_accepts_pre_start(self):
+        session = m60_scenarios.M60HarnessSession("unused-rootfs",
+                                                  pre_start=lambda _: None)
+        self.assertIsNotNone(session.pre_start)
+
+
+if __name__ == "__main__":
+    unittest.main()
