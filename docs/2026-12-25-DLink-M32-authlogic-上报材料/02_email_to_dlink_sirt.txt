@@ -1,0 +1,35 @@
+﻿To: security@dlink.com
+Subject: [Security Report] D-Link AQUILA PRO AI M32 A1 firmware 1.11B02 - DHMAPI API-AUTH HMAC prefix authentication bypass
+
+Dear D-Link Security Incident Response Team,
+
+I would like to report a separate authentication-bypass issue in D-Link AQUILA PRO AI M32 (hardware revision A1), firmware 1.11B02, in `/usr/bin/httpd`.
+
+Summary
+-------
+The DHMAPI authorization check `sub_423160` compares the supplied API-AUTH digest with the expected HMAC using a length derived from the attacker-supplied prefix:
+
+    v18 = strlen(v20);
+    if ( strncmp(v21, v20, v18) ) return 0;
+
+A one-character hex prefix is therefore accepted with probability 1/16; trying all 16 prefixes passes the check without knowing the password. Using a normal pre-login Login Action=request exchange (no password submitted), followed by GetDeviceSettings/keystream recovery and a forged API-CONTENT, we reached GetAdministrationSettings: HTTP 200, 534 bytes, GetAdministrationSettingsResult=OK.
+
+This was reproduced twice in a local Ubuntu 22.04 qemu-user AArch64 chroot with the original M32 1.11B02 rootfs and original httpd. It required setting the emulated csman mode to WirelessRouter (0x40); the production M32 is a router, and we have not tested physical hardware. We did not test state-changing actions or WAN reachability.
+
+Relation to published CVEs
+------------------------
+NVD keyword search D-Link M32 (2026-12-25) returns CVE-2026-112146 (MQTT Broker hard-coded credentials) and CVE-2026-151994 (flupl handler, versions 1.03.01/1.10B02). Neither is this issue. CVE-2026-7554 (D-Link M60) has the same HMAC-prefix comparison pattern on a different product. Please advise whether this M32 issue should be a new CVE or is another affected model under CVE-2026-7554.
+
+This is separate from our two earlier M32 1.11B02 reports: the /flupl/nodered filename command injection and the /cfgsave/upload command injection.
+
+Please find the attached report package: DLink_M32_1.11B02_authlogic_report_package.zip. It includes the root-cause analysis, dynamic run logs, evidence JSON files, the browser-captured Login request, and the helper source.
+
+httpd SHA-256: da9265da6dcc9f50b76d0a6d9ba578f260427c3f162cbd1abadf354a8a467bd8
+Firmware SHA-256: a3927fd82a8f985ad753a32b19ee944b28bd6e99761f28e71fcf7410daabe242
+
+We have not published the technical details and are happy to coordinate disclosure. We would appreciate acknowledgement, a reference/ticket number, and your assessment.
+
+Kind regards,
+贾梓怡
+太原理工大学
+19935646226@163.com

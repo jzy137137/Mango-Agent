@@ -1,0 +1,63 @@
+{
+  "schema": "dlink-m32-111b02-four-line-dynamic-comparison/1",
+  "date": "2026-12-25",
+  "source_sink_dynamic": {
+    "basis": "existing full-dynamic-summary.json from 2026-12-20 (same httpd sha)",
+    "confirmed": [
+      "sub_417280 /cfgsave/upload",
+      "sub_419930 /flupl/nodered"
+    ],
+    "other_keeps": "5 dynamic_no_crash used guessed /goform/sub_* without endpoint map - not evidence of safety",
+    "new_44_candidates": "not studied/dynamic",
+    "compare_reported": "2 dynamic_confirmed = 2 M32 reports: flupl /flupl/nodered relates to published CVE-2026-151994 (NVD lists only 1.03.01/1.10B02; our1.11B02 report asks CNA if extra version/path); cfgsave /cfgsave/upload has no published CVE (our report)"
+  },
+  "auth_logic_dynamic": {
+    "candidate": "sub_423160",
+    "status": "reproduced under harness mode patch to WirelessRouter (0x40)",
+    "mode_patch": {
+      "function": "sub_422A80",
+      "file_offset": "0x22a80",
+      "bytes": "00088052c0035fd6 (mov w0,#0x40; ret)"
+    },
+    "request_flow": [
+      "patched sub_422A80 to return 0x40 WirelessRouter and restarted httpd",
+      "DHMAPI Login Action=request -> HTTP200; cookie_len=24 challenge_len=40 publickey_len=40",
+      "GetDeviceSettings -> HTTP200 body_len=7073, API-Content len129",
+      "keystream recovery -> cipher48/knownplain48 iv captured",
+      "GetAdministrationSettings via forged API-CONTENT + HMAC prefix brute: prefixes0..B ->401, prefix C ->HTTP200 body_len534",
+      "GetAdministrationSettingsResult=OK; RemoteMgtPort=0; GET_ADMIN fields 6"
+    ],
+    "compare": "no matching published M32 CVE; source-sink unaffected; this is a new sub_423160 dynamic hit but harness mode patch is required because default M32 runtime mode did not allow Login"
+  },
+  "credentials_dynamic": {
+    "candidate": "commander hardcoded admin:admin MQTT",
+    "status": "reproduced existing CVE-2026-112146",
+    "evidence": {
+      "connack": {
+        "admin_admin": "20 02 00 00 accepted",
+        "admin_wrong": "20 02 00 05",
+        "anonymous": "20 02 00 05"
+      },
+      "broker": "mosquitto 2.0.14 shipped in M32 rootfs",
+      "config": "commander-derived user root; listener 1883 0.0.0.0; allow_anonymous false; password_file /etc/emDaemon/passwd; passwd admin:admin"
+    },
+    "compare": "reproduced CVE-2026-112146 (published 2026-10-19; D-Link E15/M32/R15/R32 MQTT Broker hard-coded credentials) - already public, NOT a new finding"
+  },
+  "dynamic_entry": {
+    "status": "none",
+    "reason": "M32 httpd sha not in m60_runtime_keeps.PROFILES; no M32 dynamic scenarios/profile"
+  },
+  "limitations": [
+    "MQTT config/passwd written from commander strings; commander boot-time writer not executed",
+    "auth-logic dynamic not achieved; candidate remains static rule hit only"
+  ],
+  "nvd_check": {
+    "keyword_D-Link M32 total": 2,
+    "ids": [
+      "CVE-2026-112146",
+      "CVE-2026-151994"
+    ],
+    "cve_2026_112146": "published 2026-10-19; D-Link E15/M32/R15/R32 MQTT Broker /etc/emDaemon/passwd hard-coded credentials; exploit public"
+  },
+  "root_cause_400": "sub_420D80 called sub_422CC0(Login); sub_422C00 current mode rejected the Login action and sub_420D80 set HTTP400. Forcing sub_422A80 to return 0x40 WirelessRouter enables Login and the auth-logic chain."
+}

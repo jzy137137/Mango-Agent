@@ -1,0 +1,36 @@
+{
+  "schema": "dlink-m32-runtime-profile-integration/1",
+  "date": "2026-12-25",
+  "new_module": "mango.dynamic.m32_runtime_auth",
+  "profile": "D-Link M32 A1 1.11B02",
+  "httpd_sha256": "da9265da6dcc9f50b76d0a6d9ba578f260427c3f162cbd1abadf354a8a467bd8",
+  "scenario": "auth-logic-sub423160",
+  "cli": "sudo python -m mango.dynamic.m32_runtime_auth --rootfs /home/vboxuser/cross-fw/dlink-m32/rootfs --scenario auth-logic-sub423160",
+  "requires_root": true,
+  "mode_patch": "file offset0x22a80 sub_422A80 -> mov w0,#0x40; ret (WirelessRouter)",
+  "formal_runs": [
+    {
+      "passed": true,
+      "http": 200,
+      "body_len": 534,
+      "result": "OK",
+      "prefix_hit": "1"
+    },
+    {
+      "passed": true,
+      "http": 200,
+      "body_len": 534,
+      "result": "OK",
+      "prefix_hit": "2"
+    }
+  ],
+  "multi_scanner_dynamic_entry": {
+    "profile": "D-Link M32 A1 1.11B02",
+    "available": [
+      "auth-logic-sub423160"
+    ]
+  },
+  "tests": "440 passed / 2 skipped",
+  "cleanup": "httpd sha restored; no port80; csman process exits after pkill cleanup",
+  "note": "prefix nibble is random per run; helper brute-forces it"
+}
