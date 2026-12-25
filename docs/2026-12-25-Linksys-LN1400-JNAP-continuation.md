@@ -101,3 +101,11 @@
   他们给出的 PoC 在本固件上不能直接使用。
 - 证据：`docs/evidence/2026-12-25-linksys-ln1400-jnap/ln1400-report-1.md`、`ln1400-report-2.md`；我们的动态结果见
   `http-validation-results.json` 和 `lua-candidate-triage-progress.json`。
+
+
+## 续查 8：检查下游 run_identify_node_led.sh，数值 delayTimer 无注入面
+
+- `/etc/init.d/run_identify_node_led.sh` 的 `stop` 分支：`DELAY_TIMER=$2`，随后
+  `sysevent set identify_node::state $DELAY_TIMER`（脚本里是有引号 "$DELAY_TIMER"）。
+- schema 放行的只有整数，整数不会产生 shell 分词/选项注入；唯一危险的字符串已被 HDK schema 拦截。
+- 因而没有“合法整数 delayTimer → 脚本内注入”的二阶路径。
