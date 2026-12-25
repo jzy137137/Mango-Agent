@@ -46,3 +46,16 @@
 - 已补 `http_admin_user=admin`（syscfg get 原来空），仍未通过；可能账号锁/认证 getter 的 sysevent 状态未初始化。
 - 当前状态：**JNAP action 查找已打通，停在认证**；还没有到 delayTimer 触发 os.execute 这一步。
 - 下一步：查 account locked 字段/初始化 sysevent 或直接看 isvalidauth 的字段；不要错过 CVE 的无认证路径（若存在）。
+
+
+## 续查 4：清掉 account locked 后 isvalidauth 仍 false
+
+- 直接 Lua 调 `libsysctxlua`：`is_admin_account_locked()` → **true**（failed_attempts=0）。
+  于是 `set_admin_account_locked(false)` + commit 后 → false；但 `isvalidauth('admin','admin')` 仍 false。
+- `get_admin_password_raw()` 返回空串；`get_admin_auth_failed_limit()` 返回0（syscfg show 有 10）；说明 getter 读的
+  syscfg/sysevent 实例和我们改的字段不完全一处。
+- 把 `http_admin_password` 暂设明文 admin 也一样 false；随后恢复原 `$5$...` hash。
+- JNAP `SetAdminPassword2/3` 未认证 → `_ErrorUnauthorized`，不能借此设密码。
+- 已在 syscfg 中设 `http_admin_user=admin`、`device::admin_password=admin`；密码 hash 用 crypt 验证等于 admin。
+- 当前仍停在 JNAP `_ErrorUnauthorized` / `CheckAdminPassword3` `ErrorInvalidAdminPassword`；下一步需看
+  `isvalidauth` 的 C 绑定或启动 syseventd 补齐 sysevent 状态。
