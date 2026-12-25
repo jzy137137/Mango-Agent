@@ -1,0 +1,24 @@
+{
+  "schema": "dlink-m32-auth-http400-differential-patch/1",
+  "date": "2026-12-25",
+  "findings": [
+    {
+      "test": "NOP the STR W1,[X19,#0x170] at 0x420e20 (the 400 status store in sub_420D80)",
+      "result": "response status line became HTTP/1.1 0 instead of 400",
+      "conclusion": "sub_420D80 is the function that set HTTP400 for the browser-identical Login request"
+    },
+    {
+      "test": "leak field56: patch MOV W1,#400 at0x420e1c to LDR W1,[X19,#0x38] (assembled bytes 61 3a 40 b9)",
+      "result": "response status line became HTTP/1.1 1",
+      "conclusion": "request field a1+56 ==1, not8, so sub_420D80 LAN special case (ip==192.168.0.1 && field56==8) did not pass"
+    },
+    {
+      "test": "patch sub_420D80 function entry to mov w0,#0; ret (bytes 00008052c0035fd6)",
+      "result": "LOGIN_STATUS 200 OK but empty body, headers Content-Type application/x-none, API-Content null, no Cookie/Challenge",
+      "conclusion": "auth gate returns success, but the Login handler did not produce a useful challenge; not sufficient to say Login succeeds"
+    },
+    "decomp scan: a1+56 is tested in sub_420D80/420F50/420F90/421030/4211C0; writers setting it to8 not found (only zero-init assignments visible)"
+  ],
+  "server": "restored original httpd and restarted via /tmp/m32_start_root.sh after each trap; port80 listening",
+  "status": "auth-logic sub_423160 remains unconfirmed; browser-identical request enters sub_420D80 and gets400 because field56=1 (no session)"
+}
