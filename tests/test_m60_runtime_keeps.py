@@ -71,6 +71,20 @@ class TestM60RuntimeKeeps(unittest.TestCase):
         self.assertNotEqual(a["mode_patch_guest"], b["mode_patch_guest"])
         self.assertEqual(keeps.DEFAULT_PROFILE["name"], a["name"])
 
+    def test_mqtt_connect_packet_has_credentials(self):
+        pkt = keeps.mqtt_connect_packet("x", "admin", "admin")
+        self.assertEqual(pkt[0], 0x10)
+        self.assertIn(b"MQTT", pkt)
+        self.assertIn(b"admin", pkt)
+        self.assertEqual(pkt[1], len(pkt) - 2)
+        anon = keeps.mqtt_connect_packet("x")
+        self.assertNotIn(b"admin", anon)
+
+    def test_cve_scenarios_registered(self):
+        self.assertIn("cve-2026-7554", keeps.SCENARIOS)
+        self.assertIn("cve-2026-125086", keeps.SCENARIOS)
+        self.assertTrue(keeps.SCENARIOS["cve-2026-125086"].get("standalone"))
+
 
 if __name__ == "__main__":
     unittest.main()
