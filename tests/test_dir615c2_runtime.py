@@ -8,7 +8,7 @@ from mango.dynamic import dir615c2_runtime as d
 
 class TestDir615C2Runtime(unittest.TestCase):
     def test_login_form_uses_frontend_base64_encoding(self):
-        fields = urllib.parse.parse_qs(d.login_form("admin", ""))
+        fields = urllib.parse.parse_qs(d.login_form("admin", ""), keep_blank_values=True)
         self.assertEqual(fields["login_name"], ["YWRtaW4="])
         self.assertEqual(fields["login_n"], ["YWRtaW4="])
         self.assertEqual(fields["login_pass"], [""])
