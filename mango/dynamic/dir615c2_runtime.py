@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import http.client
 import json
 import time
@@ -43,6 +44,19 @@ SCENARIOS = {
                   "ntp_period": "60"},
     },
 }
+
+PROFILE = {
+    "name": "D-Link DIR-615 C2 3.03RUB21beta06",
+    "httpd_sha256": "2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519",
+}
+
+
+def detect_profile(rootfs) -> dict:
+    root = Path(rootfs).resolve()
+    actual = hashlib.sha256((root / "sbin" / "httpd").read_bytes()).hexdigest()
+    if actual != PROFILE["httpd_sha256"]:
+        raise ValueError(f"unreviewed DIR-615C2 httpd SHA256: {actual}")
+    return dict(PROFILE)
 
 
 def _b64(value: str) -> str:

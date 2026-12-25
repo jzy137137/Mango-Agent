@@ -1,3 +1,4 @@
+import hashlib
 import urllib.parse
 import tempfile
 import unittest
@@ -34,6 +35,23 @@ class TestDir615C2Runtime(unittest.TestCase):
             d._prepare_nvram(root)
             self.assertEqual((root / "var" / "etc" / "nvram.conf").read_text(),
                              "admin_username=admin\n")
+
+    def test_detect_profile_checks_sbin_httpd_hash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            httpd = root / "sbin" / "httpd"
+            httpd.parent.mkdir()
+            httpd.write_bytes(b"dir615-test-httpd")
+            old = d.PROFILE["httpd_sha256"]
+            try:
+                d.PROFILE["httpd_sha256"] = hashlib.sha256(b"dir615-test-httpd").hexdigest()
+                self.assertEqual(d.detect_profile(root)["name"],
+                                 "D-Link DIR-615 C2 3.03RUB21beta06")
+                d.PROFILE["httpd_sha256"] = "0" * 64
+                with self.assertRaises(ValueError):
+                    d.detect_profile(root)
+            finally:
+                d.PROFILE["httpd_sha256"] = old
 
 
 if __name__ == "__main__":

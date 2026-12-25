@@ -111,7 +111,7 @@ def scan_credentials(rootfs, *, max_files: int = 4000, max_hits: int = 200) -> l
 
 def scan(config: dict, binary, rootfs, output, *, classes=None, progress=print) -> dict:
     import agent
-    from mango.dynamic import m60_runtime_keeps, m32_runtime_auth
+    from mango.dynamic import m60_runtime_keeps, m32_runtime_auth, dir615c2_runtime
 
     classes = list(classes or ["sink", "auth", "credentials"])
     out = Path(output).resolve()
@@ -168,8 +168,20 @@ def scan(config: dict, binary, rootfs, output, *, classes=None, progress=print) 
                 "mode_patch": "sub_422A80 -> WirelessRouter 0x40",
             }
         except Exception:
-            result["dynamic_scenarios"] = {
-                "available": [], "note": "no matching M60/M32 profile"}
+            try:
+                profile = dir615c2_runtime.detect_profile(rootfs)
+                result["dynamic_scenarios"] = {
+                    "profile": profile["name"],
+                    "available": sorted(dir615c2_runtime.SCENARIOS),
+                    "note": "run via sudo python -m mango.dynamic.dir615c2_runtime "
+                            "--rootfs ... --scenario <wps_pin_command_injection|"
+                            "ntp_server_command_injection>",
+                    "requires_root": True,
+                    "login": "admin/blank via login.asp frontend base64 fields",
+                }
+            except Exception:
+                result["dynamic_scenarios"] = {
+                    "available": [], "note": "no matching M60/M32/DIR615 profile"}
     result["elapsed_s"] = round(time.time() - result["started_at"], 1)
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return result
