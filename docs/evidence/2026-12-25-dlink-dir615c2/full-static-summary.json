@@ -106,5 +106,19 @@
     "direct_specific_cve": "CVE-2021-37388 (DIR-615 C2 3.03WW; ping_ipaddr in ping_response.cgi)",
     "note": "other 33 entries include many models/versions; no current-version CVE match proven"
   },
-  "dynamic_status": "admin/blank login works (HTTP200 redirect to index.asp); authenticated set_sta_enrollee_pin.cgi POST 200; harmless backtick marker payload gave200, no marker, service alive; dynamic no-hit/not confirmed"
+  "dynamic_status": "2 dynamic command injection hits via Mango native runtime: sub_411B48 wps_sta_enrollee_pin->system and sub_411EC4 ntp_server->system; marker PWNED created twice each, qemu exit -11 after response",
+  "dynamic_hits": [
+    {
+      "function": "sub_411B48",
+      "endpoint": "/set_sta_enrollee_pin.cgi",
+      "param": "wps_sta_enrollee_pin",
+      "related_cve": "CVE-2020-10213 (DIR-825 only per NVD)"
+    },
+    {
+      "function": "sub_411EC4",
+      "endpoint": "/ntp_sync.cgi",
+      "param": "ntp_server",
+      "related_cve": "CVE-2020-10214 (DIR-825 only per NVD)"
+    }
+  ]
 }
