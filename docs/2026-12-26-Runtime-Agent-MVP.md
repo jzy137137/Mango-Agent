@@ -83,3 +83,44 @@ CheckAdminPassword3 invalid、HTTP `_ErrorUnauthorized`。白名单有 5 个 act
 - `docs/evidence/2026-12-26-runtime-agent-smoke/ln1400-state.json`
 - `docs/evidence/2026-12-26-runtime-agent-smoke/actions.json`
 - `docs/evidence/2026-12-26-runtime-agent-smoke/decision.out`
+
+
+## 8. LN1400 无提示 live acceptance（已完成）
+
+2026-12-26：从原始 `FW_LN14_1.0.14.216698_prod.signed.img` 重新 `unsquashfs -o 8388608`
+得到干净 `rootfs-agentclean2`（无 qemu 复制、无 dirs/tr069/syscfg），只提供：
+- `LN1400AgentAdapter` 的 9 个白名单 action 与 probe state
+- 本地 Qwen2.5-7B（`127.0.0.1:18080/v1`）
+- 没有给逐步提示
+
+模型 10 轮 / 570.6s 自主完成：
+
+1. create_runtime_dirs → ok
+2. init_syscfg → ok=false (rc127: /qemu-arm-static 不存在)
+3. install_qemu → ok
+4. init_syscfg 重试 → ok
+5. link_jnap_libs → ok (linked 48)
+6. set_admin_user → ok
+7. set_admin_password → ok
+8. unlock_admin → ok
+9. start_syseventd → ok
+10. start_lighttpd → ok
+
+最终 probe:
+- qemu_arm_inside / tr069_jnap_libs / runtime_dirs / syscfg_initialized all true
+- admin_user_set / admin_password_set / admin_unlocked all true
+- syseventd_running true、lighttpd_listening true
+- CheckAdminPassword3 -> `OK`
+- StopBlinkingNodeLed string payload -> `_ErrorInvalidInput`
+- `schema_blocked=true`、`stop_action_recognized=true`、`done=true`
+
+结果：`docs/evidence/2026-12-26-runtime-agent-live/result.json`、`run.log`
+
+本轮发现并修正的 adapter 问题（均来自干净 rootfs 实测）：
+- `/proc/*/cmdline` 是 NUL 分隔，不能按空格拼的 token 匹配（先前 syseventd 已启动却误报 false）
+- stale `/tmp/var/run/syseventd_fork_helper.pid` 会使 syseventd 下一次启动时清理退出；start 前需删
+- `isvalidauth` 读 unprefixed `http_admin_password`，不是 system_defaults 里显示的 `$http_admin_password`；
+  需 `syscfg set http_admin_password <hash>`（从 defaults 取 hash）
+- CheckAdminPassword3 会累计失败次数，只能在 syseventd+lighttpd 都 ready 后再 probe auth，避免自锁
+
+注：这次运行是在干净 **rootfs 副本**上（隔离）完成；自动 snapshot/rollback 还没做成通用机制。没有 destructive action（无 FactoryReset2）。
