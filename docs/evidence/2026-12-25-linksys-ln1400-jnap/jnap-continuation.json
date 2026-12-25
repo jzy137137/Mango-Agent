@@ -1,0 +1,20 @@
+{
+  "schema": "linksys-ln1400-jnap-continuation/1",
+  "date": "2026-12-25",
+  "target": "Linksys LN1400 1.0.14.216698",
+  "state_before": "lighttpd + jnap returns JSON, all actions _ErrorUnknownAction; setup_server.lua opened; libjnap_* opened from /usr/sbin/tr069 ENOENT",
+  "fix_applied": [
+    "created /usr/sbin/tr069 with symlinks to /lib/libjnap_*.so",
+    "started lighttpd with env LD_LIBRARY_PATH=/usr/sbin/tr069 (from official service_httpd.sh)"
+  ],
+  "additional_tests": [
+    "X-JNAP-ACTION http://cisco.com/... (correct prefix from www/cgi-bin/quick_setup.cgi) still unknown",
+    "same with linksys prefix",
+    "X-JNAP-ACTION Transaction cisco/linksys arrays still unknown",
+    "/JNAP/ and /JNAP/index.cgi both unknown",
+    "dummy X-JNAP-Authorization Basic and X-JNAP-Session still unknown"
+  ],
+  "trace": "after symlink, /lib/libjnap_setup.so and all libjnap_*.so opened/mapped successfully; no dependency ENOENT for them; strace saved runs/linksys.../ln1400_jnap2.strace",
+  "docs": "www/cgi-bin/quick_setup.cgi demonstrates http://cisco.com/jnap/.. header",
+  "remaining": "action registry still empty/unknown after HDK_LUA_LoadModulesEx; possible UTCTX/syscfg state or module loader issue. Direct Lua function-level confirm already exists (delayTimer marker) but HTTP e2e not yet."
+}
