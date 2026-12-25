@@ -15,10 +15,13 @@
     "candidate": "sub_423160",
     "status": "not reproduced",
     "attempts": [
-      "M32 httpd started under root/qemu; /DHMAPI/ with M60-style Login request -> HTTP400",
-      "/HNAP1/ with HNAP SOAPACTION + HNAP_AUTH(hmac-md5 withoutloginkey of ts+quoted URI) -> timeout after 8s before response"
+      "M32 httpd started under real root/qemu binfmt on port80, csmanud socket present",
+      "/DHMAPI/ M60-style Login request (API-ACTION/API-AUTH/API-CONTENT, Host:192.168.0.1) -> HTTP400",
+      "/HNAP1/ HNAP SOAPACTION + HNAP_AUTH=HMAC-MD5(withoutloginkey, ts+quoted URI) -> 8s timeout; httpd process remained alive anyway",
+      "extracted boot/www.tgz into /tmp/www3 and retried HNAP login -> still timeout"
     ],
-    "compare": "no previously reported M32 issue corresponds to auth-logic hit; unresolved candidate"
+    "compare": "no previously reported M32 issue corresponds to auth-logic hit; unresolved candidate",
+    "frontend_reference": "M32 web JS featureHNAPUsed selects HNAP1/DHMAPI; default PrivateKey withoutloginkey; HNAP uses HMAC-MD5(key, ts+URI quoted), DHMAPI HMAC-SHA256(ts+action,key)"
   },
   "credentials_dynamic": {
     "candidate": "commander hardcoded admin:admin MQTT",
