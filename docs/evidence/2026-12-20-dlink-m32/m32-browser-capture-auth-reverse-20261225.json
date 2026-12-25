@@ -23,5 +23,19 @@
     "browser XHR load event did not fire within 3s (status not captured); only the request was captured",
     "reverse: Login string 0x4a78e0 is in action table near0x4c3e58; pointers->handler 0x46bc40 -> sub_46B5F0. sub_46B5F0 action/username checks accept request/Admin and return -401/-500, not400; 400 likely earlier generic layer/auth or XML parse"
   ],
-  "status": "auth-logic sub_423160 not dynamically confirmed; client request format now matches browser, so remaining blocker is server-side precondition/earlier check"
+  "status": "auth-logic sub_423160 not dynamically confirmed; client request format now matches browser, so remaining blocker is server-side precondition/earlier check",
+  "http400_decomp_scan": {
+    "functions_scanned": 1814,
+    "functions_setting_400": [
+      "sub_40A0C0",
+      "sub_40A5E0",
+      "sub_420D80",
+      "sub_421030"
+    ],
+    "notes": [
+      "sub_420D80 no-session path sets400; has special-case if client IP==192.168.0.1 and field56==8 return0",
+      "sub_421030 sets400 if API-CONTENT is not null and sub_4238B0 fails",
+      "source IP when connecting to192.168.0.1 verified 192.168.0.1"
+    ]
+  }
 }
