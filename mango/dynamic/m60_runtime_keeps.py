@@ -23,6 +23,8 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
+import http.client
 import json
 import struct
 import time
@@ -36,7 +38,7 @@ from mango.dynamic.m60_scenarios import (
     _guest_bias,
 )
 
-CSMAN_MAGIC = 0xE45F5343
+CSMAN_MAGICS = (0xE45F5343, 0xB1CF5343)  # 1.20.B02 and 1.12.B01
 CSMAN_HEADER = 16
 CSMAN_TRAILER = 4
 
@@ -53,6 +55,35 @@ CSMAN_LIST_RECORDS_4D430 = (
 )
 
 CSMAN_VALUE_LEN = 33
+
+PROFILES = {
+    "1.20.B02": {
+        "name": "D-Link M60 A1 1.20.B02",
+        "httpd_sha256": "a9062879a448dc756ca6319ef6f1432e0b41c83dd693fce4ef369c1f1ad69f9d",
+        "mode_patch_guest": 0x3EE50,
+        "mode_anchor_guest": 0xE65A8,
+        "action_mask": 0x203,
+    },
+    "1.12.B01": {
+        "name": "D-Link M60 A1 1.12.B01",
+        "httpd_sha256": "5dd2f80d15a8607b712409d65cb25a2037e4b0459b3de5252acdf794419430dd",
+        "mode_patch_guest": 0x3D270,
+        "mode_anchor_guest": 0xC8BE8,
+        "action_mask": 0x203,
+    },
+}
+DEFAULT_PROFILE = PROFILES["1.20.B02"]
+
+
+def detect_profile(rootfs) -> dict:
+    """Select the reviewed per-version mode/address profile by httpd hash."""
+    root = Path(rootfs).resolve()
+    httpd = root / "usr" / "bin" / "httpd"
+    actual = hashlib.sha256(httpd.read_bytes()).hexdigest()
+    for profile in PROFILES.values():
+        if actual == profile["httpd_sha256"]:
+            return profile
+    raise ValueError(f"unreviewed M60 httpd SHA256: {actual} ({httpd})")
 
 
 def topology_payload(*, al_mac: str = TOPOLOGY_AL_MAC,
@@ -104,7 +135,7 @@ def append_reset_dat_records(data: bytes, records=CSMAN_LIST_RECORDS_4D430) -> b
     if len(data) < CSMAN_HEADER + CSMAN_TRAILER:
         raise ValueError("reset.dat too short for csman TLV header")
     magic = struct.unpack_from("<I", data, 0)[0]
-    if magic != CSMAN_MAGIC:
+    if magic not in CSMAN_MAGICS:
         raise ValueError(f"unexpected csman reset.dat magic {magic:#x}")
     old_size = struct.unpack_from("<I", data, 4)[0]
     old_size2 = struct.unpack_from("<I", data, 12)[0]
@@ -132,10 +163,12 @@ def mode_patch_bytes(mode_value: int) -> bytes:
     return struct.pack("<I", 0x52800000 | (int(mode_value) << 5)) + b"\xc0\x03\x5f\xd6"
 
 
-def patch_mode_value(pid: int, mode_value: int) -> dict:
+def patch_mode_value(pid: int, mode_value: int, *, profile=None) -> dict:
     """Temporary explicit-harness write of a M60 mode value before login."""
-    bias = _guest_bias(pid)
-    address = bias + m60_scenarios.MODE_PATCH_GUEST
+    profile = profile or DEFAULT_PROFILE
+    bias = _guest_bias(pid, m60_scenarios.MODE_ANCHOR,
+                       profile["mode_anchor_guest"])
+    address = bias + profile["mode_patch_guest"]
     after = mode_patch_bytes(mode_value)
     with open(f"/proc/{pid}/mem", "r+b", 0) as memory:
         memory.seek(address)
@@ -154,7 +187,8 @@ def patch_mode_value(pid: int, mode_value: int) -> dict:
         if memory.read(8) != after:
             raise RuntimeError("failed to write M60 mode patch")
     return {"kind": "m60_mode_patch_value", "harness_assisted": True,
-            "guest_base": hex(bias), "address": hex(m60_scenarios.MODE_PATCH_GUEST),
+            "profile": profile["name"],
+            "guest_base": hex(bias), "address": hex(profile["mode_patch_guest"]),
             "before_hex": before.hex(), "after_hex": after.hex(),
             "mode_value": int(mode_value)}
 
@@ -192,7 +226,8 @@ def _backup_file(path: Path):
             path.write_bytes(old)
 
 
-def _scenario_sub_91b20(session: M60HarnessSession, timeout: float) -> dict:
+def _scenario_sub_91b20(session: M60HarnessSession, timeout: float,
+                        profile=None) -> dict:
     topology = Path(session.root) / "tmp" / "topology_json"
     with _backup_file(topology):
         topology.write_text(topology_json(al_mac=TOPOLOGY_AL_MAC), encoding="utf-8")
@@ -208,7 +243,8 @@ def _scenario_sub_91b20(session: M60HarnessSession, timeout: float) -> dict:
             "state": {"topology_json": str(topology), "al_mac": TOPOLOGY_AL_MAC}}
 
 
-def _scenario_sub_4d430(session: M60HarnessSession, timeout: float) -> dict:
+def _scenario_sub_4d430(session: M60HarnessSession, timeout: float,
+                        profile=None) -> dict:
     topology = Path(session.root) / "tmp" / "topology_json"
     with _backup_file(topology):
         topology.write_text(topology_json(al_mac=TOPOLOGY_4D430_AL_MAC,
@@ -229,12 +265,14 @@ def _scenario_sub_4d430(session: M60HarnessSession, timeout: float) -> dict:
                       ]}}
 
 
-def _scenario_sub_a2fa0(session: M60HarnessSession, timeout: float) -> dict:
+def _scenario_sub_a2fa0(session: M60HarnessSession, timeout: float,
+                        profile=None) -> dict:
     time.sleep(0.3)  # let the qemu process settle before reading /proc maps
     pids = _find_qemu_httpd_pids()
     if not pids:
         raise RuntimeError("no M60 qemu httpd pid for mode patch")
-    patch = patch_mode_value(pids[0], 2)
+    profile = profile or DEFAULT_PROFILE
+    patch = patch_mode_value(pids[0], 2, profile=profile)
     client, uid, keystream, deadline = _auth(session, timeout)
     resolv = Path(session.root) / "etc" / "resolv.conf"
     mode_evidence = {"mode": 2, "mode_harness": patch}
@@ -245,18 +283,21 @@ def _scenario_sub_a2fa0(session: M60HarnessSession, timeout: float) -> dict:
             crashed = False
             detail = "request returned (no crash)"
         except Exception as exc:  # http.client.RemoteDisconnected
-            crashed = True
+            crashed = (isinstance(exc, http.client.RemoteDisconnected)
+                       or "Remote end closed connection" in str(exc)
+                       or "Connection reset" in str(exc))
             detail = f"{type(exc).__name__}: {exc}"
     return {"scenario": "sub_A2FA0-get-uplink-resolv-crash",
             "function": "sub_A2FA0", "passed": crashed,
             "status": "crash-confirmed" if crashed else "no-crash",
             "http": "closed-without-response" if crashed else 200,
             "evidence": detail, "state": {"resolv_token": "A" * 160, **mode_evidence},
-            "note": "harness-assisted: pre-login sub_3EE50 mode value 2 + "
+            "note": "harness-assisted: pre-login mode-return patch value 2 + "
                     "write /etc/resolv.conf; not HTTP attacker input"}
 
 
-def _scenario_sub_7a660(session: M60HarnessSession, timeout: float) -> dict:
+def _scenario_sub_7a660(session: M60HarnessSession, timeout: float,
+                        profile=None) -> dict:
     client, uid, keystream, deadline = _auth(session, timeout)
     try:
         _protected_call(client, uid, keystream, deadline, "GetTR069Settings")
@@ -290,6 +331,7 @@ def run_scenario(name: str, *, rootfs, host="192.168.0.1", port=80,
         raise KeyError(name)
     spec = SCENARIOS[name]
     root = Path(rootfs).resolve()
+    profile = detect_profile(root)
 
     def prepare_hook(root_: Path) -> None:
         """Insert the csman list TLV records after stock csman data is copied."""
@@ -301,8 +343,9 @@ def run_scenario(name: str, *, rootfs, host="192.168.0.1", port=80,
         with M60HarnessSession(root, host=host, port=port, timeout=timeout,
                                log=log, pre_start=prepare_hook
                                if spec["needs_csman_lists"] else None) as session:
-            result = spec["run"](session, timeout)
+            result = spec["run"](session, timeout, profile)
             result["function"] = spec["function"]
+            result["profile"] = profile["name"]
             result["harness"] = list(session.patches)
             result["runtime_state"] = session.runtime_state
     finally:

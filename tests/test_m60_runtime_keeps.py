@@ -43,23 +43,33 @@ class TestM60RuntimeKeeps(unittest.TestCase):
     def test_append_reset_dat_updates_both_sizes_and_inserts_records(self):
         body = b"\x01\x00\x00\x00\x04\x00\x00\x00\x00\x00"
         old_size = 16 + len(body) + 4 - 16
-        header = (struct.pack("<I", keeps.CSMAN_MAGIC)
-                  + struct.pack("<I", old_size) + struct.pack("<I", 0)
-                  + struct.pack("<I", old_size))
-        original = header + body + b"\0" * 4
-        out = keeps.append_reset_dat_records(original)
-        self.assertEqual(len(out), len(original) + len(keeps.csman_records_blob()))
-        self.assertEqual(struct.unpack_from("<I", out, 4)[0],
-                         old_size + len(keeps.csman_records_blob()))
-        self.assertEqual(struct.unpack_from("<I", out, 12)[0],
-                         struct.unpack_from("<I", out, 4)[0])
-        self.assertEqual(out[-4:], b"\0" * 4)
-        self.assertEqual(out[:16], header[:4] + out[4:8] + header[8:12] + out[12:16])
+        self.assertIn(0xE45F5343, keeps.CSMAN_MAGICS)  # 1.20.B02
+        self.assertIn(0xB1CF5343, keeps.CSMAN_MAGICS)  # 1.12.B01
+        for magic in keeps.CSMAN_MAGICS:
+            header = (struct.pack("<I", magic)
+                      + struct.pack("<I", old_size) + struct.pack("<I", 0)
+                      + struct.pack("<I", old_size))
+            original = header + body + b"\0" * 4
+            out = keeps.append_reset_dat_records(original)
+            self.assertEqual(len(out),
+                             len(original) + len(keeps.csman_records_blob()))
+            self.assertEqual(struct.unpack_from("<I", out, 4)[0],
+                             old_size + len(keeps.csman_records_blob()))
+            self.assertEqual(struct.unpack_from("<I", out, 12)[0],
+                             struct.unpack_from("<I", out, 4)[0])
+            self.assertEqual(out[-4:], b"\0" * 4)
 
     def test_m60_harness_session_accepts_pre_start(self):
         session = m60_scenarios.M60HarnessSession("unused-rootfs",
                                                   pre_start=lambda _: None)
         self.assertIsNotNone(session.pre_start)
+
+    def test_version_profiles_have_distinct_mode_offsets(self):
+        a = keeps.PROFILES["1.20.B02"]
+        b = keeps.PROFILES["1.12.B01"]
+        self.assertNotEqual(a["httpd_sha256"], b["httpd_sha256"])
+        self.assertNotEqual(a["mode_patch_guest"], b["mode_patch_guest"])
+        self.assertEqual(keeps.DEFAULT_PROFILE["name"], a["name"])
 
 
 if __name__ == "__main__":

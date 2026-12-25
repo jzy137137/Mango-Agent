@@ -87,8 +87,13 @@ def _find_qemu_httpd_pids() -> list[int]:
     return pids
 
 
-def _guest_bias(pid: int) -> int:
-    """Find the qemu guest base using the M60 rodata anchor."""
+def _guest_bias(pid: int, anchor: bytes | None = None,
+                anchor_guest: int | None = None) -> int:
+    """Find the qemu guest base using an M60 rodata anchor."""
+    if anchor is None:
+        anchor = MODE_ANCHOR
+    if anchor_guest is None:
+        anchor_guest = MODE_ANCHOR_GUEST
     maps = []
     with open(f"/proc/{pid}/maps", encoding="utf-8") as stream:
         for line in stream:
@@ -104,9 +109,9 @@ def _guest_bias(pid: int) -> int:
                 data = memory.read(end - start)
             except OSError:
                 continue
-            at = data.find(MODE_ANCHOR)
+            at = data.find(anchor)
             if at >= 0:
-                return start + at - MODE_ANCHOR_GUEST
+                return start + at - anchor_guest
     raise RuntimeError("could not find M60 guest-memory mode anchor")
 
 

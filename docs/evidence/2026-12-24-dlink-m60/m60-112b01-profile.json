@@ -1,0 +1,92 @@
+{
+  "schema": "dlink-m60-profile-diff/1",
+  "firmware": {
+    "path": "D:/chatgpt/cross-fw/dlink-m60/M60_A1_Firmware_1.12.B01.bin",
+    "size": 37508480,
+    "sha256": "9dc4d3bf6e84fcbd9f995fa35662da0f0443a3c1b94522e004b651d91fd776fb",
+    "source": "https://files.dlink.com.au/M60/REV_A/Firmware/Firmware_1.12.B01/M60_A1_Firmware_1.12.B01.bin"
+  },
+  "dlk": {
+    "magic": "DLK6E8202001",
+    "key_name": "M60 v1.10 (delink-ng known_keys)",
+    "key_ascii_hex": "c5f8a1e22f808abc84f2e4a6fa5f10bb",
+    "note": "1.20.B02 uses key M60 > v1.10 = 6420...; 1.12.B01 uses the older M60 v1.10 key",
+    "first_header_payload_size": 256,
+    "second_header_at": 336,
+    "ciphertext_offset": 416,
+    "ciphertext_total": 37508064,
+    "chunk_total": 131104,
+    "decrypted_size": 37498880,
+    "decrypted_sha256": "91c31d2081ea85e2071a16f77cf9f95c002aa65f7f6ba2b3e72b2f9959304b99"
+  },
+  "rootfs": {
+    "squashfs_size": 33378304,
+    "squashfs_sha256": "674d7eb32d9dc4ecfb51d2281a119da1e0723d42bb9659db24d266b90dadadfb",
+    "extract_dir": "/home/vboxuser/m60-112-rootfs-extract",
+    "www_tgz_size": 2717884
+  },
+  "httpd": {
+    "size": 1066696,
+    "sha256": "5dd2f80d15a8607b712409d65cb25a2037e4b0459b3de5252acdf794419430dd",
+    "arch": "AArch64 ELF64 PIE musl stripped"
+  },
+  "runtime_keep_profile": {
+    "mode_patch_guest": "0x3d270",
+    "mode_anchor_guest": "0xc8be8",
+    "target_120b02": {
+      "mode_patch_guest": "0x3ee50",
+      "mode_anchor_guest": "0xe65a8"
+    },
+    "csman_reset_magic": "0xB1CF5343",
+    "target_120b02_reset_magic": "0xE45F5343",
+    "note": "mode/return code function at 0x3d270 has the same 0x70 stack/decompress shape as 1.20.B02 sub_3EE50; relocating it and anchor 0xc8be8 made sub_A2FA0 mode 2 reachable"
+  },
+  "dynamic_reexecution": {
+    "sub_4D430": {
+      "passed": true,
+      "body_len": 761,
+      "status": "dynamic-hit"
+    },
+    "sub_91B20": {
+      "passed": true,
+      "body_len": 1631,
+      "status": "dynamic-hit"
+    },
+    "sub_A2FA0": {
+      "passed": true,
+      "status": "crash-confirmed"
+    },
+    "sub_7A660": {
+      "passed": true,
+      "status": "unreachable"
+    }
+  },
+  "version_diffs_required": [
+    [
+      "DLK decryption key changed",
+      "1.12 key c5f8... vs 1.20 key 6420..."
+    ],
+    [
+      "first header size 256 vs 512 -> second header offset 0x150 vs 0x250"
+    ],
+    [
+      "reset.dat magic 0xB1CF5343 vs 0xE45F5343 (only 4 diff bytes in the file: magic + bytes347-348)"
+    ],
+    [
+      "mode-return function 0x3d270 vs 0x3ee50; rodata anchor 0xc8be8 vs 0xe65a8"
+    ],
+    [
+      "GetDeviceSettings response body 4192B vs 7184B"
+    ]
+  ],
+  "reusable_unchanged": [
+    "DLK AES-256-CBC 16-byte IV + 32-byte chunk-header layout except first header size",
+    "www.tgz prepare flow and /tmp/csman reset/pre4/pre7 copy",
+    "DHMAPI Login/auth-bypass flow",
+    "topology_json key names/nesting",
+    "csman TLV record layout and list keys 0x80C90001 etc.",
+    "GetMeshSettings/GetClientInfo result sizes (1631/761) and action availability",
+    "GetTR069Settings 400 all-prefix behavior",
+    "GetUplinkInterface mode 2 + resolv 160-token SIGSEGV path after address relocation"
+  ]
+}
