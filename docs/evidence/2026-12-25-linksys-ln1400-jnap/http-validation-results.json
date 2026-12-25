@@ -23,5 +23,32 @@
     "delayTimer_null": "_ErrorInvalidInput Invalid null member value",
     "duplicate_keys": "_ErrorInvalidInput Invalid JSON at byte 16: the input contains an object with duplicate members"
   },
-  "conclusion": "On LN1400 1.0.14.216698 with authenticated JNAP, delayTimer is schema-enforced as integer; the public string command-injection PoC is rejected before the handler. Source sink exists (setup.lua tostring->os.execute), but HTTP end-to-end CVE reproduction NOT confirmed. Direct Lua function-level marker from 2026-12-23 bypasses schema only."
+  "conclusion": "On LN1400 1.0.14.216698 with authenticated JNAP, delayTimer is schema-enforced as integer; the public string command-injection PoC is rejected before the handler. Source sink exists (setup.lua tostring->os.execute), but HTTP end-to-end CVE reproduction NOT confirmed. Direct Lua function-level marker from 2026-12-23 bypasses schema only.",
+  "bypass_attempts": [
+    {
+      "kind": "unicode escaped delayTimer key (delay\\u0054imer)",
+      "result": "_ErrorInvalidInput Invalid string member value for element delayTimer"
+    },
+    {
+      "kind": "unicode escaped key first char (\\u0064elayTimer)",
+      "result": "_ErrorInvalidInput Invalid string member value for element delayTimer"
+    },
+    {
+      "kind": "unexpected key \"delayTimer \"",
+      "result": "_ErrorInvalidInput Encountered unexpected member for StopBlinkingNodeLed"
+    },
+    {
+      "kind": "core/Transaction wrapper with string delayTimer",
+      "result": "Error _ErrorDisallowedAction: StopBlinkingNodeLed not allowed within a transaction"
+    },
+    {
+      "kind": "core/Transaction wrapper with int delayTimer",
+      "result": "_ErrorDisallowedAction"
+    },
+    {
+      "kind": "cisco prefix inside Transaction array",
+      "result": "_ErrorDisallowedAction"
+    }
+  ],
+  "bypass_conclusion": "No bypass found: HDK rejects string delayTimer even with escaped keys; Transaction explicitly disallows the action. Public HTTP PoC cannot reach os.execute on LN1400 1.0.14.216698."
 }

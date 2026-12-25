@@ -77,3 +77,12 @@
 - 结论：source-level `delayTimer`→`tostring`→`os.execute` sink 存在，但 **LN1400 1.0.14.216698 的 JNAP HTTP schema 强制整数，公开字符串 PoC 无法到达 os.execute**；
   2026-12-23 的 Lua 函数级 marker 是绕过 HTTP/schema 的直接调用，不是端到端复现。
 - 需要继续核查是否有其他类型/路径绕过（当前未发现），或厂商/CVE 的作者是否用了不同的输入条件。
+
+
+## 续查 6：schema 绕过尝试全部失败
+
+- Unicode 转义 JSON key（`delay\u0054imer` / `\u0064elayTimer`）仍被规范化后按 delayTimer 校验 → 字符串 payload `_ErrorInvalidInput`。
+- 带空格的未知 key → unexpected member。
+- `core/Transaction` 包装（linksys/cisco）→ `_ErrorDisallowedAction: StopBlinkingNodeLed not allowed within a transaction`（整数/字符串都一样）。
+- 这些是在正常逐字段 schema 之外的额外尝试；结论不变：当前固件不能按公开 PoC 复现 CVE-2026-155219。
+- 连续轮次均被同一 integer schema 阻断，准备将目标标为 blocked，等待厂商/CVE 作者澄清 PoC 条件或另一条输入路径。
