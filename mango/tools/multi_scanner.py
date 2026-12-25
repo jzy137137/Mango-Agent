@@ -111,7 +111,7 @@ def scan_credentials(rootfs, *, max_files: int = 4000, max_hits: int = 200) -> l
 
 def scan(config: dict, binary, rootfs, output, *, classes=None, progress=print) -> dict:
     import agent
-    from mango.dynamic import m60_runtime_keeps
+    from mango.dynamic import m60_runtime_keeps, m32_runtime_auth
 
     classes = list(classes or ["sink", "auth", "credentials"])
     out = Path(output).resolve()
@@ -153,7 +153,19 @@ def scan(config: dict, binary, rootfs, output, *, classes=None, progress=print) 
             "note": "run via python -m mango.dynamic.m60_runtime_keeps --rootfs ... --scenario ...",
         }
     except Exception:
-        result["dynamic_scenarios"] = {"available": [], "note": "no matching M60 profile"}
+        try:
+            profile = m32_runtime_auth.detect_profile(rootfs)
+            result["dynamic_scenarios"] = {
+                "profile": profile["name"],
+                "available": sorted(m32_runtime_auth.SCENARIOS),
+                "note": "run via sudo python -m mango.dynamic.m32_runtime_auth --rootfs ... "
+                        "--scenario auth-logic-sub423160",
+                "requires_root": True,
+                "mode_patch": "sub_422A80 -> WirelessRouter 0x40",
+            }
+        except Exception:
+            result["dynamic_scenarios"] = {
+                "available": [], "note": "no matching M60/M32 profile"}
     result["elapsed_s"] = round(time.time() - result["started_at"], 1)
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return result
