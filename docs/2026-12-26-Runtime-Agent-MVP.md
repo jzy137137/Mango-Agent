@@ -156,3 +156,14 @@ CheckAdminPassword3 invalid、HTTP `_ErrorUnauthorized`。白名单有 5 个 act
 - 下一轮给了字符串变体 `{"delayTimer":"'); /bin/bash -c 'echo $(id) > /tmp/led_pwn' #"}` → 同一 schema 拒绝
 - 结论：payload iteration 框架能跑，但 7B 第一次没有找到绕过；没有新的动态命中。整数 schema 仍是 blocker。
 - 证据：`docs/evidence/2026-12-26-runtime-agent-payload/`。
+
+
+## 11. Endpoint/action discovery（2026-12-26）
+
+`mango/dynamic/jnap_endpoints.py`：
+- `discover_action_urls(rootfs)`：静态扫描 `.lua` 里 `http(s)://*.linksys.com/jnap/...` 的 JNAP action URL
+- `find_actions_for_name(urls, name)`：把 Lua 静态候选函数（如 `_M.stopBlinkingNodeLed`）按最后一段归一化到 action URL
+- 在保存的 LN1400 `setup_server.lua` 上验证：发现 **27 个** action URL；`_M.stopBlinkingNodeLed` 唯一匹配
+  `http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed`
+- 边界：这是 source-derived action 候选，仍需动态请求确认是否存在/需要 auth；不是 endpoint proof。
+- `PayloadAgent` prompt 也收紧：要求 `payload` 必须是原始 HTTP body 对象，不能套 `action/current_payload/observation`。

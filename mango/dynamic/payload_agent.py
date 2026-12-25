@@ -37,7 +37,11 @@ class PayloadAgent:
             "invent tools or send HTTP yourself. Reply with ONE JSON object: "
             '{ "payload": { ... }, "reason": "...", "expect": "...", "give_up": false } '
             "or { \"give_up\": true, \"reason\": \"...\" }. Payload values must "
-            "be valid JSON values. Preserve unrelated required fields."
+            "be valid JSON values. Preserve unrelated required fields. "
+            "IMPORTANT: the value of 'payload' must be ONLY the raw JSON object "
+            "sent as the HTTP request body, for example {\"delayTimer\": 0}. "
+            "Do NOT include keys named action, current_payload, observation or "
+            "history inside that payload."
         )
         user = {
             "action": self.action,
