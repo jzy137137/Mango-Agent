@@ -12,7 +12,7 @@
       "confidence": [
         "high"
       ],
-      "dynamic_status": "JNAP BTSelfDisconnect duration string/string digits -> _ErrorInvalidInput (schema numeric); injection not sent"
+      "dynamic_status": "dynamic-tested: BTSelfDisconnect duration requires numeric; strings rejected"
     },
     {
       "file": "usr/local/lib/lua/5.1/device.lua",
@@ -23,7 +23,7 @@
       "confidence": [
         "high"
       ],
-      "dynamic_status": "JNAP core/Reboot2 deviceUUID must be valid UUID -> non-UUID injection _ErrorInvalidInput"
+      "dynamic_status": "dynamic-tested: core/Reboot2 deviceUUID requires valid UUID; injection rejected"
     },
     {
       "file": "usr/local/lib/lua/5.1/diagnostics.lua",
@@ -34,7 +34,7 @@
       "confidence": [
         "review"
       ],
-      "dynamic_status": "not yet dynamically tested"
+      "dynamic_status": "static false-positive: sections checked against supported whitelist (isRequestedSectionSupported); uploadWhenFinished boolean -> 1/0"
     },
     {
       "file": "usr/local/lib/lua/5.1/nodes_diagnostics.lua",
@@ -45,7 +45,7 @@
       "confidence": [
         "high"
       ],
-      "dynamic_status": "not yet dynamically tested"
+      "dynamic_status": "not dynamically tested: gated by sc:get_wan_connection_status()==started; uploadRequestUUID goes to os.execute"
     },
     {
       "file": "usr/local/lib/lua/5.1/nodes_diagnostics.lua",
@@ -56,7 +56,7 @@
       "confidence": [
         "high"
       ],
-      "dynamic_status": "not yet dynamically tested"
+      "dynamic_status": "static false-positive: function has no input; candidate field came from another function context"
     },
     {
       "file": "usr/local/lib/lua/5.1/nodes_diagnostics.lua",
@@ -68,7 +68,7 @@
       "confidence": [
         "high"
       ],
-      "dynamic_status": "not yet dynamically tested"
+      "dynamic_status": "not dynamically tested: gated by smartmode==2; deviceUUID goes to io.popen"
     },
     {
       "file": "usr/local/lib/lua/5.1/platform.lua",
@@ -81,7 +81,7 @@
       "confidence": [
         "high"
       ],
-      "dynamic_status": "not yet dynamically tested"
+      "dynamic_status": "not dynamically tested (destructive): deviceUUID in os.execute; FactoryReset2 path"
     },
     {
       "file": "usr/local/lib/lua/5.1/platform.lua",
@@ -92,7 +92,7 @@
       "confidence": [
         "high"
       ],
-      "dynamic_status": "not yet dynamically tested"
+      "dynamic_status": "static false-positive: function takes no input; fixed command"
     },
     {
       "file": "usr/local/lib/lua/5.1/setup.lua",
@@ -103,7 +103,7 @@
       "confidence": [
         "review"
       ],
-      "dynamic_status": "not yet dynamically tested"
+      "dynamic_status": "static protected: os.execute only when deviceID exactly equals a directory name in MSG_CONFIGME_DIR"
     },
     {
       "file": "usr/local/lib/lua/5.1/setup.lua",
@@ -116,7 +116,7 @@
       "confidence": [
         "high"
       ],
-      "dynamic_status": "not yet dynamically tested"
+      "dynamic_status": "static protected: os.execute only when deviceID equals master/slave UUID"
     },
     {
       "file": "usr/local/lib/lua/5.1/setup.lua",
@@ -127,7 +127,7 @@
       "confidence": [
         "high"
       ],
-      "dynamic_status": "HTTP schema requires delayTimer integer; public CVE string payload -> _ErrorInvalidInput (no repro)"
+      "dynamic_status": "dynamic-tested: HTTP schema requires integer delayTimer; string PoC rejected (no repro)"
     },
     {
       "file": "usr/local/lib/lua/5.1/setup.lua",
@@ -138,7 +138,7 @@
       "confidence": [
         "high"
       ],
-      "dynamic_status": "not yet dynamically tested"
+      "dynamic_status": "static false-positive: function takes no input; no delayTimer argument"
     },
     {
       "file": "usr/local/lib/lua/5.1/smartconnect.lua",
@@ -151,7 +151,7 @@
       "confidence": [
         "review"
       ],
-      "dynamic_status": "not yet dynamically tested"
+      "dynamic_status": "static false-positive: all four fields passed through util.shellEscape before os.execute"
     },
     {
       "file": "usr/local/lib/lua/5.1/smartconnect.lua",
@@ -162,7 +162,7 @@
       "confidence": [
         "high"
       ],
-      "dynamic_status": "not yet dynamically tested"
+      "dynamic_status": "static false-positive: deviceID only used for syscfg lookup; shell command uses fixed path"
     },
     {
       "file": "usr/local/lib/lua/5.1/wirelessap.lua",
@@ -173,7 +173,7 @@
       "confidence": [
         "review"
       ],
-      "dynamic_status": "not yet dynamically tested"
+      "dynamic_status": "dynamic-tested: ClientDeauth macAddress requires valid MAC format; injection rejected"
     }
   ]
 }
