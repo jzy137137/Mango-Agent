@@ -2,7 +2,7 @@
 
 **Title:** Authentication bypass via attacker-controlled HMAC comparison length in the DHMAPI handler of D-Link AQUILA PRO AI M32 (firmware 1.11B02)
 
-**Reported by:** Ziyi Jia (贾梓怡), Taiyuan University of Technology — 19935646226@163.com  
+**Reported by:** Ziyi Jia (贾梓怡), Northwestern Polytechnical University — 19935646226@163.com  
 **Report date:** 2026-12-25  
 **Status:** Prepared for private disclosure to D-Link SIRT. Not publicly disclosed.
 
@@ -133,5 +133,5 @@ We have not published this finding. We request acknowledgement, a ticket/referen
 
 Kind regards,
 贾梓怡
-太原理工大学
+西北工业大学
 19935646226@163.com
