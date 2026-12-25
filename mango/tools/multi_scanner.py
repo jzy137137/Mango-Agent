@@ -116,20 +116,22 @@ def scan(config: dict, binary, rootfs, output, *, classes=None, progress=print) 
     classes = list(classes or ["sink", "auth", "credentials"])
     out = Path(output).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
-    ida = agent.IDA(config)
-    meta = ida.metadata()
     binary = Path(binary).resolve()
     actual_sha = hashlib.sha256(binary.read_bytes()).hexdigest()
-    if meta.get("sha256", "").lower() != actual_sha:
-        raise ValueError("IDA metadata sha256 does not match --binary")
+    needs_ida = any(c in classes for c in ("sink", "auth"))
+    ida = agent.IDA(config) if needs_ida else None
+    if ida is not None:
+        meta = ida.metadata()
+        if meta.get("sha256", "").lower() != actual_sha:
+            raise ValueError("IDA metadata sha256 does not match --binary")
     result = {"schema": "mango-multi-scan/1", "binary": str(binary),
               "binary_sha256": actual_sha, "classes": classes,
               "started_at": time.time(), "results": {}}
-    if "sink" in classes:
+    if "sink" in classes and ida is not None:
         result["results"]["source-sink"] = _sink_class(
             ida, config, binary, out.parent / (out.stem + "_sink"), progress)
         # _sink_class writes raw batches under <output-stem>_sink/sink/...
-    if "auth" in classes:
+    if "auth" in classes and ida is not None:
         auth = scan_ida(ida, progress=progress)
         auth_path = out.parent / (out.stem + "_auth.json")
         auth_path.write_text(json.dumps(auth, ensure_ascii=False, indent=2) + "\n",
