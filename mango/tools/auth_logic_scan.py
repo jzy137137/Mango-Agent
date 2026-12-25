@@ -66,8 +66,15 @@ def scan_ida(ida, *, progress=None, max_functions: int | None = None) -> dict:
         "elapsed_s": round(time.time() - started, 1),
         "functions_seen": function_total,
         "functions_scanned": scanned,
+        "functions_decompiled": scanned - errors,
         "decompile_errors": errors,
         "hits": hits,
+        "coverage_ok": scanned - errors > 0,
+        "coverage_warning": (
+            "ALL decompile calls failed; zero hits is NOT evidence of no auth-logic bug "
+            "(enable an ARM Hex-Rays decompiler or use a supported binary)"
+            if scanned and errors == scanned else None
+        ),
         "note": "review candidates only; dynamic verification is still required. "
                 "A missing hit does not prove absence of an auth-logic bug.",
     }

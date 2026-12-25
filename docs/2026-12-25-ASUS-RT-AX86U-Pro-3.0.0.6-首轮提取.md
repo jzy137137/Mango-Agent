@@ -45,4 +45,22 @@
 
 - 尝试从现有 IDA 的 Open 菜单打开 ASUS：文件对话框被 CUA `USER_ACTIVE` 拒绝输入，已 Esc 关闭；
   当前 IDA 主窗口没有加载数据库，需要用户手动打开
-  `D:\chatgpt\mango-agentunssus-rt-ax86u-pro-20261225\httpd`。
+  `D:\chatgpt\mango-agent
+unssus-rt-ax86u-pro-20261225\httpd`。
+
+
+## multi-scanner 实跑（IDA 加载后）
+
+- 用时46.8s，binary hash与 metadata 一致
+- source→sink union：**55**（overflow36 + cmdi25，按地址合并）
+- credentials（本地rootfs副本）：78条噪声候选（与VM full scan一致的口径）
+- dynamic scenarios：空（无M60/M32 profile，ASUS profile尚未写）
+- **auth-logic：不能得出0 hit结论**。`auth_logic_scan` 遍历1928个函数，但
+  `decompile_errors=1928`，全部因 `Hex-Rays decompiler is not available` 失败。
+  为此修复工具：新增 `functions_decompiled`、`coverage_ok`、`coverage_warning`；
+  全失败时明确标空结果不可作为不存在漏洞的证据。
+- 备用disassembly探索：1928函数中58个函数含 `strncmp` 调用；未做可靠的寄存器/参数
+  数据流确认（25个简单"has strlen"仅为探索，不作hit）。
+- 原计划的全量Study未运行成功（相同原因），已停止，避免浪费55×900s。
+- 下一步阻塞：需要启用32位ARM的 Hex-Rays decompiler，或实现基于disassembly的
+  auth-logic/taint替代分析。当前 source→sink 也没有 Study判决。

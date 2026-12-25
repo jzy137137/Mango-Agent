@@ -139,6 +139,10 @@ def scan(config: dict, binary, rootfs, output, *, classes=None, progress=print) 
         result["results"]["auth-logic"] = {
             "class": "auth-logic", "hits": auth["hits"],
             "functions_scanned": auth["functions_scanned"],
+            "functions_decompiled": auth.get("functions_decompiled"),
+            "decompile_errors": auth.get("decompile_errors"),
+            "coverage_ok": auth.get("coverage_ok"),
+            "coverage_warning": auth.get("coverage_warning"),
             "path": str(auth_path)}
     if "credentials" in classes and rootfs:
         cred_hits = scan_credentials(rootfs)

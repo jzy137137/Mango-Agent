@@ -45,6 +45,19 @@ class TestAuthLogicScan(unittest.TestCase):
                 return super().execute(tool, args)
         self.assertEqual(scan_ida(NoHMAC())["hits"], [])
 
+    def test_all_decompile_errors_reports_uncovered(self):
+        class Broken(FakeIDA):
+            def execute(self, tool, args):
+                if tool == "decompile":
+                    raise RuntimeError("Hex-Rays decompiler is not available")
+                return super().execute(tool, args)
+        result = scan_ida(Broken())
+        self.assertEqual(result["functions_scanned"], 2)
+        self.assertEqual(result["functions_decompiled"], 0)
+        self.assertEqual(result["decompile_errors"], 2)
+        self.assertFalse(result["coverage_ok"])
+        self.assertIn("zero hits is NOT evidence", result["coverage_warning"])
+
 
 if __name__ == "__main__":
     unittest.main()
