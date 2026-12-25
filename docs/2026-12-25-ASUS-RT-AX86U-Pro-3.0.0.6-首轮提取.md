@@ -1,0 +1,34 @@
+# ASUS RT-AX86U Pro 3.0.0.6.102_37436 — 新固件首轮提取
+
+## 选择
+
+继 M60、M32 后选一个未测过的固件：`asus-rt-ax86u-pro`（2026-12-21 下载，之前只有 zip/pkgtb，没有任何 docs 或 runs）。
+目标 `/usr/sbin/httpd`，以及后续多类扫描、动态和论文回灌。
+
+## 提取事实
+
+- pkgtb: `RT-AX86U_PRO_3.0.0.6_102_37436-g5a1fb9f_476-gaed2e_nand_squashfs.pkgtb`，65,797,544 bytes
+- firmware SHA-256: `b25ba9c81b4d42ea6727e076cf1fe930c09618a2ed406a8894667716721f46a8`
+- 开头 FDT magic；SquashFS magic `hsqs` 在 file offset **0xa51da8 (10821032)**
+- VM: `unsquashfs -o 10821032 -d rootfs <pkgtb>` → 2794 files / 254 dirs / 748 symlinks，rootfs 约164M
+- 目标 `/usr/sbin/httpd`: 791,544B, ELF 32-bit LSB ARM EABI5, dynamically linked, stripped
+- httpd SHA-256: `6fc4777807a68229712aeb3b128660ea03063de8ab0e0a73f0835aa029ad0e0a`
+- 主机工作副本：`runs/asus-rt-ax86u-pro-20261225/httpd`；VM rootfs 完整：
+  `/home/vboxuser/cross-fw/asus-rt-ax86u-pro/rootfs`
+
+## 已完成的第一类扫描：credentials
+
+- `multi_scanner.scan_credentials` 在 VM rootfs 上：**78 条候选**
+- 全部是 `usr/sbin/samba_multicall`、`usr/bin/afppasswd`、`acme.sh`、`chilli_opt`、`wget` 等
+  的帮助文本/格式化串（`password: %s`、`passwd: ...` 等）
+- **没有 admin/admin 或 MQTT 命中**，不能当软编码凭据；属于高噪声候选。
+- 本结论仅说明 credentials 这类启发式扫描结果，不代表固件安全。
+
+## 下一步/阻塞
+
+- 首轮多类静态扫描（source→sink union、auth-logic 全函数盲扫）需要 IDA 加载新的
+  `runs/asus-rt-ax86u-pro-20261225/httpd`（32-bit ARM）。
+- 当前 IDA MCP 仍加载 M32 1.11B02；尚未切换，source→sink/auth-logic 未跑。
+- 随后才做 Study、动态场景、CVE 对照和回灌（论文素材/工具）。
+- local Windows 解包 rootfs 时某些路径无效导致 symlink 缺失，**不影响**权威 VM rootfs；
+  后续扫描/动态以 VM rootfs 为准。
