@@ -86,3 +86,18 @@
 - `core/Transaction` 包装（linksys/cisco）→ `_ErrorDisallowedAction: StopBlinkingNodeLed not allowed within a transaction`（整数/字符串都一样）。
 - 这些是在正常逐字段 schema 之外的额外尝试；结论不变：当前固件不能按公开 PoC 复现 CVE-2026-155219。
 - 连续轮次均被同一 integer schema 阻断，准备将目标标为 blocked，等待厂商/CVE 作者澄清 PoC 条件或另一条输入路径。
+
+
+## 续查 7：CVE 作者有单独的 LN1400/MBE7000 报告，但同样忽略 schema
+
+- GitHub 仓库 `vuln-1/vuln` 的 `Linksys/MBE7000_LN1400_V1.0.14/report-1.md` 描述 BTSelfDisconnect/duration，
+  `report-2.md` 描述 UploadSysinfoData/uploadRequestUUID；两者都明确列出 LN1400 1.0.14.216698，
+  都声称 "no validation" / 可直接 command injection。
+- 但我们在本机 LN1400 实测：
+  - BTSelfDisconnect `{"duration":"..."}` -> `_ErrorInvalidInput Invalid string member value for element "duration"`
+  - UploadSysinfoData `{"uploadRequestUUID":"x"}` -> `_ErrorInvalidInput Failed to deserialize ... uploadRequestUUID`
+  即 HDK schema 在进入 Lua handler 前就拒绝。
+- 这说明作者的“stock binary 在 qemu/FirmAE 上跑过”的验证没有覆盖 LN1400 的实际输入 schema，或用了不同输入条件；
+  他们给出的 PoC 在本固件上不能直接使用。
+- 证据：`docs/evidence/2026-12-25-linksys-ln1400-jnap/ln1400-report-1.md`、`ln1400-report-2.md`；我们的动态结果见
+  `http-validation-results.json` 和 `lua-candidate-triage-progress.json`。
