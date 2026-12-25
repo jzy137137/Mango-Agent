@@ -17,3 +17,16 @@
 **当前还是未完成 HTTP 端到端复现 CVE-2026-155219**；已有证据仅到 2026-12-23 的 Lua 函数级：
 `setup.stopBlinkingNodeLed(sc, {delayTimer="0; touch /tmp/..."})` 能落 marker，control 不落；不是 HTTP 复现。
 证据：`docs/evidence/2026-12-25-linksys-ln1400-jnap/jnap-continuation.json`、`runs/linksys-ln1400-20261223/ln1400_jnap2.strace`。
+
+
+## 续查 2：补 syscfg /var 运行态后仍 UnknownAction
+
+- 发现 rootfs `/var` 是 symlink -> `/tmp/var`，但 `/tmp/var` 不存在（悬空），所以 `/var/run`、`/var/log`、系统共享内存都缺。
+- 创建 `/tmp/var/{run,log,tmp,etc}` 后按 `/etc/system/wait` 的无 flash fallback：
+  `: > /tmp/syscfg.db; chroot ... /qemu-arm-static /sbin/syscfg_create -f /tmp/syscfg.db`
+  （`/sbin/syscfg_create -> syscfg`）。
+- syslogd 捕获：此前 `UTOPIA: system.syscfg Shared memory file not found` / `Error initializing shared memory`；
+  初始化后该错误消失。
+- 新 syslog 错误：`IPA_Initialize - mkdir failed: No such file or directory`（仍阻塞）。
+- 之后再次用正确 `http://cisco.com/...` header + LD_LIBRARY_PATH 请求，仍返回 `_ErrorUnknownAction`。
+- 当前：HTTP+lighttpd+jnap 能通、模块 lua/libjnap 已加载，但 HDK action registry 仍不可用；下一步查 IPA_Initialize 要建的目录/UTCTX 参数。
