@@ -63,7 +63,29 @@
       "method": "temporary memory patch of sub_4D430 entry (0x4d430) to AArch64 BRK #0 before GetClientInfo; normal auth-bypass GetClientInfo request then RemoteDisconnected and qemu died",
       "result": "confirms stock GetClientInfo reaches sub_4D430 (not sub_A1400); gate values v18=1/v19=0 from reset.dat TLV are consistent",
       "implication": "since sub_4D430 ran but dword_144600 stayed 0, the blocker is exclusively the /tmp/topology_json shape/field lookup or its chosen branch"
-    }
+    },
+    "dword_reset_correction": "sub_4D430 itself writes dword_144600=0 at 0x4e78c before returning; reading it after a GetClientInfo request cannot prove the list is empty. Earlier dword=0 conclusion was invalid.",
+    "topology_shape_working": "top-level object {topology information: [ {AL MAC, BH Info:[{connected iface addr, Backhaul Medium Type}]} ]}; Backhaul Medium Type and connected iface addr live inside the first BH Info element",
+    "brk_reached": [
+      "0x4d5c8 after topology-information lookup (non-null)",
+      "0x4d5f0 loop entry",
+      "0x4d614 AL MAC non-null",
+      "0x4d628 BH Info non-null",
+      "0x4d638 first BH element",
+      "0x4d64c connected iface addr non-null",
+      "0x4d700 before copy",
+      "0x4e158 count>0 post-loop path",
+      "0x4e198 entry loop",
+      "0x4e1a0",
+      "0x4e1c0 strcpy path",
+      "0x4e1c4",
+      "0x4e208",
+      "0x4f37c Ethernet branch when Backhaul Medium Type is nested correctly",
+      "0x4e1a8"
+    ],
+    "filter_state": "sub_4D0C0 at call site 0x4e3a0 returns nonzero for fabricated connected iface addr; this branch at 0x4e3ac skips response serialization. It scans csman keys 0x80C90001..0x80C90401 and (if matched) 0x80C70101..0x80C70501; none found in reset.dat TLV. This is likely the missing natural csman state.",
+    "filter_bypass_hit": "NOP 0x4e3ac (cbnz w0,0x4e184) after login; GetClientInfo response grew 373→761B and included <ClientInfo><MacAddress>IFACE_TEST_BB</MacAddress><Type>LAN_MeshExtender</Type><DeviceName>IFACE_TEST_BB</DeviceName>...; shows topology_json entry fully processed into ClientInfoLists. Dynamic but harness-assisted (NOP filter) + config precondition. ALMAC_TEST_AA itself was not echoed; the connected iface addr was used as MacAddress.",
+    "validated_dynamic_evidence": "with topology_json shape + NOP at 0x4e3ac: GetClientInfo 200, 761B, ClientInfoLists nonempty, Type=LAN_MeshExtender, MacAddress/DeviceName=IFACE_TEST_BB. Without the NOP, sub_4D0C0 filter return=1 skips adding. Need csman state lists or a natural condition to avoid the harness filter bypass."
   },
   "sub_A2FA0": {
     "action_try": [
