@@ -1,0 +1,54 @@
+{
+  "schema": "dlink-m32-111b02-multi-scan-summary/1",
+  "binary_sha256": "da9265da6dcc9f50b76d0a6d9ba578f260427c3f162cbd1abadf354a8a467bd8",
+  "elapsed_s": 103.0,
+  "source_sink": {
+    "candidates": 240,
+    "focus": {
+      "cmdi": 71,
+      "overflow": 191
+    },
+    "old_union": 196,
+    "new_only": 44,
+    "old_only": 0,
+    "new_only_focus": "cmdi"
+  },
+  "auth_logic": {
+    "functions_scanned": 2071,
+    "hits": [
+      {
+        "function": "sub_423160",
+        "address": "0x423160",
+        "size": "0x1f0",
+        "rule": "attacker_controlled_hmac_prefix_compare",
+        "length_var": "v18",
+        "length_operand": "v20",
+        "length_line": "/* line: 65 */   v18 = strlen(v20);",
+        "compare_line": "/* line: 66 */   if ( strncmp(v21, v20, v18) )",
+        "match_span": [
+          2465,
+          2487
+        ]
+      }
+    ]
+  },
+  "credentials": {
+    "hit_count": 56,
+    "commander_hits": [
+      "password: %s",
+      "password: admin",
+      "admin:admin"
+    ]
+  },
+  "dynamic_entry": {
+    "available": [],
+    "note": "no matching M60 profile"
+  },
+  "old_423160_decision": "unresolved (old source-sink Study; chains=0)",
+  "notes": [
+    "source-sink is collect-only; no new Study verdicts this run",
+    "44 extra cmdi sink candidates relative old 196 union; likely collector/sink-list difference, needs triage",
+    "auth-logic blind hit sub_423160 was unresolved in old Study with no chains - new class surfaces it",
+    "no M32 profile so dynamic_scenarios empty"
+  ]
+}
