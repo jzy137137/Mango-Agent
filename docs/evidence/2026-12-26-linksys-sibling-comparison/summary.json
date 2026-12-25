@@ -1,0 +1,27 @@
+{
+  "schema": "linksys-1.0.14-sibling-comparison/1",
+  "date": "2026-12-26",
+  "target": "CVE-2026-155219 StopBlinkingNodeLed/delayTimer",
+  "firmware": {
+    "LN1400": "1.0.14.216698",
+    "MX6200": "1.0.14.216738",
+    "MBE7000": "1.0.14.216607"
+  },
+  "firmware_sha256": {
+    "MX6200": "d0dca24e0c6d290fceac9cba6fcbdda9300aa57a05b518f9e9002e82b8fb16ad",
+    "MBE7000": "ffb20b5ad6dab69682784a6c0f64c494a520207267ba918e74dfeb7529519d2b"
+  },
+  "offsets": {
+    "MX6200": "UBI image at 0; ubi_rootfs SquashFS extracted then unsquashfs",
+    "MBE7000": "SquashFS direct offset 0x800000"
+  },
+  "hashes": {
+    "libjnap_setup.so": "87551c3527fbec9aec351e9331891fbff587134190205ad8798229baf79050bc (SAME all three)",
+    "libhdk.so": "e1f2c2aa2985e5620a1821bd215509b32d550abb81c2936e56d26811e62194ec (SAME all three)",
+    "libhdklua.so": "9566188d3f945aa3a0535128b7cd87509468337552931fbfbdf3e07c8bf53983 (SAME all three)",
+    "setup.lua LN vs MX/MBE": "LN f641...; MX/MBE 6afb...; diff only comment/Author/DateTime/Id lines",
+    "setup_server.lua LN vs MX/MBE": "LN 8cb5...; MX/MBE eab0...; diff only comment lines",
+    "jnap LN vs MX": "bd5ad8... vs 5bc910... (different binary, not the HDK validator lib)"
+  },
+  "conclusion": "All three 1.0.14 builds share byte-identical delayTimer schema descriptor (libjnap_setup.so) and HDK validation libraries (libhdk.so/libhdklua.so); setup.lua/server code is same apart from comments. Therefore the integer delayTimer schema that blocks the public string PoC on LN1400 is present in MX6200/MBE7000 too. Sibling firmware does not provide a different schema. MX6200 dynamic auth was not fully bootstrapped (CheckAdminPassword3 invalid), so no live sibling request result; static identity is the decisive evidence."
+}
