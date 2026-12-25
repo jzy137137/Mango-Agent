@@ -64,3 +64,20 @@ unssus-rt-ax86u-pro-20261225\httpd`。
 - 原计划的全量Study未运行成功（相同原因），已停止，避免浪费55×900s。
 - 下一步阻塞：需要启用32位ARM的 Hex-Rays decompiler，或实现基于disassembly的
   auth-logic/taint替代分析。当前 source→sink 也没有 Study判决。
+
+
+## 32位 IDA 恢复 + full Study 结论
+
+- 用 `C:\IDA_Pro_8.3\ida.exe`（32位IDA）加载 `runs/asus-rt-ax86u-pro-20261225/httpd_ida32`，
+  Ctrl+Alt+M 启动 MCP；metadata SHA 与原 httpd 相同。
+- multi-scanner复跑：耗时100.4s；auth-logic **1416/1928 成功decompile，512 errors，hits0**；
+  credentials78；source-sink union55；dynamic entry空。
+- `auth_logic_rules` 在成功反编译的1416个函数中无命中；因仍有512个函数没反编译，
+  不能宣称“全binary无此漏洞”，但可作为本轮结论。
+- full Study（55/55 report，0 failure；depth2/max-tools24/max-questions8/chain auto）：
+  **keep 0 / review 6 / demoted 10 / unresolved 39**；总链58；dynamic_queue0。
+- review6：sub_1D7A0, sub_4BAA8, sub_56970(keep_count2), sub_736B8, sub_8BCC0, sub_9488C。
+- 没有 keep且dynamic_queue=0 → 本轮无动态验证目标；不把review当漏洞。
+- 结论：ASUS RT-AX86U Pro 3.0.0.6.102_37436 首轮多类扫描+full Study完成，
+  **本轮无新可上报keep**。与旧CVE（2020/2021，旧范围）不对应；需要后续调整规则/补反编译覆盖或
+  换入口再测，不能判定固件安全。
