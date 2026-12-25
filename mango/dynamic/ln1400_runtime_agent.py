@@ -22,7 +22,7 @@ import time
 from pathlib import Path
 
 from mango.dynamic.runtime_agent import (
-    RuntimeAction, RuntimeAgent, load_model_config,
+    DirectorySnapshot, RuntimeAction, RuntimeAgent, load_model_config,
 )
 
 
@@ -311,6 +311,8 @@ def main(argv=None) -> int:
     parser.add_argument("--max-rounds", type=int, default=10)
     parser.add_argument("--port", type=int, default=8085)
     parser.add_argument("--result", default="")
+    parser.add_argument("--snapshot", action="store_true",
+                        help="snapshot rootfs before the run; restore on failure")
     args = parser.parse_args(argv)
     adapter = LN1400AgentAdapter(args.rootfs, port=args.port)
     config = load_model_config(args.config)
@@ -318,7 +320,21 @@ def main(argv=None) -> int:
         config, actions=adapter.actions(), probe=adapter.probe,
         max_rounds=args.max_rounds, log=print,
     )
-    result = agent.run()
+    snapshot = DirectorySnapshot(adapter.root) if args.snapshot else None
+    if snapshot:
+        print(f"[runtime-agent] snapshot -> {snapshot.create()['path']}")
+    try:
+        result = agent.run()
+    except BaseException:
+        if snapshot:
+            snapshot.restore()
+        raise
+    if snapshot and result.get("status") != "done":
+        snapshot.restore()
+        result["rolled_back"] = True
+        result["snapshot"] = str(snapshot.snapshot_path)
+    elif snapshot:
+        result["snapshot"] = str(snapshot.snapshot_path)
     text = json.dumps(result, ensure_ascii=False, indent=2)
     if args.result:
         Path(args.result).write_text(text + "\n", encoding="utf-8")

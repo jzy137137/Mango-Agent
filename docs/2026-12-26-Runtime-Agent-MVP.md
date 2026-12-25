@@ -124,3 +124,18 @@ CheckAdminPassword3 invalid、HTTP `_ErrorUnauthorized`。白名单有 5 个 act
 - CheckAdminPassword3 会累计失败次数，只能在 syseventd+lighttpd 都 ready 后再 probe auth，避免自锁
 
 注：这次运行是在干净 **rootfs 副本**上（隔离）完成；自动 snapshot/rollback 还没做成通用机制。没有 destructive action（无 FactoryReset2）。
+
+
+## 9. Snapshot / rollback（2026-12-26 补）
+
+- `mango.dynamic.runtime_agent.DirectorySnapshot(root)`：
+  - `create()`：全量 `shutil.copytree(..., symlinks=True)` 到 `<root>.snapshot`
+  - `restore()`：删除当前 rootfs，从 snapshot 恢复
+  - 拒绝 snapshot path == root
+- `LN1400AgentAdapter` CLI 新增 `--snapshot`：
+  - 运行前 snapshot
+  - 若 `status != done`（model-error/budget_exhausted）或中途异常：自动 restore，并写 `rolled_back=true`
+  - 成功则保留 snapshot 路径记录
+- 单测覆盖 snapshot → 修改/删除 → restore 恢复原内容。
+- 说明：本次 LN1400 无提示 acceptance 是在**干净 rootfs 副本**上跑的（隔离）；`--snapshot` 是随后补的通用失败回滚机制，尚未在另一次失败 live-run 中实跑，但单测通过。
+- 全量测试：**456 passed / 2 skipped**（snapshot 单测加入后）。

@@ -17,6 +17,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import time
 import urllib.error
 import urllib.request
@@ -26,6 +27,35 @@ from pathlib import Path
 
 class RuntimeAgentError(RuntimeError):
     """Raised when the model/Actor contract is broken."""
+
+
+class DirectorySnapshot:
+    """Simple whole-rootfs snapshot/restore used as the Runtime Agent sandbox."""
+
+    def __init__(self, root, snapshot_path=None):
+        self.root = Path(root).resolve()
+        self.snapshot_path = (Path(snapshot_path).resolve() if snapshot_path
+                              else self.root.parent / (self.root.name + ".snapshot"))
+        self.created = False
+
+    def create(self):
+        if self.snapshot_path == self.root:
+            raise RuntimeAgentError("snapshot path must differ from rootfs")
+        if self.snapshot_path.exists():
+            shutil.rmtree(self.snapshot_path)
+        shutil.copytree(self.root, self.snapshot_path, symlinks=True)
+        self.created = True
+        return {"path": str(self.snapshot_path), "copied": True}
+
+    def restore(self):
+        if not self.created:
+            raise RuntimeAgentError("restore called before snapshot")
+        if self.root == self.snapshot_path:
+            raise RuntimeAgentError("refuse to restore snapshot over itself")
+        if self.root.exists():
+            shutil.rmtree(self.root)
+        shutil.copytree(self.snapshot_path, self.root, symlinks=True)
+        return {"restored": True, "path": str(self.snapshot_path)}
 
 
 def load_model_config(path) -> dict:

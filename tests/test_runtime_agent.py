@@ -1,6 +1,9 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 from mango.dynamic.runtime_agent import (
+    DirectorySnapshot,
     RuntimeAction,
     RuntimeAgent,
     RuntimeAgentError,
@@ -83,6 +86,21 @@ class TestRuntimeAgent(unittest.TestCase):
         result = agent.run()
         self.assertEqual(result["status"], "budget_exhausted")
         self.assertEqual(result["rounds"], 2)
+
+    def test_directory_snapshot_restore(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root"
+            root.mkdir()
+            (root / "original").write_text("data", encoding="utf-8")
+            (root / "sub").mkdir()
+            (root / "sub/file").write_text("x", encoding="utf-8")
+            snap = DirectorySnapshot(root)
+            snap.create()
+            (root / "original").write_text("changed", encoding="utf-8")
+            (root / "sub/file").unlink()
+            snap.restore()
+            self.assertEqual((root / "original").read_text(encoding="utf-8"), "data")
+            self.assertTrue((root / "sub/file").is_file())
 
 
 if __name__ == "__main__":
