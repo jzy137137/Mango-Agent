@@ -9,7 +9,7 @@
     ],
     "other_keeps": "5 dynamic_no_crash used guessed /goform/sub_* without endpoint map - not evidence of safety",
     "new_44_candidates": "not studied/dynamic",
-    "compare_reported": "exactly the two reported M32 issues (flupl report 2026-12-21, cfgsave separate report); no new source->sink dynamic confirmation in this run"
+    "compare_reported": "2 dynamic_confirmed = 2 M32 reports: flupl /flupl/nodered relates to published CVE-2026-151994 (NVD lists only 1.03.01/1.10B02; our1.11B02 report asks CNA if extra version/path); cfgsave /cfgsave/upload has no published CVE (our report)"
   },
   "auth_logic_dynamic": {
     "candidate": "sub_423160",
@@ -22,12 +22,12 @@
       "also tried Host192.168.0.1 via loopback and exact frontend charset/Cookie uid=null variants -> /DHMAPI/ still HTTP400",
       "with Referer http://192.168.0.1/info/Login.html + Origin + Accept + charset text/xml; charset=utf-8 + Cookie uid=null -> /DHMAPI/ still HTTP400 (fast)"
     ],
-    "compare": "no previously reported M32 issue corresponds to auth-logic hit; unresolved candidate",
+    "compare": "no matching auth-logic CVE among current NVD D-Link M32 results (only CVE-112146 MQTT and CVE-151994 flupl)",
     "frontend_reference": "M32 web JS featureHNAPUsed selects HNAP1/DHMAPI; default PrivateKey withoutloginkey; HNAP uses HMAC-MD5(key, ts+URI quoted), DHMAPI HMAC-SHA256(ts+action,key)"
   },
   "credentials_dynamic": {
     "candidate": "commander hardcoded admin:admin MQTT",
-    "status": "reproduced",
+    "status": "reproduced existing CVE-2026-112146",
     "evidence": {
       "connack": {
         "admin_admin": "20 02 00 00 accepted",
@@ -37,7 +37,7 @@
       "broker": "mosquitto 2.0.14 shipped in M32 rootfs",
       "config": "commander-derived user root; listener 1883 0.0.0.0; allow_anonymous false; password_file /etc/emDaemon/passwd; passwd admin:admin"
     },
-    "compare": "not among the two reported M32 issues; matches CVE-2026-125086 pattern (that CVE text only names M60 1.12.B01)"
+    "compare": "reproduced CVE-2026-112146 (published 2026-10-19; D-Link E15/M32/R15/R32 MQTT Broker hard-coded credentials) - already public, NOT a new finding"
   },
   "dynamic_entry": {
     "status": "none",
@@ -46,5 +46,13 @@
   "limitations": [
     "MQTT config/passwd written from commander strings; commander boot-time writer not executed",
     "auth-logic dynamic not achieved; candidate remains static rule hit only"
-  ]
+  ],
+  "nvd_check": {
+    "keyword_D-Link M32 total": 2,
+    "ids": [
+      "CVE-2026-112146",
+      "CVE-2026-151994"
+    ],
+    "cve_2026_112146": "published 2026-10-19; D-Link E15/M32/R15/R32 MQTT Broker /etc/emDaemon/passwd hard-coded credentials; exploit public"
+  }
 }
