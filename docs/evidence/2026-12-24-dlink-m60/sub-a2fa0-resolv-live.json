@@ -29,5 +29,26 @@
   },
   "code": "sub_A2C80 reads /etc/resolv.conf: fgets(v15,256) then sscanf(v15,'%s %s',&s,&v13); v13 is a small local; nameserver token long -> stack smash; return dword_4A57D8 copied via strcpy to v40[4] (32B).",
   "note": "The queued br0 source is bounded (sub_A2B90 ioctl/IPv4 <=15) and not shown to overflow. This crash is a different source inside the same sub_A2FA0 handler (/etc/resolv.conf), because mode 1/2/512 opened GetUplinkInterface. Not attributed to a CVE; config file precondition + mode harness.",
-  "limitations": "harness-assisted: mode via sub_3EE50 patch; /etc/resolv.conf written directly (config state precondition); not a remote HTTP request field proof."
+  "limitations": "harness-assisted: mode via sub_3EE50 patch; /etc/resolv.conf written directly (config state precondition); not a remote HTTP request field proof.",
+  "token_length_boundary": {
+    "tested_safe_lengths": [
+      20,
+      24,
+      28,
+      32,
+      36,
+      40,
+      44,
+      48,
+      64,
+      80,
+      100,
+      128
+    ],
+    "tested_crash": "160",
+    "result": "length<=128 -> HTTP 200/441B; 160 A -> RemoteDisconnected/qemu SIGSEGV",
+    "realistic_ipv6_max": "IPv6 address text <=45 chars; tested 20-char normal IPv6 nameserver -> 200/441B, and 44-char token safe",
+    "script_source": "widedhcp6c-action writes lines: echo \"nameserver $dns1\" >> /etc/resolv.conf from rdcsman 0x900600/0x900601; could not find writer of these keys; DHCPv6 DNS option addresses are binary IPv6 and format to <=45 chars",
+    "safety_implication": "300A is an artificial direct file write; <=128 (all realistic DNS values) stable. No input path to >128-char nameserver token found; sub_A2FA0 resolv crash is a latent hardening bug, not proven remote vulnerability"
+  }
 }
