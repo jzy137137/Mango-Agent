@@ -30,3 +30,19 @@
 - 新 syslog 错误：`IPA_Initialize - mkdir failed: No such file or directory`（仍阻塞）。
 - 之后再次用正确 `http://cisco.com/...` header + LD_LIBRARY_PATH 请求，仍返回 `_ErrorUnknownAction`。
 - 当前：HTTP+lighttpd+jnap 能通、模块 lua/libjnap 已加载，但 HDK action registry 仍不可用；下一步查 IPA_Initialize 要建的目录/UTCTX 参数。
+
+
+## 续查 3：action 已注册，进展到 _ErrorUnauthorized
+
+- 按 `libipa.so` 字符串补建 `/tmp/ipa` 和 `/tmp/var/config/ipa` 后，再请求：
+  `X-JNAP-ACTION: http://cisco.com/jnap/nodes/setup/StopBlinkingNodeLed`，body `{"delayTimer":"0"}`
+  → HTTP200 `{"result":"_ErrorUnauthorized","error":"Invalid authorization credentials ''"}`
+  → **action 已识别**；`_ErrorUnknownAction` 消失；syslog: `Handled http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed request`。
+- 也确认 `/core/GetDeviceInfo` 等 action 可以调用；`CheckAdminPassword3` 等能响应。
+- 之后发现 syscfg 默认未导入：重新 `syscfg_create -f /etc/system_defaults` 后 syscfg show 有
+  `http_admin_password`/`device::admin_password=admin`；hash 用 crypt 验证确实等于 admin。
+- 但 Basic `admin:admin`、`admin:`、空密码仍 `_ErrorUnauthorized`；`CheckAdminPassword3(admin)`
+  → `ErrorInvalidAdminPassword`，`GetAdminPasswordAuthStatus` → attemptsRemaining=0。
+- 已补 `http_admin_user=admin`（syscfg get 原来空），仍未通过；可能账号锁/认证 getter 的 sysevent 状态未初始化。
+- 当前状态：**JNAP action 查找已打通，停在认证**；还没有到 delayTimer 触发 os.execute 这一步。
+- 下一步：查 account locked 字段/初始化 sysevent 或直接看 isvalidauth 的字段；不要错过 CVE 的无认证路径（若存在）。
