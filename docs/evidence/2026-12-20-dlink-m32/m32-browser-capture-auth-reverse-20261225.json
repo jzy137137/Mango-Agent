@@ -1,0 +1,27 @@
+{
+  "schema": "dlink-m32-111b02-browser-capture-auth-reverse/1",
+  "date": "2026-12-25",
+  "browser": "Microsoft Edge headless via CDP; real login page /info/Login.html; XHR instrumentation captured exact XMLHttpRequest",
+  "capture": [
+    {
+      "method": "POST",
+      "url": "/DHMAPI/",
+      "headers": {
+        "Content-Type": "text/xml; charset=utf-8",
+        "Accept": "*/*",
+        "API-ACTION": "Login",
+        "API-AUTH": "78EE165066D55B932EDC122DE3B856EB1BF5EE5BE95E51737D887595915CE73F 1798183005551",
+        "API-CONTENT": null,
+        "X-Requested-With": "XMLHttpRequest"
+      },
+      "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><Login><Action>request</Action><Username>Admin</Username><LoginPassword></LoginPassword><Captcha></Captcha></Login></soap:Body></soap:Envelope>"
+    }
+  ],
+  "observations": [
+    "browser generated POST /DHMAPI/ with API-ACTION Login, API-AUTH HMAC-SHA256(...), API-CONTENT null, X-Requested-With, Accept */*, body UserName Admin, empty LoginPassword/Captcha",
+    "manual replay of this exact browser request form still returned HTTP400 Bad Request (Content-Length0)",
+    "browser XHR load event did not fire within 3s (status not captured); only the request was captured",
+    "reverse: Login string 0x4a78e0 is in action table near0x4c3e58; pointers->handler 0x46bc40 -> sub_46B5F0. sub_46B5F0 action/username checks accept request/Admin and return -401/-500, not400; 400 likely earlier generic layer/auth or XML parse"
+  ],
+  "status": "auth-logic sub_423160 not dynamically confirmed; client request format now matches browser, so remaining blocker is server-side precondition/earlier check"
+}
