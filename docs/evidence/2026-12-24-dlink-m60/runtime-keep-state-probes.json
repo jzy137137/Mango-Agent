@@ -85,7 +85,17 @@
     ],
     "filter_state": "sub_4D0C0 at call site 0x4e3a0 returns nonzero for fabricated connected iface addr; this branch at 0x4e3ac skips response serialization. It scans csman keys 0x80C90001..0x80C90401 and (if matched) 0x80C70101..0x80C70501; none found in reset.dat TLV. This is likely the missing natural csman state.",
     "filter_bypass_hit": "NOP 0x4e3ac (cbnz w0,0x4e184) after login; GetClientInfo response grew 373→761B and included <ClientInfo><MacAddress>IFACE_TEST_BB</MacAddress><Type>LAN_MeshExtender</Type><DeviceName>IFACE_TEST_BB</DeviceName>...; shows topology_json entry fully processed into ClientInfoLists. Dynamic but harness-assisted (NOP filter) + config precondition. ALMAC_TEST_AA itself was not echoed; the connected iface addr was used as MacAddress.",
-    "validated_dynamic_evidence": "with topology_json shape + NOP at 0x4e3ac: GetClientInfo 200, 761B, ClientInfoLists nonempty, Type=LAN_MeshExtender, MacAddress/DeviceName=IFACE_TEST_BB. Without the NOP, sub_4D0C0 filter return=1 skips adding. Need csman state lists or a natural condition to avoid the harness filter bypass."
+    "validated_dynamic_evidence": "with topology_json shape + NOP at 0x4e3ac: GetClientInfo 200, 761B, ClientInfoLists nonempty, Type=LAN_MeshExtender, MacAddress/DeviceName=IFACE_TEST_BB. Without the NOP, sub_4D0C0 filter return=1 skips adding. Need csman state lists or a natural condition to avoid the harness filter bypass.",
+    "sub_91B20_dynamic_hit": {
+      "payload": "same topology information entry with AL MAC ALMAC_TEST_AA + BH Info connected iface addr + Backhaul Medium Type=Ethernet",
+      "request": "GetMeshSettings",
+      "result": "HTTP 200, 1631 bytes, body contains <MeshList><MeshNode><MacAddress>ALMAC_TEST_AA</MacAddress><MeshRole>Root</MeshRole> ...",
+      "significance": "with the corrected topology_json shape, GetMeshSettings reaches sub_91B20 and serializes the synthetic AL MAC into MeshList without any filter bypass"
+    },
+    "sub_91B20_long_almac": {
+      "payload": "AL MAC = 400 x A",
+      "result": "HTTP 200, 1650 bytes, no RemoteDisconnected/crash, response did not contain 100 consecutive As; overflow not yet demonstrated; likely bounded/truncated destination or output path"
+    }
   },
   "sub_A2FA0": {
     "action_try": [
