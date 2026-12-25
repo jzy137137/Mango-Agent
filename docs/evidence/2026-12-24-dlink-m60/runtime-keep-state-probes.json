@@ -95,6 +95,32 @@
     "sub_91B20_long_almac": {
       "payload": "AL MAC = 400 x A",
       "result": "HTTP 200, 1650 bytes, no RemoteDisconnected/crash, response did not contain 100 consecutive As; overflow not yet demonstrated; likely bounded/truncated destination or output path"
+    },
+    "natural_csman_list_success": {
+      "reset_dat_append": {
+        "0x80C90001": "AA:BB:CC:DD:EE:FF (33B value)",
+        "0x80C90003": "MESH_NAME (33B)",
+        "0x80C70101": "AA:BB:CC:DD:EE:FF (33B)",
+        "0x80C70102": "1 (33B)",
+        "how": "appended TLV records before trailing 4 bytes; updated both u32 size fields at offsets 4 and 12 from 20330 to new length; restored after test"
+      },
+      "topology_json": {
+        "topology information": [
+          {
+            "AL MAC": "AA:BB:CC:DD:EE:01",
+            "BH Info": [
+              {
+                "connected iface addr": "AA:BB:CC:DD:EE:FF",
+                "Backhaul Medium Type": "Ethernet"
+              }
+            ]
+          }
+        ]
+      },
+      "request": "GetClientInfo",
+      "result": "HTTP 200, 761B, ClientInfoLists populated: MacAddress=AA:BB:CC:DD:EE:FF, IPv4Address=MESH_NAME, Type=LAN_MeshExtender, State=UNBLOCKED",
+      "no_memory_patch": "no NOP or other code patch used; only csman reset.dat TLV list state precondition + topology_json file",
+      "note": "valid MAC formatting lets sub_4BF30 find 0x80C90001 and strcpy its companion 0x80C90003 into the w25 buffer; the earlier IFACE_TEST_BB values were non-MAC and sub_4BF30 did not set w25"
     }
   },
   "sub_A2FA0": {
