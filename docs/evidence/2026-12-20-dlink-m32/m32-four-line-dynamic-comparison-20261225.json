@@ -13,12 +13,13 @@
   },
   "auth_logic_dynamic": {
     "candidate": "sub_423160",
-    "status": "not reproduced",
+    "status": "not reproduced; effective DHMAPI path selected by deviceinfo.js; HTTP400 reason unresolved",
     "attempts": [
-      "M32 httpd started under real root/qemu binfmt on port80, csmanud socket present",
-      "/DHMAPI/ M60-style Login request (API-ACTION/API-AUTH/API-CONTENT, Host:192.168.0.1) -> HTTP400",
-      "/HNAP1/ HNAP SOAPACTION + HNAP_AUTH=HMAC-MD5(withoutloginkey, ts+quoted URI) -> 8s timeout; httpd process remained alive anyway",
-      "extracted boot/www.tgz into /tmp/www3 and retried HNAP login -> still timeout"
+      "M32 httpd csman started as root (qemu binfmt); / and /info/Login.html return HTTP200 after extracting boot/www.tgz to /tmp/www3",
+      "Web JS load order: features.js then deviceinfo.js; deviceinfo.js overrides featureHNAPUsed=false => the effective path is /DHMAPI/ with API-ACTION/API-AUTH(API-CONTENT), not HNAP1",
+      "/HNAP1/ with exact HNAP headers/namespace returns 303 with Location empty; HNAP is disabled in this runtime, so this is not the auth-logic test",
+      "/DHMAPI/ with M60-style Login (API-AUTH HMAC-SHA256, API-CONTENT null, Cookie uid=) -> HTTP400, body length0",
+      "also tried Host192.168.0.1 via loopback and exact frontend charset/Cookie uid=null variants -> /DHMAPI/ still HTTP400"
     ],
     "compare": "no previously reported M32 issue corresponds to auth-logic hit; unresolved candidate",
     "frontend_reference": "M32 web JS featureHNAPUsed selects HNAP1/DHMAPI; default PrivateKey withoutloginkey; HNAP uses HMAC-MD5(key, ts+URI quoted), DHMAPI HMAC-SHA256(ts+action,key)"
