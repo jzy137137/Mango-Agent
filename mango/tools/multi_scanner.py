@@ -1,0 +1,177 @@
+"""Multi-class static scanner orchestrator for an ELF firmware.
+
+The old single funnel (source->sink candidates only) misses logic auth bugs
+and hard-coded credentials.  This module runs independent scanner classes and
+keeps their evidence separate:
+
+* source-sink: existing overflow/cmdi batch candidate collection
+* auth-logic: reviewed HMAC-prefix comparison rule over every decompiled function
+* credentials: high-signal hard-coded credential/config string candidates
+
+It also reports the available M60 runtime-keep dynamic scenarios for the
+profile.  Static hits remain review candidates; they are not vulnerability
+verdicts.
+
+CLI:
+    python -m mango.tools.multi_scanner --config <cfg> --binary <httpd> \
+        --rootfs <rootfs> --output <multi-scan.json> [--classes sink,auth,credentials]
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import time
+from pathlib import Path
+
+from mango.analysis.auth_logic_rules import find_attacker_controlled_hmac_prefix_compare
+from mango.tools.auth_logic_scan import scan_ida
+
+TASK = "批量检查危险符号引用，逐项追踪输入、传播、校验与可达性，保留证据缺口"
+
+
+def _sink_class(ida, config, binary: Path, output_dir: Path, progress=print) -> dict:
+    from mango.tools import batch_analysis
+    limits = batch_analysis.settings(config)
+    roots = output_dir / "sink"
+    roots.mkdir(parents=True, exist_ok=True)
+    all_candidates = {}
+    dirs = []
+    for focus in ("overflow", "cmdi"):
+        folder, batch = batch_analysis.prepare(
+            binary, focus, TASK, config, ida, limits, None,
+            run_root=str(roots))
+        batch["analysis_method"] = "study"
+        batch_analysis.persist(folder, batch)
+        batch_analysis.run(folder, batch, ida, config, True)
+        batch = json.loads((folder / "batch.json").read_text(encoding="utf-8"))
+        dirs.append(str(folder))
+        for c in batch.get("candidates") or []:
+            addr = c["function"]["address"].lower()
+            entry = all_candidates.setdefault(addr, {
+                "address": addr, "names": [], "focus": [],
+                "references": [], "function_size": c["function"].get("size", ""),
+            })
+            if c["function"]["name"] not in entry["names"]:
+                entry["names"].append(c["function"]["name"])
+            if focus not in entry["focus"]:
+                entry["focus"].append(focus)
+            entry["references"].extend(c.get("references") or [])
+        progress(f"source-sink {focus}: {len(batch.get('candidates') or [])} candidates")
+    union = sorted(all_candidates.values(), key=lambda x: int(x["address"], 16))
+    union_path = roots / "candidates_union.json"
+    union_path.write_text(json.dumps(
+        {"schema": "mango-multi-scan-sink-union/1", "count": len(union),
+         "candidates": union}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return {"class": "source-sink", "candidates": len(union),
+            "batch_dirs": dirs, "union_path": str(union_path),
+            "note": "collection only; run Study per candidate for verdicts"}
+
+
+_CRED_RE = re.compile(
+    rb"(?i)(?:admin\s*:\s*admin|(?:password|passwd|secret)\s*[:=]\s*[^\x00\r\n\s]{1,80})")
+
+
+def scan_credentials(rootfs, *, max_files: int = 4000, max_hits: int = 200) -> list[dict]:
+    """Find high-signal embedded credential strings in likely firmware files.
+
+    This is a heuristic candidate list: hits need source/config validation.
+    """
+    root = Path(rootfs)
+    hits = []
+    scanned = 0
+    for sub in ("etc", "usr/bin", "usr/sbin", "bin", "sbin"):
+        base = root / sub
+        if not base.exists():
+            continue
+        for path in base.rglob("*"):
+            if scanned >= max_files or len(hits) >= max_hits:
+                return hits
+            if not path.is_file() or path.is_symlink():
+                continue
+            try:
+                data = path.read_bytes()
+            except OSError:
+                continue
+            if len(data) > 32 * 1024 * 1024:
+                continue
+            scanned += 1
+            for match in _CRED_RE.finditer(data):
+                text = data[max(0, match.start() - 40):match.start() + 160]
+                text = text.replace(b"\x00", b" ").decode("latin-1", "replace")
+                hits.append({"class": "credentials", "file": str(path.relative_to(root)),
+                             "offset": match.start(),
+                             "match": match.group(0).decode("latin-1", "replace")[:120],
+                             "context": text[:400], "confidence": "candidate-review"})
+                if len(hits) >= max_hits:
+                    return hits
+    return hits
+
+
+def scan(config: dict, binary, rootfs, output, *, classes=None, progress=print) -> dict:
+    import agent
+    from mango.dynamic import m60_runtime_keeps
+
+    classes = list(classes or ["sink", "auth", "credentials"])
+    out = Path(output).resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    ida = agent.IDA(config)
+    meta = ida.metadata()
+    binary = Path(binary).resolve()
+    actual_sha = hashlib.sha256(binary.read_bytes()).hexdigest()
+    if meta.get("sha256", "").lower() != actual_sha:
+        raise ValueError("IDA metadata sha256 does not match --binary")
+    result = {"schema": "mango-multi-scan/1", "binary": str(binary),
+              "binary_sha256": actual_sha, "classes": classes,
+              "started_at": time.time(), "results": {}}
+    if "sink" in classes:
+        result["results"]["source-sink"] = _sink_class(
+            ida, config, binary, out.parent / (out.stem + "_sink"), progress)
+        # _sink_class writes raw batches under <output-stem>_sink/sink/...
+    if "auth" in classes:
+        auth = scan_ida(ida, progress=progress)
+        auth_path = out.parent / (out.stem + "_auth.json")
+        auth_path.write_text(json.dumps(auth, ensure_ascii=False, indent=2) + "\n",
+                             encoding="utf-8")
+        result["results"]["auth-logic"] = {
+            "class": "auth-logic", "hits": auth["hits"],
+            "functions_scanned": auth["functions_scanned"],
+            "path": str(auth_path)}
+    if "credentials" in classes and rootfs:
+        cred_hits = scan_credentials(rootfs)
+        result["results"]["credentials"] = {
+            "class": "credentials", "hits": cred_hits,
+            "note": "heuristic; validate config/source generation"}
+    try:
+        profile = m60_runtime_keeps.detect_profile(rootfs)
+        result["dynamic_scenarios"] = {
+            "profile": profile["name"],
+            "available": sorted(m60_runtime_keeps.SCENARIOS),
+            "note": "run via python -m mango.dynamic.m60_runtime_keeps --rootfs ... --scenario ...",
+        }
+    except Exception:
+        result["dynamic_scenarios"] = {"available": [], "note": "no matching M60 profile"}
+    result["elapsed_s"] = round(time.time() - result["started_at"], 1)
+    out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return result
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--binary", required=True)
+    parser.add_argument("--rootfs", required=True)
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--classes", default="sink,auth,credentials",
+                        help="comma list of sink, auth, credentials")
+    args = parser.parse_args(argv)
+    config = json.loads(Path(args.config).read_text(encoding="utf-8-sig"))
+    result = scan(config, args.binary, args.rootfs, args.output,
+                  classes=[x.strip() for x in args.classes.split(",") if x.strip()])
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
