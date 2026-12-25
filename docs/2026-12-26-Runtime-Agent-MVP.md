@@ -139,3 +139,20 @@ CheckAdminPassword3 invalid、HTTP `_ErrorUnauthorized`。白名单有 5 个 act
 - 单测覆盖 snapshot → 修改/删除 → restore 恢复原内容。
 - 说明：本次 LN1400 无提示 acceptance 是在**干净 rootfs 副本**上跑的（隔离）；`--snapshot` 是随后补的通用失败回滚机制，尚未在另一次失败 live-run 中实跑，但单测通过。
 - 全量测试：**456 passed / 2 skipped**（snapshot 单测加入后）。
+
+
+## 10. PayloadAgent 初版（2026-12-26）
+
+`mango/dynamic/payload_agent.py`：
+- 状态 = `action + current_payload + latest observation + history`
+- 模型返回 `{payload: {...}, reason, expect}` 或 `{give_up:true}`
+- `send(payload)` 由 adapter 提供，`goal_check(observation)` 只用证据判成功
+- 记录每轮 payload/observation；额度/错误给明确 status
+
+真实 7B smoke（用旧 live 请求得到的真实观察作为 step 输入，不是重新打 HTTP）：
+- initial `{"delayTimer":";id>/tmp/led_pwn;#"}` → `_ErrorInvalidInput: Invalid string member value`
+- 7B 第一轮建议把结构包进去了： `{"action": "nodes/setup/StopBlinkingNodeLed", "current_payload": {"delayTimer": "'; /bin/bash -c ... #"}}`
+  —— 不符合“payload 只能是请求体”的约定，payload agent 应更严格拒绝/纠正（后续改进）
+- 下一轮给了字符串变体 `{"delayTimer":"'); /bin/bash -c 'echo $(id) > /tmp/led_pwn' #"}` → 同一 schema 拒绝
+- 结论：payload iteration 框架能跑，但 7B 第一次没有找到绕过；没有新的动态命中。整数 schema 仍是 blocker。
+- 证据：`docs/evidence/2026-12-26-runtime-agent-payload/`。
