@@ -1,0 +1,27 @@
+{
+  "schema": "linksys-ln1400-cve-2026-155219-http-validation/1",
+  "date": "2026-12-25",
+  "target": "Linksys LN1400 1.0.14.216698",
+  "auth": {
+    "after_start_syseventd": true,
+    "check_admin_password3_admin": "OK isPasswordValid true",
+    "basic": "admin:admin",
+    "note": "syseventd was required for JNAP auth/isvalidauth; then CheckAdminPassword3(admin) OK"
+  },
+  "public_poc": {
+    "source": "https://github.com/vuln-1/vuln/blob/main/Linksys/MX6200_V1.0.14.216738/report-1.md",
+    "payload": "{\"delayTimer\":\";id>/tmp/led_pwn;#\"}",
+    "header": "X-JNAP-Authorization: Basic base64(admin:password)"
+  },
+  "http_validation_results": {
+    "delayTimer_string_0": "_ErrorInvalidInput Invalid string member value for element delayTimer",
+    "delayTimer_string_injection": "_ErrorInvalidInput Invalid string member value for element delayTimer",
+    "delayTimer_int_0": "OK",
+    "delayTimer_int_1": "OK",
+    "delayTimer_float_0.0": "_ErrorInvalidInput Invalid number value (number contains a fractional component)",
+    "delayTimer_true": "_ErrorInvalidInput Invalid boolean member value",
+    "delayTimer_null": "_ErrorInvalidInput Invalid null member value",
+    "duplicate_keys": "_ErrorInvalidInput Invalid JSON at byte 16: the input contains an object with duplicate members"
+  },
+  "conclusion": "On LN1400 1.0.14.216698 with authenticated JNAP, delayTimer is schema-enforced as integer; the public string command-injection PoC is rejected before the handler. Source sink exists (setup.lua tostring->os.execute), but HTTP end-to-end CVE reproduction NOT confirmed. Direct Lua function-level marker from 2026-12-23 bypasses schema only."
+}

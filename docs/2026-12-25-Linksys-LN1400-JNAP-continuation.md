@@ -59,3 +59,21 @@
 - 已在 syscfg 中设 `http_admin_user=admin`、`device::admin_password=admin`；密码 hash 用 crypt 验证等于 admin。
 - 当前仍停在 JNAP `_ErrorUnauthorized` / `CheckAdminPassword3` `ErrorInvalidAdminPassword`；下一步需看
   `isvalidauth` 的 C 绑定或启动 syseventd 补齐 sysevent 状态。
+
+
+## 续查 5：启动 syseventd 后认证通过，但 schema 阻止 CVE-2026-155219 PoC
+
+- **启动 `/sbin/syseventd` 后** `CheckAdminPassword3(admin)` 返回 OK，`isPasswordValid=true`；
+  `admin:admin` Basic 认证通过；此前 `_ErrorUnauthorized` 和 isvalidauth false 都是因为 syseventd 未起。
+- 认证通过后，`StopBlinkingNodeLed` 返回 `_ErrorInvalidInput`，不是 auth。
+- 公开 PoC（`vuln-1/vuln/.../report-1.md`）用字符串：
+  `{"delayTimer":";id>/tmp/led_pwn;#"}`，但我们实测 **HDK schema 要求 delayTimer 是整数**：
+  - `{"delayTimer":0}` → `OK`
+  - `{"delayTimer":1}` → `OK`
+  - `{"delayTimer":"0"}` → `_ErrorInvalidInput Invalid string member value for element "delayTimer"`
+  - 字符串注入 payload → 同一错误
+  - float → invalid fractional；bool/null → 类型错
+  - 重复 key 变体 → `Invalid JSON ... duplicate members`，被拒
+- 结论：source-level `delayTimer`→`tostring`→`os.execute` sink 存在，但 **LN1400 1.0.14.216698 的 JNAP HTTP schema 强制整数，公开字符串 PoC 无法到达 os.execute**；
+  2026-12-23 的 Lua 函数级 marker 是绕过 HTTP/schema 的直接调用，不是端到端复现。
+- 需要继续核查是否有其他类型/路径绕过（当前未发现），或厂商/CVE 的作者是否用了不同的输入条件。
