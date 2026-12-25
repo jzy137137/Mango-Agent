@@ -1,0 +1,45 @@
+{
+  "schema": "dlink-m32-111b02-four-line-dynamic-comparison/1",
+  "date": "2026-12-25",
+  "source_sink_dynamic": {
+    "basis": "existing full-dynamic-summary.json from 2026-12-20 (same httpd sha)",
+    "confirmed": [
+      "sub_417280 /cfgsave/upload",
+      "sub_419930 /flupl/nodered"
+    ],
+    "other_keeps": "5 dynamic_no_crash used guessed /goform/sub_* without endpoint map - not evidence of safety",
+    "new_44_candidates": "not studied/dynamic",
+    "compare_reported": "exactly the two reported M32 issues (flupl report 2026-12-21, cfgsave separate report); no new source->sink dynamic confirmation in this run"
+  },
+  "auth_logic_dynamic": {
+    "candidate": "sub_423160",
+    "status": "not reproduced",
+    "attempts": [
+      "M32 httpd started under root/qemu; /DHMAPI/ with M60-style Login request -> HTTP400",
+      "/HNAP1/ with HNAP SOAPACTION + HNAP_AUTH(hmac-md5 withoutloginkey of ts+quoted URI) -> timeout after 8s before response"
+    ],
+    "compare": "no previously reported M32 issue corresponds to auth-logic hit; unresolved candidate"
+  },
+  "credentials_dynamic": {
+    "candidate": "commander hardcoded admin:admin MQTT",
+    "status": "reproduced",
+    "evidence": {
+      "connack": {
+        "admin_admin": "20 02 00 00 accepted",
+        "admin_wrong": "20 02 00 05",
+        "anonymous": "20 02 00 05"
+      },
+      "broker": "mosquitto 2.0.14 shipped in M32 rootfs",
+      "config": "commander-derived user root; listener 1883 0.0.0.0; allow_anonymous false; password_file /etc/emDaemon/passwd; passwd admin:admin"
+    },
+    "compare": "not among the two reported M32 issues; matches CVE-2026-125086 pattern (that CVE text only names M60 1.12.B01)"
+  },
+  "dynamic_entry": {
+    "status": "none",
+    "reason": "M32 httpd sha not in m60_runtime_keeps.PROFILES; no M32 dynamic scenarios/profile"
+  },
+  "limitations": [
+    "MQTT config/passwd written from commander strings; commander boot-time writer not executed",
+    "auth-logic dynamic not achieved; candidate remains static rule hit only"
+  ]
+}
