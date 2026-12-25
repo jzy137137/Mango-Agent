@@ -13,17 +13,21 @@
   },
   "auth_logic_dynamic": {
     "candidate": "sub_423160",
-    "status": "not reproduced; effective DHMAPI path selected by deviceinfo.js; /DHMAPI/ Login HTTP400 reason unresolved",
-    "attempts": [
-      "M32 httpd csman started as root (qemu binfmt); / and /info/Login.html return HTTP200 after extracting boot/www.tgz to /tmp/www3",
-      "Web JS load order: features.js then deviceinfo.js; deviceinfo.js overrides featureHNAPUsed=false => the effective path is /DHMAPI/ with API-ACTION/API-AUTH(API-CONTENT), not HNAP1",
-      "/HNAP1/ with exact HNAP headers/namespace returns 303 with Location empty; HNAP is disabled in this runtime, so this is not the auth-logic test",
-      "/DHMAPI/ with M60-style Login (API-AUTH HMAC-SHA256, API-CONTENT null, Cookie uid=) -> HTTP400, body length0",
-      "also tried Host192.168.0.1 via loopback and exact frontend charset/Cookie uid=null variants -> /DHMAPI/ still HTTP400",
-      "with Referer http://192.168.0.1/info/Login.html + Origin + Accept + charset text/xml; charset=utf-8 + Cookie uid=null -> /DHMAPI/ still HTTP400 (fast)"
+    "status": "reproduced under harness mode patch to WirelessRouter (0x40)",
+    "mode_patch": {
+      "function": "sub_422A80",
+      "file_offset": "0x22a80",
+      "bytes": "00088052c0035fd6 (mov w0,#0x40; ret)"
+    },
+    "request_flow": [
+      "patched sub_422A80 to return 0x40 WirelessRouter and restarted httpd",
+      "DHMAPI Login Action=request -> HTTP200; cookie_len=24 challenge_len=40 publickey_len=40",
+      "GetDeviceSettings -> HTTP200 body_len=7073, API-Content len129",
+      "keystream recovery -> cipher48/knownplain48 iv captured",
+      "GetAdministrationSettings via forged API-CONTENT + HMAC prefix brute: prefixes0..B ->401, prefix C ->HTTP200 body_len534",
+      "GetAdministrationSettingsResult=OK; RemoteMgtPort=0; GET_ADMIN fields 6"
     ],
-    "compare": "no matching auth-logic CVE among current NVD D-Link M32 results (only CVE-112146 MQTT and CVE-151994 flupl)",
-    "frontend_reference": "M32 web JS featureHNAPUsed selects HNAP1/DHMAPI; default PrivateKey withoutloginkey; HNAP uses HMAC-MD5(key, ts+URI quoted), DHMAPI HMAC-SHA256(ts+action,key)"
+    "compare": "no matching published M32 CVE; source-sink unaffected; this is a new sub_423160 dynamic hit but harness mode patch is required because default M32 runtime mode did not allow Login"
   },
   "credentials_dynamic": {
     "candidate": "commander hardcoded admin:admin MQTT",
@@ -54,5 +58,6 @@
       "CVE-2026-151994"
     ],
     "cve_2026_112146": "published 2026-10-19; D-Link E15/M32/R15/R32 MQTT Broker /etc/emDaemon/passwd hard-coded credentials; exploit public"
-  }
+  },
+  "root_cause_400": "sub_420D80 called sub_422CC0(Login); sub_422C00 current mode rejected the Login action and sub_420D80 set HTTP400. Forcing sub_422A80 to return 0x40 WirelessRouter enables Login and the auth-logic chain."
 }
