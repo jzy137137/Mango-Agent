@@ -27,6 +27,11 @@ class TestDir615C2Runtime(unittest.TestCase):
         self.assertEqual(d.SCENARIOS["ntp_server_command_injection"]["param"],
                          "ntp_server")
 
+    def test_cve_2021_37388_scenario_registered(self):
+        self.assertIn("cve_2021_37388_ping_ipaddr_overflow", d.CVE_SCENARIOS)
+        self.assertEqual(d.ping_overflow_payload(201), "A" * 201)
+        self.assertEqual(d.ping_overflow_payload(100), "A" * 100)
+
     def test_prepare_nvram_copies_default(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

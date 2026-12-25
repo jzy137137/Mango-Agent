@@ -172,7 +172,7 @@ def scan(config: dict, binary, rootfs, output, *, classes=None, progress=print) 
                 profile = dir615c2_runtime.detect_profile(rootfs)
                 result["dynamic_scenarios"] = {
                     "profile": profile["name"],
-                    "available": sorted(dir615c2_runtime.SCENARIOS),
+                    "available": sorted(dir615c2_runtime.SCENARIOS) + sorted(dir615c2_runtime.CVE_SCENARIOS),
                     "note": "run via sudo python -m mango.dynamic.dir615c2_runtime "
                             "--rootfs ... --scenario <wps_pin_command_injection|"
                             "ntp_server_command_injection>",
