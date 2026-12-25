@@ -22,3 +22,12 @@
   restoreFactoryDefaults（破坏性，未打）
 - 目前 **0 条动态确认**；CVE-2026-155219 的 HTTP 端被 numeric schema 挡，不是已复现。
 - 详细状态：`docs/evidence/2026-12-25-linksys-ln1400-jnap/lua-candidate-triage-progress.json`
+
+
+## 更新：3 个门控候选也已动态尝试，全部 schema-blocked
+
+- `RefreshSlaveBackhaulData`: sysctx set smartmode=2 后 gate 通过；注入 deviceUUID → `_ErrorInvalidInput Failed to deserialize ... deviceUUID`，无 marker。
+- `UploadSysinfoData`: uploadRequestUUID "x" → `_ErrorInvalidInput ... uploadRequestUUID`（UUID schema 先拦，未到 WAN gate）。
+- `restoreFactoryDefaults` via `core/FactoryReset2`: 恶意 deviceUUID → 同样 `_ErrorInvalidInput ... deviceUUID`；未触发 reset，marker 无。
+- 之前已建 rootfs 备份 `/home/vboxuser/ln1400-rootfs-before-factoryreset.tar.gz`（50MB）。
+- **15/15 unique function triage 完成：0 动态 confirmed。**
