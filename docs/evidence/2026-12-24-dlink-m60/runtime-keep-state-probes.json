@@ -58,7 +58,12 @@
       "GetClientInfov2": "same csman gate; calls sub_4D430(a4=1) when enabled"
     },
     "forced_branch_test": "patched 0x4f5c0 branch CBZ->B loc_4F694 in qemu memory to force GetClientInfo into sub_4D430; GetClientInfo returned HTTP200 373B empty ClientInfoLists, dword_144600 stayed 0 and ALMAC_TEST_AA was not in response; temporary harness test only",
-    "note": "Even when the handler calls sub_4D430 via the forced branch, our topology JSON still does not yield an add_tmp_mesh_list entry; next likely need actual mapd-style full schema or cJSON root shape verification."
+    "note": "Even when the handler calls sub_4D430 via the forced branch, our topology JSON still does not yield an add_tmp_mesh_list entry; next likely need actual mapd-style full schema or cJSON root shape verification.",
+    "handler_called_confirmed": {
+      "method": "temporary memory patch of sub_4D430 entry (0x4d430) to AArch64 BRK #0 before GetClientInfo; normal auth-bypass GetClientInfo request then RemoteDisconnected and qemu died",
+      "result": "confirms stock GetClientInfo reaches sub_4D430 (not sub_A1400); gate values v18=1/v19=0 from reset.dat TLV are consistent",
+      "implication": "since sub_4D430 ran but dword_144600 stayed 0, the blocker is exclusively the /tmp/topology_json shape/field lookup or its chosen branch"
+    }
   },
   "sub_A2FA0": {
     "action_try": [
