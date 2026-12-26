@@ -1,0 +1,234 @@
+{
+  "name": "httpd-bootstrap-adapter",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "wait_path",
+      "args": {
+        "path": "/sbin/httpd",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_httpd_config",
+      "kind": "wait_path",
+      "args": {
+        "path": "/var/run/httpd.conf",
+        "timeout": 5
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create runtime directories required by httpd and its config generation.",
+      "preconditions": [],
+      "effect": "Ensures /var/run and /var/etc exist for httpd pid/config and passwd/shadow symlinks.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/logs"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/home"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/services/HTTP.php",
+        "etc/services/HTTP/httpcfg.php",
+        "etc/passwd",
+        "etc/shadow"
+      ]
+    },
+    {
+      "name": "copy_qemu_mips_static",
+      "description": "Copy a matching static QEMU binary for MIPS-32-big-endian into the rootfs.",
+      "preconditions": [],
+      "effect": "Provides /qemu-mips-static for chroot_exec/start_process execution.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-mips-static",
+            "dst": "/qemu-mips-static"
+          }
+        }
+      ],
+      "evidence": [
+        "sbin/httpd",
+        "bin/busybox"
+      ]
+    },
+    {
+      "name": "start_xmldb",
+      "description": "Start the xmldb daemon so xmldbc can talk to its unix socket.",
+      "preconditions": [
+        "prepare_runtime_dirs"
+      ],
+      "effect": "Creates /var/run/xmldb_sock used by xmldbc -P config generation.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/xmldb"
+            ]
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/xmldb",
+        "usr/sbin/xmldbc"
+      ]
+    },
+    {
+      "name": "wait_xmldb_socket",
+      "description": "Wait for the xmldb unix socket to appear.",
+      "preconditions": [
+        "start_xmldb"
+      ],
+      "effect": "Confirms xmldb is ready before generating config.",
+      "steps": [
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/var/run/xmldb_sock",
+            "timeout": 20
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/xmldb"
+      ]
+    },
+    {
+      "name": "generate_httpd_config",
+      "description": "Generate /var/run/httpd.conf using the observed HTTP service config generator.",
+      "preconditions": [
+        "wait_xmldb_socket"
+      ],
+      "effect": "Creates the httpd configuration file referenced by the HTTP service startup command.",
+      "steps": [
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/bin/sh",
+              "-c",
+              "xmldbc -P /etc/services/HTTP/httpcfg.php > /var/run/httpd.conf"
+            ]
+          }
+        }
+      ],
+      "evidence": [
+        "etc/services/HTTP.php",
+        "etc/services/HTTP/httpcfg.php"
+      ]
+    },
+    {
+      "name": "start_httpd",
+      "description": "Start the main HTTP daemon with the generated configuration.",
+      "preconditions": [
+        "generate_httpd_config"
+      ],
+      "effect": "Launches httpd as a long-running service using /var/run/httpd.conf.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/sbin/httpd",
+              "-f",
+              "/var/run/httpd.conf"
+            ]
+          }
+        }
+      ],
+      "evidence": [
+        "sbin/httpd",
+        "etc/services/HTTP.php",
+        "etc/services/HTTP/httpcfg.php"
+      ]
+    },
+    {
+      "name": "wait_http_port",
+      "description": "Wait for the HTTP service to begin listening.",
+      "preconditions": [
+        "start_httpd"
+      ],
+      "effect": "Confirms the HTTP daemon is reachable on its configured port.",
+      "steps": [
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1",
+            "timeout": 30
+          }
+        }
+      ],
+      "evidence": [
+        "sbin/httpd",
+        "etc/services/HTTP.php"
+      ]
+    },
+    {
+      "name": "authenticated_http_request",
+      "description": "Reach an authenticated HTTP request against the running service.",
+      "preconditions": [
+        "wait_http_port"
+      ],
+      "effect": "Sends an authenticated request to the main HTTP service.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {},
+            "body": "",
+            "auth": "admin"
+          }
+        }
+      ],
+      "evidence": [
+        "sbin/httpd",
+        "etc/services/HTTP.php",
+        "etc/services/WEBACCESS.php"
+      ]
+    }
+  ],
+  "other": {},
+  "acceptance": [
+    {
+      "kind": "http_status",
+      "status": 200
+    }
+  ]
+}

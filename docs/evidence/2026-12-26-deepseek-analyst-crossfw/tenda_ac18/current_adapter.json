@@ -1,0 +1,252 @@
+{
+  "name": "httpd_bootstrap_auth_adapter",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create runtime directories required by the HTTP service and its dependencies.",
+      "preconditions": [],
+      "effect": "Runtime directories exist.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/webroot"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/media"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/iproute"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/upan"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/nginx"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/lib"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/lib/nginx"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ppp"
+          }
+        }
+      ],
+      "evidence": [
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/var/etc/upan"
+      ]
+    },
+    {
+      "name": "bootstrap_etc_and_webroot",
+      "description": "Populate /etc from /etc_ro and /webroot from /webroot_ro as rcS does, plus nvram defaults.",
+      "preconditions": [
+        "Runtime directories exist."
+      ],
+      "effect": "Runtime configuration and webroot are populated.",
+      "steps": [
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "etc_ro",
+            "dst": "/etc"
+          }
+        },
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "webroot_ro",
+            "dst": "/webroot"
+          }
+        },
+        {
+          "kind": "copy_file",
+          "args": {
+            "src": "webroot_ro/nvram_default.cfg",
+            "dst": "/var/etc/nvram.conf"
+          }
+        }
+      ],
+      "evidence": [
+        "webroot_ro/nvram_default.cfg",
+        "etc_ro/init.d/rcS"
+      ]
+    },
+    {
+      "name": "start_cfmd",
+      "description": "Start the CFM configuration daemon that httpd connects to over /var/cfm_socket.",
+      "preconditions": [
+        "Runtime directories exist."
+      ],
+      "effect": "cfmd is running and its socket exists.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/cfmd"
+            ],
+            "env": {}
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/var/cfm_socket",
+            "timeout": 30
+          }
+        }
+      ],
+      "evidence": [
+        "bin/cfmd",
+        "lib/libCfm.so"
+      ]
+    },
+    {
+      "name": "start_httpd_service",
+      "description": "Start the main HTTP daemon using the observed binary and ARM static qemu support.",
+      "preconditions": [
+        "Runtime directories exist.",
+        "Runtime nvram configuration is populated.",
+        "cfmd is running."
+      ],
+      "effect": "The main HTTP service is started and listening.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/httpd"
+            ],
+            "env": {}
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.0.1",
+            "timeout": 60
+          }
+        }
+      ],
+      "evidence": [
+        "bin/httpd",
+        "bin/busybox",
+        "bin/dhttpd"
+      ]
+    },
+    {
+      "name": "reach_authenticated_request",
+      "description": "Inspect the login page and issue an authenticated HTTP request to the main service.",
+      "preconditions": [
+        "The main HTTP service is listening on port 80."
+      ],
+      "effect": "An authenticated HTTP request is attempted against the main service.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.html",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {},
+            "body": "",
+            "auth": {
+              "type": "basic",
+              "username": "admin",
+              "password": ""
+            }
+          }
+        }
+      ],
+      "evidence": [
+        "webroot_ro/login.html",
+        "webroot_ro/loginerr.html",
+        "webroot_ro/js/login.js"
+      ]
+    }
+  ],
+  "other": {},
+  "acceptance": [
+    {
+      "kind": "http_status",
+      "status": 200
+    }
+  ]
+}

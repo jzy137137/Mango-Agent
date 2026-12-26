@@ -88,6 +88,19 @@ class TestAutoRepair(unittest.TestCase):
         self.assertTrue(_http_remote_disconnect(_remote_disconnect(_adapter())))
         self.assertFalse(_http_remote_disconnect(_accepted(_adapter())))
 
+    def test_http_disconnect_does_not_depend_on_action_name(self):
+        d = _remote_disconnect(_adapter())
+        d["failed_action"] = "reach_authenticated_request"
+        self.assertTrue(_http_remote_disconnect(d))
+
+    def test_wait_port_repair_does_not_depend_on_action_name(self):
+        d = {"status": "step_failed", "failed_action": "start_httpd",
+             "history": [{"step": {"kind": "wait_port"},
+                          "result": {"ok": False, "error": "port timed out"}}]}
+        fixed, reason = _auto_repair(_adapter_with_wait_port(10), d)
+        self.assertEqual(reason, "raise_wait_port_timeout_40")
+        self.assertEqual(fixed["actions"][0]["steps"][0]["args"]["timeout"], 40)
+
 
 class TestDeepSeekAnalyst(unittest.TestCase):
     def _analyst(self, chat, attempt, shell=None):
@@ -108,6 +121,21 @@ class TestDeepSeekAnalyst(unittest.TestCase):
                                          _remote_disconnect(_adapter("/")))
         self.assertEqual(note, "endpoint_fallback / -> /login.cgi")
         self.assertEqual(res["status"], "accepted")
+
+    def test_qemu_auto_repair_from_elf_machine(self):
+        a = self._analyst(
+            _ScriptedChat([]), lambda ad: _accepted(ad),
+            shell=lambda c: {"exit_code": 0,
+                             "stdout": json.dumps({"machine": 8, "big": True})})
+        d = {"status": "step_failed",
+             "history": [{"step": {"kind": "start_process",
+                                   "args": {"argv": ["/sbin/httpd"]}},
+                          "error": "AdapterStepError: qemu-*-static missing in rootfs"}]}
+        fixed, reason = a._auto_qemu_repair(_adapter(), d)
+        self.assertEqual(reason, "auto_copy_qemu_mips")
+        step = fixed["actions"][0]["steps"][0]
+        self.assertEqual(step["kind"], "copy_host_file")
+        self.assertEqual(step["args"]["src"], "/usr/bin/qemu-mips-static")
 
     def test_run_scripted_accepts(self):
         chat = _ScriptedChat([json.dumps({"tool": "submit_adapter",

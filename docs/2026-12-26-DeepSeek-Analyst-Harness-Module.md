@@ -104,3 +104,12 @@ print(result["status"], result["usage"])
 python -X utf8 -m unittest tests.test_deepseek_analyst -v   # 6 passed
 python -X utf8 -m unittest discover -s tests -p "test_*.py" # 522 passed / 4 skipped
 ```
+
+
+## 跨固件严格盲测（2026-12-26）
+
+- DIR-825 Rev.B: **accepted**，16 calls / 130,153 tokens（`/login.asp` → fallback `/login.cgi`）
+- DIR-816L: budget_exhausted（27 calls / 412,300，xmldb daemon 参数未收束）
+- Tenda AC18: budget_exhausted（20 calls / 193,951，wait_port timeout）
+- 详见 `docs/2026-12-26-DeepSeek-Analyst-CrossFirmware.md`
+- 通用修复（action 名称不再硬编码、远程 rootfs 路径 resolve、ELF→qemu 自动修复）已加测试

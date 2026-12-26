@@ -121,29 +121,29 @@ def _auto_repair(adapter: dict, d: dict):
             "steps": [{"kind": "write_text", "args": {"path": "dev/nvram", "text": ""}}],
         })
         return a, "add_empty_dev_nvram"
-    if d.get("failed_action") == "start_httpd_service":
-        hist = d.get("history") or []
-        last = hist[-1] if hist else {}
-        if (last.get("step") or {}).get("kind") == "wait_port" \
-                and "timed out" in json.dumps(last.get("result")):
-            a = copy.deepcopy(adapter)
-            for act in a.get("actions", []):
-                for s in act.get("steps", []):
-                    if s.get("kind") == "wait_port":
-                        cur = (s.setdefault("args", {}).get("timeout") or 0)
-                        s["args"]["timeout"] = max(cur, 40)
-            return a, "raise_wait_port_timeout_40"
+    hist = d.get("history") or []
+    last = hist[-1] if hist else {}
+    if (last.get("step") or {}).get("kind") == "wait_port" \
+            and "timed out" in json.dumps(last.get("result")):
+        a = copy.deepcopy(adapter)
+        for act in a.get("actions", []):
+            for s in act.get("steps", []):
+                if s.get("kind") == "wait_port":
+                    cur = (s.setdefault("args", {}).get("timeout") or 0)
+                    s["args"]["timeout"] = max(cur, 40)
+        return a, "raise_wait_port_timeout_40"
     return None, None
 
 
 def _http_remote_disconnect(d: dict) -> bool:
     if d.get("status") != "step_failed":
         return False
-    if d.get("failed_action") != "authenticated_http_request":
-        return False
     hist = d.get("history") or []
-    err = (hist[-1].get("error") or "") if hist else ""
-    return "RemoteDisconnected" in err
+    last = hist[-1] if hist else {}
+    step = last.get("step") or {}
+    if step.get("kind") != "http_request":
+        return False
+    return "RemoteDisconnected" in (last.get("error") or "")
 
 
 def local_attempt_factory(rootfs):
@@ -214,7 +214,10 @@ class DeepSeekAnalyst:
                  attempt_fn=None, shell_fn=None, acceptance=None,
                  max_rounds=30, max_tokens=3500, temperature=0.25,
                  max_shells_between_submits=4, initial_failure=None, log=None):
-        self.rootfs = Path(rootfs).resolve()
+        p = Path(rootfs)
+        # On a Windows host a remote POSIX path (/home/...) is not local;
+        # resolve() would turn it into D:\\home\\... and confuse the model.
+        self.rootfs = p.resolve() if p.exists() else p
         self.config = config
         self.initial_adapter = initial_adapter
         self.chat = chat
@@ -270,6 +273,47 @@ class DeepSeekAnalyst:
                     s.setdefault("args", {})["path"] = path
         return a
 
+    def _auto_qemu_repair(self, adapter: dict, result: dict):
+        """When a chroot/start step says qemu static is missing, infer the
+        architecture from the ELF machine and inject the matching host copy."""
+        hist = result.get("history") or []
+        last = hist[-1] if hist else {}
+        err = last.get("error") or ""
+        if "qemu-*-static missing in rootfs" not in err:
+            return None, None
+        step = last.get("step") or {}
+        argv = (step.get("args") or {}).get("argv") or []
+        if not argv:
+            return None, None
+        binary = str(argv[0]).lstrip("/")
+        root = str(self.rootfs).replace("\\", "/").rstrip("/")
+        target = root + "/" + binary
+        script = (
+            "import json;d=open(" + repr(target) + ",'rb').read(20);"
+            "print(json.dumps({'machine': int.from_bytes(d[18:20], "
+            "'big' if d[5] == 2 else 'little'), 'big': d[5] == 2}))"
+        )
+        import base64
+        b64 = base64.b64encode(script.encode("utf-8")).decode("ascii")
+        shell = self.shell_fn(f"echo {b64} | base64 -d | python3 -")
+        out = (shell or {}).get("stdout") or ""
+        try:
+            info = json.loads(out.strip().splitlines()[-1])
+        except Exception:
+            return None, None
+        arch = {183: "aarch64", 40: "arm", 62: "x86_64", 3: "i386",
+                8: "mips" if info.get("big") else "mipsel"}.get(info.get("machine"))
+        if not arch:
+            return None, None
+        a = copy.deepcopy(adapter)
+        a.setdefault("actions", []).insert(0, {
+            "name": "auto_install_qemu",
+            "steps": [{"kind": "copy_host_file", "args": {
+                "src": f"/usr/bin/qemu-{arch}-static",
+                "dst": f"/qemu-{arch}-static"}}],
+        })
+        return a, f"auto_copy_qemu_{arch}"
+
     def _execute(self, adapter: dict):
         result = self._run(adapter)
         notes: list[str] = []
@@ -282,6 +326,8 @@ class DeepSeekAnalyst:
                     current = self._with_http_path(adapter, note.split(" -> ")[-1].strip())
         for _ in range(3):
             repaired, reason = _auto_repair(current, result)
+            if not repaired:
+                repaired, reason = self._auto_qemu_repair(current, result)
             if not repaired:
                 break
             result = self._run(repaired)
