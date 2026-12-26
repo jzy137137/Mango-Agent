@@ -1,0 +1,148 @@
+{
+  "name": "httpd_bootstrap_auth_adapter",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    },
+    {
+      "name": "check_login_page",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/login.asp",
+        "port": 80,
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create /tmp and /var/run directories required by httpd and runtime scripts.",
+      "preconditions": [],
+      "effect": "Runtime directories exist.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc/rc.d/rcS",
+        "/sbin/httpd"
+      ]
+    },
+    {
+      "name": "bootstrap_nvram_conf",
+      "description": "Copy stock nvram defaults into runtime configuration if absent.",
+      "preconditions": [],
+      "effect": "Runtime nvram configuration is available.",
+      "steps": [
+        {
+          "kind": "copy_file",
+          "args": {
+            "src": "/etc/nvram.default",
+            "dst": "/var/etc/nvram.conf"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc/nvram.default",
+        "/bin/nvram"
+      ]
+    },
+    {
+      "name": "start_httpd",
+      "description": "Start the main HTTP daemon with the observed web root.",
+      "preconditions": [
+        "prepare_runtime_dirs",
+        "bootstrap_nvram_conf"
+      ],
+      "effect": "httpd is running and listening on port 80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/httpd",
+              "-h",
+              "/usr/www/"
+            ],
+            "env": {}
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80
+          }
+        }
+      ],
+      "evidence": [
+        "/usr/sbin/httpd",
+        "/sbin/httpd",
+        "/etc/rc.d/rcS"
+      ]
+    },
+    {
+      "name": "reach_authenticated_request",
+      "description": "Request the login page and then perform an authenticated request using observed login form fields.",
+      "preconditions": [
+        "start_httpd"
+      ],
+      "effect": "An authenticated HTTP request is attempted.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.asp",
+            "port": 80,
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login.asp",
+            "port": 80,
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "username=admin&password=admin",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "/www/login.asp",
+        "/www/login_fail.asp",
+        "/www/login_auth_fail.asp"
+      ]
+    }
+  ],
+  "other": {}
+}
