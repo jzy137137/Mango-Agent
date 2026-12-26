@@ -21,7 +21,7 @@ import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
-from mango.dynamic.request_oracle import classify_attempt
+from mango.dynamic.request_oracle import classify_attempt, schema_hints
 
 SCHEMA = "mango-poc-assist/1"
 DEFAULT_VERDICTS = ("dynamic_no_crash", "dynamic_unverified")
@@ -102,7 +102,7 @@ def _attempts(result: dict, limit: int = 12) -> list[dict]:
         outcome = row.get("result") or {}
         value = str(request.get("value") or "")
         preview = value[:200].replace("\x00", " ")
-        attempts.append({
+        attempt = {
             "param": request.get("param"),
             "value_len": len(value),
             "value_head": preview,
@@ -110,7 +110,11 @@ def _attempts(result: dict, limit: int = 12) -> list[dict]:
             "signal": outcome.get("signal") or "",
             "resp_len": outcome.get("resp_len"),
             "resp_head": str(outcome.get("resp") or "")[:180],
-        })
+        }
+        hint = schema_hints(outcome.get("resp") or outcome.get("resp_head") or "")
+        if hint:
+            attempt["schema_hint"] = hint
+        attempts.append(attempt)
     return attempts
 
 

@@ -150,6 +150,15 @@ class TestDynamicPocAssist(unittest.TestCase):
         report = json.loads((self.folder / "report.json").read_text(encoding="utf-8"))
         self.assertEqual(report["poc_assist"]["chains"][0]["positive_count"], 1)
 
+    def test_attempts_expose_schema_hint_for_invalid_string_member(self):
+        result = {"rows": [{
+            "req": {"param": "x", "value": "abc"},
+            "result": {"status": "no-crash",
+                       "resp": "_ErrorInvalidInput: Invalid string member value"}}]}
+        attempts = dynamic_poc_assist._attempts(result)
+        self.assertEqual(attempts[0]["schema_hint"]["kind"], "type_mismatch")
+        self.assertIn("integer", attempts[0]["schema_hint"]["suggested_types"])
+
 
 if __name__ == "__main__":
     unittest.main()
