@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-26",
+  "test": "blind Hybrid Discovery pipeline (staged->DeepSeek->AutoRepairLoop) with no manual hints",
+  "targets": [
+    {
+      "name": "Tenda AC18",
+      "arch": "ARM-32-little-endian",
+      "rootfs": "clean from ac18.bin offset 1875180",
+      "layout": "etc_ro/init.d/rcS",
+      "result": "no_service_script",
+      "service_script": null,
+      "deepseek_calls": 0,
+      "elapsed_s": null
+    },
+    {
+      "name": "Edimax BR-6478AC V2",
+      "arch": "MIPS-32-little-endian",
+      "rootfs": "clean from edimax_rootfs.sqfs",
+      "layout": "etc/inittab ::sysinit:/etc/rc.sh (no etc/init.d)",
+      "result": "no_service_script",
+      "service_script": null,
+      "deepseek_calls": 0,
+      "elapsed_s": null
+    }
+  ],
+  "blind_pass_rate": "0/2 (failed at stage 1 StagedDiscoveryAgent: no_service_script for both)",
+  "total_deepseek_tokens": 0,
+  "failure": "choose_service_script/briefing only scans etc/init.d and etc/rc.d; Tenda uses etc_ro/init.d, Edimax uses etc/inittab -> /etc/rc.sh; briefing init_scripts=[] for both."
+}
