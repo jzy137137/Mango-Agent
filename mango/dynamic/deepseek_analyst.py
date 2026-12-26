@@ -34,6 +34,7 @@ from mango.dynamic.adapter_executor import (
     AdapterExecutor, cleanup_new_sysv_shm, sysv_shm_ids,
 )
 from mango.dynamic.discovery_agent import validate_adapter
+from mango.dynamic.analyst_roles import diagnose_fault
 from mango.dynamic.runtime_agent import DirectorySnapshot, extract_json_object
 from mango.dynamic.runtime_blockers import extract_runtime_blockers
 from mango.dynamic.runtime_interventions import (
@@ -113,6 +114,7 @@ def compact_result(d: dict) -> dict:
         "last_history": last_compact,
         "tails": tails,
         "blockers": extract_runtime_blockers(d),
+        "diagnosis": diagnose_fault(d),
     }
 
 

@@ -7,6 +7,7 @@ import copy
 from pathlib import Path
 
 from mango.dynamic.adapter_composer import SYSTEM_PROMPT
+from mango.dynamic.analyst_roles import diagnose_fault
 from mango.dynamic.adapter_executor import (
     AdapterExecutor, cleanup_new_sysv_shm, sysv_shm_ids,
 )
@@ -108,6 +109,7 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
         "failure_signature": failure_signature(result),
         "previous_repairs": (previous_repairs or [])[-5:],
         "signature_repeated": signature_repeated,
+        "diagnosis": diagnose_fault(result),
     }
     return [
         {"role": "system", "content": system},
