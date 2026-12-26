@@ -1,0 +1,53 @@
+# AC15 truth35 全自动批量结果
+
+日期：2026-12-27。
+
+## 设置
+
+从 truth35 的 35 个静态 report 复制 report-only 副本，逐函数运行：
+
+```bash
+python3 -m mango.dynamic.auto_batch <work>/reports --rootfs /home/vboxuser/ac15-rootfs \
+  --truth .../data/truth-ac15.json --out <work>/batch-summary.json
+```
+
+auto_loop 自动起 cfmd、重跑 dynamic（从 report）、coverage feedback（guard/schema variants）。
+
+## 结果
+
+- 35 records：positive 11、no_positive 21、skipped_no_queue 3
+  - skipped: formQuickIndex, formSetSafeWanWebMan, fromWizardHandle
+- truth_tested=32
+- truth_positive_functions（11）：
+  addwifimacfilter, formexpanddlnafile, formsetcfm, formsetpptpuserlist,
+  formsetspeedwan, formsetvirtualser, fromadvsetlanip, fromdhcplistclient,
+  fromsetroutestatic, saveparentcontrolinfo, setsmartpowermanagement
+- recall_on_tested_truth=0.3438；observed_hit_fraction_all_truth=0.3143
+- 总耗时 1320.0s（测试环境时钟曾跳变，导致两个函数 elapsed_s 无效；
+  之后改 auto_batch 用 time.monotonic() 防时钟回拨）
+
+## 与旧 baseline 对比
+
+旧 combined-30：17/30 positive；本次 11/32 positive → **低**。
+丢失的 7 个旧 positive：form_fast_setting_wifi_set, formsetfirewallcfg,
+formsetiptv, formwifibasicset, fromaddressnat, fromnatstaticsetting, fromsetsystime。
+新增：saveparentcontrolinfo（dynamic_no_crash 但 coverage feedback positive，status 合并为 positive）。
+
+## 已排除的假设
+
+以为漏传 cmd/check 导致漏掉 command-injection payload，于是 auto_loop 自动生成：
+
+- `cmd=touch /tmp/mango_auto_<function>`
+- `check=/tmp/mango_auto_<function>`
+
+重跑那 7 个 lost positive：242.3s，**0/7 positive**。所以 cmd/check 不是唯一原因。
+
+## 证据
+
+- `docs/evidence/2026-12-27-ac15-autobatch-full/batch-summary.json`
+- `docs/evidence/2026-12-27-ac15-autobatch-lost7-rerun/batch-summary.json`
+
+## 尚未解决
+
+- 为何 7 个旧 positive 现在 no_positive：可能是旧动态跑用了不同 payload/环境/rootfs 状态。
+- 也尚未对任意 truth 做跨固件（AC20/Tenda）批跑。

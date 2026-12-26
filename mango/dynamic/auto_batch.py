@@ -19,12 +19,13 @@ def _truth_metrics(records: list[dict], truth_path) -> dict:
               in ("positive", "no_positive")}
     positive = {name for name in tested
                 if by_name[name].get("status") == "positive"}
+    skipped = {name for name in names
+               if by_name.get(name, {}).get("status") == "skipped_no_queue"}
     return {
         "truth_total": len(names),
         "truth_tested": len(tested),
-        "truth_testable": len([n for n in names if by_name.get(n, {}).get("status")
-                               in ("positive", "no_positive")
-                               or by_name.get(n, {}).get("status") == "skipped_no_queue"]),
+        "truth_in_records": len([n for n in names if n in by_name]),
+        "truth_skipped_no_queue": sorted(skipped),
         "truth_positive_functions": sorted(positive),
         "truth_untested": sorted(names - tested),
         "recall_on_tested_truth": round(len(positive) / len(tested), 4) if tested else None,
@@ -39,7 +40,7 @@ def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
     folders = sorted(p for p in reports_dir.iterdir()
                      if p.is_dir() and (p / "report.json").is_file())
     records: list[dict] = []
-    started = time.time()
+    started = time.monotonic()
     for folder in folders:
         report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
         function = str(report.get("function") or folder.name)
@@ -53,20 +54,22 @@ def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
                             "status": "skipped_no_queue"})
             log(f"[auto-batch] {function}: skipped (empty dynamic_queue)")
             continue
-        t0 = time.time()
+        t0 = time.monotonic()
         log(f"[auto-batch] {function}: run ({len(queue)} queued chains)")
         try:
             result = auto_loop.run_for_folder(
                 folder, rootfs=rootfs, run_dynamic=run_dynamic, log=log)
             rec = {"folder": folder.name, "function": function,
-                   "status": result.get("status"), "elapsed_s": round(time.time() - t0, 1),
+                   "status": result.get("status"),
+                   "elapsed_s": round(time.monotonic() - t0, 1),
                    "dynamic_verdicts": result.get("dynamic_verdicts"),
                    "positive_chains": result.get("positive_chains"),
                    "dynamic_ran": result.get("dynamic_ran"),
                    "profile": (result.get("environment") or {}).get("profile")}
         except Exception as exc:                           # noqa: BLE001
             rec = {"folder": folder.name, "function": function,
-                   "status": "error", "elapsed_s": round(time.time() - t0, 1),
+                   "status": "error",
+                   "elapsed_s": round(time.monotonic() - t0, 1),
                    "error": f"{type(exc).__name__}: {exc}"}
             log(f"[auto-batch] {function}: ERROR {rec['error']}")
         rec["queue_chains"] = len(queue)
@@ -85,7 +88,7 @@ def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
     if truth_path:
         summary["truth"] = _truth_metrics(records, truth_path)
     summary["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    summary["elapsed_s"] = round(time.time() - started, 1)
+    summary["elapsed_s"] = round(time.monotonic() - started, 1)
     target = Path(out_path) if out_path else (reports_dir / "auto-batch-summary.json")
     target.write_text(json.dumps(summary, ensure_ascii=False, indent=2),
                       encoding="utf-8")

@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -127,6 +128,21 @@ def run_for_folder(folder, *, rootfs: str | None = None,
         if run_dynamic or not dynamic_path.is_file():
             from mango.dynamic import dynamic_runner
             kwargs = dkw
+            if not kwargs.get("cmd") or not kwargs.get("check"):
+                report_name = folder.name
+                if (folder / "report.json").is_file():
+                    try:
+                        report_name = json.loads(
+                            (folder / "report.json").read_text(
+                                encoding="utf-8")).get("function") or report_name
+                    except Exception:                       # noqa: BLE001
+                        pass
+                safe = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(report_name))[:60]
+                marker = f"/tmp/mango_auto_{safe}"
+                if not kwargs.get("cmd"):
+                    kwargs["cmd"] = f"touch {marker}"
+                if not kwargs.get("check"):
+                    kwargs["check"] = marker
             if not kwargs.get("binary"):
                 report = {}
                 if (folder / "report.json").is_file():

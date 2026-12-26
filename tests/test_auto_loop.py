@@ -167,6 +167,8 @@ class TestAutoLoop(unittest.TestCase):
             self.assertEqual(captured["timeout"], 4.0)
             self.assertTrue(captured["one_shot"])
             self.assertEqual(captured["max_payloads"], 6)
+            self.assertTrue(captured["cmd"].startswith("touch /tmp/mango_auto_"))
+            self.assertTrue(captured["check"].startswith("/tmp/mango_auto_"))
             self.assertEqual(cov.call_args.kwargs["dfilter"], "0x8000..0xefce0")
             self.assertEqual(result["environment"]["profile"], "ac15-httpd")
 
