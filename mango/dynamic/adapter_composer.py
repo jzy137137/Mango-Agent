@@ -36,6 +36,10 @@ SYSTEM_PROMPT = (
     "service launch commands; rc_scripts/inittab_lines are startup entries. "
     "startup_candidates are scored candidates (name/content/reasons); prefer "
     "the highest-scoring entry that mentions the HTTP service. "
+    "runtime_profiles are human-verified runtime prerequisites for this "
+    "firmware family; use their required_steps and host_assets to add missing "
+    "copy_tree / copy_host_file / ensure_dummy_interface / start_process env / "
+    "wait_path / host parameters. "
     "Before chroot_exec/start_process, copy an appropriate host qemu-*-static "
     "into /qemu-*-static with copy_host_file if the rootfs lacks one. "
     "elf_arch_hints state the target architecture; choose the matching qemu. "
@@ -92,6 +96,8 @@ class AdapterComposer:
                     "inittab_lines", []),
                 "startup_candidates": staged_result.get("briefing", {}).get(
                     "startup_candidates", []),
+                "runtime_profiles": staged_result.get("briefing", {}).get(
+                    "runtime_profiles", []),
                 "binary_http_hints": [
                     {"path": h.get("path"), "text": str(h.get("text", ""))[:200]}
                     for h in staged_result.get("briefing", {}).get(

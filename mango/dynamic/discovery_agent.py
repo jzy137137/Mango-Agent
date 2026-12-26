@@ -24,6 +24,7 @@ from mango.dynamic.runtime_agent import (
     RuntimeAgentError, chat_completion, extract_json_object,
 )
 from mango.dynamic.jnap_endpoints import discover_action_urls
+from mango.dynamic.runtime_profiles import detect_runtime_profiles
 
 
 class DiscoveryWorkspace:
@@ -652,6 +653,7 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
             "exists": bool((root / rel).is_file() or (root / rel).is_symlink()),
         })
     startup_candidates.sort(key=lambda c: (-c["score"], len(c["path"]), c["path"]))
+    runtime_profiles = detect_runtime_profiles(root)
     return {
         "all_files_count": len(all_files),
         "keyword_files": keyword_files[:80],
@@ -664,6 +666,7 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
         "inittab_lines": inittab_lines,
         "inittab_sysinit_paths": inittab_sysinit_paths,
         "startup_candidates": startup_candidates[:50],
+        "runtime_profiles": runtime_profiles,
         "binary_http_hints": binary_http_hints,
         "elf_arch_hints": elf_arch_hints[:30],
         "nvram_defaults": nvram_defaults,

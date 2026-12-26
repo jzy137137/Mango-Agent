@@ -12,6 +12,7 @@ import base64
 import http.client
 import json
 import os
+import signal
 import shutil
 import socket
 import subprocess
@@ -406,17 +407,67 @@ class AdapterExecutor:
     def terminate_children(self):
         for item in self._processes:
             proc = item["proc"]
-            if proc.poll() is None:
+            # proc may already have exited while a daemon child (same new
+            # session/process-group) still holds the port. Kill the group
+            # even when the original Popen returned.
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except (ProcessLookupError, PermissionError, OSError):
+                if proc.poll() is None:
+                    try:
+                        proc.terminate()
+                    except OSError:
+                        pass
+        deadline = time.time() + 2
+        while time.time() < deadline:
+            alive = False
+            for item in self._processes:
                 try:
-                    os.killpg(os.getpgid(proc.pid), 15)
-                except (ProcessLookupError, PermissionError, OSError):
-                    proc.terminate()
+                    os.killpg(item["proc"].pid, 0)
+                    alive = True
+                except OSError:
+                    pass
+            if not alive:
+                break
+            time.sleep(0.05)
         for item in self._processes:
             proc = item["proc"]
             try:
-                proc.wait(timeout=2)
+                os.killpg(proc.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            try:
+                proc.wait(timeout=0.2)
             except subprocess.TimeoutExpired:
-                proc.kill()
+                pass
+        # A daemon can double-fork + setsid and leave the Popen process group.
+        # Every process launched via our chroot still has /proc/<pid>/root
+        # pointing at this exact rootfs; terminate those as well.
+        if os.name == "posix" and Path("/proc").is_dir():
+            def rootfs_pids():
+                found = []
+                for entry in Path("/proc").iterdir():
+                    if not entry.name.isdigit() or int(entry.name) == os.getpid():
+                        continue
+                    try:
+                        if os.path.realpath(os.readlink(entry / "root")) == str(self.root):
+                            found.append(int(entry.name))
+                    except OSError:
+                        continue
+                return found
+            for pid in rootfs_pids():
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except OSError:
+                    pass
+            deadline = time.time() + 2
+            while time.time() < deadline and rootfs_pids():
+                time.sleep(0.05)
+            for pid in rootfs_pids():
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
 
     def process_tails(self) -> list[dict]:
         tails = []

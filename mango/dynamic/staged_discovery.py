@@ -87,6 +87,7 @@ class StagedDiscoveryAgent:
         extra = {
             "rc_scripts": self.briefing.get("rc_scripts", []),
             "startup_candidates": (self.briefing.get("startup_candidates") or [])[:12],
+            "runtime_profiles": self.briefing.get("runtime_profiles", []),
             "inittab_lines": self.briefing.get("inittab_lines", []),
             "binary_http_hints": [
                 {"path": h.get("path"), "text": str(h.get("text", ""))[:200]}
@@ -130,7 +131,7 @@ class StagedDiscoveryAgent:
                             "system_defaults_admin_lines", "jnap_action_urls",
                             "rc_scripts", "etc_ro_init_scripts", "inittab_lines",
                             "inittab_sysinit_paths", "startup_candidates",
-                            "binary_http_hints",
+                            "runtime_profiles", "binary_http_hints",
                            "elf_arch_hints", "nvram_defaults", "nvram_admin_lines",
                            "login_page_candidates")}})
         return result
