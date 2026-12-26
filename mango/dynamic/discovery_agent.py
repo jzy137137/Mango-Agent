@@ -652,6 +652,28 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
             "reasons": reasons,
             "exists": bool((root / rel).is_file() or (root / rel).is_symlink()),
         })
+    # Some ARM firmwares (ASUS/TEW) have no rcS/inittab and boot a monolithic
+    # /sbin/rc ELF.  Only use it as a fallback so existing rcS selection wins.
+    if not startup_candidates or max(c["score"] for c in startup_candidates) <= 2:
+        for rel in ("sbin/rc", "sbin/init", "linuxrc"):
+            path = root / rel
+            if not (path.is_file() or path.is_symlink()):
+                continue
+            if not any(c["path"] == rel for c in startup_candidates):
+                try:
+                    script_text = path.read_bytes()[:20000].decode(
+                        "utf-8", "ignore")
+                except OSError:
+                    script_text = ""
+                score, reasons = score_startup_candidate(rel, script_text)
+                score = max(score, 8)
+                reasons.append("primary-init")
+                startup_candidates.append({
+                    "path": rel, "name": Path(rel).name,
+                    "sources": ["primary-init"], "score": score,
+                    "reasons": reasons, "exists": True,
+                })
+            break
     startup_candidates.sort(key=lambda c: (-c["score"], len(c["path"]), c["path"]))
     runtime_profiles = detect_runtime_profiles(root)
     return {

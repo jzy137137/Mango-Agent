@@ -53,8 +53,45 @@ class TestStagedDiscovery(unittest.TestCase):
             agent = StagedDiscoveryAgent({}, DiscoveryWorkspace(tmp), chat=lambda *a, **k: "{}")
             self.assertEqual(agent.run()["status"], "no_service_script")
 
+    def test_truncated_facts_retry_with_more_tokens(self):
+        from mango.dynamic.runtime_agent import RuntimeAgentError
+        seen = []
+        fact_json = '{"service_binary":null,"library_paths":[],"sourced_files":[],"config_files":[],"runtime_dirs":[],"syscfg_keys":[],"admin_auth_related":[],"missing_paths":[],"service_entrypoints":[],"notes":[]}'
+
+        def chat(config, messages, max_tokens=None):
+            seen.append(max_tokens)
+            if len(seen) == 1:
+                raise RuntimeAgentError("model output was truncated (finish_reason=length)")
+            return fact_json
+
+        agent = StagedDiscoveryAgent({}, DiscoveryWorkspace(self.root), chat=chat)
+        self.assertEqual(agent.run()["status"], "facts_extracted")
+        self.assertEqual(seen, [700, 1400])
+
 
 class TestStartupCandidateDiscovery(unittest.TestCase):
+    def test_sbin_rc_primary_init_fallback_when_no_rcs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            d = root / "rom/etc/init.d"
+            d.mkdir(parents=True)
+            (d / "hndmfg.sh").write_text("#!/bin/sh\necho mfg\n", encoding="utf-8")
+            (root / "sbin").mkdir()
+            (root / "sbin/rc").write_bytes(b"\x7fELFsbin rc httpd lighttpd")
+            b = build_rootfs_briefing(DiscoveryWorkspace(root))
+            self.assertEqual(choose_service_script(b), "sbin/rc")
+            c = next(c for c in b["startup_candidates"] if c["path"] == "sbin/rc")
+            self.assertIn("primary-init", c["reasons"])
+
+    def test_sbin_rc_not_added_when_rcs_exists(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "etc/rc.d").mkdir(parents=True)
+            (root / "etc/rc.d/rcS").write_text("#!/bin/sh\nrc init\n", encoding="utf-8")
+            (root / "sbin").mkdir()
+            (root / "sbin/rc").write_bytes(b"httpd")
+            b = build_rootfs_briefing(DiscoveryWorkspace(root))
+            self.assertNotIn("sbin/rc", [c["path"] for c in b["startup_candidates"]])
     def test_etc_ro_init_script_is_selected(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

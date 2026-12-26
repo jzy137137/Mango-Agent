@@ -99,8 +99,18 @@ class StagedDiscoveryAgent:
                      json.dumps(extra, ensure_ascii=False))
         messages = [{"role": "system", "content": system},
                     {"role": "user", "content": user_text}]
-        reply = self.chat(self.config, messages,
-                          max_tokens=int(self.config.get("staged_facts_max_tokens", 700)))
+        base_tokens = int(self.config.get("staged_facts_max_tokens", 700))
+        reply = None
+        for attempt in range(2):
+            try:
+                reply = self.chat(
+                    self.config, messages,
+                    max_tokens=base_tokens * (attempt + 1))
+                break
+            except RuntimeAgentError as exc:
+                if attempt == 0 and "truncated" in str(exc):
+                    continue
+                raise
         facts = extract_json_object(reply)
         return {
             "service_script": service_script,
