@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-26",
+  "online_model_config": "deepseek-chat via https://api.deepseek.com/v1/chat/completions (curl --ipv4, no proxy)",
+  "fact_source": "docs/evidence/2026-12-26-staged-discovery-live/staged2_result.json",
+  "attempts": [
+    {
+      "model": "deepseek-chat",
+      "max_tokens": 1500,
+      "usage": {
+        "prompt_tokens": 1615,
+        "completion_tokens": 1500,
+        "total_tokens": 3115
+      },
+      "finish_reason": "length",
+      "result": "truncated/invalid adapter, returned a single probe object",
+      "elapsed_s": 8.8
+    },
+    {
+      "model": "deepseek-chat",
+      "max_tokens": 3000,
+      "usage": {
+        "prompt_tokens": 1621,
+        "completion_tokens": 1176,
+        "total_tokens": 2797
+      },
+      "finish_reason": "stop",
+      "result": "schema-valid top-level, 3 probes / 3 actions, but inspection-only and unresolved evidence paths remain",
+      "elapsed_s": 7.9
+    }
+  ],
+  "client_connectivity_test": {
+    "max_tokens": 30,
+    "usage": {
+      "prompt_tokens": 13,
+      "completion_tokens": 5,
+      "total_tokens": 18
+    },
+    "elapsed_s": 1.8,
+    "content": "{\"ok\":true}"
+  },
+  "blockers_remaining": [
+    "adapter actions are inspection-only; steps are descriptive strings not executable generic primitives",
+    "evidence still includes ${SYSCFG_http_admin_*} template paths"
+  ]
+}

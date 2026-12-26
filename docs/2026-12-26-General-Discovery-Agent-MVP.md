@@ -160,3 +160,20 @@ executor 以及自动验收）。
 - 结论：这不是 controller 少了一个 bug，而是 **Qwen2.5-7B 在长上下文/结构化改写上
   的指令遵循能力不足**。同一 blocker 已在连续多轮（run1-7 free loop、facts composer、
   warning repair）重复出现。
+
+
+## Hybrid 恢复（2026-12-26，用户批准线上+本地）
+
+- DeepSeek key 通过 DPAPI `secrets/api-key.dpapi` 可加载；config 有 DeepSeek 且原代理 7897 不可用。
+- 关键发现：`https://api.deepseek.com/chat/completions` POST 会挂；**`/v1/chat/completions` 可用**。
+  `urllib/http.client` 解析到 IPv6 后 timeout；`curl.exe --ipv4` 成功。
+- 新增 `mango/dynamic/online_client.py`：OnlineChatClient（curl --ipv4, /v1 规范化, calls/usages/token 预算）
+- 新增 `mango/dynamic/hybrid_discovery.py`：online_compose(staged_result, workspace, online_config)
+  超 2 calls / 8000 tokens 会 OnlineBudgetExceeded。
+- 小连通测试：1 call / 18 tokens / 1.8s，返回 `{"ok":true}`。
+- DeepSeek 用真实 staged facts 做 AdapterComposer：
+  - 一次 max_tokens=1500：completion 1500, finish=length，输出被截断，解析成单 probe；
+  - response_format=json_object, max_tokens=3000：completion 1176, finish=stop，完整 schema（3 probes / 3 actions），
+    但 actions 只是“检查/枚举”，steps 是描述字符串不是可执行原语，evidence 仍有 2 条 `${SYSCFG_...}` → grounding 不通过。
+- 结论：线上强模型比 7B 能产出完整结构化草案，但“可执行 + 自动验收”仍未达到。
+  下一步：给 online 约束可用 step kind（真实 executor 原语），或让 DeepSeek 跑完整 tool 循环；仍 goal active。

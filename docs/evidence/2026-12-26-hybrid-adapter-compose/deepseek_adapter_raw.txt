@@ -1,0 +1,114 @@
+{
+  "name": "http_jnap_bootstrap_auth_adapter",
+  "goal": "Propose a conservative bootstrap/auth adapter for the main HTTP/JNAP service using only supplied firmware evidence.",
+  "probe": [
+    {
+      "name": "check_http_admin_defaults",
+      "kind": "config_inspection",
+      "args": {
+        "evidence_paths": [
+          "/etc/init.d/service_httpd/httpd_functions.sh",
+          "/etc/init.d/syscfg_api.sh"
+        ],
+        "keys": [
+          "http_admin_user",
+          "http_admin_password",
+          "http_admin_port",
+          "http_admin_is_default",
+          "device::admin_password",
+          "user_set_admin_password"
+        ]
+      }
+    },
+    {
+      "name": "check_jnap_admin_auth_endpoints",
+      "kind": "endpoint_inventory",
+      "args": {
+        "urls": [
+          "http://linksys.com/jnap/core/CheckAdminPassword",
+          "http://linksys.com/jnap/core/CheckAdminPassword2",
+          "http://linksys.com/jnap/core/CheckAdminPassword3",
+          "http://linksys.com/jnap/core/GetAdminPasswordAuthStatus",
+          "http://linksys.com/jnap/core/IsAdminPasswordDefault",
+          "http://linksys.com/jnap/core/SetAdminPassword",
+          "http://linksys.com/jnap/core/SetAdminPassword2",
+          "http://linksys.com/jnap/core/SetAdminPassword3"
+        ]
+      }
+    },
+    {
+      "name": "check_lighttpd_config_paths",
+      "kind": "file_existence",
+      "args": {
+        "paths": [
+          "/etc/lighttpd.conf",
+          "/tmp/lighttpd.conf",
+          "/tmp/lighttpd-tmp",
+          "/tmp/lighttpd-tmp2",
+          "/etc/init.d/service_httpd/lighttpd.conf",
+          "/tmp/.htpasswd"
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "inspect_http_admin_default_state",
+      "description": "Inspect syscfg keys and sourced HTTP service functions to determine whether the admin password is default and which auth-related files are referenced.",
+      "preconditions": [
+        "Access to /etc/init.d/syscfg_api.sh and /etc/init.d/service_httpd/httpd_functions.sh",
+        "Ability to query syscfg keys listed in evidence"
+      ],
+      "effect": "Reports default admin user/password state and referenced auth file paths without modifying configuration.",
+      "steps": [
+        "Read /etc/init.d/syscfg_api.sh and /etc/init.d/service_httpd/httpd_functions.sh.",
+        "Query syscfg keys: http_admin_user, http_admin_password, http_admin_port, http_admin_is_default, device::admin_password, user_set_admin_password.",
+        "Check existence of /tmp/.htpasswd and /etc/${SYSCFG_http_admin_password} and /etc/${SYSCFG_http_admin_user}."
+      ],
+      "evidence": [
+        "/etc/init.d/syscfg_api.sh",
+        "/etc/init.d/service_httpd/httpd_functions.sh",
+        "/tmp/.htpasswd",
+        "/etc/${SYSCFG_http_admin_password}",
+        "/etc/${SYSCFG_http_admin_user}"
+      ]
+    },
+    {
+      "name": "enumerate_jnap_admin_auth_endpoints",
+      "description": "Enumerate the JNAP admin authentication endpoints present in evidence to support conservative auth-state probing.",
+      "preconditions": [
+        "HTTP/JNAP service reachable on configured admin port",
+        "Endpoint list from supplied evidence"
+      ],
+      "effect": "Produces an inventory of admin auth-related JNAP URLs without invoking state-changing endpoints.",
+      "steps": [
+        "Record the JNAP URLs for CheckAdminPassword, CheckAdminPassword2, CheckAdminPassword3, GetAdminPasswordAuthStatus, IsAdminPasswordDefault, SetAdminPassword, SetAdminPassword2, SetAdminPassword3.",
+        "Do not call SetAdminPassword variants during this inventory action."
+      ],
+      "evidence": [
+        "/etc/init.d/service_httpd/httpd_functions.sh",
+        "/etc/init.d/syscfg_api.sh"
+      ]
+    },
+    {
+      "name": "inspect_lighttpd_auth_configuration",
+      "description": "Inspect lighttpd configuration paths and htpasswd path referenced by evidence to understand HTTP auth bootstrap.",
+      "preconditions": [
+        "Read access to lighttpd configuration files listed in evidence"
+      ],
+      "effect": "Reports which lighttpd config files exist and whether /tmp/.htpasswd is present.",
+      "steps": [
+        "Check existence of /etc/lighttpd.conf, /tmp/lighttpd.conf, /tmp/lighttpd-tmp, /tmp/lighttpd-tmp2, /etc/init.d/service_httpd/lighttpd.conf, and /tmp/.htpasswd.",
+        "Do not modify any configuration files."
+      ],
+      "evidence": [
+        "/etc/lighttpd.conf",
+        "/tmp/lighttpd.conf",
+        "/tmp/lighttpd-tmp",
+        "/tmp/lighttpd-tmp2",
+        "/etc/init.d/service_httpd/lighttpd.conf",
+        "/tmp/.htpasswd"
+      ]
+    }
+  ]
+}
