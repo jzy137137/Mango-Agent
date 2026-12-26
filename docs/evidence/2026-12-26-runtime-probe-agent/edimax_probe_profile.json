@@ -1,0 +1,108 @@
+{
+  "status": "profile_proposed",
+  "profile": {
+    "id": "probe-84b81f8f6a",
+    "source": "runtime_probe_agent_v0",
+    "signature": [
+      "bin/webs",
+      "etc.tmp"
+    ],
+    "match_threshold": 0.8,
+    "required_steps": [
+      "copy_tree /etc.tmp -> /etc",
+      "start_process /bin/webs",
+      "wait_port host=127.0.0.1 port=80",
+      "{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/\", \"port\": 80}}",
+      "copy_host_file /home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0 -> /dev/mtdblock0",
+      "copy_host_file /home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3 -> /dev/mtdblock3",
+      "copy_host_file /home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6 -> /dev/mtdblock6",
+      "copy_host_file /home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7 -> /dev/mtdblock7"
+    ],
+    "host_assets": [
+      {
+        "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+        "dst": "/dev/mtdblock0"
+      },
+      {
+        "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+        "dst": "/dev/mtdblock3"
+      },
+      {
+        "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+        "dst": "/dev/mtdblock6"
+      },
+      {
+        "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+        "dst": "/dev/mtdblock7"
+      }
+    ],
+    "probe_steps": [
+      {
+        "kind": "copy_tree",
+        "args": {
+          "src": "/etc.tmp",
+          "dst": "/etc"
+        }
+      },
+      {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/bin/webs"
+          ]
+        }
+      },
+      {
+        "kind": "wait_port",
+        "args": {
+          "port": 80
+        }
+      },
+      {
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80
+        }
+      },
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+          "dst": "/dev/mtdblock0"
+        }
+      },
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+          "dst": "/dev/mtdblock3"
+        }
+      },
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+          "dst": "/dev/mtdblock6"
+        }
+      },
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+          "dst": "/dev/mtdblock7"
+        }
+      }
+    ],
+    "notes": [
+      "init/profile cp hint: /etc.tmp",
+      "mtdblock hardware data donor: /home/vboxuser/cross-fw/edimax/rootfs",
+      "Use /bin/webs (Boa) as the web server, not the busybox /usr/sbin/httpd; copy_tree etc.tmp -> etc and restore mtdblock data first."
+    ]
+  },
+  "evidence": [
+    "init/profile cp hint: /etc.tmp",
+    "mtdblock hardware data donor: /home/vboxuser/cross-fw/edimax/rootfs"
+  ]
+}

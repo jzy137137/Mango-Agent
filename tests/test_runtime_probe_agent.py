@@ -1,0 +1,60 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from mango.dynamic.runtime_probe_agent import probe_runtime_profile
+
+
+class TestRuntimeProbeAgent(unittest.TestCase):
+    def test_probe_derives_tenda_like_preconditions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "bin").mkdir()
+            (root / "etc_ro").mkdir()
+            (root / "webroot_ro").mkdir()
+            (root / "etc_ro/init.d").mkdir(parents=True)
+            (root / "etc_ro/init.d/rcS").write_text(
+                "#!/bin/sh\ncp -rf /etc_ro/* /etc/\ncp -rf /webroot_ro/* /webroot/\n"
+                "cfmd &\nlogserver &\n", encoding="utf-8")
+            (root / "bin/cfmd").write_bytes(b"cfmd\x00/var/cfm_socket\x00")
+            (root / "bin/httpd").write_bytes(b"httpd\x00killall -9 cfmd\x00")
+            (root / "etc_ro/smb.conf").write_text("interfaces = lo br0\n",
+                                                    encoding="utf-8")
+            (root / "webroot_ro/status.txt").write_text(
+                '"lan":"192.168.0.1"\n', encoding="utf-8")
+            out = probe_runtime_profile(
+                root, {"service_script": "etc_ro/init.d/rcS"}, {})
+            self.assertEqual(out["status"], "profile_proposed")
+            kinds = [s["kind"] for s in out["profile"]["probe_steps"]]
+            self.assertIn("copy_tree", kinds)
+            self.assertIn("ensure_dummy_interface", kinds)
+            self.assertIn("wait_path", kinds)
+            self.assertIn("start_process", kinds)
+            self.assertIn("wait_port", kinds)
+            self.assertIn("http_request", kinds)
+            self.assertIn("bin/cfmd", out["profile"]["signature"])
+            self.assertIn("bin/httpd", out["profile"]["signature"])
+
+    def test_probe_detects_boa_and_mtdblocks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "bin").mkdir()
+            (root / "etc.tmp/init.d").mkdir(parents=True)
+            (root / "dev").mkdir()
+            (root / "etc").mkdir()
+            (root / "bin/webs").write_bytes(b"Boa server root")
+            (root / "etc/profile").write_text(
+                "cp -Rf /etc.tmp/* /etc\n", encoding="utf-8")
+            (root / "web").mkdir()
+            (root / "web/index1.asp").write_text("index", encoding="utf-8")
+            (root / "dev/mtdblock0").write_bytes(b"flash0")
+            out = probe_runtime_profile(root, {})
+            kinds = [s["kind"] for s in out["profile"]["probe_steps"]]
+            self.assertIn("copy_tree", kinds)
+            self.assertTrue(any(s.get("args", {}).get("argv") == ["/bin/webs"]
+                                for s in out["profile"]["probe_steps"]))
+            self.assertIn("bin/webs", out["profile"]["signature"])
+
+
+if __name__ == "__main__":
+    unittest.main()

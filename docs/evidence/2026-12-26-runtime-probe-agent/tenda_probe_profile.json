@@ -1,0 +1,130 @@
+{
+  "status": "profile_proposed",
+  "profile": {
+    "id": "probe-275001474b",
+    "source": "runtime_probe_agent_v0",
+    "signature": [
+      "bin/cfmd",
+      "bin/httpd",
+      "etc_ro",
+      "webroot_ro"
+    ],
+    "match_threshold": 0.8,
+    "required_steps": [
+      "copy_tree /etc_ro -> /etc",
+      "copy_tree /webroot_ro -> /webroot",
+      "{\"kind\": \"ensure_dummy_interface\", \"args\": {\"name\": \"br0\", \"cidr\": \"192.168.0.1/24\"}}",
+      "copy_host_file /home/vboxuser/ac15-rootfs/lib/libnvram_shim.so -> /lib/libnvram_shim.so",
+      "copy_host_file /home/vboxuser/ab-parity/nvram-clean.bin -> /dev/nvram",
+      "start_process /bin/cfmd env={\"QEMU_SET_ENV\": \"LD_PRELOAD=/lib/libnvram_shim.so\"}",
+      "{\"kind\": \"wait_path\", \"args\": {\"path\": \"/var/cfm_socket\", \"timeout\": 20}}",
+      "start_process /bin/httpd env={\"QEMU_SET_ENV\": \"LD_PRELOAD=/lib/libnvram_shim.so\"}",
+      "wait_port host=192.168.0.1 port=80",
+      "{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/main.html\", \"port\": 80, \"host\": \"192.168.0.1\"}}"
+    ],
+    "host_assets": [
+      {
+        "src": "/home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+        "dst": "/lib/libnvram_shim.so"
+      },
+      {
+        "src": "/home/vboxuser/ab-parity/nvram-clean.bin",
+        "dst": "/dev/nvram"
+      }
+    ],
+    "probe_steps": [
+      {
+        "kind": "copy_tree",
+        "args": {
+          "src": "/etc_ro",
+          "dst": "/etc"
+        }
+      },
+      {
+        "kind": "copy_tree",
+        "args": {
+          "src": "/webroot_ro",
+          "dst": "/webroot"
+        }
+      },
+      {
+        "kind": "ensure_dummy_interface",
+        "args": {
+          "name": "br0",
+          "cidr": "192.168.0.1/24"
+        }
+      },
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+          "dst": "/lib/libnvram_shim.so"
+        }
+      },
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/home/vboxuser/ab-parity/nvram-clean.bin",
+          "dst": "/dev/nvram"
+        }
+      },
+      {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/bin/cfmd"
+          ],
+          "env": {
+            "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+          }
+        }
+      },
+      {
+        "kind": "wait_path",
+        "args": {
+          "path": "/var/cfm_socket",
+          "timeout": 20
+        }
+      },
+      {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/bin/httpd"
+          ],
+          "env": {
+            "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+          }
+        }
+      },
+      {
+        "kind": "wait_port",
+        "args": {
+          "port": 80,
+          "host": "192.168.0.1"
+        }
+      },
+      {
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/main.html",
+          "port": 80,
+          "host": "192.168.0.1"
+        }
+      }
+    ],
+    "notes": [
+      "init/profile cp hint: /etc_ro",
+      "init/profile cp hint: /webroot_ro",
+      "daemons referenced by server: cfmd",
+      "LAN address evidence: 192.168.0.1"
+    ]
+  },
+  "evidence": [
+    "init/profile cp hint: /etc_ro",
+    "init/profile cp hint: /webroot_ro",
+    "daemons referenced by server: cfmd",
+    "LAN address evidence: 192.168.0.1"
+  ]
+}
