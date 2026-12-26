@@ -98,3 +98,12 @@ gap（接下来要处理）：
   - repair_var_as_directory → GH-01-missing-directory
   - 未匹配的 (raise_wait_port_timeout_40 / endpoint_fallback / qemu argv 等) 明确返回 []
 - 全量 548 passed / 4 skipped；DIR-816L smoke accepted
+
+
+## 第五轮（repair_loop 失败签名 / history）
+
+- `repair_loop.failure_signature(result)`：基于 status/failed_action/step_kind/detail 的稳定签名
+- `AutoRepairLoop.repair_history` + trace 的 `failure_signature` / `repeated_signature`
+- `build_repair_messages(..., previous_repairs, signature_repeated)`：带最近 5 条历史、重复签名警告
+- repair prompt 增加 "每次只改一个点" 纪律 + Greenhouse digest
+- 全量 551 passed / 4 skipped

@@ -14,6 +14,7 @@ from mango.dynamic.discovery_agent import validate_adapter
 from mango.dynamic.runtime_agent import (
     DirectorySnapshot, extract_json_object,
 )
+from mango.dynamic.runtime_interventions import prompt_digest
 
 
 def _briefing_compact(staged: dict) -> dict:
@@ -43,7 +44,31 @@ def _briefing_compact(staged: dict) -> dict:
     }
 
 
-def build_repair_messages(staged: dict, adapter: dict, result: dict) -> list[dict]:
+def failure_signature(result: dict) -> str:
+    """Stable, compact signature for a failed attempt (repair-history dedupe)."""
+    hist = result.get("history") or []
+    last = hist[-1] if hist else {}
+    step = last.get("step") or {}
+    detail = last.get("error") or ""
+    rr = last.get("result")
+    if not detail and isinstance(rr, dict):
+        detail = str(rr.get("stderr") or rr.get("error") or rr.get("output") or "")
+    if not detail and rr is not None:
+        detail = str(rr)
+    if not detail:
+        warnings = result.get("warnings") or []
+        detail = str(warnings[0]) if warnings else ""
+    return json.dumps({
+        "status": result.get("status"),
+        "failed_action": result.get("failed_action"),
+        "step_kind": step.get("kind"),
+        "detail": detail[:300],
+    }, ensure_ascii=False, sort_keys=True)
+
+
+def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
+                          previous_repairs: list[dict] | None = None,
+                          signature_repeated: bool = False) -> list[dict]:
     """Build compact repair context from evidence + last execution failure."""
     failed = {
         "status": result.get("status"),
@@ -66,13 +91,21 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict) -> list[dic
         "truth; an empty credential value means the password is empty. If "
         "credential_hints['admin_password'] == '', the HTTP form must use "
         "login_pass= and log_pass= (base64 of an empty string is empty) — never "
-        "the literal password 'admin'."
+        "the literal password 'admin'.\n"
+        "REPAIR DISCIPLINE: propose exactly ONE targeted modification per iteration; "
+        "do not bundle unrelated fixes. If the failure signature was already tried, "
+        "do not repeat the same change.\n"
+        "GREENHOUSE-DERIVED ROADBLOCK -> INTERVENTION DIGEST "
+        "(roadblock|mode|step_kinds|support):\n" + prompt_digest(include_gaps=False)
     )
     user = {
         "facts": staged.get("facts", {}),
         "briefing": _briefing_compact(staged),
         "previous_adapter": adapter,
         "execution_result": failed,
+        "failure_signature": failure_signature(result),
+        "previous_repairs": (previous_repairs or [])[-5:],
+        "signature_repeated": signature_repeated,
     }
     return [
         {"role": "system", "content": system},
@@ -135,6 +168,8 @@ class AutoRepairLoop:
     def run(self) -> dict:
         started = time.time()
         self.trace = []
+        self.repair_history = []
+        seen_signatures = set()
         adapter = self.adapter
         for round_no in range(1, self.max_rounds + 1):
             if self.acceptance is not None:
@@ -142,17 +177,32 @@ class AutoRepairLoop:
                 adapter["acceptance"] = copy.deepcopy(self.acceptance)
             self.log(f"[repair-loop] attempt {round_no}: {adapter.get('name')}")
             result = self._attempt(adapter)
-            self.trace.append({"round": round_no, "adapter": adapter,
-                               "result": result})
             if result.get("status") == "accepted":
+                self.trace.append({"round": round_no, "adapter": adapter,
+                                   "result": result})
                 return {"status": "accepted", "rounds": round_no,
                         "elapsed_s": round(time.time() - started, 1),
-                        "adapter": adapter, "trace": self.trace}
+                        "adapter": adapter, "trace": self.trace,
+                        "repair_history": self.repair_history}
+            signature = failure_signature(result)
+            repeated = signature in seen_signatures
+            seen_signatures.add(signature)
+            self.trace.append({"round": round_no, "adapter": adapter,
+                               "result": result,
+                               "failure_signature": signature,
+                               "repeated_signature": repeated})
+            self.repair_history.append({
+                "round": round_no, "failure_signature": signature,
+                "failed_action": result.get("failed_action"),
+                "status": result.get("status"), "repeated": repeated})
             if round_no >= self.max_rounds:
                 break
             try:
                 reply = self.chat(
-                    None, build_repair_messages(self.staged, adapter, result),
+                    None, build_repair_messages(
+                        self.staged, adapter, result,
+                        previous_repairs=self.repair_history,
+                        signature_repeated=repeated),
                     max_tokens=self.max_tokens)
                 repaired = extract_json_object(reply)
                 validate_adapter(repaired)
@@ -163,4 +213,5 @@ class AutoRepairLoop:
             adapter = repaired
         return {"status": "budget_exhausted", "rounds": len(self.trace),
                 "elapsed_s": round(time.time() - started, 1),
-                "adapter": adapter, "trace": self.trace}
+                "adapter": adapter, "trace": self.trace,
+                "repair_history": self.repair_history}
