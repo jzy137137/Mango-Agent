@@ -12,6 +12,7 @@ class TestAnalystRoles(unittest.TestCase):
         d = diagnose_fault(r)
         self.assertEqual(d["specialist"], "FileExpert")
         self.assertIn("missing_path", d["fault_types"])
+        self.assertIn("missing files", d["guidance"])
 
     def test_waiting_port_routes_to_network_expert(self):
         r = {"status": "step_failed", "history": [
@@ -26,6 +27,7 @@ class TestAnalystRoles(unittest.TestCase):
         d = diagnose_fault(r)
         self.assertEqual(d["specialist"], "ProcessExpert")
         self.assertEqual(d["blockers"][0]["kind"], "blocked_process")
+        self.assertIn("daemon", d["guidance"])
 
     def test_invalid_input_routes_to_request_schema_expert(self):
         r = {"status": "step_failed",

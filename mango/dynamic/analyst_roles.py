@@ -40,6 +40,20 @@ _KIND_TO_SPECIALIST = {
     for kind in desc["handles"]
 }
 
+SPECIALIST_GUIDANCE = {
+    "FileExpert": "Focus on missing files/dirs, path conflicts and permissions. "
+                  "Create/fix only the failing path; do not rewrite working steps.",
+    "EnvironmentExpert": "Focus on qemu architecture, binary path, ELF loader "
+                         "and host-source setup.",
+    "NetworkExpert": "Focus on interfaces, IP/host, listen port and timeout; "
+                     "use ensure_dummy_interface / wait_port correctly.",
+    "ProcessExpert": "Focus on daemon lifecycle: foreground blocking vs "
+                     "start_process, child dependencies and waits.",
+    "RequestSchemaExpert": "Focus on request schema/types (integer, bool, null, "
+                           "array, object); invalid input is not a no-crash result.",
+    "GenericExpert": "Use shell diagnostics and submit the smallest adapter change.",
+}
+
 
 def _signature(result: dict, blockers: list[dict]) -> str:
     payload = {
@@ -77,4 +91,5 @@ def diagnose_fault(result: dict) -> dict:
         "fault_types": fault_types,
         "blockers": blockers,
         "signature": _signature(result, blockers),
+        "guidance": SPECIALIST_GUIDANCE[specialist],
     }
