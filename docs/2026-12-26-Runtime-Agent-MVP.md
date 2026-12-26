@@ -167,3 +167,17 @@ CheckAdminPassword3 invalid、HTTP `_ErrorUnauthorized`。白名单有 5 个 act
   `http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed`
 - 边界：这是 source-derived action 候选，仍需动态请求确认是否存在/需要 auth；不是 endpoint proof。
 - `PayloadAgent` prompt 也收紧：要求 `payload` 必须是原始 HTTP body 对象，不能套 `action/current_payload/observation`。
+
+
+## 12. 完整验收复跑（2026-12-26，rootfs-agentaccept3）
+
+用户要求重新完整验收后，再次从原始 `FW_LN14_1.0.14.216698_prod.signed.img` 用
+`unsquashfs -o 8388608` 解出全新 `rootfs-agentaccept3`（无 qemu 复制、无 tmp/var、
+无 usr/sbin/tr069），用同一个 qwen2.5-7b-instruct + 9 action adapter 无提示跑完：
+
+- **status=done / rounds=10 / elapsed_s=225.9**
+- 序列与第一次验收一致，包含 round2 init_syscfg 因缺 qemu 失败 → round3 install_qemu →
+  round4 init_syscfg 重试成功
+- 最终：admin_check=OK、stop_action_recognized=true、schema_blocked=true、
+  stop_probe_result=_ErrorInvalidInput、done=true
+- 证据：`docs/evidence/2026-12-26-runtime-agent-live-repeat/result.json` / `run.log` / `summary.json`

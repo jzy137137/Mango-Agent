@@ -1,0 +1,284 @@
+[runtime-agent] round 1: create_runtime_dirs — Ensure necessary runtime directories are in place for services to start properly
+[runtime-agent] round 2: init_syscfg — Initialize syscfg to ensure all necessary configurations are set before starting services
+[runtime-agent] round 3: install_qemu — qemu-arm-static is missing, which is required for chroot to execute ARM binaries
+[runtime-agent] round 4: init_syscfg — Initialize syscfg to ensure all necessary configurations are set before starting services
+[runtime-agent] round 5: link_jnap_libs — Create necessary sysopts for JNAP authentication
+[runtime-agent] round 6: set_admin_user — Set the admin user to proceed with security configurations
+[runtime-agent] round 7: set_admin_password — Set the admin password to proceed with security configurations
+[runtime-agent] round 8: unlock_admin — Clear the admin account lock to allow access
+[runtime-agent] round 9: start_syseventd — Start syseventd to enable JNAP auth state
+[runtime-agent] round 10: start_lighttpd — Start the minimal lighttpd configuration to begin listening on the required port for dynamic verification
+{
+  "status": "done",
+  "rounds": 10,
+  "elapsed_s": 225.9,
+  "state": {
+    "qemu_arm_inside": true,
+    "tr069_jnap_libs": true,
+    "runtime_dirs": true,
+    "syscfg_initialized": true,
+    "admin_user_set": true,
+    "admin_password_set": true,
+    "admin_unlocked": true,
+    "syseventd_running": true,
+    "lighttpd_listening": true,
+    "admin_check": "OK",
+    "stop_action_recognized": true,
+    "schema_blocked": true,
+    "done": true,
+    "stop_probe_result": "_ErrorInvalidInput"
+  },
+  "history": [
+    {
+      "round": 1,
+      "action": "create_runtime_dirs",
+      "reason": "Ensure necessary runtime directories are in place for services to start properly",
+      "expect": "runtime_dirs will be marked as true, allowing for the creation of minimal lighttpd config and other services to proceed",
+      "result": {
+        "ok": true
+      },
+      "state_after": {
+        "qemu_arm_inside": false,
+        "tr069_jnap_libs": false,
+        "runtime_dirs": true,
+        "syscfg_initialized": false,
+        "admin_user_set": false,
+        "admin_password_set": false,
+        "admin_unlocked": false,
+        "syseventd_running": false,
+        "lighttpd_listening": false,
+        "admin_check": null,
+        "stop_action_recognized": false,
+        "schema_blocked": false,
+        "done": false
+      }
+    },
+    {
+      "round": 2,
+      "action": "init_syscfg",
+      "reason": "Initialize syscfg to ensure all necessary configurations are set before starting services",
+      "expect": "syscfg_initialized will be marked as true, allowing subsequent actions to proceed",
+      "result": {
+        "ok": false,
+        "returncode": 127,
+        "stderr": "chroot: failed to run command ‘/qemu-arm-static’: No such file or directory\n"
+      },
+      "state_after": {
+        "qemu_arm_inside": false,
+        "tr069_jnap_libs": false,
+        "runtime_dirs": true,
+        "syscfg_initialized": false,
+        "admin_user_set": false,
+        "admin_password_set": false,
+        "admin_unlocked": false,
+        "syseventd_running": false,
+        "lighttpd_listening": false,
+        "admin_check": null,
+        "stop_action_recognized": false,
+        "schema_blocked": false,
+        "done": false
+      }
+    },
+    {
+      "round": 3,
+      "action": "install_qemu",
+      "reason": "qemu-arm-static is missing, which is required for chroot to execute ARM binaries",
+      "expect": "qemu_arm_inside will be marked as true, allowing syscfg initialization to proceed",
+      "result": {
+        "ok": true
+      },
+      "state_after": {
+        "qemu_arm_inside": true,
+        "tr069_jnap_libs": false,
+        "runtime_dirs": true,
+        "syscfg_initialized": false,
+        "admin_user_set": false,
+        "admin_password_set": false,
+        "admin_unlocked": false,
+        "syseventd_running": false,
+        "lighttpd_listening": false,
+        "admin_check": null,
+        "stop_action_recognized": false,
+        "schema_blocked": false,
+        "done": false
+      }
+    },
+    {
+      "round": 4,
+      "action": "init_syscfg",
+      "reason": "Initialize syscfg to ensure all necessary configurations are set before starting services",
+      "expect": "syscfg_initialized will be marked as true, allowing subsequent actions to proceed",
+      "result": {
+        "ok": true,
+        "returncode": 0,
+        "stderr": ""
+      },
+      "state_after": {
+        "qemu_arm_inside": true,
+        "tr069_jnap_libs": false,
+        "runtime_dirs": true,
+        "syscfg_initialized": true,
+        "admin_user_set": false,
+        "admin_password_set": false,
+        "admin_unlocked": false,
+        "syseventd_running": false,
+        "lighttpd_listening": false,
+        "admin_check": null,
+        "stop_action_recognized": false,
+        "schema_blocked": false,
+        "done": false
+      }
+    },
+    {
+      "round": 5,
+      "action": "link_jnap_libs",
+      "reason": "Create necessary sysopts for JNAP authentication",
+      "expect": "tr069_jnap_libs will be marked as true, allowing for JNAP authentication to proceed",
+      "result": {
+        "ok": true,
+        "linked": 48
+      },
+      "state_after": {
+        "qemu_arm_inside": true,
+        "tr069_jnap_libs": true,
+        "runtime_dirs": true,
+        "syscfg_initialized": true,
+        "admin_user_set": false,
+        "admin_password_set": false,
+        "admin_unlocked": false,
+        "syseventd_running": false,
+        "lighttpd_listening": false,
+        "admin_check": null,
+        "stop_action_recognized": false,
+        "schema_blocked": false,
+        "done": false
+      }
+    },
+    {
+      "round": 6,
+      "action": "set_admin_user",
+      "reason": "Set the admin user to proceed with security configurations",
+      "expect": "admin_user_set will be marked as true, allowing for the setting of the admin password and unlocking",
+      "result": {
+        "ok": true,
+        "returncode": 0
+      },
+      "state_after": {
+        "qemu_arm_inside": true,
+        "tr069_jnap_libs": true,
+        "runtime_dirs": true,
+        "syscfg_initialized": true,
+        "admin_user_set": true,
+        "admin_password_set": false,
+        "admin_unlocked": false,
+        "syseventd_running": false,
+        "lighttpd_listening": false,
+        "admin_check": null,
+        "stop_action_recognized": false,
+        "schema_blocked": false,
+        "done": false
+      }
+    },
+    {
+      "round": 7,
+      "action": "set_admin_password",
+      "reason": "Set the admin password to proceed with security configurations",
+      "expect": "admin_password_set will be marked as true, allowing for the unlocking of the admin account",
+      "result": {
+        "ok": true,
+        "returncode": 0
+      },
+      "state_after": {
+        "qemu_arm_inside": true,
+        "tr069_jnap_libs": true,
+        "runtime_dirs": true,
+        "syscfg_initialized": true,
+        "admin_user_set": true,
+        "admin_password_set": true,
+        "admin_unlocked": false,
+        "syseventd_running": false,
+        "lighttpd_listening": false,
+        "admin_check": null,
+        "stop_action_recognized": false,
+        "schema_blocked": false,
+        "done": false
+      }
+    },
+    {
+      "round": 8,
+      "action": "unlock_admin",
+      "reason": "Clear the admin account lock to allow access",
+      "expect": "admin_unlocked will be marked as true, enabling further security configurations",
+      "result": {
+        "ok": true,
+        "returncode": 0,
+        "stdout": "false\ttrue\n",
+        "stderr": ""
+      },
+      "state_after": {
+        "qemu_arm_inside": true,
+        "tr069_jnap_libs": true,
+        "runtime_dirs": true,
+        "syscfg_initialized": true,
+        "admin_user_set": true,
+        "admin_password_set": true,
+        "admin_unlocked": true,
+        "syseventd_running": false,
+        "lighttpd_listening": false,
+        "admin_check": null,
+        "stop_action_recognized": false,
+        "schema_blocked": false,
+        "done": false
+      }
+    },
+    {
+      "round": 9,
+      "action": "start_syseventd",
+      "reason": "Start syseventd to enable JNAP auth state",
+      "expect": "syseventd_running will be marked as true, allowing JNAP authentication to proceed",
+      "result": {
+        "ok": true
+      },
+      "state_after": {
+        "qemu_arm_inside": true,
+        "tr069_jnap_libs": true,
+        "runtime_dirs": true,
+        "syscfg_initialized": true,
+        "admin_user_set": true,
+        "admin_password_set": true,
+        "admin_unlocked": true,
+        "syseventd_running": true,
+        "lighttpd_listening": false,
+        "admin_check": null,
+        "stop_action_recognized": false,
+        "schema_blocked": false,
+        "done": false
+      }
+    },
+    {
+      "round": 10,
+      "action": "start_lighttpd",
+      "reason": "Start the minimal lighttpd configuration to begin listening on the required port for dynamic verification",
+      "expect": "lighttpd_listening will be marked as true, allowing for further verification and interaction",
+      "result": {
+        "ok": true
+      },
+      "state_after": {
+        "qemu_arm_inside": true,
+        "tr069_jnap_libs": true,
+        "runtime_dirs": true,
+        "syscfg_initialized": true,
+        "admin_user_set": true,
+        "admin_password_set": true,
+        "admin_unlocked": true,
+        "syseventd_running": true,
+        "lighttpd_listening": true,
+        "admin_check": "OK",
+        "stop_action_recognized": true,
+        "schema_blocked": true,
+        "done": true,
+        "stop_probe_result": "_ErrorInvalidInput"
+      }
+    }
+  ]
+}
