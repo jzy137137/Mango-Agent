@@ -1,0 +1,63 @@
+import json
+import unittest
+
+from mango.dynamic.deepseek_analyst import compact_result
+from mango.dynamic.runtime_blockers import extract_runtime_blockers
+
+
+def _kinds(blockers):
+    return {(b["kind"], b["resource"]) for b in blockers}
+
+
+class TestRuntimeBlockers(unittest.TestCase):
+    def test_missing_path_from_stderr(self):
+        r = {"status": "step_failed", "failed_action": "bootstrap",
+             "history": [{"action": "bootstrap", "step": {"kind": "chroot_exec",
+                                                          "args": {}},
+                          "result": {"ok": False,
+                                     "stderr": "/dev/nvram: No such file or directory\n"}}]}
+        self.assertIn(("missing_path", "/dev/nvram"), _kinds(extract_runtime_blockers(r)))
+
+    def test_wait_port_timeout(self):
+        r = {"status": "step_failed", "history": [
+            {"step": {"kind": "wait_port", "args": {"host": "127.0.0.1", "port": 80}},
+             "result": {"ok": False, "error": "port timed out"}}]}
+        self.assertIn(("waiting_port", "tcp:127.0.0.1:80"),
+                      _kinds(extract_runtime_blockers(r)))
+
+    def test_timeout_expired_blocked_process(self):
+        r = {"status": "step_failed", "history": [
+            {"step": {"kind": "chroot_exec", "args": {"argv": ["/sbin/httpd"]}},
+             "error": "TimeoutExpired: Command timed out after 10 seconds"}]}
+        self.assertIn(("blocked_process", "/sbin/httpd"),
+                      _kinds(extract_runtime_blockers(r)))
+
+    def test_executable_missing_from_warnings(self):
+        r = {"status": "preflight_failed", "warnings": [
+            "action[2] start_httpd step[0]: executable does not exist: /usr/sbin/httpd"]}
+        self.assertIn(("executable_missing", "/usr/sbin/httpd"),
+                      _kinds(extract_runtime_blockers(r)))
+
+    def test_port_in_use_and_path_type_conflict(self):
+        r = {"status": "step_failed", "history": [
+            {"step": {"kind": "wait_port", "args": {"port": 80}},
+             "result": {"ok": False, "error": "Address already in use"}}]}
+        kinds = _kinds(extract_runtime_blockers(r))
+        self.assertIn(("port_in_use", "port:80"), kinds)
+        r2 = {"status": "step_failed", "history": [
+            {"step": {"kind": "chroot_exec", "args": {}},
+             "result": {"stderr": "/var/run/httpd.pid: Not a directory"}}]}
+        self.assertIn(("path_type_conflict", "/var/run/httpd.pid"),
+                      _kinds(extract_runtime_blockers(r2)))
+
+    def test_compact_result_contains_blockers(self):
+        r = {"status": "step_failed", "history": [
+            {"step": {"kind": "wait_port", "args": {"port": 80}},
+             "result": {"ok": False, "error": "port timed out"}}]}
+        c = compact_result(r)
+        self.assertEqual(c["blockers"][0]["kind"], "waiting_port")
+        self.assertIn("blockers", json.dumps(c))
+
+
+if __name__ == "__main__":
+    unittest.main()

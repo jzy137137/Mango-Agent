@@ -14,6 +14,7 @@ from mango.dynamic.discovery_agent import validate_adapter
 from mango.dynamic.runtime_agent import (
     DirectorySnapshot, extract_json_object,
 )
+from mango.dynamic.runtime_blockers import extract_runtime_blockers
 from mango.dynamic.runtime_interventions import prompt_digest
 
 
@@ -77,6 +78,7 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
         "acceptance": result.get("acceptance"),
         "tail": result.get("history", [])[-5:],
         "process_tails": result.get("process_tails"),
+        "blockers": extract_runtime_blockers(result),
     }
     system = SYSTEM_PROMPT + (
         "\\nREPAIR MODE: You already produced an adapter; the executor ran it and "

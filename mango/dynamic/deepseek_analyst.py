@@ -35,6 +35,7 @@ from mango.dynamic.adapter_executor import (
 )
 from mango.dynamic.discovery_agent import validate_adapter
 from mango.dynamic.runtime_agent import DirectorySnapshot, extract_json_object
+from mango.dynamic.runtime_blockers import extract_runtime_blockers
 from mango.dynamic.runtime_interventions import (
     intervention_ids_for_auto_reason, prompt_digest,
 )
@@ -111,6 +112,7 @@ def compact_result(d: dict) -> dict:
         "acceptance": d.get("acceptance"),
         "last_history": last_compact,
         "tails": tails,
+        "blockers": extract_runtime_blockers(d),
     }
 
 
