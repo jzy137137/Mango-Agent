@@ -50,6 +50,28 @@ class TestAdapterExecutor(unittest.TestCase):
         self.assertEqual(result["status"], "step_failed")
         self.assertIn("unsupported step kind", result["history"][0]["error"])
 
+    def test_copy_tree_merges_recursively(self):
+        src = self.root / "etc_ro"
+        (src / "conf").mkdir(parents=True)
+        (src / "a.conf").write_text("a", encoding="utf-8")
+        (src / "conf/b.conf").write_text("b", encoding="utf-8")
+        dst = self.root / "var/etc"
+        dst.mkdir(parents=True)
+        (dst / "keep.conf").write_text("keep", encoding="utf-8")
+        adapter = {"actions": [{"name": "a", "steps": [
+            {"kind": "copy_tree",
+             "args": {"src": "/etc_ro", "dst": "/var/etc"}}]}]}
+        result = AdapterExecutor(self.root).run(adapter)
+        self.assertEqual(result["status"], "executed")
+        self.assertEqual((dst / "a.conf").read_text(encoding="utf-8"), "a")
+        self.assertEqual((dst / "conf/b.conf").read_text(encoding="utf-8"), "b")
+        self.assertEqual((dst / "keep.conf").read_text(encoding="utf-8"), "keep")
+
+    def test_preflight_catches_missing_copy_tree_source(self):
+        warnings = AdapterExecutor(self.root).preflight({"actions": [{"steps": [
+            {"kind": "copy_tree", "args": {"src": "/missing", "dst": "/tmp"}}]}]})
+        self.assertTrue(any("copy_tree source does not exist" in w for w in warnings))
+
     def test_copy_host_file(self):
         host = self.root.parent / "host_qemu_fake"
         host.write_bytes(b"QEMU")

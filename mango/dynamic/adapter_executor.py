@@ -173,7 +173,8 @@ def resolve_parent_in_rootfs(root, path: str) -> Path:
 
 
 class AdapterExecutor:
-    SUPPORTED = {"mkdir", "symlink", "symlink_glob", "copy_file", "copy_host_file", "write_text",
+    SUPPORTED = {"mkdir", "symlink", "symlink_glob", "copy_file", "copy_tree",
+                 "copy_host_file", "write_text",
                  "chroot_exec", "start_process", "wait_port", "http_request",
                  "ensure_dummy_interface"}
 
@@ -208,6 +209,15 @@ class AdapterExecutor:
                     if not ok:
                         warnings.append(
                             f"{where}: copy_file source does not exist: {args.get('src')}")
+                elif kind == "copy_tree":
+                    try:
+                        ok = resolve_in_rootfs(self.root, args["src"]).is_dir()
+                    except Exception as exc:
+                        warnings.append(f"{where}: bad copy_tree source {args.get('src')!r}: {exc}")
+                        continue
+                    if not ok:
+                        warnings.append(
+                            f"{where}: copy_tree source does not exist: {args.get('src')}")
                 elif kind == "copy_host_file":
                     src = args.get("src")
                     if not src or not Path(src).is_file():
@@ -313,6 +323,18 @@ class AdapterExecutor:
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
         return {"ok": True, "src": args["src"], "dst": args["dst"]}
+
+    def step_copy_tree(self, args):
+        src = resolve_in_rootfs(self.root, args["src"])
+        dst = resolve_in_rootfs(self.root, args["dst"])
+        if not src.is_dir():
+            raise AdapterStepError(f"source not a directory: {args['src']}")
+        dst.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(src, dst, symlinks=True, dirs_exist_ok=True,
+                        copy_function=shutil.copy2)
+        count = sum(1 for p in dst.rglob("*") if p.is_file())
+        return {"ok": True, "src": args["src"], "dst": args["dst"],
+                "files_after": count}
 
     def step_copy_host_file(self, args):
         src = Path(args["src"]).resolve()
@@ -533,7 +555,7 @@ def main(argv=None) -> int:
         return 0
     snap = DirectorySnapshot(args.rootfs) if args.snapshot else None
     if not args.snapshot and not args.allow_unsandboxed:
-        mutating = {"mkdir", "symlink", "symlink_glob", "copy_file",
+        mutating = {"mkdir", "symlink", "symlink_glob", "copy_file", "copy_tree",
                     "copy_host_file", "write_text", "chroot_exec",
                     "start_process"}
         used = {s.get("kind") for a in adapter.get("actions", [])
