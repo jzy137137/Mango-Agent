@@ -888,6 +888,14 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          'fallback. Then check the writer is a request handler using request data; '
                          'cite both the writer evidence and the config→command chain. If no writer '
                          'evidence, finish insufficient_evidence.')
+    hybrid_state = state.get('hybrid') or {}
+    if hybrid_state.get('escalated') and state.get('model_backend') == 'online':
+        instructions += ('\nHybrid escalation: a local model already attempted this candidate and '
+                         'did not produce an accepted supported finding. Continue from the evidence '
+                         'already in this run (do not repeat successful evidence requests unless a '
+                         'specific gap requires it); resolve the local open gaps, then finish. '
+                         'Only supported findings with local handler/chain/request evidence are '
+                         'acceptable; insufficient_evidence remains a valid conclusion.')
     plan = state.get('path_plan')
     if plan and plan.get('actions'):
         instructions += ('\nBounded plan suggestion: ' + ' -> '.join(plan['actions']) +
@@ -1107,6 +1115,17 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
                          f"{firmware_profile.get('model')} ({firmware_profile.get('arch')}). "
                          "Profile metadata is context, not evidence; continue using tools for "
                          "chains, sources, reachability and validation.")
+    hybrid_context = None
+    if hybrid_state.get('escalated') and state.get('model_backend') == 'online':
+        local_review = hybrid_state.get('local_review') or {}
+        hybrid_context = {
+            'reason': hybrid_state.get('escalation_reason'),
+            'local_status': local_review.get('status'),
+            'local_summary': str(local_review.get('summary') or '')[:1200],
+            'local_missing_evidence': list(local_review.get('missing_evidence') or [])[:6],
+            'note': ('Local attempt was not accepted. Its evidence remains in observations/'
+                     'evidence ledger; continue from it instead of restarting the loop.'),
+        }
     return {"instructions": instructions, "candidate": state.get("candidate"),
             'successful_evidence_ids': [e['id'] for e in state['evidence'] if e.get('ok')],
             'failed_request_ids_do_not_cite': [e['id'] for e in state['evidence'] if not e.get('ok')],
@@ -1120,6 +1139,7 @@ Missing callers cannot prove a function unreachable. Leave unverified links expl
             "observations": list(reversed(observed)), "omitted_evidence_ids": omitted,
             "previous_model_decision": state.get("last_decision"),
             "past_runs": agent_memory.hint(state, config),
+            "hybrid_escalation": hybrid_context,
             "protocol_feedback": state.get("protocol_feedback", [])[-3:]}
 
 def parse_decision(text):
@@ -1760,6 +1780,8 @@ def report(run_dir, state):
               'route': state.get('route'),
               'firmware_profile': state.get('firmware_profile'),
               'limits': state.get('limits'),
+              'hybrid': state.get('hybrid'),
+              'model_backend': state.get('model_backend'),
               'manual_verification': 'pending',
               "dynamic_validation": "not_performed", "binary_sha256": state["binary_sha256"],
               "trajectory": trajectory})
@@ -1826,7 +1848,9 @@ def _remember_model_usage(reply):
 def record_model_usage(state, round_no, kind='initial'):
     """Append one successful model-call usage event (or mark usage missing)."""
     usage = LAST_MODEL_USAGE
-    event = {'round': round_no, 'kind': kind, 'usage_missing': not isinstance(usage, dict)}
+    event = {'round': round_no, 'kind': kind,
+             'backend': state.get('model_backend', 'default'),
+             'usage_missing': not isinstance(usage, dict)}
     if isinstance(usage, dict):
         for key in ('prompt_tokens', 'completion_tokens', 'total_tokens'):
             event[key] = usage.get(key)
@@ -2423,9 +2447,178 @@ def run_deterministic_tool_discovery(run_dir, state, runtime, config):
         persist(run_dir, state, config)
 
 
+def _hybrid_positive_int(value, default):
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return default
+    return number if number > 0 else default
+
+
+def _hybrid_configs(config):
+    """Resolve local/online child configs for an enabled hybrid cascade.
+
+    Child configs inherit the parent (IDA backend, scope, prompt options) and
+    are stripped of the ``hybrid`` block to prevent recursive routing.
+    """
+    hybrid = config.get('hybrid')
+    if not isinstance(hybrid, dict) or not hybrid.get('enabled'):
+        return None
+
+    def load(path_value):
+        path = Path(str(path_value))
+        if not path.is_absolute():
+            path = ROOT / path
+        child = dict(config)
+        child.update(read_json(path))
+        child.pop('hybrid', None)
+        return child
+
+    local_cfg = load(hybrid.get('local_config') or 'config.ghidra.local7b.json')
+    online_cfg = load(hybrid.get('online_config') or 'config.ghidra.ac20.json')
+    # The hybrid phase names are authoritative: local phase is a local model,
+    # online phase is the paid/network model. Avoid inheriting stale flags.
+    local_cfg['local_model'] = True
+    local_cfg['local_prompt'] = True
+    online_cfg.pop('local_model', None)
+    online_cfg.pop('local_prompt', None)
+    local_rounds = _hybrid_positive_int(hybrid.get('local_max_rounds'),
+                                        _hybrid_positive_int(local_cfg.get('max_rounds'), 6))
+    local_tools = _hybrid_positive_int(hybrid.get('local_max_tool_calls'),
+                                       _hybrid_positive_int(local_cfg.get('max_tool_calls'), 16))
+    online_rounds = _hybrid_positive_int(hybrid.get('online_max_rounds'),
+                                         _hybrid_positive_int(online_cfg.get('max_rounds'), 4))
+    online_tools = _hybrid_positive_int(hybrid.get('online_max_tool_calls'),
+                                        _hybrid_positive_int(online_cfg.get('max_tool_calls'), 12))
+    local_cfg['max_rounds'] = local_rounds
+    local_cfg['max_tool_calls'] = local_tools
+    return local_cfg, online_cfg, {
+        'local_rounds': local_rounds, 'local_tools': local_tools,
+        'online_rounds': online_rounds, 'online_tools': online_tools,
+    }
+
+
+def _hybrid_phase_usage(state, backend, start_round, start_tools):
+    """Usage snapshot for one backend phase (from already-recorded usage)."""
+    events = [e for e in (state.get('model_usage') or [])
+              if e.get('backend') == backend]
+    prompt = sum(int(e.get('prompt_tokens') or 0) for e in events)
+    completion = sum(int(e.get('completion_tokens') or 0) for e in events)
+    total = sum(int(e.get('total_tokens') or 0) for e in events)
+    return {
+        'backend': backend,
+        'rounds': state.get('round', 0) - start_round,
+        'tool_calls': state.get('tool_calls', 0) - start_tools,
+        'model_requests': len(events),
+        'prompt_tokens': prompt,
+        'completion_tokens': completion,
+        'total_tokens': total,
+        'usage_missing_events': sum(1 for e in events if e.get('usage_missing')),
+    }
+
+
+def run_hybrid_loop(run_dir, state, ida, config):
+    """Local-first cascade with online escalation for a paid-model budget saving.
+
+    Policy (configurable via config['hybrid']):
+      * run the local model first with a local round/tool budget;
+      * accept the local result only when it completed with a status in
+        ``accept_local_statuses`` (default: supported);
+      * otherwise continue the SAME evidence ledger with the online model,
+        giving it ``online_max_rounds`` / ``online_max_tool_calls`` additional
+        budget. The online phase never restarts the evidence / tool state.
+
+    The default (hybrid disabled/absent) path is unchanged.
+    """
+    hybrid_cfg = config.get('hybrid') or {}
+    resolved = _hybrid_configs(config)
+    if resolved is None:
+        raise ValueError('run_hybrid_loop requires hybrid.enabled=true')
+    local_cfg, online_cfg, budgets = resolved
+    accept_statuses = set(hybrid_cfg.get('accept_local_statuses') or ['supported'])
+    hybrid = {
+        'enabled': True,
+        'policy': 'local-first-accept-supported-else-online',
+        'local_config': hybrid_cfg.get('local_config'),
+        'online_config': hybrid_cfg.get('online_config'),
+        'accept_local_statuses': sorted(accept_statuses),
+        'budgets': dict(budgets),
+        'phases': [],
+        'escalated': False,
+        'escalation_reason': None,
+        'accepted_by': None,
+        'final_status': None,
+    }
+    state['hybrid'] = hybrid
+
+    # ---- phase 1: local model ------------------------------------------------
+    state['model_backend'] = 'local'
+    state['status'] = 'pending_model'
+    start_round, start_tools = state.get('round', 0), state.get('tool_calls', 0)
+    local_error = None
+    try:
+        run_loop(run_dir, state, ida, local_cfg)
+    except Exception as exc:  # local failure must not discard the chance to go online
+        local_error = type(exc).__name__ + ': ' + str(exc)[:300]
+        hybrid['local_error'] = local_error
+        state.setdefault('protocol_feedback', []).append('local phase error: ' + local_error)
+    local_phase = _hybrid_phase_usage(state, 'local', start_round, start_tools)
+    local_phase['status'] = state.get('status')
+    local_phase['review_status'] = (state.get('review') or {}).get('status')
+    hybrid['phases'].append(local_phase)
+    local_review = state.get('review') or {}
+    if (local_error is None and state.get('status') == 'completed'
+            and local_review.get('status') in accept_statuses):
+        hybrid['accepted_by'] = 'local'
+        hybrid['final_status'] = local_review.get('status')
+        return state
+
+    # ---- escalate: keep evidence, switch only the model backend ---------------
+    if local_error is not None:
+        reason = 'local_error'
+    elif state.get('status') == 'budget_exhausted':
+        reason = 'budget_exhausted'
+    else:
+        reason = str(local_review.get('status') or state.get('status') or 'unaccepted')
+    hybrid['escalated'] = True
+    hybrid['escalation_reason'] = reason
+    hybrid['local_review'] = {
+        'status': local_review.get('status'),
+        'summary': str(local_review.get('summary') or '')[:1200],
+        'missing_evidence': list(local_review.get('missing_evidence') or [])[:8],
+    }
+    state['model_backend'] = 'online'
+    state['status'] = 'pending_model'
+    online_start_round, online_start_tools = state.get('round', 0), state.get('tool_calls', 0)
+    online_cfg = dict(online_cfg)
+    online_cfg['max_rounds'] = state.get('round', 0) + budgets['online_rounds']
+    online_cfg['max_tool_calls'] = state.get('tool_calls', 0) + budgets['online_tools']
+    try:
+        run_loop(run_dir, state, ida, online_cfg)
+    except Exception:
+        online_phase = _hybrid_phase_usage(state, 'online', online_start_round,
+                                           online_start_tools)
+        online_phase['status'] = 'error'
+        hybrid['phases'].append(online_phase)
+        hybrid['accepted_by'] = 'online'
+        hybrid['final_status'] = 'model_error'
+        raise
+    online_phase = _hybrid_phase_usage(state, 'online', online_start_round,
+                                       online_start_tools)
+    online_phase['status'] = state.get('status')
+    online_phase['review_status'] = (state.get('review') or {}).get('status')
+    hybrid['phases'].append(online_phase)
+    hybrid['accepted_by'] = 'online'
+    hybrid['final_status'] = (state.get('review') or {}).get('status')
+    return state
+
+
 def run_api(run_dir, state, ida, config):
     try:
-        run_loop(run_dir, state, ida, config)
+        if (config.get('hybrid') or {}).get('enabled'):
+            run_hybrid_loop(run_dir, state, ida, config)
+        else:
+            run_loop(run_dir, state, ida, config)
     except Exception as exc:
         state['status'] = 'model_error'
         state['error'] = str(exc)
