@@ -127,7 +127,8 @@ def _apply(folder: Path, result: dict, path: str) -> None:
 def discover_for_folder(folder, candidates, *, binary=None, rootfs=None, arch=None,
                         host=None, port=None, bootstrap_path=None,
                         timeout: float = 4.0, ready_timeout: float = 10.0,
-                        write: bool = False, apply: bool = False, log=print) -> dict:
+                        write: bool = False, apply: bool = False,
+                        stop_on_first: bool = False, log=print) -> dict:
     """Probe candidate paths for one Study until the target handler is hit.
 
     The caller must be in a Linux qemu-user environment with the target
@@ -197,6 +198,8 @@ def discover_for_folder(folder, candidates, *, binary=None, rootfs=None, arch=No
         results.append(record)
         log(f"      endpoint {path}: handler={record['reached'].get('handler')} "
             f"hits={record['hits']}")
+        if stop_on_first and (record.get("reached") or {}).get("handler"):
+            break
     confirmed = [r["path"] for r in results if (r["reached"] or {}).get("handler")]
     document = {
         "schema": SCHEMA,

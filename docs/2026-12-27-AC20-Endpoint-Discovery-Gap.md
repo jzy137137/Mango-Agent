@@ -29,3 +29,9 @@
 
 仍保留 `/goform/setcfm` 等已有路径，并加了测试。AC20 PPTPServer 手工测过这几种
 （包括原函数名变体）都 handler=False，所以它仍未解决，但该变体以后对新固件可自动尝试。
+
+
+## 全 endpoint pool probe
+
+`discover_for_folder` 增加 `stop_on_first`（默认 False；命中 handler 即停止后续候选），
+便于拿全部 132 个 page/JS endpoint_pool 直接 probe 而不用等完整 132 次。

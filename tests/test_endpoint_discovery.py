@@ -59,9 +59,11 @@ class TestEndpointDiscovery(unittest.TestCase):
                     mock.patch.object(dynamic_reachability, "probe_request",
                                       side_effect=fake_probe):
                 doc = ed.discover_for_folder(
-                    folder, ["/goform/SetCfm", "/goform/setcfm"], binary="dummy",
+                    folder, ["/goform/SetCfm", "/goform/setcfm",
+                             "/goform/should_not_probe"], binary="dummy",
                     rootfs="dummy", arch="armel", host="192.168.0.1", port=80,
-                    bootstrap_path="/main.html", write=True, apply=True)
+                    bootstrap_path="/main.html", write=True, apply=True,
+                    stop_on_first=True)
             self.assertEqual(doc["confirmed"], ["/goform/setcfm"])
             self.assertEqual(len(seen), 2)
             self.assertTrue(seen[0]["path"] == "/goform/SetCfm")
