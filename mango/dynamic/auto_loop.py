@@ -1,7 +1,9 @@
-"""Single-command automatic dynamic follow-up loop.
+"""Single-command automatic dynamic closed loop.
 
-Starts runtime prerequisites (host/br0, cfmd/nvram preload), runs the
-coverage-feedback mutation pass, and writes an auditable ``auto-loop.json``.
+Environment prerequisites (host address, proc/sys, stale port owner, cfmd and
+nvram preload) are started before either the initial dynamic pass or the
+coverage-feedback mutation pass; a combined result is written to
+``auto-loop.json``.
 """
 from __future__ import annotations
 
@@ -14,50 +16,118 @@ from pathlib import Path
 from mango.dynamic import dynamic_coverage_feedback, runtime_env
 
 SCHEMA = "mango-auto-loop/1"
+POSITIVE_VERDICTS = ("dynamic_crash", "dynamic_confirmed")
+COMMON_BINARIES = ("bin/httpd", "sbin/httpd", "usr/sbin/httpd", "usr/bin/httpd",
+                   "usr/sbin/lighttpd", "usr/sbin/goahead", "bin/webs", "bin/lighttpd")
+
+
+def infer_binary(rootfs) -> str | None:
+    """Pick the target HTTP service binary from common rootfs locations."""
+    root = Path(rootfs)
+    for rel in COMMON_BINARIES:
+        path = root / rel
+        if path.is_file():
+            return str(path)
+    return None
+
+
+def _positive_from_dynamic(dynamic: dict) -> list[dict]:
+    out = []
+    for row in dynamic.get("results") or []:
+        if row.get("verdict") in POSITIVE_VERDICTS:
+            out.append({"chain_index": row.get("chain_index"),
+                        "function": row.get("function"),
+                        "verdict": row.get("verdict")})
+    return out
+
+
+def _merge_positive(a: list[dict], b: list[dict]) -> list[dict]:
+    out: list[dict] = []
+    seen = set()
+    for item in list(a) + list(b):
+        key = (item.get("chain_index"), item.get("function"))
+        if key not in seen:
+            seen.add(key)
+            out.append(item)
+    return out
 
 
 def run_for_folder(folder, *, rootfs: str | None = None,
                    dfilter: str | None = None, only: str | None = None,
                    max_length: int = 16384, max_rounds: int = 4,
-                   run_dynamic: bool = False, log=print,
+                   run_dynamic: bool = False, host: str | None = None,
+                   port: int | None = None, log=print,
                    dynamic_kwargs: dict | None = None) -> dict:
     folder = Path(folder)
     dynamic_path = folder / "dynamic.json"
-    if run_dynamic or not dynamic_path.is_file():
-        from mango.dynamic import dynamic_runner
-        kwargs = dict(dynamic_kwargs or {})
-        if rootfs:
-            kwargs.setdefault("rootfs", rootfs)
-        if only:
-            kwargs.setdefault("only", only)
-        dynamic_runner.run_for_folder(folder, **kwargs)
-    dynamic = json.loads(dynamic_path.read_text(encoding="utf-8"))
-    m = dynamic.get("measurements") or {}
-    rootfs = str(rootfs or m.get("rootfs") or "")
+    dkw = dict(dynamic_kwargs or {})
+    existing = {}
+    if dynamic_path.is_file():
+        existing = json.loads(dynamic_path.read_text(encoding="utf-8"))
+    m = existing.get("measurements") or {}
+    rootfs = str(rootfs or dkw.get("rootfs") or m.get("rootfs") or "")
     if not rootfs:
-        raise ValueError("auto-loop 需要 dynamic.json.measurements.rootfs 或 --rootfs")
-    host = str(m.get("host") or "127.0.0.1")
-    port = int(m.get("port") or 80)
+        # Last resort: derive from the report's binary path.
+        try:
+            report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+            from mango.analysis import page_endpoint_analysis
+            located = page_endpoint_analysis.locate_rootfs(Path(str(report.get("binary") or "")))
+            rootfs = str(located or "")
+        except Exception:                                  # noqa: BLE001
+            rootfs = ""
+    if not rootfs:
+        raise ValueError("auto-loop 需要 rootfs（参数 / dynamic.json measurements / report）")
+    host = str(host or dkw.get("host") or m.get("host") or "127.0.0.1")
+    port = int(port or dkw.get("port") or m.get("port") or 80)
 
     env_event: dict = {}
     cfmd_proc = None
     previous_qemu_env = os.environ.get("QEMU_SET_ENV")
-    started_env = False
+    dynamic_result = None
     try:
         if host not in ("127.0.0.1", "localhost"):
-            env_event["host_address_changed"] = runtime_env.ensure_host_address(host, log=log)
+            env_event["host_address_changed"] = runtime_env.ensure_host_address(
+                host, log=log)
         runtime_env.ensure_proc_mounts(rootfs, log=log)
         if port:
             env_event["stale_qemu_httpd_pids"] = runtime_env.clear_stale_qemu_httpd(
                 port, log=log)
         reqs = runtime_env.detect_requirements(rootfs)
+        env_event["requirements"] = [r.get("id") for r in reqs]
         env = runtime_env.qemu_env(rootfs)
         if env.get("QEMU_SET_ENV"):
             os.environ["QEMU_SET_ENV"] = env["QEMU_SET_ENV"]
         if any(r.get("id") == "cfmd" for r in reqs):
             cfmd_proc, _cfmd_log = runtime_env.start_cfmd(rootfs, log=log)
             env_event["cfmd_started"] = bool(cfmd_proc)
-        started_env = True
+
+        if run_dynamic or not dynamic_path.is_file():
+            from mango.dynamic import dynamic_runner
+            kwargs = dkw
+            if not kwargs.get("binary"):
+                report = {}
+                if (folder / "report.json").is_file():
+                    report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+                binary = report.get("binary") or report.get("binary_path")
+                if not binary:
+                    binary = infer_binary(rootfs)
+                if binary:
+                    kwargs["binary"] = binary
+                    env_event["inferred_binary"] = binary
+            kwargs.setdefault("rootfs", rootfs)
+            kwargs.setdefault("host", host)
+            kwargs.setdefault("port", port)
+            if only:
+                kwargs.setdefault("only", only)
+            # Carry forward recorded measurement settings unless overridden.
+            for key in ("arch", "bootstrap_path", "timeout", "one_shot",
+                        "max_payloads", "cmd", "check", "auth"):
+                if key in m and key not in kwargs:
+                    kwargs[key] = m[key]
+            dynamic_result = dynamic_runner.run_for_folder(folder, **kwargs)
+
+        dynamic = json.loads(dynamic_path.read_text(encoding="utf-8"))
+        dynamic_positive = _positive_from_dynamic(dynamic)
         coverage = dynamic_coverage_feedback.run_for_folder(
             folder, only=only, max_length=max_length, max_rounds=max_rounds,
             dfilter=dfilter, include_known_positive=True, log=log)
@@ -69,13 +139,17 @@ def run_for_folder(folder, *, rootfs: str | None = None,
         else:
             os.environ["QEMU_SET_ENV"] = previous_qemu_env
 
-    positive = coverage.get("positive_chains") or []
+    positive = _merge_positive(
+        dynamic_positive, coverage.get("positive_chains") or [])
     result = {
         "schema": SCHEMA,
         "folder": str(folder),
-        "function": coverage.get("function"),
+        "function": coverage.get("function") or dynamic.get("function"),
         "status": "positive" if positive else "no_positive",
         "positive_chains": positive,
+        "dynamic_verdicts": dynamic.get("verdicts") or {},
+        "dynamic_positive_chains": dynamic_positive,
+        "dynamic_ran": bool(dynamic_result is not None),
         "environment": env_event,
         "coverage_feedback": coverage,
         "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -94,13 +168,34 @@ def main(argv=None) -> int:
     p.add_argument("--max-length", type=int, default=16384)
     p.add_argument("--max-rounds", type=int, default=4)
     p.add_argument("--run-dynamic", action="store_true")
+    p.add_argument("--host")
+    p.add_argument("--port", type=int)
+    p.add_argument("--arch")
+    p.add_argument("--bootstrap")
+    p.add_argument("--timeout", type=float)
+    p.add_argument("--one-shot", action="store_true")
+    p.add_argument("--max-payloads", type=int)
+    p.add_argument("--cmd")
+    p.add_argument("--check")
+    p.add_argument("--binary")
     args = p.parse_args(argv)
+    dkw = {}
+    for kn, an in (("arch", "arch"), ("bootstrap_path", "bootstrap"),
+                   ("timeout", "timeout"), ("max_payloads", "max_payloads"),
+                   ("cmd", "cmd"), ("check", "check"), ("binary", "binary")):
+        value = getattr(args, an)
+        if value is not None:
+            dkw[kn] = value
+    if args.one_shot:
+        dkw["one_shot"] = True
     result = run_for_folder(
         args.folder, rootfs=args.rootfs, dfilter=args.dfilter, only=args.only,
         max_length=args.max_length, max_rounds=args.max_rounds,
-        run_dynamic=args.run_dynamic)
+        run_dynamic=args.run_dynamic, host=args.host, port=args.port,
+        dynamic_kwargs=dkw)
     print(json.dumps({"status": result["status"],
                       "positive_chains": result["positive_chains"],
+                      "dynamic_verdicts": result.get("dynamic_verdicts"),
                       "folder": result["folder"]}, ensure_ascii=False))
     return 0 if result["status"] == "positive" else 2
 

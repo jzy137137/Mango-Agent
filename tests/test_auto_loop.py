@@ -4,10 +4,17 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from mango.dynamic import auto_loop
+from mango.dynamic import auto_loop, dynamic_runner
 
 
 class TestAutoLoop(unittest.TestCase):
+    def test_infer_binary_finds_common_httpd(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "bin").mkdir()
+            (Path(tmp) / "bin/httpd").write_bytes(b"x")
+            self.assertEqual(auto_loop.infer_binary(tmp),
+                             str(Path(tmp) / "bin/httpd"))
+
     def test_runs_environment_and_coverage_and_stops_cfmd(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -60,6 +67,56 @@ class TestAutoLoop(unittest.TestCase):
                                                     "chains": []}):
                 result = auto_loop.run_for_folder(folder, log=lambda *a: None)
             self.assertEqual(result["status"], "no_positive")
+
+    def test_run_dynamic_starts_cfmd_first_and_merges_dynamic_crash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            order = []
+            cfmd = object()
+
+            def fake_start(*a, **k):
+                order.append("cfmd")
+                return cfmd, "/tmp/log"
+
+            def fake_dynamic_run(folder_arg, **kwargs):
+                order.append("dynamic")
+                doc = {
+                    "measurements": {"rootfs": tmp, "host": "192.168.0.1",
+                                     "port": 80, "arch": "armel"},
+                    "verdicts": {"dynamic_crash": 1},
+                    "results": [{"chain_index": 1, "function": "f",
+                                 "verdict": "dynamic_crash"}],
+                }
+                Path(folder_arg, "dynamic.json").write_text(json.dumps(doc))
+                return doc
+
+            with mock.patch.object(auto_loop.runtime_env, "ensure_host_address",
+                                   return_value=True), \
+                    mock.patch.object(auto_loop.runtime_env, "ensure_proc_mounts"), \
+                    mock.patch.object(auto_loop.runtime_env, "clear_stale_qemu_httpd",
+                                      return_value=[]), \
+                    mock.patch.object(auto_loop.runtime_env, "detect_requirements",
+                                      return_value=[{"id": "cfmd"}]), \
+                    mock.patch.object(auto_loop.runtime_env, "qemu_env",
+                                      return_value={}), \
+                    mock.patch.object(auto_loop.runtime_env, "start_cfmd", fake_start), \
+                    mock.patch.object(auto_loop.runtime_env, "stop_process"), \
+                    mock.patch.object(auto_loop.dynamic_coverage_feedback,
+                                      "run_for_folder",
+                                      return_value={"function": "f",
+                                                    "positive_chains": [],
+                                                    "chains": []}), \
+                    mock.patch.object(dynamic_runner, "run_for_folder",
+                                      fake_dynamic_run):
+                result = auto_loop.run_for_folder(
+                    folder, rootfs=tmp, run_dynamic=True, host="192.168.0.1",
+                    log=lambda *a: None,
+                    dynamic_kwargs={"bootstrap_path": "/main.html",
+                                    "one_shot": True, "max_payloads": 6})
+            self.assertEqual(order, ["cfmd", "dynamic"])
+            self.assertEqual(result["status"], "positive")
+            self.assertEqual(result["positive_chains"][0]["function"], "f")
+            self.assertTrue(result["dynamic_ran"])
 
 
 if __name__ == "__main__":
