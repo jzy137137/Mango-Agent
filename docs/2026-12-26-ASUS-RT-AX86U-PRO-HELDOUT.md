@@ -53,3 +53,19 @@
   1 call / 6,428 tokens，acceptance http_status 200。
 
 目标总 DeepSeek: 11 calls / 60,716 tokens（含首轮/重试）。
+
+
+## FULL E2E AUTO RERUN (fresh rootfs) — accepted without RuntimeProbeAgent
+
+- fresh rootfs: asus-rootfs.tgz → cross-fw/asus-e2e
+- StagedDiscovery: facts_extracted, sbin/rc, 117.7s
+- DeepSeek compose: 1 call / 3943 tokens
+- AutoRepairLoop: attempt1 step_failed (httpd: /var/run/httpd.pid missing),
+  attempt2 **accepted**, 1 call / 6123 tokens; GET /login.cgi = 200 →
+  `<script>window.top.location.href='/Main_Login.asp';</script>`
+- runtime_profiles empty; no RuntimeProbeAgent, no shim, no LD_PRELOAD.
+- Verify: e2e rootfs has no libasusnvramshim.so; process environ only
+  LD_LIBRARY_PATH; nvram still `XX ILLEGAL nvram`; GET / still crashes (curl 52).
+- Therefore the earlier conclusion “nvram missing => must crash” was too broad:
+  the shim fixes GET /, but acceptance can be reached on /login.cgi without it.
+- Total e2e DeepSeek: 2 calls / 10066 tokens.

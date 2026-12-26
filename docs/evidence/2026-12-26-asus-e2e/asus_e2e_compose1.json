@@ -1,0 +1,243 @@
+{
+  "status": "adapter_proposed",
+  "adapter": {
+    "name": "httpd_bootstrap_adapter",
+    "goal": "Start the main HTTP service (httpd) with required runtime dependencies and reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "wait_path",
+        "args": {
+          "path": "usr/sbin/httpd",
+          "timeout": 5
+        }
+      },
+      {
+        "name": "check_httpd_port",
+        "kind": "wait_port",
+        "args": {
+          "port": 80,
+          "host": "127.0.0.1"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create runtime directories referenced by dangling symlinks and expected by httpd.",
+        "preconditions": [],
+        "effect": "Ensures /tmp/etc, /var, /var/ipsec, /var/udhcpd, /var/fyi/sys, /var/samba, /var/ppp, /var/sysmsg, /var/dms.conf, /var/passwd, /var/group, /var/mtab, /var/timezone, /var/localtime, /var/TZ, /var/fuse exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "tmp/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var/ipsec"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var/udhcpd"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var/fyi/sys"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var/samba"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var/ppp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var/sysmsg"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var/fuse"
+            }
+          }
+        ],
+        "evidence": [
+          "tmp/etc/ld.so.cache",
+          "tmp/etc/psk.txt",
+          "tmp/etc/udhcpd.conf",
+          "tmp/etc/udhcpd.leases",
+          "tmp/etc/sysmsg",
+          "tmp/etc/TZ",
+          "tmp/etc/dms.conf",
+          "tmp/etc/passwd",
+          "tmp/etc/samba",
+          "tmp/etc/localtime",
+          "tmp/etc/pppmsg",
+          "tmp/etc/resolv.conf",
+          "tmp/etc/timezone",
+          "tmp/etc/ipsec.conf",
+          "tmp/etc/group",
+          "tmp/etc/racoon.conf",
+          "tmp/etc/mtab",
+          "tmp/etc/gateway.conf",
+          "dev/fuse",
+          "dev/misc/fuse"
+        ]
+      },
+      {
+        "name": "copy_qemu_static",
+        "description": "Copy ARM static QEMU binary into rootfs for chroot execution.",
+        "preconditions": [],
+        "effect": "Places /qemu-arm-static in rootfs.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "qemu-arm-static"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "lib/libhttpdshared.so"
+        ]
+      },
+      {
+        "name": "start_httpd",
+        "description": "Start the main HTTP daemon using the observed binary path.",
+        "preconditions": [
+          "prepare_runtime_dirs",
+          "copy_qemu_static"
+        ],
+        "effect": "Launches httpd as a background process listening on port 80.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "usr/sbin/httpd"
+              ],
+              "env": {
+                "LD_LIBRARY_PATH": "/lib:/usr/lib"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "lib/libhttpdshared.so"
+        ]
+      },
+      {
+        "name": "authenticated_request",
+        "description": "Send an authenticated HTTP request to the running httpd service.",
+        "preconditions": [
+          "start_httpd"
+        ],
+        "effect": "Reaches an authenticated endpoint (e.g., /login.cgi) with basic auth credentials.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.cgi",
+              "port": 80,
+              "host": "127.0.0.1",
+              "headers": {
+                "Authorization": "Basic YWRtaW46YWRtaW4="
+              },
+              "body": "",
+              "auth": "basic"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "sbin/asus_lp"
+        ]
+      }
+    ],
+    "other": {}
+  },
+  "warnings": [
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/ld.so.cache",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/psk.txt",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/udhcpd.conf",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/udhcpd.leases",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/sysmsg",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/TZ",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/dms.conf",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/passwd",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/samba",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/localtime",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/pppmsg",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/resolv.conf",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/timezone",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/ipsec.conf",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/group",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/racoon.conf",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/mtab",
+    "prepare_runtime_dirs: evidence path does not exist: tmp/etc/gateway.conf",
+    "prepare_runtime_dirs: evidence path does not exist: dev/fuse",
+    "prepare_runtime_dirs: evidence path does not exist: dev/misc/fuse",
+    "copy_qemu_static: evidence path does not exist: usr/sbin/httpd",
+    "copy_qemu_static: evidence path does not exist: lib/libhttpdshared.so",
+    "start_httpd: evidence path does not exist: usr/sbin/httpd",
+    "start_httpd: evidence path does not exist: lib/libhttpdshared.so",
+    "authenticated_request: evidence path does not exist: usr/sbin/httpd",
+    "authenticated_request: evidence path does not exist: sbin/asus_lp"
+  ],
+  "accepted": false,
+  "online_usage": {
+    "calls": 1,
+    "total_tokens": 3943,
+    "usages": [
+      {
+        "round": 1,
+        "elapsed_s": 3.5,
+        "prompt_tokens": 2751,
+        "completion_tokens": 1192,
+        "total_tokens": 3943,
+        "prompt_tokens_details": {
+          "cached_tokens": 2560
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 2560,
+        "prompt_cache_miss_tokens": 191
+      }
+    ]
+  }
+}
