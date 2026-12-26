@@ -60,7 +60,8 @@ def candidate_paths(function: str, endpoints=(), *, limit: int = 12) -> list[str
     scored.sort()
     ranked = [path for _, _, path in scored]
 
-    base = str(function or "")
+    original = str(function or "")
+    base = original
     if base.lower().startswith("form"):
         base = base[4:]
     elif base.lower().startswith("from"):
@@ -72,11 +73,15 @@ def candidate_paths(function: str, endpoints=(), *, limit: int = 12) -> list[str
             path = _normal_path("/goform/" + name)
             if path and path not in variants:
                 variants.append(path)
-    for path in variants + ranked:
-        if path not in ranked and path in variants:
-            ranked.insert(0, path)
+    original_variants: list[str] = []
+    if original and original != base:
+        first_lower = original[:1].lower() + original[1:]
+        for name in (original, first_lower, original.lower()):
+            path = _normal_path("/goform/" + name)
+            if path and path not in variants and path not in original_variants:
+                original_variants.append(path)
     out: list[str] = []
-    for path in variants + ranked:
+    for path in variants + original_variants + ranked:
         if path not in out:
             out.append(path)
     return out[:limit]

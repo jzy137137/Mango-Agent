@@ -16,3 +16,16 @@
 - 不把这次当作 no_crash 证据。
 
 证据：`docs/evidence/2026-12-27-ac20-endpoint-discovery-gap/endpoint-discovery.json`
+
+
+## 候选生成改进（Round 6）
+
+`candidate_paths()` 原先只保留剥掉 `form/from` 前缀后的变体，例如只生成
+`/goform/SetPPTPServer`，漏掉 `/goform/formSetPPTPServer`。
+
+现在还会追加原始函数名变体：
+- `/goform/formSetPPTPServer`
+- `/goform/formSetPPTPServer` 的 lower-first/lower 变体
+
+仍保留 `/goform/setcfm` 等已有路径，并加了测试。AC20 PPTPServer 手工测过这几种
+（包括原函数名变体）都 handler=False，所以它仍未解决，但该变体以后对新固件可自动尝试。

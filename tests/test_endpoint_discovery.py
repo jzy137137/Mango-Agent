@@ -19,6 +19,7 @@ class TestEndpointDiscovery(unittest.TestCase):
         paths = ed.candidate_paths("formSetCfm", pool, limit=8)
         self.assertIn("/goform/setcfm", paths)
         self.assertIn("/goform/SetCfm", paths)
+        self.assertIn("/goform/formSetCfm", paths)
         self.assertNotIn("/unrelated/thing", paths)
         self.assertEqual(len(paths), len(set(paths)))
         self.assertTrue(ed.candidate_paths("formSetCfm", pool, limit=0) == [])
