@@ -14,6 +14,7 @@ import os
 import shutil
 import socket
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -80,6 +81,45 @@ class AdapterExecutor:
         self.http_host = http_host
         self.http_port = http_port
         self.history = []
+        self._processes = []
+
+    def preflight(self, adapter: dict) -> list[str]:
+        """Static checks before spending a sandbox run on an adapter."""
+        warnings = []
+        for ai, action in enumerate(adapter.get("actions") or []):
+            for si, step in enumerate(action.get("steps") or []):
+                kind = step.get("kind")
+                args = step.get("args") or {}
+                where = f"action[{ai}] {action.get('name')} step[{si}]"
+                if kind not in self.SUPPORTED:
+                    warnings.append(f"{where}: unsupported step kind {kind!r}")
+                    continue
+                if kind == "copy_file":
+                    try:
+                        ok = resolve_in_rootfs(self.root, args["src"]).is_file()
+                    except Exception as exc:
+                        warnings.append(f"{where}: bad copy source {args.get('src')!r}: {exc}")
+                        continue
+                    if not ok:
+                        warnings.append(
+                            f"{where}: copy_file source does not exist: {args.get('src')}")
+                elif kind == "copy_host_file":
+                    src = args.get("src")
+                    if not src or not Path(src).is_file():
+                        warnings.append(f"{where}: host copy source does not exist: {src}")
+                elif kind in ("chroot_exec", "start_process"):
+                    argv = args.get("argv") or []
+                    if not argv:
+                        warnings.append(f"{where}: {kind} requires argv")
+                    elif str(argv[0]).startswith("/"):
+                        try:
+                            ok = resolve_in_rootfs(self.root, argv[0]).exists()
+                        except Exception:
+                            ok = False
+                        if not ok:
+                            warnings.append(
+                                f"{where}: executable does not exist: {argv[0]}")
+        return warnings
 
     def _run_step(self, step: dict):
         if not isinstance(step, dict):
@@ -154,17 +194,49 @@ class AdapterExecutor:
         argv = args.get("argv") or []
         if not argv:
             raise AdapterStepError("start_process requires argv")
+        log = tempfile.NamedTemporaryFile(prefix="adapter-proc-", suffix=".log",
+                                          delete=False)
         proc = subprocess.Popen(
-            self._qemu_args(argv), stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, text=True, start_new_session=True)
+            self._qemu_args(argv), stdout=log, stderr=subprocess.STDOUT,
+            start_new_session=True)
+        self._processes.append({"proc": proc, "log": log.name})
         time.sleep(0.5)
         rc = proc.poll()
         if rc is None:
-            return {"ok": True, "pid": proc.pid}
-        stdout, stderr = proc.communicate(timeout=2)
+            return {"ok": True, "pid": proc.pid, "log": log.name}
+        try:
+            text = Path(log.name).read_text(errors="replace")[-800:]
+        except OSError:
+            text = ""
         return {"ok": False, "pid": proc.pid, "returncode": rc,
-                "stdout": (stdout or "")[-500:],
-                "stderr": (stderr or "")[-800:]}
+                "output": text}
+
+    def terminate_children(self):
+        for item in self._processes:
+            proc = item["proc"]
+            if proc.poll() is None:
+                try:
+                    os.killpg(os.getpgid(proc.pid), 15)
+                except (ProcessLookupError, PermissionError, OSError):
+                    proc.terminate()
+        for item in self._processes:
+            proc = item["proc"]
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+    def process_tails(self) -> list[dict]:
+        tails = []
+        for item in self._processes:
+            proc = item["proc"]
+            try:
+                text = Path(item["log"]).read_text(errors="replace")[-800:]
+            except OSError:
+                text = ""
+            tails.append({"pid": proc.pid, "returncode": proc.poll(),
+                          "output": text})
+        return tails
 
     def step_wait_port(self, args):
         port = int(args.get("port", self.http_port))
@@ -232,9 +304,19 @@ def main(argv=None) -> int:
     parser.add_argument("--rootfs", required=True)
     parser.add_argument("--adapter", required=True)
     parser.add_argument("--snapshot", action="store_true")
+    parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--result", default="")
     args = parser.parse_args(argv)
     adapter = json.loads(Path(args.adapter).read_text(encoding="utf-8-sig"))
+    if args.preflight:
+        warnings = AdapterExecutor(args.rootfs).preflight(adapter)
+        result = {"status": "preflight_failed" if warnings else "preflight_ok",
+                  "warnings": warnings}
+        text = json.dumps(result, ensure_ascii=False, indent=2)
+        if args.result:
+            Path(args.result).write_text(text, encoding="utf-8")
+        print(text[-2000:])
+        return 1 if warnings else 0
     snap = DirectorySnapshot(args.rootfs) if args.snapshot else None
     if snap:
         snap.create()
@@ -242,10 +324,13 @@ def main(argv=None) -> int:
     try:
         result = exe.run(adapter)
     except BaseException:
+        exe.terminate_children()
         if snap:
             snap.restore()
         raise
     if snap and result["status"] != "executed":
+        exe.terminate_children()
+        result["process_tails"] = exe.process_tails()
         snap.restore()
         result["rolled_back"] = True
     text = json.dumps(result, ensure_ascii=False, indent=2)

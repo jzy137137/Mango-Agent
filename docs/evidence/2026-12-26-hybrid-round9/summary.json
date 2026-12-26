@@ -1,0 +1,20 @@
+{
+  "steps": [
+    "merged r1 lua path + r2 service_httpd start: preflight ok; exec6 start_httpd rc3, stdout ERROR: syscfg init (-12), usage shows httpd-start",
+    "deepseek repair3 (4254 tokens): adds init_syscfg with wrong -c; exec7 fails on usage Usage: syscfg_create {-f file | -d mtd-device}",
+    "manual per usage fix -c to -f: exec8 start_httpd wait_port timeout; lifecycle PIPE GC fix needed",
+    "lifecycle fix + copy2: exec9 syscfg_create rc246; stale SysV shm 0xed02b418/0xed02dae3 removed",
+    "after shm cleanup: exec10 syscfg OK; start_httpd logs: no /proc/net/dev, br0 missing, missing /etc/init.d/service_httpd/lighttpd.conf, SELF_BIN readlink issue, lighttpd default docroot failure"
+  ],
+  "online_calls_round9": [
+    {
+      "usage": {
+        "prompt_tokens": 3070,
+        "completion_tokens": 1184,
+        "total_tokens": 4254
+      },
+      "elapsed_s": 5.3
+    }
+  ],
+  "tests": "pending"
+}

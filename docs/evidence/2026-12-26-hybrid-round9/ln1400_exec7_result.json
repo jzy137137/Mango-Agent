@@ -1,0 +1,126 @@
+{
+  "status": "step_failed",
+  "elapsed_s": 0.0,
+  "failed_action": "init_syscfg",
+  "history": [
+    {
+      "action_index": 0,
+      "action": "create_runtime_dirs",
+      "step_index": 0,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/var/run"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/var/run"
+      }
+    },
+    {
+      "action_index": 0,
+      "action": "create_runtime_dirs",
+      "step_index": 1,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/tmp/var/config"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/tmp/var/config"
+      }
+    },
+    {
+      "action_index": 0,
+      "action": "create_runtime_dirs",
+      "step_index": 2,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/www/conf"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/www/conf"
+      }
+    },
+    {
+      "action_index": 1,
+      "action": "install_qemu",
+      "step_index": 0,
+      "step": {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/usr/bin/qemu-arm-static",
+          "dst": "/qemu-arm-static"
+        }
+      },
+      "result": {
+        "ok": true,
+        "src": "/usr/bin/qemu-arm-static",
+        "dst": "/qemu-arm-static"
+      }
+    },
+    {
+      "action_index": 2,
+      "action": "link_lighttpd_conf",
+      "step_index": 0,
+      "step": {
+        "kind": "symlink",
+        "args": {
+          "link": "/etc/lighttpd.conf",
+          "target": "/tmp/lighttpd.conf"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/etc/lighttpd.conf",
+        "noop": true
+      }
+    },
+    {
+      "action_index": 2,
+      "action": "link_lighttpd_conf",
+      "step_index": 1,
+      "step": {
+        "kind": "copy_file",
+        "args": {
+          "src": "/etc/init.d/service_httpd/lighttpd-rainier-conf.lua",
+          "dst": "/tmp/lighttpd.conf"
+        }
+      },
+      "result": {
+        "ok": true,
+        "src": "/etc/init.d/service_httpd/lighttpd-rainier-conf.lua",
+        "dst": "/tmp/lighttpd.conf"
+      }
+    },
+    {
+      "action_index": 3,
+      "action": "init_syscfg",
+      "step_index": 0,
+      "step": {
+        "kind": "chroot_exec",
+        "args": {
+          "argv": [
+            "/sbin/syscfg_create",
+            "-c",
+            "/etc/system_defaults"
+          ],
+          "stdout_to": "/tmp/syscfg_create.log"
+        }
+      },
+      "result": {
+        "ok": false,
+        "returncode": 1,
+        "stdout": "Usage: syscfg_create {-f file | -d mtd-device} \n",
+        "stderr": ""
+      }
+    }
+  ],
+  "rolled_back": true
+}

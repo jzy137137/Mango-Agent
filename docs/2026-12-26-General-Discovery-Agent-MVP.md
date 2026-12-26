@@ -225,3 +225,21 @@ executor 以及自动验收）。
 - 本轮线上 2 calls / 7759 tokens（budget 8000）。后续先做 grounding precheck 再执行，
   避免这种 regression；并把实际目录 listing 一并给 repair。
 - executor 改动：copy_host_file、chroot_exec.stdout_to、start_process stderr/returncode 捕获。
+
+
+## Round 9: preflight + 反馈修理到 service_httpd.sh 实际启动日志
+
+- 添加 preflight（检查 unsupported step、copy source、可执行入口）；成功抓过 r2 回退的 lighttpd.conf 缺失。
+- 手动合并 r1(.lua 路径) + r2(service_httpd.sh 启动) → preflight_ok；exec6 start_httpd rc3:
+  `ERROR: syscfg init (-12)`，usage 显示入口是 `httpd-start`。
+- DeepSeek repair3（4254 tokens）加 init_syscfg 但用 `-c`；exec7 返回 usage 明确 `-f file`。
+- 按 usage 手动把 `-c`→`-f`；exec8 wait_port 80 超时（当时 start_process PIPE 被 GC 的 bug）。
+- 修 executor lifecycle：保存 Popen + log 文件 + terminate_children；清掉上次残留 qemu 进程。
+- exec9 syscfg_create rc246：VM 有 2 个 stale SysV shm (0xed02b418/0xed02dae3)，清除后 exec10 syscfg 成功。
+- exec10 start_httpd 真实日志（重要）：
+  - `ifconfig: /proc/net/dev: No such file or directory` / `br0: Device not found`
+  - `/etc/init.d/service_httpd/lighttpd.conf` 不存在（脚本 fallback 路径）
+  - line 344 `/service_httpd/block-interfaces: not found`（SELF_BIN/readlink 问题）
+  - lighttpd: `a default document-root has to be set`
+- 证明 loop 在真实反馈上迭代：preflight→exec→DeepSeek repair→exec→manual usage fix→shm
+  cleanup→能读 service script 真实日志；仍未 accepted。

@@ -1,0 +1,210 @@
+{
+  "name": "jnap-http-bootstrap-merged",
+  "goal": "bootstrap HTTP/JNAP service, satisfy runtime deps, init admin auth, reach authenticated JNAP",
+  "probe": [
+    {
+      "name": "httpd_conf",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "headers": {},
+        "body": null,
+        "auth": null
+      }
+    },
+    {
+      "name": "jnap_info",
+      "kind": "http_request",
+      "args": {
+        "method": "POST",
+        "path": "/JNAP/",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"action\":\"http://linksys.com/jnap/core/GetDeviceInfo\",\"request\":{}}",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "create_runtime_dirs",
+      "description": "Create runtime and web config directories required by httpd and JNAP",
+      "preconditions": [
+        "filesystem writable"
+      ],
+      "effect": "runtime dirs exist",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/var/config"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/www/conf"
+          }
+        }
+      ],
+      "evidence": [
+        "/var/run",
+        "/tmp/var/config"
+      ]
+    },
+    {
+      "name": "install_qemu",
+      "description": "Install qemu-arm-static into rootfs so ARM binaries can execute",
+      "preconditions": [
+        "host qemu-arm-static available"
+      ],
+      "effect": "qemu-arm-static present in rootfs",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        }
+      ],
+      "evidence": [
+        "/usr/bin/qemu-arm-static"
+      ]
+    },
+    {
+      "name": "link_lighttpd_conf",
+      "description": "Point /etc/lighttpd.conf at the tmp config used by the service",
+      "preconditions": [
+        "/tmp/lighttpd.conf exists"
+      ],
+      "effect": "lighttpd config resolvable",
+      "steps": [
+        {
+          "kind": "symlink",
+          "args": {
+            "link": "/etc/lighttpd.conf",
+            "target": "/tmp/lighttpd.conf"
+          }
+        },
+        {
+          "kind": "copy_file",
+          "args": {
+            "src": "/etc/init.d/service_httpd/lighttpd-rainier-conf.lua",
+            "dst": "/tmp/lighttpd.conf"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc/lighttpd.conf",
+        "/tmp/lighttpd.conf",
+        "/etc/init.d/service_httpd/lighttpd-rainier-conf.lua"
+      ]
+    },
+    {
+      "name": "seed_admin_auth",
+      "description": "Create htpasswd and admin credential files for default admin auth",
+      "preconditions": [
+        "/tmp writable"
+      ],
+      "effect": "admin auth files present",
+      "steps": [
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "/tmp/.htpasswd",
+            "text": "admin:$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA\n"
+          }
+        },
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "/etc/http_admin_user",
+            "text": "admin\n"
+          }
+        }
+      ],
+      "evidence": [
+        "/tmp/.htpasswd",
+        "/etc/http_admin_user"
+      ]
+    },
+    {
+      "name": "start_httpd",
+      "description": "Start the HTTP/JNAP service via its init script and wait for port 80",
+      "preconditions": [
+        "lighttpd config linked",
+        "runtime dirs exist",
+        "qemu-arm-static installed"
+      ],
+      "effect": "httpd listening on 80",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/sh",
+              "/etc/init.d/service_httpd.sh",
+              "start"
+            ]
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80
+          }
+        }
+      ],
+      "evidence": [
+        "/etc/init.d/service_httpd.sh",
+        "/usr/sbin/lighttpd",
+        "/usr/sbin/jnap"
+      ]
+    },
+    {
+      "name": "verify_jnap",
+      "description": "Probe JNAP endpoint to confirm authenticated service reachability",
+      "preconditions": [
+        "httpd listening on 80"
+      ],
+      "effect": "JNAP responds",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/JNAP/",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": "{\"action\":\"http://linksys.com/jnap/core/GetDeviceInfo\",\"request\":{}}",
+            "auth": null
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "headers": {},
+            "body": null,
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "/JNAP/",
+        "/"
+      ]
+    }
+  ]
+}

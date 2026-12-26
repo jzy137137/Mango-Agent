@@ -1,0 +1,160 @@
+{
+  "status": "step_failed",
+  "elapsed_s": 0.5,
+  "failed_action": "start_httpd",
+  "history": [
+    {
+      "action_index": 0,
+      "action": "create_runtime_dirs",
+      "step_index": 0,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/var/run"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/var/run"
+      }
+    },
+    {
+      "action_index": 0,
+      "action": "create_runtime_dirs",
+      "step_index": 1,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/tmp/var/config"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/tmp/var/config"
+      }
+    },
+    {
+      "action_index": 0,
+      "action": "create_runtime_dirs",
+      "step_index": 2,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/www/conf"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/www/conf"
+      }
+    },
+    {
+      "action_index": 1,
+      "action": "install_qemu",
+      "step_index": 0,
+      "step": {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/usr/bin/qemu-arm-static",
+          "dst": "/qemu-arm-static"
+        }
+      },
+      "result": {
+        "ok": true,
+        "src": "/usr/bin/qemu-arm-static",
+        "dst": "/qemu-arm-static"
+      }
+    },
+    {
+      "action_index": 2,
+      "action": "link_lighttpd_conf",
+      "step_index": 0,
+      "step": {
+        "kind": "symlink",
+        "args": {
+          "link": "/etc/lighttpd.conf",
+          "target": "/tmp/lighttpd.conf"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/etc/lighttpd.conf",
+        "noop": true
+      }
+    },
+    {
+      "action_index": 2,
+      "action": "link_lighttpd_conf",
+      "step_index": 1,
+      "step": {
+        "kind": "copy_file",
+        "args": {
+          "src": "/etc/init.d/service_httpd/lighttpd-rainier-conf.lua",
+          "dst": "/tmp/lighttpd.conf"
+        }
+      },
+      "result": {
+        "ok": true,
+        "src": "/etc/init.d/service_httpd/lighttpd-rainier-conf.lua",
+        "dst": "/tmp/lighttpd.conf"
+      }
+    },
+    {
+      "action_index": 3,
+      "action": "seed_admin_auth",
+      "step_index": 0,
+      "step": {
+        "kind": "write_text",
+        "args": {
+          "path": "/tmp/.htpasswd",
+          "text": "admin:$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA\n"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/tmp/.htpasswd",
+        "bytes": 70
+      }
+    },
+    {
+      "action_index": 3,
+      "action": "seed_admin_auth",
+      "step_index": 1,
+      "step": {
+        "kind": "write_text",
+        "args": {
+          "path": "/etc/http_admin_user",
+          "text": "admin\n"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/etc/http_admin_user",
+        "bytes": 6
+      }
+    },
+    {
+      "action_index": 4,
+      "action": "start_httpd",
+      "step_index": 0,
+      "step": {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/bin/sh",
+            "/etc/init.d/service_httpd.sh",
+            "start"
+          ]
+        }
+      },
+      "result": {
+        "ok": false,
+        "pid": 5730,
+        "returncode": 3,
+        "stdout": "ERROR: syscfg init (-12)",
+        "stderr": "BusyBox v1.25.1 (2025-06-25 10:31:07 PDT) multi-call binary.\n\nUsage: dirname FILENAME\n\nStrip non-directory suffix from FILENAME\nUsage: service_httpd.sh [httpd-start|httpd-stop|httpd-status|httpd-restart|lan-started|lan-stopping|omsg::location]\n"
+      }
+    }
+  ],
+  "rolled_back": true
+}

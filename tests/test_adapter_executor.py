@@ -68,6 +68,17 @@ class TestAdapterExecutor(unittest.TestCase):
         self.assertEqual(result["status"], "step_failed")
         self.assertIn("qemu-arm-static missing", result["history"][0]["error"])
 
+    def test_preflight_catches_missing_copy_source_and_executable(self):
+        adapter = {"actions": [{"name": "a", "steps": [
+            {"kind": "copy_file",
+             "args": {"src": "/etc/missing.conf", "dst": "/tmp/x"}},
+            {"kind": "start_process", "args": {"argv": ["/usr/sbin/nope"]}},
+        ]}]}
+        warnings = AdapterExecutor(self.root).preflight(adapter)
+        text = "\n".join(warnings)
+        self.assertIn("copy_file source does not exist", text)
+        self.assertIn("executable does not exist", text)
+
 
 if __name__ == "__main__":
     unittest.main()
