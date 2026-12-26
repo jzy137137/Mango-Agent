@@ -55,6 +55,15 @@ def report_field_hints(report: dict) -> dict:
     lengths: dict[str, int] = {}
     chains = (report.get("flow") or {}).get("chains") or []
     for chain in chains:
+        source = chain.get("source") or {}
+        if str(source.get("api") or "").lower() == "websgetvar":
+            for raw in source.get("arguments") or []:
+                text = str(raw).strip()
+                if len(text) >= 2 and text[0] == '"' and text[-1] == '"':
+                    field = text[1:-1]
+                    if (field and field not in fields
+                            and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", field)):
+                        fields.append(field)
         hint = guard_field_hints(chain)
         for field in hint["fields"]:
             if field not in fields:

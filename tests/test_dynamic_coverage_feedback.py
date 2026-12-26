@@ -151,6 +151,28 @@ class TestCoverageFeedback(unittest.TestCase):
             self.assertTrue(any(m.get("fields", {}).get("funcname") == "save_list_data"
                                 for m in chain.get("field_mutations", [])))
 
+    def test_sink_category_filter_can_include_fmt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            req = {"param": "x", "value": "abc", "body": "x=abc"}
+            dynamic = {
+                "measurements": {"rootfs": tmp, "binary": "httpd"},
+                "results": [{"function": "fmtFn", "chain_index": 2,
+                             "verdict": "dynamic_no_crash", "sink_category": "fmt",
+                             "source_param": "x", "rows": [{"req": req}]}],
+            }
+            (folder / "dynamic.json").write_text(json.dumps(dynamic),
+                                                 encoding="utf-8")
+            with mock.patch.object(cf.dynamic_coverage, "collect_for_request",
+                                   return_value={"ok": True, "pcs": {1},
+                                                 "exit": None}):
+                default = cf.run_for_folder(folder, max_rounds=0, write=False,
+                                            log=lambda *a: None)
+                fmt = cf.run_for_folder(folder, max_rounds=0, write=False,
+                                        sink_categories=("fmt",), log=lambda *a: None)
+            self.assertEqual(default["chains"], [])
+            self.assertEqual(len(fmt["chains"]), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

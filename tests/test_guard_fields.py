@@ -43,6 +43,20 @@ class TestGuardFields(unittest.TestCase):
         self.assertEqual(gf.field_candidates(report, "payload", source_param="field1"),
                          [{"field1": "payload"}])
 
+    def test_websgetvar_source_fields_are_added(self):
+        report = {"flow": {"chains": [{
+            "source": {"api": "websGetVar",
+                       "arguments": ["a1", '"startIp"', "(int)byte_4D9E0C"]},
+            "guard": ""}, {
+            "source": {"api": "websGetVar",
+                       "arguments": ["a1", '"endIp"', "(int)byte_4D9E0C"]},
+            "guard": ""}]}}
+        hints = gf.report_field_hints(report)
+        self.assertEqual(hints["fields"], ["startIp", "endIp"])
+        cands = gf.field_candidates(report, "B" * 40, source_param="startIp")
+        self.assertEqual(cands[0]["startIp"], "B" * 40)
+        self.assertEqual(cands[0]["endIp"], "AAAAA")
+
 
 if __name__ == "__main__":
     unittest.main()

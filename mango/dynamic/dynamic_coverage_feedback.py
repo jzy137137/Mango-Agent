@@ -84,7 +84,7 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                    max_rounds: int = 8, dfilter: str | None = None,
                    verdicts=("dynamic_no_crash", "dynamic_unverified"),
                    write: bool = True, include_known_positive: bool = False,
-                   log=print) -> dict:
+                   sink_categories=("bof",), log=print) -> dict:
     folder = Path(folder)
     dynamic = json.loads((folder / "dynamic.json").read_text(encoding="utf-8"))
     m = dynamic.get("measurements") or {}
@@ -111,7 +111,9 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
             continue
         if only and only.lower() not in str(result.get("function") or "").lower():
             continue
-        if str(result.get("sink_category") or "").lower() != "bof":
+        if (sink_categories is not None
+                and str(result.get("sink_category") or "").lower()
+                not in {str(c).lower() for c in sink_categories}):
             continue
         rows = result.get("rows") or []
         seed = max((r for r in rows if isinstance(r.get("req"), dict) and r["req"].get("param")),

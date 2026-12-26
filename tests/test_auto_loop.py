@@ -192,7 +192,8 @@ class TestAutoLoop(unittest.TestCase):
                             "bootstrap": "/main.html", "binary": "bin/httpd"},
                 "dynamic_defaults": {"dfilter": "0x8000..0xefce0",
                                      "timeout": 4.0, "one_shot": True,
-                                     "max_payloads": 6},
+                                     "max_payloads": 6,
+                                     "sink_categories": ["bof", "fmt"]},
             }
 
             def fake_dyn(folder_arg, **kwargs):
@@ -232,6 +233,7 @@ class TestAutoLoop(unittest.TestCase):
             self.assertTrue(captured["cmd"].startswith("touch /tmp/mango_auto_"))
             self.assertTrue(captured["check"].startswith("/tmp/mango_auto_"))
             self.assertEqual(cov.call_args.kwargs["dfilter"], "0x8000..0xefce0")
+            self.assertEqual(cov.call_args.kwargs["sink_categories"], ("bof", "fmt"))
             self.assertEqual(result["environment"]["profile"], "ac15-httpd")
 
 

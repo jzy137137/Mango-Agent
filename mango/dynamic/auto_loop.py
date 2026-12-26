@@ -118,7 +118,8 @@ def run_for_folder(folder, *, rootfs: str | None = None,
                    port: int | None = None, log=print,
                    dynamic_kwargs: dict | None = None,
                    probe_reachability: bool = False,
-                   reachability_max_rows: int | None = 1) -> dict:
+                   reachability_max_rows: int | None = 1,
+                   sink_categories=None) -> dict:
     folder = Path(folder)
     dynamic_path = folder / "dynamic.json"
     dkw = dict(dynamic_kwargs or {})
@@ -157,6 +158,8 @@ def run_for_folder(folder, *, rootfs: str | None = None,
                or service.get("port") or 80)
     if dfilter is None and defaults.get("dfilter"):
         dfilter = defaults["dfilter"]
+    if sink_categories is None and defaults.get("sink_categories"):
+        sink_categories = tuple(defaults["sink_categories"])
     if dfilter is None:
         dfilter = infer_dfilter(dkw.get("binary") or infer_binary(rootfs))
     for key in ("timeout", "one_shot", "max_payloads"):
@@ -233,9 +236,12 @@ def run_for_folder(folder, *, rootfs: str | None = None,
 
         dynamic = json.loads(dynamic_path.read_text(encoding="utf-8"))
         dynamic_positive = _positive_from_dynamic(dynamic)
-        coverage = dynamic_coverage_feedback.run_for_folder(
-            folder, only=only, max_length=max_length, max_rounds=max_rounds,
+        coverage_kwargs = dict(
+            only=only, max_length=max_length, max_rounds=max_rounds,
             dfilter=dfilter, include_known_positive=True, log=log)
+        if sink_categories is not None:
+            coverage_kwargs["sink_categories"] = tuple(sink_categories)
+        coverage = dynamic_coverage_feedback.run_for_folder(folder, **coverage_kwargs)
     finally:
         if cfmd_proc is not None:
             runtime_env.stop_process(cfmd_proc)
@@ -301,6 +307,8 @@ def main(argv=None) -> int:
     p.add_argument("--binary")
     p.add_argument("--reachability", action="store_true")
     p.add_argument("--reachability-max-rows", type=int, default=1)
+    p.add_argument("--sink-categories",
+                   help="comma-separated coverage-feedback sink categories (default bof)")
     args = p.parse_args(argv)
     dkw = {}
     for kn, an in (("arch", "arch"), ("bootstrap_path", "bootstrap"),
@@ -311,12 +319,17 @@ def main(argv=None) -> int:
             dkw[kn] = value
     if args.one_shot:
         dkw["one_shot"] = True
+    sink_categories = None
+    if args.sink_categories:
+        sink_categories = tuple(x.strip() for x in args.sink_categories.split(",")
+                                if x.strip())
     result = run_for_folder(
         args.folder, rootfs=args.rootfs, dfilter=args.dfilter, only=args.only,
         max_length=args.max_length, max_rounds=args.max_rounds,
         run_dynamic=args.run_dynamic, host=args.host, port=args.port,
         dynamic_kwargs=dkw, probe_reachability=args.reachability,
-        reachability_max_rows=args.reachability_max_rows)
+        reachability_max_rows=args.reachability_max_rows,
+        sink_categories=sink_categories)
     print(json.dumps({"status": result["status"],
                       "positive_chains": result["positive_chains"],
                       "dynamic_verdicts": result.get("dynamic_verdicts"),
