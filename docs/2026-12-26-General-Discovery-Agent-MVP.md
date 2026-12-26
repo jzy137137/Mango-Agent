@@ -177,3 +177,17 @@ executor 以及自动验收）。
     但 actions 只是“检查/枚举”，steps 是描述字符串不是可执行原语，evidence 仍有 2 条 `${SYSCFG_...}` → grounding 不通过。
 - 结论：线上强模型比 7B 能产出完整结构化草案，但“可执行 + 自动验收”仍未达到。
   下一步：给 online 约束可用 step kind（真实 executor 原语），或让 DeepSeek 跑完整 tool 循环；仍 goal active。
+
+
+### Round 6: Hybrid actionable adapter（DeepSeek）
+
+用受限 step kinds 的 prompt（mkdir/symlink/copy_file/write_text/chroot_exec/start_process/wait_port/http_request）
+让 DeepSeek 从同一份 staged facts 生成“可执行”草案：
+
+- 第一次（2500 tokens cap）finish_reason=length（截断；usage 未记录是 client 当时缺点，已修：now records usage before raising）
+- 第二次 max_tokens=4000：usage 1678+750=2428，6.4s，finish=stop
+- name `jnap-http-bootstrap`，2 probes，5 actions（create_runtime_dirs / link_lighttpd_conf /
+  seed_admin_auth / start_httpd / verify_jnap），steps 全部使用允许的 kind
+- 但内容仍有错误假设：`start_process argv=["/usr/sbin/tr069"]`（不是可执行服务命令）、
+  直接 write_text htpasswd；需真实 AdapterExecutor 试跑反馈/重写
+- client 修：truncated 情况下也记录 calls/total_tokens 并保留 `last_truncated_content`

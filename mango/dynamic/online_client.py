@@ -26,6 +26,7 @@ class OnlineChatClient:
         self.calls = 0
         self.total_tokens = 0
         self.usages = []
+        self.last_truncated_content = ""
 
     def _endpoint(self, base: str) -> str:
         base = base.rstrip("/")
@@ -65,20 +66,23 @@ class OnlineChatClient:
             raise RuntimeError(
                 f"online response not JSON: {proc.stdout[:300]}") from exc
         choice = (reply.get("choices") or [{}])[0]
-        if choice.get("finish_reason") == "length":
-            raise RuntimeError("online output truncated (finish_reason=length)")
-        content = (choice.get("message") or {}).get("content") or ""
-        if not content.strip():
-            raise RuntimeError("online model returned empty content")
         usage = reply.get("usage") or {}
         self.calls += 1
         self.total_tokens += int(usage.get("total_tokens") or 0)
         self.usages.append({"round": self.calls,
                             "elapsed_s": round(time.time() - started, 1),
                             **usage})
+        if choice.get("finish_reason") == "length":
+            self.last_truncated_content = (choice.get("message") or {}).get(
+                "content") or ""
+            raise RuntimeError(
+                "online output truncated (finish_reason=length, "
+                f"total_tokens={usage.get('total_tokens', 0)})")
+        content = (choice.get("message") or {}).get("content") or ""
+        if not content.strip():
+            raise RuntimeError("online model returned empty content")
         return content
 
     def usage_summary(self) -> dict:
         return {"calls": self.calls, "total_tokens": self.total_tokens,
                 "usages": self.usages}
-

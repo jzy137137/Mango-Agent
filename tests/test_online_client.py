@@ -47,6 +47,23 @@ class TestOnlineChatClient(unittest.TestCase):
         self.assertEqual(client._endpoint("https://api.deepseek.com/v1"),
                          "https://api.deepseek.com/v1/chat/completions")
 
+    def test_truncated_call_still_records_usage_and_partial(self):
+        reply = {"choices": [{"finish_reason": "length",
+                              "message": {"content": '{"partial": true'}}],
+                 "usage": {"prompt_tokens": 10, "completion_tokens": 20,
+                           "total_tokens": 30}}
+        fake = SimpleNamespace(returncode=0, stdout=json.dumps(reply), stderr="")
+        client = OnlineChatClient({"llm_base_url": "https://api.deepseek.com"},
+                                  max_calls=2, max_total_tokens=100)
+        with patch("agent.model_settings",
+                   return_value=("https://api.deepseek.com", "deepseek-chat", "k")), \
+             patch("subprocess.run", return_value=fake):
+            with self.assertRaises(RuntimeError):
+                client({}, [{"role": "user", "content": "hi"}])
+        self.assertEqual(client.calls, 1)
+        self.assertEqual(client.total_tokens, 30)
+        self.assertEqual(client.last_truncated_content, '{"partial": true')
+
 
 if __name__ == "__main__":
     unittest.main()
