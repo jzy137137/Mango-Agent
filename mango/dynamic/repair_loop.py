@@ -17,6 +17,7 @@ from mango.dynamic.runtime_agent import (
 )
 from mango.dynamic.runtime_blockers import extract_runtime_blockers
 from mango.dynamic.runtime_interventions import prompt_digest
+from mango.dynamic.repair_knowledge import RepairKnowledge
 
 
 def _briefing_compact(staged: dict) -> dict:
@@ -70,7 +71,8 @@ def failure_signature(result: dict) -> str:
 
 def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
                           previous_repairs: list[dict] | None = None,
-                          signature_repeated: bool = False) -> list[dict]:
+                          signature_repeated: bool = False,
+                          knowledge_stats: dict | None = None) -> list[dict]:
     """Build compact repair context from evidence + last execution failure."""
     failed = {
         "status": result.get("status"),
@@ -110,6 +112,7 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
         "previous_repairs": (previous_repairs or [])[-5:],
         "signature_repeated": signature_repeated,
         "diagnosis": diagnose_fault(result),
+        "signature_knowledge": knowledge_stats or {},
     }
     return [
         {"role": "system", "content": system},
@@ -120,7 +123,7 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
 class AutoRepairLoop:
     def __init__(self, rootfs, staged: dict, initial_adapter: dict, chat, *,
                  max_rounds=2, max_tokens=3000, log=None, attempt_fn=None,
-                 acceptance=None):
+                 acceptance=None, knowledge_path=None):
         self.rootfs = Path(rootfs).resolve()
         self.staged = staged
         self.adapter = initial_adapter
@@ -130,6 +133,8 @@ class AutoRepairLoop:
         self.log = log or (lambda *a, **k: None)
         self.attempt_fn = attempt_fn
         self.acceptance = acceptance
+        self.knowledge = (RepairKnowledge(knowledge_path)
+                          if knowledge_path else None)
         self.trace: list[dict] = []
 
     def _attempt(self, adapter: dict) -> dict:
@@ -174,6 +179,7 @@ class AutoRepairLoop:
         self.trace = []
         self.repair_history = []
         seen_signatures = set()
+        last_signature = None
         adapter = self.adapter
         for round_no in range(1, self.max_rounds + 1):
             if self.acceptance is not None:
@@ -184,6 +190,10 @@ class AutoRepairLoop:
             if result.get("status") == "accepted":
                 self.trace.append({"round": round_no, "adapter": adapter,
                                    "result": result})
+                if self.knowledge and last_signature:
+                    self.knowledge.record_success(last_signature,
+                                                  adapter.get("name"))
+                    self.knowledge.save()
                 return {"status": "accepted", "rounds": round_no,
                         "elapsed_s": round(time.time() - started, 1),
                         "adapter": adapter, "trace": self.trace,
@@ -199,6 +209,12 @@ class AutoRepairLoop:
                 "round": round_no, "failure_signature": signature,
                 "failed_action": result.get("failed_action"),
                 "status": result.get("status"), "repeated": repeated})
+            knowledge_stats = None
+            if self.knowledge:
+                knowledge_stats = self.knowledge.lookup(signature) or {}
+                self.knowledge.record_attempt(signature, adapter.get("name"))
+                self.knowledge.save()
+            last_signature = signature
             if round_no >= self.max_rounds:
                 break
             try:
@@ -206,7 +222,8 @@ class AutoRepairLoop:
                     None, build_repair_messages(
                         self.staged, adapter, result,
                         previous_repairs=self.repair_history,
-                        signature_repeated=repeated),
+                        signature_repeated=repeated,
+                        knowledge_stats=knowledge_stats),
                     max_tokens=self.max_tokens)
                 repaired = extract_json_object(reply)
                 validate_adapter(repaired)
