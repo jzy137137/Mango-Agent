@@ -11,6 +11,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import time
 from pathlib import Path
 
@@ -31,6 +32,36 @@ def infer_binary(rootfs) -> str | None:
         if path.is_file():
             return str(path)
     return None
+
+
+def parse_exec_ranges(readelf_text: str) -> str | None:
+    ranges = []
+    for line in str(readelf_text or "").splitlines():
+        parts = line.split()
+        if len(parts) < 8 or parts[0] != "LOAD":
+            continue
+        flags = " ".join(parts[6:-1])
+        if "E" not in flags:
+            continue
+        try:
+            vaddr = int(parts[2], 16)
+            memsz = int(parts[5], 16)
+        except (ValueError, IndexError):
+            continue
+        if memsz:
+            ranges.append(f"0x{vaddr:x}..0x{vaddr + memsz - 1:x}")
+    return ",".join(ranges) or None
+
+
+def infer_dfilter(binary: str | None) -> str | None:
+    if not binary or not Path(binary).is_file():
+        return None
+    try:
+        out = subprocess.run(["readelf", "-lW", str(binary)],
+                             capture_output=True, text=True, timeout=10)
+    except Exception:                                      # noqa: BLE001
+        return None
+    return parse_exec_ranges(out.stdout or "")
 
 
 def _positive_from_dynamic(dynamic: dict) -> list[dict]:
@@ -98,6 +129,8 @@ def run_for_folder(folder, *, rootfs: str | None = None,
                or service.get("port") or 80)
     if dfilter is None and defaults.get("dfilter"):
         dfilter = defaults["dfilter"]
+    if dfilter is None:
+        dfilter = infer_dfilter(dkw.get("binary") or infer_binary(rootfs))
     for key in ("timeout", "one_shot", "max_payloads"):
         if key in defaults and key not in dkw:
             dkw[key] = defaults[key]
@@ -105,6 +138,8 @@ def run_for_folder(folder, *, rootfs: str | None = None,
     env_event: dict = {}
     if profile:
         env_event["profile"] = profile.get("name")
+    if dfilter:
+        env_event["dfilter"] = dfilter
     cfmd_proc = None
     previous_qemu_env = os.environ.get("QEMU_SET_ENV")
     dynamic_result = None
@@ -121,9 +156,12 @@ def run_for_folder(folder, *, rootfs: str | None = None,
         env = runtime_env.qemu_env(rootfs)
         if env.get("QEMU_SET_ENV"):
             os.environ["QEMU_SET_ENV"] = env["QEMU_SET_ENV"]
-        if any(r.get("id") == "cfmd" for r in reqs):
+        cfmd_req = next((r for r in reqs if r.get("id") == "cfmd"), None)
+        if cfmd_req and cfmd_req.get("preload"):
             cfmd_proc, _cfmd_log = runtime_env.start_cfmd(rootfs, log=log)
             env_event["cfmd_started"] = bool(cfmd_proc)
+        elif cfmd_req:
+            env_event["cfmd_skipped_no_preload"] = True
 
         if run_dynamic or not dynamic_path.is_file():
             from mango.dynamic import dynamic_runner

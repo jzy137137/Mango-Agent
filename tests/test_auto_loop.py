@@ -8,6 +8,24 @@ from mango.dynamic import auto_loop, dynamic_runner
 
 
 class TestAutoLoop(unittest.TestCase):
+    def test_parse_exec_ranges_picks_runnable_load(self):
+        text = (
+            "  LOAD           0x000000 0x00400000 0x00400000 0xe11f4 0xe11f4 R E 0x10000\n"
+            "  LOAD           0x0e11f4 0x004f11f4 0x004f11f4 0x01c9c 0x0e908 RW  0x10000\n")
+        self.assertEqual(auto_loop.parse_exec_ranges(text),
+                         "0x400000..0x4e11f3")
+
+    def test_infer_dfilter_readelf(self):
+        fake = mock.Mock(stdout=(
+            "  LOAD           0x000000 0x00400000 0x00400000 0xe11f4 0xe11f4 R E 0x10000\n"))
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / "httpd"
+            binary.write_bytes(b"x")
+            with mock.patch.object(auto_loop.subprocess, "run", return_value=fake) as run:
+                self.assertEqual(auto_loop.infer_dfilter(str(binary)),
+                                 "0x400000..0x4e11f3")
+                self.assertEqual(run.call_args.args[0][:2], ["readelf", "-lW"])
+
     def test_infer_binary_finds_common_httpd(self):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "bin").mkdir()
@@ -31,7 +49,8 @@ class TestAutoLoop(unittest.TestCase):
                     mock.patch.object(auto_loop.runtime_env, "clear_stale_qemu_httpd",
                                       return_value=[]), \
                     mock.patch.object(auto_loop.runtime_env, "detect_requirements",
-                                      return_value=[{"id": "cfmd"}]), \
+                                      return_value=[{"id": "cfmd",
+                                                     "preload": "/lib/libnvram_shim.so"}]), \
                     mock.patch.object(auto_loop.runtime_env, "qemu_env",
                                       return_value={}), \
                     mock.patch.object(auto_loop.runtime_env, "start_cfmd", start), \
@@ -96,7 +115,8 @@ class TestAutoLoop(unittest.TestCase):
                     mock.patch.object(auto_loop.runtime_env, "clear_stale_qemu_httpd",
                                       return_value=[]), \
                     mock.patch.object(auto_loop.runtime_env, "detect_requirements",
-                                      return_value=[{"id": "cfmd"}]), \
+                                      return_value=[{"id": "cfmd",
+                                                     "preload": "/lib/libnvram_shim.so"}]), \
                     mock.patch.object(auto_loop.runtime_env, "qemu_env",
                                       return_value={}), \
                     mock.patch.object(auto_loop.runtime_env, "start_cfmd", fake_start), \
@@ -117,6 +137,27 @@ class TestAutoLoop(unittest.TestCase):
             self.assertEqual(result["status"], "positive")
             self.assertEqual(result["positive_chains"][0]["function"], "f")
             self.assertTrue(result["dynamic_ran"])
+
+    def test_cfmd_without_nvram_preload_is_not_started(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "dynamic.json").write_text(json.dumps({
+                "measurements": {"rootfs": tmp, "host": "127.0.0.1", "port": 80},
+                "results": []}), encoding="utf-8")
+            start = mock.Mock(side_effect=AssertionError("must not start cfmd"))
+            with mock.patch.object(auto_loop.runtime_env, "ensure_proc_mounts"), \
+                    mock.patch.object(auto_loop.runtime_env, "clear_stale_qemu_httpd",
+                                      return_value=[]), \
+                    mock.patch.object(auto_loop.runtime_env, "detect_requirements",
+                                      return_value=[{"id": "cfmd", "preload": None}]), \
+                    mock.patch.object(auto_loop.runtime_env, "qemu_env", return_value={}), \
+                    mock.patch.object(auto_loop.runtime_env, "start_cfmd", start), \
+                    mock.patch.object(auto_loop.dynamic_coverage_feedback,
+                                      "run_for_folder",
+                                      return_value={"positive_chains": [], "chains": []}):
+                result = auto_loop.run_for_folder(folder, log=lambda *a: None)
+            start.assert_not_called()
+            self.assertTrue(result["environment"]["cfmd_skipped_no_preload"])
 
     def test_service_profile_fills_dynamic_defaults(self):
         with tempfile.TemporaryDirectory() as tmp:
