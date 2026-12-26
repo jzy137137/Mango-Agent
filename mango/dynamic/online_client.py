@@ -8,6 +8,7 @@ only as an Authorization header (never printed).
 from __future__ import annotations
 
 import json
+from pathlib import Path
 import subprocess
 import time
 
@@ -18,7 +19,7 @@ class OnlineBudgetExceeded(RuntimeError):
 
 class OnlineChatClient:
     def __init__(self, config, *, max_calls=3, max_total_tokens=12000,
-                 timeout_seconds=240):
+                 timeout_seconds=240, ledger_path=None):
         self.config = config
         self.max_calls = max_calls
         self.max_total_tokens = max_total_tokens
@@ -27,6 +28,24 @@ class OnlineChatClient:
         self.total_tokens = 0
         self.usages = []
         self.last_truncated_content = ""
+        self.ledger_path = Path(ledger_path) if ledger_path else None
+        if self.ledger_path and self.ledger_path.exists():
+            try:
+                saved = json.loads(self.ledger_path.read_text(encoding="utf-8"))
+                self.calls = int(saved.get("calls", 0))
+                self.total_tokens = int(saved.get("total_tokens", 0))
+                self.usages = list(saved.get("usages", []))
+            except Exception:
+                pass
+
+    def _save_ledger(self):
+        if not self.ledger_path:
+            return
+        self.ledger_path.parent.mkdir(parents=True, exist_ok=True)
+        self.ledger_path.write_text(json.dumps(
+            {"calls": self.calls, "total_tokens": self.total_tokens,
+             "usages": self.usages}, ensure_ascii=False, indent=2),
+            encoding="utf-8")
 
     def _endpoint(self, base: str) -> str:
         base = base.rstrip("/")
@@ -72,6 +91,7 @@ class OnlineChatClient:
         self.usages.append({"round": self.calls,
                             "elapsed_s": round(time.time() - started, 1),
                             **usage})
+        self._save_ledger()
         if choice.get("finish_reason") == "length":
             self.last_truncated_content = (choice.get("message") or {}).get(
                 "content") or ""

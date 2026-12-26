@@ -38,7 +38,10 @@ SYSTEM_PROMPT = (
     "chroot_exec argv is the target program only: the executor automatically "
     "prepends the rootfs qemu-*-static, so never include qemu in argv. "
     "Use start_process for a daemon/long-running service; use chroot_exec for "
-    "one-shot commands."
+    "one-shot commands. If nvram_defaults contains a stock nvram default, "
+    "consider bootstrapping its runtime conf (e.g. var/etc/nvram.conf). If a "
+    "login page exists, inspect its form fields; HTTP 200 on / is not "
+    "authenticated acceptance by itself."
 )
 
 
@@ -88,6 +91,10 @@ class AdapterComposer:
                 ],
                 "elf_arch_hints": staged_result.get("briefing", {}).get(
                     "elf_arch_hints", []),
+                "nvram_defaults": staged_result.get("briefing", {}).get(
+                    "nvram_defaults", []),
+                "login_page_candidates": staged_result.get("briefing", {}).get(
+                    "login_page_candidates", []),
             },
             "goal": "propose a bootstrap/auth adapter for the main HTTP/JNAP service",
         }

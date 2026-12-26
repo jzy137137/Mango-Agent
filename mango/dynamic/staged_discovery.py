@@ -119,7 +119,8 @@ class StagedDiscoveryAgent:
                            "all_files_count", "init_scripts", "dangling_symlinks",
                            "system_defaults_admin_lines", "jnap_action_urls",
                            "rc_scripts", "inittab_lines", "binary_http_hints",
-                           "elf_arch_hints")}})
+                           "elf_arch_hints", "nvram_defaults",
+                           "login_page_candidates")}})
         return result
 
 

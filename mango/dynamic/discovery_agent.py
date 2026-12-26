@@ -453,7 +453,7 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
     root = workspace.root
     priority = ("init.d", "system_default", "auth", "login", "passwd",
                 "jnap", "syscfg", "sysevent", "lighttpd", "nginx", "uhttpd",
-                "http", "server", "network", "config")
+                "http", "server", "network", "config", "nvram")
     all_files = [p for p in root.rglob("*")
                  if p.is_file() or p.is_symlink()]
     keyword_files = []
@@ -535,6 +535,13 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
         width = "32" if data[4] == 1 else "64"
         elf_arch_hints.append({"path": p.relative_to(root).as_posix(),
                                "arch": f"{arch}-{width}-{endian_name}"})
+    nvram_defaults = [p.relative_to(root).as_posix() for p in all_files
+                      if "nvram" in p.name.lower() and
+                      ("default" in p.name.lower() or "nvram" == p.name.lower())][:20]
+    login_page_candidates = [p.relative_to(root).as_posix() for p in all_files
+                             if p.name.lower().startswith("login") and
+                             p.suffix.lower() in (".asp", ".html", ".htm", ".php",
+                                                  ".cgi", ".js")][:20]
     return {
         "all_files_count": len(all_files),
         "keyword_files": keyword_files[:80],
@@ -544,6 +551,8 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
         "inittab_lines": inittab_lines,
         "binary_http_hints": binary_http_hints,
         "elf_arch_hints": elf_arch_hints[:30],
+        "nvram_defaults": nvram_defaults,
+        "login_page_candidates": login_page_candidates,
         "dangling_symlinks": dangling[:50],
         "system_defaults_admin_lines": defaults_snippet,
         "jnap_action_urls": jnap_actions,

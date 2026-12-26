@@ -25,6 +25,78 @@ class AdapterStepError(RuntimeError):
     pass
 
 
+def sysv_shm_ids() -> set[str]:
+    """IDs from ``ipcs -m`` (empty on Windows/no ipcs)."""
+    if os.name != "posix":
+        return set()
+    try:
+        out = subprocess.run(["ipcs", "-m"], capture_output=True, text=True,
+                             timeout=5).stdout
+    except Exception:
+        return set()
+    ids = set()
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[0].startswith("0x") and parts[1].isdigit():
+            ids.add(parts[1])
+    return ids
+
+
+def cleanup_new_sysv_shm(before: set[str]) -> list[str]:
+    new = sorted(sysv_shm_ids() - set(before))
+    for shmid in new:
+        try:
+            subprocess.run(["ipcrm", "-m", shmid], capture_output=True, timeout=5)
+        except Exception:
+            pass
+    return new
+
+
+def evaluate_acceptance(adapter: dict, history: list[dict], root=None) -> dict:
+    """Evaluate explicit acceptance checks over executed step history.
+
+    ``acceptance`` is a list of checks (all must pass):
+      {"kind":"http_body_contains","text":"index.asp"}
+      {"kind":"http_body_contains_all","texts":["a","b"]}
+      {"kind":"http_status","status":200}
+      {"kind":"file_exists","path":"/var/etc/nvram.conf"}
+    """
+    spec = adapter.get("acceptance")
+    if not spec:
+        return {"present": False, "passed": None, "checks": []}
+    checks = spec if isinstance(spec, list) else [spec]
+    results = []
+    for check in checks:
+        kind = check.get("kind")
+        ok = False
+        detail = ""
+        http = [h for h in history
+                if (h.get("step") or {}).get("kind") == "http_request"
+                and isinstance(h.get("result"), dict)]
+        if kind == "http_body_contains":
+            text = str(check.get("text", "")).lower()
+            ok = any(text in str(h["result"].get("body", "")).lower()
+                     for h in http)
+        elif kind == "http_body_contains_all":
+            texts = [str(t).lower() for t in check.get("texts", [])]
+            ok = bool(texts) and any(
+                all(t in str(h["result"].get("body", "")).lower() for t in texts)
+                for h in http)
+        elif kind == "http_status":
+            status = check.get("status")
+            ok = any(h["result"].get("status") == status for h in http)
+        elif kind == "file_exists" and root is not None:
+            try:
+                ok = resolve_in_rootfs(root, check["path"]).exists()
+            except Exception as exc:
+                detail = str(exc)
+        else:
+            detail = f"unsupported acceptance check: {kind}"
+        results.append({"kind": kind, "ok": bool(ok), "detail": detail})
+    return {"present": True, "passed": all(r["ok"] for r in results),
+            "checks": results}
+
+
 def _split(path: str) -> list[str]:
     return [p for p in str(path).replace("\\", "/").split("/")
             if p not in ("", ".")]
@@ -75,13 +147,14 @@ class AdapterExecutor:
                  "chroot_exec", "start_process", "wait_port", "http_request"}
 
     def __init__(self, rootfs, *, timeout=10, http_host="127.0.0.1",
-                 http_port=80):
+                 http_port=80, allowed_host_source_prefixes=None):
         self.root = Path(rootfs).resolve()
         self.timeout = timeout
         self.http_host = http_host
         self.http_port = http_port
         self.history = []
         self._processes = []
+        self.allowed_host_source_prefixes = allowed_host_source_prefixes
 
     def preflight(self, adapter: dict) -> list[str]:
         """Static checks before spending a sandbox run on an adapter."""
@@ -107,6 +180,10 @@ class AdapterExecutor:
                     src = args.get("src")
                     if not src or not Path(src).is_file():
                         warnings.append(f"{where}: host copy source does not exist: {src}")
+                    elif (self.allowed_host_source_prefixes is not None and
+                          not str(src).startswith(self.allowed_host_source_prefixes)):
+                        warnings.append(
+                            f"{where}: host source outside allowlist: {src}")
                 elif kind in ("chroot_exec", "start_process"):
                     argv = args.get("argv") or []
                     if not argv:
@@ -331,7 +408,17 @@ class AdapterExecutor:
                             "history": self.history}
         return {"status": "executed", "elapsed_s": round(time.time() - started, 1),
                 "actions": len(adapter.get("actions") or []),
-                "history": self.history}
+                "history": self.history,
+                "acceptance": evaluate_acceptance(adapter, self.history, self.root)}
+
+    def finalize_acceptance(self, adapter: dict, result: dict) -> dict:
+        """Turn executed+failed acceptance into acceptance_failed; accepted otherwise."""
+        acc = result.get("acceptance") or {}
+        if acc.get("present") and not acc.get("passed"):
+            result["status"] = "acceptance_failed"
+        elif acc.get("present") and acc.get("passed"):
+            result["status"] = "accepted"
+        return result
 
 
 def main(argv=None) -> int:
@@ -340,11 +427,17 @@ def main(argv=None) -> int:
     parser.add_argument("--adapter", required=True)
     parser.add_argument("--snapshot", action="store_true")
     parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--allow-unsandboxed", action="store_true")
+    parser.add_argument("--allow-host-source", action="append", default=None,
+                        help="extra allowed absolute prefix for copy_host_file")
     parser.add_argument("--result", default="")
     args = parser.parse_args(argv)
     adapter = json.loads(Path(args.adapter).read_text(encoding="utf-8-sig"))
+    allowed_prefixes = tuple(args.allow_host_source or ["/usr/bin/qemu-"])
     if args.preflight:
-        warnings = AdapterExecutor(args.rootfs).preflight(adapter)
+        warnings = AdapterExecutor(
+            args.rootfs,
+            allowed_host_source_prefixes=allowed_prefixes).preflight(adapter)
         result = {"status": "preflight_failed" if warnings else "preflight_ok",
                   "warnings": warnings}
         text = json.dumps(result, ensure_ascii=False, indent=2)
@@ -353,26 +446,47 @@ def main(argv=None) -> int:
         print(text[-2000:])
         return 1 if warnings else 0
     snap = DirectorySnapshot(args.rootfs) if args.snapshot else None
+    if not args.snapshot and not args.allow_unsandboxed:
+        mutating = {"mkdir", "symlink", "symlink_glob", "copy_file",
+                    "copy_host_file", "write_text", "chroot_exec",
+                    "start_process"}
+        used = {s.get("kind") for a in adapter.get("actions", [])
+                for s in a.get("steps", [])}
+        if used & mutating:
+            result = {"status": "policy_blocked",
+                      "warnings": ["mutating adapter requires --snapshot or "
+                                   "--allow-unsandboxed"]}
+            text = json.dumps(result, ensure_ascii=False, indent=2)
+            if args.result:
+                Path(args.result).write_text(text, encoding="utf-8")
+            print(text)
+            return 1
+    shm_before = sysv_shm_ids() if snap else set()
     if snap:
         snap.create()
-    exe = AdapterExecutor(args.rootfs)
+    exe = AdapterExecutor(
+        args.rootfs, allowed_host_source_prefixes=allowed_prefixes)
     try:
         result = exe.run(adapter)
     except BaseException:
         exe.terminate_children()
         if snap:
+            cleanup_new_sysv_shm(shm_before)
             snap.restore()
         raise
-    if snap and result["status"] != "executed":
+    result = exe.finalize_acceptance(adapter, result)
+    success = result["status"] in {"executed", "accepted"}
+    if snap and not success:
         exe.terminate_children()
         result["process_tails"] = exe.process_tails()
+        result["cleaned_shm"] = cleanup_new_sysv_shm(shm_before)
         snap.restore()
         result["rolled_back"] = True
     text = json.dumps(result, ensure_ascii=False, indent=2)
     if args.result:
         Path(args.result).write_text(text, encoding="utf-8")
     print(text[-2000:])
-    return 0 if result["status"] == "executed" else 1
+    return 0 if success else 1
 
 
 if __name__ == "__main__":

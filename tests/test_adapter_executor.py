@@ -1,10 +1,12 @@
 import os
+import json
 import tempfile
 import unittest
 from pathlib import Path
 
 from mango.dynamic.adapter_executor import (
-    AdapterExecutor, AdapterStepError, resolve_in_rootfs,
+    AdapterExecutor, AdapterStepError, evaluate_acceptance, main as executor_main,
+    resolve_in_rootfs,
 )
 
 
@@ -82,6 +84,37 @@ class TestAdapterExecutor(unittest.TestCase):
         self.assertTrue((self.root / "var/run").is_dir())
         self.assertEqual(result["history"][0]["result"]["removed_empty_files"],
                          ["var"])
+
+    def test_formal_acceptance_checks(self):
+        hist = [{"step": {"kind": "http_request"},
+                 "result": {"status": 200, "body": "window.location='index.asp'"}}]
+        passing = {"acceptance": [
+            {"kind": "http_body_contains", "text": "index.asp"},
+            {"kind": "http_status", "status": 200},
+        ]}
+        self.assertTrue(evaluate_acceptance(passing, hist)["passed"])
+        failing = {"acceptance": [
+            {"kind": "http_body_contains", "text": "password_ok"}]}
+        self.assertFalse(evaluate_acceptance(failing, hist)["passed"])
+        self.assertFalse(evaluate_acceptance({"acceptance": []}, hist)["present"])
+
+    def test_cli_refuses_mutating_adapter_without_snapshot(self):
+        adapter = {"name": "x", "goal": "g", "probe": [{"name": "p"}],
+                   "actions": [{"name": "a", "steps": [
+                       {"kind": "write_text",
+                        "args": {"path": "/tmp/x", "text": "x"}}]}]}
+        apath = Path(self.tmp.name).parent / "adapter_policy_test.json"
+        rpath = Path(self.tmp.name).parent / "adapter_policy_result.json"
+        apath.write_text(json.dumps(adapter), encoding="utf-8")
+        try:
+            rc = executor_main(["--rootfs", str(self.root), "--adapter",
+                                str(apath), "--result", str(rpath)])
+            self.assertEqual(rc, 1)
+            self.assertEqual(json.loads(rpath.read_text())["status"],
+                             "policy_blocked")
+        finally:
+            apath.unlink(missing_ok=True)
+            rpath.unlink(missing_ok=True)
 
     def test_preflight_catches_missing_copy_source_and_executable(self):
         adapter = {"actions": [{"name": "a", "steps": [
