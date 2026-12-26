@@ -177,6 +177,7 @@ def resolve_parent_in_rootfs(root, path: str) -> Path:
 
 class AdapterExecutor:
     SUPPORTED = {"mkdir", "symlink", "symlink_glob", "copy_file", "copy_tree",
+                 "patch_file",
                  "copy_host_file", "write_text",
                  "chroot_exec", "start_process", "wait_port", "wait_path",
                  "http_request",
@@ -214,6 +215,15 @@ class AdapterExecutor:
                     if not ok:
                         warnings.append(
                             f"{where}: copy_file source does not exist: {args.get('src')}")
+                elif kind == "patch_file":
+                    try:
+                        ok = resolve_in_rootfs(self.root, args["path"]).is_file()
+                    except Exception as exc:
+                        warnings.append(f"{where}: bad patch_file path {args.get('path')!r}: {exc}")
+                        continue
+                    if not ok:
+                        warnings.append(
+                            f"{where}: patch_file target does not exist: {args.get('path')}")
                 elif kind == "copy_tree":
                     try:
                         ok = resolve_in_rootfs(self.root, args["src"]).is_dir()
@@ -340,6 +350,25 @@ class AdapterExecutor:
         count = sum(1 for p in dst.rglob("*") if p.is_file())
         return {"ok": True, "src": args["src"], "dst": args["dst"],
                 "files_after": count}
+
+    def step_patch_file(self, args):
+        path = resolve_in_rootfs(self.root, args["path"])
+        if not path.is_file():
+            raise AdapterStepError(f"patch_file target not a file: {args['path']}")
+        offset = int(args["offset"])
+        patch = bytes.fromhex(str(args["hex"]))
+        raw = bytearray(path.read_bytes())
+        if offset < 0 or offset + len(patch) > len(raw):
+            raise AdapterStepError(
+                f"patch_file out of range: offset {offset} len {len(patch)}")
+        before = bytes(raw[offset:offset + len(patch)])
+        if before == patch:
+            return {"ok": True, "path": args["path"], "offset": offset,
+                    "noop": True, "hex": patch.hex()}
+        raw[offset:offset + len(patch)] = patch
+        path.write_bytes(raw)
+        return {"ok": True, "path": args["path"], "offset": offset,
+                "before_hex": before.hex(), "hex": patch.hex()}
 
     def step_copy_host_file(self, args):
         src = Path(args["src"]).resolve()
@@ -510,6 +539,14 @@ class AdapterExecutor:
                     raw.encode("utf-8")).decode("ascii")
             elif scheme == "bearer" and auth.get("token"):
                 headers["Authorization"] = "Bearer " + str(auth["token"])
+        if args.get("dhmapi_without_login"):
+            try:
+                from mango.dynamic.m60_dhmapi import without_login_auth
+                headers["API-AUTH"] = without_login_auth(
+                    str(args["dhmapi_without_login"]))
+            except Exception as exc:
+                raise AdapterStepError(
+                    f"dhmapi_without_login failed: {type(exc).__name__}: {exc}")
         body = args.get("body")
         if isinstance(body, (dict, list)):
             body = json.dumps(body)
@@ -667,6 +704,7 @@ def main(argv=None) -> int:
     snap = DirectorySnapshot(args.rootfs) if args.snapshot else None
     if not args.snapshot and not args.allow_unsandboxed:
         mutating = {"mkdir", "symlink", "symlink_glob", "copy_file", "copy_tree",
+                    "patch_file",
                     "copy_host_file", "write_text", "chroot_exec",
                     "start_process"}
         used = {s.get("kind") for a in adapter.get("actions", [])

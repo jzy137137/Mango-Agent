@@ -72,6 +72,19 @@ class TestAdapterExecutor(unittest.TestCase):
             {"kind": "copy_tree", "args": {"src": "/missing", "dst": "/tmp"}}]}]})
         self.assertTrue(any("copy_tree source does not exist" in w for w in warnings))
 
+    def test_patch_file_replaces_bytes_at_offset(self):
+        target = self.root / "binfile"
+        target.write_bytes(b"0123456789")
+        adapter = {"actions": [{"steps": [
+            {"kind": "patch_file",
+             "args": {"path": "/binfile", "offset": 2, "hex": "4142"}}]}]}
+        result = AdapterExecutor(self.root).run(adapter)
+        self.assertEqual(result["status"], "executed")
+        self.assertEqual(target.read_bytes(), b"01AB456789")
+        again = AdapterExecutor(self.root).run(adapter)
+        self.assertEqual(again["status"], "executed")
+        self.assertTrue(again["history"][0]["result"].get("noop"))
+
     def test_copy_host_file(self):
         host = self.root.parent / "host_qemu_fake"
         host.write_bytes(b"QEMU")

@@ -175,6 +175,43 @@ def _csman_hints(root: Path, init_text: str, trace_text: str) -> list[dict]:
     ]
 
 
+M32_HTTPD_SHA256 = "da9265da6dcc9f50b76d0a6d9ba578f260427c3f162cbd1abadf354a8a467bd8"
+
+
+def _m32_dhmapi_hints(root: Path, server_rel: str | None,
+                      lan_ip: str | None) -> list[dict]:
+    """D-Link M32: WirelessRouter mode patch + DHMAPI Login(request)."""
+    if server_rel != "usr/bin/httpd":
+        return []
+    try:
+        if hashlib.sha256((root / server_rel).read_bytes()).hexdigest() != M32_HTTPD_SHA256:
+            return []
+    except OSError:
+        return []
+    inner = ("<Login><Action>request</Action><Username>Admin</Username>"
+             "<LoginPassword></LoginPassword><Captcha></Captcha></Login>")
+    body = ('<?xml version="1.0" encoding="utf-8"?>'
+            '<soap:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
+            'xmlns:xsd="http://www.w3.org/2001/XMLSchema" '
+            'xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">'
+            f"<soap:Body>{inner}</soap:Body></soap:Envelope>")
+    return [
+        {"kind": "patch_file",
+         "args": {"path": "/usr/bin/httpd", "offset": 0x22A80,
+                  "hex": "00088052c0035fd6"}},
+        {"kind": "http_request",
+         "args": {"method": "POST", "path": "/DHMAPI/", "port": 80,
+                  "host": lan_ip or "127.0.0.1",
+                  "headers": {"API-ACTION": "Login", "API-CONTENT": "null",
+                              "Cookie": "uid=",
+                              "Content-Type": "text/xml; charset=UTF-8",
+                              "User-Agent": "Mozilla/5.0",
+                              "X-Requested-With": "XMLHttpRequest"},
+                  "body": body, "auth": None,
+                  "dhmapi_without_login": "Login"}},
+    ]
+
+
 def _text_scan_vm(root: Path):
     """Find LAN IPs and bridge names in small config/web text files."""
     ip_counts = Counter()
@@ -325,6 +362,13 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
         steps.append({"kind": "ensure_dummy_interface",
                       "args": {"name": iface, "cidr": lan_ip + "/24"}})
         evidence.append("LAN address evidence: " + lan_ip)
+    m32_steps = _m32_dhmapi_hints(root, server_rel, lan_ip)
+    m32_http = [s for s in m32_steps if s.get("kind") == "http_request"]
+    for s in m32_steps:
+        if s.get("kind") == "patch_file":
+            steps.append(s)
+    if m32_steps:
+        evidence.append("M32 WirelessRouter mode patch + DHMAPI Login(request)")
 
     # cfmd/nvram runtime assets.  Only propose if the daemon is a real binary.
     shim = None
@@ -367,13 +411,16 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
         steps.append({"kind": "wait_port",
                       "args": {"port": 80,
                                **({"host": lan_ip} if lan_ip else {})}})
-        main_html = any((root / rel).is_file() for rel in (
-            "webroot_ro/main.html", "webroot/main.html",
-            "www/main.html", "htdocs/main.html"))
-        http_path = "/main.html" if main_html else "/"
-        steps.append({"kind": "http_request",
-                      "args": {"method": "GET", "path": http_path, "port": 80,
-                               **({"host": lan_ip} if lan_ip else {})}})
+        if m32_http:
+            steps.extend(m32_http)
+        else:
+            main_html = any((root / rel).is_file() for rel in (
+                "webroot_ro/main.html", "webroot/main.html",
+                "www/main.html", "htdocs/main.html"))
+            http_path = "/main.html" if main_html else "/"
+            steps.append({"kind": "http_request",
+                          "args": {"method": "GET", "path": http_path, "port": 80,
+                                   **({"host": lan_ip} if lan_ip else {})}})
 
     # Hardware flash state supplied by a compatible donor rootfs.
     if server_rel:
@@ -425,6 +472,10 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
         notes.append(
             "Start csmanuds -p /var/run/csman.pid and wait /tmp/csman/s before "
             "starting httpd; touch /dev/mtd3 and mkdir /tmp/usb first.")
+    if m32_http:
+        notes.append(
+            "M32 requires the httpd WirelessRouter mode patch at 0x22A80; "
+            "use POST /DHMAPI/ Login(request) with dhmapi_without_login=Login.")
     if lan_ip and not is_boa:
         notes.append(f"HTTP server listens on {lan_ip}; wait_port/http_request need host={lan_ip}.")
     profile = {

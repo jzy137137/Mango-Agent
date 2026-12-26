@@ -25,6 +25,7 @@ SYSTEM_PROMPT = (
     "Allowed step kinds ONLY: mkdir{path}, symlink{link,target}, "
     "symlink_glob{glob,dest_dir}, copy_file{src,dst}, copy_tree{src,dst}, "
     "copy_host_file{src,dst}, "
+    "patch_file{path,offset,hex}, "
     "write_text{path,text}, chroot_exec{argv,env?,stdout_to?}, "
     "start_process{argv,env?}, wait_port{port,host?}, wait_path{path,timeout?}, "
     "http_request{method,path,port?,host?,headers,body,auth}, "

@@ -59,3 +59,16 @@ RuntimeProbeAgent 新增：
 Cookie uid=, Content-Type text/xml) → 返回 **400，body 空**，not 200。
 可能原因：M32Harness 之前会 apply_mode_patch(httpd)（WirelessRouter mode）才开放 DHMAPI；
 direct httpd 无 patch 不行。手动 curl 无 auth GET / → 303；带错误 Authorization → 501。
+
+
+## ACCEPTED：mode patch + DHMAPI Login(request) 自动链路
+
+RuntimeProbeAgent 现在识别 M32 httpd sha -> 自动追加：
+- `patch_file /usr/bin/httpd offset 0x22A80 hex 00088052c0035fd6`（WirelessRouter）
+- `http_request POST /DHMAPI/` with SOAP Login(Action=request)；
+  `http_request` 支持 `dhmapi_without_login:"Login"`，运行时自动算 API-AUTH
+
+AutoRepairLoop (probe-only profile, from adapter1)：
+- attempt 1 preflight_failed (qemu source)
+- attempt 2 **accepted**；1 call / 9239 tokens
+- 最终 HTTP 200（DHMAPI Login 响应）
