@@ -35,3 +35,12 @@
 
 `discover_for_folder` 增加 `stop_on_first`（默认 False；命中 handler 即停止后续候选），
 便于拿全部 132 个 page/JS endpoint_pool 直接 probe 而不用等完整 132 次。
+
+
+## Round 7 更正：endpoint 已找回
+
+上面“blocked”的结论已过时：使用 `endpoint_pool(rootfs)` 的全部 132 个 page/JS URL
+做 gdb handler probe，最后命中 `/goform/SetPptpServerCfg`（handler=1），并写回 report。
+随后 auto_loop 跑表单 2 条链均 dynamic_no_crash（no_positive），不是 endpoint 失败。
+
+根因：当时手工只把 report.endpoints 传给 candidate_paths，池里相对路径缺 `/goform` 前缀。
