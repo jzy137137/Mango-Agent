@@ -6,7 +6,9 @@
     "greenhouse_source": "Greenhouse/backend/Planter.py:871-932 (transplant: folders/parent dirs)",
     "changelog_marker": "[ROADBLOCK] requires missing directory",
     "mode": "fulfill",
-    "step_kinds": ["mkdir"],
+    "step_kinds": [
+      "mkdir"
+    ],
     "support": "full",
     "notes": "Greenhouse mkdir -p equivalent; ours is mkdir or write_text parent creation."
   },
@@ -17,7 +19,11 @@
     "greenhouse_source": "Greenhouse/backend/Planter.py:948-975 (transplant targets)",
     "changelog_marker": "[ROADBLOCK] requires missing file",
     "mode": "fulfill",
-    "step_kinds": ["write_text", "copy_file", "copy_host_file"],
+    "step_kinds": [
+      "write_text",
+      "copy_file",
+      "copy_host_file"
+    ],
     "support": "full",
     "notes": "Special cases: /tmp and .pid are intentionally skipped; some files need real content, not empty."
   },
@@ -28,7 +34,10 @@
     "greenhouse_source": "Greenhouse/backend/Planter.py:978-1030 (failed/special lib handling)",
     "changelog_marker": "[ROADBLOCK] requires missing library",
     "mode": "fulfill",
-    "step_kinds": ["copy_file", "copy_host_file"],
+    "step_kinds": [
+      "copy_file",
+      "copy_host_file"
+    ],
     "support": "full",
     "notes": "Need ldd/strace evidence for target path; watch symlink normalization."
   },
@@ -39,7 +48,11 @@
     "greenhouse_source": "Greenhouse/backend/Planter.py:56-74,426-482 (Fixer.write_nvram)",
     "changelog_marker": "[ROADBLOCK] requires NVRAM KEY",
     "mode": "fulfill",
-    "step_kinds": ["write_text", "copy_file", "copy_host_file"],
+    "step_kinds": [
+      "write_text",
+      "copy_file",
+      "copy_host_file"
+    ],
     "support": "partial",
     "notes": "We have var/etc/nvram.conf + nvram shims + clean images; not yet an automatic key/value synthesizer for arbitrary NVRAM APIs."
   },
@@ -50,7 +63,10 @@
     "greenhouse_source": "Greenhouse/backend/Planter.py:1122-1135 (setup_cl_args webroot)",
     "changelog_marker": "[ROADBLOCK] requires webroot argument",
     "mode": "fulfill",
-    "step_kinds": ["symlink", "start_process"],
+    "step_kinds": [
+      "symlink",
+      "start_process"
+    ],
     "support": "partial",
     "notes": "We often get this from binary string hints / adapter argv; no generic 'discover webroot and patch argv' yet."
   },
@@ -61,7 +77,9 @@
     "greenhouse_source": "Greenhouse/backend/Planter.py:1034-1182 (setup_cl_args)",
     "changelog_marker": "[ROADBLOCK] requires specific run time args",
     "mode": "fulfill",
-    "step_kinds": ["start_process"],
+    "step_kinds": [
+      "start_process"
+    ],
     "support": "partial",
     "notes": "adb/argv edits work; Greenhouse's regex discovery over binary strings is not ported yet."
   },
@@ -72,7 +90,10 @@
     "greenhouse_source": "Greenhouse/backend/Planter.py:1137-1179 (setup_cl_args cert)",
     "changelog_marker": "[ROADBLOCK] requires missing cert",
     "mode": "fulfill",
-    "step_kinds": ["copy_host_file", "write_text"],
+    "step_kinds": [
+      "copy_host_file",
+      "write_text"
+    ],
     "support": "full",
     "notes": "We used generated cert/key or bundled assets in prior ASUS cases."
   },
@@ -82,7 +103,10 @@
     "description": "Service binds to an IP/interface that does not exist in the emulated environment; Greenhouse adds interfaces and target IP/port tracking.",
     "greenhouse_source": "Greenhouse/backend/Planter.py:736-833 (add_interfaces, parse_ips, parse_ports)",
     "mode": "fulfill",
-    "step_kinds": ["ensure_dummy_interface", "wait_port"],
+    "step_kinds": [
+      "ensure_dummy_interface",
+      "wait_port"
+    ],
     "support": "full",
     "notes": "Our ensure_dummy_interface + wait_port host covers the common br0/192.168.0.1 case."
   },
@@ -92,9 +116,11 @@
     "description": "The server needs to be launched from a specific CWD (relative webroot/config lookups).",
     "greenhouse_source": "Greenhouse/backend/Planter.py:688-735 (check_cwd) and gh.py patch loop",
     "mode": "fulfill",
-    "step_kinds": [],
-    "support": "gap",
-    "notes": "AdapterExecutor.start_process has no cwd field yet; currently only workaround is absolute paths."
+    "step_kinds": [
+      "start_process"
+    ],
+    "support": "full",
+    "notes": "AdapterExecutor.step_start_process now accepts optional args.cwd and uses chroot --skip-chdir; preflight validates the directory."
   },
   {
     "id": "GH-10-daemonize",
@@ -102,7 +128,9 @@
     "description": "A daemon double-forks or a webserver blocks in the foreground; Greenhouse tries nodaemon flags or patches fork behavior.",
     "greenhouse_source": "Greenhouse/gh.py patch_loop (nodaemon flags / patcher daemon_fork)",
     "mode": "bypass",
-    "step_kinds": ["start_process"],
+    "step_kinds": [
+      "start_process"
+    ],
     "support": "partial",
     "notes": "Our start_process already launches background; still lack nodaemon-flag candidate search and patching of fork/wait."
   },
@@ -112,7 +140,9 @@
     "description": "The service blocks in a wait loop or exits before listening; Greenhouse maps trace to CFG and patches the blocking instruction / skip.",
     "greenhouse_source": "Greenhouse/gh.py patch loop + patcher.diagnose_and_patch (BinTrunk trace-guided)",
     "mode": "bypass",
-    "step_kinds": ["patch_file"],
+    "step_kinds": [
+      "patch_file"
+    ],
     "support": "partial",
     "notes": "We can patch a known offset (patch_file), but do not yet have trace->CFG auto diagnosis."
   },
@@ -132,7 +162,10 @@
     "description": "Missing /dev/null, /dev/urandom, /dev/random; Greenhouse creates fake regular files with random content.",
     "greenhouse_source": "Greenhouse/backend/Planter.py:120-135 (setup_devfiles)",
     "mode": "fulfill",
-    "step_kinds": ["write_text", "copy_host_file"],
+    "step_kinds": [
+      "write_text",
+      "copy_host_file"
+    ],
     "support": "partial",
     "notes": "Empty /dev/nvram + device files used on ASUS; no random-content device generator step yet."
   },
@@ -142,7 +175,10 @@
     "description": "rc scripts call reboot/shutdown; Greenhouse replaces them with a no-op script.",
     "greenhouse_source": "Greenhouse/backend/Planter.py:137-150 (remove_reboots)",
     "mode": "bypass",
-    "step_kinds": ["write_text", "copy_host_file"],
+    "step_kinds": [
+      "write_text",
+      "copy_host_file"
+    ],
     "support": "full",
     "notes": "Can overwrite scripts with write_text (but need execute permission preservation)."
   },
@@ -152,7 +188,9 @@
     "description": "Tenda-style images keep webroot_ro and need it copied to /var/webroot (and etc_ro to etc).",
     "greenhouse_source": "Greenhouse/backend/Planter.py:153-164 (propgate_contents)",
     "mode": "fulfill",
-    "step_kinds": ["copy_tree"],
+    "step_kinds": [
+      "copy_tree"
+    ],
     "support": "full",
     "notes": "We already used copy_tree /webroot_ro -> /webroot in the Tenda learned profile."
   },
@@ -162,7 +200,9 @@
     "description": "The HTTP server needs child processes/threads to produce a well-formed response.",
     "greenhouse_source": "Greenhouse/gh.py patch loop (subtraces > 2 warning)",
     "mode": "fulfill",
-    "step_kinds": ["start_process"],
+    "step_kinds": [
+      "start_process"
+    ],
     "support": "partial",
     "notes": "start_process can spawn; our PID tracking/cleanup treats only some descendants. No explicit subprocess tree support."
   },

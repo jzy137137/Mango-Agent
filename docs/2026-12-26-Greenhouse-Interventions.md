@@ -53,6 +53,17 @@ gap（接下来要处理）：
 - dev_proc_path_assumption（没有 /ghdev、/ghproc 路径重定向）
 - fullsystem_derived_runtime_config（FirmAE full-system fallback，当前不走）
 
+## 第二轮（cwd gap 已补）
+
+- `AdapterExecutor.step_start_process` 现支持可选 `args.cwd`
+- 实现：Python `preexec_fn` 里 `os.chroot(rootfs)` + `os.chdir(cwd_in_chroot)`，再直接 exec `/qemu-*-static`
+  （GNU `chroot --skip-chdir` 只在 NEWROOT 是 `/` 时才允许，实测不可用）
+- preflight 会检查 cwd 目录是否存在
+- `GH-09-server-cwd` 从 gap → full（`step_kinds: ["start_process"]`）
+- 测试：cwd mock 测试 4 个 + catalog 6 个；全量 545 passed / 4 skipped
+- VM 真实验证：cwd=/tmp 下 `/bin/pwd` 输出 `/tmp`
+- 仍剩 2 gap：`dev_proc_path_assumption`、`fullsystem_derived_runtime_config`
+
 ## 下一步（goal 仍 active）
 
 1. 把 catalog 的 digest 接入 `deepseek_analyst` 的通用提示（可选开关，先测量 tokens）

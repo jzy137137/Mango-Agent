@@ -253,6 +253,15 @@ class AdapterExecutor:
                         if not ok:
                             warnings.append(
                                 f"{where}: executable does not exist: {argv[0]}")
+                    if kind == "start_process" and args.get("cwd"):
+                        try:
+                            cwd_ok = resolve_in_rootfs(
+                                self.root, str(args["cwd"])).is_dir()
+                        except Exception:
+                            cwd_ok = False
+                        if not cwd_ok:
+                            warnings.append(
+                                f"{where}: cwd does not exist: {args['cwd']}")
         return warnings
 
     def _run_step(self, step: dict):
@@ -417,9 +426,30 @@ class AdapterExecutor:
                                           delete=False)
         env = dict(os.environ)
         env.update({str(k): str(v) for k, v in (args.get("env") or {}).items()})
-        proc = subprocess.Popen(
-            self._qemu_args(argv), stdout=log, stderr=subprocess.STDOUT,
-            start_new_session=True, env=env)
+        cwd = args.get("cwd")
+        host_cwd = None
+        if cwd:
+            host_cwd = resolve_in_rootfs(self.root, str(cwd))
+            if not host_cwd.is_dir():
+                raise AdapterStepError(
+                    f"start_process cwd is not a directory: {cwd}")
+        kwargs = {"stdout": log, "stderr": subprocess.STDOUT,
+                  "start_new_session": True, "env": env}
+        if host_cwd is not None:
+            qemu_files = sorted(self.root.glob("qemu-*-static"))
+            if not qemu_files:
+                raise AdapterStepError("qemu-*-static missing in rootfs")
+            inside_cwd = "/" + host_cwd.relative_to(self.root).as_posix()
+            cmd = ["/" + qemu_files[0].name, *argv]
+
+            def _enter_chroot_and_cwd():
+                os.chroot(str(self.root))
+                os.chdir(inside_cwd)
+
+            kwargs["preexec_fn"] = _enter_chroot_and_cwd
+        else:
+            cmd = self._qemu_args(argv)
+        proc = subprocess.Popen(cmd, **kwargs)
         self._processes.append({"proc": proc, "log": log.name})
         time.sleep(0.5)
         rc = proc.poll()

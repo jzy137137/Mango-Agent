@@ -39,7 +39,7 @@ class TestRuntimeInterventions(unittest.TestCase):
     def test_prompt_digest(self):
         text = prompt_digest()
         self.assertIn("missing_directory|fulfill|mkdir|full", text)
-        self.assertIn("wrong_working_directory|fulfill|-|gap", text)
+        self.assertIn("wrong_working_directory|fulfill|start_process|full", text)
 
     def test_validate_rejects_unknown_step_kind(self):
         bad = [{"id": "x", "roadblock": "r", "description": "d",
