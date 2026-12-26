@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 import time
 
 
@@ -65,17 +66,30 @@ class OnlineChatClient:
             "temperature": 0,
             "max_tokens": int(max_tokens or 1200),
         }
+        # Windows command lines are capped; long transcripts must go through
+        # a temp file rather than a giant --data-binary argument.
+        with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", suffix=".json",
+                prefix="dsh_online_", delete=False) as fh:
+            fh.write(json.dumps(payload, ensure_ascii=False))
+            payload_file = fh.name
         cmd = [
             "curl.exe", "-sS", "--ipv4",
             "--max-time", str(self.timeout_seconds),
             "-H", "Authorization: Bearer " + key,
             "-H", "Content-Type: application/json",
-            "--data-binary", json.dumps(payload, ensure_ascii=False),
+            "--data-binary", "@" + payload_file,
             self._endpoint(base),
         ]
         started = time.time()
-        proc = subprocess.run(cmd, capture_output=True, text=True,
-                              timeout=self.timeout_seconds + 20)
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True,
+                                  timeout=self.timeout_seconds + 20)
+        finally:
+            try:
+                Path(payload_file).unlink()
+            except OSError:
+                pass
         if proc.returncode != 0:
             raise RuntimeError(
                 f"online curl rc={proc.returncode}: {proc.stderr[:300]}")
