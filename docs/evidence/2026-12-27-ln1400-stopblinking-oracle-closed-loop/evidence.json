@@ -1,0 +1,121 @@
+{
+  "schema": "mango-ln1400-stopblinking-closed-loop/1",
+  "target": "Linksys LN1400 1.0.14.216698",
+  "action": "http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed",
+  "runtime": "runtime adapter accepted (lighttpd:8085 + syseventd + CheckAdminPassword3 OK)",
+  "attempts": [
+    {
+      "http_status": 200,
+      "resp": "{ \"result\": \"_ErrorInvalidInput\", \"error\": \"Invalid string member value for element \\\"delayTimer\\\"\" }",
+      "delayTimer_type": "string",
+      "value": "0",
+      "oracle": {
+        "schema": "mango-request-oracle/1",
+        "verdict": "invalid_input",
+        "valid_for_no_crash": false,
+        "handler_reached": null,
+        "source_reached": null,
+        "sink_wrapper_reached": null,
+        "http_status": 200,
+        "evidence": "{ \"result\": \"_ErrorInvalidInput\", \"error\": \"Invalid string member value for element \\\"delayTimer\\\"\" }"
+      },
+      "schema_hint": {
+        "kind": "type_mismatch",
+        "observed_type": "string",
+        "suggested_types": [
+          "integer",
+          "number",
+          "boolean",
+          "null",
+          "array",
+          "object"
+        ],
+        "evidence": "{ \"result\": \"_ErrorInvalidInput\", \"error\": \"Invalid string member value for element \\\"delayTimer\\\"\" }"
+      }
+    },
+    {
+      "http_status": 200,
+      "resp": "{ \"result\": \"_ErrorInvalidInput\", \"error\": \"Invalid string member value for element \\\"delayTimer\\\"\" }",
+      "delayTimer_type": "string",
+      "value": ";id>/tmp/ln1400_oracle_pwn;#",
+      "oracle": {
+        "schema": "mango-request-oracle/1",
+        "verdict": "invalid_input",
+        "valid_for_no_crash": false,
+        "handler_reached": null,
+        "source_reached": null,
+        "sink_wrapper_reached": null,
+        "http_status": 200,
+        "evidence": "{ \"result\": \"_ErrorInvalidInput\", \"error\": \"Invalid string member value for element \\\"delayTimer\\\"\" }"
+      },
+      "schema_hint": {
+        "kind": "type_mismatch",
+        "observed_type": "string",
+        "suggested_types": [
+          "integer",
+          "number",
+          "boolean",
+          "null",
+          "array",
+          "object"
+        ],
+        "evidence": "{ \"result\": \"_ErrorInvalidInput\", \"error\": \"Invalid string member value for element \\\"delayTimer\\\"\" }"
+      }
+    },
+    {
+      "http_status": 200,
+      "resp": "{\"result\":\"OK\"}",
+      "delayTimer_type": "integer",
+      "value": 0,
+      "oracle": {
+        "schema": "mango-request-oracle/1",
+        "verdict": "unknown",
+        "valid_for_no_crash": false,
+        "handler_reached": null,
+        "source_reached": null,
+        "sink_wrapper_reached": null,
+        "http_status": 200,
+        "evidence": "{\"result\":\"OK\"}"
+      }
+    },
+    {
+      "http_status": 200,
+      "resp": "{\"result\":\"OK\"}",
+      "delayTimer_type": "integer",
+      "value": 1,
+      "oracle": {
+        "schema": "mango-request-oracle/1",
+        "verdict": "unknown",
+        "valid_for_no_crash": false,
+        "handler_reached": null,
+        "source_reached": null,
+        "sink_wrapper_reached": null,
+        "http_status": 200,
+        "evidence": "{\"result\":\"OK\"}"
+      }
+    }
+  ],
+  "typed_variants_from_schema_hint": [
+    {
+      "type": "integer",
+      "value": 0
+    },
+    {
+      "type": "integer",
+      "value": 1
+    },
+    {
+      "type": "integer",
+      "value": -1
+    },
+    {
+      "type": "integer",
+      "value": 2147483647
+    },
+    {
+      "type": "boolean",
+      "value": true
+    }
+  ],
+  "conclusion": "string payload is invalid_input before handler; integer candidates return OK; no command-injection crash/marker was observed."
+}
