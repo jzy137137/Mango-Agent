@@ -115,6 +115,42 @@ class TestCoverageFeedback(unittest.TestCase):
             self.assertEqual(calls[0], "abc")
             self.assertIn("0", calls)
 
+    def test_guard_required_field_mutation_adds_funcname(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            req = {"param": "x", "value": "abc", "body": "x=abc"}
+            dynamic = {
+                "measurements": {"rootfs": tmp, "binary": "httpd"},
+                "results": [{
+                    "function": "formSetCfm", "chain_index": 0,
+                    "verdict": "dynamic_no_crash", "sink_category": "bof",
+                    "source_param": "x", "rows": [{"req": req}]}],
+            }
+            (folder / "dynamic.json").write_text(
+                json.dumps(dynamic), encoding="utf-8")
+            report = {"flow": {"chains": [{
+                "guard": 'char *v = sub_2BA8C(a1, "funcname"); '
+                         'if (!strcmp(v, "save_list_data")) { }'}]}}
+            (folder / "report.json").write_text(
+                json.dumps(report), encoding="utf-8")
+            calls = []
+
+            def fake_collect(request, **kwargs):
+                calls.append(request.get("body", ""))
+                if "funcname=save_list_data" in request.get("body", ""):
+                    return {"ok": True, "pcs": {1, 2}, "exit": -11}
+                return {"ok": True, "pcs": {1}, "exit": None}
+
+            with mock.patch.object(cf.dynamic_coverage, "collect_for_request",
+                                   side_effect=fake_collect):
+                doc = cf.run_for_folder(folder, max_length=4096,
+                                        max_rounds=4, log=lambda *a: None)
+            chain = doc["chains"][0]
+            self.assertTrue(chain["positive"])
+            self.assertTrue(any("funcname=save_list_data" in c for c in calls))
+            self.assertTrue(any(m.get("fields", {}).get("funcname") == "save_list_data"
+                                for m in chain.get("field_mutations", [])))
+
 
 if __name__ == "__main__":
     unittest.main()

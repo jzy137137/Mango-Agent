@@ -24,3 +24,15 @@
 
 - `tests/test_dynamic_coverage_feedback.py` 新增 schema mutation test（integer 0 触发 crash）
 - 全量 569 passed / 4 skipped
+
+
+## guard required fields / 字段依赖
+
+- `dynamic_coverage_feedback.run_for_folder()` 读 `report.json`
+- 用现有 `guard_fields.field_candidates()` 抽 guard 依赖（例如
+  `funcname=save_list_data`、`strlen(funcpara2)>4`）
+- 对每个额外字段组合，用 `dynamic_poc_assist.build_candidate_request()` 重组请求，
+  再跑 `dynamic_coverage.collect_for_request`
+- 结果记入 `field_mutations`；任一候选 crash → chain positive
+- 无 report 或没有额外字段时，原流程不变
+- 全量 570 passed / 4 skipped

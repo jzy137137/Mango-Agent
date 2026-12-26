@@ -146,6 +146,57 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
             doc["error"] = base.get("error") or "base coverage collection failed"
             document["chains"].append(doc)
             continue
+        report_path = folder / "report.json"
+        report = {}
+        if report_path.is_file():
+            try:
+                report = json.loads(report_path.read_text(encoding="utf-8"))
+            except Exception:                                  # noqa: BLE001
+                report = {}
+        if report:
+            try:
+                from mango.dynamic.dynamic_poc_assist import build_candidate_request
+                from mango.dynamic.guard_fields import field_candidates
+                param = str(request.get("param") or "")
+                guard_variants = field_candidates(
+                    report, value, source_param=param or None,
+                    max_candidates=8)
+            except Exception:                                  # noqa: BLE001
+                guard_variants = []
+            mutations = []
+            for fields in guard_variants:
+                if not isinstance(fields, dict):
+                    continue
+                if not any(k != param for k in fields):
+                    continue
+                try:
+                    candidate = build_candidate_request(
+                        request, {"param": param, "value": value,
+                                  "fields": fields})
+                    got = dynamic_coverage.collect_for_request(
+                        candidate, arch=arch, rootfs=rootfs, binary=binary,
+                        host=host, port=port, bootstrap_path=bootstrap_path,
+                        timeout=timeout, dfilter=dfilter)
+                except Exception as exc:                       # noqa: BLE001
+                    mutations.append({"fields": fields, "error": repr(exc)})
+                    continue
+                pcs = set(got.get("pcs") or [])
+                new_pcs = pcs - seen
+                status = _row_status(got)
+                mutations.append({
+                    "fields": fields, "pcs": len(pcs), "new_pcs": len(new_pcs),
+                    "status": status, "bytes": got.get("bytes")})
+                log(f"      field guard {sorted(fields)[:5]} -> pcs={len(pcs)} "
+                    f"new={len(new_pcs)} status={status}")
+                if status == "crash":
+                    doc["positive"] = True
+                    break
+                seen |= pcs
+            if mutations:
+                doc["field_mutations"] = mutations
+            if doc.get("positive"):
+                document["chains"].append(doc)
+                continue
         hint = None
         for row in rows:
             outcome = row.get("result") or {}
