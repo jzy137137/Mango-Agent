@@ -1,0 +1,106 @@
+# DeepSeek Analyst Harness 模块（正式版）
+
+日期：2026-12-26。
+
+适用场景：**已获授权的高校固件安全测试/漏洞研究**。只在隔离的 Linux VM + 本地
+rootfs 副本上运行；不要对未授权网络设备使用。
+
+## 模块
+
+- 代码：`mango/dynamic/deepseek_analyst.py`
+- 测试：`tests/test_deepseek_analyst.py`（6 个）
+- 负责：DeepSeek API 工具循环 → 诊断 adapter 失败 → 自动修复/自动入口
+  fallback → 直到 `http_status 200` accepted
+
+## 两个工具
+
+| 工具 | 作用 |
+|---|---|
+| `shell` | 在 rootfs 旁边跑诊断命令（默认本地 `bash -c`） |
+| `submit_adapter` | 带 snapshot 执行完整 adapter，返回压缩结果 |
+
+## 确定性自动修复（不靠模型想起来）
+
+`DeepSeekAnalyst._execute()` 自动做：
+
+1. **缺失设备文件**：failure 文本含 `...: No such file or directory`（如
+   `/dev/nvram`）→ 在 adapter 开头插入空文件 `write_text`
+2. **wait_port timeout**：把 `wait_port` 的 `timeout` 提到 40 并重跑
+3. **HTTP 入口 fallback**：`authenticated_http_request` 报 `RemoteDisconnected`
+   时依次试 `/login.cgi`、`/index.asp`、`/login.asp`、`/index.html`、
+   `/Main_Login.asp`
+
+始终固定 `acceptance=[{"kind":"http_status","status":200}]`，防止模型自己把
+验收条件改弱。
+
+## CLI
+
+```powershell
+python -X utf8 -m mango.dynamic.deepseek_analyst `
+  --rootfs D:\vm\rootfs `
+  --initial-adapter runs\runtime-agent-smoke\ac68u_adapter1b.json `
+  --config config.hybrid-deepseek.json `
+  --ledger runs\deepseek-analyst-ledger.json `
+  --result runs\deepseek-analyst-result.json `
+  --max-rounds 30 `
+  --max-total-tokens 300000
+```
+
+- 需要可用的 DeepSeek key（`agent.model_settings` 会读 DPAPI/环境）。
+- `--acceptance` 可传 JSON 数组覆盖默认 `http_status 200`。
+- `--temperature` 默认 0.25（避免 deterministic 重复）。
+- 实际执行 adapter/snapshot 需要 **Linux**（qemu-user/chroot）；Windows 上通常
+  只做单元测试，动态 run 建议在 VM 里跑这个模块。
+
+## Python API（远程 VM / 自定义执行环境）
+
+```python
+from mango.dynamic.deepseek_analyst import DeepSeekAnalyst
+from mango.dynamic.online_client import OnlineChatClient
+
+chat = OnlineChatClient(config, max_calls=30, max_total_tokens=300000,
+                        ledger_path="runs/analyst-ledger.json")
+
+analyst = DeepSeekAnalyst(
+    rootfs, config, initial_adapter, chat,
+    attempt_fn=my_attempt_fn,   # (adapter)->result；可走 SSH/VM
+    shell_fn=my_shell_fn,       # (command)->{exit_code,stdout}
+    max_rounds=30,
+)
+result = analyst.run()
+print(result["status"], result["usage"])
+```
+
+`attempt_fn` / `shell_fn` 可注入，方便接到 SSH VM、容器或自己的 snapshot 层。
+未注入时默认用本地 `AdapterExecutor` + `bash`。
+
+## 结果对象
+
+- `status`: `accepted` / `budget_exhausted`
+- `turns`: 模型调用轮数
+- `adapter`: 最终（含自动修复后的）adapter
+- `events`: 每次 tool 调用/失败/自动修复记录
+- `usage`: `{calls, total_tokens, usages}`
+- `messages`: 完整对话 transcript
+
+## 试验数据（AC68U，严格版）
+
+- fresh rootfs，无 AC68U 专项 hints，无人工 nudge/路径提示
+- **18 calls / 192,077 tokens**
+- 4 次 submit：自动补 `/dev/nvram` → 两次自动提高 wait_port timeout →
+  自动入口 fallback `/` → `/login.cgi` → **HTTP 200 accepted**
+- 证据：`docs/evidence/2026-12-26-deepseek-analyst-v4-strict-ac68u/`
+- 提交：`3d6c931`
+
+## 已知边界
+
+- 目前只在 ASUS RT-AC68U 上做过完整盲测；其它系列需要另行验证。
+- 成本 192k tokens，未达 50k 目标；成本优化仍是后续工作。
+- `auto_repair` 规则是通用启发，不保证适配所有固件；模型仍负责探索。
+
+## 测试
+
+```powershell
+python -X utf8 -m unittest tests.test_deepseek_analyst -v   # 6 passed
+python -X utf8 -m unittest discover -s tests -p "test_*.py" # 522 passed / 4 skipped
+```

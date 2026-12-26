@@ -1,0 +1,140 @@
+import json
+import unittest
+from pathlib import Path
+
+from mango.dynamic.deepseek_analyst import (
+    DeepSeekAnalyst, _auto_repair, _http_remote_disconnect,
+)
+
+
+def _adapter(path="/"):
+    return {
+        "name": "t", "goal": "g",
+        "probe": [{"kind": "wait_path",
+                   "args": {"path": "usr/sbin/httpd", "timeout": 1}}],
+        "actions": [{"name": "a", "steps": [
+            {"kind": "http_request",
+             "args": {"method": "GET", "path": path, "port": 80}}]}],
+    }
+
+
+def _adapter_with_wait_port(timeout=10):
+    a = _adapter()
+    a["actions"].insert(0, {"name": "wait", "steps": [
+        {"kind": "wait_port", "args": {"port": 80, "timeout": timeout}}]})
+    return a
+
+
+def _remote_disconnect(adapter):
+    path = adapter["actions"][0]["steps"][0]["args"]["path"]
+    return {"status": "step_failed",
+            "failed_action": "authenticated_http_request",
+            "acceptance": None,
+            "history": [{"action": "authenticated_http_request",
+                         "kind": "http_request",
+                         "step": {"kind": "http_request",
+                                  "args": {"path": path}},
+                         "error": "RemoteDisconnected: Remote end closed "
+                                  "connection without response"}]}
+
+
+def _accepted(adapter):
+    path = adapter["actions"][-1]["steps"][-1]["args"]["path"]
+    return {"status": "accepted",
+            "acceptance": {"present": True, "passed": True,
+                           "checks": [{"kind": "http_status", "ok": True}]},
+            "history": [{"action": "authenticated_http_request",
+                         "kind": "http_request",
+                         "step": {"kind": "http_request",
+                                  "args": {"path": path}},
+                         "result": {"ok": True, "status": 200}}]}
+
+
+class _ScriptedChat:
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.calls = 0
+
+    def __call__(self, config, messages, *, max_tokens=None, temperature=None):
+        if self.calls < len(self.replies):
+            reply = self.replies[self.calls]
+            self.calls += 1
+            return reply
+        return json.dumps({"tool": "submit_adapter", "adapter": _adapter()})
+
+
+class TestAutoRepair(unittest.TestCase):
+    def test_auto_repair_adds_dev_nvram(self):
+        d = {"status": "step_failed",
+             "failed_action": "bootstrap_nvram_admin_defaults",
+             "history": [{"error": "chroot: /dev/nvram: No such file or directory"}]}
+        fixed, reason = _auto_repair(_adapter(), d)
+        self.assertEqual(reason, "add_empty_dev_nvram")
+        self.assertEqual(fixed["actions"][0]["name"], "ensure_devices")
+        self.assertEqual(fixed["actions"][0]["steps"][0]["args"]["path"],
+                         "dev/nvram")
+
+    def test_auto_repair_raises_wait_port_timeout(self):
+        d = {"status": "step_failed", "failed_action": "start_httpd_service",
+             "history": [{"step": {"kind": "wait_port"},
+                          "result": {"ok": False, "error": "port timed out"}}]}
+        fixed, reason = _auto_repair(_adapter_with_wait_port(10), d)
+        self.assertEqual(reason, "raise_wait_port_timeout_40")
+        wait = [s for a in fixed["actions"] for s in a["steps"]
+                if s.get("kind") == "wait_port"][0]
+        self.assertEqual(wait["args"]["timeout"], 40)
+
+    def test_http_remote_disconnect_detected(self):
+        self.assertTrue(_http_remote_disconnect(_remote_disconnect(_adapter())))
+        self.assertFalse(_http_remote_disconnect(_accepted(_adapter())))
+
+
+class TestDeepSeekAnalyst(unittest.TestCase):
+    def _analyst(self, chat, attempt, shell=None):
+        return DeepSeekAnalyst(
+            Path("/tmp/rootfs"), {}, _adapter("/"), chat,
+            attempt_fn=attempt,
+            shell_fn=shell or (lambda c: {"exit_code": 0, "stdout": ""}))
+
+    def test_endpoint_fallback_accepts_next_path(self):
+        def attempt(adapter):
+            path = adapter["actions"][-1]["steps"][-1]["args"]["path"]
+            if path == "/login.cgi":
+                return _accepted(adapter)
+            return _remote_disconnect(adapter)
+
+        a = self._analyst(_ScriptedChat([]), attempt)
+        res, note = a._endpoint_fallback(_adapter("/"),
+                                         _remote_disconnect(_adapter("/")))
+        self.assertEqual(note, "endpoint_fallback / -> /login.cgi")
+        self.assertEqual(res["status"], "accepted")
+
+    def test_run_scripted_accepts(self):
+        chat = _ScriptedChat([json.dumps({"tool": "submit_adapter",
+                                          "adapter": _adapter()})])
+        a = self._analyst(chat, lambda ad: _accepted(ad))
+        result = a.run()
+        self.assertEqual(result["status"], "accepted")
+        self.assertEqual(result["turns"], 1)
+
+    def test_duplicate_shell_not_reexecuted(self):
+        called = []
+
+        def shell(cmd):
+            called.append(cmd)
+            return {"exit_code": 0, "stdout": "ok"}
+
+        replies = [
+            json.dumps({"tool": "shell", "command": "ls /"}),
+            json.dumps({"tool": "shell", "command": "ls /"}),
+            json.dumps({"tool": "submit_adapter", "adapter": _adapter()}),
+        ]
+        a = self._analyst(_ScriptedChat(replies),
+                          lambda ad: _accepted(ad), shell=shell)
+        result = a.run()
+        self.assertEqual(result["status"], "accepted")
+        self.assertEqual(called, ["ls /"])
+
+
+if __name__ == "__main__":
+    unittest.main()
