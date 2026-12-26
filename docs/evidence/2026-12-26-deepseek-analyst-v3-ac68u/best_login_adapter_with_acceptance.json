@@ -1,0 +1,311 @@
+{
+  "name": "asus_httpd_bootstrap_auth",
+  "goal": "Start httpd with emulated nvram and admin auth, reach authenticated HTTP 200.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "wait_path",
+      "args": {
+        "path": "usr/sbin/httpd",
+        "timeout": 1
+      }
+    },
+    {
+      "name": "check_httpd_port",
+      "kind": "wait_port",
+      "args": {
+        "port": 80,
+        "host": "127.0.0.1"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create runtime dirs incl. lock.",
+      "preconditions": [],
+      "effect": "Runtime dirs exist.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/var"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/home"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/opt"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/media"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/mnt"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/share"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/var/wwwext"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/lighttpd"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/lighttpd/uploads"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/lighttpd/www"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/var/log"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/var/spool"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/var/lib"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/var/lib/misc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/home/root"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/var/lock"
+          }
+        }
+      ],
+      "evidence": [
+        "home",
+        "etc",
+        "root",
+        "opt",
+        "var",
+        "media",
+        "mnt"
+      ]
+    },
+    {
+      "name": "install_qemu_arm_static",
+      "description": "Copy qemu-arm-static.",
+      "preconditions": [],
+      "effect": "qemu present.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-arm-static",
+            "dst": "qemu-arm-static"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd"
+      ]
+    },
+    {
+      "name": "bootstrap_nvram_and_devices",
+      "description": "Provide /dev/nvram, /dev/null, /dev/urandom, nvram lock and defaults.",
+      "preconditions": [
+        "prepare_runtime_dirs"
+      ],
+      "effect": "devices and defaults exist.",
+      "steps": [
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "dev/nvram",
+            "text": ""
+          }
+        },
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "dev/null",
+            "text": ""
+          }
+        },
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "dev/urandom",
+            "text": ""
+          }
+        },
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "tmp/var/etc/nvram.conf",
+            "text": "http_username=admin\nhttp_passwd=admin\n"
+          }
+        },
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "tmp/var/nvram.lock",
+            "text": ""
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/nvram"
+      ]
+    },
+    {
+      "name": "install_openssl_cnf",
+      "description": "Provide openssl.cnf so httpd cert generation succeeds.",
+      "preconditions": [
+        "prepare_runtime_dirs"
+      ],
+      "effect": "/etc/openssl.cnf exists.",
+      "steps": [
+        {
+          "kind": "copy_file",
+          "args": {
+            "src": "rom/etc/openssl.cnf",
+            "dst": "tmp/etc/openssl.cnf"
+          }
+        }
+      ],
+      "evidence": [
+        "rom/etc/openssl.cnf",
+        "usr/sbin/httpd"
+      ]
+    },
+    {
+      "name": "start_httpd_service",
+      "description": "Start httpd and wait for port 80.",
+      "preconditions": [
+        "prepare_runtime_dirs",
+        "install_qemu_arm_static",
+        "bootstrap_nvram_and_devices",
+        "install_openssl_cnf"
+      ],
+      "effect": "httpd listening on 80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "usr/sbin/httpd"
+            ]
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1",
+            "timeout": 45
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd"
+      ]
+    },
+    {
+      "name": "authenticated_http_request",
+      "description": "Authenticated GET / with admin:admin.",
+      "preconditions": [
+        "start_httpd_service"
+      ],
+      "effect": "HTTP 200.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.cgi",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {
+              "Authorization": "Basic YWRtaW46YWRtaW4="
+            },
+            "body": "",
+            "auth": {
+              "username": "admin",
+              "password": "admin"
+            }
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd"
+      ]
+    }
+  ],
+  "other": {},
+  "acceptance": [
+    {
+      "kind": "http_status",
+      "status": 200
+    }
+  ]
+}

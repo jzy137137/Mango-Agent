@@ -52,7 +52,7 @@ class OnlineChatClient:
         base = base.rstrip("/")
         return (base if base.endswith("/v1") else base + "/v1") + "/chat/completions"
 
-    def __call__(self, config, messages, *, max_tokens=None):
+    def __call__(self, config, messages, *, max_tokens=None, temperature=None):
         if self.calls >= self.max_calls:
             raise OnlineBudgetExceeded(f"max_calls={self.max_calls} reached")
         if self.total_tokens >= self.max_total_tokens:
@@ -63,7 +63,7 @@ class OnlineChatClient:
         payload = {
             "model": model,
             "messages": messages,
-            "temperature": 0,
+            "temperature": 0 if temperature is None else temperature,
             "max_tokens": int(max_tokens or 1200),
         }
         # Windows command lines are capped; long transcripts must go through
