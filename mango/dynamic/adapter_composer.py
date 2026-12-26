@@ -1,0 +1,122 @@
+"""Compose a draft adapter from StagedDiscoveryAgent facts, then ground-check it."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from mango.dynamic.discovery_agent import DiscoveryWorkspace, validate_adapter
+from mango.dynamic.runtime_agent import (
+    RuntimeAgentError, chat_completion, extract_json_object,
+)
+from mango.dynamic.staged_discovery import StagedDiscoveryAgent
+
+
+SYSTEM_PROMPT = (
+    "You are Mango Adapter Composer. From ONLY the supplied firmware evidence, "
+    "propose a conservative adapter JSON. Output ONLY one JSON object with: "
+    "name, goal, probe (non-empty list of {name,kind,args}), actions "
+    "(non-empty list of {name,description,preconditions,effect,"
+    "steps:[{kind,args}],evidence:[paths]}). Use minimal evidence-backed "
+    "actions. Do not invent a full exploit; the goal is to start the main HTTP "
+    "service, satisfy its runtime dependencies/admin auth, then reach an "
+    "authenticated request. Do not output prose. Every evidence path and every "
+    "step must reference an explicit observed path or a supported operation."
+)
+
+
+def _evidence_paths(value):
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list):
+        out = []
+        for item in value:
+            out.extend(_evidence_paths(item))
+        return out
+    if isinstance(value, dict):
+        out = []
+        for key in ("paths", "path", "file"):
+            if key in value:
+                out.extend(_evidence_paths(value[key]))
+        return out
+    return []
+
+
+class AdapterComposer:
+    def __init__(self, config, workspace: DiscoveryWorkspace, *,
+                 log=None, chat=None):
+        self.config = config
+        self.workspace = workspace
+        self.log = log or (lambda *a, **k: None)
+        self.chat = chat or chat_completion
+
+    def compose(self, staged_result: dict) -> dict:
+        payload = {
+            "facts": staged_result.get("facts", {}),
+            "briefing": {
+                "dangling_symlinks": staged_result.get("briefing", {}).get(
+                    "dangling_symlinks", [])[:25],
+                "system_defaults_admin_lines": staged_result.get("briefing", {}).get(
+                    "system_defaults_admin_lines", []),
+                "jnap_action_urls": staged_result.get("briefing", {}).get(
+                    "jnap_action_urls", [])[:20],
+            },
+            "goal": "propose a bootstrap/auth adapter for the main HTTP/JNAP service",
+        }
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+        ]
+        try:
+            reply = self.chat(self.config, messages,
+                              max_tokens=int(self.config.get(
+                                  "adapter_composer_max_tokens", 1200)))
+            raw = extract_json_object(reply)
+            adapter = validate_adapter(raw)
+        except Exception as exc:
+            return {"status": "adapter_invalid",
+                    "error": f"{type(exc).__name__}: {exc}"}
+        warnings = self.grounding_warnings(adapter)
+        return {"status": "adapter_proposed", "adapter": adapter,
+                "warnings": warnings, "accepted": not warnings}
+
+    def grounding_warnings(self, adapter: dict) -> list[str]:
+        warnings = []
+        for i, action in enumerate(adapter.get("actions", [])):
+            name = action.get("name", f"#{i}")
+            for path in _evidence_paths(action.get("evidence")):
+                if not isinstance(path, str):
+                    warnings.append(f"{name}: non-string evidence path")
+                    continue
+                if "${" in path or "*" in path:
+                    warnings.append(f"{name}: unresolved/template evidence path {path!r}")
+                elif not self.workspace.stat_path(path.lstrip("/")).get("exists"):
+                    warnings.append(f"{name}: evidence path does not exist: {path}")
+            if not action.get("evidence"):
+                warnings.append(f"{name}: no evidence paths")
+        return warnings
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", default="local-model/config.local.7b.live.json")
+    parser.add_argument("--rootfs", required=True)
+    parser.add_argument("--result", default="")
+    args = parser.parse_args(argv)
+    config = json.loads(Path(args.config).read_text(encoding="utf-8-sig"))
+    workspace = DiscoveryWorkspace(args.rootfs)
+    staged = StagedDiscoveryAgent(config, workspace, log=print).run()
+    if staged.get("status") != "facts_extracted":
+        result = {"status": "fact_stage_failed", "staged": staged}
+    else:
+        comp = AdapterComposer(config, workspace, log=print).compose(staged)
+        result = {"staged": staged, **comp}
+    text = json.dumps(result, ensure_ascii=False, indent=2)
+    if args.result:
+        Path(args.result).write_text(text, encoding="utf-8")
+    print(text[-2000:])
+    return 0 if result.get("status") == "adapter_proposed" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -126,3 +126,26 @@
 结论：**7B 在窄问题事实抽取上明显可行**（之前 16 轮自由探索为 0 adapter），
 下一步是把 facts + briefing 自动拼成 executable adapter（还需 adapter composer /
 executor 以及自动验收）。
+
+
+## Round 4: AdapterComposer——facts → adapter draft（schema 行，但未通过 grounding）
+
+新增 `mango/dynamic/adapter_composer.py`：
+- 输入 StagedDiscoveryAgent 的 facts + briefing
+- 7B 输出 `{name,goal,probe,actions}`（每个 action 可带 description/preconditions/effect/steps/evidence）
+- 用 `validate_adapter` 校验最小 schema
+- `grounding_warnings()` 检查 evidence：未解析 `${...}`、通配符、路径不存在、无 evidence
+
+真实 7B composer 试探（host-side，使用 staged2 的真实 facts）：
+- `name=HTTP Service Bootstrap`
+- 1 个 probe（GET `http://localhost:80/.htpasswd`）
+- 2 个 action：`StartHTTPService` / `AuthenticateAdmin`
+- schema 通过（status=adapter_proposed）
+- **accepted=false**：
+  - AuthenticateAdmin 的 evidence 用了 `${SYSCFG_http_admin_password}` / `${SYSCFG_http_admin_user}`（未解析）
+  - step 是 `kind=execute` 的 `service_httpd start`，不是已实现的通用 executor 可执行操作
+  - 没有真正运行 probe/actions，因此没有“自动验收”
+
+结论：从 facts 自动“写出 adapter 草案”现在可行；但“可执行 + 自动验收”仍缺一层：
+需要把 step kinds 映射到真实通用执行器（或让模型只用已支持的原语），并把 grounding warnings
+反馈给模型重写。本轮不把它当完成，goal active。

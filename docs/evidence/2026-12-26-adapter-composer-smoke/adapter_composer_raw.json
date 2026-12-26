@@ -1,0 +1,84 @@
+{
+  "name": "HTTP Service Bootstrap",
+  "goal": "Start the main HTTP service and authenticate as admin",
+  "probe": [
+    {
+      "name": "CheckHTTPAdminAuth",
+      "kind": "probe",
+      "args": {
+        "url": "http://localhost:80/.htpasswd",
+        "method": "GET"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "StartHTTPService",
+      "description": "Start the main HTTP service",
+      "preconditions": [
+        {
+          "name": "CheckHTTPAdminAuth",
+          "kind": "probe",
+          "args": {
+            "url": "http://localhost:80/.htpasswd",
+            "method": "GET"
+          }
+        }
+      ],
+      "effect": "httpd service started",
+      "steps": [
+        {
+          "kind": "execute",
+          "args": {
+            "command": "service_httpd start"
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "paths": [
+            "/etc/init.d/service_httpd/httpd_functions.sh"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "AuthenticateAdmin",
+      "description": "Authenticate as admin user",
+      "preconditions": [
+        {
+          "name": "StartHTTPService",
+          "kind": "action",
+          "args": {}
+        }
+      ],
+      "effect": "admin authentication successful",
+      "steps": [
+        {
+          "kind": "execute",
+          "args": {
+            "command": "echo -n 'admin:admin' | base64"
+          }
+        },
+        {
+          "kind": "http",
+          "args": {
+            "url": "http://localhost:80/",
+            "method": "GET",
+            "headers": {
+              "Authorization": "Basic $(echo -n 'admin:admin' | base64)"
+            }
+          }
+        }
+      ],
+      "evidence": [
+        {
+          "paths": [
+            "/etc/${SYSCFG_http_admin_password}",
+            "/etc/${SYSCFG_http_admin_user}"
+          ]
+        }
+      ]
+    }
+  ]
+}
