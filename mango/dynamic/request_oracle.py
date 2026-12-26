@@ -37,11 +37,17 @@ def _unpack_reach(reach):
             "handler_reached": _tri(reached.get("handler")),
             "source_reached": _tri(reached.get("source")),
             "sink_wrapper_reached": _tri(reached.get("sink_wrapper")),
+            "source_function_reached": _tri(reached.get("source_function")),
+            "sink_function_reached": _tri(reached.get("sink_function")),
+            "source_sink_function_reached": _tri(reached.get("source_sink_function")),
         }
     return {
         "handler_reached": _tri(reach.get("handler_reached")),
         "source_reached": _tri(reach.get("source_reached")),
         "sink_wrapper_reached": _tri(reach.get("sink_wrapper_reached")),
+        "source_function_reached": _tri(reach.get("source_function_reached")),
+        "sink_function_reached": _tri(reach.get("sink_function_reached")),
+        "source_sink_function_reached": _tri(reach.get("source_sink_function_reached")),
     }
 
 
@@ -102,6 +108,9 @@ def classify_attempt(attempt: dict | None = None, reach: dict | None = None) -> 
         "handler_reached": handler,
         "source_reached": source,
         "sink_wrapper_reached": sink,
+        "source_function_reached": info.get("source_function_reached"),
+        "sink_function_reached": info.get("sink_function_reached"),
+        "source_sink_function_reached": info.get("source_sink_function_reached"),
         "http_status": attempt.get("http_status", attempt.get("status")),
         "evidence": text[:300],
     }

@@ -31,3 +31,22 @@ python3 -m mango.dynamic.auto_loop /home/vboxuser/ac20-auto-loop/C0002-a0 \
 下一步要补 source/sink 的静态地址元数据或对 handler 下游做进一步 taint/guard 分析。
 
 证据：`docs/evidence/2026-12-27-ac20-c0002-oracle/{auto-loop,reachability}.json`
+
+
+## 函数级 containment（Round 9）
+
+C0002 report 没有 exact source/sink 断点地址，但 source.location.function_address 和
+sink.function_address 都是 `0x478164`。现在 `breakpoints_for` 会 fallback 到函数级角色：
+
+- source_function / sink_function（地址不同时）
+- source_sink_function（同一地址，避免同一地址重复 breakpoint）
+
+重跑 auto_loop --reachability 后：
+
+- handler hit=1
+- source_sink_function hit=1（0x478164）
+- exact source/sink 仍为 None
+- oracle 仍为 `reached_handler_no_sink`、valid_for_no_crash=false
+
+含义：包含 source 和 sink 的函数已经被执行，但还不能说 exact source 读取或 sink 调用发生了。
+这为下一步在该函数内做地址级/代码级分析提供了直接证据。

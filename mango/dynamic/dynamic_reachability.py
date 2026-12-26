@@ -23,6 +23,7 @@ from mango.dynamic import dynamic_runner
 SCHEMA = "mango-dynamic-reachability/1"
 HIT_PREFIX = "MANGO_REACH_HIT "
 ROLES = ("handler", "source", "sink_wrapper")
+FUNCTION_ROLES = ("source_function", "sink_function", "source_sink_function")
 
 
 def parse_address(value) -> int | None:
@@ -54,10 +55,28 @@ def breakpoints_for(report: dict, result: dict) -> dict[str, int]:
     chains = (report.get("flow") or {}).get("chains") or []
     chain_index = result.get("chain_index")
     if isinstance(chain_index, int) and 0 <= chain_index < len(chains):
-        sink = (chains[chain_index].get("sink") or {})
+        chain = chains[chain_index]
+        sink = (chain.get("sink") or {})
         wrapper = parse_address(sink.get("wrapper") or sink.get("api"))
         if wrapper and wrapper != points.get("handler"):
             points["sink_wrapper"] = wrapper
+        source_info = chain.get("source") or {}
+        source_fn = parse_address(
+            (source_info.get("location") or {}).get("function_address")
+            or source_info.get("function_address"))
+        sink_fn = parse_address(sink.get("function_address")
+                                or (sink.get("location") or {}).get("function_address"))
+        if (source_fn and sink_fn and source_fn == sink_fn
+                and "source" not in points and "sink_wrapper" not in points
+                and source_fn != handler):
+            points["source_sink_function"] = source_fn
+        else:
+            if ("source" not in points and source_fn and source_fn != handler
+                    and source_fn != points.get("sink_wrapper")):
+                points["source_function"] = source_fn
+            if ("sink_wrapper" not in points and sink_fn and sink_fn != handler
+                    and sink_fn != points.get("source")):
+                points["sink_function"] = sink_fn
     return points
 
 
@@ -228,7 +247,7 @@ def _chain_summary(rows: list[dict]) -> dict:
         "rows_ok": len(ok_rows),
         "row_errors": failed_rows,
     }
-    for role in ROLES:
+    for role in ROLES + FUNCTION_ROLES:
         applicable = [
             row.get("probe") or {} for row in rows
             if role in ((row.get("probe") or {}).get("breakpoints") or {})]
@@ -416,7 +435,7 @@ def run_for_folder(folder, *, binary: str | None = None,
         })
     chains = result["chains"]
     role_counts = {}
-    for role in ROLES:
+    for role in ROLES + FUNCTION_ROLES:
         role_counts[f"{role}_reached_chains"] = sum(
             1 for c in chains if c["summary"].get(f"{role}_reached") is True)
         role_counts[f"{role}_not_reached_chains"] = sum(

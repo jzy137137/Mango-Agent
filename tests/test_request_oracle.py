@@ -46,6 +46,15 @@ class TestRequestOracle(unittest.TestCase):
             "handler_reached": True, "sink_wrapper_reached": True}})
         self.assertEqual(r["verdict"], "reached_sink_no_crash")
 
+    def test_function_level_hit_does_not_promote_to_sink(self):
+        r = classify_attempt({"http_status": 200, "resp": "ok"}, {
+            "handler_reached": True, "source_reached": None,
+            "sink_wrapper_reached": None,
+            "source_sink_function_reached": True})
+        self.assertEqual(r["verdict"], "reached_handler_no_sink")
+        self.assertFalse(r["valid_for_no_crash"])
+        self.assertTrue(r["source_sink_function_reached"])
+
     def test_schema_hints_for_invalid_string_member(self):
         h = schema_hints("_ErrorInvalidInput: Invalid string member value")
         self.assertEqual(h["kind"], "type_mismatch")

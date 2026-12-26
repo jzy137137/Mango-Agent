@@ -43,6 +43,28 @@ class TestDynamicReachability(unittest.TestCase):
         self.assertIn("MANGO_REACH_HIT sink_wrapper", script)
         self.assertEqual(script.count("continue"), 3)
 
+    def test_function_level_fallback_when_exact_addresses_missing(self):
+        report = {"function": "formSetPPTPServer", "address": "0x478690",
+                  "flow": {"chains": [{
+                      "source": {"api": "websGetVar",
+                                 "location": {"function_address": "0x478164"}},
+                      "sink": {"api": "sprintf",
+                               "function_address": "0x478164"}}]}}
+        result = {"chain_index": 0, "address": "0x478690",
+                  "source": "websGetVar"}
+        points = reach.breakpoints_for(report, result)
+        self.assertEqual(points, {"handler": 0x478690,
+                                  "source_sink_function": 0x478164})
+        rows = [{"probe": {
+            "ok": True,
+            "breakpoints": {"handler": "0x478690",
+                            "source_sink_function": "0x478164"},
+            "reached": {"handler": True, "source_sink_function": True}}}]
+        summary = reach._chain_summary(rows)
+        self.assertTrue(summary["source_sink_function_reached"])
+        self.assertIsNone(summary["source_reached"])
+        self.assertIsNone(summary["sink_wrapper_reached"])
+
     def test_hit_counting_ignores_unknown_roles(self):
         text = ("MANGO_REACH_HIT handler\nblah\nMANGO_REACH_HIT handler\n"
                 "MANGO_REACH_HIT sink_wrapper\nMANGO_REACH_HIT other\n")
