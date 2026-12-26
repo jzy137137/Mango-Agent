@@ -51,3 +51,14 @@ formsetiptv, formwifibasicset, fromaddressnat, fromnatstaticsetting, fromsetsyst
 
 - 为何 7 个旧 positive 现在 no_positive：可能是旧动态跑用了不同 payload/环境/rootfs 状态。
 - 也尚未对任意 truth 做跨固件（AC20/Tenda）批跑。
+
+
+## 后续：sink_categories 扩展未找回 lost positives
+
+AC15 profile dynamic_defaults 加入 sink_categories bof,ci,fmt 后，重跑这 7 个 lost positives：
+- 7 records，834.7s
+- `truth_positive_functions=[]`，仍 0/7 positive
+- 其余 6 个是 bof，只有 formSetIptv 是 ci（doSystemCmd）
+
+所以 sink category 过滤只救了 AC20 C0002，不是 AC15 lost positives 的主因。
+证据：`docs/evidence/2026-12-27-ac15-lost7-sinkcats/batch-summary.json`。
