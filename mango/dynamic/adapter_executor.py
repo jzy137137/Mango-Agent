@@ -8,6 +8,7 @@ failed run can be restored.
 from __future__ import annotations
 
 import argparse
+import base64
 import http.client
 import json
 import os
@@ -17,6 +18,7 @@ import subprocess
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import urljoin, urlsplit
 
 from mango.dynamic.runtime_agent import DirectorySnapshot
 
@@ -175,7 +177,8 @@ def resolve_parent_in_rootfs(root, path: str) -> Path:
 class AdapterExecutor:
     SUPPORTED = {"mkdir", "symlink", "symlink_glob", "copy_file", "copy_tree",
                  "copy_host_file", "write_text",
-                 "chroot_exec", "start_process", "wait_port", "http_request",
+                 "chroot_exec", "start_process", "wait_port", "wait_path",
+                 "http_request",
                  "ensure_dummy_interface"}
 
     def __init__(self, rootfs, *, timeout=10, http_host="127.0.0.1",
@@ -187,6 +190,7 @@ class AdapterExecutor:
         self.history = []
         self._processes = []
         self._created_interfaces = []
+        self._cookies = {}
         self.allowed_host_source_prefixes = allowed_host_source_prefixes
 
     def preflight(self, adapter: dict) -> list[str]:
@@ -342,6 +346,10 @@ class AdapterExecutor:
             raise AdapterStepError(f"host source not a file: {args['src']}")
         dst = resolve_in_rootfs(self.root, args["dst"])
         dst.parent.mkdir(parents=True, exist_ok=True)
+        if dst.exists() and not dst.is_file():
+            if dst.is_dir():
+                raise AdapterStepError(f"host copy destination is a directory: {args['dst']}")
+            dst.unlink()
         shutil.copy2(src, dst)
         return {"ok": True, "src": args["src"], "dst": args["dst"]}
 
@@ -424,33 +432,75 @@ class AdapterExecutor:
 
     def step_wait_port(self, args):
         port = int(args.get("port", self.http_port))
+        host = args.get("host", self.http_host)
         deadline = time.time() + self.timeout
         while time.time() < deadline:
             try:
-                with socket.create_connection((self.http_host, port), timeout=1):
-                    return {"ok": True, "port": port}
+                with socket.create_connection((host, port), timeout=1):
+                    return {"ok": True, "host": host, "port": port}
             except OSError:
                 time.sleep(0.2)
         return {"ok": False, "port": port, "error": "port timed out"}
 
     def step_http_request(self, args):
         port = int(args.get("port", self.http_port))
-        conn = http.client.HTTPConnection(self.http_host, port, timeout=self.timeout)
-        try:
-            headers = dict(args.get("headers") or {})
-            if args.get("auth"):
-                headers["Authorization"] = args["auth"]
-            body = args.get("body")
-            if isinstance(body, (dict, list)):
-                body = json.dumps(body)
-            conn.request(args.get("method", "GET"), args.get("path", "/"),
-                         body=body, headers=headers)
-            reply = conn.getresponse()
-            data = reply.read(20000)
-            return {"ok": 200 <= reply.status < 500, "status": reply.status,
-                    "body": data.decode(errors="replace")[:12000]}
-        finally:
-            conn.close()
+        host = args.get("host", self.http_host)
+        method = args.get("method", "GET")
+        path = args.get("path", "/")
+        headers = dict(args.get("headers") or {})
+        auth = args.get("auth")
+        if isinstance(auth, str) and auth:
+            headers["Authorization"] = auth
+        elif isinstance(auth, dict):
+            scheme = str(auth.get("type", "basic")).lower()
+            if scheme == "basic":
+                raw = f"{auth.get('username', '')}:{auth.get('password', '')}"
+                headers["Authorization"] = "Basic " + base64.b64encode(
+                    raw.encode("utf-8")).decode("ascii")
+            elif scheme == "bearer" and auth.get("token"):
+                headers["Authorization"] = "Bearer " + str(auth["token"])
+        body = args.get("body")
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body)
+        redirects = []
+        max_redirects = int(args.get("follow_redirects", 3))
+        reply = None
+        data = b""
+        for hop in range(max_redirects + 1):
+            hop_headers = dict(headers)
+            if self._cookies:
+                hop_headers.setdefault("Cookie", "; ".join(
+                    f"{k}={v}" for k, v in self._cookies.items()))
+            conn = http.client.HTTPConnection(host, port, timeout=self.timeout)
+            try:
+                conn.request(method, path, body=body, headers=hop_headers)
+                reply = conn.getresponse()
+                data = reply.read(20000)
+                response_headers = dict(reply.getheaders())
+                for raw in (reply.headers.get_all("Set-Cookie") or []):
+                    first = raw.split(";", 1)[0]
+                    if "=" in first:
+                        name, value = first.split("=", 1)
+                        self._cookies[name.strip()] = value.strip()
+            finally:
+                conn.close()
+            location = reply.getheader("Location")
+            if (reply.status in (301, 302, 303, 307, 308) and location
+                    and hop < max_redirects):
+                target = urlsplit(urljoin(f"http://{host}:{port}", location))
+                if target.hostname == host:
+                    redirects.append({"status": reply.status,
+                                      "location": location})
+                    path = target.path or "/"
+                    if target.query:
+                        path += "?" + target.query
+                    if reply.status in (301, 302, 303):
+                        method, body = "GET", None
+                    continue
+            break
+        return {"ok": 200 <= reply.status < 500, "status": reply.status,
+                "body": data.decode(errors="replace")[:12000],
+                "headers": response_headers, "redirects": redirects}
 
     def step_ensure_dummy_interface(self, args):
         name = args["name"]
@@ -475,6 +525,16 @@ class AdapterExecutor:
         if r.returncode != 0:
             raise AdapterStepError(f"cannot bring up {name}: {r.stderr[:300]}")
         return {"ok": True, "interface": name, "cidr": cidr, "created": created}
+
+    def step_wait_path(self, args):
+        path = resolve_in_rootfs(self.root, args["path"])
+        timeout = float(args.get("timeout", self.timeout))
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            if path.exists() or path.is_symlink():
+                return {"ok": True, "path": args["path"]}
+            time.sleep(0.1)
+        return {"ok": False, "path": args["path"], "error": "path timed out"}
 
     def cleanup_interfaces(self):
         for name in list(self._created_interfaces):
@@ -536,7 +596,7 @@ def main(argv=None) -> int:
     parser.add_argument("--result", default="")
     args = parser.parse_args(argv)
     adapter = json.loads(Path(args.adapter).read_text(encoding="utf-8-sig"))
-    allowed_prefixes = tuple(args.allow_host_source or ["/usr/bin/qemu-"])
+    allowed_prefixes = tuple(["/usr/bin/qemu-"] + list(args.allow_host_source or []))
     warnings = AdapterExecutor(
         args.rootfs, allowed_host_source_prefixes=allowed_prefixes).preflight(adapter)
     if warnings:
