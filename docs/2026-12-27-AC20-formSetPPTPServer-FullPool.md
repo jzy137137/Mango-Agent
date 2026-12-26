@@ -30,3 +30,11 @@ endpoints 里的相对路径缺 `/goform`。全 page pool 中带正确前缀。�
 这说明 endpoint discovery 解决了，但该 truth 函数当前 payload/guard 下未触发崩溃。
 
 证据：`docs/evidence/2026-12-27-ac20-c0002-fullpool/`
+
+
+## 后续：自动 reachability + oracle
+
+`auto_loop --reachability` 在 no_positive 后自动跑 gdb reachability：
+两条链 handler 均命中（1 次），但 source/sink 断点无静态地址 → oracle
+`reached_handler_no_sink`（sink 证据 unknown）。见
+`docs/2026-12-27-AC20-C0002-Reachability-Oracle.md`。

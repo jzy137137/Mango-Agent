@@ -8,6 +8,27 @@ from mango.dynamic import auto_loop, dynamic_runner
 
 
 class TestAutoLoop(unittest.TestCase):
+    def test_oracle_for_dynamic_uses_reachability_and_response(self):
+        dynamic = {"results": [{
+            "chain_index": 0, "function": "f", "verdict": "dynamic_no_crash",
+            "rows": [{"result": {"resp": "Invalid string member value",
+                                 "signal": "", "status": "no-crash"}}]}]}
+        reach = {"chains": [{"chain_index": 0, "summary": {
+            "handler_reached": True, "source_reached": True,
+            "sink_wrapper_reached": False}}]}
+        item = auto_loop.oracle_for_dynamic(dynamic, reach)[0]
+        self.assertEqual(item["verdict"], "invalid_input")
+        self.assertFalse(item["valid_for_no_crash"])
+
+        dynamic["results"][0]["rows"][0]["result"]["resp"] = "ok"
+        item = auto_loop.oracle_for_dynamic(dynamic, reach)[0]
+        self.assertEqual(item["verdict"], "reached_handler_no_sink")
+
+        reach["chains"][0]["summary"]["sink_wrapper_reached"] = True
+        item = auto_loop.oracle_for_dynamic(dynamic, reach)[0]
+        self.assertEqual(item["verdict"], "reached_sink_no_crash")
+        self.assertTrue(item["valid_for_no_crash"])
+
     def test_parse_exec_ranges_picks_runnable_load(self):
         text = (
             "  LOAD           0x000000 0x00400000 0x00400000 0xe11f4 0xe11f4 R E 0x10000\n"

@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 from mango.dynamic import dynamic_coverage_feedback, runtime_env
+from mango.dynamic.request_oracle import classify_attempt
 from mango.observation import support_profiles
 
 SCHEMA = "mango-auto-loop/1"
@@ -85,12 +86,39 @@ def _merge_positive(a: list[dict], b: list[dict]) -> list[dict]:
     return out
 
 
+def oracle_for_dynamic(dynamic: dict, reachability: dict) -> list[dict]:
+    """Classify each dynamic chain by merging its last response with gdb hits."""
+    reach_by_index = {
+        c.get("chain_index"): c for c in reachability.get("chains") or []
+        if isinstance(c, dict)}
+    out = []
+    for row in dynamic.get("results") or []:
+        chain = reach_by_index.get(row.get("chain_index")) or {}
+        summary = chain.get("summary") or {}
+        result = {}
+        rows = row.get("rows") or []
+        if rows and isinstance(rows[-1], dict):
+            result = rows[-1].get("result") or {}
+        attempt = {"resp": result.get("resp") or "",
+                   "signal": result.get("signal") or "",
+                   "http_status": None}
+        if row.get("verdict") in POSITIVE_VERDICTS:
+            attempt["crash"] = True
+        classified = classify_attempt(attempt, summary)
+        out.append({"chain_index": row.get("chain_index"),
+                    "function": row.get("function"),
+                    **classified})
+    return out
+
+
 def run_for_folder(folder, *, rootfs: str | None = None,
                    dfilter: str | None = None, only: str | None = None,
                    max_length: int = 16384, max_rounds: int = 4,
                    run_dynamic: bool = False, host: str | None = None,
                    port: int | None = None, log=print,
-                   dynamic_kwargs: dict | None = None) -> dict:
+                   dynamic_kwargs: dict | None = None,
+                   probe_reachability: bool = False,
+                   reachability_max_rows: int | None = 1) -> dict:
     folder = Path(folder)
     dynamic_path = folder / "dynamic.json"
     dkw = dict(dynamic_kwargs or {})
@@ -218,6 +246,18 @@ def run_for_folder(folder, *, rootfs: str | None = None,
 
     positive = _merge_positive(
         dynamic_positive, coverage.get("positive_chains") or [])
+    oracle = []
+    reachability = None
+    reachability_error = None
+    if probe_reachability and not positive:
+        try:
+            from mango.dynamic import dynamic_reachability
+            reachability = dynamic_reachability.run_for_folder(
+                folder, only=only, verdicts=("dynamic_no_crash", "dynamic_unverified"),
+                max_rows_per_chain=reachability_max_rows, log=log)
+            oracle = oracle_for_dynamic(dynamic, reachability)
+        except Exception as exc:                           # noqa: BLE001
+            reachability_error = f"{type(exc).__name__}: {exc}"
     result = {
         "schema": SCHEMA,
         "folder": str(folder),
@@ -229,6 +269,10 @@ def run_for_folder(folder, *, rootfs: str | None = None,
         "dynamic_ran": bool(dynamic_result is not None),
         "environment": env_event,
         "coverage_feedback": coverage,
+        "oracle": oracle,
+        "reachability_error": reachability_error,
+        "reachability": ({"counts": reachability.get("counts")}
+                         if isinstance(reachability, dict) else None),
         "finished_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
     }
     (folder / "auto-loop.json").write_text(
@@ -255,6 +299,8 @@ def main(argv=None) -> int:
     p.add_argument("--cmd")
     p.add_argument("--check")
     p.add_argument("--binary")
+    p.add_argument("--reachability", action="store_true")
+    p.add_argument("--reachability-max-rows", type=int, default=1)
     args = p.parse_args(argv)
     dkw = {}
     for kn, an in (("arch", "arch"), ("bootstrap_path", "bootstrap"),
@@ -269,7 +315,8 @@ def main(argv=None) -> int:
         args.folder, rootfs=args.rootfs, dfilter=args.dfilter, only=args.only,
         max_length=args.max_length, max_rounds=args.max_rounds,
         run_dynamic=args.run_dynamic, host=args.host, port=args.port,
-        dynamic_kwargs=dkw)
+        dynamic_kwargs=dkw, probe_reachability=args.reachability,
+        reachability_max_rows=args.reachability_max_rows)
     print(json.dumps({"status": result["status"],
                       "positive_chains": result["positive_chains"],
                       "dynamic_verdicts": result.get("dynamic_verdicts"),
