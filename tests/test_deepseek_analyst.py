@@ -137,6 +137,21 @@ class TestDeepSeekAnalyst(unittest.TestCase):
         self.assertEqual(step["kind"], "copy_host_file")
         self.assertEqual(step["args"]["src"], "/usr/bin/qemu-mips-static")
 
+    def test_auto_context_compaction_triggers_and_keeps_running(self):
+        chat = _ScriptedChat([json.dumps({"tool": "submit_adapter",
+                                          "adapter": _adapter()})])
+        analyst = DeepSeekAnalyst(
+            Path("/tmp/rootfs"), {}, _adapter(), chat,
+            attempt_fn=lambda a: _accepted(a),
+            shell_fn=lambda c: {"exit_code": 0, "stdout": ""},
+            compact_chars=1)
+        result = analyst.run()
+        self.assertEqual(result["status"], "accepted")
+        self.assertGreaterEqual(len(result["compactions"]), 1)
+        state = json.loads(analyst.messages[1]["content"])
+        self.assertIn("current_adapter", state)
+        self.assertIn("auto-compacted", state["note"])
+
     def test_run_scripted_accepts(self):
         chat = _ScriptedChat([json.dumps({"tool": "submit_adapter",
                                           "adapter": _adapter()})])

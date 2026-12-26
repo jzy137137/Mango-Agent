@@ -121,9 +121,12 @@ def main(argv=None):
     ap.add_argument("--max-total-tokens", type=int, default=200000)
     ap.add_argument("--temperature", type=float, default=0.25)
     ap.add_argument("--no-reset", action="store_true")
+    ap.add_argument("--compact-chars", type=int, default=0)
+    ap.add_argument("--outdir", default="")
     args = ap.parse_args(argv)
     spec = TARGETS[args.target]
-    outdir = ROOT / "runs" / "deepseek-analyst-crossfw" / args.target
+    outdir = (Path(args.outdir) if args.outdir
+              else ROOT / "runs" / "deepseek-analyst-crossfw" / args.target)
     outdir.mkdir(parents=True, exist_ok=True)
     adapter = load_adapter(spec["adapter"])
     (outdir / "initial_adapter.json").write_text(
@@ -142,6 +145,7 @@ def main(argv=None):
         max_rounds=args.max_rounds,
         max_tokens=3500,
         temperature=args.temperature,
+        compact_chars=args.compact_chars,
     )
     started = time.time()
     result = analyst.run()

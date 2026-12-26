@@ -1,0 +1,778 @@
+{
+  "status": "accepted",
+  "turns": 5,
+  "elapsed_s": 13.7,
+  "adapter": {
+    "name": "httpd_bootstrap_auth_adapter",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      },
+      {
+        "name": "check_login_page",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/login.asp",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create /tmp and /var/run directories required by httpd and runtime scripts.",
+        "preconditions": [],
+        "effect": "Runtime directories exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/rc.d/rcS",
+          "/sbin/httpd"
+        ]
+      },
+      {
+        "name": "bootstrap_nvram_conf",
+        "description": "Copy stock nvram defaults into runtime configuration if absent.",
+        "preconditions": [],
+        "effect": "Runtime nvram configuration is available.",
+        "steps": [
+          {
+            "kind": "copy_file",
+            "args": {
+              "src": "/etc/nvram.default",
+              "dst": "/var/etc/nvram.conf"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/nvram.default",
+          "/bin/nvram"
+        ]
+      },
+      {
+        "name": "start_httpd",
+        "description": "Start the main HTTP daemon with the observed web root.",
+        "preconditions": [
+          "prepare_runtime_dirs",
+          "bootstrap_nvram_conf"
+        ],
+        "effect": "httpd is running and listening on port 80.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/httpd",
+                "-h",
+                "/www/"
+              ],
+              "env": {}
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "timeout": 30
+            }
+          }
+        ],
+        "evidence": [
+          "/sbin/httpd",
+          "/etc/rc.d/rcS"
+        ]
+      },
+      {
+        "name": "reach_authenticated_request",
+        "description": "Request the login page and then perform an authenticated request using observed login form fields.",
+        "preconditions": [
+          "start_httpd"
+        ],
+        "effect": "An authenticated HTTP request is attempted.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.cgi",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/login.cgi",
+              "port": 80,
+              "headers": {
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              "body": "username=admin&password=admin",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "/www/login.asp",
+          "/www/login_fail.asp",
+          "/www/login_auth_fail.asp"
+        ]
+      }
+    ],
+    "other": {}
+  },
+  "events": [
+    {
+      "turn": 0,
+      "tool": "shell",
+      "command": "ls -la /home/vboxuser/cross-fw/dir825-heldout/rootfs 2>&1 | head -40; echo ---; ls -la /home/vboxuser/cross-fw/dir825-heldout/rootfs/usr/sbin 2>&1 | head -40; echo ---; ls -la /home/vboxuser/cross-fw/dir825-heldout/rootfs/sbin 2>&1 | head -40",
+      "result": {
+        "exit_code": 0,
+        "stdout": "total 4472\ndrwxrwxr-x 15 root     root        4096 Dec 26 13:38 .\ndrwxrwxr-x  4 vboxuser vboxuser    4096 Dec 26 14:06 ..\ndrwxr-xr-x  2 root     root        4096 Dec 24 09:11 bin\ndrwxr-xr-x  3 root     root        4096 Nov 26  2015 dev\ndrwxr-xr-x  8 root     root        4096 Nov 26  2015 etc\ndrwxr-xr-x  5 root     root        4096 Nov 26  2015 include\ndrwxr-xr-x  8 root     root        4096 Dec 24 09:11 lib\nlrwxrwxrwx  1 root     root          11 Dec 24 09:11 linuxrc -> bin/busybox\ndrwxr-xr-x  2 root     root        4096 Jan 25  2007 lost+found\ndrwxr-xr-x  2 root     root        4096 Jan 25  2007 proc\n-rwxr-xr-x  1 root     root     4503840 Dec 26 13:38 qemu-mips-static\ndrwxr-xr-x  2 root     root        4096 Jan 25  2007 root\ndrwxr-xr-x  2 root     root        4096 Dec 24 09:11 sbin\ndrwxr-xr-x  6 root     root        4096 Nov 26  2015 share\ndrwxr-xr-x  4 root     root        4096 Dec 24 11:54 tmp\ndrwxr-xr-x  4 root     root        4096 Nov 26  2015 usr\nlrwxrwxrwx  1 root     root           6 Dec 24 09:11 var -> ./tmp/\ndrwxr-xr-x  2 root     root       12288 Nov 26  2015 www\n-rw-rw-r--  1 root     root          82 Dec 24 11:55 x\n---\nls: cannot access '/home/vboxuser/cross-fw/dir825-heldout/rootfs/usr/sbin': No such file or directory\n---\ntotal 4240\ndrwxr-xr-x  2 root root   4096 Dec 24 09:11 .\ndrwxrwxr-x 15 root root   4096 Dec 26 13:38 ..\n-rwxrwxr-x  1 root root  14580 Nov 26  2015 arpping\n-rwxrwxr-x  1 root root  66328 Nov 26  2015 avahi-daemon\nlrwxrwxrwx  1 root root     14 Dec 24 09:11 brctl -> ../bin/busybox\n-rwxrwxr-x  1 root root  31780 Nov 26  2015 chat\n-rwxrwxr-x  1 root root  27728 Nov 26  2015 crowdcontrol\n-rwxrwxr-x  1 root root  31220 Nov 26  2015 dcc\n-rwxrwxr-x  1 root root 212000 Nov 26  2015 dhcp6c\n-rwxrwxr-x  1 root root 181904 Nov 26  2015 dhcp6s\n-rwxrwxr-x  1 root root 111700 Nov 26  2015 dnsmasq\n-rwxrwxr-x  1 root root      0 Jan 25  2007 .dummy\n-rwxrwxr-x  1 root root  14336 Nov 26  2015 fwqd\n-rwxrwxr-x  1 root root  14180 Nov 26  2015 gpio\n-rwxrwxr-x  1 root root 471764 Nov 26  2015 hostapd\n-rwxrwxr-x  1 root root 543088 Nov 26  2015 httpd\nlrwxrwxrwx  1 root root     14 Dec 24 09:11 ifconfig -> ../bin/busybox\n-rwxrwxr-x  1 root root  49884 Nov 26  2015 igmpproxy\nlrwxrwxrwx  1 root root     14 Dec 24 09:11 init -> ../bin/busybox\nlrwxrwxrwx  1 root root     14 Dec 24 09:11 insmod -> ../bin/busybox\n-rwxrwxr-x  1 root root 247476 Nov 26  2015 ip\n-rwxrwxr-x  1 root root  63708 Nov 26  2015 ip6tables\n-rwxrwxr-x  1 root root  68084 Nov 26  2015 ip6tables-restore\n-rwxrwxr-x  1 root root  68056 Nov 26  2015 ip6tables-save\n-rwxrwxr-x  1 root root  63856 Nov 26  2015 iptables\n-rwxrwxr-x  1 root root  68212 Nov 26  2015 iptables-restore\n-rwxrwxr-x  1 root root  68204 Nov 26  2015 iptables-save\n-rwxrwxr-x  1 root root  26488 Nov 26  2015 iwconfig\n-rwxrwxr-x  1 root root  27320 Nov 26  2015 iwlist\n-rwxrwxr-x  1 root root  14284 Nov 26  2015 iwpriv\nlrwxrwxrwx  1 root root     14 Dec 24 09:11 klogd -> ../bin/busybox\n-rwxrwxr-x  1 root root   5884 Nov 26  2015 l2tp-control\n-rwxrwxr-x  1 root root 111544 Nov 26  2015 l2tpd\n-rwxrwxr-x  1 root root  68988 Nov 26  2015 lld2d\n-rwxrwxr-x  1 root root  18424 Nov 26  2015 llmnr\nlrwxrwxrwx  1 root root     14 Dec 24 09:11 logread -> ../bin/busybox\nlrwxrwxrwx  1 root root     14 Dec 24 09:11 lsmod -> ../bin/busybox\n-rwxrwxr-x  1 root root  14196 Nov 26  2015 mailosd\n-rwxrwxr-x  1 root root  26936 Nov 26  2015 mbandwidth\n"
+      }
+    },
+    {
+      "turn": 1,
+      "tool": "shell",
+      "command": "R=/home/vboxuser/cross-fw/dir825-heldout/rootfs; ls -la $R/etc/rc.d 2>&1 | head; echo ---; cat $R/etc/rc.d/rcS 2>&1 | head -60; echo ---; ls -la $R/etc/nvram.default $R/bin/nvram $R/var 2>&1; echo ---; ls $R/www | head -30",
+      "result": {
+        "exit_code": 0,
+        "stdout": "total 24\ndrwxr-xr-x 2 root root 4096 Jan  9  2009 .\ndrwxr-xr-x 8 root root 4096 Nov 26  2015 ..\n-rwxrwxr-x 1 root root  526 Apr 28  2008 rc.bridge\n-rwxrwxr-x 1 root root  841 Apr 28  2008 rc.network\n-rwxrwxr-x 1 root root  840 Sep  4  2008 rcS\n-rwxrwxr-x 1 root root 3954 Jan  9  2009 rc.wlan\n---\n#!/bin/sh\n\n# This script runs when init it run during the boot process.\n# Mounts everything in the fstab\n\nmount -a\nmount -o remount +w /\n\n#\n# Mount the RAM filesystem to /tmp\n#\n\n#mount -t ramfs -n none /tmp\nmount -t tmpfs tmpfs /tmp -o size=256k\nexport PATH=$PATH:/etc/ath\n\n#insmod /lib/modules/2.6.15/net/ag7100_mod.ko\n\n#\n# Need to enable USB interface\n#\n\nmount -t usbfs none /proc/bus/usb\n\n##\n## Put the names of the interfaces in the environmental variables\n## (They can be board unique)\n##\n\n#export ETH0=eth0\n#export ETH1=eth1\n\n#ifconfig $ETH0 up\n#ifconfig $ETH1 up\n#/etc/rc.d/rc.network\n#/etc/rc.d/rc.bridge\n\n#if [ \"${WLAN_ON_BOOT}\" = \"y\" ]; then\n#   /etc/ath/apup\n#fi\n\n#\n# Untar the debug tools into /tmp/tools\n#\n\n#mkdir /tmp/tools\n#cd /tmp/tools\n#tar -xzvf /sbin/debug.tgz\n\n#/usr/sbin/telnetd\n#/usr/sbin/httpd -h /usr/www/\nrc init &\n---\n-rwxrwxr-x 1 root root  9968 Nov 26  2015 /home/vboxuser/cross-fw/dir825-heldout/rootfs/bin/nvram\n-rwxrwxr-x 1 root root 30907 Nov 26  2015 /home/vboxuser/cross-fw/dir825-heldout/rootfs/etc/nvram.default\nlrwxrwxrwx 1 root root     6 Dec 24 09:11 /home/vboxuser/cross-fw/dir825-heldout/rootfs/var -> ./tmp/\n---\n655_09.jpg\n655_16.jpg\nadv_access_add1.asp\nadv_access_add2.asp\nadv_access_add3.asp\nadv_access_add4.asp\nadv_access_add5.asp\nadv_access_add6.asp\nadv_access_add.asp\nadv_access_control.asp\nadv_access_save.asp\nadv_appl.asp\nadv_dmz.asp\nadv_filters_mac.asp\nadv_filters_url.asp\nadv_ipv6_6in4.asp\nadv_ipv6_6rd.asp\nadv_ipv6_6to4.asp\nadv_ipv6_autoconfig.asp\nadv_ipv6_autodetect.asp\nadv_ipv6_pppoe.asp\nadv_ipv6_routing.asp\nadv_ipv6_sel_wan.asp\nadv_ipv6_static.asp\nadv_ipv6_ula.asp\nadv_link_local.asp\nadv_network.asp\nadv_portforward.asp\nadv_qos.asp\nadv_routing.asp\n"
+      }
+    },
+    {
+      "turn": 2,
+      "tool": "shell",
+      "command": "R=/home/vboxuser/cross-fw/dir825-heldout/rootfs; ls $R/www | grep -i login; echo ---; ls -la $R/tmp; echo ---; ls $R/etc | head -50; echo ---; ls $R/usr; echo ---; ls $R/usr/www 2>&1 | head",
+      "result": {
+        "exit_code": 0,
+        "stdout": "login.asp\nlogin_auth_fail.asp\nlogin_fail.asp\n---\ntotal 32\ndrwxr-xr-x  4 root root 4096 Dec 24 11:54 .\ndrwxrwxr-x 15 root root 4096 Dec 26 13:38 ..\n-rw-rw-r--  1 root root    6 Dec 24 11:54 dir825_dns_pwn\n-rw-rw-r--  1 root root    6 Dec 24 11:54 dir825_ntp_pwn\n-rw-rw-r--  1 root root    6 Dec 24 11:54 dir825_set_sta_pwn\n-rw-rw-r--  1 root root    6 Dec 24 11:54 dir825_time_pwn\n-rwxrwxr-x  1 root root    0 Jan 25  2007 .dummy\ndrwxrwxr-x  2 root root 4096 Dec 24 09:13 etc\ndrwxr-xr-x  3 root root 4096 Dec 26 13:38 run\n---\nath\ndhcp6c-script\nfstab\ngroup\nhost.conf\nhosts\nicon.ico\ninittab\nissue\nnsswitch.conf\nnvram.default\nnvram.export.exclude\npasswd\nppp\nrc.d\nrdnssd\nrdnssd-script\nresolv.conf\nsecuretty\nservices\nshadow\nsyslog.conf\nudhcpc.script\nudhcpd.conf\nwlan\nwpa2\nwpa.conf\n---\nbin\nshare\n---\nls: cannot access '/home/vboxuser/cross-fw/dir825-heldout/rootfs/usr/www': No such file or directory\n"
+      }
+    },
+    {
+      "turn": 3,
+      "tool": "shell",
+      "command": "R=/home/vboxuser/cross-fw/dir825-heldout/rootfs; ls -la $R/sbin/httpd $R/usr/sbin/httpd $R/bin/httpd 2>&1; echo ---; ls $R/www | head -40; echo ---; ls -la $R/var $R/var/etc 2>&1; echo ---; cat $R/etc/rc.d/rcS 2>&1 | head -80",
+      "result": {
+        "exit_code": 0,
+        "stdout": "ls: cannot access '/home/vboxuser/cross-fw/dir825-heldout/rootfs/usr/sbin/httpd': No such file or directory\nls: cannot access '/home/vboxuser/cross-fw/dir825-heldout/rootfs/bin/httpd': No such file or directory\n-rwxrwxr-x 1 root root 543088 Nov 26  2015 /home/vboxuser/cross-fw/dir825-heldout/rootfs/sbin/httpd\n---\n655_09.jpg\n655_16.jpg\nadv_access_add1.asp\nadv_access_add2.asp\nadv_access_add3.asp\nadv_access_add4.asp\nadv_access_add5.asp\nadv_access_add6.asp\nadv_access_add.asp\nadv_access_control.asp\nadv_access_save.asp\nadv_appl.asp\nadv_dmz.asp\nadv_filters_mac.asp\nadv_filters_url.asp\nadv_ipv6_6in4.asp\nadv_ipv6_6rd.asp\nadv_ipv6_6to4.asp\nadv_ipv6_autoconfig.asp\nadv_ipv6_autodetect.asp\nadv_ipv6_pppoe.asp\nadv_ipv6_routing.asp\nadv_ipv6_sel_wan.asp\nadv_ipv6_static.asp\nadv_ipv6_ula.asp\nadv_link_local.asp\nadv_network.asp\nadv_portforward.asp\nadv_qos.asp\nadv_routing.asp\nadv_virtual.asp\nadv_wlan_perform.asp\nadv_wps_setting.asp\nback_3g.asp\nback.asp\nback.jpg\nback_network.asp\ncaCert.pem\ncaKey.pem\ncss_router.css\n---\nlrwxrwxrwx 1 root root    6 Dec 24 09:11 /home/vboxuser/cross-fw/dir825-heldout/rootfs/var -> ./tmp/\n\n/home/vboxuser/cross-fw/dir825-heldout/rootfs/var/etc:\ntotal 40\ndrwxrwxr-x 2 root root  4096 Dec 24 09:13 .\ndrwxr-xr-x 4 root root  4096 Dec 24 11:54 ..\n-rwxrwxr-x 1 root root 30883 Dec 24 11:55 nvram.conf\n---\n#!/bin/sh\n\n# This script runs when init it run during the boot process.\n# Mounts everything in the fstab\n\nmount -a\nmount -o remount +w /\n\n#\n# Mount the RAM filesystem to /tmp\n#\n\n#mount -t ramfs -n none /tmp\nmount -t tmpfs tmpfs /tmp -o size=256k\nexport PATH=$PATH:/etc/ath\n\n#insmod /lib/modules/2.6.15/net/ag7100_mod.ko\n\n#\n# Need to enable USB interface\n#\n\nmount -t usbfs none /proc/bus/usb\n\n##\n## Put the names of the interfaces in the environmental variables\n## (They can be board unique)\n##\n\n#export ETH0=eth0\n#export ETH1=eth1\n\n#ifconfig $ETH0 up\n#ifconfig $ETH1 up\n#/etc/rc.d/rc.network\n#/etc/rc.d/rc.bridge\n\n#if [ \"${WLAN_ON_BOOT}\" = \"y\" ]; then\n#   /etc/ath/apup\n#fi\n\n#\n# Untar the debug tools into /tmp/tools\n#\n\n#mkdir /tmp/tools\n#cd /tmp/tools\n#tar -xzvf /sbin/debug.tgz\n\n#/usr/sbin/telnetd\n#/usr/sbin/httpd -h /usr/www/\nrc init &\n"
+      }
+    },
+    {
+      "turn": 4,
+      "tool": "submit_adapter",
+      "adapter": {
+        "name": "httpd_bootstrap_auth_adapter",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          },
+          {
+            "name": "check_login_page",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.asp",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create /tmp and /var/run directories required by httpd and runtime scripts.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/rc.d/rcS",
+              "/sbin/httpd"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_conf",
+            "description": "Copy stock nvram defaults into runtime configuration if absent.",
+            "preconditions": [],
+            "effect": "Runtime nvram configuration is available.",
+            "steps": [
+              {
+                "kind": "copy_file",
+                "args": {
+                  "src": "/etc/nvram.default",
+                  "dst": "/var/etc/nvram.conf"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/nvram.default",
+              "/bin/nvram"
+            ]
+          },
+          {
+            "name": "start_httpd",
+            "description": "Start the main HTTP daemon with the observed web root.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "bootstrap_nvram_conf"
+            ],
+            "effect": "httpd is running and listening on port 80.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/sbin/httpd",
+                    "-h",
+                    "/www/"
+                  ],
+                  "env": {}
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "timeout": 30
+                }
+              }
+            ],
+            "evidence": [
+              "/sbin/httpd",
+              "/etc/rc.d/rcS"
+            ]
+          },
+          {
+            "name": "reach_authenticated_request",
+            "description": "Request the login page and then perform an authenticated request using observed login form fields.",
+            "preconditions": [
+              "start_httpd"
+            ],
+            "effect": "An authenticated HTTP request is attempted.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/login.asp",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/login.asp",
+                  "port": 80,
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "username=admin&password=admin",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "/www/login.asp",
+              "/www/login_fail.asp",
+              "/www/login_auth_fail.asp"
+            ]
+          }
+        ],
+        "other": {}
+      },
+      "result": {
+        "status": "accepted",
+        "elapsed_s": 0.6,
+        "actions": 4,
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "bootstrap_nvram_conf",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_file",
+              "args": {
+                "src": "/etc/nvram.default",
+                "dst": "/var/etc/nvram.conf"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/etc/nvram.default",
+              "dst": "/var/etc/nvram.conf"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_httpd",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/sbin/httpd",
+                  "-h",
+                  "/www/"
+                ],
+                "env": {}
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 117491,
+              "log": "/tmp/adapter-proc-qtlmv8j2.log"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_httpd",
+            "step_index": 1,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "timeout": 30
+              }
+            },
+            "result": {
+              "ok": true,
+              "host": "127.0.0.1",
+              "port": 80
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "reach_authenticated_request",
+            "step_index": 0,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/login.cgi",
+                "port": 80,
+                "headers": {},
+                "body": "",
+                "auth": null
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<html><head><script>function redirect(){\tdocument.location.href = '';}</script></head><script>\tredirect();</script></html>",
+              "headers": {
+                "Server": "httpd",
+                "Date": "Sat, 26 Dec 2026 14:06:14 GMT",
+                "Cache-Control": "no-cache",
+                "Pragma": "no-cache",
+                "Expires": "0",
+                "Content-Type": "text/html",
+                "Connection": "close"
+              },
+              "redirects": []
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "reach_authenticated_request",
+            "step_index": 1,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "POST",
+                "path": "/login.cgi",
+                "port": 80,
+                "headers": {
+                  "Content-Type": "application/x-www-form-urlencoded"
+                },
+                "body": "username=admin&password=admin",
+                "auth": null
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<html><head><script>function redirect(){\tdocument.location.href = '';}</script></head><script>\tredirect();</script></html>",
+              "headers": {
+                "Server": "httpd",
+                "Date": "Sat, 26 Dec 2026 14:06:14 GMT",
+                "Cache-Control": "no-cache",
+                "Pragma": "no-cache",
+                "Expires": "0",
+                "Content-Type": "text/html",
+                "Connection": "close"
+              },
+              "redirects": []
+            }
+          }
+        ],
+        "acceptance": {
+          "present": true,
+          "passed": true,
+          "checks": [
+            {
+              "kind": "http_status",
+              "ok": true,
+              "detail": ""
+            }
+          ]
+        }
+      },
+      "auto_notes": [
+        "endpoint_fallback /login.asp -> /login.cgi"
+      ]
+    }
+  ],
+  "usage": {
+    "calls": 5,
+    "total_tokens": 14159,
+    "usages": [
+      {
+        "round": 1,
+        "elapsed_s": 0.8,
+        "prompt_tokens": 1293,
+        "completion_tokens": 106,
+        "total_tokens": 1399,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1152,
+        "prompt_cache_miss_tokens": 141
+      },
+      {
+        "round": 2,
+        "elapsed_s": 0.7,
+        "prompt_tokens": 2890,
+        "completion_tokens": 104,
+        "total_tokens": 2994,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1280,
+        "prompt_cache_miss_tokens": 1610
+      },
+      {
+        "round": 3,
+        "elapsed_s": 0.7,
+        "prompt_tokens": 3835,
+        "completion_tokens": 84,
+        "total_tokens": 3919,
+        "prompt_tokens_details": {
+          "cached_tokens": 2944
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 2944,
+        "prompt_cache_miss_tokens": 891
+      },
+      {
+        "round": 4,
+        "elapsed_s": 1.2,
+        "prompt_tokens": 2075,
+        "completion_tokens": 107,
+        "total_tokens": 2182,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1152,
+        "prompt_cache_miss_tokens": 923
+      },
+      {
+        "round": 5,
+        "elapsed_s": 1.7,
+        "prompt_tokens": 3073,
+        "completion_tokens": 592,
+        "total_tokens": 3665,
+        "prompt_tokens_details": {
+          "cached_tokens": 2176
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 2176,
+        "prompt_cache_miss_tokens": 897
+      }
+    ]
+  },
+  "compactions": [
+    {
+      "turn": 3,
+      "before_chars": 13013,
+      "after_chars": 7130
+    }
+  ],
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a firmware runtime debugging agent. Goal: make the supplied adapter reach HTTP 200 acceptance on a fresh rootfs. You may inspect the host and the rootfs. Reply with EXACTLY ONE JSON object per turn, no prose, no markdown:\n1) {\"tool\":\"shell\",\"command\":\"<bash>\"} -- runs a diagnostic command and returns exit code and output.\n2) {\"tool\":\"submit_adapter\",\"adapter\":{...}} -- executes the full adapter against a snapshot and returns the compressed result.\nGENERIC DEBUG PLAYBOOK:\n1. First submit the supplied adapter unchanged to reproduce its real failure unless the supplied failure is already clear. Read the exact stderr/last_history.\n2. If an error names a missing file/path, create that path or the required file and resubmit.\n3. If a daemon exits without listening, use strace -f -o /tmp/x.strace chroot ROOTFS /qemu-arm-static /usr/sbin/httpd (adjust binary path) and read the tail, looking for ENOENT, exit_group, or failing writes.\n4. wait_port accepts an optional timeout argument in seconds (default 10). Slow qemu daemons may need 30-60 seconds.\n5. If an HTTP request fails, inspect the webroot and endpoint logic with your tools. The executor may try generic alternative endpoints automatically after a fatal request failure; read the returned result.\n6. If certificate/config generation fails, create a minimal valid certificate/key or fix the config file; the error text usually names the missing file.\n7. Keep shell output targeted (stat, ls -la, head, tail, grep -m); avoid dumping hundreds of strings and do not re-read the same file.\n8. Use at most 3 shell calls between adapter submissions. After each submission read the result and change at least one thing the failure names. Do not resubmit the same failed adapter unchanged.\nAllowed step kinds: mkdir{path}, symlink{link,target}, symlink_glob{glob,dest_dir}, copy_file{src,dst}, copy_tree{src,dst}, copy_host_file{src,dst}, patch_file{path,offset,hex}, write_text{path,text}, chroot_exec{argv,env?}, start_process{argv,env?}, wait_port{port,host?,timeout?}, wait_path{path,timeout?}, http_request{method,path,port?,host?,headers,body,auth}, ensure_dummy_interface{name,cidr}. Acceptance is HTTP 200 via http_request. The executor auto-prepends the matching qemu binary for start_process/chroot_exec."
+    },
+    {
+      "role": "user",
+      "content": "{\"rootfs\": \"\\\\home\\\\vboxuser\\\\cross-fw\\\\dir825-heldout\\\\rootfs\", \"current_adapter\": {\"name\": \"httpd_bootstrap_auth_adapter\", \"goal\": \"Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.\", \"probe\": [{\"name\": \"check_httpd_binary\", \"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/\", \"port\": 80, \"headers\": {}, \"body\": \"\", \"auth\": null}}, {\"name\": \"check_login_page\", \"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/login.asp\", \"port\": 80, \"headers\": {}, \"body\": \"\", \"auth\": null}}], \"actions\": [{\"name\": \"prepare_runtime_dirs\", \"description\": \"Create /tmp and /var/run directories required by httpd and runtime scripts.\", \"preconditions\": [], \"effect\": \"Runtime directories exist.\", \"steps\": [{\"kind\": \"mkdir\", \"args\": {\"path\": \"/tmp\"}}, {\"kind\": \"mkdir\", \"args\": {\"path\": \"/var/run\"}}], \"evidence\": [\"/etc/rc.d/rcS\", \"/sbin/httpd\"]}, {\"name\": \"bootstrap_nvram_conf\", \"description\": \"Copy stock nvram defaults into runtime configuration if absent.\", \"preconditions\": [], \"effect\": \"Runtime nvram configuration is available.\", \"steps\": [{\"kind\": \"copy_file\", \"args\": {\"src\": \"/etc/nvram.default\", \"dst\": \"/var/etc/nvram.conf\"}}], \"evidence\": [\"/etc/nvram.default\", \"/bin/nvram\"]}, {\"name\": \"start_httpd\", \"description\": \"Start the main HTTP daemon with the observed web root.\", \"preconditions\": [\"prepare_runtime_dirs\", \"bootstrap_nvram_conf\"], \"effect\": \"httpd is running and listening on port 80.\", \"steps\": [{\"kind\": \"start_process\", \"args\": {\"argv\": [\"/usr/sbin/httpd\", \"-h\", \"/usr/www/\"], \"env\": {}}}, {\"kind\": \"wait_port\", \"args\": {\"port\": 80}}], \"evidence\": [\"/usr/sbin/httpd\", \"/sbin/httpd\", \"/etc/rc.d/rcS\"]}, {\"name\": \"reach_authenticated_request\", \"description\": \"Request the login page and then perform an authenticated request using observed login form fields.\", \"preconditions\": [\"start_httpd\"], \"effect\": \"An authenticated HTTP request is attempted.\", \"steps\": [{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/login.asp\", \"port\": 80, \"headers\": {}, \"body\": \"\", \"auth\": null}}, {\"kind\": \"http_request\", \"args\": {\"method\": \"POST\", \"path\": \"/login.asp\", \"port\": 80, \"headers\": {\"Content-Type\": \"application/x-www-form-urlencoded\"}, \"body\": \"username=admin&password=admin\", \"auth\": null}}], \"evidence\": [\"/www/login.asp\", \"/www/login_fail.asp\", \"/www/login_auth_fail.asp\"]}], \"other\": {}}, \"recent_attempts\": [], \"last_tool_result\": {\"tool\": \"shell\", \"command\": \"R=/home/vboxuser/cross-fw/dir825-heldout/rootfs; ls $R/www | grep -i login; echo ---; ls -la $R/tmp; echo ---; ls $R/etc | head -50; echo ---; ls $R/usr; echo ---; ls $R/usr/www 2>&1 | head\", \"exit_code\": 0, \"stdout\": \"login.asp\\nlogin_auth_fail.asp\\nlogin_fail.asp\\n---\\ntotal 32\\ndrwxr-xr-x  4 root root 4096 Dec 24 11:54 .\\ndrwxrwxr-x 15 root root 4096 Dec 26 13:38 ..\\n-rw-rw-r--  1 root root    6 Dec 24 11:54 dir825_dns_pwn\\n-rw-rw-r--  1 root root    6 Dec 24 11:54 dir825_ntp_pwn\\n-rw-rw-r--  1 root root    6 Dec 24 11:54 dir825_set_sta_pwn\\n-rw-rw-r--  1 root root    6 Dec 24 11:54 dir825_time_pwn\\n-rwxrwxr-x  1 root root    0 Jan 25  2007 .dummy\\ndrwxrwxr-x  2 root root 4096 Dec 24 09:13 etc\\ndrwxr-xr-x  3 root root 4096 Dec 26 13:38 run\\n---\\nath\\ndhcp6c-script\\nfstab\\ngroup\\nhost.conf\\nhosts\\nicon.ico\\ninittab\\nissue\\nnsswitch.conf\\nnvram.default\\nnvram.export.exclude\\npasswd\\nppp\\nrc.d\\nrdnssd\\nrdnssd-script\\nresolv.conf\\nsecuretty\\nservices\\nshadow\\nsyslog.conf\\nudhcpc.script\\nudhcpd.conf\\nwlan\\nwpa2\\nwpa.conf\\n---\\nbin\\nshare\\n---\\nls: cannot access '/home/vboxuser/cross-fw/dir825-heldout/rootfs/usr/www': No such file or directory\\n\"}, \"recent_shell_commands\": [\"ls -la /home/vboxuser/cross-fw/dir825-heldout/rootfs 2>&1 | head -40; echo ---; ls -la /home/vboxuser/cross-fw/dir825-heldout/rootfs/usr/sbin 2>&1 | head -40; echo ---; ls -la /home/vboxuser/cross-fw/\", \"R=/home/vboxuser/cross-fw/dir825-heldout/rootfs; ls -la $R/etc/rc.d 2>&1 | head; echo ---; cat $R/etc/rc.d/rcS 2>&1 | head -60; echo ---; ls -la $R/etc/nvram.default $R/bin/nvram $R/var 2>&1; echo ---\", \"R=/home/vboxuser/cross-fw/dir825-heldout/rootfs; ls $R/www | grep -i login; echo ---; ls -la $R/tmp; echo ---; ls $R/etc | head -50; echo ---; ls $R/usr; echo ---; ls $R/usr/www 2>&1 | head\"], \"shells_since_submit\": 3, \"note\": \"Earlier context was auto-compacted. Continue from this state; use shell or submit_adapter.\"}"
+    },
+    {
+      "role": "assistant",
+      "content": "{\"tool\":\"shell\",\"command\":\"R=/home/vboxuser/cross-fw/dir825-heldout/rootfs; ls -la $R/sbin/httpd $R/usr/sbin/httpd $R/bin/httpd 2>&1; echo ---; ls $R/www | head -40; echo ---; ls -la $R/var $R/var/etc 2>&1; echo ---; cat $R/etc/rc.d/rcS 2>&1 | head -80\"}"
+    },
+    {
+      "role": "user",
+      "content": "TOOL RESULT: {\"exit_code\": 0, \"stdout\": \"ls: cannot access '/home/vboxuser/cross-fw/dir825-heldout/rootfs/usr/sbin/httpd': No such file or directory\\nls: cannot access '/home/vboxuser/cross-fw/dir825-heldout/rootfs/bin/httpd': No such file or directory\\n-rwxrwxr-x 1 root root 543088 Nov 26  2015 /home/vboxuser/cross-fw/dir825-heldout/rootfs/sbin/httpd\\n---\\n655_09.jpg\\n655_16.jpg\\nadv_access_add1.asp\\nadv_access_add2.asp\\nadv_access_add3.asp\\nadv_access_add4.asp\\nadv_access_add5.asp\\nadv_access_add6.asp\\nadv_access_add.asp\\nadv_access_control.asp\\nadv_access_save.asp\\nadv_appl.asp\\nadv_dmz.asp\\nadv_filters_mac.asp\\nadv_filters_url.asp\\nadv_ipv6_6in4.asp\\nadv_ipv6_6rd.asp\\nadv_ipv6_6to4.asp\\nadv_ipv6_autoconfig.asp\\nadv_ipv6_autodetect.asp\\nadv_ipv6_pppoe.asp\\nadv_ipv6_routing.asp\\nadv_ipv6_sel_wan.asp\\nadv_ipv6_static.asp\\nadv_ipv6_ula.asp\\nadv_link_local.asp\\nadv_network.asp\\nadv_portforward.asp\\nadv_qos.asp\\nadv_routing.asp\\nadv_virtual.asp\\nadv_wlan_perform.asp\\nadv_wps_setting.asp\\nback_3g.asp\\nback.asp\\nback.jpg\\nback_network.asp\\ncaCert.pem\\ncaKey.pem\\ncss_router.css\\n---\\nlrwxrwxrwx 1 root root    6 Dec 24 09:11 /home/vboxuser/cross-fw/dir825-heldout/rootfs/var -> ./tmp/\\n\\n/home/vboxuser/cross-fw/dir825-heldout/rootfs/var/etc:\\ntotal 40\\ndrwxrwxr-x 2 root root  4096 Dec 24 09:13 .\\ndrwxr-xr-x 4 root root  4096 Dec 24 11:54 ..\\n-rwxrwxr-x 1 root root 30883 Dec 24 11:55 nvram.conf\\n---\\n#!/bin/sh\\n\\n# This script runs when init it run during the boot process.\\n# Mounts everything in the fstab\\n\\nmount -a\\nmount -o remount +w /\\n\\n#\\n# Mount the RAM filesystem to /tmp\\n#\\n\\n#mount -t ramfs -n none /tmp\\nmount -t tmpfs tmpfs /tmp -o size=256k\\nexport PATH=$PATH:/etc/ath\\n\\n#insmod /lib/modules/2.6.15/net/ag7100_mod.ko\\n\\n#\\n# Need to enable USB interface\\n#\\n\\nmount -t usbfs none /proc/bus/usb\\n\\n##\\n## Put the names of the interfaces in the environmental variables\\n## (They can be board unique)\\n##\\n\\n#export ETH0=eth0\\n#export ETH1=eth1\\n\\n#ifconfig $ETH0 up\\n#ifconfig $ETH1 up\\n#/etc/rc.d/rc.network\\n#/etc/rc.d/rc.bridge\\n\\n#if [ \\\"${WLAN_ON_BOOT}\\\" = \\\"y\\\" ]; then\\n#   /etc/ath/apup\\n#fi\\n\\n#\\n# Untar the debug tools into /tmp/tools\\n#\\n\\n#mkdir /tmp/tools\\n#cd /tmp/tools\\n#tar -xzvf /sbin/debug.tgz\\n\\n#/usr/sbin/telnetd\\n#/usr/sbin/httpd -h /usr/www/\\nrc init &\\n\"}\nYou have spent 4 shell calls without submitting; submit your best adapter next."
+    },
+    {
+      "role": "assistant",
+      "content": "{\"tool\":\"submit_adapter\",\"adapter\":{\"name\":\"httpd_bootstrap_auth_adapter\",\"goal\":\"Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.\",\"probe\":[{\"name\":\"check_httpd_binary\",\"kind\":\"http_request\",\"args\":{\"method\":\"GET\",\"path\":\"/\",\"port\":80,\"headers\":{},\"body\":\"\",\"auth\":null}},{\"name\":\"check_login_page\",\"kind\":\"http_request\",\"args\":{\"method\":\"GET\",\"path\":\"/login.asp\",\"port\":80,\"headers\":{},\"body\":\"\",\"auth\":null}}],\"actions\":[{\"name\":\"prepare_runtime_dirs\",\"description\":\"Create /tmp and /var/run directories required by httpd and runtime scripts.\",\"preconditions\":[],\"effect\":\"Runtime directories exist.\",\"steps\":[{\"kind\":\"mkdir\",\"args\":{\"path\":\"/tmp\"}},{\"kind\":\"mkdir\",\"args\":{\"path\":\"/var/run\"}}],\"evidence\":[\"/etc/rc.d/rcS\",\"/sbin/httpd\"]},{\"name\":\"bootstrap_nvram_conf\",\"description\":\"Copy stock nvram defaults into runtime configuration if absent.\",\"preconditions\":[],\"effect\":\"Runtime nvram configuration is available.\",\"steps\":[{\"kind\":\"copy_file\",\"args\":{\"src\":\"/etc/nvram.default\",\"dst\":\"/var/etc/nvram.conf\"}}],\"evidence\":[\"/etc/nvram.default\",\"/bin/nvram\"]},{\"name\":\"start_httpd\",\"description\":\"Start the main HTTP daemon with the observed web root.\",\"preconditions\":[\"prepare_runtime_dirs\",\"bootstrap_nvram_conf\"],\"effect\":\"httpd is running and listening on port 80.\",\"steps\":[{\"kind\":\"start_process\",\"args\":{\"argv\":[\"/sbin/httpd\",\"-h\",\"/www/\"],\"env\":{}}},{\"kind\":\"wait_port\",\"args\":{\"port\":80,\"timeout\":30}}],\"evidence\":[\"/sbin/httpd\",\"/etc/rc.d/rcS\"]},{\"name\":\"reach_authenticated_request\",\"description\":\"Request the login page and then perform an authenticated request using observed login form fields.\",\"preconditions\":[\"start_httpd\"],\"effect\":\"An authenticated HTTP request is attempted.\",\"steps\":[{\"kind\":\"http_request\",\"args\":{\"method\":\"GET\",\"path\":\"/login.asp\",\"port\":80,\"headers\":{},\"body\":\"\",\"auth\":null}},{\"kind\":\"http_request\",\"args\":{\"method\":\"POST\",\"path\":\"/login.asp\",\"port\":80,\"headers\":{\"Content-Type\":\"application/x-www-form-urlencoded\"},\"body\":\"username=admin&password=admin\",\"auth\":null}}],\"evidence\":[\"/www/login.asp\",\"/www/login_fail.asp\",\"/www/login_auth_fail.asp\"]}],\"other\":{}}}"
+    }
+  ],
+  "target": "dir825",
+  "rootfs": "/home/vboxuser/cross-fw/dir825-heldout/rootfs",
+  "initial_adapter": {
+    "name": "httpd_bootstrap_auth_adapter",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      },
+      {
+        "name": "check_login_page",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/login.asp",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create /tmp and /var/run directories required by httpd and runtime scripts.",
+        "preconditions": [],
+        "effect": "Runtime directories exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/rc.d/rcS",
+          "/sbin/httpd"
+        ]
+      },
+      {
+        "name": "bootstrap_nvram_conf",
+        "description": "Copy stock nvram defaults into runtime configuration if absent.",
+        "preconditions": [],
+        "effect": "Runtime nvram configuration is available.",
+        "steps": [
+          {
+            "kind": "copy_file",
+            "args": {
+              "src": "/etc/nvram.default",
+              "dst": "/var/etc/nvram.conf"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/nvram.default",
+          "/bin/nvram"
+        ]
+      },
+      {
+        "name": "start_httpd",
+        "description": "Start the main HTTP daemon with the observed web root.",
+        "preconditions": [
+          "prepare_runtime_dirs",
+          "bootstrap_nvram_conf"
+        ],
+        "effect": "httpd is running and listening on port 80.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/httpd",
+                "-h",
+                "/usr/www/"
+              ],
+              "env": {}
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          }
+        ],
+        "evidence": [
+          "/usr/sbin/httpd",
+          "/sbin/httpd",
+          "/etc/rc.d/rcS"
+        ]
+      },
+      {
+        "name": "reach_authenticated_request",
+        "description": "Request the login page and then perform an authenticated request using observed login form fields.",
+        "preconditions": [
+          "start_httpd"
+        ],
+        "effect": "An authenticated HTTP request is attempted.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.asp",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/login.asp",
+              "port": 80,
+              "headers": {
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              "body": "username=admin&password=admin",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "/www/login.asp",
+          "/www/login_fail.asp",
+          "/www/login_auth_fail.asp"
+        ]
+      }
+    ],
+    "other": {}
+  }
+}

@@ -113,3 +113,11 @@ python -X utf8 -m unittest discover -s tests -p "test_*.py" # 522 passed / 4 ski
 - Tenda AC18: budget_exhausted（20 calls / 193,951，wait_port timeout）
 - 详见 `docs/2026-12-26-DeepSeek-Analyst-CrossFirmware.md`
 - 通用修复（action 名称不再硬编码、远程 rootfs 路径 resolve、ELF→qemu 自动修复）已加测试
+
+
+## 自动上下文压缩（成本优化）
+
+- `DeepSeekAnalyst(..., compact_chars=12000)` / CLI `--compact-chars 12000`
+- 超阈值时压缩成 state（current adapter、recent attempts、last_tool、shells_since_submit）
+- DIR825 strict：**5 calls / 14,159 tokens accepted**（对比 16 calls / 130,153）
+- 注意：阈值必须大于压缩后 state 字符数，否则每轮重复压缩会丢 `shell_blocked` 信息

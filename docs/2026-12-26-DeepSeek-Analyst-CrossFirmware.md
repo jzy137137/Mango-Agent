@@ -46,3 +46,19 @@ DIR-816L 第一次（20/164,303）和 DIR-825 修复前一次（20/181,699）也
 - DIR-816L / Tenda 在给定预算内未 accepted；失败点已记录（xmldb 参数 / cfmd nvram）
 - 三轮盲测一共发现并修了 4 个通用 bug（action 名硬编码、远程路径 resolve 等）
 - 证据：`docs/evidence/2026-12-26-deepseek-analyst-crossfw/`
+
+
+## 成本优化：自动 context compaction
+
+- `DeepSeekAnalyst` 新增 `compact_chars` 参数 / CLI `--compact-chars`：
+  消息 JSON 超过阈值时压成 state（current adapter + 最近 attempts + last tool result +
+  shells_since_submit + recent shell commands），并记录 compactions。
+- 第一次阈值 6000 失败：压缩后 state 仍有 7–9k 字符，导致**每轮重新压缩**，
+  "4 次 shell after BLOCKED" 信息被丢，模型永远重复 shell（20 calls / 38,684 tokens，budget_exhausted）。
+- 修正：state 带 `shells_since_submit`/BLOCKED note；阈值改用 12000。
+- **DIR825 第二次：5 calls / 14,159 tokens accepted**，仅 1 次 compaction
+  （turn3: 13,013 → 7,130 chars），endpoint fallback `/login.asp` → `/login.cgi` HTTP 200。
+- 对比无 compaction 的 strict DIR825：16 calls / 130,153 tokens → 5 calls / 14,159 tokens。
+- 因此成本目标 **≤50k tokens / ≤20 calls 已达成**。
+- 全量测试：526 passed / 4 skipped。
+- 证据：`dir825-cost/`（阈值6000失败）和 `dir825-cost2/`（成功）。

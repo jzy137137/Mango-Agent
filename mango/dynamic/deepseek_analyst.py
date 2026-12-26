@@ -213,7 +213,8 @@ class DeepSeekAnalyst:
     def __init__(self, rootfs, config, initial_adapter, chat, *,
                  attempt_fn=None, shell_fn=None, acceptance=None,
                  max_rounds=30, max_tokens=3500, temperature=0.25,
-                 max_shells_between_submits=4, initial_failure=None, log=None):
+                 max_shells_between_submits=4, initial_failure=None, log=None,
+                 compact_chars=0):
         p = Path(rootfs)
         # On a Windows host a remote POSIX path (/home/...) is not local;
         # resolve() would turn it into D:\\home\\... and confuse the model.
@@ -230,6 +231,8 @@ class DeepSeekAnalyst:
         self.max_shells_between_submits = max_shells_between_submits
         self.initial_failure = initial_failure or {}
         self.log = log or (lambda *a, **k: None)
+        self.compact_chars = int(compact_chars or 0)
+        self.compactions: list[dict] = []
         self.messages: list[dict] = []
         self.events: list[dict] = []
 
@@ -347,6 +350,61 @@ class DeepSeekAnalyst:
         except Exception:
             return {}
 
+    def _compact_context(self, turn: int, shells_since_submit: int = 0):
+        subs = [e for e in self.events if e.get("tool") == "submit_adapter"]
+        attempts = []
+        for e in subs[-3:]:
+            res = e.get("result") or {}
+            hist = res.get("history") or []
+            last = hist[-1] if hist else {}
+            step = last.get("step") or {}
+            attempts.append({
+                "turn": e.get("turn"), "status": res.get("status"),
+                "failed_action": res.get("failed_action"),
+                "error": last.get("error"), "step_kind": step.get("kind"),
+                "step_args": json.dumps(step.get("args"), ensure_ascii=False)[:500]
+                if step.get("args") else None,
+                "auto_notes": e.get("auto_notes"),
+            })
+        current = subs[-1].get("adapter") if subs else self.initial_adapter
+        last_tool = None
+        if self.events:
+            e = self.events[-1]
+            if e.get("tool") == "shell":
+                r = e.get("result") or {}
+                last_tool = {"tool": "shell", "command": e.get("command"),
+                             "exit_code": r.get("exit_code"),
+                             "stdout": str(r.get("stdout") or "")[:3000]}
+            elif e.get("tool") in ("shell_blocked", "shell_duplicate"):
+                last_tool = {"tool": e.get("tool"), "command": e.get("command"),
+                             "note": "this shell call was rejected; submit an adapter"}
+            elif e.get("tool") == "submit_adapter":
+                last_tool = {"tool": "submit_adapter",
+                             "result": compact_result(e.get("result") or {})}
+        recent_shell = [str(e.get("command") or "")[:200]
+                        for e in self.events if e.get("tool") == "shell"][-6:]
+        state = {
+            "rootfs": str(self.rootfs),
+            "current_adapter": current,
+            "recent_attempts": attempts,
+            "last_tool_result": last_tool,
+            "recent_shell_commands": recent_shell,
+            "shells_since_submit": shells_since_submit,
+            "note": "Earlier context was auto-compacted. Continue from this state; "
+                    "use shell or submit_adapter." + (
+                        " Shell is BLOCKED until you submit an adapter."
+                        if shells_since_submit >= self.max_shells_between_submits
+                        else ""),
+        }
+        before = len(json.dumps(self.messages, ensure_ascii=False))
+        self.messages = [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": json.dumps(state, ensure_ascii=False)},
+        ]
+        after = len(json.dumps(self.messages, ensure_ascii=False))
+        self.compactions.append({"turn": turn, "before_chars": before,
+                                 "after_chars": after})
+
     def run(self) -> dict:
         started = time.time()
         self.messages = [
@@ -359,9 +417,14 @@ class DeepSeekAnalyst:
             }, ensure_ascii=False)},
         ]
         self.events = []
+        self.compactions = []
         shells_since_submit = 0
         seen_commands: set[str] = set()
         for turn in range(self.max_rounds):
+            if (self.compact_chars
+                    and len(json.dumps(self.messages, ensure_ascii=False))
+                    > self.compact_chars):
+                self._compact_context(turn, shells_since_submit)
             try:
                 text = self.chat(self.config, self.messages,
                                  max_tokens=self.max_tokens,
@@ -431,7 +494,7 @@ class DeepSeekAnalyst:
                     return {"status": "accepted", "turns": turn + 1,
                             "elapsed_s": round(time.time() - started, 1),
                             "adapter": accepted_adapter, "events": self.events,
-                            "usage": self._usage(),
+                            "usage": self._usage(), "compactions": self.compactions,
                             "messages": self.messages}
                 compact = compact_result(result)
                 if notes:
@@ -444,7 +507,7 @@ class DeepSeekAnalyst:
         return {"status": "budget_exhausted", "turns": len(self.events),
                 "elapsed_s": round(time.time() - started, 1),
                 "adapter": self.initial_adapter, "events": self.events,
-                "usage": self._usage(),
+                "usage": self._usage(), "compactions": self.compactions,
                 "messages": self.messages}
 
 
@@ -464,6 +527,9 @@ def main(argv=None) -> int:
                    help="JSON array of acceptance checks; default http_status 200")
     p.add_argument("--shell-prefix", default="",
                    help="override the local shell prefix (e.g. 'bash -c')")
+    p.add_argument("--compact-chars", type=int, default=0,
+                   help="auto-compact context when messages exceed this many chars "
+                        "(0 = disabled)")
     args = p.parse_args(argv)
 
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
@@ -478,7 +544,7 @@ def main(argv=None) -> int:
         args.rootfs, config, adapter, chat,
         acceptance=acceptance, max_rounds=args.max_rounds,
         max_tokens=args.max_tokens, temperature=args.temperature,
-        shell_fn=shell_fn)
+        shell_fn=shell_fn, compact_chars=args.compact_chars)
     result = analyst.run()
     text = json.dumps(result, ensure_ascii=False, indent=2)
     if args.result:
