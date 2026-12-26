@@ -99,3 +99,30 @@
 
 结论：briefing 提高了首轮方向正确性，但 7B 依然不能稳定把多轮工具结果归纳成 adapter；
 7 次 live 全为 budget_exhausted（0 adapter）。证据已加入本轮目录。
+
+
+## Round 3: Staged Discovery——窄问题事实抽取可行
+
+第 7 轮后改用分阶段：`mango/dynamic/staged_discovery.py`
+
+1. 从通用 briefing 的 init_scripts 里选 HTTP/web 相关脚本（当前 LN1400 选到
+   `etc/init.d/service_httpd.sh`；修了会把同名目录选中的 bug，init_scripts 只收 file/symlink）
+2. 读其前 5000 字符
+3. 只让 7B 抽取该文本中明确出现的事实：service_binary / library_paths /
+   sourced_files / config_files / runtime_dirs / syscfg_keys / admin_auth_related /
+   missing_paths / notes
+4. 输出 `status=facts_extracted`
+
+**Live 结果**（clean rootfs-discovery1，7B）：
+- status facts_extracted，71.2s，service_script=etc/init.d/service_httpd.sh
+- library_paths: ["/usr/sbin/tr069"]
+- syscfg_keys 包含 `http_admin_user`、`http_admin_password`、`ldal_wl_passphrase`
+- runtime_dirs 包含 `/var/run`、`/tmp/var/config` 等
+- admin lines from briefing 包含 `http_admin_user`, `http_admin_password` hash 等
+- dangling symlinks 包含 `var -> /tmp/var` 等
+- 噪声：模型把一些 config_files/missing_paths 列得过多/不准（如把 `${SYSCFG...}` 当文件），
+  但关键事实抓到了
+
+结论：**7B 在窄问题事实抽取上明显可行**（之前 16 轮自由探索为 0 adapter），
+下一步是把 facts + briefing 自动拼成 executable adapter（还需 adapter composer /
+executor 以及自动验收）。

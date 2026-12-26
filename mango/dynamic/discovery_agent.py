@@ -428,8 +428,12 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
                                   "size": p.lstat().st_size})
     init_dir = root / "etc/init.d"
     init_scripts = []
+    init_dirs = []
     if init_dir.is_dir():
-        init_scripts = sorted(p.name for p in init_dir.iterdir())[:100]
+        init_scripts = sorted(p.name for p in init_dir.iterdir()
+                              if p.is_file() or p.is_symlink())[:100]
+        init_dirs = sorted(p.name for p in init_dir.iterdir()
+                           if p.is_dir())[:50]
     dangling = []
     for p in all_files:
         if not p.is_symlink():
@@ -460,6 +464,7 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
         "all_files_count": len(all_files),
         "keyword_files": keyword_files[:80],
         "init_scripts": init_scripts,
+        "init_dirs": init_dirs,
         "dangling_symlinks": dangling[:50],
         "system_defaults_admin_lines": defaults_snippet,
         "jnap_action_urls": jnap_actions,
