@@ -131,3 +131,13 @@ python -X utf8 -m unittest discover -s tests -p "test_*.py" # 522 passed / 4 ski
   并应用 `template_actions`（Tenda cfmd/nvram profile）
 - `_auto_repair` wait_port：已经到 40 时不再重复 raise timeout
 - 结果：DIR-816L 5 calls / 23,746 tokens accepted；Tenda 5 calls / 22,351 tokens accepted
+
+
+## 最新回归修复
+
+- preflight qemu 相对路径 → `/usr/bin/qemu-arm-static`
+- dev/nvram 插在失败 action 内 `nvram commit` 前；同时补 `tmp/var/run`、`tmp/var/log`
+- wait_port timeout 后自动 copy `rom/etc/openssl.cnf`
+- auto-repair 上限 8 + 防重复 reason
+- 四系列 fresh 回归全部 accepted：AC68U 2c/5,481；DIR-825 6c/14,953；
+  DIR-816L 2c/5,089；Tenda 4c/11,572；全量 531 passed / 4 skipped

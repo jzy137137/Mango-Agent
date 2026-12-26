@@ -24,6 +24,7 @@ import argparse
 import copy
 import json
 import os
+import re
 import shlex
 import subprocess
 import time
@@ -117,10 +118,34 @@ def _auto_repair(adapter: dict, d: dict):
     text = _failure_text(d)
     if "/dev/nvram: No such file or directory" in text:
         a = copy.deepcopy(adapter)
-        a.setdefault("actions", []).insert(0, {
-            "name": "ensure_devices",
-            "steps": [{"kind": "write_text", "args": {"path": "dev/nvram", "text": ""}}],
-        })
+        hist = d.get("history") or []
+        last = hist[-1] if hist else {}
+        action_name = last.get("action")
+        step_index = int(last.get("step_index") or 0)
+        inserted = False
+        for act in a.get("actions", []):
+            if act.get("name") == action_name:
+                act.setdefault("steps", []).insert(
+                    step_index, {"kind": "write_text",
+                                 "args": {"path": "dev/nvram", "text": ""}})
+                inserted = True
+                break
+        if not inserted:
+            a.setdefault("actions", []).insert(0, {
+                "name": "ensure_devices",
+                "steps": [{"kind": "write_text",
+                           "args": {"path": "dev/nvram", "text": ""}}],
+            })
+        for act in a.get("actions", []):
+            if any(s.get("kind") == "mkdir"
+                   and (s.get("args") or {}).get("path") == "tmp/var"
+                   for s in act.get("steps", [])):
+                existing = json.dumps(act, ensure_ascii=False)
+                for path in ("tmp/var/run", "tmp/var/log"):
+                    if path not in existing:
+                        act.setdefault("steps", []).append(
+                            {"kind": "mkdir", "args": {"path": path}})
+                break
         return a, "add_empty_dev_nvram"
     hist = d.get("history") or []
     last = hist[-1] if hist else {}
@@ -283,6 +308,31 @@ class DeepSeekAnalyst:
     def _auto_qemu_repair(self, adapter: dict, result: dict):
         """When a chroot/start step says qemu static is missing, infer the
         architecture from the ELF machine and inject the matching host copy."""
+        warnings = result.get("warnings") or []
+        for w in warnings:
+            text = w if isinstance(w, str) else json.dumps(w, ensure_ascii=False)
+            if "host copy source does not exist" not in text or "qemu-" not in text:
+                continue
+            m = re.search(r"host copy source does not exist:\s*([^\s'\"]+)", text)
+            if not m:
+                continue
+            base = Path(m.group(1)).name
+            if not base.startswith("qemu-"):
+                continue
+            exists = self.shell_fn(f"test -e {shlex.quote('/usr/bin/' + base)} && echo YES")
+            if "YES" not in str((exists or {}).get("stdout") or ""):
+                continue
+            a = copy.deepcopy(adapter)
+            changed = False
+            for act in a.get("actions", []):
+                for s in act.get("steps", []):
+                    args = s.get("args") or {}
+                    if s.get("kind") == "copy_host_file" \
+                            and Path(str(args.get("src") or "")).name == base:
+                        args["src"] = "/usr/bin/" + base
+                        changed = True
+            if changed:
+                return a, f"absolute_qemu_source_{base}"
         hist = result.get("history") or []
         last = hist[-1] if hist else {}
         err = last.get("error") or ""
@@ -401,6 +451,42 @@ class DeepSeekAnalyst:
             return a, f"learned_profile:{prof.get('id')}"
         return None, None
 
+    def _auto_openssl_conf_repair(self, adapter: dict, result: dict):
+        """ASUS-style httpd waits for openssl.cnf to generate its cert."""
+        hist = result.get("history") or []
+        last = hist[-1] if hist else {}
+        if (last.get("step") or {}).get("kind") != "wait_port":
+            return None, None
+        if "timed out" not in json.dumps(last.get("result")):
+            return None, None
+        if "openssl.cnf" in json.dumps(adapter):
+            return None, None
+        starts_httpd = False
+        for act in adapter.get("actions", []):
+            for s in act.get("steps", []):
+                argv = (s.get("args") or {}).get("argv") or []
+                if s.get("kind") == "start_process" and argv \
+                        and "httpd" in str(argv[0]):
+                    starts_httpd = True
+        if not starts_httpd:
+            return None, None
+        root = str(self.rootfs).replace("\\", "/").rstrip("/")
+        exists = self.shell_fn(
+            f"test -e {shlex.quote(root + '/rom/etc/openssl.cnf')} && echo YES")
+        if "YES" not in str((exists or {}).get("stdout") or ""):
+            return None, None
+        a = copy.deepcopy(adapter)
+        idx = next((i for i, act in enumerate(a.get("actions", []))
+                    if any(s.get("kind") == "start_process"
+                           and "httpd" in str(((s.get("args") or {}).get("argv") or [""])[0])
+                           for s in act.get("steps", []))), None)
+        if idx is None:
+            return None, None
+        a["actions"].insert(idx, {"name": "auto_install_openssl_conf", "steps": [
+            {"kind": "copy_file",
+             "args": {"src": "rom/etc/openssl.cnf", "dst": "tmp/etc/openssl.cnf"}}]})
+        return a, "auto_copy_openssl_cnf"
+
     def _execute(self, adapter: dict):
         result = self._run(adapter)
         notes: list[str] = []
@@ -411,16 +497,20 @@ class DeepSeekAnalyst:
                 notes.append(note)
                 if result.get("status") == "accepted" and " -> " in note:
                     current = self._with_http_path(adapter, note.split(" -> ")[-1].strip())
-        for _ in range(3):
+        seen_reasons = set()
+        for _ in range(8):
             repaired, reason = _auto_repair(current, result)
             if not repaired:
                 repaired, reason = self._auto_qemu_repair(current, result)
             if not repaired:
                 repaired, reason = self._auto_xmldb_repair(current, result)
             if not repaired:
-                repaired, reason = self._auto_learned_profile_repair(current, result)
+                repaired, reason = self._auto_openssl_conf_repair(current, result)
             if not repaired:
+                repaired, reason = self._auto_learned_profile_repair(current, result)
+            if not repaired or reason in seen_reasons:
                 break
+            seen_reasons.add(reason)
             result = self._run(repaired)
             notes.append(reason)
             current = repaired

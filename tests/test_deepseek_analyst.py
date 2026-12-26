@@ -137,6 +137,71 @@ class TestDeepSeekAnalyst(unittest.TestCase):
         self.assertEqual(step["kind"], "copy_host_file")
         self.assertEqual(step["args"]["src"], "/usr/bin/qemu-mips-static")
 
+    def test_dev_nvram_inserted_inside_failing_action_before_commit(self):
+        adapter = {
+            "name": "t", "goal": "g",
+            "probe": [{"kind": "wait_path", "args": {"path": "usr/sbin/httpd"}}],
+            "actions": [{"name": "prepare", "steps": [
+                {"kind": "mkdir", "args": {"path": "tmp/var"}}]},
+                {"name": "bootstrap", "steps": [
+                {"kind": "write_text",
+                 "args": {"path": "var/etc/nvram.conf", "text": "x=1\n"}},
+                {"kind": "chroot_exec",
+                 "args": {"argv": ["usr/sbin/nvram", "commit"]}}]}],
+        }
+        d = {"status": "step_failed", "history": [{
+            "action": "bootstrap", "step_index": 1,
+            "error": "/dev/nvram: No such file or directory"}]}
+        fixed, reason = _auto_repair(adapter, d)
+        self.assertEqual(reason, "add_empty_dev_nvram")
+        steps = fixed["actions"][1]["steps"]
+        self.assertEqual(len(steps), 3)
+        self.assertEqual(steps[1]["kind"], "write_text")
+        self.assertEqual(steps[1]["args"]["path"], "dev/nvram")
+        self.assertEqual(steps[2]["kind"], "chroot_exec")
+        dirs = [s.get("args", {}).get("path")
+                for s in fixed["actions"][0]["steps"] if s.get("kind") == "mkdir"]
+        self.assertIn("tmp/var/run", dirs)
+        self.assertIn("tmp/var/log", dirs)
+
+    def test_auto_openssl_conf_repair_after_wait_timeout(self):
+        adapter = {
+            "name": "t", "goal": "g",
+            "probe": [{"kind": "wait_path", "args": {"path": "usr/sbin/httpd"}}],
+            "actions": [{"name": "start", "steps": [
+                {"kind": "start_process", "args": {"argv": ["usr/sbin/httpd"]}},
+                {"kind": "wait_port", "args": {"port": 80, "timeout": 40}}]}],
+        }
+        a = self._analyst(_ScriptedChat([]), lambda ad: _accepted(ad),
+                          shell=lambda c: {"exit_code": 0, "stdout": "YES\n"})
+        d = {"status": "step_failed", "history": [
+            {"step": {"kind": "wait_port", "args": {"port": 80, "timeout": 40}},
+             "result": {"ok": False, "error": "port timed out"}}]}
+        fixed, reason = a._auto_openssl_conf_repair(adapter, d)
+        self.assertEqual(reason, "auto_copy_openssl_cnf")
+        copied = [s for act in fixed["actions"] for s in act.get("steps", [])
+                  if s.get("kind") == "copy_file"][0]
+        self.assertEqual(copied["args"]["src"], "rom/etc/openssl.cnf")
+        self.assertEqual(copied["args"]["dst"], "tmp/etc/openssl.cnf")
+
+    def test_qemu_preflight_repair_absolutizes_source(self):
+        adapter = {
+            "name": "t", "goal": "g", "probe": [{"kind": "wait_path",
+                                                  "args": {"path": "usr/sbin/httpd"}}],
+            "actions": [{"name": "q", "steps": [{
+                "kind": "copy_host_file",
+                "args": {"src": "qemu-arm-static", "dst": "qemu-arm-static"}}]}],
+        }
+        a = self._analyst(_ScriptedChat([]), lambda ad: _accepted(ad),
+                          shell=lambda c: {"exit_code": 0, "stdout": "YES\n"})
+        d = {"status": "preflight_failed",
+             "warnings": ["action[1] install_qemu_arm_static step[0]: "
+                          "host copy source does not exist: qemu-arm-static"]}
+        fixed, reason = a._auto_qemu_repair(adapter, d)
+        self.assertEqual(reason, "absolute_qemu_source_qemu-arm-static")
+        self.assertEqual(fixed["actions"][0]["steps"][0]["args"]["src"],
+                         "/usr/bin/qemu-arm-static")
+
     def test_auto_xmldb_repair_inserts_daemon_and_lan_host(self):
         adapter = {
             "name": "t", "goal": "g",

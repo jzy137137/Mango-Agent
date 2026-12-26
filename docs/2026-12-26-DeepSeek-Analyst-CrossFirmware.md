@@ -75,3 +75,26 @@ DIR-816L 第一次（20/164,303）和 DIR-825 修复前一次（20/181,699）也
   （runtime_profiles_learned 里的 Tenda cfmd/nvram profile），最终 `GET /main.html` HTTP 200。
 - 最终严格盲测：**DIR-825 / DIR-816L / Tenda AC18 3/3 accepted**（再加 AC68U）。
 - 全量测试：528 passed / 4 skipped。
+
+
+## 最新四系列 fresh 回归（全部 accepted）
+
+在补齐 auto-repair 后做的最新一轮 fresh 回归：
+
+| target | calls | total tokens | auto notes |
+|---|---:|---:|---|
+| AC68U | 2 | 5,481 | qemu source → dev/nvram+runtime dirs → timeout40 → openssl.cnf → fallback /login.cgi |
+| DIR-825 | 6 | 14,953 | — |
+| DIR-816L | 2 | 5,089 | auto_start_xmldb_with_image_sign |
+| Tenda AC18 | 4 | 11,572 | raise timeout40 → learned_profile:learned-275001474b |
+
+AC68U 回归暴露并修复的通用问题：
+
+- preflight `copy_host_file src=qemu-arm-static` 相对路径：自动改成 `/usr/bin/qemu-arm-static`
+- `write_text dev/nvram` 必须在失败 action 的 `nvram commit` 之前（不是单独放最前）
+- `nvram commit` 仍需要 `tmp/var/run`、`tmp/var/log` 两个目录
+- wait_port 超时后自动 copy `rom/etc/openssl.cnf` → `tmp/etc/openssl.cnf`
+- auto-repair 循环 3 → 8，并记录已用 reason 防重复
+
+全量测试：531 passed / 4 skipped。
+证据：`docs/evidence/2026-12-26-deepseek-analyst-crossfw/regression-2026-12-26/`。
