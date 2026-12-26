@@ -26,3 +26,12 @@
 - 还没接进 dynamic_poc_assist / dynamic_runner 的 verdict 统计
 - coverage feedback 还是原来 length-doubling，需要加 schema/type 变异 feedback
 - 还没做 required fields / field dependency 的自动抽取
+
+
+## 接入 dynamic_poc_assist
+
+- `verify_for_folder` 候选 verification 新增：
+  `oracle_verdict`, `valid_for_no_crash`, `handler_reached`, `sink_wrapper_reached`
+- 不改变原有 `status` 或候选计数
+- 测试断言：fake crash 无 reach 证据 = `crash_unverified`，`valid_for_no_crash` False
+- 全量 567 passed

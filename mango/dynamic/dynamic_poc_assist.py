@@ -21,6 +21,8 @@ import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 
+from mango.dynamic.request_oracle import classify_attempt
+
 SCHEMA = "mango-poc-assist/1"
 DEFAULT_VERDICTS = ("dynamic_no_crash", "dynamic_unverified")
 OBSERVED_POSITIVE = ("crash", "exec-confirmed")
@@ -503,6 +505,8 @@ def verify_for_folder(folder, *, only: str | None = None, timeout: float | None 
                 outcome = dict(outcome)
                 outcome["status"] = "exec-confirmed"
                 outcome["effect"] = _read_effect(effect_path)
+            oracle = classify_attempt(
+                outcome, _reach_summary(folder, chain.get("chain_index")))
             candidate["verification"] = {
                 "status": outcome.get("status"),
                 "signal": outcome.get("signal") or "",
@@ -511,6 +515,10 @@ def verify_for_folder(folder, *, only: str | None = None, timeout: float | None 
                 "elapsed": outcome.get("elapsed"),
                 "runtime": outcome.get("runtime") or runtime.get("label"),
                 "effect": str(outcome.get("effect") or "")[:200],
+                "oracle_verdict": oracle["verdict"],
+                "valid_for_no_crash": oracle["valid_for_no_crash"],
+                "handler_reached": oracle["handler_reached"],
+                "sink_wrapper_reached": oracle["sink_wrapper_reached"],
             }
             log(f"      LLM 候选 {chain.get('function')} {candidate['param']} "
                 f"{len(candidate['value'])}B → {outcome.get('status')}")

@@ -140,6 +140,9 @@ class TestDynamicPocAssist(unittest.TestCase):
         self.assertEqual(run_request.call_count, 1)
         candidate = document["chains"][0]["candidates"][0]
         self.assertEqual(candidate["verification"]["status"], "crash")
+        self.assertEqual(candidate["verification"]["oracle_verdict"],
+                         "crash_unverified")
+        self.assertFalse(candidate["verification"]["valid_for_no_crash"])
         self.assertEqual(document["counts"]["candidates_verified"], 1)
         self.assertEqual(document["counts"]["candidates_positive"], 1)
         self.assertEqual((self.folder / "dynamic.json").read_text(encoding="utf-8"),
