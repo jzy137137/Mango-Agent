@@ -1,0 +1,708 @@
+[
+  {
+    "id": "learned-275001474b",
+    "source": "learned_from_solved_adapter",
+    "signature": [
+      "bin/cfmd",
+      "bin/httpd",
+      "etc_ro",
+      "webroot_ro"
+    ],
+    "match_threshold": 0.8,
+    "required_steps": [
+      "copy_tree /etc_ro -> /etc",
+      "copy_tree /webroot_ro -> /webroot",
+      "{\"kind\": \"ensure_dummy_interface\", \"args\": {\"name\": \"br0\", \"cidr\": \"192.168.0.1/24\"}}",
+      "copy_host_file /home/vboxuser/ac15-rootfs/lib/libnvram_shim.so -> /lib/libnvram_shim.so",
+      "copy_host_file /home/vboxuser/ab-parity/nvram-clean.bin -> /dev/nvram",
+      "start_process /bin/cfmd",
+      "wait_path /var/cfm_socket",
+      "start_process /bin/httpd",
+      "wait_port host=192.168.0.1 port=80",
+      "{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/main.html\", \"port\": 80, \"headers\": {}, \"body\": \"\", \"auth\": null, \"host\": \"192.168.0.1\", \"follow_redirects\": 0}}",
+      "{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/main.html\", \"port\": 80, \"headers\": {}, \"body\": \"\", \"auth\": {\"type\": \"basic\", \"username\": \"admin\", \"password\": \"\"}, \"host\": \"192.168.0.1\", \"follow_redirects\": 0}}"
+    ],
+    "host_assets": [
+      {
+        "src": "/home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+        "dst": "/lib/libnvram_shim.so"
+      },
+      {
+        "src": "/home/vboxuser/ab-parity/nvram-clean.bin",
+        "dst": "/dev/nvram"
+      }
+    ],
+    "added_steps": [
+      {
+        "kind": "copy_tree",
+        "args": {
+          "src": "/etc_ro",
+          "dst": "/etc"
+        }
+      },
+      {
+        "kind": "copy_tree",
+        "args": {
+          "src": "/webroot_ro",
+          "dst": "/webroot"
+        }
+      },
+      {
+        "kind": "ensure_dummy_interface",
+        "args": {
+          "name": "br0",
+          "cidr": "192.168.0.1/24"
+        }
+      },
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+          "dst": "/lib/libnvram_shim.so"
+        }
+      },
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/home/vboxuser/ab-parity/nvram-clean.bin",
+          "dst": "/dev/nvram"
+        }
+      },
+      {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/bin/cfmd"
+          ],
+          "env": {
+            "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+          }
+        }
+      },
+      {
+        "kind": "wait_path",
+        "args": {
+          "path": "/var/cfm_socket",
+          "timeout": 20
+        }
+      },
+      {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/bin/httpd"
+          ],
+          "env": {
+            "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+          }
+        }
+      },
+      {
+        "kind": "wait_port",
+        "args": {
+          "port": 80,
+          "host": "192.168.0.1"
+        }
+      },
+      {
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/main.html",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null,
+          "host": "192.168.0.1",
+          "follow_redirects": 0
+        }
+      },
+      {
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/main.html",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": {
+            "type": "basic",
+            "username": "admin",
+            "password": ""
+          },
+          "host": "192.168.0.1",
+          "follow_redirects": 0
+        }
+      }
+    ],
+    "removed_steps": [
+      {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/bin/httpd"
+          ],
+          "env": {}
+        }
+      },
+      {
+        "kind": "wait_port",
+        "args": {
+          "port": 80
+        }
+      },
+      {
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/login.html",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      },
+      {
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": {
+            "type": "basic",
+            "username": "admin",
+            "password": ""
+          }
+        }
+      }
+    ],
+    "template_actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create runtime directories required by the HTTP service and its dependencies.",
+        "preconditions": [],
+        "effect": "Runtime directories exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/media"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/upan"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc_ro",
+              "dst": "/etc"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/webroot_ro",
+              "dst": "/webroot"
+            }
+          }
+        ],
+        "evidence": [
+          "/var/etc",
+          "/var/media",
+          "/var/webroot",
+          "/var/etc/iproute",
+          "/var/run",
+          "/var/etc/upan"
+        ]
+      },
+      {
+        "name": "bootstrap_nvram_conf",
+        "description": "Copy the stock nvram defaults into the runtime nvram configuration path.",
+        "preconditions": [
+          "Runtime directory /var/etc exists."
+        ],
+        "effect": "Runtime nvram configuration is populated from stock defaults.",
+        "steps": [
+          {
+            "kind": "copy_file",
+            "args": {
+              "src": "webroot_ro/nvram_default.cfg",
+              "dst": "/var/etc/nvram.conf"
+            }
+          }
+        ],
+        "evidence": [
+          "webroot_ro/nvram_default.cfg"
+        ]
+      },
+      {
+        "name": "start_httpd_service",
+        "description": "Start the main HTTP daemon using the observed binary and ARM static qemu support.",
+        "preconditions": [
+          "Runtime directories exist.",
+          "Runtime nvram configuration is populated."
+        ],
+        "effect": "The main HTTP service is started and listening.",
+        "steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.1/24"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+              "dst": "/lib/libnvram_shim.so"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/ab-parity/nvram-clean.bin",
+              "dst": "/dev/nvram"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/cfmd"
+              ],
+              "env": {
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+              }
+            }
+          },
+          {
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/cfm_socket",
+              "timeout": 20
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/httpd"
+              ],
+              "env": {
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "bin/httpd",
+          "bin/busybox",
+          "bin/dhttpd"
+        ]
+      },
+      {
+        "name": "reach_authenticated_request",
+        "description": "Inspect the login page and issue an authenticated HTTP request to the main service.",
+        "preconditions": [
+          "The main HTTP service is listening on port 80."
+        ],
+        "effect": "An authenticated HTTP request is attempted against the main service.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/main.html",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null,
+              "host": "192.168.0.1",
+              "follow_redirects": 0
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/main.html",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": {
+                "type": "basic",
+                "username": "admin",
+                "password": ""
+              },
+              "host": "192.168.0.1",
+              "follow_redirects": 0
+            }
+          }
+        ],
+        "evidence": [
+          "webroot_ro/login.html",
+          "webroot_ro/loginerr.html",
+          "webroot_ro/js/login.js"
+        ]
+      }
+    ],
+    "solved_adapter_name": "httpd_bootstrap_auth_adapter",
+    "notes": [
+      "Learned by diffing a failed adapter against a successful probe.",
+      "signature paths must match at >= match_threshold for reuse."
+    ]
+  },
+  {
+    "id": "learned-51605a1f29",
+    "source": "learned_from_solved_adapter",
+    "signature": [
+      "bin/webs",
+      "dev/mtdblock0",
+      "dev/mtdblock3",
+      "dev/mtdblock6",
+      "dev/mtdblock7",
+      "etc.tmp"
+    ],
+    "match_threshold": 0.8,
+    "required_steps": [
+      "copy_host_file /home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0 -> /dev/mtdblock0",
+      "copy_host_file /home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3 -> /dev/mtdblock3",
+      "copy_host_file /home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6 -> /dev/mtdblock6",
+      "copy_host_file /home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7 -> /dev/mtdblock7",
+      "copy_tree /etc.tmp -> /etc",
+      "start_process /bin/webs",
+      "{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/\", \"port\": 80, \"headers\": {}, \"body\": \"\", \"auth\": null}}"
+    ],
+    "host_assets": [
+      {
+        "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+        "dst": "/dev/mtdblock0"
+      },
+      {
+        "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+        "dst": "/dev/mtdblock3"
+      },
+      {
+        "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+        "dst": "/dev/mtdblock6"
+      },
+      {
+        "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+        "dst": "/dev/mtdblock7"
+      }
+    ],
+    "added_steps": [
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+          "dst": "/dev/mtdblock0"
+        }
+      },
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+          "dst": "/dev/mtdblock3"
+        }
+      },
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+          "dst": "/dev/mtdblock6"
+        }
+      },
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+          "dst": "/dev/mtdblock7"
+        }
+      },
+      {
+        "kind": "copy_tree",
+        "args": {
+          "src": "/etc.tmp",
+          "dst": "/etc"
+        }
+      },
+      {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/bin/webs"
+          ]
+        }
+      },
+      {
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "removed_steps": [
+      {
+        "kind": "write_text",
+        "args": {
+          "path": "/var/etc/httpd.conf",
+          "text": "A:/:admin:admin\n"
+        }
+      },
+      {
+        "kind": "write_text",
+        "args": {
+          "path": "/etc/httpd.conf",
+          "text": "A:/:admin:admin\n"
+        }
+      },
+      {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/usr/sbin/httpd",
+            "-p",
+            "80",
+            "-h",
+            "/",
+            "-c",
+            "/var/etc/httpd.conf"
+          ]
+        }
+      },
+      {
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "headers": {
+            "Authorization": "Basic YWRtaW46YWRtaW4="
+          },
+          "body": "",
+          "auth": "admin:admin"
+        }
+      }
+    ],
+    "template_actions": [
+      {
+        "name": "prepare_qemu",
+        "description": "Copy the matching MIPS static QEMU binary into the rootfs so chroot_exec/start_process can run target binaries.",
+        "preconditions": [],
+        "effect": "Rootfs contains /qemu-mipsel-static.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "bin/busybox",
+          "bin/axhttpd"
+        ]
+      },
+      {
+        "name": "create_runtime_dirs",
+        "description": "Create minimal runtime directories required by the HTTP service and its config.",
+        "preconditions": [],
+        "effect": "Runtime directories exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+              "dst": "/dev/mtdblock0"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+              "dst": "/dev/mtdblock3"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+              "dst": "/dev/mtdblock6"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+              "dst": "/dev/mtdblock7"
+            }
+          }
+        ],
+        "evidence": [
+          "etc.tmp/init.d/rcS",
+          "init"
+        ]
+      },
+      {
+        "name": "materialize_etc_tmp",
+        "description": "copy vendor etc.tmp layer",
+        "preconditions": [],
+        "effect": "/etc has boa config",
+        "steps": [
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc.tmp",
+              "dst": "/etc"
+            }
+          }
+        ],
+        "evidence": [
+          "etc.tmp/init.d/rcS"
+        ]
+      },
+      {
+        "name": "start_httpd",
+        "description": "Start the BusyBox HTTP daemon on port 80 using the observed httpd binary and config.",
+        "preconditions": [
+          "prepare_qemu",
+          "bootstrap_httpd_config"
+        ],
+        "effect": "HTTP service listens on port 80.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/webs"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "init",
+          "sbin/lsmod",
+          "sbin/vconfig",
+          "sbin/route"
+        ]
+      },
+      {
+        "name": "authenticated_request",
+        "description": "Reach an authenticated HTTP request using the configured admin credentials.",
+        "preconditions": [
+          "start_httpd"
+        ],
+        "effect": "Authenticated request to the main HTTP service is attempted.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "init",
+          "sbin/lsmod",
+          "sbin/vconfig",
+          "sbin/route"
+        ]
+      }
+    ],
+    "solved_adapter_name": "mips-busybox-httpd-bootstrap",
+    "notes": [
+      "Learned by diffing a failed adapter against a successful probe.",
+      "signature paths must match at >= match_threshold for reuse."
+    ]
+  }
+]

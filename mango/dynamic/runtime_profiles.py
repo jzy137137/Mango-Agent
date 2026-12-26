@@ -67,4 +67,11 @@ def detect_runtime_profiles(root) -> list[dict]:
                 "copy_host_file replaces a special file by unlinking it first.",
             ],
         })
+    try:
+        from mango.dynamic.runtime_profile_learning import matching_learned_profiles
+        for learned in matching_learned_profiles(root):
+            if not any(p.get("id") == learned.get("id") for p in profiles):
+                profiles.append(learned)
+    except Exception:
+        pass
     return profiles
