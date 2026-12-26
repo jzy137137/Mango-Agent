@@ -35,6 +35,7 @@ from mango.dynamic.adapter_executor import (
 )
 from mango.dynamic.discovery_agent import validate_adapter
 from mango.dynamic.runtime_agent import DirectorySnapshot, extract_json_object
+from mango.dynamic.runtime_interventions import prompt_digest
 
 DEFAULT_ACCEPTANCE = [{"kind": "http_status", "status": 200}]
 
@@ -74,10 +75,13 @@ SYSTEM_PROMPT = (
     "Allowed step kinds: mkdir{path}, symlink{link,target}, symlink_glob{glob,dest_dir}, "
     "copy_file{src,dst}, copy_tree{src,dst}, copy_host_file{src,dst}, "
     "patch_file{path,offset,hex}, write_text{path,text}, chroot_exec{argv,env?}, "
-    "start_process{argv,env?}, wait_port{port,host?,timeout?}, wait_path{path,timeout?}, "
+    "start_process{argv,env?,cwd?}, wait_port{port,host?,timeout?}, wait_path{path,timeout?}, "
     "http_request{method,path,port?,host?,headers,body,auth}, "
     "ensure_dummy_interface{name,cidr}. Acceptance is HTTP 200 via http_request. The "
-    "executor auto-prepends the matching qemu binary for start_process/chroot_exec."
+    "executor auto-prepends the matching qemu binary for start_process/chroot_exec.\n"
+    "GREENHOUSE-DERIVED ROADBLOCK -> INTERVENTION DIGEST "
+    "(roadblock|mode|step_kinds|support):\n" +
+    prompt_digest(include_gaps=False)
 )
 
 

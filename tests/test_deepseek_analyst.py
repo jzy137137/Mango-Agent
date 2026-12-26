@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from mango.dynamic.deepseek_analyst import (
-    DeepSeekAnalyst, _auto_repair, _http_remote_disconnect,
+    DeepSeekAnalyst, SYSTEM_PROMPT, _auto_repair, _http_remote_disconnect,
 )
 
 
@@ -368,6 +368,14 @@ class TestDeepSeekAnalyst(unittest.TestCase):
         result = a.run()
         self.assertEqual(result["status"], "accepted")
         self.assertEqual(called, ["ls /"])
+
+
+class TestAnalystPrompt(unittest.TestCase):
+    def test_system_prompt_contains_greenhouse_digest_and_cwd_schema(self):
+        self.assertIn("missing_directory|fulfill|mkdir|full", SYSTEM_PROMPT)
+        self.assertIn("start_process{argv,env?,cwd?}", SYSTEM_PROMPT)
+        self.assertIn("wrong_working_directory|fulfill|start_process|full", SYSTEM_PROMPT)
+        self.assertNotIn("dev_proc_path_assumption", SYSTEM_PROMPT)
 
 
 if __name__ == "__main__":

@@ -72,3 +72,15 @@ gap（接下来要处理）：
    `failure_signature → intervention` 的可审计记录
 4. 用六系列 strict regression 验证无回归
 5. 后续再做 FirmCure 的 Manager/专家拆分、repair history、失败签名 KB
+
+
+## 第三轮（prompt digest 接入）
+
+- `SYSTEM_PROMPT` 增加 `GREENHOUSE-DERIVED ROADBLOCK -> INTERVENTION DIGEST`
+  （只含非 gap 条目；约 +300 prompt tokens）
+- step schema 增加 `start_process{argv,env?,cwd?}`
+- 测试 547 passed / 4 skipped
+- 6 系列 strict regression（fresh rootfs, compact 12000）仍 **6/6 accepted**，
+  但成本略升（AC68U 4c/13,412，DIR825 5c/15,181，DIR816L 5c/14,878，
+  Tenda 4c/13,511，Edimax 5c/15,002，DIR615 2c/6,204）
+- 证据：`docs/evidence/2026-12-27-greenhouse-promptdigest-regression/`

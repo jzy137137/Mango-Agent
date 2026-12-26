@@ -41,6 +41,13 @@ class TestRuntimeInterventions(unittest.TestCase):
         self.assertIn("missing_directory|fulfill|mkdir|full", text)
         self.assertIn("wrong_working_directory|fulfill|start_process|full", text)
 
+    def test_prompt_digest_can_exclude_gaps(self):
+        text = prompt_digest(include_gaps=False)
+        self.assertIn("wrong_working_directory|fulfill|start_process|full", text)
+        self.assertNotIn("dev_proc_path_assumption", text)
+        self.assertNotIn("fullsystem_derived_runtime_config", text)
+        self.assertNotIn("|gap", text)
+
     def test_validate_rejects_unknown_step_kind(self):
         bad = [{"id": "x", "roadblock": "r", "description": "d",
                 "greenhouse_source": "s", "mode": "fulfill",

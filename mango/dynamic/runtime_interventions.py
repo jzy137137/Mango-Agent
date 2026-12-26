@@ -76,10 +76,12 @@ def coverage_summary() -> dict:
     return {"total": len(entries), "support": counts, "mode": by_mode}
 
 
-def prompt_digest() -> str:
+def prompt_digest(include_gaps: bool = True) -> str:
     """Compact list for prompts: roadblock, mode, step kinds, support."""
     lines = []
     for e in load_interventions():
+        if not include_gaps and e.get("support") == "gap":
+            continue
         kinds = ",".join(e.get("step_kinds") or []) or "-"
         lines.append(f"{e['roadblock']}|{e['mode']}|{kinds}|{e['support']}")
     return "\n".join(lines)
