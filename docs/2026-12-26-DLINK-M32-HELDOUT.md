@@ -30,3 +30,24 @@ DeepSeek: compose 1 call/5847 + AutoRepairLoop 3 calls/20999 = **4 calls / 26846
 
 当前工具对 D-Link M32 尚不能自动完成；阶段从“执行 httpd 命令”就已失败。
 下一步需调查 `/usr/bin/httpd` 在 qemu-aarch64 chroot 中 rc=255 的原因（可能缺参数/运行时目录/配置或环境差异）。
+
+
+## 修复：csmanuds 前置 + qemu source hint + 条件 HTTP path
+
+根因：`/usr/bin/httpd` 需要先有 `/usr/sbin/csmanuds -p /var/run/csman.pid`，
+等 `/tmp/csman/s` 才启动。手动：mkdir /var/run,/tmp/usb,/tmp/csman，touch /dev/mtd3，
+起 csmanuds → socket 出现 → 起 httpd → `ss` 监听 *:80/*:443；curl `/` 无 auth=303。
+
+RuntimeProbeAgent 新增：
+- `_csman_hints`：搜索 etc/init.d 中 csmanuds，自动加 mkdir/write_text /dev/mtd3/start_process
+  csmanuds/-p /var/run/csman.pid/wait_path /tmp/csman/s
+- `_qemu_hints`：从 server ELF 架构推断 /usr/bin/qemu-aarch64-static 并加 copy_host_file
+- HTTP path 条件：有 main.html 才用 /main.html，否则 `/`
+
+重测：
+- 原始 loop 失败（httpd 255）。
+- csmanuds + qemu hint 后 AutoRepairLoop 到 `authenticated_request`：adapter 带
+  `auth:"admin"` → 返回 501 Not Implemented；手动无 auth curl `/` 是 303（仍非 200 accepted）。
+- 尚未 accepted（固定 http_status 200）；下一步是正确 HTTP 认证/入口请求。
+
+本轮重试成本：三份 probe-ledger 合计 6 calls / 52798 tokens；此前 blind test 26846 tokens。

@@ -121,6 +121,60 @@ def _xmldb_hints(root: Path, trace_text: str, script_text: str) -> list[dict]:
     return steps
 
 
+def _all_init_text(root: Path) -> str:
+    parts = []
+    for d in ("etc/init.d", "etc/rcS.d", "etc/init0.d"):
+        base = root / d
+        if not base.is_dir():
+            continue
+        for p in sorted(base.iterdir()):
+            if p.is_file() or p.is_symlink():
+                parts.append(_read(p, 100000).decode("utf-8", "ignore"))
+    return "\n".join(parts)
+
+
+def _qemu_hints(root: Path, server_rel: str | None) -> list[dict]:
+    """Pick the matching host qemu-<arch>-static from the server ELF header."""
+    if not server_rel:
+        return []
+    if list(root.glob("qemu-*-static")):
+        return []
+    try:
+        data = (root / server_rel).read_bytes()[:20]
+    except OSError:
+        return []
+    if data[:4] != b"\x7fELF" or len(data) < 20:
+        return []
+    machine = int.from_bytes(data[18:20], "big" if data[5] == 2 else "little")
+    arch = {183: "aarch64", 40: "arm", 62: "x86_64", 3: "i386",
+            8: ("mips" if data[5] == 2 else "mipsel")}.get(machine)
+    if not arch:
+        return []
+    host = Path("/usr/bin") / f"qemu-{arch}-static"
+    if not host.is_file():
+        return []
+    return [{"kind": "copy_host_file",
+             "args": {"src": str(host), "dst": f"/qemu-{arch}-static"}}]
+
+
+def _csman_hints(root: Path, init_text: str, trace_text: str) -> list[dict]:
+    """D-Link M32: csmanuds must expose /tmp/csman/s before httpd starts."""
+    if "csmanuds" not in init_text and "csmanuds" not in trace_text:
+        return []
+    csman = _find_in_paths(root, "csmanuds")
+    if not csman:
+        return []
+    return [
+        {"kind": "mkdir", "args": {"path": "/var/run"}},
+        {"kind": "mkdir", "args": {"path": "/tmp/usb"}},
+        {"kind": "mkdir", "args": {"path": "/tmp/csman"}},
+        {"kind": "write_text", "args": {"path": "/dev/mtd3", "text": ""}},
+        {"kind": "start_process",
+         "args": {"argv": [csman, "-p", "/var/run/csman.pid"]}},
+        {"kind": "wait_path", "args": {"path": "/tmp/csman/s", "timeout": 20}},
+    ]
+
+
 def _text_scan_vm(root: Path):
     """Find LAN IPs and bridge names in small config/web text files."""
     ip_counts = Counter()
@@ -219,6 +273,7 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
     for rel in ("etc/profile", "etc/rc.sh"):
         if (root / rel).is_file():
             script_text += _read(root / rel).decode("utf-8", "ignore") + "\n"
+    init_text = _all_init_text(root)
 
     evidence = []
     steps = []
@@ -241,15 +296,23 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
                 server_rel = rel
                 break
     server_bytes = _read(root / server_rel, 2_000_000) if server_rel else b""
+    qemu_steps = _qemu_hints(root, server_rel)
+    if qemu_steps:
+        evidence.append("ELF arch qemu hint: " + qemu_steps[0]["args"]["src"])
 
     daemons = _daemon_hints(root, script_text, server_bytes)
     if daemons:
         evidence.append("daemons referenced by server: " +
                         ", ".join(x["name"] for x in daemons))
+    steps.extend(qemu_steps)
     xmldb_steps = _xmldb_hints(root, trace_text, script_text)
     if xmldb_steps:
         steps.extend(xmldb_steps)
         evidence.append("xmldbc requires the xmldb daemon (start xmldb + wait sock)")
+    csman_steps = _csman_hints(root, init_text, trace_text)
+    if csman_steps:
+        steps.extend(csman_steps)
+        evidence.append("httpd requires csmanuds daemon (start csmanuds + wait /tmp/csman/s)")
     # LAN address and interface discovery.
     ip_counts, bridge_counts, _ = _text_scan_vm(root)
     listen = re.search(r"Listening[^\n]*at address\s+(\d+\.\d+\.\d+\.\d+)",
@@ -304,13 +367,13 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
         steps.append({"kind": "wait_port",
                       "args": {"port": 80,
                                **({"host": lan_ip} if lan_ip else {})}})
-        if is_boa:
-            steps.append({"kind": "http_request",
-                          "args": {"method": "GET", "path": "/", "port": 80}})
-        else:
-            steps.append({"kind": "http_request",
-                          "args": {"method": "GET", "path": "/main.html",
-                                   "port": 80, **({"host": lan_ip} if lan_ip else {})}})
+        main_html = any((root / rel).is_file() for rel in (
+            "webroot_ro/main.html", "webroot/main.html",
+            "www/main.html", "htdocs/main.html"))
+        http_path = "/main.html" if main_html else "/"
+        steps.append({"kind": "http_request",
+                      "args": {"method": "GET", "path": http_path, "port": 80,
+                               **({"host": lan_ip} if lan_ip else {})}})
 
     # Hardware flash state supplied by a compatible donor rootfs.
     if server_rel:
@@ -350,10 +413,18 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
             "Start these daemons before the HTTP server: " +
             ", ".join(d["name"] for d in daemons) +
             "; use QEMU_SET_ENV=LD_PRELOAD=/lib/libnvram_shim.so when the shim exists.")
+    if qemu_steps:
+        notes.append("Copy the matching host qemu static into the rootfs: " +
+                     qemu_steps[0]["args"]["src"] + " -> " +
+                     qemu_steps[0]["args"]["dst"] + ".")
     if xmldb_steps:
         notes.append(
             "Start xmldb (daemon) and wait /var/run/xmldb_sock before running "
             "xmldbc -P; xmldbc is a client and returns 255 without xmldb.")
+    if csman_steps:
+        notes.append(
+            "Start csmanuds -p /var/run/csman.pid and wait /tmp/csman/s before "
+            "starting httpd; touch /dev/mtd3 and mkdir /tmp/usb first.")
     if lan_ip and not is_boa:
         notes.append(f"HTTP server listens on {lan_ip}; wait_port/http_request need host={lan_ip}.")
     profile = {

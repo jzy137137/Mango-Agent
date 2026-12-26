@@ -77,6 +77,25 @@ class TestRuntimeProbeAgent(unittest.TestCase):
             self.assertTrue(any("/var/run/xmldb_sock" in str(s)
                                 for s in out["profile"]["probe_steps"]))
 
+    def test_probe_adds_csmanuds_prerequisite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "usr/sbin").mkdir(parents=True)
+            (root / "usr/bin").mkdir(parents=True)
+            (root / "etc/init.d").mkdir(parents=True)
+            (root / "usr/sbin/csmanuds").write_bytes(b"csman")
+            (root / "usr/bin/httpd").write_bytes(b"httpd")
+            (root / "etc/init.d/csman_server.sh").write_text(
+                "#!/bin/sh\ncsmanuds -p /var/run/csman.pid\n",
+                encoding="utf-8")
+            out = probe_runtime_profile(root, {})
+            self.assertEqual(out["status"], "profile_proposed")
+            starts = [s["args"]["argv"] for s in out["profile"]["probe_steps"]
+                      if s["kind"] == "start_process"]
+            self.assertTrue(any(a[0] == "/usr/sbin/csmanuds" for a in starts))
+            self.assertTrue(any("/tmp/csman/s" in str(s)
+                                for s in out["profile"]["probe_steps"]))
+
 
 if __name__ == "__main__":
     unittest.main()
