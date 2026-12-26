@@ -10,7 +10,10 @@
       "mkdir"
     ],
     "support": "full",
-    "notes": "Greenhouse mkdir -p equivalent; ours is mkdir or write_text parent creation."
+    "notes": "Greenhouse mkdir -p equivalent; ours is mkdir or write_text parent creation.",
+    "mango_auto_reasons": [
+      "repair_var_as_directory"
+    ]
   },
   {
     "id": "GH-02-missing-file",
@@ -25,7 +28,13 @@
       "copy_host_file"
     ],
     "support": "full",
-    "notes": "Special cases: /tmp and .pid are intentionally skipped; some files need real content, not empty."
+    "notes": "Special cases: /tmp and .pid are intentionally skipped; some files need real content, not empty.",
+    "mango_auto_reasons": [
+      "auto_copy_openssl_cnf"
+    ],
+    "mango_auto_prefixes": [
+      "resolve_executable_"
+    ]
   },
   {
     "id": "GH-03-missing-library",
@@ -132,7 +141,10 @@
       "start_process"
     ],
     "support": "partial",
-    "notes": "Our start_process already launches background; still lack nodaemon-flag candidate search and patching of fork/wait."
+    "notes": "Our start_process already launches background; still lack nodaemon-flag candidate search and patching of fork/wait.",
+    "mango_auto_reasons": [
+      "convert_chroot_exec_to_start_process"
+    ]
   },
   {
     "id": "GH-11-blocking-wait-or-exit",
@@ -167,7 +179,10 @@
       "copy_host_file"
     ],
     "support": "partial",
-    "notes": "Empty /dev/nvram + device files used on ASUS; no random-content device generator step yet."
+    "notes": "Empty /dev/nvram + device files used on ASUS; no random-content device generator step yet.",
+    "mango_auto_reasons": [
+      "add_empty_dev_nvram"
+    ]
   },
   {
     "id": "GH-14-reboot-shutdown-stub",

@@ -35,7 +35,9 @@ from mango.dynamic.adapter_executor import (
 )
 from mango.dynamic.discovery_agent import validate_adapter
 from mango.dynamic.runtime_agent import DirectorySnapshot, extract_json_object
-from mango.dynamic.runtime_interventions import prompt_digest
+from mango.dynamic.runtime_interventions import (
+    intervention_ids_for_auto_reason, prompt_digest,
+)
 
 DEFAULT_ACCEPTANCE = [{"kind": "http_status", "status": 200}]
 
@@ -745,9 +747,14 @@ class DeepSeekAnalyst:
                     continue
                 shells_since_submit = 0
                 result, notes, accepted_adapter = self._execute(adapter)
+                auto_ids: list[str] = []
+                for note in notes:
+                    auto_ids.extend(intervention_ids_for_auto_reason(note))
+                auto_ids = list(dict.fromkeys(auto_ids))
                 self.events.append({"turn": turn, "tool": "submit_adapter",
                                     "adapter": adapter, "result": result,
-                                    "auto_notes": notes})
+                                    "auto_notes": notes,
+                                    "auto_intervention_ids": auto_ids})
                 if result.get("status") == "accepted":
                     return {"status": "accepted", "turns": turn + 1,
                             "elapsed_s": round(time.time() - started, 1),
@@ -757,6 +764,7 @@ class DeepSeekAnalyst:
                 compact = compact_result(result)
                 if notes:
                     compact["auto_notes"] = notes
+                    compact["auto_intervention_ids"] = auto_ids
                 self.messages.append({"role": "user", "content":
                                       "TOOL RESULT: " + json.dumps(compact, ensure_ascii=False)})
             else:

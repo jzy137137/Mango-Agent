@@ -84,3 +84,17 @@ gap（接下来要处理）：
   但成本略升（AC68U 4c/13,412，DIR825 5c/15,181，DIR816L 5c/14,878，
   Tenda 4c/13,511，Edimax 5c/15,002，DIR615 2c/6,204）
 - 证据：`docs/evidence/2026-12-27-greenhouse-promptdigest-regression/`
+
+
+## 第四轮（auto-repair reason 审计映射）
+
+- `DeepSeekAnalyst` 每次 submit 事件新增 `auto_intervention_ids`
+  （同时进入 model 看到的 compact result）
+- `intervention_ids_for_auto_reason()` 把实际 auto_notes 映射到 catalog：
+  - add_empty_dev_nvram → GH-13-device-files
+  - auto_copy_openssl_cnf → GH-02-missing-file
+  - resolve_executable_* → GH-02-missing-file
+  - convert_chroot_exec_to_start_process → GH-10-daemonize
+  - repair_var_as_directory → GH-01-missing-directory
+  - 未匹配的 (raise_wait_port_timeout_40 / endpoint_fallback / qemu argv 等) 明确返回 []
+- 全量 548 passed / 4 skipped；DIR-816L smoke accepted

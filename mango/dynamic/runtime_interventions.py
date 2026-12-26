@@ -85,3 +85,23 @@ def prompt_digest(include_gaps: bool = True) -> str:
         kinds = ",".join(e.get("step_kinds") or []) or "-"
         lines.append(f"{e['roadblock']}|{e['mode']}|{kinds}|{e['support']}")
     return "\n".join(lines)
+
+
+def intervention_ids_for_auto_reason(reason: str | None) -> list[str]:
+    """Map a DeepSeekAnalyst auto-repair reason to catalog ids (audit only).
+
+    ``auto_notes`` predates this catalog and includes Mango-specific actions
+    that have no Greenhouse equivalent; those intentionally map to [] rather
+    than to a misleading id.
+    """
+    if not reason:
+        return []
+    ids: list[str] = []
+    for e in load_interventions():
+        if reason in (e.get("mango_auto_reasons") or []):
+            ids.append(e["id"])
+            continue
+        if any(reason.startswith(p)
+               for p in (e.get("mango_auto_prefixes") or [])):
+            ids.append(e["id"])
+    return list(dict.fromkeys(ids))

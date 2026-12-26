@@ -3,7 +3,8 @@ import unittest
 from mango.dynamic.adapter_executor import AdapterExecutor
 from mango.dynamic.runtime_interventions import (
     ALLOWED_STEP_KINDS, by_roadblock, coverage_summary, get_intervention,
-    load_interventions, prompt_digest, validate_interventions,
+    intervention_ids_for_auto_reason, load_interventions, prompt_digest,
+    validate_interventions,
 )
 
 
@@ -54,6 +55,28 @@ class TestRuntimeInterventions(unittest.TestCase):
                 "step_kinds": ["not_a_step"], "support": "gap"}]
         errs = validate_interventions(bad)
         self.assertTrue(any("unknown step kind" in e for e in errs))
+
+    def test_auto_reason_to_intervention_ids(self):
+        self.assertIn("GH-13-device-files",
+                      intervention_ids_for_auto_reason("add_empty_dev_nvram"))
+        self.assertIn("GH-02-missing-file",
+                      intervention_ids_for_auto_reason("auto_copy_openssl_cnf"))
+        self.assertIn("GH-02-missing-file",
+                      intervention_ids_for_auto_reason(
+                          "resolve_executable_httpd_to_/sbin/httpd"))
+        self.assertIn("GH-10-daemonize",
+                      intervention_ids_for_auto_reason(
+                          "convert_chroot_exec_to_start_process"))
+        self.assertIn("GH-01-missing-directory",
+                      intervention_ids_for_auto_reason("repair_var_as_directory"))
+        self.assertEqual(intervention_ids_for_auto_reason(
+            "raise_wait_port_timeout_40"), [])
+        self.assertEqual(intervention_ids_for_auto_reason(
+            "endpoint_fallback /login.asp -> /login.cgi"), [])
+        for ids in (intervention_ids_for_auto_reason("add_empty_dev_nvram"),
+                    intervention_ids_for_auto_reason("auto_copy_openssl_cnf")):
+            for i in ids:
+                self.assertIsNotNone(get_intervention(i))
 
 
 if __name__ == "__main__":
