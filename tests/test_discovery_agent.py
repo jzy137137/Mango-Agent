@@ -17,6 +17,7 @@ class TestDiscoveryWorkspace(unittest.TestCase):
             "function start_blink()\n", encoding="utf-8")
         (root / "sbin").mkdir()
         (root / "sbin/lighttpd").write_text("ELF", encoding="utf-8")
+        (root / "etc/auth_token").write_text("x", encoding="utf-8")
         self.root = root
         self.ws = DiscoveryWorkspace(root)
 
@@ -30,13 +31,17 @@ class TestDiscoveryWorkspace(unittest.TestCase):
         self.assertIn("StopBlinkingNodeLed",
                       self.ws.read_text("etc/setup.lua")["text"])
         self.assertEqual(self.ws.find_files("*.lua")["files"], ["etc/setup.lua"])
+        self.assertEqual(self.ws.find_files("*/auth*")["files"], ["etc/auth_token"])
         self.assertTrue(self.ws.search_text("StopBlinkingNodeLed")["matches"])
 
     def test_path_escape_is_rejected(self):
         with self.assertRaises(RuntimeAgentError):
             self.ws.stat_path("../../etc/passwd")
+        # /etc is a chroot-style path inside this rootfs, not the host's /etc.
+        self.assertEqual(self.ws.read_text("/etc/setup.lua")["path"], "/etc/setup.lua")
+        self.assertIn("StopBlinkingNodeLed", self.ws.read_text("/etc/setup.lua")["text"])
         with self.assertRaises(RuntimeAgentError):
-            self.ws.read_text("/etc/passwd")
+            self.ws.stat_path("../../etc/passwd")
 
 
 class TestDiscoveryAgent(unittest.TestCase):
@@ -93,6 +98,19 @@ class TestDiscoveryAgent(unittest.TestCase):
     def test_validate_adapter_requires_probe_and_actions(self):
         with self.assertRaises(RuntimeAgentError):
             validate_adapter({"name": "x", "goal": "g", "probe": [], "actions": []})
+
+    def test_duplicate_tool_call_is_flagged(self):
+        replies = [
+            '{"tool":"list_dir","args":{"rel":"etc"},"reason":"x"}',
+            '{"tool":"list_dir","args":{"rel":"etc"},"reason":"x"}',
+            '{"tool":"emit_adapter","args":{"adapter":{"name":"x","goal":"g",'
+            '"probe":[{"name":"p"}],"actions":[{"name":"a"}]}}}',
+        ]
+        agent = DiscoveryAgent({}, self.ws, max_rounds=5,
+                               chat=lambda *a, **k: replies.pop(0))
+        result = agent.run()
+        self.assertEqual(result["status"], "adapter_proposed")
+        self.assertIn("duplicate tool call", result["trace"][1]["result"]["error"])
 
 
 if __name__ == "__main__":

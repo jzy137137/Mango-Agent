@@ -39,9 +39,11 @@ class DiscoveryWorkspace:
     def _path(self, rel: str) -> Path:
         if not isinstance(rel, str) or not rel:
             raise RuntimeAgentError("path must be a non-empty relative path")
-        p = Path(rel)
-        if p.is_absolute():
-            raise RuntimeAgentError("absolute paths are not allowed")
+        # The model naturally writes chroot-style paths (`/etc`, `/usr/sbin`).
+        # Treat a leading slash as rootfs-relative, never as the host root.
+        # `..`/symlinks that escape the rootfs are still rejected below.
+        text = rel.replace("\\", "/").lstrip("/") or "."
+        p = Path(text)
         candidate = self.root / p
         resolved = candidate.resolve(strict=False)
         if resolved != self.root and self.root not in resolved.parents:
@@ -97,13 +99,16 @@ class DiscoveryWorkspace:
 
     def find_files(self, pattern: str, limit: int = 80) -> dict:
         limit = max(1, min(int(limit), 300))
-        raw = str(pattern)
-        if "/" not in raw:
-            raw = "**/" + raw
+        raw = str(pattern).replace("\\", "/").lstrip("/")
         matches = []
-        for p in self.root.glob(raw):
-            if p.is_file() or p.is_symlink():
-                matches.append(p.relative_to(self.root).as_posix())
+        # fnmatch's ``*`` can cross directory separators (unlike pathlib.glob),
+        # so patterns such as ``*/auth*`` find nested auth-named files.
+        for p in self.root.rglob("*"):
+            if not (p.is_file() or p.is_symlink()):
+                continue
+            rel = p.relative_to(self.root).as_posix()
+            if fnmatch.fnmatchcase(rel, raw) or fnmatch.fnmatchcase(p.name, raw):
+                matches.append(rel)
                 if len(matches) >= limit:
                     break
         return {"pattern": pattern, "truncated": len(matches) >= limit,
@@ -182,7 +187,9 @@ def validate_adapter(adapter: dict) -> dict:
 
 class DiscoveryAgent:
     def __init__(self, config, workspace: DiscoveryWorkspace, *,
-                 goal: str = "propose a bootstrap/auth adapter for this firmware",
+                 goal: str = ("find how the main admin web/JNAP service starts, "
+                              "its admin auth/syscfg setup and required runtime "
+                              "directories; propose a bootstrap/auth adapter"),
                  max_rounds: int = 14, log=None, chat=None):
         self.config = config
         self.workspace = workspace
@@ -192,12 +199,80 @@ class DiscoveryAgent:
         self.chat = chat or chat_completion
         self.trace: list[dict] = []
 
+    @staticmethod
+    def _brief(result, limit=900) -> str:
+        if isinstance(result, dict):
+            if "entries" in result and isinstance(result["entries"], list):
+                parts = []
+                for entry in result["entries"]:
+                    mark = "/" if entry.get("is_dir") else ""
+                    parts.append(str(entry.get("path", "")) + mark)
+                result = {"path": result.get("path"), "entries": parts,
+                          "truncated": result.get("truncated")}
+            elif "files" in result and isinstance(result["files"], list):
+                result = {"pattern": result.get("pattern"),
+                          "files": result["files"][:60],
+                          "truncated": result.get("truncated")}
+            elif "matches" in result and isinstance(result["matches"], list):
+                result = {"pattern": result.get("pattern"),
+                          "matches": result["matches"][:20]}
+        try:
+            text = json.dumps(result, ensure_ascii=False)
+        except Exception:
+            text = str(result)
+        return text if len(text) <= limit else text[:limit] + "…"
+
+    @staticmethod
+    def _suggestions(last: dict | None) -> list[dict]:
+        """Concrete next calls derived from the last successful tool result."""
+        if not last:
+            return []
+        result = last.get("result")
+        if not isinstance(result, dict):
+            return []
+        priority = ("init.d", "system_default", "auth", "login", "passwd",
+                    "jnap", "syscfg", "sysevent", "lighttpd", "http", "server",
+                    "network", "config")
+
+        def score(path: str) -> int:
+            low = str(path).lower()
+            return max((i for i, word in enumerate(priority) if word in low),
+                       default=len(priority)) + 1
+
+        out = []
+        files = result.get("files")
+        if isinstance(files, list):
+            for p in sorted(files, key=score)[:8]:
+                out.append({"tool": "read_text",
+                            "args": {"rel": p, "offset": 0, "limit": 2000}})
+                out.append({"tool": "list_dir",
+                            "args": {"rel": p.rsplit("/", 1)[0] or "."}})
+        for match in (result.get("matches") or [])[:5]:
+            if isinstance(match, dict) and match.get("path"):
+                out.append({"tool": "read_text",
+                            "args": {"rel": match["path"], "offset": 0,
+                                     "limit": 2000}})
+        entries = sorted(result.get("entries") or [],
+                         key=lambda e: score(e.get("path", "")))
+        for entry in entries[:20]:
+            if isinstance(entry, dict) and entry.get("path"):
+                if entry.get("is_dir"):
+                    out.append({"tool": "list_dir",
+                                "args": {"rel": entry["path"], "limit": 20}})
+                else:
+                    out.append({"tool": "read_text",
+                                "args": {"rel": entry["path"], "offset": 0,
+                                         "limit": 1000}})
+        return out[:12]
+
     def _messages(self) -> list[dict]:
         system = (
             "You are Mango Discovery Agent. You have NO target-specific action "
             "table. Inspect the unpacked firmware with only these read-only "
             "tools: list_dir{rel,limit}, stat_path{rel}, read_text{rel,offset,limit}, "
             "find_files{pattern,limit}, search_text{pattern,glob,limit,ignore_case}. "
+            "Paths may be written root-relative (`etc/system_defaults`) or "
+            "chroot-style (`/etc/system_defaults`); both mean inside the rootfs. "
             "Reply with exactly ONE JSON object: "
             '{"tool":"<name>","args":{...},"reason":"..."} to continue, or '
             '{"tool":"emit_adapter","args":{"adapter":{...}},"reason":"..."} when '
@@ -206,25 +281,77 @@ class DiscoveryAgent:
             '"actions":[{"name":"...","description":"...","preconditions":"...",'
             '"effect":"...","steps":[{"kind":"...","args":{...}}]}]}. '
             "First inspect likely boot/config/auth/routing files, then emit a "
-            "concrete but conservative adapter. Do not invent paths you did not see."
+            "concrete but conservative adapter. Do not invent paths you did not see. "
+            "If a search returns no files, try a different term/directory or "
+            "search_text; do not repeat a call listed in blocked_calls. "
+            "Use last_successful_observation to remember files you already found."
+            " If recent_trace says duplicate tool call, you MUST NOT repeat it: "
+            "choose a call from suggested_next_calls or emit_adapter."
+            " Focus on: how the main admin web/JNAP service is started, its "
+            "admin auth/syscfg keys or lock/unlock, required runtime dirs/"
+            "symlinks, and candidate endpoint/action names. Prefer init.d, "
+            "system_defaults, auth/JNAP config and service scripts."
         )
         tail = []
         for item in self.trace[-5:]:
             tail.append({"tool": item["tool"], "args": item["args"],
-                         "result": item.get("result")})
+                         "result_brief": self._brief(item.get("result"))})
+        blocked = []
+        last_success = None
+        for item in self.trace:
+            result = item.get("result")
+            if (isinstance(result, dict)
+                    and "duplicate tool call" in str(result.get("error", ""))):
+                sig = json.dumps([item.get("tool"), item.get("args")],
+                                 sort_keys=True, ensure_ascii=False)
+                if sig not in blocked:
+                    blocked.append(sig)
+        last_success_item = None
+        for item in reversed(self.trace):
+            result = item.get("result")
+            if isinstance(result, dict) and not result.get("error"):
+                last_success_item = item
+                last_success = {"tool": item.get("tool"), "args": item.get("args"),
+                                "result_brief": self._brief(result)}
+                break
+        tried = {
+            json.dumps([item.get("tool"), item.get("args")],
+                       sort_keys=True, ensure_ascii=False)
+            for item in self.trace
+        }
+        suggestions = []
+        for item in reversed(self.trace):
+            result = item.get("result")
+            if not isinstance(result, dict) or result.get("error"):
+                continue
+            candidates = [
+                s for s in self._suggestions(item)
+                if json.dumps([s["tool"], s["args"]],
+                              sort_keys=True, ensure_ascii=False) not in tried
+            ]
+            if candidates:
+                suggestions = candidates
+                break
+        top = self.workspace.list_dir(".", limit=80)
+        top_names = [e.get("path") for e in top.get("entries", [])]
         return [
             {"role": "system", "content": system},
             {"role": "user", "content": json.dumps({
                 "goal": self.goal,
                 "root": str(self.workspace.root),
-                "top_level": self.workspace.list_dir("."),
+                "top_level": top_names,
                 "recent_trace": tail,
+                "blocked_calls": blocked,
+                "last_successful_observation": last_success,
+                "suggested_next_calls": suggestions,
                 "next_round": len(self.trace) + 1,
+                "remaining_rounds": self.max_rounds - len(self.trace),
             }, ensure_ascii=False)},
         ]
 
     def run(self) -> dict:
         self.trace = []
+        seen = set()
         started = time.time()
         for round_no in range(1, self.max_rounds + 1):
             try:
@@ -259,6 +386,17 @@ class DiscoveryAgent:
                 self.trace.append({"round": round_no, "tool": tool, "args": args,
                                    "reason": reason, "error": "unknown tool"})
                 continue
+            signature = tool + ":" + json.dumps(args, sort_keys=True,
+                                                ensure_ascii=False)
+            if signature in seen:
+                self.trace.append({
+                    "round": round_no, "tool": tool, "args": args,
+                    "reason": reason,
+                    "result": {"error": "duplicate tool call already tried; "
+                                        "choose a different tool, args, or emit_adapter"},
+                })
+                continue
+            seen.add(signature)
             try:
                 result = self.workspace.execute(tool, args)
             except Exception as exc:
@@ -276,11 +414,13 @@ def main(argv=None) -> int:
     parser.add_argument("--config", default="local-model/config.local.7b.live.json")
     parser.add_argument("--rootfs", required=True)
     parser.add_argument("--max-rounds", type=int, default=14)
+    parser.add_argument("--goal", default=None)
     parser.add_argument("--result", default="")
     args = parser.parse_args(argv)
     config = json.loads(Path(args.config).read_text(encoding="utf-8-sig"))
-    agent = DiscoveryAgent(config, DiscoveryWorkspace(args.rootfs),
-                           max_rounds=args.max_rounds, log=print)
+    agent = DiscoveryAgent(
+        config, DiscoveryWorkspace(args.rootfs), max_rounds=args.max_rounds,
+        log=print, **({"goal": args.goal} if args.goal else {}))
     result = agent.run()
     text = json.dumps(result, ensure_ascii=False, indent=2)
     if args.result:

@@ -60,3 +60,31 @@
 - 输出的 adapter 只是提案，尚未由通用 executor 自动执行/验收
 - 还没有把 `DiscoveryAgent` 产出的 adapter 自动转成 `RuntimeAction` 并跑通
 - 仍需要验证“新固件无需人工 action 表”的实际成功率
+
+
+## Live run: 7B 在干净 LN1400 rootfs 上的 6 次探索（负结果）
+
+对象：`rootfs-discovery1`（从原始 FW 重新解出，无 qemu / tmp/var / tr069 / syscfg），
+没有给 LN1400 的 action 表，只给 DiscoveryWorkspace 的 5 个只读 tools + emit_adapter。
+
+| run | status | rounds | elapsed_s | 结果 |
+|---|---:|---:|---:|---|
+| 1 | budget_exhausted | 12 | 61.1 | 模型一直传 `/etc`，被绝对路径校验拒绝（已修：chroot-style `/etc` 等价 rootfs `etc`） |
+| 2 | budget_exhausted | 15 | 120.2 | 列 `etc` 后一直 `find_files '*/auth*'` 无结果（已修：fnmatch 递归 + duplicate 提示） |
+| 3 | budget_exhausted | 15 | 139.1 | 找到 `secure_config.conf`、JNAP auth 文件；duplicate 反馈出现但 7B 仍重复 |
+| 4 | budget_exhausted | 18 | 180.8 | 读到 auth 相关脚本/文件；仍循环；加 `blocked_calls`/`last_successful_observation` |
+| 5 | budget_exhausted | 20 | 748.9 | 沿建议读了一堆 IGD XML、etc config；未 emit；加紧凑摘要 + 关键词优先 suggestions |
+| 6 | budget_exhausted | 16 | 433.3 | 找到 etc/init.d 并尝试 `StartWebInterface.sh`（实际不存在，模型幻觉），仍未 emit |
+
+结论（负结果，不夸大）：
+- 7B 能使用只读 tools 并自主探索；它确实找到 `/etc/system_defaults` 相关目录、
+  `secure_config.conf`、JNAP auth 模块等线索。
+- 6 次均未达到 `adapter_proposed`，0 个 adapter；后半段反复重复调用或猜不存在的文件。
+- controller 的几处已修：chroot-style 路径、fnmatch 递归、压缩结果、duplicate 标记、
+  suggestions 过滤已试调用、关键词优先。修完后仍有 7B 指令遵循/长逻辑不足。
+- 这说明一个 important boundary：**“能思考” ≠ “7B 在 8K 上下文 + 纯只读工具下能自主完成
+  多步固件适配”**。该 General Discovery Agent MVP 未完成，goal 保持 active。
+- 证据：`docs/evidence/2026-12-26-discovery-agent-live/`（6 个 result + log 保留）。
+
+下一步方向：给通用 `rootfs_briefing`（通用关键词索引）/更强的分阶段 prompt，或换更大模型；
+但在这台机器上本轮已把 7B 路径走到底。
