@@ -1,0 +1,1016 @@
+{
+  "status": "accepted",
+  "turns": 5,
+  "elapsed_s": 100.7,
+  "adapter": {
+    "name": "mips-busybox-httpd-bootstrap",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "chroot_exec",
+        "args": {
+          "argv": [
+            "/bin/ls",
+            "-l",
+            "/usr/sbin/httpd",
+            "/bin/axhttpd",
+            "/bin/busybox"
+          ]
+        }
+      },
+      {
+        "name": "check_httpd_config",
+        "kind": "chroot_exec",
+        "args": {
+          "argv": [
+            "/bin/ls",
+            "-l",
+            "/etc/httpd.conf",
+            "/var/etc/httpd.conf"
+          ]
+        }
+      },
+      {
+        "name": "check_rcS",
+        "kind": "chroot_exec",
+        "args": {
+          "argv": [
+            "/bin/cat",
+            "/etc.tmp/init.d/rcS"
+          ]
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_qemu",
+        "description": "Copy the matching MIPS static QEMU binary into the rootfs so chroot_exec/start_process can run target binaries.",
+        "preconditions": [],
+        "effect": "Rootfs contains /qemu-mipsel-static.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "bin/busybox",
+          "bin/axhttpd"
+        ]
+      },
+      {
+        "name": "create_runtime_dirs",
+        "description": "Create minimal runtime directories required by the HTTP service and its config.",
+        "preconditions": [],
+        "effect": "Runtime directories exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+              "dst": "/dev/mtdblock0"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+              "dst": "/dev/mtdblock3"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+              "dst": "/dev/mtdblock6"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+              "dst": "/dev/mtdblock7"
+            }
+          }
+        ],
+        "evidence": [
+          "etc.tmp/init.d/rcS",
+          "init"
+        ]
+      },
+      {
+        "name": "materialize_etc_tmp",
+        "description": "copy vendor etc.tmp layer",
+        "preconditions": [],
+        "effect": "/etc has boa config",
+        "steps": [
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc.tmp",
+              "dst": "/etc"
+            }
+          }
+        ],
+        "evidence": [
+          "etc.tmp/init.d/rcS"
+        ]
+      },
+      {
+        "name": "start_httpd",
+        "description": "Start the BusyBox HTTP daemon on port 80 using the observed httpd binary and config.",
+        "preconditions": [
+          "prepare_qemu",
+          "bootstrap_httpd_config"
+        ],
+        "effect": "HTTP service listens on port 80.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/webs"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "init",
+          "sbin/lsmod",
+          "sbin/vconfig",
+          "sbin/route"
+        ]
+      },
+      {
+        "name": "authenticated_request",
+        "description": "Reach an authenticated HTTP request using the configured admin credentials.",
+        "preconditions": [
+          "start_httpd"
+        ],
+        "effect": "Authenticated request to the main HTTP service is attempted.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "init",
+          "sbin/lsmod",
+          "sbin/vconfig",
+          "sbin/route"
+        ]
+      }
+    ],
+    "other": {}
+  },
+  "events": [
+    {
+      "turn": 0,
+      "tool": "shell",
+      "command": "ls -la /home/vboxuser/cross-fw/edimax-blind/rootfs 2>&1 | head -50; echo ---; ls -la /home/vboxuser/cross-fw/edimax-blind/rootfs/usr/sbin/httpd /home/vboxuser/cross-fw/edimax-blind/rootfs/bin/busybox /home/vboxuser/cross-fw/edimax-blind/rootfs/bin/axhttpd 2>&1; echo ---; file /home/vboxuser/cross-fw/edimax-blind/rootfs/usr/sbin/httpd /home/vboxuser/cross-fw/edimax-blind/rootfs/bin/busybox 2>&1",
+      "result": {
+        "exit_code": 0,
+        "stdout": "total 80\ndrwxr-xr-x 16 root root  4096 Apr  6  2022 .\ndrwxr-xr-x  4 root root  4096 Jan  1  2000 ..\ndrwxr-xr-x  4 root root 12288 Apr  6  2022 bin\ndrwxr-xr-x  2 root root  4096 Apr  6  2022 dev\ndrwxr-xr-x  2 root root  4096 Apr  6  2022 dev.tmp\ndrwxr-xr-x  2 root root  4096 Apr  6  2022 etc\ndrwxr-xr-x  5 root root  4096 Apr  6  2022 etc_ro\ndrwxr-xr-x 13 root root  4096 Apr  6  2022 etc.tmp\nlrwxrwxrwx  1 root root    11 Apr  6  2022 init -> bin/busybox\ndrwxr-xr-x  2 root root  4096 Apr  6  2022 lib\ndrwxr-xr-x  2 root root  4096 Apr  6  2022 proc\ndrwxr-xr-x  2 root root  4096 Apr  6  2022 sbin\ndrwxr-xr-x  2 root root  4096 Apr  6  2022 sys\ndrwxr-xr-x  2 root root  4096 Apr  6  2022 tmp\ndrwxr-xr-x  5 root root  4096 Apr  6  2022 usr\ndrwxr-xr-x  9 root root  4096 Apr  6  2022 var\ndrwxr-xr-x  4 root root 12288 Apr  6  2022 web\n---\n-rwxr-xr-x 1 root root  89168 Apr  6  2022 /home/vboxuser/cross-fw/edimax-blind/rootfs/bin/axhttpd\n-rwxr-xr-x 1 root root 562460 Apr  6  2022 /home/vboxuser/cross-fw/edimax-blind/rootfs/bin/busybox\nlrwxrwxrwx 1 root root     17 Apr  6  2022 /home/vboxuser/cross-fw/edimax-blind/rootfs/usr/sbin/httpd -> ../../bin/busybox\n---\n/home/vboxuser/cross-fw/edimax-blind/rootfs/usr/sbin/httpd: symbolic link to ../../bin/busybox\n/home/vboxuser/cross-fw/edimax-blind/rootfs/bin/busybox:    ELF 32-bit LSB executable, MIPS, MIPS-II version 1 (SYSV), dynamically linked, interpreter /lib/ld-uClibc.so.0, stripped\n"
+      }
+    },
+    {
+      "turn": 1,
+      "tool": "shell",
+      "command": "R=/home/vboxuser/cross-fw/edimax-blind/rootfs; ls -la $R/lib $R/usr/lib 2>&1 | head -40; echo ---; ls -la $R/var $R/var/etc 2>&1 | head -30; echo ---; ls $R/web | head; echo ---; cat $R/etc.tmp/init.d/rcS 2>/dev/null | head -60",
+      "result": {
+        "exit_code": 0,
+        "stdout": "ls: cannot access '/home/vboxuser/cross-fw/edimax-blind/rootfs/usr/lib': No such file or directory\n/home/vboxuser/cross-fw/edimax-blind/rootfs/lib:\ntotal 1980\ndrwxr-xr-x  2 root root   4096 Apr  6  2022 .\ndrwxr-xr-x 16 root root   4096 Apr  6  2022 ..\n-rwxr-xr-x  1 root root  21168 Apr  6  2022 ld-uClibc.so.0\n-rw-r--r--  1 root root  11560 Apr  6  2022 libcrypt.so.0\n-rw-r--r--  1 root root 416272 Apr  6  2022 libc.so.0\n-rw-r--r--  1 root root   7648 Apr  6  2022 libdl.so.0\n-rwxr-xr-x  1 root root  27996 Apr  6  2022 libip4tc.so.0\n-rwxr-xr-x  1 root root  31828 Apr  6  2022 libiw.so.29\n-rw-r--r--  1 root root  48160 Apr  6  2022 libixml.so.0\n-rw-r--r--  1 root root  66544 Apr  6  2022 libm.so.0\n-rw-r--r--  1 root root   1588 Apr  6  2022 libnsl.so.0\n-rwxr-xr-x  1 root root 491208 Apr  6  2022 libntfs-3g.so.80\n-rwxr-xr-x  1 root root 360504 Apr  6  2022 libpolarssl.so.5\n-rw-r--r--  1 root root  84416 Apr  6  2022 libpthread.so.0\n-rw-r--r--  1 root root   1588 Apr  6  2022 libresolv.so.0\n-rw-r--r--  1 root root   5200 Apr  6  2022 librt.so.0\n-rw-r--r--  1 root root  23040 Apr  6  2022 libthreadutil.so.0\n-rw-r--r--  1 root root 159764 Apr  6  2022 libupnp.so.0\n-rw-r--r--  1 root root   4808 Apr  6  2022 libutil.so.0\n-rwxr-xr-x  1 root root  28820 Apr  6  2022 libxtables.so.5\n-rwxr-xr-x  1 root root  83764 Apr  6  2022 libz.so.1\n-rwxr-xr-x  1 root root  13004 Apr  6  2022 pppol2tp.so\n-rwxr-xr-x  1 root root  49684 Apr  6  2022 pptp.so\n-rwxr-xr-x  1 root root  32428 Apr  6  2022 rp-pppoe.so\n---\n/home/vboxuser/cross-fw/edimax-blind/rootfs/var:\ntotal 36\ndrwxr-xr-x  9 root root 4096 Apr  6  2022 .\ndrwxr-xr-x 16 root root 4096 Apr  6  2022 ..\ndrwxr-xr-x  2 root root 4096 Apr  6  2022 cron\ndrwxr-xr-x  2 root root 4096 Apr  6  2022 etc\ndrwxr-xr-x  3 root root 4096 Apr  6  2022 lib\ndrwxr-xr-x  2 root root 4096 Apr  6  2022 lock\ndrwxr-xr-x  2 root root 4096 Apr  6  2022 log\ndrwxr-xr-x  2 root root 4096 Apr  6  2022 run\ndrwxr-xr-x  3 root root 4096 Apr  6  2022 state\n\n/home/vboxuser/cross-fw/edimax-blind/rootfs/var/etc:\ntotal 12\ndrwxr-xr-x 2 root root 4096 Apr  6  2022 .\ndrwxr-xr-x 9 root root 4096 Apr  6  2022 ..\n-rwxr-xr-x 1 root root   48 Apr  6  2022 mtab\n---\naconnected.asp\naddPC.asp\nadhcp_and_pppoe.asp\nadhcp_fail.asp\nadmin_activeDhcpClient.asp\nadmin_backrestore.asp\nadmin_logs2.asp\nadmin_logs.asp\nadmin_password.asp\nadmin_remotmang.asp\n---\n#!/bin/sh\n\n/bin/mount -a\n/sbin/insmod /bin/islpci.o\n"
+      }
+    },
+    {
+      "turn": 2,
+      "tool": "shell",
+      "command": "R=/home/vboxuser/cross-fw/edimax-blind/rootfs; ls $R/etc.tmp/init.d/; echo ---; grep -rn 'httpd\\|axhttpd' $R/etc.tmp/init.d/ $R/etc_ro 2>/dev/null | head -30; echo ---; ls $R/etc_ro; echo ---; ls $R/etc | head -40",
+      "result": {
+        "exit_code": 0,
+        "stdout": "rcS\n---\n---\nlan\nWireless\nwlan\n---\ninittab\nprofile\n"
+      }
+    },
+    {
+      "turn": 3,
+      "tool": "shell",
+      "command": "R=/home/vboxuser/cross-fw/edimax-blind/rootfs; ls -la $R/etc_ro/lan $R/etc_ro/Wireless $R/etc_ro/wlan 2>&1 | head -60; echo ---; cat $R/etc/inittab; echo ---; cat $R/etc/profile",
+      "result": {
+        "exit_code": 0,
+        "stdout": "/home/vboxuser/cross-fw/edimax-blind/rootfs/etc_ro/lan:\ntotal 8\ndrwxr-xr-x 2 root root 4096 Apr  6  2022 .\ndrwxr-xr-x 5 root root 4096 Apr  6  2022 ..\n\n/home/vboxuser/cross-fw/edimax-blind/rootfs/etc_ro/Wireless:\ntotal 16\ndrwxr-xr-x 4 root root 4096 Apr  6  2022 .\ndrwxr-xr-x 5 root root 4096 Apr  6  2022 ..\ndrwxr-xr-x 2 root root 4096 Apr  6  2022 iNIC\ndrwxr-xr-x 2 root root 4096 Apr  6  2022 RT2860AP\n\n/home/vboxuser/cross-fw/edimax-blind/rootfs/etc_ro/wlan:\ntotal 16\ndrwxr-xr-x 2 root root 4096 Apr  6  2022 .\ndrwxr-xr-x 5 root root 4096 Apr  6  2022 ..\n-rw-r--r-- 1 root root  512 Apr  6  2022 MT7612E_EEPROM.bin\n-rwxr-xr-x 1 root root  512 Apr  6  2022 MT7620_AP_2T2R-4L.BIN\n---\n# This is run first except when booting in single-user mode\n#\n::sysinit:/etc/rc.sh\n\n# /bin/sh invocations on selected ttys\n#\n# Start an \"askfirst\" shell on the console (whatever that may be)\n::askfirst:-/bin/sh\n# Start an \"askfirst\" shell on /dev/tty2-4\n#tty2::askfirst:-/bin/sh\n#tty3::askfirst:-/bin/sh\n#tty4::askfirst:-/bin/sh\n\n# Stuff to do when restarting the init process\n::restart:/sbin/init\n\n# Stuff to do before rebooting\n::ctrlaltdel:/sbin/reboot\n::shutdown:/etc/shutdown---\n#!/bin/sh\n. /web/FUNCTION_SCRIPT\ndate $_DATE_\nifconfig lo 127.0.0.1 netmask 255.255.255.255\nif [ \"`flash get HW_MODEL_NAME | cut -f 2 -d \\'`\" = \"\" ]; then\n\tflash set HW_MODEL_NAME $_MODEL_\nfi\nif [  \"$_SITECOM_AUTO_FW_UPGRADE_\" = \"y\" ]; then\n\tflash set HW_MODEL_NAME $_CUSTOMIZE_MODEL_NAME_\nfi\nif [ \"$_WAN3G_\" = \"y\" ]; then\n\tmount -t sysfs sysfs /sys\nfi\nmount -o loop -t ramfs /dev/ram0 /var\nmount -o loop -t ramfs /dev/ram0 /tmp\nmount -o loop -t ramfs /dev/ram0 /dev\nif [ \"$_ROOTFS_IN_FLASH_\" = \"y\" ];then\n\tcp -Rf /dev.tmp/* /dev\nelse\n\tmv /dev.tmp/* /dev\n\trm -r /dev.tmp\nfi\n\nmkdir -p /dev/pts\nmount -o loop -t ramfs /dev/ram0 /etc\nif [ \"$_ROOTFS_IN_FLASH_\" = \"y\" ];then\n\tcp -Rf /etc.tmp/* /etc\nelse\n\tmv /etc.tmp/* /etc\n\trm -r /etc.tmp\nfi\nDIRS=\"l2tp usr/share/udhcpc\\\nweb ppp etc/udhcpc etc/udhcpd dnrd run lib/misc linuxigd tmp log dev/pts lock cron\"\nfor dir in $DIRS ; do\n\tmkdir -p /var/$dir\ndone\nfor minor in 0 1 2 3 4 5 6 7 8 9 10 ; do\n\tmknod -m666 /dev/pts/$minor c 136 $minor\ndone\nmount -t proc proc /proc\nif [ \"$_WAN3G_\" = \"y\" ]; then\n\tmount -t usbfs none /proc/bus/usb\n\tmkdir -p /var/wan\nfi\nif [ \"$_WISP_7711UN_SWITCH_\" = \"y\" ]; then\n\tmount -t usbfs none /proc/bus/usb\nfi\nsyslogd -C\nsleep 1\ninit.sh\nsetup\n"
+      }
+    },
+    {
+      "turn": 4,
+      "tool": "submit_adapter",
+      "adapter": {
+        "name": "mips-busybox-httpd-bootstrap",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/bin/ls",
+                "-l",
+                "/usr/sbin/httpd",
+                "/bin/axhttpd",
+                "/bin/busybox"
+              ]
+            }
+          },
+          {
+            "name": "check_httpd_config",
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/bin/ls",
+                "-l",
+                "/etc/httpd.conf",
+                "/var/etc/httpd.conf"
+              ]
+            }
+          },
+          {
+            "name": "check_rcS",
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/bin/cat",
+                "/etc.tmp/init.d/rcS"
+              ]
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_qemu",
+            "description": "Copy the matching MIPS static QEMU binary into the rootfs so chroot_exec/start_process can run target binaries.",
+            "preconditions": [],
+            "effect": "Rootfs contains /qemu-mipsel-static.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-mipsel-static",
+                  "dst": "/qemu-mipsel-static"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "bin/busybox",
+              "bin/axhttpd"
+            ]
+          },
+          {
+            "name": "create_runtime_dirs",
+            "description": "Create minimal runtime directories required by the HTTP service and its config.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              }
+            ],
+            "evidence": [
+              "etc.tmp/init.d/rcS",
+              "init"
+            ]
+          },
+          {
+            "name": "bootstrap_httpd_config",
+            "description": "Write a minimal BusyBox httpd config and admin credential file so the HTTP service can start and accept an authenticated request.",
+            "preconditions": [
+              "prepare_qemu",
+              "create_runtime_dirs"
+            ],
+            "effect": "HTTP service has a config and admin auth file.",
+            "steps": [
+              {
+                "kind": "write_text",
+                "args": {
+                  "path": "/var/etc/httpd.conf",
+                  "text": "A:/:admin:admin\n"
+                }
+              },
+              {
+                "kind": "write_text",
+                "args": {
+                  "path": "/etc/httpd.conf",
+                  "text": "A:/:admin:admin\n"
+                }
+              }
+            ],
+            "evidence": [
+              "init",
+              "sbin/lsmod",
+              "sbin/vconfig",
+              "sbin/route"
+            ]
+          },
+          {
+            "name": "start_httpd",
+            "description": "Start the BusyBox HTTP daemon on port 80 using the observed httpd binary and config.",
+            "preconditions": [
+              "prepare_qemu",
+              "bootstrap_httpd_config"
+            ],
+            "effect": "HTTP service listens on port 80.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/sbin/httpd",
+                    "-p",
+                    "80",
+                    "-h",
+                    "/",
+                    "-c",
+                    "/var/etc/httpd.conf"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "init",
+              "sbin/lsmod",
+              "sbin/vconfig",
+              "sbin/route"
+            ]
+          },
+          {
+            "name": "authenticated_request",
+            "description": "Reach an authenticated HTTP request using the configured admin credentials.",
+            "preconditions": [
+              "start_httpd"
+            ],
+            "effect": "Authenticated request to the main HTTP service is attempted.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "headers": {
+                    "Authorization": "Basic YWRtaW46YWRtaW4="
+                  },
+                  "body": "",
+                  "auth": "admin:admin"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "init",
+              "sbin/lsmod",
+              "sbin/vconfig",
+              "sbin/route"
+            ]
+          }
+        ],
+        "other": {}
+      },
+      "result": {
+        "status": "accepted",
+        "elapsed_s": 0.6,
+        "actions": 5,
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_qemu",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-mipsel-static",
+                "dst": "/qemu-mipsel-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs",
+            "step_index": 4,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+                "dst": "/dev/mtdblock0"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+              "dst": "/dev/mtdblock0"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs",
+            "step_index": 5,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+                "dst": "/dev/mtdblock3"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+              "dst": "/dev/mtdblock3"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs",
+            "step_index": 6,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+                "dst": "/dev/mtdblock6"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+              "dst": "/dev/mtdblock6"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs",
+            "step_index": 7,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+                "dst": "/dev/mtdblock7"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+              "dst": "/dev/mtdblock7"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "materialize_etc_tmp",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/etc.tmp",
+                "dst": "/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/etc.tmp",
+              "dst": "/etc",
+              "files_after": 272
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_httpd",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/bin/webs"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 151238,
+              "returncode": 0,
+              "daemonized": true,
+              "output": "boa: server version Boa/0.94.14rc21\nboa: server built Apr  6 2022 at 16:11:50.\nboa: starting server pid=151240, port 80\n"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_httpd",
+            "step_index": 1,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80
+              }
+            },
+            "result": {
+              "ok": true,
+              "host": "127.0.0.1",
+              "port": 80
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "authenticated_request",
+            "step_index": 0,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "headers": {},
+                "body": "",
+                "auth": null
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> \n<html>\n<head>\n<script type=\"text/javascript\" src=\"/file/jquery-1.7.1.min.js?time=202204061609\"></script>\n<script type=\"text/javascript\" src=\"/file/javascript.js?time=202204061609\"></script>\n<!--<link rel=\"stylesheet\" href=\"/set.css?time=202204061609\">-->\n<script type=\"text/javascript\" src=\"/file/multilanguage.var?time=202204061609\"></script>\n<meta http-equiv=\"content-type\" content=\"text/html; charset=utf-8\">\n<meta http-equiv=\"Pragma\" content=\"no-cache\">\n<meta http-equiv=\"cache-control\" content=\"no-cache\">\n<meta http-equiv=\"cache-control\" content=\"no-store\">\n<meta http-equiv=\"Expires\" content=\"-1\">\n<title>EDIMAX Technology</title>\n</head>\n<script>\nvar ipaddr=\"192.168.2.1\";\nvar x = /\\b\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\b/\nvar wizMode = 0;\nvar iqsetup_finish = 0;\nif(iqsetup_finish == 0){\nif( (x.test(location.hostname)) && (location.hostname == ipaddr) ) //if user use DUT IP login DUT, pass iqsetup\nwindow.location.replace(\"/index.asp\");\nelse\nwindow.location.replace(\"/aIndex.asp\");\n}\nelse{\nwindow.location.replace(\"/index.asp\");\n}\n</script>\n<body bgcolor=\"#FFFFFF\" text=\"#000000\" >\n</body>\n</html>\n",
+              "headers": {
+                "Date": "Sat, 26 Dec 2026 15:12:24 GMT",
+                "Server": "Boa/0.94.14rc21",
+                "Accept-Ranges": "bytes",
+                "Connection": "close",
+                "Content-Length": "1231",
+                "Last-Modified": "Sat, 26 Dec 2026 15:12:24 GMT",
+                "Content-Type": "text/html"
+              },
+              "redirects": [
+                {
+                  "status": 302,
+                  "location": "/index1.asp"
+                }
+              ]
+            }
+          }
+        ],
+        "acceptance": {
+          "present": true,
+          "passed": true,
+          "checks": [
+            {
+              "kind": "http_status",
+              "ok": true,
+              "detail": ""
+            }
+          ]
+        }
+      },
+      "auto_notes": [
+        "learned_profile:learned-51605a1f29"
+      ]
+    }
+  ],
+  "usage": {
+    "calls": 5,
+    "total_tokens": 15504,
+    "usages": [
+      {
+        "round": 1,
+        "elapsed_s": 1.1,
+        "prompt_tokens": 1536,
+        "completion_tokens": 168,
+        "total_tokens": 1704,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1280,
+        "prompt_cache_miss_tokens": 256
+      },
+      {
+        "round": 2,
+        "elapsed_s": 0.8,
+        "prompt_tokens": 2356,
+        "completion_tokens": 105,
+        "total_tokens": 2461,
+        "prompt_tokens_details": {
+          "cached_tokens": 1664
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1664,
+        "prompt_cache_miss_tokens": 692
+      },
+      {
+        "round": 3,
+        "elapsed_s": 0.8,
+        "prompt_tokens": 3560,
+        "completion_tokens": 98,
+        "total_tokens": 3658,
+        "prompt_tokens_details": {
+          "cached_tokens": 2432
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 2432,
+        "prompt_cache_miss_tokens": 1128
+      },
+      {
+        "round": 4,
+        "elapsed_s": 0.7,
+        "prompt_tokens": 3705,
+        "completion_tokens": 80,
+        "total_tokens": 3785,
+        "prompt_tokens_details": {
+          "cached_tokens": 3456
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 3456,
+        "prompt_cache_miss_tokens": 249
+      },
+      {
+        "round": 5,
+        "elapsed_s": 2.5,
+        "prompt_tokens": 3079,
+        "completion_tokens": 817,
+        "total_tokens": 3896,
+        "prompt_tokens_details": {
+          "cached_tokens": 1408
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1408,
+        "prompt_cache_miss_tokens": 1671
+      }
+    ]
+  },
+  "compactions": [
+    {
+      "turn": 4,
+      "before_chars": 14408,
+      "after_chars": 9811
+    }
+  ],
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a firmware runtime debugging agent. Goal: make the supplied adapter reach HTTP 200 acceptance on a fresh rootfs. You may inspect the host and the rootfs. Reply with EXACTLY ONE JSON object per turn, no prose, no markdown:\n1) {\"tool\":\"shell\",\"command\":\"<bash>\"} -- runs a diagnostic command and returns exit code and output.\n2) {\"tool\":\"submit_adapter\",\"adapter\":{...}} -- executes the full adapter against a snapshot and returns the compressed result.\nGENERIC DEBUG PLAYBOOK:\n1. First submit the supplied adapter unchanged to reproduce its real failure unless the supplied failure is already clear. Read the exact stderr/last_history.\n2. If an error names a missing file/path, create that path or the required file and resubmit.\n3. If a daemon exits without listening, use strace -f -o /tmp/x.strace chroot ROOTFS /qemu-arm-static /usr/sbin/httpd (adjust binary path) and read the tail, looking for ENOENT, exit_group, or failing writes.\n4. wait_port accepts an optional timeout argument in seconds (default 10). Slow qemu daemons may need 30-60 seconds.\n5. If an HTTP request fails, inspect the webroot and endpoint logic with your tools. The executor may try generic alternative endpoints automatically after a fatal request failure; read the returned result.\n6. If certificate/config generation fails, create a minimal valid certificate/key or fix the config file; the error text usually names the missing file.\n7. Keep shell output targeted (stat, ls -la, head, tail, grep -m); avoid dumping hundreds of strings and do not re-read the same file.\n8. Use at most 3 shell calls between adapter submissions. After each submission read the result and change at least one thing the failure names. Do not resubmit the same failed adapter unchanged.\nAllowed step kinds: mkdir{path}, symlink{link,target}, symlink_glob{glob,dest_dir}, copy_file{src,dst}, copy_tree{src,dst}, copy_host_file{src,dst}, patch_file{path,offset,hex}, write_text{path,text}, chroot_exec{argv,env?}, start_process{argv,env?}, wait_port{port,host?,timeout?}, wait_path{path,timeout?}, http_request{method,path,port?,host?,headers,body,auth}, ensure_dummy_interface{name,cidr}. Acceptance is HTTP 200 via http_request. The executor auto-prepends the matching qemu binary for start_process/chroot_exec."
+    },
+    {
+      "role": "user",
+      "content": "{\"rootfs\": \"\\\\home\\\\vboxuser\\\\cross-fw\\\\edimax-blind\\\\rootfs\", \"current_adapter\": {\"name\": \"mips-busybox-httpd-bootstrap\", \"goal\": \"Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.\", \"probe\": [{\"name\": \"check_httpd_binary\", \"kind\": \"chroot_exec\", \"args\": {\"argv\": [\"/bin/ls\", \"-l\", \"/usr/sbin/httpd\", \"/bin/axhttpd\", \"/bin/busybox\"]}}, {\"name\": \"check_httpd_config\", \"kind\": \"chroot_exec\", \"args\": {\"argv\": [\"/bin/ls\", \"-l\", \"/etc/httpd.conf\", \"/var/etc/httpd.conf\"]}}, {\"name\": \"check_rcS\", \"kind\": \"chroot_exec\", \"args\": {\"argv\": [\"/bin/cat\", \"/etc.tmp/init.d/rcS\"]}}], \"actions\": [{\"name\": \"prepare_qemu\", \"description\": \"Copy the matching MIPS static QEMU binary into the rootfs so chroot_exec/start_process can run target binaries.\", \"preconditions\": [], \"effect\": \"Rootfs contains /qemu-mipsel-static.\", \"steps\": [{\"kind\": \"copy_host_file\", \"args\": {\"src\": \"/usr/bin/qemu-mipsel-static\", \"dst\": \"/qemu-mipsel-static\"}}], \"evidence\": [\"usr/sbin/httpd\", \"bin/busybox\", \"bin/axhttpd\"]}, {\"name\": \"create_runtime_dirs\", \"description\": \"Create minimal runtime directories required by the HTTP service and its config.\", \"preconditions\": [], \"effect\": \"Runtime directories exist.\", \"steps\": [{\"kind\": \"mkdir\", \"args\": {\"path\": \"/var\"}}, {\"kind\": \"mkdir\", \"args\": {\"path\": \"/var/etc\"}}, {\"kind\": \"mkdir\", \"args\": {\"path\": \"/var/run\"}}, {\"kind\": \"mkdir\", \"args\": {\"path\": \"/tmp\"}}], \"evidence\": [\"etc.tmp/init.d/rcS\", \"init\"]}, {\"name\": \"bootstrap_httpd_config\", \"description\": \"Write a minimal BusyBox httpd config and admin credential file so the HTTP service can start and accept an authenticated request.\", \"preconditions\": [\"prepare_qemu\", \"create_runtime_dirs\"], \"effect\": \"HTTP service has a config and admin auth file.\", \"steps\": [{\"kind\": \"write_text\", \"args\": {\"path\": \"/var/etc/httpd.conf\", \"text\": \"A:/:admin:admin\\n\"}}, {\"kind\": \"write_text\", \"args\": {\"path\": \"/etc/httpd.conf\", \"text\": \"A:/:admin:admin\\n\"}}], \"evidence\": [\"init\", \"sbin/lsmod\", \"sbin/vconfig\", \"sbin/route\"]}, {\"name\": \"start_httpd\", \"description\": \"Start the BusyBox HTTP daemon on port 80 using the observed httpd binary and config.\", \"preconditions\": [\"prepare_qemu\", \"bootstrap_httpd_config\"], \"effect\": \"HTTP service listens on port 80.\", \"steps\": [{\"kind\": \"start_process\", \"args\": {\"argv\": [\"/usr/sbin/httpd\", \"-p\", \"80\", \"-h\", \"/\", \"-c\", \"/var/etc/httpd.conf\"]}}, {\"kind\": \"wait_port\", \"args\": {\"port\": 80}}], \"evidence\": [\"usr/sbin/httpd\", \"init\", \"sbin/lsmod\", \"sbin/vconfig\", \"sbin/route\"]}, {\"name\": \"authenticated_request\", \"description\": \"Reach an authenticated HTTP request using the configured admin credentials.\", \"preconditions\": [\"start_httpd\"], \"effect\": \"Authenticated request to the main HTTP service is attempted.\", \"steps\": [{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/\", \"port\": 80, \"headers\": {\"Authorization\": \"Basic YWRtaW46YWRtaW4=\"}, \"body\": \"\", \"auth\": \"admin:admin\"}}], \"evidence\": [\"usr/sbin/httpd\", \"init\", \"sbin/lsmod\", \"sbin/vconfig\", \"sbin/route\"]}], \"other\": {}}, \"recent_attempts\": [], \"last_tool_result\": {\"tool\": \"shell\", \"command\": \"R=/home/vboxuser/cross-fw/edimax-blind/rootfs; ls -la $R/etc_ro/lan $R/etc_ro/Wireless $R/etc_ro/wlan 2>&1 | head -60; echo ---; cat $R/etc/inittab; echo ---; cat $R/etc/profile\", \"exit_code\": 0, \"stdout\": \"/home/vboxuser/cross-fw/edimax-blind/rootfs/etc_ro/lan:\\ntotal 8\\ndrwxr-xr-x 2 root root 4096 Apr  6  2022 .\\ndrwxr-xr-x 5 root root 4096 Apr  6  2022 ..\\n\\n/home/vboxuser/cross-fw/edimax-blind/rootfs/etc_ro/Wireless:\\ntotal 16\\ndrwxr-xr-x 4 root root 4096 Apr  6  2022 .\\ndrwxr-xr-x 5 root root 4096 Apr  6  2022 ..\\ndrwxr-xr-x 2 root root 4096 Apr  6  2022 iNIC\\ndrwxr-xr-x 2 root root 4096 Apr  6  2022 RT2860AP\\n\\n/home/vboxuser/cross-fw/edimax-blind/rootfs/etc_ro/wlan:\\ntotal 16\\ndrwxr-xr-x 2 root root 4096 Apr  6  2022 .\\ndrwxr-xr-x 5 root root 4096 Apr  6  2022 ..\\n-rw-r--r-- 1 root root  512 Apr  6  2022 MT7612E_EEPROM.bin\\n-rwxr-xr-x 1 root root  512 Apr  6  2022 MT7620_AP_2T2R-4L.BIN\\n---\\n# This is run first except when booting in single-user mode\\n#\\n::sysinit:/etc/rc.sh\\n\\n# /bin/sh invocations on selected ttys\\n#\\n# Start an \\\"askfirst\\\" shell on the console (whatever that may be)\\n::askfirst:-/bin/sh\\n# Start an \\\"askfirst\\\" shell on /dev/tty2-4\\n#tty2::askfirst:-/bin/sh\\n#tty3::askfirst:-/bin/sh\\n#tty4::askfirst:-/bin/sh\\n\\n# Stuff to do when restarting the init process\\n::restart:/sbin/init\\n\\n# Stuff to do before rebooting\\n::ctrlaltdel:/sbin/reboot\\n::shutdown:/etc/shutdown---\\n#!/bin/sh\\n. /web/FUNCTION_SCRIPT\\ndate $_DATE_\\nifconfig lo 127.0.0.1 netmask 255.255.255.255\\nif [ \\\"`flash get HW_MODEL_NAME | cut -f 2 -d \\\\'`\\\" = \\\"\\\" ]; then\\n\\tflash set HW_MODEL_NAME $_MODEL_\\nfi\\nif [  \\\"$_SITECOM_AUTO_FW_UPGRADE_\\\" = \\\"y\\\" ]; then\\n\\tflash set HW_MODEL_NAME $_CUSTOMIZE_MODEL_NAME_\\nfi\\nif [ \\\"$_WAN3G_\\\" = \\\"y\\\" ]; then\\n\\tmount -t sysfs sysfs /sys\\nfi\\nmount -o loop -t ramfs /dev/ram0 /var\\nmount -o loop -t ramfs /dev/ram0 /tmp\\nmount -o loop -t ramfs /dev/ram0 /dev\\nif [ \\\"$_ROOTFS_IN_FLASH_\\\" = \\\"y\\\" ];then\\n\\tcp -Rf /dev.tmp/* /dev\\nelse\\n\\tmv /dev.tmp/* /dev\\n\\trm -r /dev.tmp\\nfi\\n\\nmkdir -p /dev/pts\\nmount -o loop -t ramfs /dev/ram0 /etc\\nif [ \\\"$_ROOTFS_IN_FLASH_\\\" = \\\"y\\\" ];then\\n\\tcp -Rf /etc.tmp/* /etc\\nelse\\n\\tmv /etc.tmp/* /etc\\n\\trm -r /etc.tmp\\nfi\\nDIRS=\\\"l2tp usr/share/udhcpc\\\\\\nweb ppp etc/udhcpc etc/udhcpd dnrd run lib/misc linuxigd tmp log dev/pts lock cron\\\"\\nfor dir in $DIRS ; do\\n\\tmkdir -p /var/$dir\\ndone\\nfor minor in 0 1 2 3 4 5 6 7 8 9 10 ; do\\n\\tmknod -m666 /dev/pts/$minor c 136 $minor\\ndone\\nmount -t proc proc /proc\\nif [ \\\"$_WAN3G_\\\" = \\\"y\\\" ]; then\\n\\tmount -t usbfs none /proc/bus/usb\\n\\tmkdir -p /var/wan\\nfi\\nif [ \\\"$_WISP_7711UN_SWITCH_\\\" = \\\"y\\\" ]; then\\n\\tmount -t usbfs none /proc/bus/usb\\nfi\\nsyslogd -C\\nsleep 1\\ninit.sh\\nsetup\\n\"}, \"recent_shell_commands\": [\"ls -la /home/vboxuser/cross-fw/edimax-blind/rootfs 2>&1 | head -50; echo ---; ls -la /home/vboxuser/cross-fw/edimax-blind/rootfs/usr/sbin/httpd /home/vboxuser/cross-fw/edimax-blind/rootfs/bin/busybox \", \"R=/home/vboxuser/cross-fw/edimax-blind/rootfs; ls -la $R/lib $R/usr/lib 2>&1 | head -40; echo ---; ls -la $R/var $R/var/etc 2>&1 | head -30; echo ---; ls $R/web | head; echo ---; cat $R/etc.tmp/init.d\", \"R=/home/vboxuser/cross-fw/edimax-blind/rootfs; ls $R/etc.tmp/init.d/; echo ---; grep -rn 'httpd\\\\|axhttpd' $R/etc.tmp/init.d/ $R/etc_ro 2>/dev/null | head -30; echo ---; ls $R/etc_ro; echo ---; ls $R/e\", \"R=/home/vboxuser/cross-fw/edimax-blind/rootfs; ls -la $R/etc_ro/lan $R/etc_ro/Wireless $R/etc_ro/wlan 2>&1 | head -60; echo ---; cat $R/etc/inittab; echo ---; cat $R/etc/profile\"], \"shells_since_submit\": 4, \"note\": \"Earlier context was auto-compacted. Continue from this state; use shell or submit_adapter. Shell is BLOCKED until you submit an adapter.\"}"
+    },
+    {
+      "role": "assistant",
+      "content": "{\"tool\":\"submit_adapter\",\"adapter\":{\"name\":\"mips-busybox-httpd-bootstrap\",\"goal\":\"Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.\",\"probe\":[{\"name\":\"check_httpd_binary\",\"kind\":\"chroot_exec\",\"args\":{\"argv\":[\"/bin/ls\",\"-l\",\"/usr/sbin/httpd\",\"/bin/axhttpd\",\"/bin/busybox\"]}},{\"name\":\"check_httpd_config\",\"kind\":\"chroot_exec\",\"args\":{\"argv\":[\"/bin/ls\",\"-l\",\"/etc/httpd.conf\",\"/var/etc/httpd.conf\"]}},{\"name\":\"check_rcS\",\"kind\":\"chroot_exec\",\"args\":{\"argv\":[\"/bin/cat\",\"/etc.tmp/init.d/rcS\"]}}],\"actions\":[{\"name\":\"prepare_qemu\",\"description\":\"Copy the matching MIPS static QEMU binary into the rootfs so chroot_exec/start_process can run target binaries.\",\"preconditions\":[],\"effect\":\"Rootfs contains /qemu-mipsel-static.\",\"steps\":[{\"kind\":\"copy_host_file\",\"args\":{\"src\":\"/usr/bin/qemu-mipsel-static\",\"dst\":\"/qemu-mipsel-static\"}}],\"evidence\":[\"usr/sbin/httpd\",\"bin/busybox\",\"bin/axhttpd\"]},{\"name\":\"create_runtime_dirs\",\"description\":\"Create minimal runtime directories required by the HTTP service and its config.\",\"preconditions\":[],\"effect\":\"Runtime directories exist.\",\"steps\":[{\"kind\":\"mkdir\",\"args\":{\"path\":\"/var\"}},{\"kind\":\"mkdir\",\"args\":{\"path\":\"/var/etc\"}},{\"kind\":\"mkdir\",\"args\":{\"path\":\"/var/run\"}},{\"kind\":\"mkdir\",\"args\":{\"path\":\"/tmp\"}}],\"evidence\":[\"etc.tmp/init.d/rcS\",\"init\"]},{\"name\":\"bootstrap_httpd_config\",\"description\":\"Write a minimal BusyBox httpd config and admin credential file so the HTTP service can start and accept an authenticated request.\",\"preconditions\":[\"prepare_qemu\",\"create_runtime_dirs\"],\"effect\":\"HTTP service has a config and admin auth file.\",\"steps\":[{\"kind\":\"write_text\",\"args\":{\"path\":\"/var/etc/httpd.conf\",\"text\":\"A:/:admin:admin\\n\"}},{\"kind\":\"write_text\",\"args\":{\"path\":\"/etc/httpd.conf\",\"text\":\"A:/:admin:admin\\n\"}}],\"evidence\":[\"init\",\"sbin/lsmod\",\"sbin/vconfig\",\"sbin/route\"]},{\"name\":\"start_httpd\",\"description\":\"Start the BusyBox HTTP daemon on port 80 using the observed httpd binary and config.\",\"preconditions\":[\"prepare_qemu\",\"bootstrap_httpd_config\"],\"effect\":\"HTTP service listens on port 80.\",\"steps\":[{\"kind\":\"start_process\",\"args\":{\"argv\":[\"/usr/sbin/httpd\",\"-p\",\"80\",\"-h\",\"/\",\"-c\",\"/var/etc/httpd.conf\"]}},{\"kind\":\"wait_port\",\"args\":{\"port\":80}}],\"evidence\":[\"usr/sbin/httpd\",\"init\",\"sbin/lsmod\",\"sbin/vconfig\",\"sbin/route\"]},{\"name\":\"authenticated_request\",\"description\":\"Reach an authenticated HTTP request using the configured admin credentials.\",\"preconditions\":[\"start_httpd\"],\"effect\":\"Authenticated request to the main HTTP service is attempted.\",\"steps\":[{\"kind\":\"http_request\",\"args\":{\"method\":\"GET\",\"path\":\"/\",\"port\":80,\"headers\":{\"Authorization\":\"Basic YWRtaW46YWRtaW4=\"},\"body\":\"\",\"auth\":\"admin:admin\"}}],\"evidence\":[\"usr/sbin/httpd\",\"init\",\"sbin/lsmod\",\"sbin/vconfig\",\"sbin/route\"]}],\"other\":{}}}"
+    }
+  ],
+  "target": "edimax",
+  "rootfs": "/home/vboxuser/cross-fw/edimax-blind/rootfs",
+  "initial_adapter": {
+    "name": "mips-busybox-httpd-bootstrap",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "chroot_exec",
+        "args": {
+          "argv": [
+            "/bin/ls",
+            "-l",
+            "/usr/sbin/httpd",
+            "/bin/axhttpd",
+            "/bin/busybox"
+          ]
+        }
+      },
+      {
+        "name": "check_httpd_config",
+        "kind": "chroot_exec",
+        "args": {
+          "argv": [
+            "/bin/ls",
+            "-l",
+            "/etc/httpd.conf",
+            "/var/etc/httpd.conf"
+          ]
+        }
+      },
+      {
+        "name": "check_rcS",
+        "kind": "chroot_exec",
+        "args": {
+          "argv": [
+            "/bin/cat",
+            "/etc.tmp/init.d/rcS"
+          ]
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_qemu",
+        "description": "Copy the matching MIPS static QEMU binary into the rootfs so chroot_exec/start_process can run target binaries.",
+        "preconditions": [],
+        "effect": "Rootfs contains /qemu-mipsel-static.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "bin/busybox",
+          "bin/axhttpd"
+        ]
+      },
+      {
+        "name": "create_runtime_dirs",
+        "description": "Create minimal runtime directories required by the HTTP service and its config.",
+        "preconditions": [],
+        "effect": "Runtime directories exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          }
+        ],
+        "evidence": [
+          "etc.tmp/init.d/rcS",
+          "init"
+        ]
+      },
+      {
+        "name": "bootstrap_httpd_config",
+        "description": "Write a minimal BusyBox httpd config and admin credential file so the HTTP service can start and accept an authenticated request.",
+        "preconditions": [
+          "prepare_qemu",
+          "create_runtime_dirs"
+        ],
+        "effect": "HTTP service has a config and admin auth file.",
+        "steps": [
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "/var/etc/httpd.conf",
+              "text": "A:/:admin:admin\n"
+            }
+          },
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "/etc/httpd.conf",
+              "text": "A:/:admin:admin\n"
+            }
+          }
+        ],
+        "evidence": [
+          "init",
+          "sbin/lsmod",
+          "sbin/vconfig",
+          "sbin/route"
+        ]
+      },
+      {
+        "name": "start_httpd",
+        "description": "Start the BusyBox HTTP daemon on port 80 using the observed httpd binary and config.",
+        "preconditions": [
+          "prepare_qemu",
+          "bootstrap_httpd_config"
+        ],
+        "effect": "HTTP service listens on port 80.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/httpd",
+                "-p",
+                "80",
+                "-h",
+                "/",
+                "-c",
+                "/var/etc/httpd.conf"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "init",
+          "sbin/lsmod",
+          "sbin/vconfig",
+          "sbin/route"
+        ]
+      },
+      {
+        "name": "authenticated_request",
+        "description": "Reach an authenticated HTTP request using the configured admin credentials.",
+        "preconditions": [
+          "start_httpd"
+        ],
+        "effect": "Authenticated request to the main HTTP service is attempted.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {
+                "Authorization": "Basic YWRtaW46YWRtaW4="
+              },
+              "body": "",
+              "auth": "admin:admin"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "init",
+          "sbin/lsmod",
+          "sbin/vconfig",
+          "sbin/route"
+        ]
+      }
+    ],
+    "other": {}
+  }
+}

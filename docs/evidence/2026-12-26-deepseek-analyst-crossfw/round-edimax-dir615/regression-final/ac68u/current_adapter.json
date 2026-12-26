@@ -1,0 +1,266 @@
+{
+  "name": "asus_httpd_bootstrap_auth",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "wait_path",
+      "args": {
+        "path": "usr/sbin/httpd",
+        "timeout": 1
+      }
+    },
+    {
+      "name": "check_httpd_port",
+      "kind": "wait_port",
+      "args": {
+        "port": 80,
+        "host": "127.0.0.1"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the runtime directories referenced by the dangling symlinks and httpd hints.",
+      "preconditions": [],
+      "effect": "Runtime directories exist for /tmp/var, /tmp/etc, /tmp/home, /tmp/opt, /tmp/media, /tmp/mnt, /tmp/share, /tmp/var/wwwext, /tmp/lighttpd, /tmp/lighttpd/uploads, and /tmp/lighttpd/www.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/var"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/home"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/opt"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/media"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/mnt"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/share"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/var/wwwext"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/lighttpd"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/lighttpd/uploads"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/lighttpd/www"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/var/log"
+          }
+        }
+      ],
+      "evidence": [
+        "home",
+        "etc",
+        "root",
+        "opt",
+        "var",
+        "media",
+        "mnt",
+        "usr/local/share",
+        "usr/share/share",
+        "www/ext",
+        "www/user",
+        "sbin/asus_lp"
+      ]
+    },
+    {
+      "name": "install_qemu_arm_static",
+      "description": "Copy the matching ARM-32-little-endian static QEMU binary into the rootfs for chroot execution.",
+      "preconditions": [],
+      "effect": "/qemu-arm-static is available for the ARM-32-little-endian target binaries.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-arm-static",
+            "dst": "qemu-arm-static"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "usr/sbin/httpds",
+        "usr/sbin/lighttpd",
+        "usr/sbin/lighttpd-monitor",
+        "bin/busybox"
+      ]
+    },
+    {
+      "name": "bootstrap_nvram_admin_defaults",
+      "description": "Create the runtime nvram configuration with the observed stock admin credentials and commit it.",
+      "preconditions": [
+        "prepare_runtime_dirs"
+      ],
+      "effect": "var/etc/nvram.conf contains http_username=admin and http_passwd=admin, and nvram commit is attempted.",
+      "steps": [
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "var/etc/nvram.conf",
+            "text": "http_username=admin\nhttp_passwd=admin\n"
+          }
+        },
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "dev/nvram",
+            "text": ""
+          }
+        },
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "usr/sbin/nvram",
+              "commit"
+            ]
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/nvram",
+        "var"
+      ]
+    },
+    {
+      "name": "auto_install_openssl_conf",
+      "steps": [
+        {
+          "kind": "copy_file",
+          "args": {
+            "src": "rom/etc/openssl.cnf",
+            "dst": "tmp/etc/openssl.cnf"
+          }
+        }
+      ]
+    },
+    {
+      "name": "start_httpd_service",
+      "description": "Start the main HTTP daemon using the observed httpd binary and wait for its listening port.",
+      "preconditions": [
+        "prepare_runtime_dirs",
+        "install_qemu_arm_static",
+        "bootstrap_nvram_admin_defaults"
+      ],
+      "effect": "httpd is running and port 80 is reachable on localhost.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "usr/sbin/httpd"
+            ]
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1",
+            "timeout": 40
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "sbin/asus_lp"
+      ]
+    },
+    {
+      "name": "authenticated_http_request",
+      "description": "Send an authenticated HTTP request using the observed stock admin credentials.",
+      "preconditions": [
+        "start_httpd_service"
+      ],
+      "effect": "An authenticated request is issued to the main HTTP service.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.cgi",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {
+              "Authorization": "Basic YWRtaW46YWRtaW4="
+            },
+            "body": "",
+            "auth": {
+              "username": "admin",
+              "password": "admin"
+            }
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "usr/sbin/nvram",
+        "sbin/asus_lp"
+      ]
+    }
+  ],
+  "other": {},
+  "acceptance": [
+    {
+      "kind": "http_status",
+      "status": 200
+    }
+  ]
+}

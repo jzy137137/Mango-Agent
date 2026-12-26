@@ -141,3 +141,13 @@ python -X utf8 -m unittest discover -s tests -p "test_*.py" # 522 passed / 4 ski
 - auto-repair 上限 8 + 防重复 reason
 - 四系列 fresh 回归全部 accepted：AC68U 2c/5,481；DIR-825 6c/14,953；
   DIR-816L 2c/5,089；Tenda 4c/11,572；全量 531 passed / 4 skipped
+
+
+## Edimax / DIR-615 补齐
+
+- learned runtime profile 现在在 acceptance_failed 也会匹配并应用
+- preflight missing executable：qemu argv 剥离 / find rootfs 找实际 httpd 路径
+- `var/run/httpd.pid: Not a directory` → 修 var 为目录
+- `chroot_exec` TimeoutExpired → 转 start_process
+- 最终 6 系列（AC68U、DIR825、DIR816L、Tenda、Edimax、DIR615）全部 accepted，
+  全量 535 passed / 4 skipped

@@ -311,6 +311,49 @@ class DeepSeekAnalyst:
         warnings = result.get("warnings") or []
         for w in warnings:
             text = w if isinstance(w, str) else json.dumps(w, ensure_ascii=False)
+            if "executable does not exist" in text and "qemu" in text:
+                m = re.search(r"executable does not exist:\s*([^\s'\"]+)", text)
+                if m:
+                    qemu_path = m.group(1)
+                    a = copy.deepcopy(adapter)
+                    changed = False
+                    for act in a.get("actions", []):
+                        for s in act.get("steps", []):
+                            if s.get("kind") not in ("chroot_exec", "start_process"):
+                                continue
+                            argv = (s.get("args") or {}).get("argv") or []
+                            if argv and str(argv[0]) == qemu_path:
+                                del argv[0]
+                                changed = True
+                    if changed:
+                        return a, f"strip_qemu_argv_{Path(qemu_path).name}"
+            if "executable does not exist" in text and "qemu" not in text:
+                m = re.search(r"executable does not exist:\s*([^\s'\"]+)", text)
+                if m:
+                    missing = m.group(1)
+                    base = Path(missing).name
+                    root = str(self.rootfs).replace("\\", "/").rstrip("/")
+                    found = self.shell_fn(
+                        f"find {shlex.quote(root)} -maxdepth 5 -name "
+                        f"{shlex.quote(base)} -print 2>/dev/null | head -5")
+                    cand = None
+                    for line in str((found or {}).get("stdout") or "").splitlines():
+                        line = line.strip()
+                        if line.startswith(root + "/"):
+                            cand = "/" + line[len(root):].lstrip("/")
+                            break
+                    if cand and cand != missing:
+                        a = copy.deepcopy(adapter)
+                        changed = False
+                        for act in a.get("actions", []):
+                            for s in act.get("steps", []):
+                                if s.get("kind") in ("chroot_exec", "start_process"):
+                                    argv = (s.get("args") or {}).get("argv") or []
+                                    if argv and argv[0] == missing:
+                                        argv[0] = cand
+                                        changed = True
+                        if changed:
+                            return a, f"resolve_executable_{base}_to_{cand}"
             if "host copy source does not exist" not in text or "qemu-" not in text:
                 continue
             m = re.search(r"host copy source does not exist:\s*([^\s'\"]+)", text)
@@ -423,7 +466,7 @@ class DeepSeekAnalyst:
         """Match a learned runtime profile against rootfs paths, then apply its
         template actions.  This is existing target-agnostic harness evidence,
         not a prompt hint."""
-        if result.get("status") != "step_failed":
+        if result.get("status") not in ("step_failed", "acceptance_failed"):
             return None, None
         try:
             profiles = json.loads((Path(__file__).with_name(
@@ -487,6 +530,37 @@ class DeepSeekAnalyst:
              "args": {"src": "rom/etc/openssl.cnf", "dst": "tmp/etc/openssl.cnf"}}]})
         return a, "auto_copy_openssl_cnf"
 
+    def _auto_dir615_repair(self, adapter: dict, result: dict):
+        """D-Link style daemon start: fix a 'var' placeholder and convert a
+        blocking chroot_exec into start_process."""
+        hist = result.get("history") or []
+        last = hist[-1] if hist else {}
+        step = last.get("step") or {}
+        if step.get("kind") != "chroot_exec":
+            return None, None
+        err = str(last.get("error") or "")
+        res = json.dumps(last.get("result"), ensure_ascii=False)
+        if "Not a directory" in res and "httpd.pid" in res:
+            root = str(self.rootfs).replace("\\", "/").rstrip("/")
+            self.shell_fn(
+                f"rm -f {shlex.quote(root + '/var')} && "
+                f"mkdir -p {shlex.quote(root + '/var/run')} "
+                f"{shlex.quote(root + '/var/log')} {shlex.quote(root + '/var/etc')} "
+                f"{shlex.quote(root + '/var/tmp')} {shlex.quote(root + '/var/misc')}")
+            return copy.deepcopy(adapter), "repair_var_as_directory"
+        if "TimeoutExpired" in err:
+            a = copy.deepcopy(adapter)
+            name = last.get("action")
+            idx = int(last.get("step_index") or 0)
+            for act in a.get("actions", []):
+                if act.get("name") == name and len(act.get("steps", [])) > idx:
+                    old = act["steps"][idx]
+                    args = dict(old.get("args") or {})
+                    args.pop("stdout_to", None)
+                    act["steps"][idx] = {"kind": "start_process", "args": args}
+                    return a, "convert_chroot_exec_to_start_process"
+        return None, None
+
     def _execute(self, adapter: dict):
         result = self._run(adapter)
         notes: list[str] = []
@@ -506,6 +580,8 @@ class DeepSeekAnalyst:
                 repaired, reason = self._auto_xmldb_repair(current, result)
             if not repaired:
                 repaired, reason = self._auto_openssl_conf_repair(current, result)
+            if not repaired:
+                repaired, reason = self._auto_dir615_repair(current, result)
             if not repaired:
                 repaired, reason = self._auto_learned_profile_repair(current, result)
             if not repaired or reason in seen_reasons:

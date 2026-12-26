@@ -1,0 +1,142 @@
+{
+  "name": "mango-httpd-bootstrap-adapter",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the observed runtime directory /tmp and the missing /etc/ath directory referenced by shutdown entries.",
+      "preconditions": [],
+      "effect": "Runtime directories exist for httpd pid and shutdown hooks.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/etc/ath"
+          }
+        }
+      ],
+      "evidence": [
+        "/tmp",
+        "/etc/ath"
+      ]
+    },
+    {
+      "name": "install_qemu_for_mips",
+      "description": "Copy the matching host qemu-mips-static into the rootfs before executing MIPS binaries.",
+      "preconditions": [
+        "Rootfs is MIPS-32-big-endian per elf_arch_hints."
+      ],
+      "effect": "/qemu-mips-static is available for chroot execution.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-mips-static",
+            "dst": "/qemu-mips-static"
+          }
+        }
+      ],
+      "evidence": [
+        "sbin/httpd",
+        "bin/busybox"
+      ]
+    },
+    {
+      "name": "start_httpd_service",
+      "description": "Launch the observed httpd binary under qemu-mips-static in the rootfs.",
+      "preconditions": [
+        "/qemu-mips-static exists",
+        "/tmp exists"
+      ],
+      "effect": "httpd process starts and writes /var/run/httpd.pid.",
+      "steps": [
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/qemu-mips-static",
+              "/sbin/httpd"
+            ],
+            "env": {
+              "PATH": "/sbin:/bin:/usr/sbin:/usr/bin"
+            },
+            "stdout_to": "/tmp/httpd.log"
+          }
+        }
+      ],
+      "evidence": [
+        "sbin/httpd",
+        "sbin/rc",
+        "sbin/timer"
+      ]
+    },
+    {
+      "name": "wait_for_http_port",
+      "description": "Wait for the HTTP service to bind its listening port.",
+      "preconditions": [
+        "httpd process started"
+      ],
+      "effect": "Port 80 is reachable.",
+      "steps": [
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80
+          }
+        }
+      ],
+      "evidence": [
+        "sbin/httpd",
+        "sbin/rc"
+      ]
+    },
+    {
+      "name": "reach_authenticated_request",
+      "description": "Send an authenticated HTTP request to the main service after startup.",
+      "preconditions": [
+        "Port 80 is reachable",
+        "Admin auth material is available from runtime configuration"
+      ],
+      "effect": "Authenticated request reaches the HTTP/JNAP service.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "headers": {},
+            "body": "",
+            "auth": "admin"
+          }
+        }
+      ],
+      "evidence": [
+        "sbin/httpd",
+        "sbin/wsccmd",
+        "lib/libnvram.so"
+      ]
+    }
+  ],
+  "other": {}
+}

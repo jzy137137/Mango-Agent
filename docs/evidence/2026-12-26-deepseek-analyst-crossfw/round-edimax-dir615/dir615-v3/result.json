@@ -1,0 +1,644 @@
+{
+  "status": "accepted",
+  "turns": 2,
+  "elapsed_s": 18.5,
+  "adapter": {
+    "name": "mango-httpd-bootstrap-adapter",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create the observed runtime directory /tmp and the missing /etc/ath directory referenced by shutdown entries.",
+        "preconditions": [],
+        "effect": "Runtime directories exist for httpd pid and shutdown hooks.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/etc/ath"
+            }
+          }
+        ],
+        "evidence": [
+          "/tmp",
+          "/etc/ath"
+        ]
+      },
+      {
+        "name": "install_qemu_for_mips",
+        "description": "Copy the matching host qemu-mips-static into the rootfs before executing MIPS binaries.",
+        "preconditions": [
+          "Rootfs is MIPS-32-big-endian per elf_arch_hints."
+        ],
+        "effect": "/qemu-mips-static is available for chroot execution.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mips-static",
+              "dst": "/qemu-mips-static"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "bin/busybox"
+        ]
+      },
+      {
+        "name": "start_httpd_service",
+        "description": "Launch the observed httpd binary under qemu-mips-static in the rootfs.",
+        "preconditions": [
+          "/qemu-mips-static exists",
+          "/tmp exists"
+        ],
+        "effect": "httpd process starts and writes /var/run/httpd.pid.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/httpd"
+              ],
+              "env": {
+                "PATH": "/sbin:/bin:/usr/sbin:/usr/bin"
+              }
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "sbin/rc",
+          "sbin/timer"
+        ]
+      },
+      {
+        "name": "wait_for_http_port",
+        "description": "Wait for the HTTP service to bind its listening port.",
+        "preconditions": [
+          "httpd process started"
+        ],
+        "effect": "Port 80 is reachable.",
+        "steps": [
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "sbin/rc"
+        ]
+      },
+      {
+        "name": "reach_authenticated_request",
+        "description": "Send an authenticated HTTP request to the main service after startup.",
+        "preconditions": [
+          "Port 80 is reachable",
+          "Admin auth material is available from runtime configuration"
+        ],
+        "effect": "Authenticated request reaches the HTTP/JNAP service.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": "admin"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "sbin/wsccmd",
+          "lib/libnvram.so"
+        ]
+      }
+    ],
+    "other": {}
+  },
+  "events": [
+    {
+      "turn": 0,
+      "tool": "shell",
+      "command": "ls -la /home/vboxuser/cross-fw/dir615-heldout/rootfs 2>&1 | head -40; echo ---; ls -la /home/vboxuser/cross-fw/dir615-heldout/rootfs/sbin 2>&1 | head -40; echo ---; file /home/vboxuser/cross-fw/dir615-heldout/rootfs/sbin/httpd 2>&1; echo ---; ls /usr/bin/qemu-* 2>&1",
+      "result": {
+        "exit_code": 0,
+        "stdout": "total 408\ndrwxrwxr-x 15 root     root       4096 Dec 26 15:04 .\ndrwxrwxr-x  4 vboxuser vboxuser   4096 Dec 26 15:05 ..\ndrwxr-xr-x  2 root     root       4096 Jan  1  1970 bin\ndrwxr-xr-x  3 root     root       4096 Jan  1  1970 dev\n-rwxr-xr-x  1 root     root          0 Jan  1  1970 .dummy\ndrwxr-xr-x  7 root     root       4096 Jan  1  1970 etc\ndrwxr-xr-x  6 root     root       4096 Jan  1  1970 lib\n-rwxr-xr-x  1 root     root     345160 Jan  1  1970 linuxrc\ndrwxr-xr-x  2 root     root       4096 Jan  1  1970 lost+found\ndrwxr-xr-x  2 root     root       4096 Jan  1  1970 mnt\ndrwxr-xr-x  2 root     root       4096 Jan  1  1970 proc\ndrwxr-xr-x  2 root     root       4096 Jan  1  1970 root\ndrwxr-xr-x  2 root     root       4096 Jan  1  1970 sbin\ndrwxr-xr-x  3 root     root       4096 Jan  1  1970 tmp\ndrwxr-xr-x  4 root     root       4096 Jan  1  1970 usr\ndrwxr-xr-x  3 root     root       4096 Dec 26 15:04 var\ndrwxr-xr-x  2 root     root      12288 Jan  1  1970 www\n---\ntotal 8608\ndrwxr-xr-x  2 root root    4096 Jan  1  1970 .\ndrwxrwxr-x 15 root root    4096 Dec 26 15:04 ..\n-rwxr-xr-x  1 root root   14580 Jan  1  1970 arpping\n-rwxr-xr-x  1 root root  345160 Jan  1  1970 brctl\n-rwxr-xr-x  1 root root   31828 Jan  1  1970 crowdcontrol\n-rwxr-xr-x  1 root root   31220 Jan  1  1970 dcc\n-rwxr-xr-x  1 root root  182632 Jan  1  1970 dhcp6c\n-rwxr-xr-x  1 root root  173496 Jan  1  1970 dhcp6s\n-rwxr-xr-x  1 root root  107532 Jan  1  1970 dnsmasq\n-rwxr-xr-x  1 root root       0 Jan  1  1970 .dummy\n-rwxr-xr-x  1 root root   14336 Jan  1  1970 fwqd\n-rwxr-xr-x  1 root root   14180 Jan  1  1970 gpio\n-rwxr-xr-x  1 root root  228540 Jan  1  1970 hostapd\n-rwxr-xr-x  1 root root  473712 Jan  1  1970 httpd\n-rwxr-xr-x  1 root root  345160 Jan  1  1970 ifconfig\n-rwxr-xr-x  1 root root   49884 Jan  1  1970 igmpproxy\n-rwxr-xr-x  1 root root  345160 Jan  1  1970 init\n-rwxr-xr-x  1 root root  345160 Jan  1  1970 insmod\n-rwxr-xr-x  1 root root  191764 Jan  1  1970 ip\n-rwxr-xr-x  1 root root   63856 Jan  1  1970 iptables\n-rwxr-xr-x  1 root root   68212 Jan  1  1970 iptables-restore\n-rwxr-xr-x  1 root root   68204 Jan  1  1970 iptables-save\n-rwxr-xr-x  1 root root   48644 Jan  1  1970 iwconfig\n-rwxr-xr-x  1 root root   49412 Jan  1  1970 iwlist\n-rwxr-xr-x  1 root root   40544 Jan  1  1970 iwpriv\n-rwxr-xr-x  1 root root  345160 Jan  1  1970 klogd\n-rwxr-xr-x  1 root root    5884 Jan  1  1970 l2tp-control\n-rwxr-xr-x  1 root root  111544 Jan  1  1970 l2tpd\n-rwxr-xr-x  1 root root   68988 Jan  1  1970 lld2d\n-rwxr-xr-x  1 root root   18424 Jan  1  1970 llmnr\n-rwxr-xr-x  1 root root  345160 Jan  1  1970 logread\n-rwxr-xr-x  1 root root  345160 Jan  1  1970 lsmod\n-rwxr-xr-x  1 root root   14196 Jan  1  1970 mailosd\n-rwxr-xr-x  1 root root   26936 Jan  1  1970 mbandwidth\n-rwxr-xr-x  1 root root   96516 Jan  1  1970 miniupnpd\n-rwxr-xr-x  1 root root  105864 Jan  1  1970 msmtp\n-rwxr-xr-x  1 root root   10144 Jan  1  1970 nmbd\n-rwxr-xr-x  1 root root   27816 Jan  1  1970 noip2\n-rwxr-xr-x  1 root root   27544 Jan  1  1970 ntpclient\n---\n/home/vboxuser/cross-fw/dir615-heldout/rootfs/sbin/httpd: ELF 32-bit MSB executable, MIPS, MIPS32 version 1 (SYSV), dynamically linked, interpreter /lib/ld-uClibc.so.0, stripped\n---\n/usr/bin/qemu-aarch64_be-static\n/usr/bin/qemu-aarch64-static\n/usr/bin/qemu-alpha-static\n/usr/bin/qemu-armeb-static\n/usr/bin/qemu-arm-static\n/usr/bin/qemu-cris-static\n/usr/bin/qemu-hexagon-static\n/usr/bin/qemu-hppa-static\n/usr/bin/qemu-i386-static\n/usr/bin/qemu-img\n/usr/bin/qemu-io\n/usr/bin/qemu-m68k-static\n/usr/bin/qemu-microblazeel-static\n/usr/bin/qemu-microblaze-static\n/usr/bin/qemu-mips64el-static\n/usr/bin/qemu-mips64-static\n/usr/bin/qemu-mipsel-static\n/usr/bin/qemu-mipsn32el-static\n/usr/bin/qemu-mipsn32-static\n/usr/bin/qemu-mips-static\n/usr/bin/qemu-nbd\n/usr/bin/qemu-nios2-static\n/usr/bin/qemu-or1k-static\n/usr/bin/qemu-ppc64le-static\n/usr/bin/qemu-ppc64-static\n/usr/bin/qemu-ppc-static\n/usr/bin/qemu-pr-helper\n/usr/bin/qemu-riscv32-static\n/usr/bin/qemu-riscv64-static\n/usr/bin/qemu-s390x-static\n/usr/bin/qemu-sh4eb-static\n/usr/bin/qemu-sh4-static\n/usr/bin/qemu-sparc32plus-static\n/usr/bin/qemu-sparc64-static\n/usr/bin/qemu-sparc-static\n/usr/bin/qemu-storage-daemon\n/usr/bin/qemu-system-aarch64\n/usr/bin/qemu-system-arm\n/usr/bin/qemu-system-i386\n/usr/bin/qemu-system-mips\n/usr/bin/qemu-system-mips64\n/usr/bin/qemu-system-mips64el\n/usr/bin/qemu-system-mipsel\n/usr/bin/qemu-system-x86_64\n/usr/bin/qemu-system-x86_64-microvm\n/usr/bin/qemu-system-x86_64-spice\n/usr/bin/qemu-x86_64-static\n/usr/bin/qemu-xtensaeb-static\n/usr/bin/qemu-xtensa-static\n"
+      }
+    },
+    {
+      "turn": 1,
+      "tool": "submit_adapter",
+      "adapter": {
+        "name": "mango-httpd-bootstrap-adapter",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create the observed runtime directory /tmp and the missing /etc/ath directory referenced by shutdown entries.",
+            "preconditions": [],
+            "effect": "Runtime directories exist for httpd pid and shutdown hooks.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/etc/ath"
+                }
+              }
+            ],
+            "evidence": [
+              "/tmp",
+              "/etc/ath"
+            ]
+          },
+          {
+            "name": "install_qemu_for_mips",
+            "description": "Copy the matching host qemu-mips-static into the rootfs before executing MIPS binaries.",
+            "preconditions": [
+              "Rootfs is MIPS-32-big-endian per elf_arch_hints."
+            ],
+            "effect": "/qemu-mips-static is available for chroot execution.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-mips-static",
+                  "dst": "/qemu-mips-static"
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd",
+              "bin/busybox"
+            ]
+          },
+          {
+            "name": "start_httpd_service",
+            "description": "Launch the observed httpd binary under qemu-mips-static in the rootfs.",
+            "preconditions": [
+              "/qemu-mips-static exists",
+              "/tmp exists"
+            ],
+            "effect": "httpd process starts and writes /var/run/httpd.pid.",
+            "steps": [
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "/qemu-mips-static",
+                    "/sbin/httpd"
+                  ],
+                  "env": {
+                    "PATH": "/sbin:/bin:/usr/sbin:/usr/bin"
+                  },
+                  "stdout_to": "/tmp/httpd.log"
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd",
+              "sbin/rc",
+              "sbin/timer"
+            ]
+          },
+          {
+            "name": "wait_for_http_port",
+            "description": "Wait for the HTTP service to bind its listening port.",
+            "preconditions": [
+              "httpd process started"
+            ],
+            "effect": "Port 80 is reachable.",
+            "steps": [
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd",
+              "sbin/rc"
+            ]
+          },
+          {
+            "name": "reach_authenticated_request",
+            "description": "Send an authenticated HTTP request to the main service after startup.",
+            "preconditions": [
+              "Port 80 is reachable",
+              "Admin auth material is available from runtime configuration"
+            ],
+            "effect": "Authenticated request reaches the HTTP/JNAP service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": "admin"
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd",
+              "sbin/wsccmd",
+              "lib/libnvram.so"
+            ]
+          }
+        ],
+        "other": {}
+      },
+      "result": {
+        "status": "accepted",
+        "elapsed_s": 0.5,
+        "actions": 5,
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/etc/ath"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/etc/ath"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "install_qemu_for_mips",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-mips-static",
+                "dst": "/qemu-mips-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-mips-static",
+              "dst": "/qemu-mips-static"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_httpd_service",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/sbin/httpd"
+                ],
+                "env": {
+                  "PATH": "/sbin:/bin:/usr/sbin:/usr/bin"
+                }
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 145448,
+              "log": "/tmp/adapter-proc-wqtzo371.log"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "wait_for_http_port",
+            "step_index": 0,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80
+              }
+            },
+            "result": {
+              "ok": true,
+              "host": "127.0.0.1",
+              "port": 80
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "reach_authenticated_request",
+            "step_index": 0,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "headers": {},
+                "body": "",
+                "auth": "admin"
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<html>\n<head>\n<link rel=\"STYLESHEET\" type=\"text/css\" href=\"css_router.css\">\n<title>D-LINK CORPORATION, INC | WIRELESS ROUTER | LOGIN</title>\n<meta http-equiv=Content-Type content=\"text/html; charset=UTF-8\">\n<script language=\"Javascript\" src=\"public.js\"></script>\n<script language=\"JavaScript\">\nvar submit_button_flag = true;\nfunction encode_base64(psstr) {\nreturn encode(psstr,psstr.length); \n}\nfunction encode (psstrs, iLen) {\nvar map1=\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/\";\nvar oDataLen = (iLen*4+2)/3;\nvar oLen = ((iLen+2)/3)*4;\nvar out='';\nvar ip = 0;\nvar op = 0;\nwhile (ip < iLen) {\nvar xx = psstrs.charCodeAt(ip++);\nvar yy = ip < iLen ? psstrs.charCodeAt(ip++) : 0;\nvar zz = ip < iLen ? psstrs.charCodeAt(ip++) : 0;\nvar aa = xx >>> 2;\nvar bb = ((xx & 3) << 4) | (yy >>> 4);\nvar cc = ((yy & 0xf) << 2) | (zz >>> 6);\nvar dd = zz & 0x3F;\nout += map1.charAt(aa);\nop++;\nout += map1.charAt(bb);\nop++;\nout += op < oDataLen ? map1.charAt(cc) : '='; \nop++;\nout += op < oDataLen ? map1.charAt(dd) : '='; \nop++; \n}\nreturn out; \n}\nfunction check()\n{\nvar pwd=get_by_id(\"log_pass\").value;\nif(submit_button_flag){\nget_by_id(\"login_name\").value=encode_base64(get_by_id(\"login_n\").value);\nget_by_id(\"login_pass\").value=encode_base64(pwd);\nget_by_id(\"login_n\").value=get_by_id(\"login_name\").value; \nget_by_id(\"log_pass\").value=get_by_id(\"login_pass\").value; \nvar auth = \"\";\nif (auth == 1){\nget_by_id(\"graph_id\").value=encode_base64(get_by_id(\"graph_id\").value);\nget_by_id(\"graph_code\").value=encode_base64(get_by_id(\"graph_code\").value);\n}\nsubmit_button_flag = false;\n}\nreturn true;\n}\nfunction chk_KeyValue(e){\nvar salt = \"0da0ea22\"\nif(browserName == \"Netscape\") { \nvar pKey=e.which; \n} \nif(browserName==\"Microsoft Internet Explorer\") { \nvar pKey=event.keyCode; \n} \nif(pKey==13){\nif(check()){\nsend_submit(\"form1\");\n}\n}\n}\nfunction AuthShow(){\nget_by_id(\"show_graph\").style.display = \"none\";\t\nget_by_id(\"show_graph2\").style.display = \"none\";\t\nvar auth = \"\";\nif (auth == 1){\nget_by_id(\"show_graph\").style.display = \"\";\t\nget_by_id(\"show_graph2\").style.display = \"\";\t\n}\n}\nfunction ReLogin_Auth(){\nsend_submit(\"form2\");\n}\nfunction OnPageLoad(){\nvar check_login = get_by_id(\"alert_id\").value;\nif(check_login == 1){\nalert(li_alert_3);\nReLogin_Auth();\n}else if(check_login == 2){\nalert(li_alert_4);\nReLogin_Auth();\n}else{\n}\n}\t\nvar browserName = navigator.appName;\ndocument.onkeyup=chk_KeyValue;\n</script>\n</head>\n<body topmargin=\"1\" leftmargin=\"0\" rightmargin=\"0\" bgcolor=\"#757575\" onLoad=\"document.form1.log_pass.focus();\">\n<table border=0 cellspacing=0 cellpadding=0 align=center width=30>\n<tr>\n<td></td>\n</tr>\n<tr>\n<td>\n<div align=left>\n<table width=836 border=0 cellspacing=0 cellpadding=0 align=center>\n<tr>\n<td align=\"center\" valign=\"baseline\" bgcolor=\"#FFFFFF\">\n<table id=\"header_container\" border=\"0\" cellpadding=\"5\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td width=\"100%\">&nbsp;&nbsp;Product Page: <a href=\"http://support.dlink.com.tw/\">DIR-615</a></td>\n<td align=\"right\" nowrap>Hardware Version: C2 &nbsp;</td>\n<td align=\"right\" nowrap>Firmware Version: 3.03RU</td>\n<td>&nbsp;</td>\n<td>&nbsp;</td>\n</tr>\n</table></td>\n</tr>\n<tr>\n<td align=\"center\" valign=\"baseline\" bgcolor=\"#FFFFFF\">\n<div align=center>\n<table id=\"topnav_container\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td align=\"center\" valign=\"middle\"><img src=\"wlan_masthead.gif\" width=\"836\" height=\"92\"></td>\n</tr>\n</table>\n<br><br>\n<table width=\"650\" border=\"0\">\n<tr>\n<td height=\"10\">\n<div id=box_header>\n<H1 align=\"left\">Login</H1>\n<div align=\"left\">\nLog in to the router<p>\n<form name=\"form1\" id=\"form1\" action=\"login.cgi\" method=\"post\" onSubmit=\"return check();\">\n<input type=\"hidden\" id=\"html_response_page\" name=\"html_response_page\" value=\"login.asp\">\n<input type=\"hidden\" id=\"login_name\" name=\"login_name\">\n<input type=\"hidden\" id=\"login_pass\" name=\"login_pass\">\n<input type=\"hidden\" id=\"graph_id\" name=\"graph_id\" value=\"91b17\">\n<input type=\"hidden\" id=\"alert_id\" name=\"alert_id\" value=\"\"> \n<div align=\"center\"></div>\n<div align=\"center\"></div>\n<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\">\n<tr height=\"24\">\n<td width=\"30%\"></td>\n<td colspan=\"2\" width=\"160\"><b>User Name :&nbsp;</b>\n<select id=\"login_n\" name=\"login_n\">\n<option value=\"admin\">Admin</option>\n<option value=\"user\">User</option>\n</select></td>\n</tr>\n<tr height=\"24\">\n<td width=\"30%\"></td>\n<td colspan=\"2\"><b>Password&nbsp;: &nbsp;</b>\n<input type=\"password\" id=\"log_pass\" name=\"log_pass\" value=\"\" tabindex=\"100\" /></td>\n</tr>\n<tr height=\"54\" id=\"show_graph\" style=\"display:yes\">\n<td width=\"30%\"></td>\n<td colspan=\"2\" width=\"250\"><b>Enter the correct password above and<br>\nthen type the characters you see in the<br>\npicture below.&nbsp;</b>\n<input type=\"password\" id=\"graph_code\" name=\"graph_code\" value=\"\" maxlength=\"8\" /></td>\n</tr>\n<tr id=\"show_graph2\" style=\"display:yes\">\n<td width=\"30%\"></td>\n<td width=\"90\" height=\"40\"><img src=\"auth.bmp\"></td>\n<td><input class=\"button_submit_padleft\" type=\"button\" name=Refresh id=Refresh value=\"Regenerate\" onClick=\"ReLogin_Auth()\"></td>\n</tr>\n</table>\t\n<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\">\n<tr>\n<td width=\"25%\"></td>\n<td width=\"90\"></td>\n<td><br>\n<input class=\"button_submit_padleft\" type=\"submit\" name=\"Login\" value=\"&nbsp; &nbsp; &nbsp; Log In &nbsp; &nbsp; &nbsp;\"></td>\n</tr>\n</table>\n<p>&nbsp;</p>\n</form>\n</div>\n</div></td>\n</tr>\n</table>\n<form name=\"form2\" id=\"form2\" action=\"relogin_auth.cgi\" method=\"post\"> \n<input type=\"hidden\" id=\"html_response_page\" name=\"html_response_page\" value=\"login.asp\">\n</form>\n<p>&nbsp;</p>\n</div></td>\n</tr>\n</table>\n</div>\n</td>\n</tr>\n<tr>\n<td bgcolor=\"#FFFFFF\"><table id=\"footer_container\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"836\" align=\"center\">\n<tr>\n<td width=\"125\" align=\"center\">&nbsp;&nbsp;<img src=\"wireless_tail.gif\" width=\"114\" height=\"35\"></td>\n<td width=\"10\">&nbsp;</td>\n<td>&nbsp;</td>\n<td>&nbsp;</td>\n</tr>\n</table></td>\n</tr>\n</table>\n<script>\nAuthShow();\nOnPageLoad();\n</script>\n<br>\n<div id=\"copyright\">Copyright &copy; 2004-2008 D-Link Corporation, Inc.</div>\n</body>\n</html>\n",
+              "headers": {
+                "Server": "httpd",
+                "Date": "Sat, 26 Dec 2026 15:05:44 GMT",
+                "Cache-Control": "no-cache",
+                "Pragma": "no-cache",
+                "Expires": "0",
+                "Content-Type": "text/html",
+                "Connection": "close"
+              },
+              "redirects": []
+            }
+          }
+        ],
+        "acceptance": {
+          "present": true,
+          "passed": true,
+          "checks": [
+            {
+              "kind": "http_status",
+              "ok": true,
+              "detail": ""
+            }
+          ]
+        }
+      },
+      "auto_notes": [
+        "strip_qemu_argv_qemu-mips-static",
+        "convert_chroot_exec_to_start_process"
+      ]
+    }
+  ],
+  "usage": {
+    "calls": 2,
+    "total_tokens": 5391,
+    "usages": [
+      {
+        "round": 1,
+        "elapsed_s": 0.8,
+        "prompt_tokens": 1320,
+        "completion_tokens": 116,
+        "total_tokens": 1436,
+        "prompt_tokens_details": {
+          "cached_tokens": 1152
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1152,
+        "prompt_cache_miss_tokens": 168
+      },
+      {
+        "round": 2,
+        "elapsed_s": 2.1,
+        "prompt_tokens": 3323,
+        "completion_tokens": 632,
+        "total_tokens": 3955,
+        "prompt_tokens_details": {
+          "cached_tokens": 1408
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1408,
+        "prompt_cache_miss_tokens": 1915
+      }
+    ]
+  },
+  "compactions": [],
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a firmware runtime debugging agent. Goal: make the supplied adapter reach HTTP 200 acceptance on a fresh rootfs. You may inspect the host and the rootfs. Reply with EXACTLY ONE JSON object per turn, no prose, no markdown:\n1) {\"tool\":\"shell\",\"command\":\"<bash>\"} -- runs a diagnostic command and returns exit code and output.\n2) {\"tool\":\"submit_adapter\",\"adapter\":{...}} -- executes the full adapter against a snapshot and returns the compressed result.\nGENERIC DEBUG PLAYBOOK:\n1. First submit the supplied adapter unchanged to reproduce its real failure unless the supplied failure is already clear. Read the exact stderr/last_history.\n2. If an error names a missing file/path, create that path or the required file and resubmit.\n3. If a daemon exits without listening, use strace -f -o /tmp/x.strace chroot ROOTFS /qemu-arm-static /usr/sbin/httpd (adjust binary path) and read the tail, looking for ENOENT, exit_group, or failing writes.\n4. wait_port accepts an optional timeout argument in seconds (default 10). Slow qemu daemons may need 30-60 seconds.\n5. If an HTTP request fails, inspect the webroot and endpoint logic with your tools. The executor may try generic alternative endpoints automatically after a fatal request failure; read the returned result.\n6. If certificate/config generation fails, create a minimal valid certificate/key or fix the config file; the error text usually names the missing file.\n7. Keep shell output targeted (stat, ls -la, head, tail, grep -m); avoid dumping hundreds of strings and do not re-read the same file.\n8. Use at most 3 shell calls between adapter submissions. After each submission read the result and change at least one thing the failure names. Do not resubmit the same failed adapter unchanged.\nAllowed step kinds: mkdir{path}, symlink{link,target}, symlink_glob{glob,dest_dir}, copy_file{src,dst}, copy_tree{src,dst}, copy_host_file{src,dst}, patch_file{path,offset,hex}, write_text{path,text}, chroot_exec{argv,env?}, start_process{argv,env?}, wait_port{port,host?,timeout?}, wait_path{path,timeout?}, http_request{method,path,port?,host?,headers,body,auth}, ensure_dummy_interface{name,cidr}. Acceptance is HTTP 200 via http_request. The executor auto-prepends the matching qemu binary for start_process/chroot_exec."
+    },
+    {
+      "role": "user",
+      "content": "{\"rootfs\": \"\\\\home\\\\vboxuser\\\\cross-fw\\\\dir615-heldout\\\\rootfs\", \"initial_adapter\": {\"name\": \"mango-httpd-bootstrap-adapter\", \"goal\": \"Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.\", \"probe\": [{\"name\": \"check_httpd_binary\", \"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/\", \"port\": 80, \"headers\": {}, \"body\": \"\", \"auth\": null}}], \"actions\": [{\"name\": \"prepare_runtime_dirs\", \"description\": \"Create the observed runtime directory /tmp and the missing /etc/ath directory referenced by shutdown entries.\", \"preconditions\": [], \"effect\": \"Runtime directories exist for httpd pid and shutdown hooks.\", \"steps\": [{\"kind\": \"mkdir\", \"args\": {\"path\": \"/tmp\"}}, {\"kind\": \"mkdir\", \"args\": {\"path\": \"/etc/ath\"}}], \"evidence\": [\"/tmp\", \"/etc/ath\"]}, {\"name\": \"install_qemu_for_mips\", \"description\": \"Copy the matching host qemu-mips-static into the rootfs before executing MIPS binaries.\", \"preconditions\": [\"Rootfs is MIPS-32-big-endian per elf_arch_hints.\"], \"effect\": \"/qemu-mips-static is available for chroot execution.\", \"steps\": [{\"kind\": \"copy_host_file\", \"args\": {\"src\": \"/usr/bin/qemu-mips-static\", \"dst\": \"/qemu-mips-static\"}}], \"evidence\": [\"sbin/httpd\", \"bin/busybox\"]}, {\"name\": \"start_httpd_service\", \"description\": \"Launch the observed httpd binary under qemu-mips-static in the rootfs.\", \"preconditions\": [\"/qemu-mips-static exists\", \"/tmp exists\"], \"effect\": \"httpd process starts and writes /var/run/httpd.pid.\", \"steps\": [{\"kind\": \"chroot_exec\", \"args\": {\"argv\": [\"/qemu-mips-static\", \"/sbin/httpd\"], \"env\": {\"PATH\": \"/sbin:/bin:/usr/sbin:/usr/bin\"}, \"stdout_to\": \"/tmp/httpd.log\"}}], \"evidence\": [\"sbin/httpd\", \"sbin/rc\", \"sbin/timer\"]}, {\"name\": \"wait_for_http_port\", \"description\": \"Wait for the HTTP service to bind its listening port.\", \"preconditions\": [\"httpd process started\"], \"effect\": \"Port 80 is reachable.\", \"steps\": [{\"kind\": \"wait_port\", \"args\": {\"port\": 80}}], \"evidence\": [\"sbin/httpd\", \"sbin/rc\"]}, {\"name\": \"reach_authenticated_request\", \"description\": \"Send an authenticated HTTP request to the main service after startup.\", \"preconditions\": [\"Port 80 is reachable\", \"Admin auth material is available from runtime configuration\"], \"effect\": \"Authenticated request reaches the HTTP/JNAP service.\", \"steps\": [{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/\", \"port\": 80, \"headers\": {}, \"body\": \"\", \"auth\": \"admin\"}}], \"evidence\": [\"sbin/httpd\", \"sbin/wsccmd\", \"lib/libnvram.so\"]}], \"other\": {}}, \"initial_failure\": {}, \"note\": \"Return exactly one JSON tool object per turn.\"}"
+    },
+    {
+      "role": "assistant",
+      "content": "{\"tool\":\"shell\",\"command\":\"ls -la /home/vboxuser/cross-fw/dir615-heldout/rootfs 2>&1 | head -40; echo ---; ls -la /home/vboxuser/cross-fw/dir615-heldout/rootfs/sbin 2>&1 | head -40; echo ---; file /home/vboxuser/cross-fw/dir615-heldout/rootfs/sbin/httpd 2>&1; echo ---; ls /usr/bin/qemu-* 2>&1\"}"
+    },
+    {
+      "role": "user",
+      "content": "TOOL RESULT: {\"exit_code\": 0, \"stdout\": \"total 408\\ndrwxrwxr-x 15 root     root       4096 Dec 26 15:04 .\\ndrwxrwxr-x  4 vboxuser vboxuser   4096 Dec 26 15:05 ..\\ndrwxr-xr-x  2 root     root       4096 Jan  1  1970 bin\\ndrwxr-xr-x  3 root     root       4096 Jan  1  1970 dev\\n-rwxr-xr-x  1 root     root          0 Jan  1  1970 .dummy\\ndrwxr-xr-x  7 root     root       4096 Jan  1  1970 etc\\ndrwxr-xr-x  6 root     root       4096 Jan  1  1970 lib\\n-rwxr-xr-x  1 root     root     345160 Jan  1  1970 linuxrc\\ndrwxr-xr-x  2 root     root       4096 Jan  1  1970 lost+found\\ndrwxr-xr-x  2 root     root       4096 Jan  1  1970 mnt\\ndrwxr-xr-x  2 root     root       4096 Jan  1  1970 proc\\ndrwxr-xr-x  2 root     root       4096 Jan  1  1970 root\\ndrwxr-xr-x  2 root     root       4096 Jan  1  1970 sbin\\ndrwxr-xr-x  3 root     root       4096 Jan  1  1970 tmp\\ndrwxr-xr-x  4 root     root       4096 Jan  1  1970 usr\\ndrwxr-xr-x  3 root     root       4096 Dec 26 15:04 var\\ndrwxr-xr-x  2 root     root      12288 Jan  1  1970 www\\n---\\ntotal 8608\\ndrwxr-xr-x  2 root root    4096 Jan  1  1970 .\\ndrwxrwxr-x 15 root root    4096 Dec 26 15:04 ..\\n-rwxr-xr-x  1 root root   14580 Jan  1  1970 arpping\\n-rwxr-xr-x  1 root root  345160 Jan  1  1970 brctl\\n-rwxr-xr-x  1 root root   31828 Jan  1  1970 crowdcontrol\\n-rwxr-xr-x  1 root root   31220 Jan  1  1970 dcc\\n-rwxr-xr-x  1 root root  182632 Jan  1  1970 dhcp6c\\n-rwxr-xr-x  1 root root  173496 Jan  1  1970 dhcp6s\\n-rwxr-xr-x  1 root root  107532 Jan  1  1970 dnsmasq\\n-rwxr-xr-x  1 root root       0 Jan  1  1970 .dummy\\n-rwxr-xr-x  1 root root   14336 Jan  1  1970 fwqd\\n-rwxr-xr-x  1 root root   14180 Jan  1  1970 gpio\\n-rwxr-xr-x  1 root root  228540 Jan  1  1970 hostapd\\n-rwxr-xr-x  1 root root  473712 Jan  1  1970 httpd\\n-rwxr-xr-x  1 root root  345160 Jan  1  1970 ifconfig\\n-rwxr-xr-x  1 root root   49884 Jan  1  1970 igmpproxy\\n-rwxr-xr-x  1 root root  345160 Jan  1  1970 init\\n-rwxr-xr-x  1 root root  345160 Jan  1  1970 insmod\\n-rwxr-xr-x  1 root root  191764 Jan  1  1970 ip\\n-rwxr-xr-x  1 root root   63856 Jan  1  1970 iptables\\n-rwxr-xr-x  1 root root   68212 Jan  1  1970 iptables-restore\\n-rwxr-xr-x  1 root root   68204 Jan  1  1970 iptables-save\\n-rwxr-xr-x  1 root root   48644 Jan  1  1970 iwconfig\\n-rwxr-xr-x  1 root root   49412 Jan  1  1970 iwlist\\n-rwxr-xr-x  1 root root   40544 Jan  1  1970 iwpriv\\n-rwxr-xr-x  1 root root  345160 Jan  1  1970 klogd\\n-rwxr-xr-x  1 root root    5884 Jan  1  1970 l2tp-control\\n-rwxr-xr-x  1 root root  111544 Jan  1  1970 l2tpd\\n-rwxr-xr-x  1 root root   68988 Jan  1  1970 lld2d\\n-rwxr-xr-x  1 root root   18424 Jan  1  1970 llmnr\\n-rwxr-xr-x  1 root root  345160 Jan  1  1970 logread\\n-rwxr-xr-x  1 root root  345160 Jan  1  1970 lsmod\\n-rwxr-xr-x  1 root root   14196 Jan  1  1970 mailosd\\n-rwxr-xr-x  1 root root   26936 Jan  1  1970 mbandwidth\\n-rwxr-xr-x  1 root root   96516 Jan  1  1970 miniupnpd\\n-rwxr-xr-x  1 root root  105864 Jan  1  1970 msmtp\\n-rwxr-xr-x  1 root root   10144 Jan  1  1970 nmbd\\n-rwxr-xr-x  1 root root   27816 Jan  1  1970 noip2\\n-rwxr-xr-x  1 root root   27544 Jan  1  1970 ntpclient\\n---\\n/home/vboxuser/cross-fw/dir615-heldout/rootfs/sbin/httpd: ELF 32-bit MSB executable, MIPS, MIPS32 version 1 (SYSV), dynamically linked, interpreter /lib/ld-uClibc.so.0, stripped\\n---\\n/usr/bin/qemu-aarch64_be-static\\n/usr/bin/qemu-aarch64-static\\n/usr/bin/qemu-alpha-static\\n/usr/bin/qemu-armeb-static\\n/usr/bin/qemu-arm-static\\n/usr/bin/qemu-cris-static\\n/usr/bin/qemu-hexagon-static\\n/usr/bin/qemu-hppa-static\\n/usr/bin/qemu-i386-static\\n/usr/bin/qemu-img\\n/usr/bin/qemu-io\\n/usr/bin/qemu-m68k-static\\n/usr/bin/qemu-microblazeel-static\\n/usr/bin/qemu-microblaze-static\\n/usr/bin/qemu-mips64el-static\\n/usr/bin/qemu-mips64-static\\n/usr/bin/qemu-mipsel-static\\n/usr/bin/qemu-mipsn32el-static\\n/usr/bin/qemu-mipsn32-static\\n/usr/bin/qemu-mips-static\\n/usr/bin/qemu-nbd\\n/usr/bin/qemu-nios2-static\\n/usr/bin/qemu-or1k-static\\n/usr/bin/qemu-ppc64le-static\\n/usr/bin/qemu-ppc64-static\\n/usr/bin/qemu-ppc-static\\n/usr/bin/qemu-pr-helper\\n/usr/bin/qemu-riscv32-static\\n/usr/bin/qemu-riscv64-static\\n/usr/bin/qemu-s390x-static\\n/usr/bin/qemu-sh4eb-static\\n/usr/bin/qemu-sh4-static\\n/usr/bin/qemu-sparc32plus-static\\n/usr/bin/qemu-sparc64-static\\n/usr/bin/qemu-sparc-static\\n/usr/bin/qemu-storage-daemon\\n/usr/bin/qemu-system-aarch64\\n/usr/bin/qemu-system-arm\\n/usr/bin/qemu-system-i386\\n/usr/bin/qemu-system-mips\\n/usr/bin/qemu-system-mips64\\n/usr/bin/qemu-system-mips64el\\n/usr/bin/qemu-system-mipsel\\n/usr/bin/qemu-system-x86_64\\n/usr/bin/qemu-system-x86_64-microvm\\n/usr/bin/qemu-system-x86_64-spice\\n/usr/bin/qemu-x86_64-static\\n/usr/bin/qemu-xtensaeb-static\\n/usr/bin/qemu-xtensa-static\\n\"}"
+    },
+    {
+      "role": "assistant",
+      "content": "{\"tool\":\"submit_adapter\",\"adapter\":{\"name\":\"mango-httpd-bootstrap-adapter\",\"goal\":\"Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.\",\"probe\":[{\"name\":\"check_httpd_binary\",\"kind\":\"http_request\",\"args\":{\"method\":\"GET\",\"path\":\"/\",\"port\":80,\"headers\":{},\"body\":\"\",\"auth\":null}}],\"actions\":[{\"name\":\"prepare_runtime_dirs\",\"description\":\"Create the observed runtime directory /tmp and the missing /etc/ath directory referenced by shutdown entries.\",\"preconditions\":[],\"effect\":\"Runtime directories exist for httpd pid and shutdown hooks.\",\"steps\":[{\"kind\":\"mkdir\",\"args\":{\"path\":\"/tmp\"}},{\"kind\":\"mkdir\",\"args\":{\"path\":\"/etc/ath\"}}],\"evidence\":[\"/tmp\",\"/etc/ath\"]},{\"name\":\"install_qemu_for_mips\",\"description\":\"Copy the matching host qemu-mips-static into the rootfs before executing MIPS binaries.\",\"preconditions\":[\"Rootfs is MIPS-32-big-endian per elf_arch_hints.\"],\"effect\":\"/qemu-mips-static is available for chroot execution.\",\"steps\":[{\"kind\":\"copy_host_file\",\"args\":{\"src\":\"/usr/bin/qemu-mips-static\",\"dst\":\"/qemu-mips-static\"}}],\"evidence\":[\"sbin/httpd\",\"bin/busybox\"]},{\"name\":\"start_httpd_service\",\"description\":\"Launch the observed httpd binary under qemu-mips-static in the rootfs.\",\"preconditions\":[\"/qemu-mips-static exists\",\"/tmp exists\"],\"effect\":\"httpd process starts and writes /var/run/httpd.pid.\",\"steps\":[{\"kind\":\"chroot_exec\",\"args\":{\"argv\":[\"/qemu-mips-static\",\"/sbin/httpd\"],\"env\":{\"PATH\":\"/sbin:/bin:/usr/sbin:/usr/bin\"},\"stdout_to\":\"/tmp/httpd.log\"}}],\"evidence\":[\"sbin/httpd\",\"sbin/rc\",\"sbin/timer\"]},{\"name\":\"wait_for_http_port\",\"description\":\"Wait for the HTTP service to bind its listening port.\",\"preconditions\":[\"httpd process started\"],\"effect\":\"Port 80 is reachable.\",\"steps\":[{\"kind\":\"wait_port\",\"args\":{\"port\":80}}],\"evidence\":[\"sbin/httpd\",\"sbin/rc\"]},{\"name\":\"reach_authenticated_request\",\"description\":\"Send an authenticated HTTP request to the main service after startup.\",\"preconditions\":[\"Port 80 is reachable\",\"Admin auth material is available from runtime configuration\"],\"effect\":\"Authenticated request reaches the HTTP/JNAP service.\",\"steps\":[{\"kind\":\"http_request\",\"args\":{\"method\":\"GET\",\"path\":\"/\",\"port\":80,\"headers\":{},\"body\":\"\",\"auth\":\"admin\"}}],\"evidence\":[\"sbin/httpd\",\"sbin/wsccmd\",\"lib/libnvram.so\"]}],\"other\":{}}}"
+    }
+  ],
+  "target": "dir615",
+  "rootfs": "/home/vboxuser/cross-fw/dir615-heldout/rootfs",
+  "initial_adapter": {
+    "name": "mango-httpd-bootstrap-adapter",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create the observed runtime directory /tmp and the missing /etc/ath directory referenced by shutdown entries.",
+        "preconditions": [],
+        "effect": "Runtime directories exist for httpd pid and shutdown hooks.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/etc/ath"
+            }
+          }
+        ],
+        "evidence": [
+          "/tmp",
+          "/etc/ath"
+        ]
+      },
+      {
+        "name": "install_qemu_for_mips",
+        "description": "Copy the matching host qemu-mips-static into the rootfs before executing MIPS binaries.",
+        "preconditions": [
+          "Rootfs is MIPS-32-big-endian per elf_arch_hints."
+        ],
+        "effect": "/qemu-mips-static is available for chroot execution.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mips-static",
+              "dst": "/qemu-mips-static"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "bin/busybox"
+        ]
+      },
+      {
+        "name": "start_httpd_service",
+        "description": "Launch the observed httpd binary under qemu-mips-static in the rootfs.",
+        "preconditions": [
+          "/qemu-mips-static exists",
+          "/tmp exists"
+        ],
+        "effect": "httpd process starts and writes /var/run/httpd.pid.",
+        "steps": [
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/qemu-mips-static",
+                "/sbin/httpd"
+              ],
+              "env": {
+                "PATH": "/sbin:/bin:/usr/sbin:/usr/bin"
+              },
+              "stdout_to": "/tmp/httpd.log"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "sbin/rc",
+          "sbin/timer"
+        ]
+      },
+      {
+        "name": "wait_for_http_port",
+        "description": "Wait for the HTTP service to bind its listening port.",
+        "preconditions": [
+          "httpd process started"
+        ],
+        "effect": "Port 80 is reachable.",
+        "steps": [
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "sbin/rc"
+        ]
+      },
+      {
+        "name": "reach_authenticated_request",
+        "description": "Send an authenticated HTTP request to the main service after startup.",
+        "preconditions": [
+          "Port 80 is reachable",
+          "Admin auth material is available from runtime configuration"
+        ],
+        "effect": "Authenticated request reaches the HTTP/JNAP service.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": "admin"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "sbin/wsccmd",
+          "lib/libnvram.so"
+        ]
+      }
+    ],
+    "other": {}
+  }
+}

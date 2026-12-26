@@ -98,3 +98,23 @@ AC68U 回归暴露并修复的通用问题：
 
 全量测试：531 passed / 4 skipped。
 证据：`docs/evidence/2026-12-26-deepseek-analyst-crossfw/regression-2026-12-26/`。
+
+
+## 第三批：Edimax 与 DIR-615 C2 严格盲测
+
+- **Edimax BR-6478AC V2**：v1 20c/64,796 budget_exhausted（HTTP 403 acceptance_failed）；
+  修复 `_auto_learned_profile_repair` 只在 step_failed 触发 → 接受 acceptance_failed 后，
+  v2 **6 calls / 17,941 accepted**，auto `learned_profile:learned-51605a1f29`
+- **DIR-615 C2**：v1 20c/61,884 fail（preflight 把 `/qemu-mips-static` 当成可执行文件）；
+  v2 20c/61,170 fail（`var` 占位 / hyper httpd 前台阻塞）；
+  修复后 v3 **2 calls / 5,391 accepted**，auto `strip_qemu_argv_qemu-mips-static` +
+  `convert_chroot_exec_to_start_process`
+- 新增 auto-repair：
+  - preflight `executable does not exist` → 清 qemu argv / 用 find 定位真实 httpd 路径
+  - `var/run/httpd.pid: Not a directory` → 修 var dir
+  - `chroot_exec` TimeoutExpired → 转 start_process
+  - learned profile 支持 acceptance_failed 触发
+- 最终六系列回归（最新代码）：AC68U 2c/5,402；DIR825 6c/15,993；DIR816L 2c/5,089；
+  Tenda 2c/5,255；Edimax 5c/15,504；DIR615 3c/8,054 → **6/6 accepted**
+- 全量测试：535 passed / 4 skipped
+- 证据：`docs/evidence/2026-12-26-deepseek-analyst-crossfw/round-edimax-dir615/`

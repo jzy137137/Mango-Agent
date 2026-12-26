@@ -184,6 +184,86 @@ class TestDeepSeekAnalyst(unittest.TestCase):
         self.assertEqual(copied["args"]["src"], "rom/etc/openssl.cnf")
         self.assertEqual(copied["args"]["dst"], "tmp/etc/openssl.cnf")
 
+    def test_dir615_var_not_directory_is_fixed(self):
+        seen = []
+
+        def shell(c):
+            seen.append(c)
+            return {"exit_code": 0, "stdout": ""}
+
+        adapter = {
+            "name": "t", "goal": "g", "probe": [{"kind": "wait_path",
+                                                  "args": {"path": "sbin/httpd"}}],
+            "actions": [{"name": "start_httpd_service", "steps": [{
+                "kind": "chroot_exec", "args": {"argv": ["/sbin/httpd"]}}]}],
+        }
+        d = {"status": "step_failed", "history": [{
+            "action": "start_httpd_service", "step_index": 0,
+            "step": {"kind": "chroot_exec", "args": {"argv": ["/sbin/httpd"]}},
+            "result": {"ok": False, "returncode": 20,
+                       "stderr": "/var/run/httpd.pid: Not a directory\n"}}]}
+        a = self._analyst(_ScriptedChat([]), lambda ad: _accepted(ad), shell=shell)
+        fixed, reason = a._auto_dir615_repair(adapter, d)
+        self.assertEqual(reason, "repair_var_as_directory")
+        self.assertTrue(any("rm -f" in c and "var" in c for c in seen))
+
+    def test_dir615_chroot_timeout_is_converted_to_start_process(self):
+        adapter = {
+            "name": "t", "goal": "g", "probe": [{"kind": "wait_path",
+                                                  "args": {"path": "sbin/httpd"}}],
+            "actions": [{"name": "start_httpd_service", "steps": [{
+                "kind": "chroot_exec",
+                "args": {"argv": ["/sbin/httpd"], "env": {"PATH": "/sbin"},
+                         "stdout_to": "/tmp/httpd.log"}}]}],
+        }
+        d = {"status": "step_failed", "history": [{
+            "action": "start_httpd_service", "step_index": 0,
+            "step": adapter["actions"][0]["steps"][0],
+            "error": "TimeoutExpired: Command 'chroot ... httpd' timed out after 10 seconds"}]}
+        a = self._analyst(_ScriptedChat([]), lambda ad: _accepted(ad))
+        fixed, reason = a._auto_dir615_repair(adapter, d)
+        self.assertEqual(reason, "convert_chroot_exec_to_start_process")
+        step = fixed["actions"][0]["steps"][0]
+        self.assertEqual(step["kind"], "start_process")
+        self.assertEqual(step["args"]["argv"], ["/sbin/httpd"])
+        self.assertNotIn("stdout_to", step["args"])
+
+    def test_missing_httpd_executable_is_resolved_by_find(self):
+        adapter = {
+            "name": "t", "goal": "g", "probe": [{"kind": "wait_path",
+                                                  "args": {"path": "sbin/httpd"}}],
+            "actions": [{"name": "start_httpd", "steps": [{
+                "kind": "start_process",
+                "args": {"argv": ["/usr/sbin/httpd", "-h", "/www"]}}]}],
+        }
+        d = {"status": "preflight_failed",
+             "warnings": ["action[2] start_httpd step[0]: "
+                          "executable does not exist: /usr/sbin/httpd"]}
+        a = self._analyst(_ScriptedChat([]), lambda ad: _accepted(ad),
+                          shell=lambda c: {"exit_code": 0,
+                                           "stdout": "/tmp/rootfs/sbin/httpd\n"})
+        fixed, reason = a._auto_qemu_repair(adapter, d)
+        self.assertEqual(reason, "resolve_executable_httpd_to_/sbin/httpd")
+        self.assertEqual(fixed["actions"][0]["steps"][0]["args"]["argv"][0],
+                         "/sbin/httpd")
+
+    def test_qemu_argv_preflight_stripped(self):
+        adapter = {
+            "name": "t", "goal": "g", "probe": [{"kind": "wait_path",
+                                                  "args": {"path": "sbin/httpd"}}],
+            "actions": [{"name": "start", "steps": [{
+                "kind": "chroot_exec",
+                "args": {"argv": ["/qemu-mips-static", "/sbin/httpd"]}}]}],
+        }
+        d = {"status": "preflight_failed",
+             "warnings": ["action[2] start_httpd_service step[0]: "
+                          "executable does not exist: /qemu-mips-static"]}
+        a = self._analyst(_ScriptedChat([]), lambda ad: _accepted(ad))
+        fixed, reason = a._auto_qemu_repair(adapter, d)
+        self.assertEqual(reason, "strip_qemu_argv_qemu-mips-static")
+        self.assertEqual(fixed["actions"][0]["steps"][0]["args"]["argv"],
+                         ["/sbin/httpd"])
+
     def test_qemu_preflight_repair_absolutizes_source(self):
         adapter = {
             "name": "t", "goal": "g", "probe": [{"kind": "wait_path",
@@ -242,10 +322,11 @@ class TestDeepSeekAnalyst(unittest.TestCase):
         a = self._analyst(
             _ScriptedChat([]), lambda ad: _accepted(ad),
             shell=lambda c: {"exit_code": 0, "stdout": "\n".join(prof["signature"])})
-        fixed, reason = a._auto_learned_profile_repair(
-            _adapter(), {"status": "step_failed", "history": []})
-        self.assertIn("learned_profile", reason)
-        self.assertEqual(fixed["actions"], prof["template_actions"])
+        for status in ("step_failed", "acceptance_failed"):
+            fixed, reason = a._auto_learned_profile_repair(
+                _adapter(), {"status": status, "history": []})
+            self.assertIn("learned_profile", reason)
+            self.assertEqual(fixed["actions"], prof["template_actions"])
 
     def test_auto_context_compaction_triggers_and_keeps_running(self):
         chat = _ScriptedChat([json.dumps({"tool": "submit_adapter",
