@@ -1,0 +1,850 @@
+{
+  "status": "accepted",
+  "turns": 2,
+  "elapsed_s": 9.7,
+  "adapter": {
+    "name": "httpd-bootstrap-adapter",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "wait_path",
+        "args": {
+          "path": "/sbin/httpd",
+          "timeout": 5
+        }
+      },
+      {
+        "name": "check_httpd_config",
+        "kind": "wait_path",
+        "args": {
+          "path": "/var/run/httpd.conf",
+          "timeout": 5
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create runtime directories required by httpd and its config generation.",
+        "preconditions": [],
+        "effect": "Ensures /var/run and /var/etc exist for httpd pid/config and passwd/shadow symlinks.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          }
+        ],
+        "evidence": [
+          "etc/services/HTTP.php",
+          "etc/services/HTTP/httpcfg.php",
+          "etc/passwd",
+          "etc/shadow"
+        ]
+      },
+      {
+        "name": "copy_qemu_mips_static",
+        "description": "Copy a matching static QEMU binary for MIPS-32-big-endian into the rootfs.",
+        "preconditions": [],
+        "effect": "Provides /qemu-mips-static for chroot_exec/start_process execution.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mips-static",
+              "dst": "/qemu-mips-static"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "bin/busybox"
+        ]
+      },
+      {
+        "name": "auto_start_xmldb",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/servd"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/xmldb",
+                "-d",
+                "-n",
+                "wrgac14_dlob.hans_dir816l",
+                "-t"
+              ]
+            }
+          },
+          {
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/run/xmldb_sock",
+              "timeout": 20
+            }
+          },
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.1/24"
+            }
+          }
+        ]
+      },
+      {
+        "name": "generate_httpd_config",
+        "description": "Generate /var/run/httpd.conf using the observed HTTP service config generator.",
+        "preconditions": [
+          "prepare_runtime_dirs"
+        ],
+        "effect": "Creates the httpd configuration file referenced by the HTTP service startup command.",
+        "steps": [
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/bin/sh",
+                "-c",
+                "xmldbc -P /etc/services/HTTP/httpcfg.php > /var/run/httpd.conf"
+              ]
+            }
+          }
+        ],
+        "evidence": [
+          "etc/services/HTTP.php",
+          "etc/services/HTTP/httpcfg.php"
+        ]
+      },
+      {
+        "name": "start_httpd",
+        "description": "Start the main HTTP daemon with the generated configuration.",
+        "preconditions": [
+          "generate_httpd_config"
+        ],
+        "effect": "Launches httpd as a long-running service using /var/run/httpd.conf.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/httpd",
+                "-f",
+                "/var/run/httpd.conf"
+              ]
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "etc/services/HTTP.php",
+          "etc/services/HTTP/httpcfg.php"
+        ]
+      },
+      {
+        "name": "wait_http_port",
+        "description": "Wait for the HTTP service to begin listening.",
+        "preconditions": [
+          "start_httpd"
+        ],
+        "effect": "Confirms the HTTP daemon is reachable on its configured port.",
+        "steps": [
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "etc/services/HTTP.php"
+        ]
+      },
+      {
+        "name": "authenticated_http_request",
+        "description": "Reach an authenticated HTTP request against the running service.",
+        "preconditions": [
+          "wait_http_port"
+        ],
+        "effect": "Sends an authenticated request to the main HTTP service.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {},
+              "body": "",
+              "auth": "admin"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "etc/services/HTTP.php",
+          "etc/services/WEBACCESS.php"
+        ]
+      }
+    ],
+    "other": {}
+  },
+  "events": [
+    {
+      "turn": 0,
+      "tool": "shell",
+      "command": "ls -la /home/vboxuser/cross-fw/dir816l-heldout/rootfs | head -40; echo ---; ls -la /home/vboxuser/cross-fw/dir816l-heldout/rootfs/sbin/httpd /home/vboxuser/cross-fw/dir816l-heldout/rootfs/bin/busybox 2>&1; echo ---; file /home/vboxuser/cross-fw/dir816l-heldout/rootfs/sbin/httpd 2>&1; echo ---; ls /usr/bin/qemu-* 2>&1",
+      "result": {
+        "exit_code": 0,
+        "stdout": "total 4464\ndrwxrwxr-x 16 root root    4096 Dec 26 13:41 .\ndrwxr-xr-x  4 root root    4096 Dec 26 15:21 ..\ndrwxrwxr-x  2 root root    4096 Apr 19  2015 bin\ndrwxrwxr-x  9 root root    4096 Apr 19  2015 dev\ndrwxrwxr-x 15 root root    4096 Apr 19  2015 etc\nlrwxrwxrwx  1 root root       9 Apr 19  2015 home -> /var/home\ndrwxrwxr-x 13 root root    4096 Apr 19  2015 htdocs\ndrwxrwxr-x  2 root root    4096 Apr 19  2015 include\ndrwxrwxr-x  3 root root    4096 Apr 19  2015 lib\ndrwxrwxr-x  2 root root    4096 Apr 19  2015 mnt\ndrwxrwxr-x  2 root root    4096 Apr 19  2015 mydlink\ndrwxrwxr-x  2 root root    4096 Apr 19  2015 proc\n-rwxr-xr-x  1 root root 4503840 Dec 26 13:41 qemu-mips-static\ndrwxr-xr-x  2 root root    4096 Apr 19  2015 sbin\ndrwxrwxr-x  2 root root    4096 Apr 19  2015 sys\nlrwxrwxrwx  1 root root       8 Apr 19  2015 tmp -> /var/tmp\ndrwxrwxr-x  5 root root    4096 Apr 19  2015 usr\ndrwxrwxr-x  7 root root    4096 Dec 26 13:42 var\ndrwxrwxr-x  2 root root    4096 Apr 19  2015 www\n---\n-rwxr-xr-x 1 root root 566068 Apr 19  2015 /home/vboxuser/cross-fw/dir816l-heldout/rootfs/bin/busybox\n-rwxr-xr-x 1 root root  82824 Apr 19  2015 /home/vboxuser/cross-fw/dir816l-heldout/rootfs/sbin/httpd\n---\n/home/vboxuser/cross-fw/dir816l-heldout/rootfs/sbin/httpd: ELF 32-bit MSB executable, MIPS, MIPS-I version 1 (SYSV), dynamically linked, interpreter /lib/ld-uClibc.so.0, stripped\n---\n/usr/bin/qemu-aarch64_be-static\n/usr/bin/qemu-aarch64-static\n/usr/bin/qemu-alpha-static\n/usr/bin/qemu-armeb-static\n/usr/bin/qemu-arm-static\n/usr/bin/qemu-cris-static\n/usr/bin/qemu-hexagon-static\n/usr/bin/qemu-hppa-static\n/usr/bin/qemu-i386-static\n/usr/bin/qemu-img\n/usr/bin/qemu-io\n/usr/bin/qemu-m68k-static\n/usr/bin/qemu-microblazeel-static\n/usr/bin/qemu-microblaze-static\n/usr/bin/qemu-mips64el-static\n/usr/bin/qemu-mips64-static\n/usr/bin/qemu-mipsel-static\n/usr/bin/qemu-mipsn32el-static\n/usr/bin/qemu-mipsn32-static\n/usr/bin/qemu-mips-static\n/usr/bin/qemu-nbd\n/usr/bin/qemu-nios2-static\n/usr/bin/qemu-or1k-static\n/usr/bin/qemu-ppc64le-static\n/usr/bin/qemu-ppc64-static\n/usr/bin/qemu-ppc-static\n/usr/bin/qemu-pr-helper\n/usr/bin/qemu-riscv32-static\n/usr/bin/qemu-riscv64-static\n/usr/bin/qemu-s390x-static\n/usr/bin/qemu-sh4eb-static\n/usr/bin/qemu-sh4-static\n/usr/bin/qemu-sparc32plus-static\n/usr/bin/qemu-sparc64-static\n/usr/bin/qemu-sparc-static\n/usr/bin/qemu-storage-daemon\n/usr/bin/qemu-system-aarch64\n/usr/bin/qemu-system-arm\n/usr/bin/qemu-system-i386\n/usr/bin/qemu-system-mips\n/usr/bin/qemu-system-mips64\n/usr/bin/qemu-system-mips64el\n/usr/bin/qemu-system-mipsel\n/usr/bin/qemu-system-x86_64\n/usr/bin/qemu-system-x86_64-microvm\n/usr/bin/qemu-system-x86_64-spice\n/usr/bin/qemu-x86_64-static\n/usr/bin/qemu-xtensaeb-static\n/usr/bin/qemu-xtensa-static\n"
+      }
+    },
+    {
+      "turn": 1,
+      "tool": "submit_adapter",
+      "adapter": {
+        "name": "httpd-bootstrap-adapter",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "/sbin/httpd",
+              "timeout": 5
+            }
+          },
+          {
+            "name": "check_httpd_config",
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/run/httpd.conf",
+              "timeout": 5
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create runtime directories required by httpd and its config generation.",
+            "preconditions": [],
+            "effect": "Ensures /var/run and /var/etc exist for httpd pid/config and passwd/shadow symlinks.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/services/HTTP.php",
+              "etc/services/HTTP/httpcfg.php",
+              "etc/passwd",
+              "etc/shadow"
+            ]
+          },
+          {
+            "name": "copy_qemu_mips_static",
+            "description": "Copy a matching static QEMU binary for MIPS-32-big-endian into the rootfs.",
+            "preconditions": [],
+            "effect": "Provides /qemu-mips-static for chroot_exec/start_process execution.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-mips-static",
+                  "dst": "/qemu-mips-static"
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd",
+              "bin/busybox"
+            ]
+          },
+          {
+            "name": "generate_httpd_config",
+            "description": "Generate /var/run/httpd.conf using the observed HTTP service config generator.",
+            "preconditions": [
+              "prepare_runtime_dirs"
+            ],
+            "effect": "Creates the httpd configuration file referenced by the HTTP service startup command.",
+            "steps": [
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "/bin/sh",
+                    "-c",
+                    "xmldbc -P /etc/services/HTTP/httpcfg.php > /var/run/httpd.conf"
+                  ]
+                }
+              }
+            ],
+            "evidence": [
+              "etc/services/HTTP.php",
+              "etc/services/HTTP/httpcfg.php"
+            ]
+          },
+          {
+            "name": "start_httpd",
+            "description": "Start the main HTTP daemon with the generated configuration.",
+            "preconditions": [
+              "generate_httpd_config"
+            ],
+            "effect": "Launches httpd as a long-running service using /var/run/httpd.conf.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/sbin/httpd",
+                    "-f",
+                    "/var/run/httpd.conf"
+                  ]
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd",
+              "etc/services/HTTP.php",
+              "etc/services/HTTP/httpcfg.php"
+            ]
+          },
+          {
+            "name": "wait_http_port",
+            "description": "Wait for the HTTP service to begin listening.",
+            "preconditions": [
+              "start_httpd"
+            ],
+            "effect": "Confirms the HTTP daemon is reachable on its configured port.",
+            "steps": [
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd",
+              "etc/services/HTTP.php"
+            ]
+          },
+          {
+            "name": "authenticated_http_request",
+            "description": "Reach an authenticated HTTP request against the running service.",
+            "preconditions": [
+              "wait_http_port"
+            ],
+            "effect": "Sends an authenticated request to the main HTTP service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "host": "127.0.0.1",
+                  "headers": {},
+                  "body": "",
+                  "auth": "admin"
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd",
+              "etc/services/HTTP.php",
+              "etc/services/WEBACCESS.php"
+            ]
+          }
+        ],
+        "other": {}
+      },
+      "result": {
+        "status": "accepted",
+        "elapsed_s": 1.2,
+        "actions": 7,
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "copy_qemu_mips_static",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-mips-static",
+                "dst": "/qemu-mips-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-mips-static",
+              "dst": "/qemu-mips-static"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "auto_start_xmldb",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/servd"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/servd"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "auto_start_xmldb",
+            "step_index": 1,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/xmldb",
+                  "-d",
+                  "-n",
+                  "wrgac14_dlob.hans_dir816l",
+                  "-t"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 155513,
+              "returncode": 0,
+              "daemonized": true,
+              "output": ""
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "auto_start_xmldb",
+            "step_index": 2,
+            "step": {
+              "kind": "wait_path",
+              "args": {
+                "path": "/var/run/xmldb_sock",
+                "timeout": 20
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run/xmldb_sock"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "auto_start_xmldb",
+            "step_index": 3,
+            "step": {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br0",
+                "cidr": "192.168.0.1/24"
+              }
+            },
+            "result": {
+              "ok": true,
+              "interface": "br0",
+              "cidr": "192.168.0.1/24",
+              "created": false
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "generate_httpd_config",
+            "step_index": 0,
+            "step": {
+              "kind": "chroot_exec",
+              "args": {
+                "argv": [
+                  "/bin/sh",
+                  "-c",
+                  "xmldbc -P /etc/services/HTTP/httpcfg.php > /var/run/httpd.conf"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "",
+              "stderr": ""
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "start_httpd",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/sbin/httpd",
+                  "-f",
+                  "/var/run/httpd.conf"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 155525,
+              "returncode": 0,
+              "daemonized": true,
+              "output": ""
+            }
+          },
+          {
+            "action_index": 5,
+            "action": "wait_http_port",
+            "step_index": 0,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.0.1"
+              }
+            },
+            "result": {
+              "ok": true,
+              "host": "192.168.0.1",
+              "port": 80
+            }
+          },
+          {
+            "action_index": 6,
+            "action": "authenticated_http_request",
+            "step_index": 0,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "host": "192.168.0.1",
+                "headers": {},
+                "body": "",
+                "auth": "admin"
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\" \"http://www.w3.org/TR/html4/loose.dtd\">\n<html>\n<head>\n\t<link rel=\"shortcut icon\" href=\"/favicon.ico\" >\t\n\t<link rel=\"stylesheet\" href=\"/css/general.css\" type=\"text/css\">\n\t<meta http-equiv=\"Content-Type\" content=\"no-cache\">\n\t<meta http-equiv=\"Pragma\" content=\"no-cache\" />\n\t<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\">\n\t<title>D-LINK SYSTEMS, INC. | WIRELESS ROUTER | HOME</title>\t\t\n\t\t\n\t<script type=\"text/javascript\" charset=\"utf-8\" src=\"./js/comm.js\"></script>\n\t<script type=\"text/javascript\" charset=\"utf-8\" src=\"./js/libajax.js\"></script>\n\t<script type=\"text/javascript\" charset=\"utf-8\" src=\"./js/postxml.js\"></script>\n\t<script type=\"text/javascript\" charset=\"utf-8\" src=\"./js/hmac_md5.js\"></script>\n\n\t<script type=\"text/javascript\">\n\tvar OBJ\t= COMM_GetObj;\n\tvar XG\t= function(n){return PXML.doc.Get(n);};\n\tvar XS\t= function(n,v){return PXML.doc.Set(n,v);};\n\tvar XD\t= function(n){return PXML.doc.Del(n);};\n\tvar XA\t= function(n,v){return PXML.doc.Add(n,v);};\n\tvar GPBT= function(r,e,t,v,c){return PXML.doc.GetPathByTarget(r,e,t,v,c);};\n\tvar S2I\t= function(str) {return isNaN(str)?0:parseInt(str, 10);}\n\n\tfunction TEMP_IsDigit(no)\n\t{\n\t\tif (no==\"\"||no==null)\n\t\t\treturn false;\n\t\tif (no.toString()!=parseInt(no, 10).toString())\n\t\t\treturn false;\n\n\t    return true;\n\t}\n\tfunction TEMP_CheckNetworkAddr(ipaddr, lanip, lanmask)\n\t{\n\t\tif (lanip)\n\t\t{\n\t\t\tvar network = lanip;\n\t\t\tvar mask = lanmask;\n\t\t}\n\t\telse\n\t\t{\n\t\t\tvar network = \"\";\n\t\t\tvar mask = \"\";\n\t\t}\n\t\tvar vals = ipaddr.split(\".\");\n\n\t\tif (vals.length!=4)\n\t\t\treturn false;\n\n\t\tfor (var i=0; i<4; i++)\n\t\t\tif (!TEMP_IsDigit(vals[i]) || vals[i]>255)\treturn false;\n\n\t\tif (COMM_IPv4NETWORK(ipaddr, mask)!=COMM_IPv4NETWORK(network, mask))\n\t\t\treturn false;\n\n\t\treturn true;\n\t}\n\tfunction TEMP_RulesCount(path, id)\n\t{\n\t\tvar max = parseInt(XG(path+\"/max\"), 10);\n\t\tvar cnt = parseInt(XG(path+\"/count\"), 10);\n\t\tvar rmd = max - cnt;\n\t\tOBJ(id).innerHTML = rmd;\n\t}\n\n\tfunction Body() {}\n\tBody.prototype =\n\t{\n\t\tShowLogin: function()\n\t\t{\n\t\t\tOBJ(\"loginpwd\").value\t= \"\";\n\t\t\tOBJ(\"captcha\").value\t= \"\";\n\n\t\t\tif (this.enCaptcha)\n\t\t\t{\n\t\t\t\tOBJ(\"GAC\").style.display\t= \"inline\";\n\t\t\t\tOBJ(\"noGAC\").style.display\t= \"none\";\n\t\t\t\tthis.RefreshCaptcha();\n\t\t\t}\n\t\t\telse\n\t\t\t{\n\t\t\t\tOBJ(\"noGAC\").style.display\t= \"inline\";\n\t\t\t\tOBJ(\"GAC\").style.display\t= \"none\";\n\t\t\t}\n\t\t\tOBJ(\"menu\").style.display\t= \"none\";\n\t\t\tOBJ(\"content\").style.display= \"none\";\n\t\t\tOBJ(\"mbox\").style.display\t= \"none\";\n\t\t\tOBJ(\"login\").style.display\t= \"block\";\n\t\t\tif (OBJ(\"loginusr\").tagName.toLowerCase()==\"input\")\n\t\t\t{\n\t\t\t\tvar username = \"\";\n\t\t\t\tOBJ(\"loginusr\").value = username;\n\t\t\t\tOBJ(\"loginpwd\").focus();\n\t\t\t}\n\t\t\telse\n\t\t\t{\n\t\t\t\tOBJ(\"loginpwd\").focus();\n\t\t\t}\n\t\t},\n\t\tShowContent: function()\n\t\t{\n\t\t\tOBJ(\"login\").style.display\t= \"none\";\n\t\t\tOBJ(\"mbox\").style.display\t= \"none\";\n\t\t\tOBJ(\"menu\").style.display\t= \"block\";\n\t\t\tOBJ(\"content\").style.display= \"block\";\n\t\t},\n\t\tShowMessage: function(banner, msgArray)\n\t\t{\n\t\t\tvar str = '<h1>'+banner+'</h1>';\n\t\t\tfor (var i=0; i<msgArray.length; i++)\n\t\t\t{\n\t\t\t\tstr += '<div class=\"emptyline\"></div>';\n\t\t\t\tstr += '<div class=\"centerline\">'+msgArray[i]+'</div>';\n\t\t\t}\n\t\t\tstr += '<div class=\"emptyline\"></div>';\n\t\t\tOBJ(\"message\").innerHTML = str;\n\t\t\tOBJ(\"login\").style.display\t= \"none\";\n\t\t\tOBJ(\"menu\").style.display\t= \"none\";\n\t\t\tOBJ(\"content\").style.display= \"none\";\n\t\t\tOBJ(\"mbox\").style.display\t= \"block\";\n\t\t},\n\t\trtnURL: null,\n\t\tseconds: null,\n\t\ttimerId: null,\n\t\ttimerId_rtn: null,\n\t\tCountdown: function()\n\t\t{\n\t\t\tthis.seconds--;\n\t\t\tOBJ(\"timer\").innerHTML = this.seconds;\n\t\t\tif (this.seconds < 1)\n\t\t\t{ \n\t\t\t\tclearTimeout(this.timerId);\n\t\t\t\tif(!this.rtnURL) this.GotResult();\n\t\t\t}\n\t\t\telse\n\t\t\t{\n\t\t\t\tthis.timerId = setTimeout('BODY.Countdown()',1000);\n\t\t\t\tif(this.rtnURL && this.seconds==30) this.GotResult();\n\t\t\t}\n\t\t},\n\t\tGotResult: function()\n\t\t{\n\t\t\tif (this.rtnURL)\tthis.ReturnCheck();\n\t\t\telse\t\t\t\tthis.ShowContent();\n\t\t},\n\t\tReturnCheck: function()\n\t\t{\n\t\t\tBODY.timerId_rtn = setTimeout('BODY.ReturnCheck()',5000);\n\t\t\tvar ajaxObj = GetAjaxObj(\"ReturnCheck\");\n\t\t\tajaxObj.createRequest();\n\t\t\tajaxObj.onCallback = function (xml)\n\t\t\t{\n\t\t\t\tajaxObj.release();\n\t\t\t\tif(xml.Get(\"/status/result\")==\"OK\" || xml.Get(\"/status/result\")==\"Authenication fail\") \n\t\t\t\t{\n\t\t\t\t\tclearTimeout(BODY.timerId);\n\t\t\t\t\tclearTimeout(BODY.timerId_rtn);\n\t\t\t\t\tself.location.href = BODY.rtnURL;\n\t\t\t\t}\n\t\t\t}\n\t\t\tajaxObj.setHeader(\"Content-Type\", \"application/x-www-form-urlencoded\");\n\t\t\tajaxObj.sendRequest(\"check_stats.php\", \"CHECK_NODE=\");\n\t\t},\t\t\n\t\tShowCountdown: function(banner, msgArray, sec, url)\n\t\t{\n\t\t\tthis.rtnURL = url;\n\t\t\tthis.seconds = sec;\n\t\t\tif(this.rtnURL) \n\t\t\t{\n\t\t\t\tthis.seconds = this.seconds + 30;\n\t\t\t\t//Solve the problem the countdown page would be uncorrected if the logout time is small than the countdown time.\n\t\t\t\tAUTH.TimeoutCallback = null;\n\t\t\t\tAUTH.UpdateTimeout();\n\t\t\t}\n\t\t\tvar str = '<h1>'+banner+'</h1>';\n\t\t\tfor (var i=0; i<msgArray.length; i++)\n\t\t\t{\n\t\t\t\tstr += '<div class=\"emptyline\"></div>';\n\t\t\t\tstr += '<div class=\"centerline\">'+msgArray[i]+'</div>';\n\t\t\t}\n\t\t\tstr += '<div class=\"emptyline\"></div>';\n\t\t\tstr += '<div class=\"centerline\">Waiting time : ';\n\t\t\tstr += '<span id=\"timer\" style=\"color:red;\"></span>';\n\t\t\tstr += '&nbsp; second(s)</div>';\t\t\t\t\n\t\t\tstr += '<div class=\"emptyline\"></div>';\n\t\t\tOBJ(\"message\").innerHTML\t= str;\n\t\t\tOBJ(\"login\").style.display\t= \"none\";\n\t\t\tOBJ(\"menu\").style.display\t= \"none\";\n\t\t\tOBJ(\"content\").style.display= \"none\";\n\t\t\tOBJ(\"mbox\").style.display\t= \"block\";\n\t\t\tthis.Countdown();\n\t\t},\n\t\tShowAlert: function(msg)\n\t\t{\n\t\t\talert(msg);\n\t\t},\n\t\tDisableCfgElements: function(type)\n\t\t{\n\t\t\tfor (var i = 0; i < document.forms.length; i+=1)\n\t\t    {\n\t\t\t\tvar frmObj = document.forms[i];\n\t\t\t\tfor (var idx = 0; idx < frmObj.elements.length; idx+=1)\n\t\t\t\t{\n\t\t\t\t\tif (frmObj.elements[idx].getAttribute(\"usrmode\")==\"enable\") continue;\n\t\t\t\t\tfrmObj.elements[idx].disabled = type;\n\t\t\t\t}\n\t\t\t}\n\t\t},\n\t\t//////////////////////////////////////////////////\n\t\tLoginCallback: null,\n\t\t//////////////////////////////////////////////////\n\t\tenCaptcha: COMM_ToBOOL() || COMM_ToBOOL(),\n\t\tRefreshCaptcha: function()\n\t\t{\n\t\t\tvar self = this;\n\t\t\tvar obj = OBJ(\"auth_img\");\n\t\t\tobj.innerHTML = \"<font color=red>(Wait a moment ...)</font>\";\n\t\t\tAUTH.Captcha(function(xml)\n\t\t\t{\n\t\t\t\tswitch (xml.Get(\"/captcha/result\"))\n\t\t\t\t{\n\t\t\t\tcase \"OK\":\n\t\t\t\t\tself.captcha = xml.Get(\"/captcha/message\");\n\t\t\t\t\tobj.innerHTML = \"<img src=\"+self.captcha+\"?\"+COMM_RandomStr(6)+\" />\";\n\t\t\t\t\tbreak;\n\t\t\t\tcase \"FAIL\":\n\t\t\t\t\tobj.innerHTML = \"No room for new session, please try again later !\";\n\t\t\t\t\tbreak;\n\t\t\t\tdefault:\n\t\t\t\t\tobj.innerHTML = \"Internel error (\"+xml.Get(\"/captcha/result\")+\")\";\n\t\t\t\t\tbreak;\n\t\t\t\t}\n\t\t\t});\n\t\t},\n\t\tLoginSubmit: function()\n\t\t{\n\t\t\tvar self = this;\n\t\t\tif (OBJ(\"loginusr\").value==\"\")\n\t\t\t{\n\t\t\t\tthis.ShowAlert(\"Please input the User Name.\")\n\t\t\t\tOBJ(\"loginusr\").focus();\n\t\t\t\treturn false;\n\t\t\t}\n\t\t\telse if (this.enCaptcha&&OBJ(\"captcha\").value==\"\")\n\t\t\t{\n\t\t\t\tthis.ShowAlert(\"Please enter the graphical authentication code.\");\n\t\t\t\tOBJ(\"captcha\").focus();\n\t\t\t\treturn false;\n\t\t\t}\n\t\t\tAUTH.Login_Hash(\n\t\t\t\tfunction(json)\n\t\t\t\t{\n\t\t\t\t\tvar JsonData = eval('(' + json + ')');\n\t\t\t\t\tif(JsonData.status==\"ok\")\n\t\t\t\t\t{\n\t\t\t\t\t\tif(typeof(JsonData.AUTHORIZED_GROUP)==\"undefined\") AUTH.AuthorizedGroup = 0;\n\t\t\t\t\t\telse AUTH.AuthorizedGroup = parseInt(JsonData.AUTHORIZED_GROUP, 10);\n\t\t\t\t\t\tAUTH.UpdateTimeout();\n\t\t\t\t\t\tif (self.LoginCallback) self.LoginCallback();\n\t\t\t\t\t\tlocation.reload(true);//reload the page.\n\t\t\t\t\t}\n\t\t\t\t\telse if(JsonData.status==\"fail\")\n\t\t\t\t\t{\n\t\t\t\t\t\tvar msgArray =\n\t\t\t\t\t\t[\n\t\t\t\t\t\t\t'User Name or Password is incorrect.',\n\t\t\t\t\t\t\t'<input id=\"relogin\" type=\"button\" value=\"Login Again\" onClick=\"BODY.ShowLogin();\" />'\n\t\t\t\t\t\t];\n\t\t\t\t\t\tself.ShowMessage('Login fail', msgArray);\n\t\t\t\t\t\tOBJ(\"relogin\").focus();\n\t\t\t\t\t}\n\t\t\t\t\telse if(JsonData.RESULT==\"FAIL\")\n\t\t\t\t\t{\n\t\t\t\t\t\tswitch (JsonData.REASON)\n\t\t\t\t\t\t{\n\t\t\t\t\t\tcase \"AUTH_FAIL\":\n\t\t\t\t\t\t\tvar msgArray =\n\t\t\t\t\t\t\t[\n\t\t\t\t\t\t\t\t\"User name or password is incorrect.\",\n\t\t\t\t\t\t\t\t\"<input id='relogin' type='button' value='Login Again' onClick='BODY.ShowLogin();' />\"\n\t\t\t\t\t\t\t];\n\t\t\t\t\t\t\tself.ShowMessage(\"Login failed\", msgArray);\n\t\t\t\t\t\t\tOBJ(\"relogin\").focus();\n\t\t\t\t\t\tbreak;\n\t\t\t\t\t\tcase \"ERR_CREATE_SESSDATA\":\n\t\t\t\t\t\tvar msgArray =\n\t\t\t\t\t\t[\n\t\t\t\t\t\t\t\t\"Fail to generate session data, please reboot and try again\",\n\t\t\t\t\t\t\t\t\"<input id='relogin' type='button' value='Login Again' onClick='BODY.ShowLogin();' />\"\n\t\t\t\t\t\t];\n\t\t\t\t\t\t\tself.ShowMessage(\"Login failed\", msgArray);\n\t\t\t\t\t\tOBJ(\"relogin\").focus();\n\t\t\t\t\t\tbreak;\n\t\t\t\t\t\tcase \"ERR_SESSFULL\":\n\t\t\t\t\t\tvar msgArray =\n\t\t\t\t\t\t[\n\t\t\t\t\t\t\t\t\"Too many sessions connected, please try again later.\",\n\t\t\t\t\t\t\t\t\"<input id='relogin' type='button' value='Login Again' onClick='BODY.ShowLogin();' />\"\n\t\t\t\t\t\t];\n\t\t\t\t\t\t\tself.ShowMessage(\"Login failed\", msgArray);\n\t\t\t\t\t\tOBJ(\"relogin\").focus();\n\t\t\t\t\t\tbreak;\t\t\t\t\t\t\n\t\t\t\t\t\tcase \"ERR_CAPTCHA\":\n\t\t\t\t\t\t\tvar msgArray =\n\t\t\t\t\t\t\t[\n\t\t\t\t\t\t\t\t\"User name or password is incorrect.\",\n\t\t\t\t\t\t\t\t\"<input id='relogin' type='button' value='Login Again' onClick='BODY.ShowLogin();' />\"\n\t\t\t\t\t\t\t];\n\t\t\t\t\t\t\tself.ShowMessage(\"Login failed\", msgArray);\n\t\t\t\t\t\t\tOBJ(\"relogin\").focus();\n\t\t\t\t\t\t\tself.enCaptcha = true;\t\t\t\t\t\t\n\t\t\t\t\t\t\tbreak;\t\t\t\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\tdefault:\n\t\t\t\t\t\t\tself.ShowAlert(\"Internal error, \"+JsonData.REASON);\n\t\t\t\t\t\tbreak;\n\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\telse\n\t\t\t\t\t{\n\t\t\t\t\t\tself.ShowAlert('Unexpected response. Please login again.');\n\t\t\t\t\t\tOBJ(\"relogin\").focus();\n\t\t\t\t\t}\t\t\n\t\t\t\t},\n\t\t\t\tOBJ(\"loginusr\").value,\n\t\t\t\tOBJ(\"loginpwd\").value,\n\t\t\t\tOBJ(\"captcha\").value.toUpperCase()\n\t\t\t\t);\n\t\t},\n\t\tLogin: function(callback)\n\t\t{\n\t\t\tif (callback)\tthis.LoginCallback = callback;\n\t\t\tif (AUTH.AuthorizedGroup >= 0) { AUTH.UpdateTimeout(); return true; }\n\t\t\treturn false;\n\t\t},\n\t\tLogout: function()\n\t\t{\n\t\t\tAUTH.Logout(function(){AUTH.TimeoutCallback();});\n\t\t},\n\t\tReboot: function()\n\t\t{\n\t\t\tif (!confirm(\"Reboot Router ?\"))\treturn;\n\t\t\tself.location.href = \"./reboot.php\";\n\t\t},\n\t\t//////////////////////////////////////////////////\n\t\tGetCFG: function()\n\t\t{\n\t\t\tvar self = this;\n\t\t\tif (!this.Login(function(){self.GetCFG();})) return;\n\t\t\tif (AUTH.AuthorizedGroup >= 100) this.DisableCfgElements(true);\n\t\t\tif (PAGE&&PAGE.services!=null)\n\t\t\t{\n\t\t\t\tCOMM_GetCFG(\n\t\t\t\t\tfalse,\n\t\t\t\t\tPAGE.services,\n\t\t\t\t\tfunction(xml) {\n\t\t\t\t\t\tPAGE.InitValue(xml);\n\t\t\t\t\t\tPAGE.Synchronize();\n\t\t\t\t\t\tCOMM_DirtyCheckSetup();\n\t\t\t\t\t\tif (AUTH.AuthorizedGroup >= 100) BODY.DisableCfgElements(true);\n\t\t\t\t\t\t}\n\t\t\t\t\t);\n\t\t\t}\n\t\t\treturn;\n\t\t},\n\t\tOnSubmit: function()\n\t\t{\n\t\t\tif (PAGE === null) return;\n\t\t\tPAGE.Synchronize();\n\t\t\tvar dirty = COMM_IsDirty(false);\n\t\t\tif (!dirty && PAGE.IsDirty) dirty = PAGE.IsDirty();\n\t\t\tif (!dirty)\n\t\t\t{\n\t\t\t\t/*\n\t\t\t\tvar msgArray =\n\t\t\t\t[\n\t\t\t\t\t'Settings have not changed.',\n\t\t\t\t\t'<input id=\"nochg\" type=\"button\" value=\"Continue\" onClick=\"BODY.ShowContent();\" />'\n\t\t\t\t];\n\t\t\t\tthis.ShowMessage('no change', msgArray);\n\t\t\t\tOBJ(\"menu\").style.display\t= \"none\";\n\t\t\t\tOBJ(\"content\").style.display= \"none\";\n\t\t\t\tOBJ(\"mbox\").style.display\t= \"block\";\n\t\t\t\tOBJ(\"nochg\").focus();\n\t\t\t\treturn;\n\t\t\t\t*/\n\t\t\t\twindow.location.href = \"bsc_internet.php\";\n\t\t\t}\n\n\t\t\tvar xml = PAGE.PreSubmit();\n\t\t\tif (xml === null) return;\n\n\t\t\tif('bsc_internet' != 'bsc_sms_send')\n            {\n\t            var msgArray =\n\t            [\n\t                'The settings are being saved and are taking effect.',\n\t                'Please wait ...'\n\t            ];\n            }\n            else\n            {\n                var msgArray = ['Sending Message, please wait...'];\n            }\n\t\t\t\n\t\t\tif(PAGE.ShowSavingMessage) PAGE.ShowSavingMessage();\n\t\t\telse this.ShowMessage('Saving', msgArray);\n\t\t\tAUTH.UpdateTimeout();\n\n\t\t\tvar self = this;\n\t\t\tPXML.UpdatePostXML(xml);\n\t\t\tPXML.Post(function(code, result){self.SubmitCallback(code,result);});\n\t\t},\n\t\tSubmitCallback: function(code, result)\n\t\t{\n\t\t\tif (PAGE.OnSubmitCallback(code, result)) return;\n\t\t\tthis.ShowContent();\n\t\t\tswitch (code)\n\t\t\t{\n\t\t\tcase \"OK\":\n\t\t\t\tthis.OnReload();\n\t\t\t\tbreak;\n\t\t\tcase \"BUSY\":\n\t\t\t\tthis.ShowAlert(\"Someone is configuring the device, please try again later.\");\n\t\t\t\tbreak;\n\t\t\tcase \"HEDWIG\":\n\t\t\t\tthis.ShowAlert(result.Get(\"/h",
+              "headers": {
+                "Server": "WebServer",
+                "Date": "Sat, 26 Dec 2026 15:21:36 GMT",
+                "Transfer-Encoding": "chunked"
+              },
+              "redirects": []
+            }
+          }
+        ],
+        "acceptance": {
+          "present": true,
+          "passed": true,
+          "checks": [
+            {
+              "kind": "http_status",
+              "ok": true,
+              "detail": ""
+            }
+          ]
+        }
+      },
+      "auto_notes": [
+        "auto_start_xmldb_with_image_sign"
+      ]
+    }
+  ],
+  "usage": {
+    "calls": 2,
+    "total_tokens": 5089,
+    "usages": [
+      {
+        "round": 1,
+        "elapsed_s": 1.2,
+        "prompt_tokens": 1471,
+        "completion_tokens": 136,
+        "total_tokens": 1607,
+        "prompt_tokens_details": {
+          "cached_tokens": 1280
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1280,
+        "prompt_cache_miss_tokens": 191
+      },
+      {
+        "round": 2,
+        "elapsed_s": 2.0,
+        "prompt_tokens": 2720,
+        "completion_tokens": 762,
+        "total_tokens": 3482,
+        "prompt_tokens_details": {
+          "cached_tokens": 1536
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1536,
+        "prompt_cache_miss_tokens": 1184
+      }
+    ]
+  },
+  "compactions": [],
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a firmware runtime debugging agent. Goal: make the supplied adapter reach HTTP 200 acceptance on a fresh rootfs. You may inspect the host and the rootfs. Reply with EXACTLY ONE JSON object per turn, no prose, no markdown:\n1) {\"tool\":\"shell\",\"command\":\"<bash>\"} -- runs a diagnostic command and returns exit code and output.\n2) {\"tool\":\"submit_adapter\",\"adapter\":{...}} -- executes the full adapter against a snapshot and returns the compressed result.\nGENERIC DEBUG PLAYBOOK:\n1. First submit the supplied adapter unchanged to reproduce its real failure unless the supplied failure is already clear. Read the exact stderr/last_history.\n2. If an error names a missing file/path, create that path or the required file and resubmit.\n3. If a daemon exits without listening, use strace -f -o /tmp/x.strace chroot ROOTFS /qemu-arm-static /usr/sbin/httpd (adjust binary path) and read the tail, looking for ENOENT, exit_group, or failing writes.\n4. wait_port accepts an optional timeout argument in seconds (default 10). Slow qemu daemons may need 30-60 seconds.\n5. If an HTTP request fails, inspect the webroot and endpoint logic with your tools. The executor may try generic alternative endpoints automatically after a fatal request failure; read the returned result.\n6. If certificate/config generation fails, create a minimal valid certificate/key or fix the config file; the error text usually names the missing file.\n7. Keep shell output targeted (stat, ls -la, head, tail, grep -m); avoid dumping hundreds of strings and do not re-read the same file.\n8. Use at most 3 shell calls between adapter submissions. After each submission read the result and change at least one thing the failure names. Do not resubmit the same failed adapter unchanged.\nAllowed step kinds: mkdir{path}, symlink{link,target}, symlink_glob{glob,dest_dir}, copy_file{src,dst}, copy_tree{src,dst}, copy_host_file{src,dst}, patch_file{path,offset,hex}, write_text{path,text}, chroot_exec{argv,env?}, start_process{argv,env?}, wait_port{port,host?,timeout?}, wait_path{path,timeout?}, http_request{method,path,port?,host?,headers,body,auth}, ensure_dummy_interface{name,cidr}. Acceptance is HTTP 200 via http_request. The executor auto-prepends the matching qemu binary for start_process/chroot_exec."
+    },
+    {
+      "role": "user",
+      "content": "{\"rootfs\": \"\\\\home\\\\vboxuser\\\\cross-fw\\\\dir816l-heldout\\\\rootfs\", \"initial_adapter\": {\"name\": \"httpd-bootstrap-adapter\", \"goal\": \"Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.\", \"probe\": [{\"name\": \"check_httpd_binary\", \"kind\": \"wait_path\", \"args\": {\"path\": \"/sbin/httpd\", \"timeout\": 5}}, {\"name\": \"check_httpd_config\", \"kind\": \"wait_path\", \"args\": {\"path\": \"/var/run/httpd.conf\", \"timeout\": 5}}], \"actions\": [{\"name\": \"prepare_runtime_dirs\", \"description\": \"Create runtime directories required by httpd and its config generation.\", \"preconditions\": [], \"effect\": \"Ensures /var/run and /var/etc exist for httpd pid/config and passwd/shadow symlinks.\", \"steps\": [{\"kind\": \"mkdir\", \"args\": {\"path\": \"/var/run\"}}, {\"kind\": \"mkdir\", \"args\": {\"path\": \"/var/etc\"}}], \"evidence\": [\"etc/services/HTTP.php\", \"etc/services/HTTP/httpcfg.php\", \"etc/passwd\", \"etc/shadow\"]}, {\"name\": \"copy_qemu_mips_static\", \"description\": \"Copy a matching static QEMU binary for MIPS-32-big-endian into the rootfs.\", \"preconditions\": [], \"effect\": \"Provides /qemu-mips-static for chroot_exec/start_process execution.\", \"steps\": [{\"kind\": \"copy_host_file\", \"args\": {\"src\": \"/usr/bin/qemu-mips-static\", \"dst\": \"/qemu-mips-static\"}}], \"evidence\": [\"sbin/httpd\", \"bin/busybox\"]}, {\"name\": \"generate_httpd_config\", \"description\": \"Generate /var/run/httpd.conf using the observed HTTP service config generator.\", \"preconditions\": [\"prepare_runtime_dirs\"], \"effect\": \"Creates the httpd configuration file referenced by the HTTP service startup command.\", \"steps\": [{\"kind\": \"chroot_exec\", \"args\": {\"argv\": [\"/bin/sh\", \"-c\", \"xmldbc -P /etc/services/HTTP/httpcfg.php > /var/run/httpd.conf\"]}}], \"evidence\": [\"etc/services/HTTP.php\", \"etc/services/HTTP/httpcfg.php\"]}, {\"name\": \"start_httpd\", \"description\": \"Start the main HTTP daemon with the generated configuration.\", \"preconditions\": [\"generate_httpd_config\"], \"effect\": \"Launches httpd as a long-running service using /var/run/httpd.conf.\", \"steps\": [{\"kind\": \"start_process\", \"args\": {\"argv\": [\"/sbin/httpd\", \"-f\", \"/var/run/httpd.conf\"]}}], \"evidence\": [\"sbin/httpd\", \"etc/services/HTTP.php\", \"etc/services/HTTP/httpcfg.php\"]}, {\"name\": \"wait_http_port\", \"description\": \"Wait for the HTTP service to begin listening.\", \"preconditions\": [\"start_httpd\"], \"effect\": \"Confirms the HTTP daemon is reachable on its configured port.\", \"steps\": [{\"kind\": \"wait_port\", \"args\": {\"port\": 80, \"host\": \"127.0.0.1\"}}], \"evidence\": [\"sbin/httpd\", \"etc/services/HTTP.php\"]}, {\"name\": \"authenticated_http_request\", \"description\": \"Reach an authenticated HTTP request against the running service.\", \"preconditions\": [\"wait_http_port\"], \"effect\": \"Sends an authenticated request to the main HTTP service.\", \"steps\": [{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/\", \"port\": 80, \"host\": \"127.0.0.1\", \"headers\": {}, \"body\": \"\", \"auth\": \"admin\"}}], \"evidence\": [\"sbin/httpd\", \"etc/services/HTTP.php\", \"etc/services/WEBACCESS.php\"]}], \"other\": {}}, \"initial_failure\": {}, \"note\": \"Return exactly one JSON tool object per turn.\"}"
+    },
+    {
+      "role": "assistant",
+      "content": "{\"tool\":\"shell\",\"command\":\"ls -la /home/vboxuser/cross-fw/dir816l-heldout/rootfs | head -40; echo ---; ls -la /home/vboxuser/cross-fw/dir816l-heldout/rootfs/sbin/httpd /home/vboxuser/cross-fw/dir816l-heldout/rootfs/bin/busybox 2>&1; echo ---; file /home/vboxuser/cross-fw/dir816l-heldout/rootfs/sbin/httpd 2>&1; echo ---; ls /usr/bin/qemu-* 2>&1\"}"
+    },
+    {
+      "role": "user",
+      "content": "TOOL RESULT: {\"exit_code\": 0, \"stdout\": \"total 4464\\ndrwxrwxr-x 16 root root    4096 Dec 26 13:41 .\\ndrwxr-xr-x  4 root root    4096 Dec 26 15:21 ..\\ndrwxrwxr-x  2 root root    4096 Apr 19  2015 bin\\ndrwxrwxr-x  9 root root    4096 Apr 19  2015 dev\\ndrwxrwxr-x 15 root root    4096 Apr 19  2015 etc\\nlrwxrwxrwx  1 root root       9 Apr 19  2015 home -> /var/home\\ndrwxrwxr-x 13 root root    4096 Apr 19  2015 htdocs\\ndrwxrwxr-x  2 root root    4096 Apr 19  2015 include\\ndrwxrwxr-x  3 root root    4096 Apr 19  2015 lib\\ndrwxrwxr-x  2 root root    4096 Apr 19  2015 mnt\\ndrwxrwxr-x  2 root root    4096 Apr 19  2015 mydlink\\ndrwxrwxr-x  2 root root    4096 Apr 19  2015 proc\\n-rwxr-xr-x  1 root root 4503840 Dec 26 13:41 qemu-mips-static\\ndrwxr-xr-x  2 root root    4096 Apr 19  2015 sbin\\ndrwxrwxr-x  2 root root    4096 Apr 19  2015 sys\\nlrwxrwxrwx  1 root root       8 Apr 19  2015 tmp -> /var/tmp\\ndrwxrwxr-x  5 root root    4096 Apr 19  2015 usr\\ndrwxrwxr-x  7 root root    4096 Dec 26 13:42 var\\ndrwxrwxr-x  2 root root    4096 Apr 19  2015 www\\n---\\n-rwxr-xr-x 1 root root 566068 Apr 19  2015 /home/vboxuser/cross-fw/dir816l-heldout/rootfs/bin/busybox\\n-rwxr-xr-x 1 root root  82824 Apr 19  2015 /home/vboxuser/cross-fw/dir816l-heldout/rootfs/sbin/httpd\\n---\\n/home/vboxuser/cross-fw/dir816l-heldout/rootfs/sbin/httpd: ELF 32-bit MSB executable, MIPS, MIPS-I version 1 (SYSV), dynamically linked, interpreter /lib/ld-uClibc.so.0, stripped\\n---\\n/usr/bin/qemu-aarch64_be-static\\n/usr/bin/qemu-aarch64-static\\n/usr/bin/qemu-alpha-static\\n/usr/bin/qemu-armeb-static\\n/usr/bin/qemu-arm-static\\n/usr/bin/qemu-cris-static\\n/usr/bin/qemu-hexagon-static\\n/usr/bin/qemu-hppa-static\\n/usr/bin/qemu-i386-static\\n/usr/bin/qemu-img\\n/usr/bin/qemu-io\\n/usr/bin/qemu-m68k-static\\n/usr/bin/qemu-microblazeel-static\\n/usr/bin/qemu-microblaze-static\\n/usr/bin/qemu-mips64el-static\\n/usr/bin/qemu-mips64-static\\n/usr/bin/qemu-mipsel-static\\n/usr/bin/qemu-mipsn32el-static\\n/usr/bin/qemu-mipsn32-static\\n/usr/bin/qemu-mips-static\\n/usr/bin/qemu-nbd\\n/usr/bin/qemu-nios2-static\\n/usr/bin/qemu-or1k-static\\n/usr/bin/qemu-ppc64le-static\\n/usr/bin/qemu-ppc64-static\\n/usr/bin/qemu-ppc-static\\n/usr/bin/qemu-pr-helper\\n/usr/bin/qemu-riscv32-static\\n/usr/bin/qemu-riscv64-static\\n/usr/bin/qemu-s390x-static\\n/usr/bin/qemu-sh4eb-static\\n/usr/bin/qemu-sh4-static\\n/usr/bin/qemu-sparc32plus-static\\n/usr/bin/qemu-sparc64-static\\n/usr/bin/qemu-sparc-static\\n/usr/bin/qemu-storage-daemon\\n/usr/bin/qemu-system-aarch64\\n/usr/bin/qemu-system-arm\\n/usr/bin/qemu-system-i386\\n/usr/bin/qemu-system-mips\\n/usr/bin/qemu-system-mips64\\n/usr/bin/qemu-system-mips64el\\n/usr/bin/qemu-system-mipsel\\n/usr/bin/qemu-system-x86_64\\n/usr/bin/qemu-system-x86_64-microvm\\n/usr/bin/qemu-system-x86_64-spice\\n/usr/bin/qemu-x86_64-static\\n/usr/bin/qemu-xtensaeb-static\\n/usr/bin/qemu-xtensa-static\\n\"}"
+    },
+    {
+      "role": "assistant",
+      "content": "{\"tool\":\"submit_adapter\",\"adapter\":{\"name\":\"httpd-bootstrap-adapter\",\"goal\":\"Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.\",\"probe\":[{\"name\":\"check_httpd_binary\",\"kind\":\"wait_path\",\"args\":{\"path\":\"/sbin/httpd\",\"timeout\":5}},{\"name\":\"check_httpd_config\",\"kind\":\"wait_path\",\"args\":{\"path\":\"/var/run/httpd.conf\",\"timeout\":5}}],\"actions\":[{\"name\":\"prepare_runtime_dirs\",\"description\":\"Create runtime directories required by httpd and its config generation.\",\"preconditions\":[],\"effect\":\"Ensures /var/run and /var/etc exist for httpd pid/config and passwd/shadow symlinks.\",\"steps\":[{\"kind\":\"mkdir\",\"args\":{\"path\":\"/var/run\"}},{\"kind\":\"mkdir\",\"args\":{\"path\":\"/var/etc\"}}],\"evidence\":[\"etc/services/HTTP.php\",\"etc/services/HTTP/httpcfg.php\",\"etc/passwd\",\"etc/shadow\"]},{\"name\":\"copy_qemu_mips_static\",\"description\":\"Copy a matching static QEMU binary for MIPS-32-big-endian into the rootfs.\",\"preconditions\":[],\"effect\":\"Provides /qemu-mips-static for chroot_exec/start_process execution.\",\"steps\":[{\"kind\":\"copy_host_file\",\"args\":{\"src\":\"/usr/bin/qemu-mips-static\",\"dst\":\"/qemu-mips-static\"}}],\"evidence\":[\"sbin/httpd\",\"bin/busybox\"]},{\"name\":\"generate_httpd_config\",\"description\":\"Generate /var/run/httpd.conf using the observed HTTP service config generator.\",\"preconditions\":[\"prepare_runtime_dirs\"],\"effect\":\"Creates the httpd configuration file referenced by the HTTP service startup command.\",\"steps\":[{\"kind\":\"chroot_exec\",\"args\":{\"argv\":[\"/bin/sh\",\"-c\",\"xmldbc -P /etc/services/HTTP/httpcfg.php > /var/run/httpd.conf\"]}}],\"evidence\":[\"etc/services/HTTP.php\",\"etc/services/HTTP/httpcfg.php\"]},{\"name\":\"start_httpd\",\"description\":\"Start the main HTTP daemon with the generated configuration.\",\"preconditions\":[\"generate_httpd_config\"],\"effect\":\"Launches httpd as a long-running service using /var/run/httpd.conf.\",\"steps\":[{\"kind\":\"start_process\",\"args\":{\"argv\":[\"/sbin/httpd\",\"-f\",\"/var/run/httpd.conf\"]}}],\"evidence\":[\"sbin/httpd\",\"etc/services/HTTP.php\",\"etc/services/HTTP/httpcfg.php\"]},{\"name\":\"wait_http_port\",\"description\":\"Wait for the HTTP service to begin listening.\",\"preconditions\":[\"start_httpd\"],\"effect\":\"Confirms the HTTP daemon is reachable on its configured port.\",\"steps\":[{\"kind\":\"wait_port\",\"args\":{\"port\":80,\"host\":\"127.0.0.1\"}}],\"evidence\":[\"sbin/httpd\",\"etc/services/HTTP.php\"]},{\"name\":\"authenticated_http_request\",\"description\":\"Reach an authenticated HTTP request against the running service.\",\"preconditions\":[\"wait_http_port\"],\"effect\":\"Sends an authenticated request to the main HTTP service.\",\"steps\":[{\"kind\":\"http_request\",\"args\":{\"method\":\"GET\",\"path\":\"/\",\"port\":80,\"host\":\"127.0.0.1\",\"headers\":{},\"body\":\"\",\"auth\":\"admin\"}}],\"evidence\":[\"sbin/httpd\",\"etc/services/HTTP.php\",\"etc/services/WEBACCESS.php\"]}],\"other\":{}}}"
+    }
+  ],
+  "target": "dir816l",
+  "rootfs": "/home/vboxuser/cross-fw/dir816l-heldout/rootfs",
+  "initial_adapter": {
+    "name": "httpd-bootstrap-adapter",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "wait_path",
+        "args": {
+          "path": "/sbin/httpd",
+          "timeout": 5
+        }
+      },
+      {
+        "name": "check_httpd_config",
+        "kind": "wait_path",
+        "args": {
+          "path": "/var/run/httpd.conf",
+          "timeout": 5
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create runtime directories required by httpd and its config generation.",
+        "preconditions": [],
+        "effect": "Ensures /var/run and /var/etc exist for httpd pid/config and passwd/shadow symlinks.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          }
+        ],
+        "evidence": [
+          "etc/services/HTTP.php",
+          "etc/services/HTTP/httpcfg.php",
+          "etc/passwd",
+          "etc/shadow"
+        ]
+      },
+      {
+        "name": "copy_qemu_mips_static",
+        "description": "Copy a matching static QEMU binary for MIPS-32-big-endian into the rootfs.",
+        "preconditions": [],
+        "effect": "Provides /qemu-mips-static for chroot_exec/start_process execution.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mips-static",
+              "dst": "/qemu-mips-static"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "bin/busybox"
+        ]
+      },
+      {
+        "name": "generate_httpd_config",
+        "description": "Generate /var/run/httpd.conf using the observed HTTP service config generator.",
+        "preconditions": [
+          "prepare_runtime_dirs"
+        ],
+        "effect": "Creates the httpd configuration file referenced by the HTTP service startup command.",
+        "steps": [
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/bin/sh",
+                "-c",
+                "xmldbc -P /etc/services/HTTP/httpcfg.php > /var/run/httpd.conf"
+              ]
+            }
+          }
+        ],
+        "evidence": [
+          "etc/services/HTTP.php",
+          "etc/services/HTTP/httpcfg.php"
+        ]
+      },
+      {
+        "name": "start_httpd",
+        "description": "Start the main HTTP daemon with the generated configuration.",
+        "preconditions": [
+          "generate_httpd_config"
+        ],
+        "effect": "Launches httpd as a long-running service using /var/run/httpd.conf.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/httpd",
+                "-f",
+                "/var/run/httpd.conf"
+              ]
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "etc/services/HTTP.php",
+          "etc/services/HTTP/httpcfg.php"
+        ]
+      },
+      {
+        "name": "wait_http_port",
+        "description": "Wait for the HTTP service to begin listening.",
+        "preconditions": [
+          "start_httpd"
+        ],
+        "effect": "Confirms the HTTP daemon is reachable on its configured port.",
+        "steps": [
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "etc/services/HTTP.php"
+        ]
+      },
+      {
+        "name": "authenticated_http_request",
+        "description": "Reach an authenticated HTTP request against the running service.",
+        "preconditions": [
+          "wait_http_port"
+        ],
+        "effect": "Sends an authenticated request to the main HTTP service.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "127.0.0.1",
+              "headers": {},
+              "body": "",
+              "auth": "admin"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "etc/services/HTTP.php",
+          "etc/services/WEBACCESS.php"
+        ]
+      }
+    ],
+    "other": {}
+  }
+}

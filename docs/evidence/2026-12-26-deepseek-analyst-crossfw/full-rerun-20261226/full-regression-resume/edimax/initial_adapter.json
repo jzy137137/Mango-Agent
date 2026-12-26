@@ -1,0 +1,199 @@
+{
+  "name": "mips-busybox-httpd-bootstrap",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "chroot_exec",
+      "args": {
+        "argv": [
+          "/bin/ls",
+          "-l",
+          "/usr/sbin/httpd",
+          "/bin/axhttpd",
+          "/bin/busybox"
+        ]
+      }
+    },
+    {
+      "name": "check_httpd_config",
+      "kind": "chroot_exec",
+      "args": {
+        "argv": [
+          "/bin/ls",
+          "-l",
+          "/etc/httpd.conf",
+          "/var/etc/httpd.conf"
+        ]
+      }
+    },
+    {
+      "name": "check_rcS",
+      "kind": "chroot_exec",
+      "args": {
+        "argv": [
+          "/bin/cat",
+          "/etc.tmp/init.d/rcS"
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_qemu",
+      "description": "Copy the matching MIPS static QEMU binary into the rootfs so chroot_exec/start_process can run target binaries.",
+      "preconditions": [],
+      "effect": "Rootfs contains /qemu-mipsel-static.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-mipsel-static",
+            "dst": "/qemu-mipsel-static"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "bin/busybox",
+        "bin/axhttpd"
+      ]
+    },
+    {
+      "name": "create_runtime_dirs",
+      "description": "Create minimal runtime directories required by the HTTP service and its config.",
+      "preconditions": [],
+      "effect": "Runtime directories exist.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        }
+      ],
+      "evidence": [
+        "etc.tmp/init.d/rcS",
+        "init"
+      ]
+    },
+    {
+      "name": "bootstrap_httpd_config",
+      "description": "Write a minimal BusyBox httpd config and admin credential file so the HTTP service can start and accept an authenticated request.",
+      "preconditions": [
+        "prepare_qemu",
+        "create_runtime_dirs"
+      ],
+      "effect": "HTTP service has a config and admin auth file.",
+      "steps": [
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "/var/etc/httpd.conf",
+            "text": "A:/:admin:admin\n"
+          }
+        },
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "/etc/httpd.conf",
+            "text": "A:/:admin:admin\n"
+          }
+        }
+      ],
+      "evidence": [
+        "init",
+        "sbin/lsmod",
+        "sbin/vconfig",
+        "sbin/route"
+      ]
+    },
+    {
+      "name": "start_httpd",
+      "description": "Start the BusyBox HTTP daemon on port 80 using the observed httpd binary and config.",
+      "preconditions": [
+        "prepare_qemu",
+        "bootstrap_httpd_config"
+      ],
+      "effect": "HTTP service listens on port 80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/httpd",
+              "-p",
+              "80",
+              "-h",
+              "/",
+              "-c",
+              "/var/etc/httpd.conf"
+            ]
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "init",
+        "sbin/lsmod",
+        "sbin/vconfig",
+        "sbin/route"
+      ]
+    },
+    {
+      "name": "authenticated_request",
+      "description": "Reach an authenticated HTTP request using the configured admin credentials.",
+      "preconditions": [
+        "start_httpd"
+      ],
+      "effect": "Authenticated request to the main HTTP service is attempted.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "headers": {
+              "Authorization": "Basic YWRtaW46YWRtaW4="
+            },
+            "body": "",
+            "auth": "admin:admin"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "init",
+        "sbin/lsmod",
+        "sbin/vconfig",
+        "sbin/route"
+      ]
+    }
+  ],
+  "other": {}
+}

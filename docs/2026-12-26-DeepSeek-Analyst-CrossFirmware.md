@@ -118,3 +118,24 @@ AC68U 回归暴露并修复的通用问题：
   Tenda 2c/5,255；Edimax 5c/15,504；DIR615 3c/8,054 → **6/6 accepted**
 - 全量测试：535 passed / 4 skipped
 - 证据：`docs/evidence/2026-12-26-deepseek-analyst-crossfw/round-edimax-dir615/`
+
+
+## 全量复跑 2026-12-26（6/6 accepted）
+
+最新代码、fresh rootfs、compact12000 再跑：
+
+| target | calls | tokens |
+|---|---:|---:|
+| AC68U | 2 | 5,402 |
+| DIR-825 | 4 | 9,744 |
+| DIR-816L | 2 | 5,089 |
+| Tenda AC18 | 5 | 15,191 |
+| Edimax | 5 | 15,228 |
+| DIR-615 | 2 | 5,340 |
+
+中间发生基础设施事件：跑到第 4 个 Tenda 时 VM SSH 断开；`VBoxManage controlvm Ubuntu2204 reset` 后 SSH 恢复，但 Tenda `rootfs.snapshot` 的
+busybox/cfmd 变成 0 字节（疑似 hard reset 丢未落盘数据）。从
+`tenda-ac18/ac18.bin` offset 1875180 用 unsquashfs 重新解包，替换
+`rootfs.snapshot`（旧损坏版备份为 `rootfs.snapshot.corrupt-20261226`）后重跑
+Tenda accepted。最终 6 个结果由 `full-regression-final` + `full-regression-resume`
++ `tenda_ac18-restored` 三段组成。证据：`docs/evidence/2026-12-26-deepseek-analyst-crossfw/full-rerun-20261226/`。
