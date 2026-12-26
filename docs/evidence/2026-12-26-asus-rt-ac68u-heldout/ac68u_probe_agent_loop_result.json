@@ -1,0 +1,2182 @@
+{
+  "status": "accepted",
+  "rounds": 4,
+  "elapsed_s": 85.3,
+  "adapter": {
+    "name": "asus_httpd_bootstrap_auth",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "wait_path",
+        "args": {
+          "path": "usr/sbin/httpd",
+          "timeout": 1
+        }
+      },
+      {
+        "name": "check_httpd_port",
+        "kind": "wait_port",
+        "args": {
+          "port": 80,
+          "host": "127.0.0.1"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create the runtime directories referenced by the dangling symlinks and httpd hints.",
+        "preconditions": [],
+        "effect": "Runtime directories exist for /tmp/var, /tmp/etc, /tmp/home, /tmp/opt, /tmp/media, /tmp/mnt, /tmp/share, /tmp/var/wwwext, /tmp/lighttpd, /tmp/lighttpd/uploads, and /tmp/lighttpd/www.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "tmp/var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "tmp/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "tmp/home"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "tmp/opt"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "tmp/media"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "tmp/mnt"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "tmp/share"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "tmp/var/wwwext"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "tmp/lighttpd"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "tmp/lighttpd/uploads"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "tmp/lighttpd/www"
+            }
+          }
+        ],
+        "evidence": [
+          "home",
+          "etc",
+          "root",
+          "opt",
+          "var",
+          "media",
+          "mnt",
+          "usr/local/share",
+          "usr/share/share",
+          "www/ext",
+          "www/user",
+          "sbin/asus_lp"
+        ]
+      },
+      {
+        "name": "install_qemu_arm_static",
+        "description": "Copy the matching ARM-32-little-endian static QEMU binary into the rootfs for chroot execution.",
+        "preconditions": [],
+        "effect": "/qemu-arm-static is available for the ARM-32-little-endian target binaries.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "usr/sbin/httpds",
+          "usr/sbin/lighttpd",
+          "usr/sbin/lighttpd-monitor",
+          "bin/busybox"
+        ]
+      },
+      {
+        "name": "bootstrap_nvram_admin_defaults",
+        "description": "Create the runtime nvram configuration with the observed stock admin credentials and an empty /dev/nvram placeholder.",
+        "preconditions": [
+          "prepare_runtime_dirs"
+        ],
+        "effect": "var/etc/nvram.conf contains http_username=admin and http_passwd=admin, and /dev/nvram exists.",
+        "steps": [
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "var/etc/nvram.conf",
+              "text": "http_username=admin\nhttp_passwd=admin\n"
+            }
+          },
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "dev/nvram",
+              "text": ""
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/nvram",
+          "var"
+        ]
+      },
+      {
+        "name": "install_httpd_certificates",
+        "description": "Copy the host certificate and key assets required by the HTTP service.",
+        "preconditions": [
+          "prepare_runtime_dirs"
+        ],
+        "effect": "/etc/cert.pem and /etc/key.pem are present.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/cert.pem",
+              "dst": "/etc/cert.pem"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/key.pem",
+              "dst": "/etc/key.pem"
+            }
+          }
+        ],
+        "evidence": [
+          "etc",
+          "usr/sbin/httpd"
+        ]
+      },
+      {
+        "name": "start_httpd_service",
+        "description": "Start the main HTTP daemon using the observed httpd binary and wait for its listening port.",
+        "preconditions": [
+          "prepare_runtime_dirs",
+          "install_qemu_arm_static",
+          "bootstrap_nvram_admin_defaults",
+          "install_httpd_certificates"
+        ],
+        "effect": "httpd is running and port 80 is reachable on localhost.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/httpd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1",
+              "timeout": 40
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "sbin/asus_lp"
+        ]
+      },
+      {
+        "name": "authenticated_http_request",
+        "description": "Send an authenticated HTTP request using the observed stock admin credentials.",
+        "preconditions": [
+          "start_httpd_service"
+        ],
+        "effect": "An authenticated request is issued to the main HTTP service.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.cgi",
+              "port": 80,
+              "host": "127.0.0.1",
+              "headers": {
+                "Authorization": "Basic YWRtaW46YWRtaW4="
+              },
+              "body": "",
+              "auth": {
+                "username": "admin",
+                "password": "admin"
+              }
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "usr/sbin/nvram",
+          "sbin/asus_lp"
+        ]
+      }
+    ],
+    "acceptance": [
+      {
+        "kind": "http_status",
+        "status": 200
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "asus_httpd_bootstrap_auth",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "usr/sbin/httpd",
+              "timeout": 1
+            }
+          },
+          {
+            "name": "check_httpd_port",
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create the runtime directories referenced by the dangling symlinks and httpd hints.",
+            "preconditions": [],
+            "effect": "Runtime directories exist for /tmp/var, /tmp/etc, /tmp/home, /tmp/opt, /tmp/media, /tmp/mnt, /tmp/share, /tmp/var/wwwext, /tmp/lighttpd, /tmp/lighttpd/uploads, and /tmp/lighttpd/www.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/var"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/home"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/opt"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/media"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/mnt"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/share"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/var/wwwext"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/lighttpd"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/lighttpd/uploads"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/lighttpd/www"
+                }
+              }
+            ],
+            "evidence": [
+              "home",
+              "etc",
+              "root",
+              "opt",
+              "var",
+              "media",
+              "mnt",
+              "usr/local/share",
+              "usr/share/share",
+              "www/ext",
+              "www/user",
+              "sbin/asus_lp"
+            ]
+          },
+          {
+            "name": "install_qemu_arm_static",
+            "description": "Copy the matching ARM-32-little-endian static QEMU binary into the rootfs for chroot execution.",
+            "preconditions": [],
+            "effect": "/qemu-arm-static is available for the ARM-32-little-endian target binaries.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "qemu-arm-static",
+                  "dst": "qemu-arm-static"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "usr/sbin/httpds",
+              "usr/sbin/lighttpd",
+              "usr/sbin/lighttpd-monitor",
+              "bin/busybox"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_admin_defaults",
+            "description": "Create the runtime nvram configuration with the observed stock admin credentials and commit it.",
+            "preconditions": [
+              "prepare_runtime_dirs"
+            ],
+            "effect": "var/etc/nvram.conf contains http_username=admin and http_passwd=admin, and nvram commit is attempted.",
+            "steps": [
+              {
+                "kind": "write_text",
+                "args": {
+                  "path": "var/etc/nvram.conf",
+                  "text": "http_username=admin\nhttp_passwd=admin\n"
+                }
+              },
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "usr/sbin/nvram",
+                    "commit"
+                  ]
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/nvram",
+              "var"
+            ]
+          },
+          {
+            "name": "start_httpd_service",
+            "description": "Start the main HTTP daemon using the observed httpd binary and wait for its listening port.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "install_qemu_arm_static",
+              "bootstrap_nvram_admin_defaults"
+            ],
+            "effect": "httpd is running and port 80 is reachable on localhost.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "usr/sbin/httpd"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "sbin/asus_lp"
+            ]
+          },
+          {
+            "name": "authenticated_http_request",
+            "description": "Send an authenticated HTTP request using the observed stock admin credentials.",
+            "preconditions": [
+              "start_httpd_service"
+            ],
+            "effect": "An authenticated request is issued to the main HTTP service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "host": "127.0.0.1",
+                  "headers": {
+                    "Authorization": "Basic YWRtaW46YWRtaW4="
+                  },
+                  "body": "",
+                  "auth": {
+                    "username": "admin",
+                    "password": "admin"
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "usr/sbin/nvram",
+              "sbin/asus_lp"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "preflight_failed",
+        "warnings": [
+          "action[1] install_qemu_arm_static step[0]: host copy source does not exist: qemu-arm-static"
+        ],
+        "_attempt": 1,
+        "_cli_rc": "1"
+      }
+    },
+    {
+      "round": 2,
+      "adapter": {
+        "name": "asus_httpd_bootstrap_auth",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "usr/sbin/httpd",
+              "timeout": 1
+            }
+          },
+          {
+            "name": "check_httpd_port",
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create the runtime directories referenced by the dangling symlinks and httpd hints.",
+            "preconditions": [],
+            "effect": "Runtime directories exist for /tmp/var, /tmp/etc, /tmp/home, /tmp/opt, /tmp/media, /tmp/mnt, /tmp/share, /tmp/var/wwwext, /tmp/lighttpd, /tmp/lighttpd/uploads, and /tmp/lighttpd/www.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/var"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/home"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/opt"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/media"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/mnt"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/share"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/var/wwwext"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/lighttpd"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/lighttpd/uploads"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/lighttpd/www"
+                }
+              }
+            ],
+            "evidence": [
+              "home",
+              "etc",
+              "root",
+              "opt",
+              "var",
+              "media",
+              "mnt",
+              "usr/local/share",
+              "usr/share/share",
+              "www/ext",
+              "www/user",
+              "sbin/asus_lp"
+            ]
+          },
+          {
+            "name": "install_qemu_arm_static",
+            "description": "Copy the matching ARM-32-little-endian static QEMU binary into the rootfs for chroot execution.",
+            "preconditions": [],
+            "effect": "/qemu-arm-static is available for the ARM-32-little-endian target binaries.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "usr/sbin/httpds",
+              "usr/sbin/lighttpd",
+              "usr/sbin/lighttpd-monitor",
+              "bin/busybox"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_admin_defaults",
+            "description": "Create the runtime nvram configuration with the observed stock admin credentials and commit it.",
+            "preconditions": [
+              "prepare_runtime_dirs"
+            ],
+            "effect": "var/etc/nvram.conf contains http_username=admin and http_passwd=admin, and nvram commit is attempted.",
+            "steps": [
+              {
+                "kind": "write_text",
+                "args": {
+                  "path": "var/etc/nvram.conf",
+                  "text": "http_username=admin\nhttp_passwd=admin\n"
+                }
+              },
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "usr/sbin/nvram",
+                    "commit"
+                  ]
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/nvram",
+              "var"
+            ]
+          },
+          {
+            "name": "start_httpd_service",
+            "description": "Start the main HTTP daemon using the observed httpd binary and wait for its listening port.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "install_qemu_arm_static",
+              "bootstrap_nvram_admin_defaults"
+            ],
+            "effect": "httpd is running and port 80 is reachable on localhost.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "usr/sbin/httpd"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "sbin/asus_lp"
+            ]
+          },
+          {
+            "name": "authenticated_http_request",
+            "description": "Send an authenticated HTTP request using the observed stock admin credentials.",
+            "preconditions": [
+              "start_httpd_service"
+            ],
+            "effect": "An authenticated request is issued to the main HTTP service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "host": "127.0.0.1",
+                  "headers": {
+                    "Authorization": "Basic YWRtaW46YWRtaW4="
+                  },
+                  "body": "",
+                  "auth": {
+                    "username": "admin",
+                    "password": "admin"
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "usr/sbin/nvram",
+              "sbin/asus_lp"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.3,
+        "failed_action": "bootstrap_nvram_admin_defaults",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/var"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/home"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/home"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/opt"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/opt"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 4,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/media"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/media"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 5,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/mnt"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/mnt"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 6,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/share"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/share"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 7,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/var/wwwext"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/var/wwwext"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 8,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/lighttpd"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/lighttpd"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 9,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/lighttpd/uploads"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/lighttpd/uploads"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 10,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/lighttpd/www"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/lighttpd/www"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "install_qemu_arm_static",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "bootstrap_nvram_admin_defaults",
+            "step_index": 0,
+            "step": {
+              "kind": "write_text",
+              "args": {
+                "path": "var/etc/nvram.conf",
+                "text": "http_username=admin\nhttp_passwd=admin\n"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "var/etc/nvram.conf",
+              "bytes": 38
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "bootstrap_nvram_admin_defaults",
+            "step_index": 1,
+            "step": {
+              "kind": "chroot_exec",
+              "args": {
+                "argv": [
+                  "usr/sbin/nvram",
+                  "commit"
+                ]
+              }
+            },
+            "result": {
+              "ok": false,
+              "returncode": -11,
+              "stdout": "",
+              "stderr": "/dev/nvram: No such file or directory\n/dev/nvram: No such file or directory\nqemu: uncaught target signal 11 (Segmentation fault) - core dumped\n"
+            }
+          }
+        ],
+        "process_tails": [],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 2,
+        "_cli_rc": "1"
+      }
+    },
+    {
+      "round": 3,
+      "adapter": {
+        "name": "asus_httpd_bootstrap_auth",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "usr/sbin/httpd",
+              "timeout": 1
+            }
+          },
+          {
+            "name": "check_httpd_port",
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create the runtime directories referenced by the dangling symlinks and httpd hints.",
+            "preconditions": [],
+            "effect": "Runtime directories exist for /tmp/var, /tmp/etc, /tmp/home, /tmp/opt, /tmp/media, /tmp/mnt, /tmp/share, /tmp/var/wwwext, /tmp/lighttpd, /tmp/lighttpd/uploads, and /tmp/lighttpd/www.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/var"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/home"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/opt"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/media"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/mnt"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/share"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/var/wwwext"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/lighttpd"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/lighttpd/uploads"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/lighttpd/www"
+                }
+              }
+            ],
+            "evidence": [
+              "home",
+              "etc",
+              "root",
+              "opt",
+              "var",
+              "media",
+              "mnt",
+              "usr/local/share",
+              "usr/share/share",
+              "www/ext",
+              "www/user",
+              "sbin/asus_lp"
+            ]
+          },
+          {
+            "name": "install_qemu_arm_static",
+            "description": "Copy the matching ARM-32-little-endian static QEMU binary into the rootfs for chroot execution.",
+            "preconditions": [],
+            "effect": "/qemu-arm-static is available for the ARM-32-little-endian target binaries.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "usr/sbin/httpds",
+              "usr/sbin/lighttpd",
+              "usr/sbin/lighttpd-monitor",
+              "bin/busybox"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_admin_defaults",
+            "description": "Create the runtime nvram configuration with the observed stock admin credentials and an empty /dev/nvram placeholder.",
+            "preconditions": [
+              "prepare_runtime_dirs"
+            ],
+            "effect": "var/etc/nvram.conf contains http_username=admin and http_passwd=admin, and /dev/nvram exists.",
+            "steps": [
+              {
+                "kind": "write_text",
+                "args": {
+                  "path": "var/etc/nvram.conf",
+                  "text": "http_username=admin\nhttp_passwd=admin\n"
+                }
+              },
+              {
+                "kind": "write_text",
+                "args": {
+                  "path": "dev/nvram",
+                  "text": ""
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/nvram",
+              "var"
+            ]
+          },
+          {
+            "name": "install_httpd_certificates",
+            "description": "Copy the host certificate and key assets required by the HTTP service.",
+            "preconditions": [
+              "prepare_runtime_dirs"
+            ],
+            "effect": "/etc/cert.pem and /etc/key.pem are present.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/cert.pem",
+                  "dst": "/etc/cert.pem"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/key.pem",
+                  "dst": "/etc/key.pem"
+                }
+              }
+            ],
+            "evidence": [
+              "etc",
+              "usr/sbin/httpd"
+            ]
+          },
+          {
+            "name": "start_httpd_service",
+            "description": "Start the main HTTP daemon using the observed httpd binary and wait for its listening port.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "install_qemu_arm_static",
+              "bootstrap_nvram_admin_defaults",
+              "install_httpd_certificates"
+            ],
+            "effect": "httpd is running and port 80 is reachable on localhost.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/sbin/httpd"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1",
+                  "timeout": 40
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "sbin/asus_lp"
+            ]
+          },
+          {
+            "name": "authenticated_http_request",
+            "description": "Send an authenticated HTTP request using the observed stock admin credentials.",
+            "preconditions": [
+              "start_httpd_service"
+            ],
+            "effect": "An authenticated request is issued to the main HTTP service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/login.cgi",
+                  "port": 80,
+                  "host": "127.0.0.1",
+                  "headers": {
+                    "Authorization": "Basic YWRtaW46YWRtaW4="
+                  },
+                  "body": "",
+                  "auth": {
+                    "username": "admin",
+                    "password": "admin"
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "usr/sbin/nvram",
+              "sbin/asus_lp"
+            ]
+          }
+        ],
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 40.7,
+        "failed_action": "start_httpd_service",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/var"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/home"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/home"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/opt"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/opt"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 4,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/media"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/media"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 5,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/mnt"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/mnt"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 6,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/share"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/share"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 7,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/var/wwwext"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/var/wwwext"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 8,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/lighttpd"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/lighttpd"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 9,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/lighttpd/uploads"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/lighttpd/uploads"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 10,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/lighttpd/www"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/lighttpd/www"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "install_qemu_arm_static",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "bootstrap_nvram_admin_defaults",
+            "step_index": 0,
+            "step": {
+              "kind": "write_text",
+              "args": {
+                "path": "var/etc/nvram.conf",
+                "text": "http_username=admin\nhttp_passwd=admin\n"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "var/etc/nvram.conf",
+              "bytes": 38
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "bootstrap_nvram_admin_defaults",
+            "step_index": 1,
+            "step": {
+              "kind": "write_text",
+              "args": {
+                "path": "dev/nvram",
+                "text": ""
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "dev/nvram",
+              "bytes": 0
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "install_httpd_certificates",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/cert.pem",
+                "dst": "/etc/cert.pem"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/cert.pem",
+              "dst": "/etc/cert.pem"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "install_httpd_certificates",
+            "step_index": 1,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/key.pem",
+                "dst": "/etc/key.pem"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/key.pem",
+              "dst": "/etc/key.pem"
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "start_httpd_service",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/httpd"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 72829,
+              "log": "/tmp/adapter-proc-hl36rofc.log"
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "start_httpd_service",
+            "step_index": 1,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "127.0.0.1",
+                "timeout": 40
+              }
+            },
+            "result": {
+              "ok": false,
+              "port": 80,
+              "error": "port timed out"
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 72829,
+            "returncode": 2,
+            "output": "/var/run/httpd.pid: No such file or directory\n"
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 3,
+        "_cli_rc": "1"
+      }
+    },
+    {
+      "round": 4,
+      "adapter": {
+        "name": "asus_httpd_bootstrap_auth",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "usr/sbin/httpd",
+              "timeout": 1
+            }
+          },
+          {
+            "name": "check_httpd_port",
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create the runtime directories referenced by the dangling symlinks and httpd hints.",
+            "preconditions": [],
+            "effect": "Runtime directories exist for /tmp/var, /tmp/etc, /tmp/home, /tmp/opt, /tmp/media, /tmp/mnt, /tmp/share, /tmp/var/wwwext, /tmp/lighttpd, /tmp/lighttpd/uploads, and /tmp/lighttpd/www.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/var"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/home"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/opt"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/media"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/mnt"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/share"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/var/wwwext"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/lighttpd"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/lighttpd/uploads"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/lighttpd/www"
+                }
+              }
+            ],
+            "evidence": [
+              "home",
+              "etc",
+              "root",
+              "opt",
+              "var",
+              "media",
+              "mnt",
+              "usr/local/share",
+              "usr/share/share",
+              "www/ext",
+              "www/user",
+              "sbin/asus_lp"
+            ]
+          },
+          {
+            "name": "install_qemu_arm_static",
+            "description": "Copy the matching ARM-32-little-endian static QEMU binary into the rootfs for chroot execution.",
+            "preconditions": [],
+            "effect": "/qemu-arm-static is available for the ARM-32-little-endian target binaries.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "usr/sbin/httpds",
+              "usr/sbin/lighttpd",
+              "usr/sbin/lighttpd-monitor",
+              "bin/busybox"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_admin_defaults",
+            "description": "Create the runtime nvram configuration with the observed stock admin credentials and an empty /dev/nvram placeholder.",
+            "preconditions": [
+              "prepare_runtime_dirs"
+            ],
+            "effect": "var/etc/nvram.conf contains http_username=admin and http_passwd=admin, and /dev/nvram exists.",
+            "steps": [
+              {
+                "kind": "write_text",
+                "args": {
+                  "path": "var/etc/nvram.conf",
+                  "text": "http_username=admin\nhttp_passwd=admin\n"
+                }
+              },
+              {
+                "kind": "write_text",
+                "args": {
+                  "path": "dev/nvram",
+                  "text": ""
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/nvram",
+              "var"
+            ]
+          },
+          {
+            "name": "install_httpd_certificates",
+            "description": "Copy the host certificate and key assets required by the HTTP service.",
+            "preconditions": [
+              "prepare_runtime_dirs"
+            ],
+            "effect": "/etc/cert.pem and /etc/key.pem are present.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/cert.pem",
+                  "dst": "/etc/cert.pem"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/key.pem",
+                  "dst": "/etc/key.pem"
+                }
+              }
+            ],
+            "evidence": [
+              "etc",
+              "usr/sbin/httpd"
+            ]
+          },
+          {
+            "name": "start_httpd_service",
+            "description": "Start the main HTTP daemon using the observed httpd binary and wait for its listening port.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "install_qemu_arm_static",
+              "bootstrap_nvram_admin_defaults",
+              "install_httpd_certificates"
+            ],
+            "effect": "httpd is running and port 80 is reachable on localhost.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/sbin/httpd"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1",
+                  "timeout": 40
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "sbin/asus_lp"
+            ]
+          },
+          {
+            "name": "authenticated_http_request",
+            "description": "Send an authenticated HTTP request using the observed stock admin credentials.",
+            "preconditions": [
+              "start_httpd_service"
+            ],
+            "effect": "An authenticated request is issued to the main HTTP service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/login.cgi",
+                  "port": 80,
+                  "host": "127.0.0.1",
+                  "headers": {
+                    "Authorization": "Basic YWRtaW46YWRtaW4="
+                  },
+                  "body": "",
+                  "auth": {
+                    "username": "admin",
+                    "password": "admin"
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "usr/sbin/nvram",
+              "sbin/asus_lp"
+            ]
+          }
+        ],
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "accepted",
+        "elapsed_s": 20.1,
+        "actions": 6,
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/var"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/home"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/home"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/opt"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/opt"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 4,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/media"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/media"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 5,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/mnt"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/mnt"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 6,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/share"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/share"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 7,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/var/wwwext"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/var/wwwext"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 8,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/lighttpd"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/lighttpd"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 9,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/lighttpd/uploads"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/lighttpd/uploads"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 10,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp/lighttpd/www"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp/lighttpd/www"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "install_qemu_arm_static",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "bootstrap_nvram_admin_defaults",
+            "step_index": 0,
+            "step": {
+              "kind": "write_text",
+              "args": {
+                "path": "var/etc/nvram.conf",
+                "text": "http_username=admin\nhttp_passwd=admin\n"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "var/etc/nvram.conf",
+              "bytes": 38
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "bootstrap_nvram_admin_defaults",
+            "step_index": 1,
+            "step": {
+              "kind": "write_text",
+              "args": {
+                "path": "dev/nvram",
+                "text": ""
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "dev/nvram",
+              "bytes": 0
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "install_httpd_certificates",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/cert.pem",
+                "dst": "/etc/cert.pem"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/cert.pem",
+              "dst": "/etc/cert.pem"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "install_httpd_certificates",
+            "step_index": 1,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/key.pem",
+                "dst": "/etc/key.pem"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/key.pem",
+              "dst": "/etc/key.pem"
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "start_httpd_service",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "start_httpd_service",
+            "step_index": 1,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/httpd"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 73066,
+              "log": "/tmp/adapter-proc-lr7gudsy.log"
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "start_httpd_service",
+            "step_index": 2,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "127.0.0.1",
+                "timeout": 40
+              }
+            },
+            "result": {
+              "ok": true,
+              "host": "127.0.0.1",
+              "port": 80
+            }
+          },
+          {
+            "action_index": 5,
+            "action": "authenticated_http_request",
+            "step_index": 0,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/login.cgi",
+                "port": 80,
+                "host": "127.0.0.1",
+                "headers": {
+                  "Authorization": "Basic YWRtaW46YWRtaW4="
+                },
+                "body": "",
+                "auth": {
+                  "username": "admin",
+                  "password": "admin"
+                }
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<HTML><HEAD><script>window.top.location.href='/Main_Login.asp';</script>\n</HEAD></HTML>\n",
+              "headers": {
+                "Server": "httpd/2.0",
+                "x-frame-options": "SAMEORIGIN",
+                "x-xss-protection": "1; mode=block",
+                "Date": "Sat, 26 Dec 2026 12:10:35 GMT",
+                "Content-Type": "text/html",
+                "Connection": "close"
+              },
+              "redirects": []
+            }
+          }
+        ],
+        "acceptance": {
+          "present": true,
+          "passed": true,
+          "checks": [
+            {
+              "kind": "http_status",
+              "ok": true,
+              "detail": ""
+            }
+          ]
+        },
+        "_attempt": 4,
+        "_cli_rc": "0"
+      }
+    }
+  ]
+}

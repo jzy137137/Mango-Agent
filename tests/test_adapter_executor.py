@@ -1,6 +1,9 @@
 import os
 import json
+import socket
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -49,6 +52,28 @@ class TestAdapterExecutor(unittest.TestCase):
         result = AdapterExecutor(self.root).run(adapter)
         self.assertEqual(result["status"], "step_failed")
         self.assertIn("unsupported step kind", result["history"][0]["error"])
+
+    def test_wait_port_honors_args_timeout(self):
+        probe = socket.socket()
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+        probe.close()
+
+        def late_listener():
+            time.sleep(0.5)
+            s = socket.socket()
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                s.bind(("127.0.0.1", port))
+                s.listen(1)
+                time.sleep(1.0)
+            finally:
+                s.close()
+
+        threading.Thread(target=late_listener, daemon=True).start()
+        exe = AdapterExecutor(self.root, timeout=0.2)
+        res = exe.step_wait_port({"port": port, "host": "127.0.0.1", "timeout": 3})
+        self.assertTrue(res["ok"], res)
 
     def test_copy_tree_merges_recursively(self):
         src = self.root / "etc_ro"

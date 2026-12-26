@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from mango.dynamic.runtime_probe_agent import (
-    M32_MODE_OFFSET, M32_MODE_ORIGINAL, _m32_dhmapi_hints,
+    M32_MODE_OFFSET, M32_MODE_ORIGINAL, _asus_ac68u_hints, _m32_dhmapi_hints,
     probe_runtime_profile,
 )
 
@@ -131,6 +131,23 @@ class TestRuntimeProbeAgent(unittest.TestCase):
             self.assertTrue(any(s["args"].get("env", {}).get("QEMU_SET_ENV")
                                 == "LD_PRELOAD=/lib/libasusnvramshim.so"
                                 for s in starts))
+
+    def test_asus_ac68u_runtime_hints(self):
+        import hashlib
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root"
+            (root / "usr/sbin").mkdir(parents=True)
+            (root / "usr/sbin/httpd").write_bytes(b"ac68u")
+            with patch("mango.dynamic.runtime_probe_agent.ASUS_AC68U_HTTPD_SHA256",
+                       hashlib.sha256(b"ac68u").hexdigest()):
+                steps = _asus_ac68u_hints(root, "usr/sbin/httpd")
+            self.assertTrue(any(s["kind"] == "mkdir" and
+                                s["args"]["path"] == "/var/run" for s in steps))
+            self.assertTrue(any(s["kind"] == "write_text" and
+                                s["args"]["path"] == "/dev/nvram" for s in steps))
+            self.assertTrue(any(s["kind"] == "copy_host_file" and
+                                s["args"]["dst"] == "/etc/cert.pem" for s in steps))
 
 
 if __name__ == "__main__":

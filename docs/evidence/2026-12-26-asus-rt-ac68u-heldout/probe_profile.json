@@ -1,0 +1,106 @@
+{
+  "status": "profile_proposed",
+  "profile": {
+    "id": "probe-e0101da9ca",
+    "source": "runtime_probe_agent_v0",
+    "signature": [
+      "usr/sbin/httpd"
+    ],
+    "match_threshold": 0.8,
+    "required_steps": [
+      "copy_host_file /usr/bin/qemu-arm-static -> /qemu-arm-static",
+      "{\"kind\": \"mkdir\", \"args\": {\"path\": \"/var\"}}",
+      "{\"kind\": \"mkdir\", \"args\": {\"path\": \"/var/run\"}}",
+      "{\"kind\": \"write_text\", \"args\": {\"path\": \"/var/etc/nvram.conf\", \"text\": \"http_username=admin\\nhttp_passwd=admin\\n\"}}",
+      "{\"kind\": \"write_text\", \"args\": {\"path\": \"/dev/nvram\", \"text\": \"\"}}",
+      "copy_host_file /home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/cert.pem -> /etc/cert.pem",
+      "copy_host_file /home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/key.pem -> /etc/key.pem",
+      "start_process /usr/sbin/httpd",
+      "wait_port host=127.0.0.1 port=80",
+      "{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/login.cgi\", \"port\": 80}}"
+    ],
+    "host_assets": [],
+    "probe_steps": [
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/usr/bin/qemu-arm-static",
+          "dst": "/qemu-arm-static"
+        }
+      },
+      {
+        "kind": "mkdir",
+        "args": {
+          "path": "/var"
+        }
+      },
+      {
+        "kind": "mkdir",
+        "args": {
+          "path": "/var/run"
+        }
+      },
+      {
+        "kind": "write_text",
+        "args": {
+          "path": "/var/etc/nvram.conf",
+          "text": "http_username=admin\nhttp_passwd=admin\n"
+        }
+      },
+      {
+        "kind": "write_text",
+        "args": {
+          "path": "/dev/nvram",
+          "text": ""
+        }
+      },
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/cert.pem",
+          "dst": "/etc/cert.pem"
+        }
+      },
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/key.pem",
+          "dst": "/etc/key.pem"
+        }
+      },
+      {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/usr/sbin/httpd"
+          ]
+        }
+      },
+      {
+        "kind": "wait_port",
+        "args": {
+          "port": 80,
+          "timeout": 40
+        }
+      },
+      {
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/login.cgi",
+          "port": 80
+        }
+      }
+    ],
+    "notes": [
+      "ELF arch qemu hint: /usr/bin/qemu-arm-static",
+      "ASUS RT-AC68U runtime dirs/nvram/cert prerequisites",
+      "Copy the matching host qemu static into the rootfs: /usr/bin/qemu-arm-static -> /qemu-arm-static.",
+      "ASUS RT-AC68U starts slowly (~20s): create /var/run, var/etc/nvram.conf, empty /dev/nvram, copy cert/key, wait 40s, then GET /login.cgi (GET / still crashes without full nvram)."
+    ]
+  },
+  "evidence": [
+    "ELF arch qemu hint: /usr/bin/qemu-arm-static",
+    "ASUS RT-AC68U runtime dirs/nvram/cert prerequisites"
+  ]
+}

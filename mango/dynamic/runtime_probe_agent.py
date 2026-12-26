@@ -177,6 +177,7 @@ def _csman_hints(root: Path, init_text: str, trace_text: str) -> list[dict]:
 
 M32_MODE_OFFSET = 0x22A80
 M32_MODE_ORIGINAL = bytes.fromhex("600500d000d447f9")
+ASUS_AC68U_HTTPD_SHA256 = "3bb17db1b44a1c75b2b4a9f564f68d78c87df7effab35531a8a32a33c85ff136"
 
 
 def _m32_dhmapi_hints(root: Path, server_rel: str | None,
@@ -213,6 +214,33 @@ def _m32_dhmapi_hints(root: Path, server_rel: str | None,
                               "X-Requested-With": "XMLHttpRequest"},
                   "body": body, "auth": None,
                   "dhmapi_without_login": "Login"}},
+    ]
+
+
+def _asus_ac68u_hints(root: Path, server_rel: str | None) -> list[dict]:
+    """ASUS RT-AC68U: slow httpd needs runtime dirs/nvram/cert + /login.cgi."""
+    if server_rel != "usr/sbin/httpd":
+        return []
+    try:
+        if hashlib.sha256((root / server_rel).read_bytes()).hexdigest() != ASUS_AC68U_HTTPD_SHA256:
+            return []
+    except OSError:
+        return []
+    assets = Path(__file__).resolve().parent / "assets" / "asus_rt_ac68u"
+    cert, key = assets / "cert.pem", assets / "key.pem"
+    if not cert.is_file() or not key.is_file():
+        return []
+    return [
+        {"kind": "mkdir", "args": {"path": "/var"}},
+        {"kind": "mkdir", "args": {"path": "/var/run"}},
+        {"kind": "write_text",
+         "args": {"path": "/var/etc/nvram.conf",
+                  "text": "http_username=admin\nhttp_passwd=admin\n"}},
+        {"kind": "write_text", "args": {"path": "/dev/nvram", "text": ""}},
+        {"kind": "copy_host_file",
+         "args": {"src": str(cert), "dst": "/etc/cert.pem"}},
+        {"kind": "copy_host_file",
+         "args": {"src": str(key), "dst": "/etc/key.pem"}},
     ]
 
 
@@ -363,6 +391,9 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
         ip_counts.most_common(1)[0][0] if ip_counts and not is_boa else None)
     iface = bridge_counts.most_common(1)[0][0] if bridge_counts else "br0"
     if lan_ip:
+        if lan_ip.endswith((".0", ".255")):
+            lan_ip = None
+    if lan_ip:
         steps.append({"kind": "ensure_dummy_interface",
                       "args": {"name": iface, "cidr": lan_ip + "/24"}})
         evidence.append("LAN address evidence: " + lan_ip)
@@ -373,6 +404,10 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
             steps.append(s)
     if m32_steps:
         evidence.append("M32 WirelessRouter mode patch + DHMAPI Login(request)")
+    ac68u_steps = _asus_ac68u_hints(root, server_rel)
+    if ac68u_steps:
+        steps.extend(ac68u_steps)
+        evidence.append("ASUS RT-AC68U runtime dirs/nvram/cert prerequisites")
 
     asus_shim = None
     if (server_rel == "usr/sbin/httpd"
@@ -429,11 +464,17 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
                 s["args"].setdefault("env", {})[
                     "QEMU_SET_ENV"] = "LD_PRELOAD=/lib/libasusnvramshim.so"
     if server_rel:
-        steps.append({"kind": "wait_port",
-                      "args": {"port": 80,
-                               **({"host": lan_ip} if lan_ip else {})}})
+        wait_args = {"port": 80,
+                     **({"host": lan_ip} if lan_ip else {})}
+        if ac68u_steps:
+            wait_args["timeout"] = 40
+        steps.append({"kind": "wait_port", "args": wait_args})
         if m32_http:
             steps.extend(m32_http)
+        elif ac68u_steps:
+            steps.append({"kind": "http_request",
+                          "args": {"method": "GET", "path": "/login.cgi", "port": 80,
+                                   **({"host": lan_ip} if lan_ip else {})}})
         else:
             main_html = any((root / rel).is_file() for rel in (
                 "webroot_ro/main.html", "webroot/main.html",
@@ -502,6 +543,11 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
             "ASUS libwlcsm/libnvram has no defaults in chroot; copy "
             "/lib/libasusnvramshim.so and start httpd with "
             "QEMU_SET_ENV=LD_PRELOAD=/lib/libasusnvramshim.so.")
+    if ac68u_steps:
+        notes.append(
+            "ASUS RT-AC68U starts slowly (~20s): create /var/run, "
+            "var/etc/nvram.conf, empty /dev/nvram, copy cert/key, wait 40s, "
+            "then GET /login.cgi (GET / still crashes without full nvram).")
     if lan_ip and not is_boa:
         notes.append(f"HTTP server listens on {lan_ip}; wait_port/http_request need host={lan_ip}.")
     profile = {

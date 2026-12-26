@@ -513,7 +513,7 @@ class AdapterExecutor:
     def step_wait_port(self, args):
         port = int(args.get("port", self.http_port))
         host = args.get("host", self.http_host)
-        deadline = time.time() + self.timeout
+        deadline = time.time() + float(args.get("timeout", self.timeout))
         while time.time() < deadline:
             try:
                 with socket.create_connection((host, port), timeout=1):

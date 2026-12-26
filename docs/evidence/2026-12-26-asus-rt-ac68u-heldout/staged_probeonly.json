@@ -1,0 +1,355 @@
+{
+  "service_script": "sbin/rc",
+  "text_chars": 4998,
+  "text_truncated": true,
+  "facts": {
+    "service_binary": null,
+    "library_paths": [],
+    "sourced_files": [],
+    "config_files": [],
+    "runtime_dirs": [],
+    "syscfg_keys": [],
+    "admin_auth_related": [],
+    "missing_paths": [],
+    "service_entrypoints": [],
+    "notes": []
+  },
+  "other": {},
+  "status": "facts_extracted",
+  "elapsed_s": 106.0,
+  "briefing": {
+    "all_files_count": 2803,
+    "init_scripts": [],
+    "dangling_symlinks": [
+      {
+        "path": "home",
+        "target": "tmp/home"
+      },
+      {
+        "path": "etc",
+        "target": "tmp/etc"
+      },
+      {
+        "path": "root",
+        "target": "tmp/home/root"
+      },
+      {
+        "path": "opt",
+        "target": "tmp/opt"
+      },
+      {
+        "path": "var",
+        "target": "tmp/var"
+      },
+      {
+        "path": "media",
+        "target": "tmp/media"
+      },
+      {
+        "path": "mnt",
+        "target": "tmp/mnt"
+      },
+      {
+        "path": "usr/sbin/icon.ico",
+        "target": "/tmp/icon.ico"
+      },
+      {
+        "path": "usr/sbin/icon.large.ico",
+        "target": "/tmp/icon.large.ico"
+      },
+      {
+        "path": "usr/sbin/lld2d.conf",
+        "target": "/tmp/lld2d.conf"
+      },
+      {
+        "path": "usr/local/share",
+        "target": "/tmp/share"
+      },
+      {
+        "path": "usr/share/share",
+        "target": "/tmp/share"
+      },
+      {
+        "path": "www/client.ovpn",
+        "target": "../etc/openvpn/server1/client.ovpn"
+      },
+      {
+        "path": "www/fb_data.tgz.gz.part.c",
+        "target": "/tmp/fb_data.tgz.gz.part.c"
+      },
+      {
+        "path": "www/wpad.dat",
+        "target": "/www/ext/proxy.pac"
+      },
+      {
+        "path": "www/fb_data.tgz.gz.part.a",
+        "target": "/tmp/fb_data.tgz.gz.part.a"
+      },
+      {
+        "path": "www/proxy.pac",
+        "target": "/www/ext/proxy.pac"
+      },
+      {
+        "path": "www/fb_data.tgz.gz",
+        "target": "/tmp/fb_data.tgz.gz"
+      },
+      {
+        "path": "www/fb_data.tgz.gz.part.d",
+        "target": "/tmp/fb_data.tgz.gz.part.d"
+      },
+      {
+        "path": "www/ext",
+        "target": "/tmp/var/wwwext"
+      },
+      {
+        "path": "www/fb_data.tgz.gz.part.b",
+        "target": "/tmp/fb_data.tgz.gz.part.b"
+      },
+      {
+        "path": "www/user",
+        "target": "/tmp/var/wwwext"
+      }
+    ],
+    "system_defaults_admin_lines": [],
+    "jnap_action_urls": [],
+    "rc_scripts": [],
+    "etc_ro_init_scripts": [],
+    "inittab_lines": [],
+    "inittab_sysinit_paths": [],
+    "startup_candidates": [
+      {
+        "path": "sbin/rc",
+        "name": "rc",
+        "sources": [
+          "primary-init"
+        ],
+        "score": 8,
+        "reasons": [
+          "primary-init"
+        ],
+        "exists": true
+      }
+    ],
+    "runtime_profiles": [
+      {
+        "id": "probe-e0101da9ca",
+        "source": "runtime_probe_agent_v0",
+        "signature": [
+          "usr/sbin/httpd"
+        ],
+        "match_threshold": 0.8,
+        "required_steps": [
+          "copy_host_file /usr/bin/qemu-arm-static -> /qemu-arm-static",
+          "{\"kind\": \"mkdir\", \"args\": {\"path\": \"/var\"}}",
+          "{\"kind\": \"mkdir\", \"args\": {\"path\": \"/var/run\"}}",
+          "{\"kind\": \"write_text\", \"args\": {\"path\": \"/var/etc/nvram.conf\", \"text\": \"http_username=admin\\nhttp_passwd=admin\\n\"}}",
+          "{\"kind\": \"write_text\", \"args\": {\"path\": \"/dev/nvram\", \"text\": \"\"}}",
+          "copy_host_file /home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/cert.pem -> /etc/cert.pem",
+          "copy_host_file /home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/key.pem -> /etc/key.pem",
+          "start_process /usr/sbin/httpd",
+          "wait_port host=127.0.0.1 port=80",
+          "{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/login.cgi\", \"port\": 80}}"
+        ],
+        "host_assets": [],
+        "probe_steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "/var/etc/nvram.conf",
+              "text": "http_username=admin\nhttp_passwd=admin\n"
+            }
+          },
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "/dev/nvram",
+              "text": ""
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/cert.pem",
+              "dst": "/etc/cert.pem"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ac68u/key.pem",
+              "dst": "/etc/key.pem"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/httpd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "timeout": 40
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.cgi",
+              "port": 80
+            }
+          }
+        ],
+        "notes": [
+          "ELF arch qemu hint: /usr/bin/qemu-arm-static",
+          "ASUS RT-AC68U runtime dirs/nvram/cert prerequisites",
+          "Copy the matching host qemu static into the rootfs: /usr/bin/qemu-arm-static -> /qemu-arm-static.",
+          "ASUS RT-AC68U starts slowly (~20s): create /var/run, var/etc/nvram.conf, empty /dev/nvram, copy cert/key, wait 40s, then GET /login.cgi (GET / still crashes without full nvram)."
+        ]
+      }
+    ],
+    "binary_http_hints": [
+      {
+        "path": "sbin/asus_lp",
+        "text": "wait_httpd"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "httpd brctl ip iptables ip6tables httpds nvram shn_ctrl bwdpi_sqlite dcd wred AiProtectionMonitor hwinfo TrafficAnalyzer WebHistory"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "start_httpd"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "httpd_dir"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "start httpd:%d"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "stop_httpd"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "httpds"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "/var/run/httpd-%s-%d.pid"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "{\"httpd\":{\"eid\":\"%d\"}}"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "restart httpd"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "last_httpd_handle_request"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "last_httpd_handle_request_fromapp"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "HTTPD"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "/var/run/httpd-%s.pid"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "/var/run/httpd.pid"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "Fail to socket for httpd port: %s."
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "/usr/sbin/lighttpd-monitor"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "/tmp/lighttpd"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "/tmp/lighttpd/uploads"
+      },
+      {
+        "path": "sbin/asus_lp",
+        "text": "/tmp/lighttpd/www"
+      }
+    ],
+    "elf_arch_hints": [
+      {
+        "path": "usr/sbin/lighttpd-monitor",
+        "arch": "ARM-32-little-endian"
+      },
+      {
+        "path": "usr/sbin/dropbear",
+        "arch": "ARM-32-little-endian"
+      },
+      {
+        "path": "usr/sbin/lighttpd",
+        "arch": "ARM-32-little-endian"
+      },
+      {
+        "path": "usr/sbin/lighttpd-arpping",
+        "arch": "ARM-32-little-endian"
+      },
+      {
+        "path": "usr/sbin/httpd",
+        "arch": "ARM-32-little-endian"
+      },
+      {
+        "path": "usr/sbin/httpds",
+        "arch": "ARM-32-little-endian"
+      },
+      {
+        "path": "bin/busybox",
+        "arch": "ARM-32-little-endian"
+      }
+    ],
+    "nvram_defaults": [
+      "usr/sbin/nvram"
+    ],
+    "nvram_admin_lines": [
+      "-\u0004L\u001b%s=%s\u0000\u0000\u0000/dev/urandom\u0000\u0000\u0000\u0000r\u0000\u0000\u0000w\u0000\u0000\u0000HDR2\u0000\u0000\u0000\u0000wl\u0000\u0000_failed\u0000wan\u0000lan\u0000vpn_server\u0000\u0000vpn_client\u0000\u0000wgs\u0000wgc\u0000r+\u0000\u0000HDR1\u0000\u0000\u0000\u0000http_username\u0000\u0000\u0000http_passwd\u0000admin\u0000\u0000\u0000usage: nvram [get name] [set name=value] [unset name] [show] [commit] [save] [restore] [erase] [fb_save file]",
+      "\u0000\u0000\u0000password\u0000\u0000\u0000\u0000acc_list\u0000\u0000\u0000\u0000vpnc_clientlist\u0000cloud_sync\u0000\u0000pppoe_username\u0000\u0000sw_mode=3\u0000\u0000\u0000lan_proto=dhcp\u0000\u0000lan_dnsenable_x=1\u0000\u0000\u0000w_Setting=1\u0000sw_mode=2\u0000\u0000\u0000wlc_band=0\u0000\u0000wlc_band=1\u0000\u0000wl_ssid\u0000wl0_ssid\u0000\u0000\u0000\u0000wl1_ssid\u0000\u0000\u0000\u0000wl2_ssid\u0000\u0000\u0000\u0000wl_crypto\u0000\u0000\u0000wl0_crypto\u0000\u0000wl1_crypto\u0000\u0000wl2_crypto\u0000\u0000wl_wpa_psk\u0000\u0000wl0_wpa_psk\u0000wl1_wpa_psk\u0000wl2_w"
+    ],
+    "login_page_candidates": []
+  }
+}
