@@ -118,7 +118,8 @@ class StagedDiscoveryAgent:
                        "briefing": {k: self.briefing.get(k) for k in (
                            "all_files_count", "init_scripts", "dangling_symlinks",
                            "system_defaults_admin_lines", "jnap_action_urls",
-                           "rc_scripts", "inittab_lines", "binary_http_hints")}})
+                           "rc_scripts", "inittab_lines", "binary_http_hints",
+                           "elf_arch_hints")}})
         return result
 
 

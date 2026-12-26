@@ -22,8 +22,23 @@ SYSTEM_PROMPT = (
     "service, satisfy its runtime dependencies/admin auth, then reach an "
     "authenticated request. Do not output prose. Every evidence path and every "
     "step must reference an explicit observed path or a supported operation. "
+    "Allowed step kinds ONLY: mkdir{path}, symlink{link,target}, "
+    "symlink_glob{glob,dest_dir}, copy_file{src,dst}, copy_host_file{src,dst}, "
+    "write_text{path,text}, chroot_exec{argv,env?,stdout_to?}, "
+    "start_process{argv,env?}, wait_port{port}, "
+    "http_request{method,path,port?,headers,body,auth}. "
+    "Do NOT use ensure_dir/exec/file_exists or other named kinds; use mkdir, "
+    "start_process, http_request etc. Evidence entries must be literal file "
+    "paths that appear in facts/briefing, not description strings. "
     "binary_http_hints are strings extracted from binaries and can name "
-    "service launch commands; rc_scripts/inittab_lines are startup entries."
+    "service launch commands; rc_scripts/inittab_lines are startup entries. "
+    "Before chroot_exec/start_process, copy an appropriate host qemu-*-static "
+    "into /qemu-*-static with copy_host_file if the rootfs lacks one. "
+    "elf_arch_hints state the target architecture; choose the matching qemu. "
+    "chroot_exec argv is the target program only: the executor automatically "
+    "prepends the rootfs qemu-*-static, so never include qemu in argv. "
+    "Use start_process for a daemon/long-running service; use chroot_exec for "
+    "one-shot commands."
 )
 
 
@@ -71,6 +86,8 @@ class AdapterComposer:
                     for h in staged_result.get("briefing", {}).get(
                         "binary_http_hints", [])[:20]
                 ],
+                "elf_arch_hints": staged_result.get("briefing", {}).get(
+                    "elf_arch_hints", []),
             },
             "goal": "propose a bootstrap/auth adapter for the main HTTP/JNAP service",
         }

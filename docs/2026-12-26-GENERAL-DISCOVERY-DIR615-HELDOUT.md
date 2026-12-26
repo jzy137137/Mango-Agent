@@ -41,3 +41,20 @@ httpd SHA256 = `2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519
   - 还未被 AdapterExecutor 执行/验收
 - **剩余 gaps**：composer 的通用 prompt 没列 executor 支持 kinds；AdapterExecutor 仍硬编码
   qemu-arm-static，DIR-615 是 MIPS（需要 qemu-mips-static）
+
+
+## 补充（goal round 1）：qemu 泛化 + allowed step kinds → DIR-615 HTTP 服务启动
+
+- 添加 ELF e_machine 检测 → `elf_arch_hints` 对 DIR-615 得到 `MIPS-32-big-endian`
+- `AdapterExecutor._qemu_args` 自动扫描 rootfs `qemu-*-static`，不再写死 qemu-arm
+- AdapterComposer prompt 明确 allowed step kinds、chroot_exec 自动 prepend qemu（argv 不要含 qemu）、
+  long-running 用 start_process；并带 elf_arch_hints
+- DeepSeek 新草案3: 5 actions（prepare_runtime_dirs / start_httpd(copy_host_file qemu-mips + start_process /sbin/httpd)
+  / wait_httpd_port / satisfy_admin_auth_dependency / authenticated_http_request）
+- 实际执行第1次：`mkdir /var/run` 报 NotADirectoryError——DIR-615 `/var` 是 0 字节占位文件；
+  加通用 `mkdir`修复（0-byte ancestor -> unlink 再建目录），第2次执行：
+  - `status=executed`，无失败、无 rollback
+  - HTTP GET / → 200，body 是 D-Link LOGIN 页面
+  - **但 auth="admin" 只是无效 header；HTTP 200 只是登录页，不是认证成功**
+  - 所以 held-out 已到“HTTP 服务启动并可访问”，尚未“authenticated acceptance”
+- 线上调用：2次 compose（2053 + 2052 tokens，after prompt fix本轮的草案3）

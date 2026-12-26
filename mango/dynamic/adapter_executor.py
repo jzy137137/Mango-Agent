@@ -133,8 +133,20 @@ class AdapterExecutor:
 
     def step_mkdir(self, args):
         path = resolve_in_rootfs(self.root, args["path"])
+        removed = []
+        probe = path
+        while probe != self.root:
+            if probe.exists() and not probe.is_dir():
+                if probe.is_file() and probe.stat().st_size == 0:
+                    probe.unlink()
+                    removed.append(str(probe.relative_to(self.root)))
+                    break
+                raise AdapterStepError(
+                    f"path component is a non-directory file: {probe}")
+            probe = probe.parent
         path.mkdir(parents=True, exist_ok=True)
-        return {"ok": True, "path": str(args["path"])}
+        return {"ok": True, "path": str(args["path"]),
+                **({"removed_empty_files": removed} if removed else {})}
 
     def step_symlink(self, args):
         link_arg, target = args["link"], args["target"]
@@ -191,10 +203,11 @@ class AdapterExecutor:
         return {"ok": True, "path": args["path"], "bytes": path.stat().st_size}
 
     def _qemu_args(self, argv):
-        qemu = self.root / "qemu-arm-static"
-        if not qemu.exists():
-            raise AdapterStepError("qemu-arm-static missing in rootfs")
-        return ["chroot", str(self.root), "/qemu-arm-static", *argv]
+        candidates = sorted(self.root.glob("qemu-*-static"))
+        if not candidates:
+            raise AdapterStepError("qemu-*-static missing in rootfs")
+        qemu = candidates[0]
+        return ["chroot", str(self.root), "/" + qemu.name, *argv]
 
     def step_chroot_exec(self, args):
         argv = args.get("argv") or []

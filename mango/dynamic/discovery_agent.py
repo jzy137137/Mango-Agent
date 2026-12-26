@@ -516,6 +516,25 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
             "httpd", glob="**/*", limit=20)["matches"]
     except Exception:
         binary_http_hints = []
+    elf_arch_hints = []
+    for p in all_files:
+        if not (p.name in ("httpd", "lighttpd", "busybox", "dropbear")
+                or "httpd" in p.name.lower()):
+            continue
+        try:
+            data = p.read_bytes()[:24]
+        except OSError:
+            continue
+        if data[:4] != b"\x7fELF" or len(data) < 20:
+            continue
+        endian_name = "big-endian" if data[5] == 2 else "little-endian"
+        machine = int.from_bytes(data[18:20], "big" if data[5] == 2 else "little")
+        arch = {3: "x86", 8: "MIPS", 20: "PowerPC", 21: "PowerPC64",
+                40: "ARM", 183: "AArch64", 62: "x86_64"}.get(
+                    machine, f"ELF-machine-{machine}")
+        width = "32" if data[4] == 1 else "64"
+        elf_arch_hints.append({"path": p.relative_to(root).as_posix(),
+                               "arch": f"{arch}-{width}-{endian_name}"})
     return {
         "all_files_count": len(all_files),
         "keyword_files": keyword_files[:80],
@@ -524,6 +543,7 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
         "rc_scripts": rc_scripts,
         "inittab_lines": inittab_lines,
         "binary_http_hints": binary_http_hints,
+        "elf_arch_hints": elf_arch_hints[:30],
         "dangling_symlinks": dangling[:50],
         "system_defaults_admin_lines": defaults_snippet,
         "jnap_action_urls": jnap_actions,

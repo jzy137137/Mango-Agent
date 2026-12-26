@@ -66,7 +66,22 @@ class TestAdapterExecutor(unittest.TestCase):
             {"kind": "start_process", "args": {"argv": ["/usr/sbin/tr069"]}}]}]}
         result = AdapterExecutor(self.root).run(adapter)
         self.assertEqual(result["status"], "step_failed")
-        self.assertIn("qemu-arm-static missing", result["history"][0]["error"])
+        self.assertIn("qemu-*-static missing", result["history"][0]["error"])
+
+    def test_qemu_arch_is_auto_detected(self):
+        (self.root / "qemu-mips-static").write_text("fake", encoding="utf-8")
+        args = AdapterExecutor(self.root)._qemu_args(["/bin/true"])
+        self.assertEqual(args[:3], ["chroot", str(self.root), "/qemu-mips-static"])
+
+    def test_mkdir_replaces_zero_byte_placeholder_file(self):
+        (self.root / "var").write_text("", encoding="utf-8")
+        adapter = {"actions": [{"name": "a", "steps": [
+            {"kind": "mkdir", "args": {"path": "/var/run"}}]}]}
+        result = AdapterExecutor(self.root).run(adapter)
+        self.assertEqual(result["status"], "executed")
+        self.assertTrue((self.root / "var/run").is_dir())
+        self.assertEqual(result["history"][0]["result"]["removed_empty_files"],
+                         ["var"])
 
     def test_preflight_catches_missing_copy_source_and_executable(self):
         adapter = {"actions": [{"name": "a", "steps": [

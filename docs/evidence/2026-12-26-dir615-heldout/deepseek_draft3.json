@@ -1,0 +1,179 @@
+{
+  "status": "adapter_proposed",
+  "adapter": {
+    "name": "httpd_bootstrap_auth_adapter",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin authentication, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_pid",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create runtime directories required by httpd and its pid file.",
+        "preconditions": [],
+        "effect": "Ensures /var/run and /tmp exist for httpd runtime state.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "sbin/wsccmd",
+          "sbin/timer"
+        ]
+      },
+      {
+        "name": "start_httpd",
+        "description": "Launch the main HTTP daemon using the observed binary path.",
+        "preconditions": [
+          "prepare_runtime_dirs"
+        ],
+        "effect": "Starts httpd as a long-running process.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mips-static",
+              "dst": "/qemu-mips-static"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/httpd"
+              ],
+              "env": {}
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "sbin/rc",
+          "sbin/timer"
+        ]
+      },
+      {
+        "name": "wait_httpd_port",
+        "description": "Wait for the HTTP service to begin listening.",
+        "preconditions": [
+          "start_httpd"
+        ],
+        "effect": "Blocks until the HTTP port is reachable.",
+        "steps": [
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd"
+        ]
+      },
+      {
+        "name": "satisfy_admin_auth_dependency",
+        "description": "Create the missing admin authentication directory referenced by shutdown hooks.",
+        "preconditions": [
+          "prepare_runtime_dirs"
+        ],
+        "effect": "Creates /etc/ath so admin-auth related runtime paths can exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/etc/ath"
+            }
+          }
+        ],
+        "evidence": [
+          "etc/rc.d/rcS"
+        ]
+      },
+      {
+        "name": "authenticated_http_request",
+        "description": "Send an authenticated request to the main HTTP service after startup and auth dependency setup.",
+        "preconditions": [
+          "wait_httpd_port",
+          "satisfy_admin_auth_dependency"
+        ],
+        "effect": "Reaches an authenticated HTTP endpoint.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": "admin"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "etc/rc.d/rcS"
+        ]
+      }
+    ],
+    "other": {}
+  },
+  "warnings": [
+    "prepare_runtime_dirs: evidence path does not exist: sbin/httpd",
+    "prepare_runtime_dirs: evidence path does not exist: sbin/wsccmd",
+    "prepare_runtime_dirs: evidence path does not exist: sbin/timer",
+    "start_httpd: evidence path does not exist: sbin/httpd",
+    "start_httpd: evidence path does not exist: sbin/rc",
+    "start_httpd: evidence path does not exist: sbin/timer",
+    "wait_httpd_port: evidence path does not exist: sbin/httpd",
+    "satisfy_admin_auth_dependency: evidence path does not exist: etc/rc.d/rcS",
+    "authenticated_http_request: evidence path does not exist: sbin/httpd",
+    "authenticated_http_request: evidence path does not exist: etc/rc.d/rcS"
+  ],
+  "accepted": false,
+  "online_usage": {
+    "calls": 1,
+    "total_tokens": 2052,
+    "usages": [
+      {
+        "round": 1,
+        "elapsed_s": 3.6,
+        "prompt_tokens": 1214,
+        "completion_tokens": 838,
+        "total_tokens": 2052,
+        "prompt_tokens_details": {
+          "cached_tokens": 128
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 128,
+        "prompt_cache_miss_tokens": 1086
+      }
+    ]
+  }
+}
