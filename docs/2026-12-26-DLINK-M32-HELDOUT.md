@@ -1,0 +1,32 @@
+# D-Link M32 1.11B02 blind test：ARM64 新布局，失败在 start_http_service
+
+日期：2026-12-26。目标 D-Link M32 1.11B02，ARM64 aarch64；
+从 `.decrypted.bin` offset 5111984 新解 clean rootfs。
+
+## 结果：失败
+
+| 阶段 | 结果 |
+|---|---|
+| StagedDiscovery | facts_extracted，service_script usr/etc/rcS，50.8s |
+| AdapterComposer | adapter_proposed；1 call / 5847 tokens |
+| AutoRepairLoop | 4 attempts / 3 calls / 20999 tokens；先 preflight 修 qemu source，后 3 轮 start_http_service 失败 |
+| RuntimeProbeAgent | profile_proposed（copy_tree etc->/tmp/etc,var->/tmp/var; br0 192.168.123.254; start httpd; host；/main.html），未验证 |
+| 验收 | 未 accepted |
+
+## 细节
+
+- `/usr/etc/rcS` 会把 /etc、/var 复制到 /tmp，再 mount ramfs 等（runtime 可写目录逻辑）。
+- `/usr/bin/httpd` 在 AutoRepairLoop 里直接执行（qemu-aarch64）返回 rc=255，无输出；
+  改 chroot_exec 也 rc=255。下一轮又回到 start_process。DeepSeek 没修掉。
+- 后续手动 `chroot ... /qemu-aarch64-static /usr/bin/httpd --help` 返回 0 无输出（与 loop 的 255 不一致，原因待查）。
+- init.d 里没搜到直接 httpd 引用；whttpd.cnf 实际是 OpenSSL cert 配置。
+- RuntimeProbeAgent 的候选 profile 是 v0 启发式（rcS copy 行 + LAN IP），未证明能修好。
+
+## 成本
+
+DeepSeek: compose 1 call/5847 + AutoRepairLoop 3 calls/20999 = **4 calls / 26846 tokens**。
+
+## 结论
+
+当前工具对 D-Link M32 尚不能自动完成；阶段从“执行 httpd 命令”就已失败。
+下一步需调查 `/usr/bin/httpd` 在 qemu-aarch64 chroot 中 rc=255 的原因（可能缺参数/运行时目录/配置或环境差异）。

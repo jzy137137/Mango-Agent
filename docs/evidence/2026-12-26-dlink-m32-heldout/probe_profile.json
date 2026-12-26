@@ -1,0 +1,80 @@
+{
+  "status": "profile_proposed",
+  "profile": {
+    "id": "probe-32cbee0be4",
+    "source": "runtime_probe_agent_v0",
+    "signature": [
+      "etc",
+      "usr/bin/httpd",
+      "var"
+    ],
+    "match_threshold": 0.8,
+    "required_steps": [
+      "copy_tree /etc -> /tmp/etc",
+      "copy_tree /var -> /tmp/var",
+      "{\"kind\": \"ensure_dummy_interface\", \"args\": {\"name\": \"br0\", \"cidr\": \"192.168.123.254/24\"}}",
+      "start_process /usr/bin/httpd",
+      "wait_port host=192.168.123.254 port=80",
+      "{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/main.html\", \"port\": 80, \"host\": \"192.168.123.254\"}}"
+    ],
+    "host_assets": [],
+    "probe_steps": [
+      {
+        "kind": "copy_tree",
+        "args": {
+          "src": "/etc",
+          "dst": "/tmp/etc"
+        }
+      },
+      {
+        "kind": "copy_tree",
+        "args": {
+          "src": "/var",
+          "dst": "/tmp/var"
+        }
+      },
+      {
+        "kind": "ensure_dummy_interface",
+        "args": {
+          "name": "br0",
+          "cidr": "192.168.123.254/24"
+        }
+      },
+      {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/usr/bin/httpd"
+          ]
+        }
+      },
+      {
+        "kind": "wait_port",
+        "args": {
+          "port": 80,
+          "host": "192.168.123.254"
+        }
+      },
+      {
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/main.html",
+          "port": 80,
+          "host": "192.168.123.254"
+        }
+      }
+    ],
+    "notes": [
+      "init/profile cp hint: /etc",
+      "init/profile cp hint: /var",
+      "LAN address evidence: 192.168.123.254",
+      "HTTP server listens on 192.168.123.254; wait_port/http_request need host=192.168.123.254."
+    ]
+  },
+  "evidence": [
+    "init/profile cp hint: /etc",
+    "init/profile cp hint: /var",
+    "LAN address evidence: 192.168.123.254"
+  ]
+}
