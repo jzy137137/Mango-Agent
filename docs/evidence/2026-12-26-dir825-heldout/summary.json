@@ -1,0 +1,40 @@
+{
+  "target": "D-Link DIR-825 Rev.B 2.10WWB01 (MIPS)",
+  "rootfs": "dir825-heldout/rootfs (rootfs2 symlink-fixed)",
+  "httpd_sha256": "6e6b2590d291be3c0cadea95e2dd82ee0b28c7e0c9802511bda970f5d97c508f",
+  "staged": {
+    "service_script": "etc/rc.d/rcS",
+    "elapsed_s": 33.2
+  },
+  "online_ledger": {
+    "calls": 3,
+    "total_tokens": 10490
+  },
+  "final_result": "accepted",
+  "acceptance": {
+    "present": true,
+    "passed": true,
+    "checks": [
+      {
+        "kind": "http_body_contains",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "kind": "file_exists",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  },
+  "iterations": [
+    "adapter1 wrong /usr/sbin/httpd + /var placeholder",
+    "adapter2 qemu-mips + /sbin/httpd; after heal symlinks/rootfs2 and br0+www root, GET login.asp 200; wrong POST /login.asp failed",
+    "adapter3 uses POST /login.cgi with base64 fields -> accepted"
+  ],
+  "caveats": [
+    "br0 dummy was manually configured (derived from previous DIR825 notes)",
+    "login form fields were manually extracted from login.asp and passed as verified_observations",
+    "AutoRepairLoop class unit-tested; this live run used the same build_repair_messages/online client flow via host orchestration"
+  ]
+}

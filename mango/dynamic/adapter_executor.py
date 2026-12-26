@@ -52,6 +52,36 @@ def cleanup_new_sysv_shm(before: set[str]) -> list[str]:
     return new
 
 
+def heal_placeholder_symlinks(root) -> list[dict]:
+    """Restore symlinks that an unpacker stored as small text placeholders."""
+    root = Path(root).resolve()
+    fixed = []
+    for p in root.rglob("*"):
+        if not p.is_file() or p.is_symlink():
+            continue
+        try:
+            if p.stat().st_size > 256:
+                continue
+            data = p.read_bytes()
+        except OSError:
+            continue
+        if not data or b"\x00" in data or b"\n" in data:
+            continue
+        text = data.decode("utf-8", "ignore").strip()
+        if not text:
+            continue
+        target = (root / text.lstrip("/")) if text.startswith("/") else (p.parent / text)
+        if target != p and target.exists():
+            rel = p.relative_to(root).as_posix()
+            try:
+                p.unlink()
+                os.symlink(text, p)
+                fixed.append({"path": rel, "target": text})
+            except OSError:
+                pass
+    return fixed
+
+
 def evaluate_acceptance(adapter: dict, history: list[dict], root=None) -> dict:
     """Evaluate explicit acceptance checks over executed step history.
 
@@ -209,21 +239,39 @@ class AdapterExecutor:
         return fn(args)
 
     def step_mkdir(self, args):
-        path = resolve_in_rootfs(self.root, args["path"])
         removed = []
-        probe = path
-        while probe != self.root:
-            if probe.exists() and not probe.is_dir():
-                if probe.is_file() and probe.stat().st_size == 0:
-                    probe.unlink()
-                    removed.append(str(probe.relative_to(self.root)))
+        converted = []
+        for _ in range(8):
+            path = resolve_in_rootfs(self.root, args["path"])
+            probe = path
+            blocker = None
+            while probe != self.root:
+                if probe.exists() and not probe.is_dir():
+                    blocker = probe
                     break
-                raise AdapterStepError(
-                    f"path component is a non-directory file: {probe}")
-            probe = probe.parent
-        path.mkdir(parents=True, exist_ok=True)
-        return {"ok": True, "path": str(args["path"]),
-                **({"removed_empty_files": removed} if removed else {})}
+                probe = probe.parent
+            if blocker is None:
+                path.mkdir(parents=True, exist_ok=True)
+                return {"ok": True, "path": str(args["path"]),
+                        **({"removed_empty_files": removed} if removed else {}),
+                        **({"converted_path_placeholders": converted}
+                           if converted else {})}
+            if blocker.is_file():
+                rel = str(blocker.relative_to(self.root))
+                if blocker.stat().st_size == 0:
+                    blocker.unlink()
+                    removed.append(rel)
+                    continue
+                if blocker.stat().st_size <= 256:
+                    raw = blocker.read_bytes().decode("utf-8", "ignore").strip()
+                    if raw and "/" in raw and "\n" not in raw:
+                        blocker.unlink()
+                        os.symlink(raw, blocker)
+                        converted.append({"path": rel, "target": raw})
+                        continue
+            raise AdapterStepError(
+                f"path component is a non-directory file: {blocker}")
+        raise AdapterStepError(f"too many placeholder conversions: {args['path']}")
 
     def step_symlink(self, args):
         link_arg, target = args["link"], args["target"]
@@ -430,6 +478,8 @@ def main(argv=None) -> int:
     parser.add_argument("--allow-unsandboxed", action="store_true")
     parser.add_argument("--allow-host-source", action="append", default=None,
                         help="extra allowed absolute prefix for copy_host_file")
+    parser.add_argument("--heal-placeholders", action="store_true",
+                        help="restore symlinks stored as small text placeholders")
     parser.add_argument("--result", default="")
     args = parser.parse_args(argv)
     adapter = json.loads(Path(args.adapter).read_text(encoding="utf-8-sig"))
@@ -464,6 +514,10 @@ def main(argv=None) -> int:
     shm_before = sysv_shm_ids() if snap else set()
     if snap:
         snap.create()
+        if args.heal_placeholders:
+            healed = heal_placeholder_symlinks(args.rootfs)
+            if healed:
+                print(f"[adapter_executor] healed {len(healed)} placeholder symlinks")
     exe = AdapterExecutor(
         args.rootfs, allowed_host_source_prefixes=allowed_prefixes)
     try:

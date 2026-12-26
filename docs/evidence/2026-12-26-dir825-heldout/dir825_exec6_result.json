@@ -1,0 +1,158 @@
+{
+  "status": "step_failed",
+  "elapsed_s": 0.5,
+  "failed_action": "reach_authenticated_request",
+  "history": [
+    {
+      "action_index": 0,
+      "action": "prepare_runtime_dirs",
+      "step_index": 0,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/tmp"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/tmp"
+      }
+    },
+    {
+      "action_index": 0,
+      "action": "prepare_runtime_dirs",
+      "step_index": 1,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/var/run"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/var/run"
+      }
+    },
+    {
+      "action_index": 1,
+      "action": "bootstrap_nvram_conf",
+      "step_index": 0,
+      "step": {
+        "kind": "copy_file",
+        "args": {
+          "src": "/etc/nvram.default",
+          "dst": "/var/etc/nvram.conf"
+        }
+      },
+      "result": {
+        "ok": true,
+        "src": "/etc/nvram.default",
+        "dst": "/var/etc/nvram.conf"
+      }
+    },
+    {
+      "action_index": 2,
+      "action": "install_qemu_static",
+      "step_index": 0,
+      "step": {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/usr/bin/qemu-mips-static",
+          "dst": "/qemu-mips-static"
+        }
+      },
+      "result": {
+        "ok": true,
+        "src": "/usr/bin/qemu-mips-static",
+        "dst": "/qemu-mips-static"
+      }
+    },
+    {
+      "action_index": 3,
+      "action": "start_httpd",
+      "step_index": 0,
+      "step": {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/sbin/httpd",
+            "-h",
+            "/www",
+            "-p",
+            "80"
+          ],
+          "env": {}
+        }
+      },
+      "result": {
+        "ok": true,
+        "pid": 12874,
+        "log": "/tmp/adapter-proc-xlssn1g5.log"
+      }
+    },
+    {
+      "action_index": 3,
+      "action": "start_httpd",
+      "step_index": 1,
+      "step": {
+        "kind": "wait_port",
+        "args": {
+          "port": 80
+        }
+      },
+      "result": {
+        "ok": true,
+        "port": 80
+      }
+    },
+    {
+      "action_index": 4,
+      "action": "reach_authenticated_request",
+      "step_index": 0,
+      "step": {
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/login.asp",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      },
+      "result": {
+        "ok": true,
+        "status": 200,
+        "body": "<html>\n<head>\n<link rel=\"STYLESHEET\" type=\"text/css\" href=\"css_router.css\">\n<title>D-LINK CORPORATION, INC | WIRELESS ROUTER | LOGIN</title>\n<meta http-equiv=Content-Type content=\"text/html; charset=UTF-8\">\n<script type=\"text/javascript\" src=\"lang_en.js\"></script>\n<script language=\"Javascript\" src=\"public.js\"></script>\n<script language=\"JavaScript\">\nvar submit_button_flag = true;\nfunction encode_base64(psstr) {\nreturn encode(psstr,psstr.length); \n}\nfunction encode (psstrs, iLen) {\nvar map1=\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/\";\nvar oDataLen = (iLen*4+2)/3;\nvar oLen = ((iLen+2)/3)*4;\nvar out='';\nvar ip = 0;\nvar op = 0;\nwhile (ip < iLen) {\nvar xx = psstrs.charCodeAt(ip++);\nvar yy = ip < iLen ? psstrs.charCodeAt(ip++) : 0;\nvar zz = ip < iLen ? psstrs.charCodeAt(ip++) : 0;\nvar aa = xx >>> 2;\nvar bb = ((xx & 3) << 4) | (yy >>> 4);\nvar cc = ((yy & 0xf) << 2) | (zz >>> 6);\nvar dd = zz & 0x3F;\nout += map1.charAt(aa);\nop++;\nout += map1.charAt(bb);\nop++;\nout += op < "
+      }
+    },
+    {
+      "action_index": 4,
+      "action": "reach_authenticated_request",
+      "step_index": 1,
+      "step": {
+        "kind": "http_request",
+        "args": {
+          "method": "POST",
+          "path": "/login.asp",
+          "port": 80,
+          "headers": {
+            "Content-Type": "application/x-www-form-urlencoded"
+          },
+          "body": "username=admin&password=admin",
+          "auth": null
+        }
+      },
+      "error": "RemoteDisconnected: Remote end closed connection without response"
+    }
+  ],
+  "process_tails": [
+    {
+      "pid": 12874,
+      "returncode": -15,
+      "output": ""
+    }
+  ],
+  "cleaned_shm": [],
+  "rolled_back": true
+}
