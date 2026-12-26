@@ -88,3 +88,14 @@
 
 下一步方向：给通用 `rootfs_briefing`（通用关键词索引）/更强的分阶段 prompt，或换更大模型；
 但在这台机器上本轮已把 7B 路径走到底。
+
+
+### Run 7（briefing 后）— 找到 service_httpd.sh，但仍未收敛
+
+加了通用 `build_rootfs_briefing` 后（keyword_files / init_scripts / dangling_symlinks
+/ system_defaults_admin_lines / jnap_action_urls），第 7 次（16轮，693.6s）模型：
+- 直接从 `etc/init.d` 开始，找到并读完 `service_httpd.sh`（可见 `/usr/sbin/tr069`）
+- 仍随后重复 read_text 12 次，budget_exhausted，未 emit adapter
+
+结论：briefing 提高了首轮方向正确性，但 7B 依然不能稳定把多轮工具结果归纳成 adapter；
+7 次 live 全为 budget_exhausted（0 adapter）。证据已加入本轮目录。

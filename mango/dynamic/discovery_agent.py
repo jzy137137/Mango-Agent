@@ -23,6 +23,7 @@ from pathlib import Path
 from mango.dynamic.runtime_agent import (
     RuntimeAgentError, chat_completion, extract_json_object,
 )
+from mango.dynamic.jnap_endpoints import discover_action_urls
 
 
 class DiscoveryWorkspace:
@@ -198,6 +199,7 @@ class DiscoveryAgent:
         self.log = log or (lambda *a, **k: None)
         self.chat = chat or chat_completion
         self.trace: list[dict] = []
+        self.briefing = build_rootfs_briefing(workspace)
 
     @staticmethod
     def _brief(result, limit=900) -> str:
@@ -340,6 +342,7 @@ class DiscoveryAgent:
                 "goal": self.goal,
                 "root": str(self.workspace.root),
                 "top_level": top_names,
+                "briefing": self.briefing,
                 "recent_trace": tail,
                 "blocked_calls": blocked,
                 "last_successful_observation": last_success,
@@ -407,6 +410,61 @@ class DiscoveryAgent:
         return {"status": "budget_exhausted", "rounds": len(self.trace),
                 "elapsed_s": round(time.time() - started, 1),
                 "trace": self.trace}
+
+
+def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
+    """Generic heuristic index (no target-specific names) to seed the model."""
+    root = workspace.root
+    priority = ("init.d", "system_default", "auth", "login", "passwd",
+                "jnap", "syscfg", "sysevent", "lighttpd", "nginx", "uhttpd",
+                "http", "server", "network", "config")
+    all_files = [p for p in root.rglob("*")
+                 if p.is_file() or p.is_symlink()]
+    keyword_files = []
+    for p in all_files:
+        rel = p.relative_to(root).as_posix()
+        if any(word in rel.lower() for word in priority):
+            keyword_files.append({"path": rel, "is_symlink": p.is_symlink(),
+                                  "size": p.lstat().st_size})
+    init_dir = root / "etc/init.d"
+    init_scripts = []
+    if init_dir.is_dir():
+        init_scripts = sorted(p.name for p in init_dir.iterdir())[:100]
+    dangling = []
+    for p in all_files:
+        if not p.is_symlink():
+            continue
+        try:
+            target = os.readlink(p)
+        except OSError:
+            continue
+        resolved = (root / target.lstrip("/")) if target.startswith("/") else (p.parent / target)
+        if not resolved.exists():
+            dangling.append({"path": p.relative_to(root).as_posix(),
+                             "target": target})
+    defaults_snippet = []
+    defaults = root / "etc/system_defaults"
+    if defaults.is_file():
+        try:
+            lines = defaults.read_text(encoding="utf-8", errors="ignore").splitlines()
+            defaults_snippet = [x.strip()[:300] for x in lines
+                                if any(k in x.lower() for k in
+                                       ("http_admin", "admin_password"))][:20]
+        except OSError:
+            pass
+    try:
+        jnap_actions = discover_action_urls(root)[:40]
+    except Exception:
+        jnap_actions = []
+    return {
+        "all_files_count": len(all_files),
+        "keyword_files": keyword_files[:80],
+        "init_scripts": init_scripts,
+        "dangling_symlinks": dangling[:50],
+        "system_defaults_admin_lines": defaults_snippet,
+        "jnap_action_urls": jnap_actions,
+        "note": "generic keyword index; read candidate files to confirm",
+    }
 
 
 def main(argv=None) -> int:
