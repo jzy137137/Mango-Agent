@@ -77,6 +77,44 @@ class TestCoverageFeedback(unittest.TestCase):
             self.assertFalse(doc["chains"][0]["positive"])
             self.assertEqual(len(doc["chains"][0]["steps"]), 2)
 
+    def test_schema_type_mutations_after_invalid_string(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            req = {"param": "x", "value": "abc", "body": "x=abc"}
+            dynamic = {
+                "measurements": {"rootfs": tmp, "binary": "httpd"},
+                "results": [{
+                    "function": "formTest", "chain_index": 0,
+                    "verdict": "dynamic_no_crash", "sink_category": "bof",
+                    "source_param": "x",
+                    "rows": [{"req": req,
+                              "result": {"status": "no-crash",
+                                         "resp": "_ErrorInvalidInput: "
+                                                 "Invalid string member value"}}]}],
+            }
+            (folder / "dynamic.json").write_text(
+                json.dumps(dynamic), encoding="utf-8")
+            calls = []
+
+            def fake_collect(request, **kwargs):
+                calls.append(request["value"])
+                if request["value"] == "0":
+                    return {"ok": True, "pcs": {1, 2}, "exit": -11}
+                return {"ok": True, "pcs": {1}, "exit": None}
+
+            with mock.patch.object(cf.dynamic_coverage, "collect_for_request",
+                                   side_effect=fake_collect):
+                doc = cf.run_for_folder(folder, max_length=4096,
+                                        max_rounds=4, log=lambda *a: None)
+            chain = doc["chains"][0]
+            self.assertTrue(chain["positive"])
+            self.assertEqual(chain["schema_hint"]["kind"], "type_mismatch")
+            self.assertTrue(any(m.get("type") == "integer" and
+                                m.get("status") == "crash"
+                                for m in chain["schema_mutations"]))
+            self.assertEqual(calls[0], "abc")
+            self.assertIn("0", calls)
+
 
 if __name__ == "__main__":
     unittest.main()

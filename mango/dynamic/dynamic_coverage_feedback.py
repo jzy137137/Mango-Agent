@@ -16,6 +16,7 @@ from pathlib import Path
 
 from mango.dynamic import dynamic_coverage
 from mango.dynamic import dynamic_rules
+from mango.dynamic.request_oracle import schema_hints, typed_variants
 
 SCHEMA = "mango-coverage-feedback/1"
 
@@ -58,6 +59,13 @@ def _row_status(result: dict) -> str:
     if dynamic_rules.is_crash_code(result.get("exit")):
         return "crash"
     return "ok" if result.get("ok") else "error"
+
+
+def _variant_text(variant: dict) -> str:
+    value = variant.get("value")
+    if variant.get("type") == "string":
+        return str(value)
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
 def _positive_from_guard_probe(folder: Path) -> set[int]:
@@ -138,6 +146,43 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
             doc["error"] = base.get("error") or "base coverage collection failed"
             document["chains"].append(doc)
             continue
+        hint = None
+        for row in rows:
+            outcome = row.get("result") or {}
+            hint = schema_hints(outcome.get("resp") or "")
+            if hint:
+                break
+        if hint:
+            doc["schema_hint"] = hint
+            mutations = []
+            for variant in typed_variants(value):
+                candidate = with_value(request, _variant_text(variant))
+                try:
+                    got = dynamic_coverage.collect_for_request(
+                        candidate, arch=arch, rootfs=rootfs, binary=binary,
+                        host=host, port=port, bootstrap_path=bootstrap_path,
+                        timeout=timeout, dfilter=dfilter)
+                except Exception as exc:                      # noqa: BLE001
+                    mutations.append({"type": variant.get("type"),
+                                      "error": repr(exc)})
+                    continue
+                pcs = set(got.get("pcs") or [])
+                new_pcs = pcs - seen
+                status = _row_status(got)
+                mutations.append({
+                    "type": variant.get("type"), "value": _variant_text(variant)[:80],
+                    "pcs": len(pcs), "new_pcs": len(new_pcs),
+                    "status": status, "bytes": got.get("bytes")})
+                log(f"      schema {variant.get('type')} -> pcs={len(pcs)} "
+                    f"new={len(new_pcs)} status={status}")
+                if status == "crash":
+                    doc["positive"] = True
+                    break
+                seen |= pcs
+            doc["schema_mutations"] = mutations
+            if doc.get("positive"):
+                document["chains"].append(doc)
+                continue
         for _ in range(max(0, int(max_rounds))):
             next_len = min(int(max_length), current_len * 2)
             if next_len <= current_len:
