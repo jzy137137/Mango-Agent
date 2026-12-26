@@ -26,3 +26,14 @@
 - 手动测试 br1、/dev/mtd3 都没解决；strace 显示收到 GET 后 SIGSEGV (SEGV_ACCERR)，无明确缺失文件，只反复 newfstatat /jffs/nvram_war。
 - 启动 /sbin/rc 也没保持 httpd（5s 后无 qemu 进程）。
 - 结论：ASUS 尚未 accepted；下一缺口是 httpd 的 nvram/请求崩溃。
+
+
+## 后续诊断：httpd/lighttpd 共同缺 libwlcsm/NVRAM 初始化
+
+- strace httpd + GET: 收到请求后 newfstatat /jffs、/jffs/nvram_war（不存在），随后 SIGSEGV SEGV_ACCERR。
+- 用 firmware 自带 /usr/sbin/lighttpd + 最小 /tmp/lighttpd.conf（document-root /www, port 80）
+  启动后同样立刻 SIGSEGV(-11)，输出同样 `_netlink_recv_mesg ... socket is not initialized?`。
+- 该消息来自 liblibwlcsm.so；libnvram/libwlcsm 都依赖 Broadcom 内核/NVRAM 状态。
+- rootfs 没有 /data/nvramdefault*.txt（bin/nvram 字符串里有这些路径）。
+- /sbin/rc 在 chroot 中启动后 5s 无 qemu 进程（未保持服务）。
+- 结论：下一步需补 ASUS 默认 NVRAM 或 libwlcsm 的模拟/前置，否则 httpd/lighttpd 都会崩。

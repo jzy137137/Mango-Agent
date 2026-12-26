@@ -1,0 +1,117 @@
+{
+  "status": "step_failed",
+  "elapsed_s": 0.6,
+  "failed_action": "start_httpd",
+  "history": [
+    {
+      "action_index": 0,
+      "action": "prepare_runtime_dirs",
+      "step_index": 0,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "var"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "var"
+      }
+    },
+    {
+      "action_index": 0,
+      "action": "prepare_runtime_dirs",
+      "step_index": 1,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "tmp"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "tmp"
+      }
+    },
+    {
+      "action_index": 0,
+      "action": "prepare_runtime_dirs",
+      "step_index": 2,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "var/run"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "var/run"
+      }
+    },
+    {
+      "action_index": 1,
+      "action": "copy_qemu_static",
+      "step_index": 0,
+      "step": {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/usr/bin/qemu-arm-static",
+          "dst": "qemu-arm-static"
+        }
+      },
+      "result": {
+        "ok": true,
+        "src": "/usr/bin/qemu-arm-static",
+        "dst": "qemu-arm-static"
+      }
+    },
+    {
+      "action_index": 2,
+      "action": "start_httpd",
+      "step_index": 0,
+      "step": {
+        "kind": "write_text",
+        "args": {
+          "path": "/tmp/lighttpd.conf",
+          "text": "server.document-root = \"/www\"\nserver.port = 80\nserver.modules = (\"mod_access\", \"mod_staticfile\")\nserver.pid-file = \"/var/run/lighttpd.pid\"\nmimetype.assign = (\".html\" => \"text/html\", \".htm\" => \"text/html\", \".css\" => \"text/css\", \".js\" => \"application/javascript\", \".png\" => \"image/png\", \".jpg\" => \"image/jpeg\", \".gif\" => \"image/gif\", \".asp\" => \"text/html\")\nindex-file.names = (\"index.asp\", \"index.html\")\n"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/tmp/lighttpd.conf",
+        "bytes": 402
+      }
+    },
+    {
+      "action_index": 2,
+      "action": "start_httpd",
+      "step_index": 1,
+      "step": {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/usr/sbin/lighttpd",
+            "-f",
+            "/tmp/lighttpd.conf"
+          ]
+        }
+      },
+      "result": {
+        "ok": false,
+        "pid": 64152,
+        "returncode": -11,
+        "daemonized": false,
+        "output": "_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \nqemu: uncaught target signal 11 (Segmentation fault) - core dumped\n"
+      }
+    }
+  ],
+  "process_tails": [
+    {
+      "pid": 64152,
+      "returncode": -11,
+      "output": "_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \nqemu: uncaught target signal 11 (Segmentation fault) - core dumped\n"
+    }
+  ],
+  "cleaned_shm": [],
+  "rolled_back": true
+}
