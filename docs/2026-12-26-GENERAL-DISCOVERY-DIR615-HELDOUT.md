@@ -58,3 +58,17 @@ httpd SHA256 = `2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519
   - **但 auth="admin" 只是无效 header；HTTP 200 只是登录页，不是认证成功**
   - 所以 held-out 已到“HTTP 服务启动并可访问”，尚未“authenticated acceptance”
 - 线上调用：2次 compose（2053 + 2052 tokens，after prompt fix本轮的草案3）
+
+
+## 第2轮：DIR-615 authenticated acceptance 成功
+
+- 在第1轮 HTTP 200 登录页之后，读取 login.asp JS：字段 login_name/login_n/base64(admin)、login_pass/log_pass/base64("")。
+- 首次 POST /login.cgi 后 httpd 崩（qemu signal 11）；查原因需要 `var/etc/nvram.conf`：
+  - 创建 `var/run,var/tmp,tmp,var/log,var/etc,var/misc`
+  - 复制 `etc/nvram.default` → `var/etc/nvram.conf` chmod 0666
+- 重跑 adapter（httpd 启动）+ POST login.cgi：
+  - HTTP 200，body `<script>document.location.href = 'index.asp'</script>` → has_index.asp
+  - 随后 GET /index.asp → 200，4794B，包含 Internet Connection Setup Wizard，不是登录页
+- **DIR-615 held-out：authenticated acceptance 成功**。
+- 注意：nvram 准备、登录字段来自 `login.asp` 分析 + 之前 DIR-615 runtime 知识，**不是 DeepSeek 从头合成**；
+  所以它验证的是跨固件探索 pipeline 能到达该目标，而“全自动无提示”的通用性还有保留。
