@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 from mango.dynamic import dynamic_coverage_feedback, runtime_env
+from mango.observation import support_profiles
 
 SCHEMA = "mango-auto-loop/1"
 POSITIVE_VERDICTS = ("dynamic_crash", "dynamic_confirmed")
@@ -77,10 +78,32 @@ def run_for_folder(folder, *, rootfs: str | None = None,
             rootfs = ""
     if not rootfs:
         raise ValueError("auto-loop 需要 rootfs（参数 / dynamic.json measurements / report）")
-    host = str(host or dkw.get("host") or m.get("host") or "127.0.0.1")
-    port = int(port or dkw.get("port") or m.get("port") or 80)
+    profile, _profile_reason = support_profiles.match_profile(
+        rootfs, binary=dkw.get("binary"))
+    service = (profile or {}).get("service") or {}
+    defaults = (profile or {}).get("dynamic_defaults") or {}
+    if profile:
+        if not dkw.get("arch") and profile.get("arch"):
+            dkw["arch"] = profile["arch"]
+        if not dkw.get("bootstrap_path") and service.get("bootstrap"):
+            dkw["bootstrap_path"] = service["bootstrap"]
+        if not dkw.get("binary") and service.get("binary"):
+            candidate = Path(rootfs) / str(service["binary"]).lstrip("/")
+            if candidate.is_file():
+                dkw["binary"] = str(candidate)
+    host = str(host or dkw.get("host") or m.get("host")
+               or service.get("host") or "127.0.0.1")
+    port = int(port or dkw.get("port") or m.get("port")
+               or service.get("port") or 80)
+    if dfilter is None and defaults.get("dfilter"):
+        dfilter = defaults["dfilter"]
+    for key in ("timeout", "one_shot", "max_payloads"):
+        if key in defaults and key not in dkw:
+            dkw[key] = defaults[key]
 
     env_event: dict = {}
+    if profile:
+        env_event["profile"] = profile.get("name")
     cfmd_proc = None
     previous_qemu_env = os.environ.get("QEMU_SET_ENV")
     dynamic_result = None

@@ -118,6 +118,58 @@ class TestAutoLoop(unittest.TestCase):
             self.assertEqual(result["positive_chains"][0]["function"], "f")
             self.assertTrue(result["dynamic_ran"])
 
+    def test_service_profile_fills_dynamic_defaults(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "bin").mkdir()
+            (root / "bin/httpd").write_bytes(b"x")
+            captured = {}
+            profile = {
+                "name": "ac15-httpd", "arch": "armel",
+                "service": {"host": "192.168.0.1", "port": 80,
+                            "bootstrap": "/main.html", "binary": "bin/httpd"},
+                "dynamic_defaults": {"dfilter": "0x8000..0xefce0",
+                                     "timeout": 4.0, "one_shot": True,
+                                     "max_payloads": 6},
+            }
+
+            def fake_dyn(folder_arg, **kwargs):
+                captured.update(kwargs)
+                doc = {"measurements": {"rootfs": str(root),
+                                        "host": kwargs.get("host", "127.0.0.1"),
+                                        "port": kwargs.get("port", 80)},
+                       "results": []}
+                Path(folder_arg, "dynamic.json").write_text(json.dumps(doc))
+                return doc
+
+            with mock.patch.object(auto_loop.support_profiles, "match_profile",
+                                   return_value=(profile, "")), \
+                    mock.patch.object(auto_loop.runtime_env, "ensure_host_address",
+                                      return_value=True), \
+                    mock.patch.object(auto_loop.runtime_env, "ensure_proc_mounts"), \
+                    mock.patch.object(auto_loop.runtime_env, "clear_stale_qemu_httpd",
+                                      return_value=[]), \
+                    mock.patch.object(auto_loop.runtime_env, "detect_requirements",
+                                      return_value=[]), \
+                    mock.patch.object(auto_loop.runtime_env, "qemu_env", return_value={}), \
+                    mock.patch.object(dynamic_runner, "run_for_folder", fake_dyn), \
+                    mock.patch.object(auto_loop.dynamic_coverage_feedback,
+                                      "run_for_folder",
+                                      return_value={"positive_chains": [],
+                                                    "chains": []}) as cov:
+                result = auto_loop.run_for_folder(
+                    root, rootfs=root, run_dynamic=True, log=lambda *a: None)
+            self.assertEqual(captured["arch"], "armel")
+            self.assertEqual(captured["host"], "192.168.0.1")
+            self.assertEqual(captured["port"], 80)
+            self.assertEqual(captured["bootstrap_path"], "/main.html")
+            self.assertEqual(captured["binary"], str(root / "bin/httpd"))
+            self.assertEqual(captured["timeout"], 4.0)
+            self.assertTrue(captured["one_shot"])
+            self.assertEqual(captured["max_payloads"], 6)
+            self.assertEqual(cov.call_args.kwargs["dfilter"], "0x8000..0xefce0")
+            self.assertEqual(result["environment"]["profile"], "ac15-httpd")
+
 
 if __name__ == "__main__":
     unittest.main()

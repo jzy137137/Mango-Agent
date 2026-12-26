@@ -140,7 +140,8 @@ def qemu_env(rootfs, base: dict | None = None) -> dict:
     return env
 
 
-def start_cfmd(rootfs, *, timeout: float = 20.0, log=print):
+def start_cfmd(rootfs, *, timeout: float = 20.0, settle: float = 1.5,
+               log=print):
     """Start cfmd with nvram preload and wait for /var/cfm_socket.
 
     Returns ``(proc, log_path)``. ``proc`` is an arm-binfmt/qemu process and
@@ -167,6 +168,8 @@ def start_cfmd(rootfs, *, timeout: float = 20.0, log=print):
     while time.time() < deadline:
         if _is_socket(sock):
             log(f"[runtime-env] cfmd ready pid={proc.pid}")
+            if settle > 0:
+                time.sleep(settle)
             return proc, log_path
         if proc.poll() is not None:
             raise RuntimeEnvError(f"cfmd exited rc={proc.returncode} before socket")
