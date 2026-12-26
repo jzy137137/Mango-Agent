@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-26",
+  "result": "accepted/executed on clean LN1400 rootfs-discovery1 with snapshot",
+  "status": "executed",
+  "actions": 11,
+  "elapsed_s": 1.8,
+  "final_action": "verify_auth",
+  "final_http_status": 200,
+  "final_http_body": "{\n\"result\": \"OK\",\n\"output\": {\n\"isPasswordValid\": true\n}\n}",
+  "acceptance_evidence": "CheckAdminPassword3 returned result=OK, output.isPasswordValid=true",
+  "deepseek_generation_usage": {
+    "prompt_tokens": 1720,
+    "completion_tokens": 1447,
+    "total_tokens": 3167,
+    "elapsed_s": 6.3
+  },
+  "manual_patch_after_failure": "added http_request.port=8085 to verify_auth (it defaulted to 80 and got ConnectionRefused)",
+  "notes": [
+    "adapter was translated by DeepSeek from the known-good LN1400 runtime flow into allowed step kinds",
+    "executor executed all 11 actions/20 steps on clean rootfs; no step failed; no rollback happened",
+    "the target CheckAdminPassword3 accepted admin:admin (isPasswordValid true)"
+  ]
+}

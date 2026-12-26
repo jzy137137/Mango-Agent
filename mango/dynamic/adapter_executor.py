@@ -71,7 +71,7 @@ def resolve_parent_in_rootfs(root, path: str) -> Path:
 
 
 class AdapterExecutor:
-    SUPPORTED = {"mkdir", "symlink", "copy_file", "copy_host_file", "write_text",
+    SUPPORTED = {"mkdir", "symlink", "symlink_glob", "copy_file", "copy_host_file", "write_text",
                  "chroot_exec", "start_process", "wait_port", "http_request"}
 
     def __init__(self, rootfs, *, timeout=10, http_host="127.0.0.1",
@@ -149,6 +149,23 @@ class AdapterExecutor:
         os.symlink(target, link)
         return {"ok": True, "path": link_arg, "target": target}
 
+    def step_symlink_glob(self, args):
+        pattern = str(args["glob"]).lstrip("/")
+        dest = resolve_in_rootfs(self.root, args["dest_dir"])
+        dest.mkdir(parents=True, exist_ok=True)
+        matched = [p for p in self.root.glob(pattern) if p.is_file() or p.is_symlink()]
+        for src in matched:
+            link = dest / src.name
+            if link.is_symlink():
+                if os.readlink(link) == "/" + src.relative_to(self.root).as_posix():
+                    continue
+                link.unlink()
+            elif link.exists():
+                raise AdapterStepError(f"refuse to replace existing file: {link}")
+            os.symlink("/" + src.relative_to(self.root).as_posix(), link)
+        return {"ok": bool(matched), "matched": len(matched),
+                "dest_dir": args["dest_dir"]}
+
     def step_copy_file(self, args):
         src = resolve_in_rootfs(self.root, args["src"])
         dst = resolve_in_rootfs(self.root, args["dst"])
@@ -181,8 +198,10 @@ class AdapterExecutor:
 
     def step_chroot_exec(self, args):
         argv = args.get("argv") or []
+        env = dict(os.environ)
+        env.update({str(k): str(v) for k, v in (args.get("env") or {}).items()})
         result = subprocess.run(self._qemu_args(argv), capture_output=True,
-                                text=True, timeout=self.timeout)
+                                text=True, timeout=self.timeout, env=env)
         if args.get("stdout_to"):
             target = resolve_in_rootfs(self.root, args["stdout_to"])
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -196,9 +215,11 @@ class AdapterExecutor:
             raise AdapterStepError("start_process requires argv")
         log = tempfile.NamedTemporaryFile(prefix="adapter-proc-", suffix=".log",
                                           delete=False)
+        env = dict(os.environ)
+        env.update({str(k): str(v) for k, v in (args.get("env") or {}).items()})
         proc = subprocess.Popen(
             self._qemu_args(argv), stdout=log, stderr=subprocess.STDOUT,
-            start_new_session=True)
+            start_new_session=True, env=env)
         self._processes.append({"proc": proc, "log": log.name})
         time.sleep(0.5)
         rc = proc.poll()
@@ -208,7 +229,8 @@ class AdapterExecutor:
             text = Path(log.name).read_text(errors="replace")[-800:]
         except OSError:
             text = ""
-        return {"ok": False, "pid": proc.pid, "returncode": rc,
+        return {"ok": rc == 0, "pid": proc.pid, "returncode": rc,
+                "daemonized": rc == 0,
                 "output": text}
 
     def terminate_children(self):

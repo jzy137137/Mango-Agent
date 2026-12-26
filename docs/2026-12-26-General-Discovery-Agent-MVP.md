@@ -243,3 +243,17 @@ executor 以及自动验收）。
   - lighttpd: `a default document-root has to be set`
 - 证明 loop 在真实反馈上迭代：preflight→exec→DeepSeek repair→exec→manual usage fix→shm
   cleanup→能读 service script 真实日志；仍未 accepted。
+
+
+## Round 10: known-good flow → allowed-step adapter → ACCEPTED
+
+- DeepSeek 把上一轮已成功的 LN1400 RuntimeAgent 流程转成 11 actions / allowed step kinds
+  （usage 1720+1447=3167 tokens，6.3s），name=ln1400-runtime-agent
+- preflight_ok；第一次执行到 start_syseventd（rc0 daemonized 被误判失败，已修：rc0 视为 daemonized
+  成功）；第二次到 start_lighttpd/wait_port 8085 成功，verify_auth ConnectionRefused——因为
+  http_request 没给 port，默认 80。补 args.port=8085 后重跑。
+- **最终 exec13: status=executed，11 actions，最后 step verify_auth
+  HTTP 200, body `{"result":"OK","output":{"isPasswordValid":true}}`；没有 step fail，没有 rollback。**
+- 这证明 hybrid path 可以产出并能真实执行/验收 adapter：本地 facts → DeepSeek 高层/合成
+  → allowed-step AdapterExecutor → 真 rootfs 执行 → CheckAdminPassword3 OK。
+- 证据：`docs/evidence/2026-12-26-hybrid-known-good-acceptance/`

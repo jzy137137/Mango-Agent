@@ -79,6 +79,22 @@ class TestAdapterExecutor(unittest.TestCase):
         self.assertIn("copy_file source does not exist", text)
         self.assertIn("executable does not exist", text)
 
+    def test_symlink_glob(self):
+        try:
+            os.symlink("x", self.root / "linkprobe")
+        except OSError:
+            self.skipTest("symlink privilege unavailable")
+        (self.root / "lib").mkdir()
+        (self.root / "lib/libjnap_a.so").write_text("a", encoding="utf-8")
+        (self.root / "lib/libjnap_b.so").write_text("b", encoding="utf-8")
+        adapter = {"actions": [{"name": "a", "steps": [
+            {"kind": "symlink_glob",
+             "args": {"glob": "/lib/libjnap_*.so", "dest_dir": "/usr/sbin/tr069"}}]}]}
+        result = AdapterExecutor(self.root).run(adapter)
+        self.assertEqual(result["status"], "executed")
+        self.assertEqual(result["history"][0]["result"]["matched"], 2)
+        self.assertTrue((self.root / "usr/sbin/tr069/libjnap_a.so").is_symlink())
+
 
 if __name__ == "__main__":
     unittest.main()

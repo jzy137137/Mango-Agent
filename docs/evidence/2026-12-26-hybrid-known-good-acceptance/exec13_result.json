@@ -1,0 +1,351 @@
+{
+  "status": "executed",
+  "elapsed_s": 1.8,
+  "actions": 11,
+  "history": [
+    {
+      "action_index": 0,
+      "action": "install_qemu",
+      "step_index": 0,
+      "step": {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/usr/bin/qemu-arm-static",
+          "dst": "/qemu-arm-static"
+        }
+      },
+      "result": {
+        "ok": true,
+        "src": "/usr/bin/qemu-arm-static",
+        "dst": "/qemu-arm-static"
+      }
+    },
+    {
+      "action_index": 1,
+      "action": "link_jnap_libs",
+      "step_index": 0,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/usr/sbin/tr069"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/usr/sbin/tr069"
+      }
+    },
+    {
+      "action_index": 1,
+      "action": "link_jnap_libs",
+      "step_index": 1,
+      "step": {
+        "kind": "symlink_glob",
+        "args": {
+          "glob": "/lib/libjnap_*.so",
+          "dest_dir": "/usr/sbin/tr069"
+        }
+      },
+      "result": {
+        "ok": true,
+        "matched": 48,
+        "dest_dir": "/usr/sbin/tr069"
+      }
+    },
+    {
+      "action_index": 2,
+      "action": "create_runtime_dirs",
+      "step_index": 0,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/tmp/var/run"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/tmp/var/run"
+      }
+    },
+    {
+      "action_index": 2,
+      "action": "create_runtime_dirs",
+      "step_index": 1,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/tmp/var/log"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/tmp/var/log"
+      }
+    },
+    {
+      "action_index": 2,
+      "action": "create_runtime_dirs",
+      "step_index": 2,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/tmp/var/tmp"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/tmp/var/tmp"
+      }
+    },
+    {
+      "action_index": 2,
+      "action": "create_runtime_dirs",
+      "step_index": 3,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/tmp/var/etc"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/tmp/var/etc"
+      }
+    },
+    {
+      "action_index": 2,
+      "action": "create_runtime_dirs",
+      "step_index": 4,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/tmp/var/config/ipa"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/tmp/var/config/ipa"
+      }
+    },
+    {
+      "action_index": 2,
+      "action": "create_runtime_dirs",
+      "step_index": 5,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/tmp/ipa"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/tmp/ipa"
+      }
+    },
+    {
+      "action_index": 2,
+      "action": "create_runtime_dirs",
+      "step_index": 6,
+      "step": {
+        "kind": "write_text",
+        "args": {
+          "path": "/tmp/ln1400_min.conf",
+          "text": "server.document-root = \"/www\"\nserver.port = 8085\nserver.bind = \"127.0.0.1\"\nserver.follow-symlink = \"enable\"\nserver.modules = ( \"mod_cgi\", \"mod_setenv\" )\nserver.indexfiles = ( \"index.html\", \"index.cgi\" )\ncgi.assign = ( \"/JNAP/\" => \"\", \".cgi\" => \"\" )\nserver.errorlog = \"/tmp/lighttpd_error.log\"\naccesslog.filename = \"/tmp/lighttpd_access.log\"\n$HTTP[\"url\"] =~ \"^/JNAP\" {\n  setenv.add-environment = ( \"JNAP_CGI_MODULES_PATH\" => \"/JNAP/modules/lan\" )\n}\n"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/tmp/ln1400_min.conf",
+        "bytes": 448
+      }
+    },
+    {
+      "action_index": 3,
+      "action": "init_syscfg",
+      "step_index": 0,
+      "step": {
+        "kind": "chroot_exec",
+        "args": {
+          "argv": [
+            "/sbin/syscfg_create",
+            "-f",
+            "/etc/system_defaults"
+          ]
+        }
+      },
+      "result": {
+        "ok": true,
+        "returncode": 0,
+        "stdout": "",
+        "stderr": ""
+      }
+    },
+    {
+      "action_index": 4,
+      "action": "set_admin_user",
+      "step_index": 0,
+      "step": {
+        "kind": "chroot_exec",
+        "args": {
+          "argv": [
+            "/sbin/syscfg",
+            "set",
+            "http_admin_user",
+            "admin"
+          ]
+        }
+      },
+      "result": {
+        "ok": true,
+        "returncode": 0,
+        "stdout": "",
+        "stderr": ""
+      }
+    },
+    {
+      "action_index": 5,
+      "action": "set_admin_password",
+      "step_index": 0,
+      "step": {
+        "kind": "chroot_exec",
+        "args": {
+          "argv": [
+            "/sbin/syscfg",
+            "set",
+            "http_admin_password",
+            "$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA"
+          ]
+        }
+      },
+      "result": {
+        "ok": true,
+        "returncode": 0,
+        "stdout": "",
+        "stderr": ""
+      }
+    },
+    {
+      "action_index": 6,
+      "action": "unlock_admin",
+      "step_index": 0,
+      "step": {
+        "kind": "write_text",
+        "args": {
+          "path": "/tmp/ln1400_unlock.lua",
+          "text": "local c=require('libsysctxlua'); local sc=c.new()\npcall(function() sc:writelock() end)\npcall(function() sc:set_admin_account_locked(false) end)\npcall(function() sc:set_admin_auth_failed_attempts(0) end)\npcall(function() sc:set_admin_auth_delay_expiration(0) end)\npcall(function() sc:commit() end)\npcall(function() sc:readlock() end)\nprint(sc:is_admin_account_locked(), sc:isvalidauth('admin','admin'))\n"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/tmp/ln1400_unlock.lua",
+        "bytes": 402
+      }
+    },
+    {
+      "action_index": 6,
+      "action": "unlock_admin",
+      "step_index": 1,
+      "step": {
+        "kind": "chroot_exec",
+        "args": {
+          "argv": [
+            "/usr/bin/lua",
+            "/tmp/ln1400_unlock.lua"
+          ],
+          "env": {
+            "LUA_PATH": "/usr/local/lib/lua/5.1/?.lua;;",
+            "LUA_CPATH": "/usr/local/lib/lua/5.1/?.so;;"
+          }
+        }
+      },
+      "result": {
+        "ok": true,
+        "returncode": 0,
+        "stdout": "false\ttrue\n",
+        "stderr": ""
+      }
+    },
+    {
+      "action_index": 7,
+      "action": "start_syseventd",
+      "step_index": 0,
+      "step": {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/sbin/syseventd"
+          ]
+        }
+      },
+      "result": {
+        "ok": true,
+        "pid": 7437,
+        "returncode": 0,
+        "daemonized": true,
+        "output": ""
+      }
+    },
+    {
+      "action_index": 8,
+      "action": "start_lighttpd",
+      "step_index": 0,
+      "step": {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/usr/sbin/lighttpd",
+            "-D",
+            "-f",
+            "/tmp/ln1400_min.conf"
+          ],
+          "env": {
+            "LD_LIBRARY_PATH": "/usr/sbin/tr069"
+          }
+        }
+      },
+      "result": {
+        "ok": true,
+        "pid": 7463,
+        "log": "/tmp/adapter-proc-0kdwkn_j.log"
+      }
+    },
+    {
+      "action_index": 9,
+      "action": "wait_port",
+      "step_index": 0,
+      "step": {
+        "kind": "wait_port",
+        "args": {
+          "port": 8085
+        }
+      },
+      "result": {
+        "ok": true,
+        "port": 8085
+      }
+    },
+    {
+      "action_index": 10,
+      "action": "verify_auth",
+      "step_index": 0,
+      "step": {
+        "kind": "http_request",
+        "args": {
+          "method": "POST",
+          "path": "/JNAP/",
+          "headers": {
+            "X-JNAP-ACTION": "http://linksys.com/jnap/core/CheckAdminPassword3",
+            "Content-Type": "application/json"
+          },
+          "body": "{\"adminPassword\":\"admin\"}",
+          "port": 8085
+        }
+      },
+      "result": {
+        "ok": true,
+        "status": 200,
+        "body": "{\n\"result\": \"OK\",\n\"output\": {\n\"isPasswordValid\": true\n}\n}"
+      }
+    }
+  ]
+}
