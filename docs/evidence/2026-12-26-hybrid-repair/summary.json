@@ -1,0 +1,30 @@
+{
+  "repair_calls": [
+    {
+      "call": 1,
+      "usage": {
+        "prompt_tokens": 3020,
+        "completion_tokens": 869,
+        "total_tokens": 3889
+      },
+      "elapsed_s": 4.3,
+      "result": "repaired_adapter included install_qemu/copy_host_file and corrected source to lighttpd-rainier-conf.lua; executor advanced to start_httpd then failed rc1"
+    },
+    {
+      "call": 2,
+      "usage": {
+        "prompt_tokens": 2918,
+        "completion_tokens": 952,
+        "total_tokens": 3870
+      },
+      "elapsed_s": 5.0,
+      "result": "fixed start_httpd to /bin/sh /etc/init.d/service_httpd.sh start, but regressed lighttpd conf source to nonexistent .conf path; not re-executed"
+    }
+  ],
+  "executor_bugs_fixed": [
+    "shutil.copyfile -> copy2 to preserve executable bit for qemu-arm-static",
+    "start_process now records returncode/stdout/stderr",
+    "added copy_host_file and chroot_exec.stdout_to"
+  ],
+  "next": "add grounding pre-check before execution; avoid regressions when repairing; send actual dir listing including lighttpd-rainier-conf.lua; merge best partial fixes"
+}

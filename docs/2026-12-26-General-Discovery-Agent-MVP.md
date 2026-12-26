@@ -209,3 +209,19 @@ executor 以及自动验收）。
 - status=step_failed，failed_action=link_lighttpd_conf，rolled_back=true
 - 真实目录里文件是 `lighttpd-rainier-conf.lua`（service_httpd.sh 会调用它生成配置）
 - 下一步：把这条真实 failure 回传 DeepSeek 做一次 repair；并提醒 qemu 缺失会让 start_process 失败
+
+
+## Round 8: repair 两轮 + 执行器权限 bug
+
+- 第一轮 repair（3889 tokens）加了 install_qemu copy_host_file、把 source 改为
+  `/etc/init.d/service_httpd/lighttpd-rainier-conf.lua`；执行到 start_httpd 前全部成功，
+  但 chroot qemu 报 Permission denied。是我的 executor：shutil.copyfile 没保留执行位，
+  已改 copy2。
+- 改 copy2 后同一 adapter 到 start_httpd 返回 rc1（stderr空）；查询发现
+  `/usr/sbin/tr069` 不存在（它是 LD_LIBRARY_PATH 的目录，不是命令）。
+- 第二轮 repair（3870 tokens）把 start_httpd 改成
+  `["/bin/sh","/etc/init.d/service_httpd.sh","start"]`，但**回退**把 lighttpd source
+  又写回不存在的 `/etc/init.d/service_httpd/lighttpd.conf`，未再执行。
+- 本轮线上 2 calls / 7759 tokens（budget 8000）。后续先做 grounding precheck 再执行，
+  避免这种 regression；并把实际目录 listing 一并给 repair。
+- executor 改动：copy_host_file、chroot_exec.stdout_to、start_process stderr/returncode 捕获。

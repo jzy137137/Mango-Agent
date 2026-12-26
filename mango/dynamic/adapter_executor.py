@@ -70,7 +70,7 @@ def resolve_parent_in_rootfs(root, path: str) -> Path:
 
 
 class AdapterExecutor:
-    SUPPORTED = {"mkdir", "symlink", "copy_file", "write_text",
+    SUPPORTED = {"mkdir", "symlink", "copy_file", "copy_host_file", "write_text",
                  "chroot_exec", "start_process", "wait_port", "http_request"}
 
     def __init__(self, rootfs, *, timeout=10, http_host="127.0.0.1",
@@ -115,7 +115,16 @@ class AdapterExecutor:
         if not src.is_file():
             raise AdapterStepError(f"source not a file: {args['src']}")
         dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(src, dst)
+        shutil.copy2(src, dst)
+        return {"ok": True, "src": args["src"], "dst": args["dst"]}
+
+    def step_copy_host_file(self, args):
+        src = Path(args["src"]).resolve()
+        if not src.is_file():
+            raise AdapterStepError(f"host source not a file: {args['src']}")
+        dst = resolve_in_rootfs(self.root, args["dst"])
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
         return {"ok": True, "src": args["src"], "dst": args["dst"]}
 
     def step_write_text(self, args):
@@ -134,6 +143,10 @@ class AdapterExecutor:
         argv = args.get("argv") or []
         result = subprocess.run(self._qemu_args(argv), capture_output=True,
                                 text=True, timeout=self.timeout)
+        if args.get("stdout_to"):
+            target = resolve_in_rootfs(self.root, args["stdout_to"])
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(result.stdout, encoding="utf-8")
         return {"ok": result.returncode == 0, "returncode": result.returncode,
                 "stdout": result.stdout[-500:], "stderr": result.stderr[-500:]}
 
@@ -142,10 +155,16 @@ class AdapterExecutor:
         if not argv:
             raise AdapterStepError("start_process requires argv")
         proc = subprocess.Popen(
-            self._qemu_args(argv), stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL, start_new_session=True)
+            self._qemu_args(argv), stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, text=True, start_new_session=True)
         time.sleep(0.5)
-        return {"ok": proc.poll() is None, "pid": proc.pid}
+        rc = proc.poll()
+        if rc is None:
+            return {"ok": True, "pid": proc.pid}
+        stdout, stderr = proc.communicate(timeout=2)
+        return {"ok": False, "pid": proc.pid, "returncode": rc,
+                "stdout": (stdout or "")[-500:],
+                "stderr": (stderr or "")[-800:]}
 
     def step_wait_port(self, args):
         port = int(args.get("port", self.http_port))

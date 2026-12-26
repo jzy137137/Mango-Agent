@@ -48,6 +48,19 @@ class TestAdapterExecutor(unittest.TestCase):
         self.assertEqual(result["status"], "step_failed")
         self.assertIn("unsupported step kind", result["history"][0]["error"])
 
+    def test_copy_host_file(self):
+        host = self.root.parent / "host_qemu_fake"
+        host.write_bytes(b"QEMU")
+        try:
+            adapter = {"actions": [{"name": "a", "steps": [
+                {"kind": "copy_host_file",
+                 "args": {"src": str(host), "dst": "/qemu-arm-static"}}]}]}
+            result = AdapterExecutor(self.root).run(adapter)
+            self.assertEqual(result["status"], "executed")
+            self.assertEqual((self.root / "qemu-arm-static").read_bytes(), b"QEMU")
+        finally:
+            host.unlink(missing_ok=True)
+
     def test_start_process_without_qemu_fails_cleanly(self):
         adapter = {"actions": [{"name": "start", "steps": [
             {"kind": "start_process", "args": {"argv": ["/usr/sbin/tr069"]}}]}]}
