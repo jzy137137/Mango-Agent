@@ -175,7 +175,8 @@ def _csman_hints(root: Path, init_text: str, trace_text: str) -> list[dict]:
     ]
 
 
-M32_HTTPD_SHA256 = "da9265da6dcc9f50b76d0a6d9ba578f260427c3f162cbd1abadf354a8a467bd8"
+M32_MODE_OFFSET = 0x22A80
+M32_MODE_ORIGINAL = bytes.fromhex("600500d000d447f9")
 
 
 def _m32_dhmapi_hints(root: Path, server_rel: str | None,
@@ -184,9 +185,12 @@ def _m32_dhmapi_hints(root: Path, server_rel: str | None,
     if server_rel != "usr/bin/httpd":
         return []
     try:
-        if hashlib.sha256((root / server_rel).read_bytes()).hexdigest() != M32_HTTPD_SHA256:
-            return []
+        raw = (root / server_rel).read_bytes()
     except OSError:
+        return []
+    if (len(raw) < M32_MODE_OFFSET + len(M32_MODE_ORIGINAL)
+            or raw[M32_MODE_OFFSET:M32_MODE_OFFSET + len(M32_MODE_ORIGINAL)]
+            != M32_MODE_ORIGINAL):
         return []
     inner = ("<Login><Action>request</Action><Username>Admin</Username>"
              "<LoginPassword></LoginPassword><Captcha></Captcha></Login>")
@@ -197,7 +201,7 @@ def _m32_dhmapi_hints(root: Path, server_rel: str | None,
             f"<soap:Body>{inner}</soap:Body></soap:Envelope>")
     return [
         {"kind": "patch_file",
-         "args": {"path": "/usr/bin/httpd", "offset": 0x22A80,
+         "args": {"path": "/usr/bin/httpd", "offset": M32_MODE_OFFSET,
                   "hex": "00088052c0035fd6"}},
         {"kind": "http_request",
          "args": {"method": "POST", "path": "/DHMAPI/", "port": 80,

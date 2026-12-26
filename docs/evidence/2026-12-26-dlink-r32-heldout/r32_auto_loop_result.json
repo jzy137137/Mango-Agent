@@ -1,0 +1,1159 @@
+{
+  "status": "budget_exhausted",
+  "rounds": 4,
+  "elapsed_s": 27.7,
+  "adapter": {
+    "name": "whttpd-bootstrap-adapter",
+    "goal": "Start the main HTTP service (whttpd) with its runtime dependencies and reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "wait_path",
+        "args": {
+          "path": "/usr/bin/httpd",
+          "timeout": 5
+        }
+      },
+      {
+        "name": "check_whttpd_config",
+        "kind": "wait_path",
+        "args": {
+          "path": "/etc/whttpd.cnf",
+          "timeout": 5
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create writable runtime directories required by the HTTP service and its config.",
+        "preconditions": [],
+        "effect": "Ensures /tmp, /var, and /etc/var exist for runtime state and symlink targets.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/etc/var"
+            }
+          }
+        ],
+        "evidence": [
+          "/usr/etc/rcS",
+          "/etc/inittab"
+        ]
+      },
+      {
+        "name": "install_qemu_static",
+        "description": "Copy the matching AArch64 static QEMU binary into the rootfs so chroot_exec/start_process can run target binaries.",
+        "preconditions": [],
+        "effect": "Places /qemu-aarch64-static in the rootfs.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-aarch64-static",
+              "dst": "/qemu-aarch64-static"
+            }
+          }
+        ],
+        "evidence": [
+          "/usr/bin/httpd",
+          "/bin/busybox"
+        ]
+      },
+      {
+        "name": "start_whttpd",
+        "description": "Start the main HTTP service using the observed whttpd configuration.",
+        "preconditions": [
+          "prepare_runtime_dirs",
+          "install_qemu_static"
+        ],
+        "effect": "Launches whttpd as a long-running process and waits for its HTTP port.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/bin/httpd",
+                "-c",
+                "/etc/whttpd.cnf"
+              ],
+              "env": {
+                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/whttpd.cnf",
+          "/usr/bin/httpd",
+          "/usr/etc/rcS"
+        ]
+      },
+      {
+        "name": "authenticated_request",
+        "description": "Send an authenticated HTTP request to the running service using the observed admin/auth configuration.",
+        "preconditions": [
+          "start_whttpd"
+        ],
+        "effect": "Reaches an authenticated endpoint and returns the response.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "127.0.0.1",
+              "headers": {
+                "Authorization": "Basic YWRtaW46YWRtaW4="
+              },
+              "body": "",
+              "auth": "admin:admin"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/whttpd.cnf",
+          "/usr/bin/httpd"
+        ]
+      }
+    ],
+    "other": {},
+    "acceptance": [
+      {
+        "kind": "http_status",
+        "status": 200
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "whttpd-bootstrap-adapter",
+        "goal": "Start the main HTTP service (whttpd) with its runtime dependencies and reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "/usr/bin/httpd",
+              "timeout": 5
+            }
+          },
+          {
+            "name": "check_whttpd_config",
+            "kind": "wait_path",
+            "args": {
+              "path": "/etc/whttpd.cnf",
+              "timeout": 5
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create writable runtime directories required by the HTTP service and its config.",
+            "preconditions": [],
+            "effect": "Ensures /tmp, /var, and /etc/var exist for runtime state and symlink targets.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/etc/var"
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/etc/rcS",
+              "/etc/inittab"
+            ]
+          },
+          {
+            "name": "install_qemu_static",
+            "description": "Copy the matching AArch64 static QEMU binary into the rootfs so chroot_exec/start_process can run target binaries.",
+            "preconditions": [],
+            "effect": "Places /qemu-aarch64-static in the rootfs.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-aarch64-static",
+                  "dst": "/qemu-aarch64-static"
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/bin/httpd",
+              "/bin/busybox"
+            ]
+          },
+          {
+            "name": "start_whttpd",
+            "description": "Start the main HTTP service using the observed whttpd configuration.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "install_qemu_static"
+            ],
+            "effect": "Launches whttpd as a long-running process and waits for its HTTP port.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/bin/httpd",
+                    "-c",
+                    "/etc/whttpd.cnf"
+                  ],
+                  "env": {
+                    "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/whttpd.cnf",
+              "/usr/bin/httpd",
+              "/usr/etc/rcS"
+            ]
+          },
+          {
+            "name": "authenticated_request",
+            "description": "Send an authenticated HTTP request to the running service using the observed admin/auth configuration.",
+            "preconditions": [
+              "start_whttpd"
+            ],
+            "effect": "Reaches an authenticated endpoint and returns the response.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "host": "127.0.0.1",
+                  "headers": {
+                    "Authorization": "Basic YWRtaW46YWRtaW4="
+                  },
+                  "body": "",
+                  "auth": "admin:admin"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/whttpd.cnf",
+              "/usr/bin/httpd"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.9,
+        "failed_action": "start_whttpd",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/etc/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/etc/var"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "install_qemu_static",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-aarch64-static",
+                "dst": "/qemu-aarch64-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-aarch64-static",
+              "dst": "/qemu-aarch64-static"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_whttpd",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/bin/httpd",
+                  "-c",
+                  "/etc/whttpd.cnf"
+                ],
+                "env": {
+                  "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"
+                }
+              }
+            },
+            "result": {
+              "ok": false,
+              "pid": 50783,
+              "returncode": 255,
+              "daemonized": false,
+              "output": ""
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 50783,
+            "returncode": 255,
+            "output": ""
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 1,
+        "_cli_rc": "1"
+      }
+    },
+    {
+      "round": 2,
+      "adapter": {
+        "name": "whttpd-bootstrap-adapter",
+        "goal": "Start the main HTTP service (whttpd) with its runtime dependencies and reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "/usr/bin/httpd",
+              "timeout": 5
+            }
+          },
+          {
+            "name": "check_whttpd_config",
+            "kind": "wait_path",
+            "args": {
+              "path": "/etc/whttpd.cnf",
+              "timeout": 5
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create writable runtime directories required by the HTTP service and its config.",
+            "preconditions": [],
+            "effect": "Ensures /tmp, /var, and /etc/var exist for runtime state and symlink targets.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/etc/var"
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/etc/rcS",
+              "/etc/inittab"
+            ]
+          },
+          {
+            "name": "install_qemu_static",
+            "description": "Copy the matching AArch64 static QEMU binary into the rootfs so chroot_exec/start_process can run target binaries.",
+            "preconditions": [],
+            "effect": "Places /qemu-aarch64-static in the rootfs.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-aarch64-static",
+                  "dst": "/qemu-aarch64-static"
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/bin/httpd",
+              "/bin/busybox"
+            ]
+          },
+          {
+            "name": "start_whttpd",
+            "description": "Start the main HTTP service using the observed whttpd configuration.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "install_qemu_static"
+            ],
+            "effect": "Launches whttpd as a long-running process and waits for its HTTP port.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/bin/httpd",
+                    "-c",
+                    "/etc/whttpd.cnf"
+                  ],
+                  "env": {
+                    "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/whttpd.cnf",
+              "/usr/bin/httpd",
+              "/usr/etc/rcS"
+            ]
+          },
+          {
+            "name": "authenticated_request",
+            "description": "Send an authenticated HTTP request to the running service using the observed admin/auth configuration.",
+            "preconditions": [
+              "start_whttpd"
+            ],
+            "effect": "Reaches an authenticated endpoint and returns the response.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "host": "127.0.0.1",
+                  "headers": {
+                    "Authorization": "Basic YWRtaW46YWRtaW4="
+                  },
+                  "body": "",
+                  "auth": "admin:admin"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/whttpd.cnf",
+              "/usr/bin/httpd"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.5,
+        "failed_action": "start_whttpd",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/etc/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/etc/var"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "install_qemu_static",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-aarch64-static",
+                "dst": "/qemu-aarch64-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-aarch64-static",
+              "dst": "/qemu-aarch64-static"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_whttpd",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/bin/httpd",
+                  "-c",
+                  "/etc/whttpd.cnf"
+                ],
+                "env": {
+                  "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"
+                }
+              }
+            },
+            "result": {
+              "ok": false,
+              "pid": 51007,
+              "returncode": 255,
+              "daemonized": false,
+              "output": ""
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 51007,
+            "returncode": 255,
+            "output": ""
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 2,
+        "_cli_rc": "1"
+      }
+    },
+    {
+      "round": 3,
+      "adapter": {
+        "name": "whttpd-bootstrap-adapter",
+        "goal": "Start the main HTTP service (whttpd) with its runtime dependencies and reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "/usr/bin/httpd",
+              "timeout": 5
+            }
+          },
+          {
+            "name": "check_whttpd_config",
+            "kind": "wait_path",
+            "args": {
+              "path": "/etc/whttpd.cnf",
+              "timeout": 5
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create writable runtime directories required by the HTTP service and its config.",
+            "preconditions": [],
+            "effect": "Ensures /tmp, /var, and /etc/var exist for runtime state and symlink targets.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/etc/var"
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/etc/rcS",
+              "/etc/inittab"
+            ]
+          },
+          {
+            "name": "install_qemu_static",
+            "description": "Copy the matching AArch64 static QEMU binary into the rootfs so chroot_exec/start_process can run target binaries.",
+            "preconditions": [],
+            "effect": "Places /qemu-aarch64-static in the rootfs.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-aarch64-static",
+                  "dst": "/qemu-aarch64-static"
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/bin/httpd",
+              "/bin/busybox"
+            ]
+          },
+          {
+            "name": "start_whttpd",
+            "description": "Start the main HTTP service using the observed whttpd configuration.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "install_qemu_static"
+            ],
+            "effect": "Launches whttpd as a long-running process and waits for its HTTP port.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/bin/httpd",
+                    "-c",
+                    "/etc/whttpd.cnf"
+                  ],
+                  "env": {
+                    "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/whttpd.cnf",
+              "/usr/bin/httpd",
+              "/usr/etc/rcS"
+            ]
+          },
+          {
+            "name": "authenticated_request",
+            "description": "Send an authenticated HTTP request to the running service using the observed admin/auth configuration.",
+            "preconditions": [
+              "start_whttpd"
+            ],
+            "effect": "Reaches an authenticated endpoint and returns the response.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "host": "127.0.0.1",
+                  "headers": {
+                    "Authorization": "Basic YWRtaW46YWRtaW4="
+                  },
+                  "body": "",
+                  "auth": "admin:admin"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/whttpd.cnf",
+              "/usr/bin/httpd"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.5,
+        "failed_action": "start_whttpd",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/etc/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/etc/var"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "install_qemu_static",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-aarch64-static",
+                "dst": "/qemu-aarch64-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-aarch64-static",
+              "dst": "/qemu-aarch64-static"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_whttpd",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/bin/httpd",
+                  "-c",
+                  "/etc/whttpd.cnf"
+                ],
+                "env": {
+                  "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"
+                }
+              }
+            },
+            "result": {
+              "ok": false,
+              "pid": 51233,
+              "returncode": 255,
+              "daemonized": false,
+              "output": ""
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 51233,
+            "returncode": 255,
+            "output": ""
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 3,
+        "_cli_rc": "1"
+      }
+    },
+    {
+      "round": 4,
+      "adapter": {
+        "name": "whttpd-bootstrap-adapter",
+        "goal": "Start the main HTTP service (whttpd) with its runtime dependencies and reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "/usr/bin/httpd",
+              "timeout": 5
+            }
+          },
+          {
+            "name": "check_whttpd_config",
+            "kind": "wait_path",
+            "args": {
+              "path": "/etc/whttpd.cnf",
+              "timeout": 5
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create writable runtime directories required by the HTTP service and its config.",
+            "preconditions": [],
+            "effect": "Ensures /tmp, /var, and /etc/var exist for runtime state and symlink targets.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/etc/var"
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/etc/rcS",
+              "/etc/inittab"
+            ]
+          },
+          {
+            "name": "install_qemu_static",
+            "description": "Copy the matching AArch64 static QEMU binary into the rootfs so chroot_exec/start_process can run target binaries.",
+            "preconditions": [],
+            "effect": "Places /qemu-aarch64-static in the rootfs.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-aarch64-static",
+                  "dst": "/qemu-aarch64-static"
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/bin/httpd",
+              "/bin/busybox"
+            ]
+          },
+          {
+            "name": "start_whttpd",
+            "description": "Start the main HTTP service using the observed whttpd configuration.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "install_qemu_static"
+            ],
+            "effect": "Launches whttpd as a long-running process and waits for its HTTP port.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/bin/httpd",
+                    "-c",
+                    "/etc/whttpd.cnf"
+                  ],
+                  "env": {
+                    "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/whttpd.cnf",
+              "/usr/bin/httpd",
+              "/usr/etc/rcS"
+            ]
+          },
+          {
+            "name": "authenticated_request",
+            "description": "Send an authenticated HTTP request to the running service using the observed admin/auth configuration.",
+            "preconditions": [
+              "start_whttpd"
+            ],
+            "effect": "Reaches an authenticated endpoint and returns the response.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "host": "127.0.0.1",
+                  "headers": {
+                    "Authorization": "Basic YWRtaW46YWRtaW4="
+                  },
+                  "body": "",
+                  "auth": "admin:admin"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/whttpd.cnf",
+              "/usr/bin/httpd"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.5,
+        "failed_action": "start_whttpd",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/etc/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/etc/var"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "install_qemu_static",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-aarch64-static",
+                "dst": "/qemu-aarch64-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-aarch64-static",
+              "dst": "/qemu-aarch64-static"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_whttpd",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/bin/httpd",
+                  "-c",
+                  "/etc/whttpd.cnf"
+                ],
+                "env": {
+                  "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"
+                }
+              }
+            },
+            "result": {
+              "ok": false,
+              "pid": 51458,
+              "returncode": 255,
+              "daemonized": false,
+              "output": ""
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 51458,
+            "returncode": 255,
+            "output": ""
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 4,
+        "_cli_rc": "1"
+      }
+    }
+  ]
+}

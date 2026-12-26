@@ -1,0 +1,143 @@
+{
+  "status": "profile_proposed",
+  "profile": {
+    "id": "probe-9883ec29bd",
+    "source": "runtime_probe_agent_v0",
+    "signature": [
+      "etc",
+      "usr/bin/httpd",
+      "usr/sbin/csmanuds",
+      "var"
+    ],
+    "match_threshold": 0.8,
+    "required_steps": [
+      "copy_tree /etc -> /tmp/etc",
+      "copy_tree /var -> /tmp/var",
+      "copy_host_file /usr/bin/qemu-aarch64-static -> /qemu-aarch64-static",
+      "{\"kind\": \"mkdir\", \"args\": {\"path\": \"/var/run\"}}",
+      "{\"kind\": \"mkdir\", \"args\": {\"path\": \"/tmp/usb\"}}",
+      "{\"kind\": \"mkdir\", \"args\": {\"path\": \"/tmp/csman\"}}",
+      "{\"kind\": \"write_text\", \"args\": {\"path\": \"/dev/mtd3\", \"text\": \"\"}}",
+      "start_process /usr/sbin/csmanuds -p /var/run/csman.pid",
+      "{\"kind\": \"wait_path\", \"args\": {\"path\": \"/tmp/csman/s\", \"timeout\": 20}}",
+      "{\"kind\": \"ensure_dummy_interface\", \"args\": {\"name\": \"br0\", \"cidr\": \"192.168.123.254/24\"}}",
+      "start_process /usr/bin/httpd",
+      "wait_port host=192.168.123.254 port=80",
+      "{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/\", \"port\": 80, \"host\": \"192.168.123.254\"}}"
+    ],
+    "host_assets": [],
+    "probe_steps": [
+      {
+        "kind": "copy_tree",
+        "args": {
+          "src": "/etc",
+          "dst": "/tmp/etc"
+        }
+      },
+      {
+        "kind": "copy_tree",
+        "args": {
+          "src": "/var",
+          "dst": "/tmp/var"
+        }
+      },
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/usr/bin/qemu-aarch64-static",
+          "dst": "/qemu-aarch64-static"
+        }
+      },
+      {
+        "kind": "mkdir",
+        "args": {
+          "path": "/var/run"
+        }
+      },
+      {
+        "kind": "mkdir",
+        "args": {
+          "path": "/tmp/usb"
+        }
+      },
+      {
+        "kind": "mkdir",
+        "args": {
+          "path": "/tmp/csman"
+        }
+      },
+      {
+        "kind": "write_text",
+        "args": {
+          "path": "/dev/mtd3",
+          "text": ""
+        }
+      },
+      {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/usr/sbin/csmanuds",
+            "-p",
+            "/var/run/csman.pid"
+          ]
+        }
+      },
+      {
+        "kind": "wait_path",
+        "args": {
+          "path": "/tmp/csman/s",
+          "timeout": 20
+        }
+      },
+      {
+        "kind": "ensure_dummy_interface",
+        "args": {
+          "name": "br0",
+          "cidr": "192.168.123.254/24"
+        }
+      },
+      {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/usr/bin/httpd"
+          ]
+        }
+      },
+      {
+        "kind": "wait_port",
+        "args": {
+          "port": 80,
+          "host": "192.168.123.254"
+        }
+      },
+      {
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "host": "192.168.123.254"
+        }
+      }
+    ],
+    "notes": [
+      "init/profile cp hint: /etc",
+      "init/profile cp hint: /var",
+      "ELF arch qemu hint: /usr/bin/qemu-aarch64-static",
+      "httpd requires csmanuds daemon (start csmanuds + wait /tmp/csman/s)",
+      "LAN address evidence: 192.168.123.254",
+      "Copy the matching host qemu static into the rootfs: /usr/bin/qemu-aarch64-static -> /qemu-aarch64-static.",
+      "Start csmanuds -p /var/run/csman.pid and wait /tmp/csman/s before starting httpd; touch /dev/mtd3 and mkdir /tmp/usb first.",
+      "HTTP server listens on 192.168.123.254; wait_port/http_request need host=192.168.123.254."
+    ]
+  },
+  "evidence": [
+    "init/profile cp hint: /etc",
+    "init/profile cp hint: /var",
+    "ELF arch qemu hint: /usr/bin/qemu-aarch64-static",
+    "httpd requires csmanuds daemon (start csmanuds + wait /tmp/csman/s)",
+    "LAN address evidence: 192.168.123.254"
+  ]
+}

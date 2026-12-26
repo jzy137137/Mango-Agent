@@ -2,7 +2,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mango.dynamic.runtime_probe_agent import probe_runtime_profile
+from mango.dynamic.runtime_probe_agent import (
+    M32_MODE_OFFSET, M32_MODE_ORIGINAL, _m32_dhmapi_hints,
+    probe_runtime_profile,
+)
 
 
 class TestRuntimeProbeAgent(unittest.TestCase):
@@ -95,6 +98,18 @@ class TestRuntimeProbeAgent(unittest.TestCase):
             self.assertTrue(any(a[0] == "/usr/sbin/csmanuds" for a in starts))
             self.assertTrue(any("/tmp/csman/s" in str(s)
                                 for s in out["profile"]["probe_steps"]))
+
+    def test_m32_mode_patch_offset_matches_shared_code(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "usr/bin").mkdir(parents=True)
+            data = bytearray(0x22A90)
+            data[M32_MODE_OFFSET:M32_MODE_OFFSET + len(M32_MODE_ORIGINAL)] = M32_MODE_ORIGINAL
+            (root / "usr/bin/httpd").write_bytes(data)
+            steps = _m32_dhmapi_hints(root, "usr/bin/httpd", "192.168.0.1")
+            self.assertTrue(any(s["kind"] == "patch_file" for s in steps))
+            self.assertTrue(any(s.get("args", {}).get("dhmapi_without_login")
+                                == "Login" for s in steps))
 
 
 if __name__ == "__main__":
