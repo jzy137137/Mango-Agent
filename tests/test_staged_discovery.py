@@ -47,6 +47,10 @@ class TestStagedDiscovery(unittest.TestCase):
         self.assertEqual(result["facts"]["library_paths"], ["/usr/sbin/tr069"])
         self.assertIn("LD_LIBRARY_PATH", seen[0])
         self.assertIn("syscfg_api.sh", seen[0])
+        self.assertEqual(result["structured_context"]["schema"],
+                         "mango-structured-context/1")
+        self.assertEqual(result["structured_context"]["service_script"],
+                         "etc/init.d/service_httpd.sh")
 
     def test_no_service_script(self):
         with tempfile.TemporaryDirectory() as tmp:

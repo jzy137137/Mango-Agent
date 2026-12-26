@@ -22,6 +22,7 @@ from mango.dynamic.discovery_agent import (
 from mango.dynamic.runtime_agent import (
     RuntimeAgentError, chat_completion, extract_json_object,
 )
+from mango.dynamic.structured_context import build_structured_context
 
 
 FACT_KEYS = ("service_binary", "library_paths", "sourced_files", "config_files",
@@ -144,6 +145,15 @@ class StagedDiscoveryAgent:
                             "runtime_profiles", "binary_http_hints",
                            "elf_arch_hints", "nvram_defaults", "nvram_admin_lines",
                            "login_page_candidates")}})
+        script_text = ""
+        try:
+            text_result = self.workspace.read_text(
+                service_script, 0, self.max_text)
+            script_text = text_result.get("text", "") or ""
+        except Exception:
+            pass
+        result["structured_context"] = build_structured_context(
+            result, script_text)
         return result
 
 
