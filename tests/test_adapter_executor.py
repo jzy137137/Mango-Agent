@@ -1,0 +1,60 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from mango.dynamic.adapter_executor import (
+    AdapterExecutor, AdapterStepError, resolve_in_rootfs,
+)
+
+
+class TestAdapterExecutor(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / "etc").mkdir()
+        (self.root / "etc/source").write_text("SRC", encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_chroot_style_absolute_symlink_stays_in_rootfs(self):
+        try:
+            os.symlink("/tmp/var", self.root / "var")
+        except OSError:
+            self.skipTest("symlink privilege unavailable on this Windows host")
+        resolved = resolve_in_rootfs(self.root, "/var/run")
+        self.assertEqual(resolved, self.root / "tmp/var/run")
+        self.assertTrue(str(resolved).startswith(str(self.root)))
+        with self.assertRaises(AdapterStepError):
+            resolve_in_rootfs(self.root, "../../outside")
+
+    def test_executor_runs_minimal_file_steps(self):
+        adapter = {"actions": [{"name": "a", "steps": [
+            {"kind": "mkdir", "args": {"path": "/var/run"}},
+            {"kind": "copy_file", "args": {"src": "/etc/source", "dst": "/etc/copy"}},
+            {"kind": "write_text", "args": {"path": "/etc/text", "text": "hello"}},
+        ]}]}
+        result = AdapterExecutor(self.root).run(adapter)
+        self.assertEqual(result["status"], "executed")
+        self.assertTrue((self.root / "var/run").is_dir())
+        self.assertEqual((self.root / "etc/copy").read_text(), "SRC")
+        self.assertEqual((self.root / "etc/text").read_text(), "hello")
+
+    def test_unsupported_step_is_recorded_as_failure(self):
+        adapter = {"actions": [{"name": "a", "steps": [
+            {"kind": "destroy_world", "args": {}}]}]}
+        result = AdapterExecutor(self.root).run(adapter)
+        self.assertEqual(result["status"], "step_failed")
+        self.assertIn("unsupported step kind", result["history"][0]["error"])
+
+    def test_start_process_without_qemu_fails_cleanly(self):
+        adapter = {"actions": [{"name": "start", "steps": [
+            {"kind": "start_process", "args": {"argv": ["/usr/sbin/tr069"]}}]}]}
+        result = AdapterExecutor(self.root).run(adapter)
+        self.assertEqual(result["status"], "step_failed")
+        self.assertIn("qemu-arm-static missing", result["history"][0]["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()

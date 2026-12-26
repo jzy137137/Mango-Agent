@@ -191,3 +191,21 @@ executor 以及自动验收）。
 - 但内容仍有错误假设：`start_process argv=["/usr/sbin/tr069"]`（不是可执行服务命令）、
   直接 write_text htpasswd；需真实 AdapterExecutor 试跑反馈/重写
 - client 修：truncated 情况下也记录 calls/total_tokens 并保留 `last_truncated_content`
+
+
+## Round 7: AdapterExecutor 首跑 + auto-rollback
+
+新增 `mango/dynamic/adapter_executor.py`：
+- chroot 语义 rootfs 路径解析（绝对 symlink 如 `/var -> /tmp/var` 仍解析在 rootfs 内）
+- 支持的 step kinds: mkdir / symlink / copy_file / write_text / chroot_exec /
+  start_process / wait_port / http_request
+- 遇到 unknown kind、source 不存在、qemu 缺失等写 step_failed history
+- CLI `--snapshot` 用 DirectorySnapshot 先快照，失败自动 restore
+
+跑 DeepSeek `jnap-http-bootstrap` 草案（干净 rootfs-discovery1 + snapshot）：
+- create_runtime_dirs: mkdir /var/run OK; mkdir /tmp/var/config OK
+- link_lighttpd_conf: 现有 symlink /etc/lighttpd.conf -> /tmp/lighttpd.conf 相同（noop）OK
+- 下一步 copy_file src=/etc/init.d/service_httpd/lighttpd.conf **失败**（真实不存在）
+- status=step_failed，failed_action=link_lighttpd_conf，rolled_back=true
+- 真实目录里文件是 `lighttpd-rainier-conf.lua`（service_httpd.sh 会调用它生成配置）
+- 下一步：把这条真实 failure 回传 DeepSeek 做一次 repair；并提醒 qemu 缺失会让 start_process 失败

@@ -1,0 +1,68 @@
+{
+  "status": "step_failed",
+  "elapsed_s": 0.0,
+  "failed_action": "link_lighttpd_conf",
+  "history": [
+    {
+      "action_index": 0,
+      "action": "create_runtime_dirs",
+      "step_index": 0,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/var/run"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/var/run"
+      }
+    },
+    {
+      "action_index": 0,
+      "action": "create_runtime_dirs",
+      "step_index": 1,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/tmp/var/config"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/tmp/var/config"
+      }
+    },
+    {
+      "action_index": 1,
+      "action": "link_lighttpd_conf",
+      "step_index": 0,
+      "step": {
+        "kind": "symlink",
+        "args": {
+          "link": "/etc/lighttpd.conf",
+          "target": "/tmp/lighttpd.conf"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/etc/lighttpd.conf",
+        "noop": true
+      }
+    },
+    {
+      "action_index": 1,
+      "action": "link_lighttpd_conf",
+      "step_index": 1,
+      "step": {
+        "kind": "copy_file",
+        "args": {
+          "src": "/etc/init.d/service_httpd/lighttpd.conf",
+          "dst": "/tmp/lighttpd.conf"
+        }
+      },
+      "error": "AdapterStepError: source not a file: /etc/init.d/service_httpd/lighttpd.conf"
+    }
+  ],
+  "rolled_back": true
+}
