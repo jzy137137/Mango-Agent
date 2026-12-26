@@ -1,0 +1,211 @@
+{
+  "status": "adapter_proposed",
+  "adapter": {
+    "name": "httpd-bootstrap-adapter",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "wait_path",
+        "args": {
+          "path": "/sbin/httpd",
+          "timeout": 5
+        }
+      },
+      {
+        "name": "check_httpd_config",
+        "kind": "wait_path",
+        "args": {
+          "path": "/var/run/httpd.conf",
+          "timeout": 5
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create runtime directories required by httpd and its config generation.",
+        "preconditions": [],
+        "effect": "Ensures /var/run and /var/etc exist for httpd pid/config and passwd/shadow symlinks.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          }
+        ],
+        "evidence": [
+          "etc/services/HTTP.php",
+          "etc/services/HTTP/httpcfg.php",
+          "etc/passwd",
+          "etc/shadow"
+        ]
+      },
+      {
+        "name": "copy_qemu_mips_static",
+        "description": "Copy a matching static QEMU binary for MIPS-32-big-endian into the rootfs.",
+        "preconditions": [],
+        "effect": "Provides /qemu-mips-static for chroot_exec/start_process execution.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mips-static",
+              "dst": "/qemu-mips-static"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "bin/busybox"
+        ]
+      },
+      {
+        "name": "generate_httpd_config",
+        "description": "Generate /var/run/httpd.conf using the observed HTTP service config generator.",
+        "preconditions": [
+          "prepare_runtime_dirs"
+        ],
+        "effect": "Creates the httpd configuration file referenced by the HTTP service startup command.",
+        "steps": [
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/bin/sh",
+                "-c",
+                "xmldbc -P /etc/services/HTTP/httpcfg.php > /var/run/httpd.conf"
+              ]
+            }
+          }
+        ],
+        "evidence": [
+          "etc/services/HTTP.php",
+          "etc/services/HTTP/httpcfg.php"
+        ]
+      },
+      {
+        "name": "start_httpd",
+        "description": "Start the main HTTP daemon with the generated configuration.",
+        "preconditions": [
+          "generate_httpd_config"
+        ],
+        "effect": "Launches httpd as a long-running service using /var/run/httpd.conf.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/httpd",
+                "-f",
+                "/var/run/httpd.conf"
+              ]
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "etc/services/HTTP.php",
+          "etc/services/HTTP/httpcfg.php"
+        ]
+      },
+      {
+        "name": "wait_http_port",
+        "description": "Wait for the HTTP service to begin listening.",
+        "preconditions": [
+          "start_httpd"
+        ],
+        "effect": "Confirms the HTTP daemon is reachable on its configured port.",
+        "steps": [
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "etc/services/HTTP.php"
+        ]
+      },
+      {
+        "name": "authenticated_http_request",
+        "description": "Reach an authenticated HTTP request against the running service.",
+        "preconditions": [
+          "wait_http_port"
+        ],
+        "effect": "Sends an authenticated request to the main HTTP service.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "127.0.0.1",
+              "headers": {},
+              "body": "",
+              "auth": "admin"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "etc/services/HTTP.php",
+          "etc/services/WEBACCESS.php"
+        ]
+      }
+    ],
+    "other": {}
+  },
+  "warnings": [
+    "prepare_runtime_dirs: evidence path does not exist: etc/services/HTTP.php",
+    "prepare_runtime_dirs: evidence path does not exist: etc/services/HTTP/httpcfg.php",
+    "prepare_runtime_dirs: evidence path does not exist: etc/passwd",
+    "prepare_runtime_dirs: evidence path does not exist: etc/shadow",
+    "copy_qemu_mips_static: evidence path does not exist: sbin/httpd",
+    "copy_qemu_mips_static: evidence path does not exist: bin/busybox",
+    "generate_httpd_config: evidence path does not exist: etc/services/HTTP.php",
+    "generate_httpd_config: evidence path does not exist: etc/services/HTTP/httpcfg.php",
+    "start_httpd: evidence path does not exist: sbin/httpd",
+    "start_httpd: evidence path does not exist: etc/services/HTTP.php",
+    "start_httpd: evidence path does not exist: etc/services/HTTP/httpcfg.php",
+    "wait_http_port: evidence path does not exist: sbin/httpd",
+    "wait_http_port: evidence path does not exist: etc/services/HTTP.php",
+    "authenticated_http_request: evidence path does not exist: sbin/httpd",
+    "authenticated_http_request: evidence path does not exist: etc/services/HTTP.php",
+    "authenticated_http_request: evidence path does not exist: etc/services/WEBACCESS.php"
+  ],
+  "accepted": false,
+  "online_usage": {
+    "calls": 1,
+    "total_tokens": 3514,
+    "usages": [
+      {
+        "round": 1,
+        "elapsed_s": 3.2,
+        "prompt_tokens": 2436,
+        "completion_tokens": 1078,
+        "total_tokens": 3514,
+        "prompt_tokens_details": {
+          "cached_tokens": 384
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 384,
+        "prompt_cache_miss_tokens": 2052
+      }
+    ]
+  }
+}
