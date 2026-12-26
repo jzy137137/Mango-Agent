@@ -1,0 +1,83 @@
+{
+  "status": "profile_proposed",
+  "profile": {
+    "id": "probe-e0101da9ca",
+    "source": "runtime_probe_agent_v0",
+    "signature": [
+      "usr/sbin/httpd"
+    ],
+    "match_threshold": 0.8,
+    "required_steps": [
+      "copy_host_file /usr/bin/qemu-arm-static -> /qemu-arm-static",
+      "{\"kind\": \"ensure_dummy_interface\", \"args\": {\"name\": \"br1\", \"cidr\": \"192.168.1.1/24\"}}",
+      "copy_host_file /home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ax86u_pro/libasusnvramshim.so -> /lib/libasusnvramshim.so",
+      "start_process /usr/sbin/httpd env={\"QEMU_SET_ENV\": \"LD_PRELOAD=/lib/libasusnvramshim.so\"}",
+      "wait_port host=192.168.1.1 port=80",
+      "{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/\", \"port\": 80, \"host\": \"192.168.1.1\"}}"
+    ],
+    "host_assets": [],
+    "probe_steps": [
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/usr/bin/qemu-arm-static",
+          "dst": "/qemu-arm-static"
+        }
+      },
+      {
+        "kind": "ensure_dummy_interface",
+        "args": {
+          "name": "br1",
+          "cidr": "192.168.1.1/24"
+        }
+      },
+      {
+        "kind": "copy_host_file",
+        "args": {
+          "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ax86u_pro/libasusnvramshim.so",
+          "dst": "/lib/libasusnvramshim.so"
+        }
+      },
+      {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/usr/sbin/httpd"
+          ],
+          "env": {
+            "QEMU_SET_ENV": "LD_PRELOAD=/lib/libasusnvramshim.so"
+          }
+        }
+      },
+      {
+        "kind": "wait_port",
+        "args": {
+          "port": 80,
+          "host": "192.168.1.1"
+        }
+      },
+      {
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "host": "192.168.1.1"
+        }
+      }
+    ],
+    "notes": [
+      "ELF arch qemu hint: /usr/bin/qemu-arm-static",
+      "LAN address evidence: 192.168.1.1",
+      "ASUS libwlcsm NVRAM shim: /home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ax86u_pro/libasusnvramshim.so",
+      "Copy the matching host qemu static into the rootfs: /usr/bin/qemu-arm-static -> /qemu-arm-static.",
+      "ASUS libwlcsm/libnvram has no defaults in chroot; copy /lib/libasusnvramshim.so and start httpd with QEMU_SET_ENV=LD_PRELOAD=/lib/libasusnvramshim.so.",
+      "HTTP server listens on 192.168.1.1; wait_port/http_request need host=192.168.1.1."
+    ]
+  },
+  "evidence": [
+    "ELF arch qemu hint: /usr/bin/qemu-arm-static",
+    "LAN address evidence: 192.168.1.1",
+    "ASUS libwlcsm NVRAM shim: /home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ax86u_pro/libasusnvramshim.so"
+  ]
+}

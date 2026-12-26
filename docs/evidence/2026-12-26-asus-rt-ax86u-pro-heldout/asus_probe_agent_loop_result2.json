@@ -1,0 +1,887 @@
+{
+  "status": "accepted",
+  "rounds": 2,
+  "elapsed_s": 14.2,
+  "adapter": {
+    "name": "httpd_bootstrap_adapter",
+    "goal": "Start the main HTTP service (httpd) with its runtime dependencies and reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "wait_path",
+        "args": {
+          "path": "usr/sbin/httpd",
+          "timeout": 5
+        }
+      },
+      {
+        "name": "check_httpd_port",
+        "kind": "wait_port",
+        "args": {
+          "port": 80,
+          "host": "192.168.1.1"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create runtime directories required by httpd and its dependencies.",
+        "preconditions": [],
+        "effect": "Ensures /var, /tmp, and /var/run exist for runtime state.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "tmp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var/run"
+            }
+          }
+        ],
+        "evidence": [
+          "tmp/etc/passwd",
+          "tmp/etc/group",
+          "tmp/etc/resolv.conf"
+        ]
+      },
+      {
+        "name": "copy_qemu_static",
+        "description": "Copy ARM static QEMU binary into rootfs for chroot execution.",
+        "preconditions": [],
+        "effect": "Places /qemu-arm-static in rootfs.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "qemu-arm-static"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "lib/libhttpdshared.so"
+        ]
+      },
+      {
+        "name": "setup_network_interface",
+        "description": "Create dummy interface br1 with LAN CIDR 192.168.1.1/24 as required by runtime profile.",
+        "preconditions": [],
+        "effect": "Ensures br1 exists with IP 192.168.1.1/24.",
+        "steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br1",
+              "cidr": "192.168.1.1/24"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd"
+        ]
+      },
+      {
+        "name": "copy_nvram_shim",
+        "description": "Copy ASUS libasusnvramshim.so into rootfs /lib to provide NVRAM defaults.",
+        "preconditions": [],
+        "effect": "Places /lib/libasusnvramshim.so in rootfs.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ax86u_pro/libasusnvramshim.so",
+              "dst": "lib/libasusnvramshim.so"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "lib/libhttpdshared.so"
+        ]
+      },
+      {
+        "name": "start_httpd",
+        "description": "Start the main HTTP daemon (httpd) in the background with NVRAM shim preloaded.",
+        "preconditions": [
+          "prepare_runtime_dirs",
+          "copy_qemu_static",
+          "setup_network_interface",
+          "copy_nvram_shim"
+        ],
+        "effect": "Launches httpd listening on 192.168.1.1:80.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "usr/sbin/httpd"
+              ],
+              "env": {
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libasusnvramshim.so",
+                "LD_LIBRARY_PATH": "/lib:/usr/lib"
+              }
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "lib/libhttpdshared.so"
+        ]
+      },
+      {
+        "name": "wait_httpd_ready",
+        "description": "Wait for httpd to bind to port 80 on 192.168.1.1.",
+        "preconditions": [
+          "start_httpd"
+        ],
+        "effect": "Blocks until port 80 is accepting connections.",
+        "steps": [
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.1.1"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd"
+        ]
+      },
+      {
+        "name": "authenticated_request",
+        "description": "Send an authenticated HTTP request to the main service.",
+        "preconditions": [
+          "wait_httpd_ready"
+        ],
+        "effect": "Reaches an authenticated endpoint using default admin credentials.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "192.168.1.1",
+              "headers": {
+                "Authorization": "Basic YWRtaW46YWRtaW4="
+              },
+              "body": "",
+              "auth": "basic"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "sbin/asus_lp"
+        ]
+      }
+    ],
+    "other": {},
+    "acceptance": [
+      {
+        "kind": "http_status",
+        "status": 200
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "httpd_bootstrap_adapter",
+        "goal": "Start the main HTTP service (httpd) with its runtime dependencies and reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "usr/sbin/httpd",
+              "timeout": 5
+            }
+          },
+          {
+            "name": "check_httpd_port",
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create runtime directories required by httpd and its dependencies.",
+            "preconditions": [],
+            "effect": "Ensures /var, /tmp, and /var/run exist for runtime state.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "var"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "var/run"
+                }
+              }
+            ],
+            "evidence": [
+              "tmp/etc/passwd",
+              "tmp/etc/group",
+              "tmp/etc/resolv.conf"
+            ]
+          },
+          {
+            "name": "copy_qemu_static",
+            "description": "Copy ARM static QEMU binary into rootfs for chroot execution.",
+            "preconditions": [],
+            "effect": "Places /qemu-arm-static in rootfs.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "qemu-arm-static"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "lib/libhttpdshared.so"
+            ]
+          },
+          {
+            "name": "start_httpd",
+            "description": "Start the main HTTP daemon (httpd) in the background.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "copy_qemu_static"
+            ],
+            "effect": "Launches httpd listening on port 80.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "usr/sbin/httpd"
+                  ],
+                  "env": {
+                    "LD_LIBRARY_PATH": "/lib:/usr/lib"
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "lib/libhttpdshared.so"
+            ]
+          },
+          {
+            "name": "wait_httpd_ready",
+            "description": "Wait for httpd to bind to port 80.",
+            "preconditions": [
+              "start_httpd"
+            ],
+            "effect": "Blocks until port 80 is accepting connections.",
+            "steps": [
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd"
+            ]
+          },
+          {
+            "name": "authenticated_request",
+            "description": "Send an authenticated HTTP request to the main service.",
+            "preconditions": [
+              "wait_httpd_ready"
+            ],
+            "effect": "Reaches an authenticated endpoint using default admin credentials.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "host": "127.0.0.1",
+                  "headers": {
+                    "Authorization": "Basic YWRtaW46YWRtaW4="
+                  },
+                  "body": "",
+                  "auth": "basic"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "sbin/asus_lp"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.9,
+        "failed_action": "authenticated_request",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "var"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "var/run"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "copy_qemu_static",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_httpd",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "usr/sbin/httpd"
+                ],
+                "env": {
+                  "LD_LIBRARY_PATH": "/lib:/usr/lib"
+                }
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 66036,
+              "log": "/tmp/adapter-proc-capi1u09.log"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "wait_httpd_ready",
+            "step_index": 0,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "127.0.0.1"
+              }
+            },
+            "result": {
+              "ok": true,
+              "host": "127.0.0.1",
+              "port": 80
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "authenticated_request",
+            "step_index": 0,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "host": "127.0.0.1",
+                "headers": {
+                  "Authorization": "Basic YWRtaW46YWRtaW4="
+                },
+                "body": "",
+                "auth": "basic"
+              }
+            },
+            "error": "RemoteDisconnected: Remote end closed connection without response"
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 66036,
+            "returncode": -11,
+            "output": "rom rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \nqemu: uncaught target signal 11 (Segmentation fault) - core dumped\n"
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 1,
+        "_cli_rc": "1"
+      }
+    },
+    {
+      "round": 2,
+      "adapter": {
+        "name": "httpd_bootstrap_adapter",
+        "goal": "Start the main HTTP service (httpd) with its runtime dependencies and reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "usr/sbin/httpd",
+              "timeout": 5
+            }
+          },
+          {
+            "name": "check_httpd_port",
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.1.1"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create runtime directories required by httpd and its dependencies.",
+            "preconditions": [],
+            "effect": "Ensures /var, /tmp, and /var/run exist for runtime state.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "var"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "var/run"
+                }
+              }
+            ],
+            "evidence": [
+              "tmp/etc/passwd",
+              "tmp/etc/group",
+              "tmp/etc/resolv.conf"
+            ]
+          },
+          {
+            "name": "copy_qemu_static",
+            "description": "Copy ARM static QEMU binary into rootfs for chroot execution.",
+            "preconditions": [],
+            "effect": "Places /qemu-arm-static in rootfs.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "qemu-arm-static"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "lib/libhttpdshared.so"
+            ]
+          },
+          {
+            "name": "setup_network_interface",
+            "description": "Create dummy interface br1 with LAN CIDR 192.168.1.1/24 as required by runtime profile.",
+            "preconditions": [],
+            "effect": "Ensures br1 exists with IP 192.168.1.1/24.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br1",
+                  "cidr": "192.168.1.1/24"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd"
+            ]
+          },
+          {
+            "name": "copy_nvram_shim",
+            "description": "Copy ASUS libasusnvramshim.so into rootfs /lib to provide NVRAM defaults.",
+            "preconditions": [],
+            "effect": "Places /lib/libasusnvramshim.so in rootfs.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ax86u_pro/libasusnvramshim.so",
+                  "dst": "lib/libasusnvramshim.so"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "lib/libhttpdshared.so"
+            ]
+          },
+          {
+            "name": "start_httpd",
+            "description": "Start the main HTTP daemon (httpd) in the background with NVRAM shim preloaded.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "copy_qemu_static",
+              "setup_network_interface",
+              "copy_nvram_shim"
+            ],
+            "effect": "Launches httpd listening on 192.168.1.1:80.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "usr/sbin/httpd"
+                  ],
+                  "env": {
+                    "QEMU_SET_ENV": "LD_PRELOAD=/lib/libasusnvramshim.so",
+                    "LD_LIBRARY_PATH": "/lib:/usr/lib"
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "lib/libhttpdshared.so"
+            ]
+          },
+          {
+            "name": "wait_httpd_ready",
+            "description": "Wait for httpd to bind to port 80 on 192.168.1.1.",
+            "preconditions": [
+              "start_httpd"
+            ],
+            "effect": "Blocks until port 80 is accepting connections.",
+            "steps": [
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd"
+            ]
+          },
+          {
+            "name": "authenticated_request",
+            "description": "Send an authenticated HTTP request to the main service.",
+            "preconditions": [
+              "wait_httpd_ready"
+            ],
+            "effect": "Reaches an authenticated endpoint using default admin credentials.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "host": "192.168.1.1",
+                  "headers": {
+                    "Authorization": "Basic YWRtaW46YWRtaW4="
+                  },
+                  "body": "",
+                  "auth": "basic"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "sbin/asus_lp"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "accepted",
+        "elapsed_s": 0.6,
+        "actions": 7,
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "var"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "var/run"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "copy_qemu_static",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "setup_network_interface",
+            "step_index": 0,
+            "step": {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br1",
+                "cidr": "192.168.1.1/24"
+              }
+            },
+            "result": {
+              "ok": true,
+              "interface": "br1",
+              "cidr": "192.168.1.1/24",
+              "created": true
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "copy_nvram_shim",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ax86u_pro/libasusnvramshim.so",
+                "dst": "lib/libasusnvramshim.so"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/home/vboxuser/mango-agent/mango/dynamic/assets/asus_rt_ax86u_pro/libasusnvramshim.so",
+              "dst": "lib/libasusnvramshim.so"
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "start_httpd",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "usr/sbin/httpd"
+                ],
+                "env": {
+                  "QEMU_SET_ENV": "LD_PRELOAD=/lib/libasusnvramshim.so",
+                  "LD_LIBRARY_PATH": "/lib:/usr/lib"
+                }
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 66280,
+              "log": "/tmp/adapter-proc-5ysmabuo.log"
+            }
+          },
+          {
+            "action_index": 5,
+            "action": "wait_httpd_ready",
+            "step_index": 0,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.1.1"
+              }
+            },
+            "result": {
+              "ok": true,
+              "host": "192.168.1.1",
+              "port": 80
+            }
+          },
+          {
+            "action_index": 6,
+            "action": "authenticated_request",
+            "step_index": 0,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "host": "192.168.1.1",
+                "headers": {
+                  "Authorization": "Basic YWRtaW46YWRtaW4="
+                },
+                "body": "",
+                "auth": "basic"
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<html><head>\r\n<script>parent.location.href='/QIS_wizard.htm?flag=welcome';</script>\n<meta http-equiv=\"Content-Type\" content=\"text/html\">\r\n</head></html>\r\n",
+              "headers": {
+                "Server": "httpd/3.0",
+                "Date": "Sat, 26 Dec 2026 11:19:33 GMT",
+                "Cache-Control": "no-cache, no-store, must-revalidate",
+                "Pragma": "no-cache",
+                "Expires": "0",
+                "Content-Type": "text/html",
+                "Set-Cookie": "asus_token=rTT8h8OcC8LhKqfNpb27A24bQaGnbsc; HttpOnly;",
+                "Connection": "close"
+              },
+              "redirects": []
+            }
+          }
+        ],
+        "acceptance": {
+          "present": true,
+          "passed": true,
+          "checks": [
+            {
+              "kind": "http_status",
+              "ok": true,
+              "detail": ""
+            }
+          ]
+        },
+        "_attempt": 2,
+        "_cli_rc": "0"
+      }
+    }
+  ]
+}

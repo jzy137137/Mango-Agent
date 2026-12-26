@@ -37,3 +37,19 @@
 - rootfs 没有 /data/nvramdefault*.txt（bin/nvram 字符串里有这些路径）。
 - /sbin/rc 在 chroot 中启动后 5s 无 qemu 进程（未保持服务）。
 - 结论：下一步需补 ASUS 默认 NVRAM 或 libwlcsm 的模拟/前置，否则 httpd/lighttpd 都会崩。
+
+
+## ACCEPTED：libwlcsm NVRAM LD_PRELOAD shim 自动发现
+
+根因确认：`libwlcsm/libnvram` 无 Broadcom netlink/NVRAM 时 `nvram show` 返回 `XX ILLEGAL nvram`，httpd/lighttpd 请求即 SIGSEGV。
+手动用 ARM32 LD_PRELOAD shim（覆盖 wlcsm_nvram_get，读内嵌 defaults）后:
+`nvram get http_lanport`=80；httpd GET / = HTTP 200（/index.asp 也 200）。
+
+自动化:
+- 新增 `mango/dynamic/assets/asus_rt_ax86u_pro/libasusnvramshim.so`（+ .c 源码）
+- RuntimeProbeAgent 检测 `usr/sbin/httpd` + `lib/libwlcsm.so` → 自动加 copy_host_file shim 到 /lib/libasusnvramshim.so，
+  给 start_httpd 加 env QEMU_SET_ENV=LD_PRELOAD=/lib/libasusnvramshim.so
+- probe-only AutoRepairLoop: attempt 1 step_failed -> attempt 2 **accepted**，
+  1 call / 6,428 tokens，acceptance http_status 200。
+
+目标总 DeepSeek: 11 calls / 60,716 tokens（含首轮/重试）。

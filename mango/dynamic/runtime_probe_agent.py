@@ -374,6 +374,16 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
     if m32_steps:
         evidence.append("M32 WirelessRouter mode patch + DHMAPI Login(request)")
 
+    asus_shim = None
+    if (server_rel == "usr/sbin/httpd"
+            and (root / "lib/libwlcsm.so").is_file()):
+        asus_shim = _find_asset(asset_roots or [], "libasusnvramshim.so")
+        if asus_shim:
+            steps.append({"kind": "copy_host_file",
+                          "args": {"src": str(asus_shim),
+                                   "dst": "/lib/libasusnvramshim.so"}})
+            evidence.append("ASUS libwlcsm NVRAM shim: " + str(asus_shim))
+
     # cfmd/nvram runtime assets.  Only propose if the daemon is a real binary.
     shim = None
     clean_nvram = None
@@ -411,6 +421,13 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
                if shim else {})
         steps.append({"kind": "start_process", "args": {"argv": ["/" + server_rel],
                                                          **({"env": env} if env else {})}})
+    if asus_shim:
+        for s in steps:
+            if (s.get("kind") == "start_process"
+                    and (s.get("args", {}).get("argv") or [None])[0]
+                    == "/" + server_rel):
+                s["args"].setdefault("env", {})[
+                    "QEMU_SET_ENV"] = "LD_PRELOAD=/lib/libasusnvramshim.so"
     if server_rel:
         steps.append({"kind": "wait_port",
                       "args": {"port": 80,
@@ -480,6 +497,11 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
         notes.append(
             "M32 requires the httpd WirelessRouter mode patch at 0x22A80; "
             "use POST /DHMAPI/ Login(request) with dhmapi_without_login=Login.")
+    if asus_shim:
+        notes.append(
+            "ASUS libwlcsm/libnvram has no defaults in chroot; copy "
+            "/lib/libasusnvramshim.so and start httpd with "
+            "QEMU_SET_ENV=LD_PRELOAD=/lib/libasusnvramshim.so.")
     if lan_ip and not is_boa:
         notes.append(f"HTTP server listens on {lan_ip}; wait_port/http_request need host={lan_ip}.")
     profile = {

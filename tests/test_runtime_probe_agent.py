@@ -111,6 +111,27 @@ class TestRuntimeProbeAgent(unittest.TestCase):
             self.assertTrue(any(s.get("args", {}).get("dhmapi_without_login")
                                 == "Login" for s in steps))
 
+    def test_asus_libwlcsm_nvram_shim_hint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root"
+            (root / "usr/sbin").mkdir(parents=True)
+            (root / "lib").mkdir()
+            (root / "usr/sbin/httpd").write_bytes(b"httpd")
+            (root / "lib/libwlcsm.so").write_bytes(b"wlcsm")
+            assets = Path(tmp) / "assets"
+            assets.mkdir()
+            shim = assets / "libasusnvramshim.so"
+            shim.write_bytes(b"shim")
+            out = probe_runtime_profile(root, {}, asset_roots=[assets])
+            steps = out["profile"]["probe_steps"]
+            self.assertTrue(any(s.get("kind") == "copy_host_file" and
+                                s["args"]["dst"] == "/lib/libasusnvramshim.so"
+                                for s in steps))
+            starts = [s for s in steps if s.get("kind") == "start_process"]
+            self.assertTrue(any(s["args"].get("env", {}).get("QEMU_SET_ENV")
+                                == "LD_PRELOAD=/lib/libasusnvramshim.so"
+                                for s in starts))
+
 
 if __name__ == "__main__":
     unittest.main()
