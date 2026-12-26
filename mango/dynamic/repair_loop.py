@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import time
+import copy
 from pathlib import Path
 
 from mango.dynamic.adapter_composer import SYSTEM_PROMPT
@@ -17,6 +18,12 @@ from mango.dynamic.runtime_agent import (
 
 def _briefing_compact(staged: dict) -> dict:
     b = staged.get("briefing", {})
+    credential_hints = {}
+    for line in b.get("nvram_admin_lines", []):
+        if "=" in line:
+            key, value = line.split("=", 1)
+            if "admin" in key.lower() or "user" in key.lower():
+                credential_hints[key.strip()] = value.strip()
     return {
         "dangling_symlinks": b.get("dangling_symlinks", [])[:25],
         "system_defaults_admin_lines": b.get("system_defaults_admin_lines", []),
@@ -28,6 +35,8 @@ def _briefing_compact(staged: dict) -> dict:
             for h in b.get("binary_http_hints", [])[:20]
         ],
         "elf_arch_hints": b.get("elf_arch_hints", []),
+        "nvram_admin_lines": b.get("nvram_admin_lines", []),
+        "credential_hints": credential_hints,
     }
 
 
@@ -48,6 +57,13 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict) -> list[dic
         '{"kind":"http_body_contains","text":"index.asp"} or '
         '{"kind":"file_exists","path":"/tmp/..."}. '
         "Keep every allowed step kind rule from above and do not regress working steps."
+        " The evaluator's acceptance conditions are FIXED and will overwrite yours;"
+        " changing or weakening acceptance cannot succeed. If acceptance failed,"
+        " fix the actual behavior. Treat credential_hints as firmware ground "
+        "truth; an empty credential value means the password is empty. If "
+        "credential_hints['admin_password'] == '', the HTTP form must use "
+        "login_pass= and log_pass= (base64 of an empty string is empty) — never "
+        "the literal password 'admin'."
     )
     user = {
         "facts": staged.get("facts", {}),
@@ -63,7 +79,8 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict) -> list[dic
 
 class AutoRepairLoop:
     def __init__(self, rootfs, staged: dict, initial_adapter: dict, chat, *,
-                 max_rounds=2, max_tokens=3000, log=None):
+                 max_rounds=2, max_tokens=3000, log=None, attempt_fn=None,
+                 acceptance=None):
         self.rootfs = Path(rootfs).resolve()
         self.staged = staged
         self.adapter = initial_adapter
@@ -71,9 +88,13 @@ class AutoRepairLoop:
         self.max_rounds = max_rounds
         self.max_tokens = max_tokens
         self.log = log or (lambda *a, **k: None)
+        self.attempt_fn = attempt_fn
+        self.acceptance = acceptance
         self.trace: list[dict] = []
 
     def _attempt(self, adapter: dict) -> dict:
+        if self.attempt_fn is not None:
+            return self.attempt_fn(adapter)
         exe = AdapterExecutor(self.rootfs)
         warnings = exe.preflight(adapter)
         if warnings:
@@ -110,6 +131,9 @@ class AutoRepairLoop:
         self.trace = []
         adapter = self.adapter
         for round_no in range(1, self.max_rounds + 1):
+            if self.acceptance is not None:
+                adapter = dict(adapter)
+                adapter["acceptance"] = copy.deepcopy(self.acceptance)
             self.log(f"[repair-loop] attempt {round_no}: {adapter.get('name')}")
             result = self._attempt(adapter)
             self.trace.append({"round": round_no, "adapter": adapter,

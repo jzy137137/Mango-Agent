@@ -93,6 +93,8 @@ class AdapterComposer:
                     "elf_arch_hints", []),
                 "nvram_defaults": staged_result.get("briefing", {}).get(
                     "nvram_defaults", []),
+                "nvram_admin_lines": staged_result.get("briefing", {}).get(
+                    "nvram_admin_lines", []),
                 "login_page_candidates": staged_result.get("briefing", {}).get(
                     "login_page_candidates", []),
             },

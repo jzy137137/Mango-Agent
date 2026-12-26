@@ -422,9 +422,9 @@ class AdapterExecutor:
             conn.request(args.get("method", "GET"), args.get("path", "/"),
                          body=body, headers=headers)
             reply = conn.getresponse()
-            data = reply.read(2000)
+            data = reply.read(20000)
             return {"ok": 200 <= reply.status < 500, "status": reply.status,
-                    "body": data.decode(errors="replace")[:1000]}
+                    "body": data.decode(errors="replace")[:12000]}
         finally:
             conn.close()
 
@@ -484,17 +484,22 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     adapter = json.loads(Path(args.adapter).read_text(encoding="utf-8-sig"))
     allowed_prefixes = tuple(args.allow_host_source or ["/usr/bin/qemu-"])
-    if args.preflight:
-        warnings = AdapterExecutor(
-            args.rootfs,
-            allowed_host_source_prefixes=allowed_prefixes).preflight(adapter)
-        result = {"status": "preflight_failed" if warnings else "preflight_ok",
-                  "warnings": warnings}
+    warnings = AdapterExecutor(
+        args.rootfs, allowed_host_source_prefixes=allowed_prefixes).preflight(adapter)
+    if warnings:
+        result = {"status": "preflight_failed", "warnings": warnings}
         text = json.dumps(result, ensure_ascii=False, indent=2)
         if args.result:
             Path(args.result).write_text(text, encoding="utf-8")
         print(text[-2000:])
-        return 1 if warnings else 0
+        return 1
+    if args.preflight:
+        result = {"status": "preflight_ok", "warnings": []}
+        text = json.dumps(result, ensure_ascii=False, indent=2)
+        if args.result:
+            Path(args.result).write_text(text, encoding="utf-8")
+        print(text[-2000:])
+        return 0
     snap = DirectorySnapshot(args.rootfs) if args.snapshot else None
     if not args.snapshot and not args.allow_unsandboxed:
         mutating = {"mkdir", "symlink", "symlink_glob", "copy_file",

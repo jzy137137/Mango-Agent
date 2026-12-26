@@ -538,6 +538,17 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
     nvram_defaults = [p.relative_to(root).as_posix() for p in all_files
                       if "nvram" in p.name.lower() and
                       ("default" in p.name.lower() or "nvram" == p.name.lower())][:20]
+    nvram_admin_lines = []
+    for rel in nvram_defaults[:3]:
+        try:
+            for line in (root / rel).read_text(encoding="utf-8", errors="ignore").splitlines():
+                low = line.lower()
+                if ("admin" in low or "password" in low) and "=" in line:
+                    nvram_admin_lines.append(line.strip()[:300])
+                    if len(nvram_admin_lines) >= 30:
+                        break
+        except OSError:
+            pass
     login_page_candidates = [p.relative_to(root).as_posix() for p in all_files
                              if p.name.lower().startswith("login") and
                              p.suffix.lower() in (".asp", ".html", ".htm", ".php",
@@ -552,6 +563,7 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
         "binary_http_hints": binary_http_hints,
         "elf_arch_hints": elf_arch_hints[:30],
         "nvram_defaults": nvram_defaults,
+        "nvram_admin_lines": nvram_admin_lines,
         "login_page_candidates": login_page_candidates,
         "dangling_symlinks": dangling[:50],
         "system_defaults_admin_lines": defaults_snippet,

@@ -1,0 +1,178 @@
+{
+  "name": "httpd_bootstrap_auth_adapter",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    },
+    {
+      "name": "check_login_page",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/login.asp",
+        "port": 80,
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create /tmp and /var/run directories required by httpd and runtime scripts.",
+      "preconditions": [],
+      "effect": "Runtime directories exist.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc/rc.d/rcS",
+        "/sbin/httpd"
+      ]
+    },
+    {
+      "name": "bootstrap_nvram_conf",
+      "description": "Copy stock nvram defaults into runtime configuration if absent.",
+      "preconditions": [],
+      "effect": "Runtime nvram configuration is available.",
+      "steps": [
+        {
+          "kind": "copy_file",
+          "args": {
+            "src": "/etc/nvram.default",
+            "dst": "/var/etc/nvram.conf"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc/nvram.default",
+        "/bin/nvram"
+      ]
+    },
+    {
+      "name": "install_qemu_static",
+      "description": "Copy the host MIPS static QEMU binary into the rootfs so chroot execution can run MIPS binaries.",
+      "preconditions": [],
+      "effect": "/qemu-mips-static exists in the rootfs.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-mips-static",
+            "dst": "/qemu-mips-static"
+          }
+        }
+      ],
+      "evidence": [
+        "/sbin/httpd",
+        "/bin/busybox"
+      ]
+    },
+    {
+      "name": "start_httpd",
+      "description": "Start the main HTTP daemon with the observed web root.",
+      "preconditions": [
+        "prepare_runtime_dirs",
+        "bootstrap_nvram_conf",
+        "install_qemu_static"
+      ],
+      "effect": "httpd is running and listening on port 80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/sbin/httpd",
+              "-h",
+              "/www",
+              "-p",
+              "80"
+            ],
+            "env": {}
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80
+          }
+        }
+      ],
+      "evidence": [
+        "/sbin/httpd",
+        "/etc/rc.d/rcS"
+      ]
+    },
+    {
+      "name": "reach_authenticated_request",
+      "description": "Request the login page and then perform an authenticated request using observed login form fields.",
+      "preconditions": [
+        "start_httpd"
+      ],
+      "effect": "An authenticated HTTP request is attempted.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.asp",
+            "port": 80,
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login.cgi",
+            "port": 80,
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "html_response_page=login.asp&login_name=YWRtaW4=&login_pass=YWRtaW4=&graph_id=135b3&alert_id=0&login_n=YWRtaW4=&log_pass=YWRtaW4=&graph_code=&login=",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "/www/login.asp",
+        "/www/login_fail.asp",
+        "/www/login_auth_fail.asp"
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "http_body_contains",
+      "text": "index.asp"
+    },
+    {
+      "kind": "file_exists",
+      "path": "/tmp"
+    }
+  ]
+}

@@ -1,0 +1,898 @@
+{
+  "status": "accepted",
+  "rounds": 2,
+  "elapsed_s": 9.8,
+  "adapter": {
+    "name": "httpd_bootstrap_auth_adapter",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      },
+      {
+        "name": "check_login_page",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/login.asp",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create /tmp and /var/run directories required by httpd and runtime scripts.",
+        "preconditions": [],
+        "effect": "Runtime directories exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/rc.d/rcS",
+          "/sbin/httpd"
+        ]
+      },
+      {
+        "name": "bootstrap_nvram_conf",
+        "description": "Copy stock nvram defaults into runtime configuration if absent.",
+        "preconditions": [],
+        "effect": "Runtime nvram configuration is available.",
+        "steps": [
+          {
+            "kind": "copy_file",
+            "args": {
+              "src": "/etc/nvram.default",
+              "dst": "/var/etc/nvram.conf"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/nvram.default",
+          "/bin/nvram"
+        ]
+      },
+      {
+        "name": "install_qemu_static",
+        "description": "Copy the host MIPS static QEMU binary into the rootfs so chroot execution can run MIPS binaries.",
+        "preconditions": [],
+        "effect": "/qemu-mips-static exists in the rootfs.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mips-static",
+              "dst": "/qemu-mips-static"
+            }
+          }
+        ],
+        "evidence": [
+          "/sbin/httpd",
+          "/bin/busybox"
+        ]
+      },
+      {
+        "name": "start_httpd",
+        "description": "Start the main HTTP daemon with the observed web root.",
+        "preconditions": [
+          "prepare_runtime_dirs",
+          "bootstrap_nvram_conf",
+          "install_qemu_static"
+        ],
+        "effect": "httpd is running and listening on port 80.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/httpd",
+                "-h",
+                "/www",
+                "-p",
+                "80"
+              ],
+              "env": {}
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          }
+        ],
+        "evidence": [
+          "/sbin/httpd",
+          "/etc/rc.d/rcS"
+        ]
+      },
+      {
+        "name": "reach_authenticated_request",
+        "description": "Request the login page and then perform an authenticated request using observed login form fields with empty admin password.",
+        "preconditions": [
+          "start_httpd"
+        ],
+        "effect": "An authenticated HTTP request is attempted.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.asp",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/login.cgi",
+              "port": 80,
+              "headers": {
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              "body": "html_response_page=login.asp&login_name=YWRtaW4=&login_pass=&graph_id=0ff0a&alert_id=0&login_n=YWRtaW4=&log_pass=&graph_code=&login=",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "/www/login.asp",
+          "/www/login_fail.asp",
+          "/www/login_auth_fail.asp"
+        ]
+      }
+    ],
+    "acceptance": [
+      {
+        "kind": "http_body_contains",
+        "text": "index.asp"
+      },
+      {
+        "kind": "file_exists",
+        "path": "/tmp"
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "httpd_bootstrap_auth_adapter",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          },
+          {
+            "name": "check_login_page",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.asp",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create /tmp and /var/run directories required by httpd and runtime scripts.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/rc.d/rcS",
+              "/sbin/httpd"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_conf",
+            "description": "Copy stock nvram defaults into runtime configuration if absent.",
+            "preconditions": [],
+            "effect": "Runtime nvram configuration is available.",
+            "steps": [
+              {
+                "kind": "copy_file",
+                "args": {
+                  "src": "/etc/nvram.default",
+                  "dst": "/var/etc/nvram.conf"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/nvram.default",
+              "/bin/nvram"
+            ]
+          },
+          {
+            "name": "install_qemu_static",
+            "description": "Copy the host MIPS static QEMU binary into the rootfs so chroot execution can run MIPS binaries.",
+            "preconditions": [],
+            "effect": "/qemu-mips-static exists in the rootfs.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-mips-static",
+                  "dst": "/qemu-mips-static"
+                }
+              }
+            ],
+            "evidence": [
+              "/sbin/httpd",
+              "/bin/busybox"
+            ]
+          },
+          {
+            "name": "start_httpd",
+            "description": "Start the main HTTP daemon with the observed web root.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "bootstrap_nvram_conf",
+              "install_qemu_static"
+            ],
+            "effect": "httpd is running and listening on port 80.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/sbin/httpd",
+                    "-h",
+                    "/www",
+                    "-p",
+                    "80"
+                  ],
+                  "env": {}
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80
+                }
+              }
+            ],
+            "evidence": [
+              "/sbin/httpd",
+              "/etc/rc.d/rcS"
+            ]
+          },
+          {
+            "name": "reach_authenticated_request",
+            "description": "Request the login page and then perform an authenticated request using observed login form fields.",
+            "preconditions": [
+              "start_httpd"
+            ],
+            "effect": "An authenticated HTTP request is attempted.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/login.asp",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/login.cgi",
+                  "port": 80,
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "html_response_page=login.asp&login_name=YWRtaW4=&login_pass=YWRtaW4=&graph_id=135b3&alert_id=0&login_n=YWRtaW4=&log_pass=YWRtaW4=&graph_code=&login=",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "/www/login.asp",
+              "/www/login_fail.asp",
+              "/www/login_auth_fail.asp"
+            ]
+          }
+        ],
+        "acceptance": [
+          {
+            "kind": "http_body_contains",
+            "text": "index.asp"
+          },
+          {
+            "kind": "file_exists",
+            "path": "/tmp"
+          }
+        ]
+      },
+      "result": {
+        "status": "acceptance_failed",
+        "elapsed_s": 0.5,
+        "actions": 5,
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "bootstrap_nvram_conf",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_file",
+              "args": {
+                "src": "/etc/nvram.default",
+                "dst": "/var/etc/nvram.conf"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/etc/nvram.default",
+              "dst": "/var/etc/nvram.conf"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "install_qemu_static",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-mips-static",
+                "dst": "/qemu-mips-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-mips-static",
+              "dst": "/qemu-mips-static"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_httpd",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/sbin/httpd",
+                  "-h",
+                  "/www",
+                  "-p",
+                  "80"
+                ],
+                "env": {}
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 17096,
+              "log": "/tmp/adapter-proc-uwhqvuqk.log"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_httpd",
+            "step_index": 1,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80
+              }
+            },
+            "result": {
+              "ok": true,
+              "port": 80
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "reach_authenticated_request",
+            "step_index": 0,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/login.asp",
+                "port": 80,
+                "headers": {},
+                "body": "",
+                "auth": null
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<html>\n<head>\n<link rel=\"STYLESHEET\" type=\"text/css\" href=\"css_router.css\">\n<title>D-LINK CORPORATION, INC | WIRELESS ROUTER | LOGIN</title>\n<meta http-equiv=Content-Type content=\"text/html; charset=UTF-8\">\n<script type=\"text/javascript\" src=\"lang_en.js\"></script>\n<script language=\"Javascript\" src=\"public.js\"></script>\n<script language=\"JavaScript\">\nvar submit_button_flag = true;\nfunction encode_base64(psstr) {\nreturn encode(psstr,psstr.length); \n}\nfunction encode (psstrs, iLen) {\nvar map1=\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/\";\nvar oDataLen = (iLen*4+2)/3;\nvar oLen = ((iLen+2)/3)*4;\nvar out='';\nvar ip = 0;\nvar op = 0;\nwhile (ip < iLen) {\nvar xx = psstrs.charCodeAt(ip++);\nvar yy = ip < iLen ? psstrs.charCodeAt(ip++) : 0;\nvar zz = ip < iLen ? psstrs.charCodeAt(ip++) : 0;\nvar aa = xx >>> 2;\nvar bb = ((xx & 3) << 4) | (yy >>> 4);\nvar cc = ((yy & 0xf) << 2) | (zz >>> 6);\nvar dd = zz & 0x3F;\nout += map1.charAt(aa);\nop++;\nout += map1.charAt(bb);\nop++;\nout += op < oDataLen ? map1.charAt(cc) : '='; \nop++;\nout += op < oDataLen ? map1.charAt(dd) : '='; \nop++; \n}\nreturn out; \n}\nfunction check()\n{\nvar pwd=get_by_id(\"log_pass\").value;\nif(submit_button_flag){\nget_by_id(\"login_name\").value=encode_base64(get_by_id(\"login_n\").value); \nget_by_id(\"login_pass\").value=encode_base64(pwd); \nget_by_id(\"login_n\").value=get_by_id(\"login_name\").value; \nget_by_id(\"log_pass\").value=get_by_id(\"login_pass\").value; \nvar auth = \"0\";\nif (auth == 1){\nget_by_id(\"graph_id\").value=encode_base64(get_by_id(\"graph_id\").value);\nget_by_id(\"graph_code\").value=encode_base64(get_by_id(\"graph_code\").value);\n}\nsubmit_button_flag = false;\n}\nreturn true;\n}\nfunction chk_KeyValue(e){\nvar salt = \"2196dc65\"\nif(browserName == \"Netscape\") { \nvar pKey=e.which; \n} \nif(browserName==\"Microsoft Internet Explorer\") { \nvar pKey=event.keyCode; \n} \nif(pKey==13){\nif(check()){\nsend_submit(\"form1\");\n}\n}\n}\nfunction AuthShow(){\nget_by_id(\"show_graph\").style.display = \"none\";\nget_by_id(\"show_graph2\").style.display = \"none\";\nvar auth = \"0\";\nif (auth == 1){\nget_by_id(\"show_graph\").style.display = \"\";\nget_by_id(\"show_graph2\").style.display = \"\";\n}\t\n}\nfunction ReLogin_Auth(){\nsend_submit(\"form2\");\n}\nfunction OnPageLoad(){\nvar check_login = get_by_id(\"alert_id\").value;\nif(check_login == 1){\nalert(li_alert_3);\nReLogin_Auth();\n}else if(check_login == 2){\nalert(li_alert_4);\nReLogin_Auth();\n}else{\n}\n}\nvar browserName = navigator.appName;\ndocument.onkeyup=chk_KeyValue;\n</script>\n</head>\n<body topmargin=\"1\" leftmargin=\"0\" rightmargin=\"0\" bgcolor=\"#757575\" onLoad=\"document.form1.log_pass.focus();\">\n<table border=0 cellspacing=0 cellpadding=0 align=center width=30>\n<tr>\n<td></td>\n</tr>\n<tr>\n<td>\n<div align=left>\n<table width=836 border=0 cellspacing=0 cellpadding=0 align=center>\n<tr>\n<td align=\"center\" valign=\"baseline\" bgcolor=\"#FFFFFF\">\n<table id=\"header_container\" border=\"0\" cellpadding=\"5\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td width=\"100%\">&nbsp;&nbsp;<script>show_words(TA2)</script>: <a href=\"http://support.dlink.com.tw/\">DIR-825</a></td>\n<td width=\"60%\">&nbsp;</td>\n<td align=\"right\" nowrap><script>show_words(TA3)</script>: B1 &nbsp;</td>\n<td align=\"right\" nowrap><script>show_words(sd_FWV)</script>: 2.10WW</td>\n<td>&nbsp;</td>\n<td>&nbsp;</td>\n</tr>\n</table></td>\n</tr>\n<tr>\n<td align=\"center\" valign=\"baseline\" bgcolor=\"#FFFFFF\">\n<div align=center>\n<table id=\"topnav_container\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td align=\"center\" valign=\"middle\"><img src=\"wlan_masthead.gif\" width=\"836\" height=\"92\"></td>\n</tr>\n</table>\n<br><br>\n<table width=\"650\" border=\"0\">\n<tr>\n<td height=\"10\">\n<div id=box_header>\n<H1 align=\"left\"><script>show_words(li_Login)</script></H1>\n<div align=\"left\">\n<script>show_words(li_intro)</script><p>\n<form name=\"form1\" id=\"form1\" action=\"login.cgi\" method=\"post\" onSubmit=\"return check();\">\n<input type=\"hidden\" id=\"html_response_page\" name=\"html_response_page\" value=\"login.asp\">\n<input type=\"hidden\" id=\"login_name\" name=\"login_name\">\n<input type=\"hidden\" id=\"login_pass\" name=\"login_pass\">\n<input type=\"hidden\" id=\"graph_id\" name=\"graph_id\" value=\"0ff0a\">\n<input type=\"hidden\" id=\"alert_id\" name=\"alert_id\" value=\"0\"> \n<table width=\"100%\" border=\"0\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\">\n<tr height=\"24\">\n<td width=\"30%\"></td>\n<td colspan=\"2\"><b><script>show_words(_username)</script> :&nbsp;</b>\n<select id=\"login_n\" name=\"login_n\">\n<option value=\"admin\"><script>show_words(_admin)</script></option>\n<option value=\"user\"><script>show_words(_user)</script></option>\n</select></td>\n</tr>\n<tr height=\"24\">\n<td width=\"30%\"></td>\n<td colspan=\"2\"><b><script>show_words(_password)</script> :&nbsp;</b>\n<input type=\"password\" id=\"log_pass\" name=\"log_pass\" value=\"\" tabindex=\"120\" /></td>\n</tr>\n<tr height=\"54\" id=\"show_graph\" style=\"display:yes\">\n<td width=\"30%\"></td>\n<td colspan=\"2\" width=\"280\"><b><script>show_words(_authword)</script>&nbsp;</b>\n<input type=\"password\" id=\"graph_code\" name=\"graph_code\" value=\"\" maxlength=\"8\" /></td>\n</tr>\n<tr id=\"show_graph2\" style=\"display:yes\">\n<td width=\"30%\"></td>\n<td width=\"90\" height=\"40\"><img src=\"auth.bmp\"></td>\n<td><input class=\"button_submit_padleft\" type=button name=Refresh id=Refresh value=\"\" onClick=\"ReLogin_Auth()\" style=\"width:120 \">\n<script>get_by_id(\"Refresh\").value = regenerate;</script></td>\n</tr>\n</table>\n<div align=\"center\"></div>\n<div align=\"center\"></div>\n<table width=\"100%\" border=\"0\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\">\n<tr>\n<td width=\"25%\"></td>\n<td width=\"90\"></td>\n<td><br>\n<input class=\"button_submit_padleft\" type=\"submit\" name=\"login\" id=\"login\" value=\"\" style=\"width:120 \">\n<script>get_by_id(\"login\").value = li_Log_In;</script>\n</td>\n</tr>\n</table>\n</form>\n</div>\n</div></td>\n</tr>\n</table>\n<form name=\"lang_form\" id=\"lang_form\" action=\"switch_language.cgi\" method=post>\n<input type=\"hidden\" id=\"html_response_lang\" name=\"html_response_lang\" value=\"login.asp\">\n<input type=\"hidden\" id=\"language\" name=\"language\" value= \"en\">\n<select name=\"site\" id=\"site\" style=\"vertical-align:top; height:20px; font-size:8pt;\" onChange=\"set_lang();\">\n<!--option value=\"de\"><script>show_words(DE)</script></option-->\n<option value=\"en\"><script>show_words(EN)</script></option>\n<option value=\"es\"><script>show_words(ES)</script></option>\n<!--option value=\"fr\"><script>show_words(FR)</script></option-->\n<!--option value=\"it\"><script>show_words(IT)</script></option-->\n</select>\n</form>\n<form name=\"form2\" id=\"form2\" action=\"relogin_auth.cgi\" method=\"post\"> \n<input type=\"hidden\" id=\"html_response_page\" name=\"html_response_page\" value=\"login.asp\">\n</form>\n<p>&nbsp;</p>\n</div></td>\n</tr>\n</table>\n</div>\n</td>\n</tr>\n<tr>\n<td bgcolor=\"#FFFFFF\"><table id=\"footer_container\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"836\" align=\"center\">\n<tr>\n<td width=\"125\" align=\"center\">&nbsp;&nbsp;<img src=\"wireless_tail.gif\" width=\"114\" height=\"35\"></td>\n<td width=\"10\">&nbsp;</td>\n<td>&nbsp;</td>\n<td>&nbsp;</td>\n</tr>\n</table></td>\n</tr>\n</table><br>\n<div id=\"copyright\">Copyright &copy; 2004-2010 D-Link Corporation, Inc.</div>\n</body>\n<script>\nAuthShow();\nget_lang();\nOnPageLoad();\n</script>\n</html>\n"
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "reach_authenticated_request",
+            "step_index": 1,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "POST",
+                "path": "/login.cgi",
+                "port": 80,
+                "headers": {
+                  "Content-Type": "application/x-www-form-urlencoded"
+                },
+                "body": "html_response_page=login.asp&login_name=YWRtaW4=&login_pass=YWRtaW4=&graph_id=135b3&alert_id=0&login_n=YWRtaW4=&log_pass=YWRtaW4=&graph_code=&login=",
+                "auth": null
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<html><head><script>function redirect(){\tdocument.location.href = 'login.asp';}</script></head><script>\tredirect();</script></html>"
+            }
+          }
+        ],
+        "acceptance": {
+          "present": true,
+          "passed": false,
+          "checks": [
+            {
+              "kind": "http_body_contains",
+              "ok": false,
+              "detail": ""
+            },
+            {
+              "kind": "file_exists",
+              "ok": true,
+              "detail": ""
+            }
+          ]
+        },
+        "process_tails": [
+          {
+            "pid": 17096,
+            "returncode": -15,
+            "output": ""
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 1,
+        "_cli_rc": "1"
+      }
+    },
+    {
+      "round": 2,
+      "adapter": {
+        "name": "httpd_bootstrap_auth_adapter",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          },
+          {
+            "name": "check_login_page",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.asp",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create /tmp and /var/run directories required by httpd and runtime scripts.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/rc.d/rcS",
+              "/sbin/httpd"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_conf",
+            "description": "Copy stock nvram defaults into runtime configuration if absent.",
+            "preconditions": [],
+            "effect": "Runtime nvram configuration is available.",
+            "steps": [
+              {
+                "kind": "copy_file",
+                "args": {
+                  "src": "/etc/nvram.default",
+                  "dst": "/var/etc/nvram.conf"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/nvram.default",
+              "/bin/nvram"
+            ]
+          },
+          {
+            "name": "install_qemu_static",
+            "description": "Copy the host MIPS static QEMU binary into the rootfs so chroot execution can run MIPS binaries.",
+            "preconditions": [],
+            "effect": "/qemu-mips-static exists in the rootfs.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-mips-static",
+                  "dst": "/qemu-mips-static"
+                }
+              }
+            ],
+            "evidence": [
+              "/sbin/httpd",
+              "/bin/busybox"
+            ]
+          },
+          {
+            "name": "start_httpd",
+            "description": "Start the main HTTP daemon with the observed web root.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "bootstrap_nvram_conf",
+              "install_qemu_static"
+            ],
+            "effect": "httpd is running and listening on port 80.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/sbin/httpd",
+                    "-h",
+                    "/www",
+                    "-p",
+                    "80"
+                  ],
+                  "env": {}
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80
+                }
+              }
+            ],
+            "evidence": [
+              "/sbin/httpd",
+              "/etc/rc.d/rcS"
+            ]
+          },
+          {
+            "name": "reach_authenticated_request",
+            "description": "Request the login page and then perform an authenticated request using observed login form fields with empty admin password.",
+            "preconditions": [
+              "start_httpd"
+            ],
+            "effect": "An authenticated HTTP request is attempted.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/login.asp",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/login.cgi",
+                  "port": 80,
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "html_response_page=login.asp&login_name=YWRtaW4=&login_pass=&graph_id=0ff0a&alert_id=0&login_n=YWRtaW4=&log_pass=&graph_code=&login=",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "/www/login.asp",
+              "/www/login_fail.asp",
+              "/www/login_auth_fail.asp"
+            ]
+          }
+        ],
+        "acceptance": [
+          {
+            "kind": "http_body_contains",
+            "text": "index.asp"
+          },
+          {
+            "kind": "file_exists",
+            "path": "/tmp"
+          }
+        ]
+      },
+      "result": {
+        "status": "accepted",
+        "elapsed_s": 0.6,
+        "actions": 5,
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "bootstrap_nvram_conf",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_file",
+              "args": {
+                "src": "/etc/nvram.default",
+                "dst": "/var/etc/nvram.conf"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/etc/nvram.default",
+              "dst": "/var/etc/nvram.conf"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "install_qemu_static",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-mips-static",
+                "dst": "/qemu-mips-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-mips-static",
+              "dst": "/qemu-mips-static"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_httpd",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/sbin/httpd",
+                  "-h",
+                  "/www",
+                  "-p",
+                  "80"
+                ],
+                "env": {}
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 17314,
+              "log": "/tmp/adapter-proc-mcok5y4r.log"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_httpd",
+            "step_index": 1,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80
+              }
+            },
+            "result": {
+              "ok": true,
+              "port": 80
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "reach_authenticated_request",
+            "step_index": 0,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/login.asp",
+                "port": 80,
+                "headers": {},
+                "body": "",
+                "auth": null
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<html>\n<head>\n<link rel=\"STYLESHEET\" type=\"text/css\" href=\"css_router.css\">\n<title>D-LINK CORPORATION, INC | WIRELESS ROUTER | LOGIN</title>\n<meta http-equiv=Content-Type content=\"text/html; charset=UTF-8\">\n<script type=\"text/javascript\" src=\"lang_en.js\"></script>\n<script language=\"Javascript\" src=\"public.js\"></script>\n<script language=\"JavaScript\">\nvar submit_button_flag = true;\nfunction encode_base64(psstr) {\nreturn encode(psstr,psstr.length); \n}\nfunction encode (psstrs, iLen) {\nvar map1=\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/\";\nvar oDataLen = (iLen*4+2)/3;\nvar oLen = ((iLen+2)/3)*4;\nvar out='';\nvar ip = 0;\nvar op = 0;\nwhile (ip < iLen) {\nvar xx = psstrs.charCodeAt(ip++);\nvar yy = ip < iLen ? psstrs.charCodeAt(ip++) : 0;\nvar zz = ip < iLen ? psstrs.charCodeAt(ip++) : 0;\nvar aa = xx >>> 2;\nvar bb = ((xx & 3) << 4) | (yy >>> 4);\nvar cc = ((yy & 0xf) << 2) | (zz >>> 6);\nvar dd = zz & 0x3F;\nout += map1.charAt(aa);\nop++;\nout += map1.charAt(bb);\nop++;\nout += op < oDataLen ? map1.charAt(cc) : '='; \nop++;\nout += op < oDataLen ? map1.charAt(dd) : '='; \nop++; \n}\nreturn out; \n}\nfunction check()\n{\nvar pwd=get_by_id(\"log_pass\").value;\nif(submit_button_flag){\nget_by_id(\"login_name\").value=encode_base64(get_by_id(\"login_n\").value); \nget_by_id(\"login_pass\").value=encode_base64(pwd); \nget_by_id(\"login_n\").value=get_by_id(\"login_name\").value; \nget_by_id(\"log_pass\").value=get_by_id(\"login_pass\").value; \nvar auth = \"0\";\nif (auth == 1){\nget_by_id(\"graph_id\").value=encode_base64(get_by_id(\"graph_id\").value);\nget_by_id(\"graph_code\").value=encode_base64(get_by_id(\"graph_code\").value);\n}\nsubmit_button_flag = false;\n}\nreturn true;\n}\nfunction chk_KeyValue(e){\nvar salt = \"62797da9\"\nif(browserName == \"Netscape\") { \nvar pKey=e.which; \n} \nif(browserName==\"Microsoft Internet Explorer\") { \nvar pKey=event.keyCode; \n} \nif(pKey==13){\nif(check()){\nsend_submit(\"form1\");\n}\n}\n}\nfunction AuthShow(){\nget_by_id(\"show_graph\").style.display = \"none\";\nget_by_id(\"show_graph2\").style.display = \"none\";\nvar auth = \"0\";\nif (auth == 1){\nget_by_id(\"show_graph\").style.display = \"\";\nget_by_id(\"show_graph2\").style.display = \"\";\n}\t\n}\nfunction ReLogin_Auth(){\nsend_submit(\"form2\");\n}\nfunction OnPageLoad(){\nvar check_login = get_by_id(\"alert_id\").value;\nif(check_login == 1){\nalert(li_alert_3);\nReLogin_Auth();\n}else if(check_login == 2){\nalert(li_alert_4);\nReLogin_Auth();\n}else{\n}\n}\nvar browserName = navigator.appName;\ndocument.onkeyup=chk_KeyValue;\n</script>\n</head>\n<body topmargin=\"1\" leftmargin=\"0\" rightmargin=\"0\" bgcolor=\"#757575\" onLoad=\"document.form1.log_pass.focus();\">\n<table border=0 cellspacing=0 cellpadding=0 align=center width=30>\n<tr>\n<td></td>\n</tr>\n<tr>\n<td>\n<div align=left>\n<table width=836 border=0 cellspacing=0 cellpadding=0 align=center>\n<tr>\n<td align=\"center\" valign=\"baseline\" bgcolor=\"#FFFFFF\">\n<table id=\"header_container\" border=\"0\" cellpadding=\"5\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td width=\"100%\">&nbsp;&nbsp;<script>show_words(TA2)</script>: <a href=\"http://support.dlink.com.tw/\">DIR-825</a></td>\n<td width=\"60%\">&nbsp;</td>\n<td align=\"right\" nowrap><script>show_words(TA3)</script>: B1 &nbsp;</td>\n<td align=\"right\" nowrap><script>show_words(sd_FWV)</script>: 2.10WW</td>\n<td>&nbsp;</td>\n<td>&nbsp;</td>\n</tr>\n</table></td>\n</tr>\n<tr>\n<td align=\"center\" valign=\"baseline\" bgcolor=\"#FFFFFF\">\n<div align=center>\n<table id=\"topnav_container\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td align=\"center\" valign=\"middle\"><img src=\"wlan_masthead.gif\" width=\"836\" height=\"92\"></td>\n</tr>\n</table>\n<br><br>\n<table width=\"650\" border=\"0\">\n<tr>\n<td height=\"10\">\n<div id=box_header>\n<H1 align=\"left\"><script>show_words(li_Login)</script></H1>\n<div align=\"left\">\n<script>show_words(li_intro)</script><p>\n<form name=\"form1\" id=\"form1\" action=\"login.cgi\" method=\"post\" onSubmit=\"return check();\">\n<input type=\"hidden\" id=\"html_response_page\" name=\"html_response_page\" value=\"login.asp\">\n<input type=\"hidden\" id=\"login_name\" name=\"login_name\">\n<input type=\"hidden\" id=\"login_pass\" name=\"login_pass\">\n<input type=\"hidden\" id=\"graph_id\" name=\"graph_id\" value=\"f6c78\">\n<input type=\"hidden\" id=\"alert_id\" name=\"alert_id\" value=\"0\"> \n<table width=\"100%\" border=\"0\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\">\n<tr height=\"24\">\n<td width=\"30%\"></td>\n<td colspan=\"2\"><b><script>show_words(_username)</script> :&nbsp;</b>\n<select id=\"login_n\" name=\"login_n\">\n<option value=\"admin\"><script>show_words(_admin)</script></option>\n<option value=\"user\"><script>show_words(_user)</script></option>\n</select></td>\n</tr>\n<tr height=\"24\">\n<td width=\"30%\"></td>\n<td colspan=\"2\"><b><script>show_words(_password)</script> :&nbsp;</b>\n<input type=\"password\" id=\"log_pass\" name=\"log_pass\" value=\"\" tabindex=\"120\" /></td>\n</tr>\n<tr height=\"54\" id=\"show_graph\" style=\"display:yes\">\n<td width=\"30%\"></td>\n<td colspan=\"2\" width=\"280\"><b><script>show_words(_authword)</script>&nbsp;</b>\n<input type=\"password\" id=\"graph_code\" name=\"graph_code\" value=\"\" maxlength=\"8\" /></td>\n</tr>\n<tr id=\"show_graph2\" style=\"display:yes\">\n<td width=\"30%\"></td>\n<td width=\"90\" height=\"40\"><img src=\"auth.bmp\"></td>\n<td><input class=\"button_submit_padleft\" type=button name=Refresh id=Refresh value=\"\" onClick=\"ReLogin_Auth()\" style=\"width:120 \">\n<script>get_by_id(\"Refresh\").value = regenerate;</script></td>\n</tr>\n</table>\n<div align=\"center\"></div>\n<div align=\"center\"></div>\n<table width=\"100%\" border=\"0\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\">\n<tr>\n<td width=\"25%\"></td>\n<td width=\"90\"></td>\n<td><br>\n<input class=\"button_submit_padleft\" type=\"submit\" name=\"login\" id=\"login\" value=\"\" style=\"width:120 \">\n<script>get_by_id(\"login\").value = li_Log_In;</script>\n</td>\n</tr>\n</table>\n</form>\n</div>\n</div></td>\n</tr>\n</table>\n<form name=\"lang_form\" id=\"lang_form\" action=\"switch_language.cgi\" method=post>\n<input type=\"hidden\" id=\"html_response_lang\" name=\"html_response_lang\" value=\"login.asp\">\n<input type=\"hidden\" id=\"language\" name=\"language\" value= \"en\">\n<select name=\"site\" id=\"site\" style=\"vertical-align:top; height:20px; font-size:8pt;\" onChange=\"set_lang();\">\n<!--option value=\"de\"><script>show_words(DE)</script></option-->\n<option value=\"en\"><script>show_words(EN)</script></option>\n<option value=\"es\"><script>show_words(ES)</script></option>\n<!--option value=\"fr\"><script>show_words(FR)</script></option-->\n<!--option value=\"it\"><script>show_words(IT)</script></option-->\n</select>\n</form>\n<form name=\"form2\" id=\"form2\" action=\"relogin_auth.cgi\" method=\"post\"> \n<input type=\"hidden\" id=\"html_response_page\" name=\"html_response_page\" value=\"login.asp\">\n</form>\n<p>&nbsp;</p>\n</div></td>\n</tr>\n</table>\n</div>\n</td>\n</tr>\n<tr>\n<td bgcolor=\"#FFFFFF\"><table id=\"footer_container\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"836\" align=\"center\">\n<tr>\n<td width=\"125\" align=\"center\">&nbsp;&nbsp;<img src=\"wireless_tail.gif\" width=\"114\" height=\"35\"></td>\n<td width=\"10\">&nbsp;</td>\n<td>&nbsp;</td>\n<td>&nbsp;</td>\n</tr>\n</table></td>\n</tr>\n</table><br>\n<div id=\"copyright\">Copyright &copy; 2004-2010 D-Link Corporation, Inc.</div>\n</body>\n<script>\nAuthShow();\nget_lang();\nOnPageLoad();\n</script>\n</html>\n"
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "reach_authenticated_request",
+            "step_index": 1,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "POST",
+                "path": "/login.cgi",
+                "port": 80,
+                "headers": {
+                  "Content-Type": "application/x-www-form-urlencoded"
+                },
+                "body": "html_response_page=login.asp&login_name=YWRtaW4=&login_pass=&graph_id=0ff0a&alert_id=0&login_n=YWRtaW4=&log_pass=&graph_code=&login=",
+                "auth": null
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<html><head><script>function redirect(){\tdocument.location.href = 'index.asp';}</script></head><script>\tredirect();</script></html>"
+            }
+          }
+        ],
+        "acceptance": {
+          "present": true,
+          "passed": true,
+          "checks": [
+            {
+              "kind": "http_body_contains",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "kind": "file_exists",
+              "ok": true,
+              "detail": ""
+            }
+          ]
+        },
+        "_attempt": 2,
+        "_cli_rc": "0"
+      }
+    }
+  ]
+}
