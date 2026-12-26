@@ -1,0 +1,844 @@
+{
+  "status": "accepted",
+  "rounds": 1,
+  "elapsed_s": 4.4,
+  "adapter": {
+    "name": "wrt_http_bootstrap_adapter",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "wait_path",
+        "args": {
+          "path": "/usr/bin/httpd",
+          "timeout": 5
+        }
+      },
+      {
+        "name": "check_whttpd_config",
+        "kind": "wait_path",
+        "args": {
+          "path": "/etc/whttpd.cnf",
+          "timeout": 5
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create writable runtime directories required by the HTTP service.",
+        "preconditions": [],
+        "effect": "Ensures /tmp, /etc, and /var exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var"
+            }
+          }
+        ],
+        "evidence": [
+          "/usr/etc/rcS",
+          "/etc/inittab"
+        ]
+      },
+      {
+        "name": "copy_qemu_static",
+        "description": "Copy the AArch64 static QEMU binary into the rootfs for chroot execution.",
+        "preconditions": [],
+        "effect": "Places /qemu-aarch64-static in the rootfs.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-aarch64-static",
+              "dst": "/qemu-aarch64-static"
+            }
+          }
+        ],
+        "evidence": [
+          "/usr/bin/httpd",
+          "/bin/busybox"
+        ]
+      },
+      {
+        "name": "prepare_csman_runtime",
+        "description": "Create runtime directories and device node required by csmanuds.",
+        "preconditions": [
+          "prepare_runtime_dirs"
+        ],
+        "effect": "Ensures /var/run, /tmp/usb, /tmp/csman exist and /dev/mtd3 is present.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/usb"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/csman"
+            }
+          },
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "/dev/mtd3",
+              "text": ""
+            }
+          }
+        ],
+        "evidence": [
+          "/usr/sbin/csmanuds",
+          "/usr/bin/httpd"
+        ]
+      },
+      {
+        "name": "start_csmanuds",
+        "description": "Start the csmanuds daemon required by httpd.",
+        "preconditions": [
+          "prepare_csman_runtime",
+          "copy_qemu_static"
+        ],
+        "effect": "Starts /usr/sbin/csmanuds and waits for its socket.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/csmanuds",
+                "-p",
+                "/var/run/csman.pid"
+              ]
+            }
+          },
+          {
+            "kind": "wait_path",
+            "args": {
+              "path": "/tmp/csman/s",
+              "timeout": 20
+            }
+          }
+        ],
+        "evidence": [
+          "/usr/sbin/csmanuds",
+          "/usr/bin/httpd"
+        ]
+      },
+      {
+        "name": "configure_network",
+        "description": "Create the br0 dummy interface with the observed LAN address.",
+        "preconditions": [],
+        "effect": "Ensures 192.168.123.254/24 is available on br0.",
+        "steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.123.254/24"
+            }
+          }
+        ],
+        "evidence": [
+          "/usr/bin/httpd",
+          "/etc/whttpd.cnf"
+        ]
+      },
+      {
+        "name": "patch_httpd_mode",
+        "description": "Apply the observed WirelessRouter mode patch to httpd.",
+        "preconditions": [
+          "copy_qemu_static"
+        ],
+        "effect": "Patches /usr/bin/httpd at offset 141952.",
+        "steps": [
+          {
+            "kind": "patch_file",
+            "args": {
+              "path": "/usr/bin/httpd",
+              "offset": 141952,
+              "hex": "00088052c0035fd6"
+            }
+          }
+        ],
+        "evidence": [
+          "/usr/bin/httpd"
+        ]
+      },
+      {
+        "name": "start_http_service",
+        "description": "Start the main HTTP service using the observed httpd binary.",
+        "preconditions": [
+          "start_csmanuds",
+          "configure_network",
+          "patch_httpd_mode"
+        ],
+        "effect": "Starts /usr/bin/httpd as a background process.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/bin/httpd"
+              ]
+            }
+          }
+        ],
+        "evidence": [
+          "/usr/bin/httpd",
+          "/etc/whttpd.cnf"
+        ]
+      },
+      {
+        "name": "wait_http_port",
+        "description": "Wait for the HTTP service to listen on port 80.",
+        "preconditions": [
+          "start_http_service"
+        ],
+        "effect": "Confirms the HTTP port is reachable on 192.168.123.254.",
+        "steps": [
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.123.254"
+            }
+          }
+        ],
+        "evidence": [
+          "/usr/bin/httpd",
+          "/etc/whttpd.cnf"
+        ]
+      },
+      {
+        "name": "authenticated_request",
+        "description": "Send the observed DHMAPI Login request to the main service.",
+        "preconditions": [
+          "wait_http_port"
+        ],
+        "effect": "Reaches the authenticated DHMAPI endpoint.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/DHMAPI/",
+              "port": 80,
+              "host": "192.168.123.254",
+              "headers": {
+                "API-ACTION": "Login",
+                "API-CONTENT": "null",
+                "Cookie": "uid=",
+                "Content-Type": "text/xml; charset=UTF-8",
+                "User-Agent": "Mozilla/5.0",
+                "X-Requested-With": "XMLHttpRequest"
+              },
+              "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><Login><Action>request</Action><Username>Admin</Username><LoginPassword></LoginPassword><Captcha></Captcha></Login></soap:Body></soap:Envelope>",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "/usr/bin/httpd",
+          "/etc/whttpd.cnf"
+        ]
+      }
+    ],
+    "acceptance": [
+      {
+        "kind": "http_status",
+        "status": 200
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "wrt_http_bootstrap_adapter",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "/usr/bin/httpd",
+              "timeout": 5
+            }
+          },
+          {
+            "name": "check_whttpd_config",
+            "kind": "wait_path",
+            "args": {
+              "path": "/etc/whttpd.cnf",
+              "timeout": 5
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create writable runtime directories required by the HTTP service.",
+            "preconditions": [],
+            "effect": "Ensures /tmp, /etc, and /var exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var"
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/etc/rcS",
+              "/etc/inittab"
+            ]
+          },
+          {
+            "name": "copy_qemu_static",
+            "description": "Copy the AArch64 static QEMU binary into the rootfs for chroot execution.",
+            "preconditions": [],
+            "effect": "Places /qemu-aarch64-static in the rootfs.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-aarch64-static",
+                  "dst": "/qemu-aarch64-static"
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/bin/httpd",
+              "/bin/busybox"
+            ]
+          },
+          {
+            "name": "prepare_csman_runtime",
+            "description": "Create runtime directories and device node required by csmanuds.",
+            "preconditions": [
+              "prepare_runtime_dirs"
+            ],
+            "effect": "Ensures /var/run, /tmp/usb, /tmp/csman exist and /dev/mtd3 is present.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/usb"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/csman"
+                }
+              },
+              {
+                "kind": "write_text",
+                "args": {
+                  "path": "/dev/mtd3",
+                  "text": ""
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/sbin/csmanuds",
+              "/usr/bin/httpd"
+            ]
+          },
+          {
+            "name": "start_csmanuds",
+            "description": "Start the csmanuds daemon required by httpd.",
+            "preconditions": [
+              "prepare_csman_runtime",
+              "copy_qemu_static"
+            ],
+            "effect": "Starts /usr/sbin/csmanuds and waits for its socket.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/sbin/csmanuds",
+                    "-p",
+                    "/var/run/csman.pid"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_path",
+                "args": {
+                  "path": "/tmp/csman/s",
+                  "timeout": 20
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/sbin/csmanuds",
+              "/usr/bin/httpd"
+            ]
+          },
+          {
+            "name": "configure_network",
+            "description": "Create the br0 dummy interface with the observed LAN address.",
+            "preconditions": [],
+            "effect": "Ensures 192.168.123.254/24 is available on br0.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.123.254/24"
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/bin/httpd",
+              "/etc/whttpd.cnf"
+            ]
+          },
+          {
+            "name": "patch_httpd_mode",
+            "description": "Apply the observed WirelessRouter mode patch to httpd.",
+            "preconditions": [
+              "copy_qemu_static"
+            ],
+            "effect": "Patches /usr/bin/httpd at offset 141952.",
+            "steps": [
+              {
+                "kind": "patch_file",
+                "args": {
+                  "path": "/usr/bin/httpd",
+                  "offset": 141952,
+                  "hex": "00088052c0035fd6"
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/bin/httpd"
+            ]
+          },
+          {
+            "name": "start_http_service",
+            "description": "Start the main HTTP service using the observed httpd binary.",
+            "preconditions": [
+              "start_csmanuds",
+              "configure_network",
+              "patch_httpd_mode"
+            ],
+            "effect": "Starts /usr/bin/httpd as a background process.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/bin/httpd"
+                  ]
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/bin/httpd",
+              "/etc/whttpd.cnf"
+            ]
+          },
+          {
+            "name": "wait_http_port",
+            "description": "Wait for the HTTP service to listen on port 80.",
+            "preconditions": [
+              "start_http_service"
+            ],
+            "effect": "Confirms the HTTP port is reachable on 192.168.123.254.",
+            "steps": [
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.123.254"
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/bin/httpd",
+              "/etc/whttpd.cnf"
+            ]
+          },
+          {
+            "name": "authenticated_request",
+            "description": "Send the observed DHMAPI Login request to the main service.",
+            "preconditions": [
+              "wait_http_port"
+            ],
+            "effect": "Reaches the authenticated DHMAPI endpoint.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/DHMAPI/",
+                  "port": 80,
+                  "host": "192.168.123.254",
+                  "headers": {
+                    "API-ACTION": "Login",
+                    "API-CONTENT": "null",
+                    "Cookie": "uid=",
+                    "Content-Type": "text/xml; charset=UTF-8",
+                    "User-Agent": "Mozilla/5.0",
+                    "X-Requested-With": "XMLHttpRequest"
+                  },
+                  "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><Login><Action>request</Action><Username>Admin</Username><LoginPassword></LoginPassword><Captcha></Captcha></Login></soap:Body></soap:Envelope>",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "/usr/bin/httpd",
+              "/etc/whttpd.cnf"
+            ]
+          }
+        ],
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "accepted",
+        "elapsed_s": 1.2,
+        "actions": 9,
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "copy_qemu_static",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-aarch64-static",
+                "dst": "/qemu-aarch64-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-aarch64-static",
+              "dst": "/qemu-aarch64-static"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "prepare_csman_runtime",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "prepare_csman_runtime",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/usb"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/usb"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "prepare_csman_runtime",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/csman"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/csman"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "prepare_csman_runtime",
+            "step_index": 3,
+            "step": {
+              "kind": "write_text",
+              "args": {
+                "path": "/dev/mtd3",
+                "text": ""
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/dev/mtd3",
+              "bytes": 0
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_csmanuds",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/csmanuds",
+                  "-p",
+                  "/var/run/csman.pid"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 56429,
+              "returncode": 0,
+              "daemonized": true,
+              "output": "Read error on /dev/mtd3: Success\n"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_csmanuds",
+            "step_index": 1,
+            "step": {
+              "kind": "wait_path",
+              "args": {
+                "path": "/tmp/csman/s",
+                "timeout": 20
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/csman/s"
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "configure_network",
+            "step_index": 0,
+            "step": {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br0",
+                "cidr": "192.168.123.254/24"
+              }
+            },
+            "result": {
+              "ok": true,
+              "interface": "br0",
+              "cidr": "192.168.123.254/24",
+              "created": true
+            }
+          },
+          {
+            "action_index": 5,
+            "action": "patch_httpd_mode",
+            "step_index": 0,
+            "step": {
+              "kind": "patch_file",
+              "args": {
+                "path": "/usr/bin/httpd",
+                "offset": 141952,
+                "hex": "00088052c0035fd6"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/usr/bin/httpd",
+              "offset": 141952,
+              "before_hex": "600500d000d447f9",
+              "hex": "00088052c0035fd6"
+            }
+          },
+          {
+            "action_index": 6,
+            "action": "start_http_service",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/bin/httpd"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 56453,
+              "returncode": 0,
+              "daemonized": true,
+              "output": ""
+            }
+          },
+          {
+            "action_index": 7,
+            "action": "wait_http_port",
+            "step_index": 0,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.123.254"
+              }
+            },
+            "result": {
+              "ok": true,
+              "host": "192.168.123.254",
+              "port": 80
+            }
+          },
+          {
+            "action_index": 8,
+            "action": "authenticated_request",
+            "step_index": 0,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "POST",
+                "path": "/DHMAPI/",
+                "port": 80,
+                "host": "192.168.123.254",
+                "headers": {
+                  "API-ACTION": "Login",
+                  "API-CONTENT": "null",
+                  "Cookie": "uid=",
+                  "Content-Type": "text/xml; charset=UTF-8",
+                  "User-Agent": "Mozilla/5.0",
+                  "X-Requested-With": "XMLHttpRequest"
+                },
+                "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><Login><Action>request</Action><Username>Admin</Username><LoginPassword></LoginPassword><Captcha></Captcha></Login></soap:Body></soap:Envelope>",
+                "auth": null
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><LoginResponse><LoginResult>OK</LoginResult><Challenge>NTznfcWv9k4UvIN9gkYHmLm1HV5jN2mZyCWd69Is</Challenge><Cookie>cjpGZXiygt9zL9GnOELoQgOY</Cookie><PublicKey>IUj2Kiz1BnZKuhiV8snKkfcCKZ0yUgPFOavb9CMC</PublicKey><BackOff>0</BackOff><Crypto>SHA256</Crypto><LockRemaining>0</LockRemaining><BackOffRemaining>0</BackOffRemaining></LoginResponse></soap:Body></soap:Envelope>",
+              "headers": {
+                "Content-Type": "text/xml; charset=UTF-8",
+                "Content-Disposition": "attachment;",
+                "Content-Length": "586",
+                "API-Content": "null",
+                "Keep-Alive": "timeout=10, max=32",
+                "X-Content-Type-Options": "nosniff",
+                "X-Frame-Options": "SAMEORIGIN",
+                "X-XSS-Protection": "1; mode=block",
+                "Connection": "Keep-Alive"
+              },
+              "redirects": []
+            }
+          }
+        ],
+        "acceptance": {
+          "present": true,
+          "passed": true,
+          "checks": [
+            {
+              "kind": "http_status",
+              "ok": true,
+              "detail": ""
+            }
+          ]
+        },
+        "_attempt": 1,
+        "_cli_rc": "0"
+      }
+    }
+  ]
+}

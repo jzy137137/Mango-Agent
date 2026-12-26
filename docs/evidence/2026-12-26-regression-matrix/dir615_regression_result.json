@@ -1,0 +1,745 @@
+{
+  "status": "accepted",
+  "rounds": 1,
+  "elapsed_s": 3.2,
+  "adapter": {
+    "name": "httpd_bootstrap_auth_adapter",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin authentication, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_pid",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create runtime directories required by httpd and its pid file.",
+        "preconditions": [],
+        "effect": "Ensures /var/run and /tmp exist for httpd runtime state.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/tmp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/log"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/misc"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "sbin/wsccmd",
+          "sbin/timer"
+        ]
+      },
+      {
+        "name": "bootstrap_nvram",
+        "description": "copy stock nvram.default to runtime nvram.conf",
+        "preconditions": [
+          "prepare_runtime_dirs"
+        ],
+        "effect": "nvram available",
+        "steps": [
+          {
+            "kind": "copy_file",
+            "args": {
+              "src": "/etc/nvram.default",
+              "dst": "/var/etc/nvram.conf"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/nvram.default"
+        ]
+      },
+      {
+        "name": "start_httpd",
+        "description": "Launch the main HTTP daemon using the observed binary path.",
+        "preconditions": [
+          "prepare_runtime_dirs"
+        ],
+        "effect": "Starts httpd as a long-running process.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mips-static",
+              "dst": "/qemu-mips-static"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/httpd"
+              ],
+              "env": {}
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "sbin/rc",
+          "sbin/timer"
+        ]
+      },
+      {
+        "name": "wait_httpd_port",
+        "description": "Wait for the HTTP service to begin listening.",
+        "preconditions": [
+          "start_httpd"
+        ],
+        "effect": "Blocks until the HTTP port is reachable.",
+        "steps": [
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd"
+        ]
+      },
+      {
+        "name": "satisfy_admin_auth_dependency",
+        "description": "Create the missing admin authentication directory referenced by shutdown hooks.",
+        "preconditions": [
+          "prepare_runtime_dirs"
+        ],
+        "effect": "Creates /etc/ath so admin-auth related runtime paths can exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/etc/ath"
+            }
+          }
+        ],
+        "evidence": [
+          "etc/rc.d/rcS"
+        ]
+      },
+      {
+        "name": "authenticated_http_request",
+        "description": "Send an authenticated request to the main HTTP service after startup and auth dependency setup.",
+        "preconditions": [
+          "wait_httpd_port",
+          "satisfy_admin_auth_dependency"
+        ],
+        "effect": "Reaches an authenticated HTTP endpoint.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.asp",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/login.cgi",
+              "port": 80,
+              "headers": {
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              "body": "html_response_page=login.asp&login_name=YWRtaW4=&login_pass=&login_n=YWRtaW4=&log_pass=&graph_id=&alert_id=0&graph_code=&Login=%20",
+              "auth": null
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/index.asp",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd",
+          "etc/rc.d/rcS"
+        ]
+      }
+    ],
+    "other": {},
+    "acceptance": [
+      {
+        "kind": "http_body_contains",
+        "text": "Internet Connection Setup Wizard"
+      },
+      {
+        "kind": "http_status",
+        "status": 200
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "httpd_bootstrap_auth_adapter",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin authentication, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_pid",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create runtime directories required by httpd and its pid file.",
+            "preconditions": [],
+            "effect": "Ensures /var/run and /tmp exist for httpd runtime state.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/log"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/misc"
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd",
+              "sbin/wsccmd",
+              "sbin/timer"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram",
+            "description": "copy stock nvram.default to runtime nvram.conf",
+            "preconditions": [
+              "prepare_runtime_dirs"
+            ],
+            "effect": "nvram available",
+            "steps": [
+              {
+                "kind": "copy_file",
+                "args": {
+                  "src": "/etc/nvram.default",
+                  "dst": "/var/etc/nvram.conf"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/nvram.default"
+            ]
+          },
+          {
+            "name": "start_httpd",
+            "description": "Launch the main HTTP daemon using the observed binary path.",
+            "preconditions": [
+              "prepare_runtime_dirs"
+            ],
+            "effect": "Starts httpd as a long-running process.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-mips-static",
+                  "dst": "/qemu-mips-static"
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/sbin/httpd"
+                  ],
+                  "env": {}
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd",
+              "sbin/rc",
+              "sbin/timer"
+            ]
+          },
+          {
+            "name": "wait_httpd_port",
+            "description": "Wait for the HTTP service to begin listening.",
+            "preconditions": [
+              "start_httpd"
+            ],
+            "effect": "Blocks until the HTTP port is reachable.",
+            "steps": [
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd"
+            ]
+          },
+          {
+            "name": "satisfy_admin_auth_dependency",
+            "description": "Create the missing admin authentication directory referenced by shutdown hooks.",
+            "preconditions": [
+              "prepare_runtime_dirs"
+            ],
+            "effect": "Creates /etc/ath so admin-auth related runtime paths can exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/etc/ath"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS"
+            ]
+          },
+          {
+            "name": "authenticated_http_request",
+            "description": "Send an authenticated request to the main HTTP service after startup and auth dependency setup.",
+            "preconditions": [
+              "wait_httpd_port",
+              "satisfy_admin_auth_dependency"
+            ],
+            "effect": "Reaches an authenticated HTTP endpoint.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/login.asp",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/login.cgi",
+                  "port": 80,
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "html_response_page=login.asp&login_name=YWRtaW4=&login_pass=&login_n=YWRtaW4=&log_pass=&graph_id=&alert_id=0&graph_code=&Login=%20",
+                  "auth": null
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/index.asp",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd",
+              "etc/rc.d/rcS"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_body_contains",
+            "text": "Internet Connection Setup Wizard"
+          },
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "accepted",
+        "elapsed_s": 0.6,
+        "actions": 6,
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run",
+              "removed_empty_files": [
+                "var"
+              ]
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/log"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/log"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 4,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 5,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/misc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/misc"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "bootstrap_nvram",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_file",
+              "args": {
+                "src": "/etc/nvram.default",
+                "dst": "/var/etc/nvram.conf"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/etc/nvram.default",
+              "dst": "/var/etc/nvram.conf"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_httpd",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-mips-static",
+                "dst": "/qemu-mips-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-mips-static",
+              "dst": "/qemu-mips-static"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_httpd",
+            "step_index": 1,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/sbin/httpd"
+                ],
+                "env": {}
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 54319,
+              "log": "/tmp/adapter-proc-awhb8jmu.log"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "wait_httpd_port",
+            "step_index": 0,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80
+              }
+            },
+            "result": {
+              "ok": true,
+              "host": "127.0.0.1",
+              "port": 80
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "satisfy_admin_auth_dependency",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/etc/ath"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/etc/ath"
+            }
+          },
+          {
+            "action_index": 5,
+            "action": "authenticated_http_request",
+            "step_index": 0,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/login.asp",
+                "port": 80,
+                "headers": {},
+                "body": "",
+                "auth": null
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<html>\n<head>\n<link rel=\"STYLESHEET\" type=\"text/css\" href=\"css_router.css\">\n<title>D-LINK CORPORATION, INC | WIRELESS ROUTER | LOGIN</title>\n<meta http-equiv=Content-Type content=\"text/html; charset=UTF-8\">\n<script language=\"Javascript\" src=\"public.js\"></script>\n<script language=\"JavaScript\">\nvar submit_button_flag = true;\nfunction encode_base64(psstr) {\nreturn encode(psstr,psstr.length); \n}\nfunction encode (psstrs, iLen) {\nvar map1=\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/\";\nvar oDataLen = (iLen*4+2)/3;\nvar oLen = ((iLen+2)/3)*4;\nvar out='';\nvar ip = 0;\nvar op = 0;\nwhile (ip < iLen) {\nvar xx = psstrs.charCodeAt(ip++);\nvar yy = ip < iLen ? psstrs.charCodeAt(ip++) : 0;\nvar zz = ip < iLen ? psstrs.charCodeAt(ip++) : 0;\nvar aa = xx >>> 2;\nvar bb = ((xx & 3) << 4) | (yy >>> 4);\nvar cc = ((yy & 0xf) << 2) | (zz >>> 6);\nvar dd = zz & 0x3F;\nout += map1.charAt(aa);\nop++;\nout += map1.charAt(bb);\nop++;\nout += op < oDataLen ? map1.charAt(cc) : '='; \nop++;\nout += op < oDataLen ? map1.charAt(dd) : '='; \nop++; \n}\nreturn out; \n}\nfunction check()\n{\nvar pwd=get_by_id(\"log_pass\").value;\nif(submit_button_flag){\nget_by_id(\"login_name\").value=encode_base64(get_by_id(\"login_n\").value);\nget_by_id(\"login_pass\").value=encode_base64(pwd);\nget_by_id(\"login_n\").value=get_by_id(\"login_name\").value; \nget_by_id(\"log_pass\").value=get_by_id(\"login_pass\").value; \nvar auth = \"0\";\nif (auth == 1){\nget_by_id(\"graph_id\").value=encode_base64(get_by_id(\"graph_id\").value);\nget_by_id(\"graph_code\").value=encode_base64(get_by_id(\"graph_code\").value);\n}\nsubmit_button_flag = false;\n}\nreturn true;\n}\nfunction chk_KeyValue(e){\nvar salt = \"1c54a5f5\"\nif(browserName == \"Netscape\") { \nvar pKey=e.which; \n} \nif(browserName==\"Microsoft Internet Explorer\") { \nvar pKey=event.keyCode; \n} \nif(pKey==13){\nif(check()){\nsend_submit(\"form1\");\n}\n}\n}\nfunction AuthShow(){\nget_by_id(\"show_graph\").style.display = \"none\";\t\nget_by_id(\"show_graph2\").style.display = \"none\";\t\nvar auth = \"0\";\nif (auth == 1){\nget_by_id(\"show_graph\").style.display = \"\";\t\nget_by_id(\"show_graph2\").style.display = \"\";\t\n}\n}\nfunction ReLogin_Auth(){\nsend_submit(\"form2\");\n}\nfunction OnPageLoad(){\nvar check_login = get_by_id(\"alert_id\").value;\nif(check_login == 1){\nalert(li_alert_3);\nReLogin_Auth();\n}else if(check_login == 2){\nalert(li_alert_4);\nReLogin_Auth();\n}else{\n}\n}\t\nvar browserName = navigator.appName;\ndocument.onkeyup=chk_KeyValue;\n</script>\n</head>\n<body topmargin=\"1\" leftmargin=\"0\" rightmargin=\"0\" bgcolor=\"#757575\" onLoad=\"document.form1.log_pass.focus();\">\n<table border=0 cellspacing=0 cellpadding=0 align=center width=30>\n<tr>\n<td></td>\n</tr>\n<tr>\n<td>\n<div align=left>\n<table width=836 border=0 cellspacing=0 cellpadding=0 align=center>\n<tr>\n<td align=\"center\" valign=\"baseline\" bgcolor=\"#FFFFFF\">\n<table id=\"header_container\" border=\"0\" cellpadding=\"5\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td width=\"100%\">&nbsp;&nbsp;Product Page: <a href=\"http://support.dlink.com.tw/\">DIR-615</a></td>\n<td align=\"right\" nowrap>Hardware Version: C2 &nbsp;</td>\n<td align=\"right\" nowrap>Firmware Version: 3.03RU</td>\n<td>&nbsp;</td>\n<td>&nbsp;</td>\n</tr>\n</table></td>\n</tr>\n<tr>\n<td align=\"center\" valign=\"baseline\" bgcolor=\"#FFFFFF\">\n<div align=center>\n<table id=\"topnav_container\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td align=\"center\" valign=\"middle\"><img src=\"wlan_masthead.gif\" width=\"836\" height=\"92\"></td>\n</tr>\n</table>\n<br><br>\n<table width=\"650\" border=\"0\">\n<tr>\n<td height=\"10\">\n<div id=box_header>\n<H1 align=\"left\">Login</H1>\n<div align=\"left\">\nLog in to the router<p>\n<form name=\"form1\" id=\"form1\" action=\"login.cgi\" method=\"post\" onSubmit=\"return check();\">\n<input type=\"hidden\" id=\"html_response_page\" name=\"html_response_page\" value=\"login.asp\">\n<input type=\"hidden\" id=\"login_name\" name=\"login_name\">\n<input type=\"hidden\" id=\"login_pass\" name=\"login_pass\">\n<input type=\"hidden\" id=\"graph_id\" name=\"graph_id\" value=\"40c35\">\n<input type=\"hidden\" id=\"alert_id\" name=\"alert_id\" value=\"\"> \n<div align=\"center\"></div>\n<div align=\"center\"></div>\n<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\">\n<tr height=\"24\">\n<td width=\"30%\"></td>\n<td colspan=\"2\" width=\"160\"><b>User Name :&nbsp;</b>\n<select id=\"login_n\" name=\"login_n\">\n<option value=\"admin\">Admin</option>\n<option value=\"user\">User</option>\n</select></td>\n</tr>\n<tr height=\"24\">\n<td width=\"30%\"></td>\n<td colspan=\"2\"><b>Password&nbsp;: &nbsp;</b>\n<input type=\"password\" id=\"log_pass\" name=\"log_pass\" value=\"\" tabindex=\"100\" /></td>\n</tr>\n<tr height=\"54\" id=\"show_graph\" style=\"display:yes\">\n<td width=\"30%\"></td>\n<td colspan=\"2\" width=\"250\"><b>Enter the correct password above and<br>\nthen type the characters you see in the<br>\npicture below.&nbsp;</b>\n<input type=\"password\" id=\"graph_code\" name=\"graph_code\" value=\"\" maxlength=\"8\" /></td>\n</tr>\n<tr id=\"show_graph2\" style=\"display:yes\">\n<td width=\"30%\"></td>\n<td width=\"90\" height=\"40\"><img src=\"auth.bmp\"></td>\n<td><input class=\"button_submit_padleft\" type=\"button\" name=Refresh id=Refresh value=\"Regenerate\" onClick=\"ReLogin_Auth()\"></td>\n</tr>\n</table>\t\n<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\">\n<tr>\n<td width=\"25%\"></td>\n<td width=\"90\"></td>\n<td><br>\n<input class=\"button_submit_padleft\" type=\"submit\" name=\"Login\" value=\"&nbsp; &nbsp; &nbsp; Log In &nbsp; &nbsp; &nbsp;\"></td>\n</tr>\n</table>\n<p>&nbsp;</p>\n</form>\n</div>\n</div></td>\n</tr>\n</table>\n<form name=\"form2\" id=\"form2\" action=\"relogin_auth.cgi\" method=\"post\"> \n<input type=\"hidden\" id=\"html_response_page\" name=\"html_response_page\" value=\"login.asp\">\n</form>\n<p>&nbsp;</p>\n</div></td>\n</tr>\n</table>\n</div>\n</td>\n</tr>\n<tr>\n<td bgcolor=\"#FFFFFF\"><table id=\"footer_container\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"836\" align=\"center\">\n<tr>\n<td width=\"125\" align=\"center\">&nbsp;&nbsp;<img src=\"wireless_tail.gif\" width=\"114\" height=\"35\"></td>\n<td width=\"10\">&nbsp;</td>\n<td>&nbsp;</td>\n<td>&nbsp;</td>\n</tr>\n</table></td>\n</tr>\n</table>\n<script>\nAuthShow();\nOnPageLoad();\n</script>\n<br>\n<div id=\"copyright\">Copyright &copy; 2004-2008 D-Link Corporation, Inc.</div>\n</body>\n</html>\n",
+              "headers": {
+                "Server": "httpd",
+                "Date": "Sat, 26 Dec 2026 10:41:38 GMT",
+                "Cache-Control": "no-cache",
+                "Pragma": "no-cache",
+                "Expires": "0",
+                "Content-Type": "text/html",
+                "Connection": "close"
+              },
+              "redirects": []
+            }
+          },
+          {
+            "action_index": 5,
+            "action": "authenticated_http_request",
+            "step_index": 1,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "POST",
+                "path": "/login.cgi",
+                "port": 80,
+                "headers": {
+                  "Content-Type": "application/x-www-form-urlencoded"
+                },
+                "body": "html_response_page=login.asp&login_name=YWRtaW4=&login_pass=&login_n=YWRtaW4=&log_pass=&graph_id=&alert_id=0&graph_code=&Login=%20",
+                "auth": null
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<html><head><script>function redirect(){\tdocument.location.href = 'index.asp';}</script></head><script>\tredirect();</script></html>",
+              "headers": {
+                "Server": "httpd",
+                "Date": "Sat, 26 Dec 2026 10:41:38 GMT",
+                "Cache-Control": "no-cache",
+                "Pragma": "no-cache",
+                "Expires": "0",
+                "Content-Type": "text/html",
+                "Connection": "close"
+              },
+              "redirects": []
+            }
+          },
+          {
+            "action_index": 5,
+            "action": "authenticated_http_request",
+            "step_index": 2,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/index.asp",
+                "port": 80,
+                "headers": {},
+                "body": "",
+                "auth": null
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\">\n<html>\n<head>\n<script language=\"JavaScript\" src=\"public.js\"></script>\n<script language=\"JavaScript\" src=\"public_msg.js\"></script>\n<script language=\"JavaScript\">\nfunction is_ap_mode(){\nvar wlan0_mode = \"rt\";\nif(wlan0_mode == \"ap\"){\nget_by_id(\"wizard\").disabled = true;\nget_by_id(\"button2\").disabled = true;\n}\n} \nfunction onPageLoad(){\nvar login_who= \"admin\";\nif(login_who== \"user\"){\nget_by_id(\"wizard\").disabled = true;\n} \n}\n</script>\n<link rel=\"STYLESHEET\" type=\"text/css\" href=\"css_router.css\">\n<title>D-LINK CORPORATION, INC | WIRELESS ROUTER | HOME</title>\n<meta http-equiv=Content-Type content=\"text/html; charset=UTF-8\">\n</head>\n<body topmargin=\"1\" leftmargin=\"0\" rightmargin=\"0\" bgcolor=\"#757575\">\n<table id=\"header_container\" border=\"0\" cellpadding=\"5\" cellspacing=\"0\" width=\"838\" align=\"center\" onLoad=\"is_ap_mode();\">\n<tr>\n<td width=\"100%\">&nbsp;&nbsp;Product Page: <a href=\"http://support.dlink.com.tw/\" onclick=\"return jump_if();\">DIR-615</a></td>\n<td align=\"right\" nowrap>Hardware Version: C2 &nbsp;</td>\n<td align=\"right\" nowrap>Firmware Version: 3.03RU</td>\n<td>&nbsp;</td>\n</tr>\n</table>\n<table id=\"topnav_container\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td align=\"center\" valign=\"middle\"><img src=\"wlan_masthead.gif\" width=\"836\" height=\"92\"></td>\n</tr>\n</table>\n<table border=\"0\" cellpadding=\"2\" cellspacing=\"1\" width=\"838\" align=\"center\" bgcolor=\"#FFFFFF\">\n<tr id=\"topnav_container\">\n<td><img src=\"short_modnum.gif\" width=\"125\" height=\"25\"></td>\n<td id=\"topnavon\"><a href=\"index.asp\">SETUP</a></td>\n<td id=\"topnavoff\"><a href=\"adv_virtual.asp\">ADVANCED</a></td>\n<td id=\"topnavoff\"><a href=\"tools_admin.asp\">TOOLS</a></td>\n<td id=\"topnavoff\"><a href=\"st_device.asp\">STATUS</a></td>\n<td id=\"topnavoff\"><a href=\"support_men.asp\">SUPPORT</a></td>\n</tr>\n</table>\n<table border=\"1\" cellpadding=\"2\" cellspacing=\"0\" width=\"838\" align=\"center\" bgcolor=\"#FFFFFF\" bordercolordark=\"#FFFFFF\">\n<tr>\n<td id=\"sidenav_container\" valign=\"top\" width=\"125\" align=\"right\">\n<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\">\n<tr>\n<td id=\"sidenav_container\">\n<div id=\"sidenav\">\n<ul>\n<li><div id=\"sidenavoff\">INTERNET</div></li>\n<li><div id=\"sidenavon\"><a href=\"wizard_wireless.asp\">WIRELESS SETTINGS</a></div></li>\n<li><div id=\"sidenavon\"><a href=\"lan.asp\">NETWORK SETTINGS</a></div></li>\n</ul>\n</div>\n</td>\t\n</tr>\n</table>\t\n</td>\n<td valign=\"top\" id=\"maincontent_container\">\n<div id=maincontent>\t\n<div id=box_header>\n<h1>Internet Connection</h1>\n<p>There are two ways to set up your Internet connection: you can \nuse the Web-based Internet Connection Setup Wizard, or you can \nmanually configure the connection.</p>\n</div>\n<div class=box>\n<h2>Internet Connection Wizard</h2>\n<P>If you would like to utilize our easy to use Web-based Wizards to \nassist you in connecting your new D-Link Corporation Router to the \nInternet, click on the button below.</P>\n<P class=centered><input name=\"wizard\" type=button class=button_submit value=\"Internet Connection Setup Wizard\" onClick=\"window.location.href='wizard_wan.asp'\"></p>\n<p><strong>Note:</strong> Before launching the wizard, please make sure you have followed all steps outlined in the Quick Installation Guide included in the package.</p>\n</div>\n<div class=box>\n<h2>Manual Internet Connection options</h2>\n<P>If you would like to configure the Internet settings of your new \nD-Link Corporation Router manually, then click on the button below.</P>\n<P class=centered><input name=\"button2\" type=button class=button_submit value=\"Manual Internet Connection Setup\" onClick=\"window.location.href='sel_wan.asp'\"></p>\n</div> \n</div></td>\n<td valign=\"top\" width=\"150\" id=\"sidehelp_container\" align=\"left\">\n<table cellSpacing=0 cellPadding=2 bgColor=#ffffff border=0>\n<tr>\n<td id=help_text><strong>Helpful Hints&hellip;</strong>\n<p>If you are new to networking and have never configured a router before, click on <strong>Internet Connection Setup Wizard</strong> and the router will guide you through a few simple steps to get your network up and running.</p>\n<p>If you consider yourself an advanced user and have configured a router before, click <strong>Manual Internet Connection Setup</strong> to input all the settings manually.</p>\n<p class=\"more\"><a href=\"support_internet.asp#Internet\">More&hellip;</a></p>\n</td>\n</tr>\n</table></td>\n</tr>\n</table>\n<table id=\"footer_container\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td width=\"125\" align=\"center\">&nbsp;&nbsp;<img src=\"wireless_tail.gif\" width=\"114\" height=\"35\"></td>\n<td width=\"10\">&nbsp;</td><td>&nbsp;</td>\n</tr>\n</table>\n<br>\n<div id=\"copyright\">Copyright &copy; 2004-2008 D-Link Corporation, Inc.</div>\n<br>\n</body>\n<script>\nonPageLoad();\n</script>\n</html>",
+              "headers": {
+                "Server": "httpd",
+                "Date": "Sat, 26 Dec 2026 10:41:38 GMT",
+                "Cache-Control": "no-cache",
+                "Pragma": "no-cache",
+                "Expires": "0",
+                "Content-Type": "text/html",
+                "Connection": "close"
+              },
+              "redirects": []
+            }
+          }
+        ],
+        "acceptance": {
+          "present": true,
+          "passed": true,
+          "checks": [
+            {
+              "kind": "http_body_contains",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "kind": "http_status",
+              "ok": true,
+              "detail": ""
+            }
+          ]
+        },
+        "_attempt": 1,
+        "_cli_rc": "0"
+      }
+    }
+  ]
+}
