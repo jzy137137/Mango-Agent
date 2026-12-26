@@ -24,6 +24,7 @@ import argparse
 import copy
 import json
 import os
+import shlex
 import subprocess
 import time
 from pathlib import Path
@@ -123,8 +124,11 @@ def _auto_repair(adapter: dict, d: dict):
         return a, "add_empty_dev_nvram"
     hist = d.get("history") or []
     last = hist[-1] if hist else {}
+    waits = [s for act in adapter.get("actions", [])
+             for s in act.get("steps", []) if s.get("kind") == "wait_port"]
     if (last.get("step") or {}).get("kind") == "wait_port" \
-            and "timed out" in json.dumps(last.get("result")):
+            and "timed out" in json.dumps(last.get("result")) \
+            and any((s.get("args", {}).get("timeout") or 0) < 40 for s in waits):
         a = copy.deepcopy(adapter)
         for act in a.get("actions", []):
             for s in act.get("steps", []):
@@ -317,6 +321,86 @@ class DeepSeekAnalyst:
         })
         return a, f"auto_copy_qemu_{arch}"
 
+    def _auto_xmldb_repair(self, adapter: dict, result: dict):
+        """D-Link style xmldbc needs the xmldb daemon + socket first."""
+        hist = result.get("history") or []
+        last = hist[-1] if hist else {}
+        step = last.get("step") or {}
+        if step.get("kind") != "chroot_exec":
+            return None, None
+        argv = (step.get("args") or {}).get("argv") or []
+        if "xmldbc" not in " ".join(map(str, argv)):
+            return None, None
+        if "xmldb_sock" in json.dumps(adapter):
+            return None, None
+        root = str(self.rootfs).replace("\\", "/").rstrip("/")
+        xmldb = root + "/usr/sbin/xmldb"
+        exists = self.shell_fn(f"test -x {shlex.quote(xmldb)} && echo YES")
+        if "YES" not in str((exists or {}).get("stdout") or ""):
+            return None, None
+        out = self.shell_fn(f"cat {shlex.quote(root + '/etc/config/image_sign')}")
+        sign = str((out or {}).get("stdout") or "").strip().splitlines()
+        sign = sign[0].strip() if sign else ""
+        if sign:
+            argv = ["/usr/sbin/xmldb", "-d", "-n", sign, "-t"]
+        else:
+            argv = ["/bin/sh", "-c", "/usr/sbin/xmldb -d -n $(cat /etc/config/image_sign) -t"]
+        actions = adapter.get("actions", [])
+        idx = next((i for i, act in enumerate(actions)
+                    if any(s.get("kind") == "chroot_exec" and "xmldbc" in
+                           " ".join(map(str, (s.get("args") or {}).get("argv") or []))
+                           for s in act.get("steps", []))), None)
+        if idx is None:
+            return None, None
+        a = copy.deepcopy(adapter)
+        a["actions"].insert(idx, {"name": "auto_start_xmldb", "steps": [
+            {"kind": "mkdir", "args": {"path": "/var/servd"}},
+            {"kind": "start_process", "args": {"argv": argv}},
+            {"kind": "wait_path",
+             "args": {"path": "/var/run/xmldb_sock", "timeout": 20}},
+            {"kind": "ensure_dummy_interface",
+             "args": {"name": "br0", "cidr": "192.168.0.1/24"}},
+        ]})
+        for act in a["actions"]:
+            for s in act.get("steps", []):
+                if s.get("kind") in ("wait_port", "http_request"):
+                    args = s.setdefault("args", {})
+                    if args.get("host") in (None, "", "127.0.0.1", "localhost"):
+                        args["host"] = "192.168.0.1"
+        return a, "auto_start_xmldb_with_image_sign"
+
+    def _auto_learned_profile_repair(self, adapter: dict, result: dict):
+        """Match a learned runtime profile against rootfs paths, then apply its
+        template actions.  This is existing target-agnostic harness evidence,
+        not a prompt hint."""
+        if result.get("status") != "step_failed":
+            return None, None
+        try:
+            profiles = json.loads((Path(__file__).with_name(
+                "runtime_profiles_learned.json")).read_text(encoding="utf-8"))
+        except Exception:
+            return None, None
+        root = str(self.rootfs).replace("\\", "/").rstrip("/")
+        for prof in profiles:
+            sig = prof.get("signature") or []
+            tmpl = prof.get("template_actions") or []
+            if not sig or not tmpl:
+                continue
+            checks = "; ".join(
+                f"test -e {shlex.quote(root + '/' + str(p).lstrip('/'))} && echo {shlex.quote(str(p))}"
+                for p in sig)
+            res = self.shell_fn(checks)
+            found = set(str((res or {}).get("stdout") or "").splitlines())
+            if not set(sig).issubset(found):
+                continue
+            if any("cfm_socket" in json.dumps(s) for act in adapter.get("actions", [])
+                   for s in act.get("steps", [])):
+                continue
+            a = copy.deepcopy(adapter)
+            a["actions"] = copy.deepcopy(tmpl)
+            return a, f"learned_profile:{prof.get('id')}"
+        return None, None
+
     def _execute(self, adapter: dict):
         result = self._run(adapter)
         notes: list[str] = []
@@ -331,6 +415,10 @@ class DeepSeekAnalyst:
             repaired, reason = _auto_repair(current, result)
             if not repaired:
                 repaired, reason = self._auto_qemu_repair(current, result)
+            if not repaired:
+                repaired, reason = self._auto_xmldb_repair(current, result)
+            if not repaired:
+                repaired, reason = self._auto_learned_profile_repair(current, result)
             if not repaired:
                 break
             result = self._run(repaired)

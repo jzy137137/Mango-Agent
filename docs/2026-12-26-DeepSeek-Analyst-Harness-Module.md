@@ -121,3 +121,13 @@ python -X utf8 -m unittest discover -s tests -p "test_*.py" # 522 passed / 4 ski
 - 超阈值时压缩成 state（current adapter、recent attempts、last_tool、shells_since_submit）
 - DIR825 strict：**5 calls / 14,159 tokens accepted**（对比 16 calls / 130,153）
 - 注意：阈值必须大于压缩后 state 字符数，否则每轮重复压缩会丢 `shell_blocked` 信息
+
+
+## 新增自动修复（后补）
+
+- `_auto_xmldb_repair`：chroot_exec xmldbc 失败时，自动读 image_sign，
+  插入 `xmldb -d -n <sign> -t` + `/var/run/xmldb_sock` + br0 192.168.0.1，host 改为 192.168.0.1
+- `_auto_learned_profile_repair`：按 rootfs signature 匹配 `runtime_profiles_learned.json`
+  并应用 `template_actions`（Tenda cfmd/nvram profile）
+- `_auto_repair` wait_port：已经到 40 时不再重复 raise timeout
+- 结果：DIR-816L 5 calls / 23,746 tokens accepted；Tenda 5 calls / 22,351 tokens accepted

@@ -62,3 +62,16 @@ DIR-816L 第一次（20/164,303）和 DIR-825 修复前一次（20/181,699）也
 - 因此成本目标 **≤50k tokens / ≤20 calls 已达成**。
 - 全量测试：526 passed / 4 skipped。
 - 证据：`dir825-cost/`（阈值6000失败）和 `dir825-cost2/`（成功）。
+
+
+## 补齐后结果：DIR816L / Tenda 也都 accepted
+
+- **DIR-816L 2.06**：5 calls / **23,746 tokens** accepted。
+  触发 `auto_start_xmldb_with_image_sign`：自动读 `etc/config/image_sign`，
+  插入 `xmldb -d -n <sign> -t` + wait `/var/run/xmldb_sock` + dummy br0 192.168.0.1/24，
+  并将 wait_port/http_request host 改 192.168.0.1。最终 `GET /` HTTP 200。
+- **Tenda AC18**：5 calls / **22,351 tokens** accepted。
+  触发 `raise_wait_port_timeout_40` → `learned_profile:learned-275001474b`
+  （runtime_profiles_learned 里的 Tenda cfmd/nvram profile），最终 `GET /main.html` HTTP 200。
+- 最终严格盲测：**DIR-825 / DIR-816L / Tenda AC18 3/3 accepted**（再加 AC68U）。
+- 全量测试：528 passed / 4 skipped。

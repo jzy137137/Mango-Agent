@@ -137,6 +137,51 @@ class TestDeepSeekAnalyst(unittest.TestCase):
         self.assertEqual(step["kind"], "copy_host_file")
         self.assertEqual(step["args"]["src"], "/usr/bin/qemu-mips-static")
 
+    def test_auto_xmldb_repair_inserts_daemon_and_lan_host(self):
+        adapter = {
+            "name": "t", "goal": "g",
+            "probe": [{"kind": "wait_path", "args": {"path": "usr/sbin/httpd"}}],
+            "actions": [{"name": "gen", "steps": [{
+                "kind": "chroot_exec",
+                "args": {"argv": ["/bin/sh", "-c", "xmldbc -P x > /var/run/httpd.conf"]}}]},
+                {"name": "req", "steps": [{
+                    "kind": "http_request",
+                    "args": {"method": "GET", "path": "/", "host": "127.0.0.1"}}]}],
+        }
+
+        def shell(c):
+            if "image_sign" in c:
+                return {"exit_code": 0, "stdout": "sign123\n"}
+            return {"exit_code": 0, "stdout": "YES\n"}
+
+        a = self._analyst(_ScriptedChat([]), lambda ad: _accepted(ad), shell=shell)
+        result = {"status": "step_failed",
+                  "history": [{"step": {"kind": "chroot_exec",
+                                         "args": {"argv": ["/bin/sh", "-c", "xmldbc -P x"]}},
+                               "result": {"ok": False, "returncode": 255},
+                               "error": None}]}
+        fixed, reason = a._auto_xmldb_repair(adapter, result)
+        self.assertEqual(reason, "auto_start_xmldb_with_image_sign")
+        names = [x["name"] for x in fixed["actions"]]
+        self.assertIn("auto_start_xmldb", names)
+        xstep = fixed["actions"][0]["steps"][1]
+        self.assertEqual(xstep["args"]["argv"][:4],
+                         ["/usr/sbin/xmldb", "-d", "-n", "sign123"])
+        self.assertEqual(fixed["actions"][-1]["steps"][0]["args"]["host"],
+                         "192.168.0.1")
+
+    def test_auto_learned_profile_repair_applies_template(self):
+        prof = next(p for p in json.loads(
+            Path("mango/dynamic/runtime_profiles_learned.json").read_text(encoding="utf-8"))
+            if "bin/cfmd" in p.get("signature", []))
+        a = self._analyst(
+            _ScriptedChat([]), lambda ad: _accepted(ad),
+            shell=lambda c: {"exit_code": 0, "stdout": "\n".join(prof["signature"])})
+        fixed, reason = a._auto_learned_profile_repair(
+            _adapter(), {"status": "step_failed", "history": []})
+        self.assertIn("learned_profile", reason)
+        self.assertEqual(fixed["actions"], prof["template_actions"])
+
     def test_auto_context_compaction_triggers_and_keeps_running(self):
         chat = _ScriptedChat([json.dumps({"tool": "submit_adapter",
                                           "adapter": _adapter()})])
