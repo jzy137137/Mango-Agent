@@ -21,7 +21,9 @@ SYSTEM_PROMPT = (
     "actions. Do not invent a full exploit; the goal is to start the main HTTP "
     "service, satisfy its runtime dependencies/admin auth, then reach an "
     "authenticated request. Do not output prose. Every evidence path and every "
-    "step must reference an explicit observed path or a supported operation."
+    "step must reference an explicit observed path or a supported operation. "
+    "binary_http_hints are strings extracted from binaries and can name "
+    "service launch commands; rc_scripts/inittab_lines are startup entries."
 )
 
 
@@ -60,6 +62,15 @@ class AdapterComposer:
                     "system_defaults_admin_lines", []),
                 "jnap_action_urls": staged_result.get("briefing", {}).get(
                     "jnap_action_urls", [])[:20],
+                "rc_scripts": staged_result.get("briefing", {}).get(
+                    "rc_scripts", []),
+                "inittab_lines": staged_result.get("briefing", {}).get(
+                    "inittab_lines", []),
+                "binary_http_hints": [
+                    {"path": h.get("path"), "text": str(h.get("text", ""))[:200]}
+                    for h in staged_result.get("briefing", {}).get(
+                        "binary_http_hints", [])[:20]
+                ],
             },
             "goal": "propose a bootstrap/auth adapter for the main HTTP/JNAP service",
         }

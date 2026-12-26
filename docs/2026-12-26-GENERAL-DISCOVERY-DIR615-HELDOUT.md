@@ -22,3 +22,22 @@ httpd SHA256 = `2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519
 - 结论：**held-out 未通过**，通用层需要支持非 `etc/init.d` 的启动机制（rc.d/rcS/binary strings）。
 
 证据：`docs/evidence/2026-12-26-dir615-heldout/`。
+
+
+## 补充：rc.d / rcS / inittab + 二进制 strings 已补
+
+- `DiscoveryWorkspace.search_strings(pattern, glob='**/*')`：对可打印 runs 做 `strings` 式搜索
+- `build_rootfs_briefing` 新增 rc_scripts / inittab_lines / binary_http_hints（20条）
+- `choose_service_script` 在没有 init.d 时 fallback 到 rcS
+- DIR-615:
+  - briefing: rc_scripts=[rc.bridge,rc.network,rc.wlan,rcS], inittab 含 `::sysinit:/etc/rc.d/rcS`
+  - binary_http_hints 找到 `sbin/rc -> "httpd &"` 和 `/sbin/httpd`
+  - StagedDiscoveryAgent 现在 `status=facts_extracted`，service_script=etc/rc.d/rcS，23.0s
+  - 但 7B facts 里 service_entrypoints 只有 rcS/telnetd，没利用 httpd& 线索
+- AdapterComposer payload 加入 rc_scripts/inittab_lines/binary_http_hints
+  - DeepSeek compose 成功（1956 tokens），生成 `httpd_bootstrap_auth_adapter`，确实引用了
+    `sbin/rc` 的 `httpd &`
+  - 但用了我 executor 不支持的 kinds：ensure_dir/exec/file_exists，以及非 literal evidence，warnings 10
+  - 还未被 AdapterExecutor 执行/验收
+- **剩余 gaps**：composer 的通用 prompt 没列 executor 支持 kinds；AdapterExecutor 仍硬编码
+  qemu-arm-static，DIR-615 是 MIPS（需要 qemu-mips-static）

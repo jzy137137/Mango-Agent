@@ -24,20 +24,30 @@ from mango.dynamic.runtime_agent import (
 
 FACT_KEYS = ("service_binary", "library_paths", "sourced_files", "config_files",
              "runtime_dirs", "syscfg_keys", "admin_auth_related",
-             "missing_paths", "notes")
+             "missing_paths", "service_entrypoints", "notes")
 
 
 def choose_service_script(briefing: dict) -> str | None:
     """Pick the most likely admin HTTP/web service script (generic names)."""
-    names = briefing.get("init_scripts") or []
     words = ("httpd", "http", "web", "lighttpd", "nginx", "uhttpd")
-    candidates = [n for n in names if any(w in n.lower() for w in words)]
-    if not candidates:
-        return None
-    candidates.sort(key=lambda n: (
-        0 if "httpd" in n.lower() or "http" in n.lower() else 1,
-        len(n), n))
-    return "etc/init.d/" + candidates[0]
+    init_paths = ["etc/init.d/" + n for n in (briefing.get("init_scripts") or [])]
+    rc_paths = list(briefing.get("rc_scripts") or [])
+    direct = [p for p in init_paths + rc_paths
+              if any(w in p.rsplit("/", 1)[-1].lower() for w in words)]
+    if direct:
+        direct.sort(key=lambda p: (
+            0 if "httpd" in p.lower() or "http" in p.lower() else 1,
+            len(p), p))
+        return direct[0]
+    # Older routers often only have /etc/rc.d/rcS plus binary launchers.
+    # rcS is a conservative generic starting point; the briefing separately
+    # carries binary_http_hints such as sbin/rc -> "httpd &".
+    rcs = [p for p in rc_paths if p.rsplit("/", 1)[-1].lower() == "rcs"]
+    if rcs:
+        return rcs[0]
+    if rc_paths:
+        return rc_paths[0]
+    return None
 
 
 class StagedDiscoveryAgent:
@@ -61,11 +71,23 @@ class StagedDiscoveryAgent:
             "(string|null), library_paths (list), sourced_files (list), "
             "config_files (list), runtime_dirs (list), syscfg_keys (list), "
             "admin_auth_related (list), missing_paths (list, inferred only "
-            "when text says a path is absent/creates it), notes (list). "
+            "when text says a path is absent/creates it), service_entrypoints "
+            "(list of paths/commands that launch the service), notes (list). "
             "Prefer exact strings observed. If unsure use [] or null."
         )
+        extra = {
+            "rc_scripts": self.briefing.get("rc_scripts", []),
+            "inittab_lines": self.briefing.get("inittab_lines", []),
+            "binary_http_hints": [
+                {"path": h.get("path"), "text": str(h.get("text", ""))[:200]}
+                for h in self.briefing.get("binary_http_hints", [])[:20]
+            ],
+        }
+        user_text = (text_result["text"] + "\n\nADDITIONAL GENERIC INDEX "
+                     "(verify before use):\n" +
+                     json.dumps(extra, ensure_ascii=False))
         messages = [{"role": "system", "content": system},
-                    {"role": "user", "content": text_result["text"]}]
+                    {"role": "user", "content": user_text}]
         reply = self.chat(self.config, messages,
                           max_tokens=int(self.config.get("staged_facts_max_tokens", 700)))
         facts = extract_json_object(reply)
@@ -95,7 +117,8 @@ class StagedDiscoveryAgent:
                        "elapsed_s": round(time.time() - started, 1),
                        "briefing": {k: self.briefing.get(k) for k in (
                            "all_files_count", "init_scripts", "dangling_symlinks",
-                           "system_defaults_admin_lines", "jnap_action_urls")}})
+                           "system_defaults_admin_lines", "jnap_action_urls",
+                           "rc_scripts", "inittab_lines", "binary_http_hints")}})
         return result
 
 

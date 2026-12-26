@@ -30,7 +30,7 @@ class DiscoveryWorkspace:
     """Read-only, rootfs-confined file tools handed to the local model."""
 
     TOOL_NAMES = ("list_dir", "stat_path", "read_text", "find_files",
-                  "search_text", "emit_adapter")
+                  "search_text", "search_strings", "emit_adapter")
 
     def __init__(self, rootfs, max_text=8000, max_entries=200):
         self.root = Path(rootfs).resolve()
@@ -142,6 +142,38 @@ class DiscoveryWorkspace:
         return {"pattern": pattern, "glob": glob, "truncated": False,
                 "matches": matches}
 
+    def search_strings(self, pattern: str, glob: str = "**/*",
+                       limit: int = 30, min_len: int = 4,
+                       ignore_case: bool = True) -> dict:
+        """Search printable runs in binary/text files (like ``strings | grep``)."""
+        try:
+            rx = re.compile(pattern, re.I if ignore_case else 0)
+        except re.error as exc:
+            return {"error": f"bad regex: {exc}"}
+        limit = max(1, min(int(limit), 80))
+        min_len = max(2, min(int(min_len), 32))
+        runs = re.compile(rb"[\x20-\x7e]{%d,}" % min_len)
+        matches = []
+        for p in self.root.glob(glob):
+            if not p.is_file():
+                continue
+            try:
+                if p.stat().st_size > 4_000_000:
+                    continue
+                data = p.read_bytes()
+            except OSError:
+                continue
+            for run in runs.findall(data):
+                text = run.decode("ascii", errors="ignore")
+                if rx.search(text):
+                    matches.append({"path": p.relative_to(self.root).as_posix(),
+                                    "text": text[:500]})
+                    if len(matches) >= limit:
+                        return {"pattern": pattern, "glob": glob,
+                                "truncated": True, "matches": matches}
+        return {"pattern": pattern, "glob": glob, "truncated": False,
+                "matches": matches}
+
     def execute(self, tool: str, args: dict):
         if tool not in self.TOOL_NAMES:
             raise RuntimeAgentError(f"unknown or non-readonly tool: {tool}")
@@ -156,6 +188,8 @@ class DiscoveryWorkspace:
             "read_text": {"rel", "offset", "limit"},
             "find_files": {"pattern", "limit"},
             "search_text": {"pattern", "glob", "limit", "ignore_case"},
+            "search_strings": {"pattern", "glob", "limit", "min_len",
+                               "ignore_case"},
         }[tool]
         return fn(**{k: v for k, v in args.items() if k in allowed})
 
@@ -273,6 +307,8 @@ class DiscoveryAgent:
             "table. Inspect the unpacked firmware with only these read-only "
             "tools: list_dir{rel,limit}, stat_path{rel}, read_text{rel,offset,limit}, "
             "find_files{pattern,limit}, search_text{pattern,glob,limit,ignore_case}. "
+            "Binary-strings search: search_strings{pattern,glob,limit,min_len}; "
+            "use glob '**/*' when searching binaries for httpd/startup commands. "
             "Paths may be written root-relative (`etc/system_defaults`) or "
             "chroot-style (`/etc/system_defaults`); both mean inside the rootfs. "
             "Reply with exactly ONE JSON object: "
@@ -434,6 +470,21 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
                               if p.is_file() or p.is_symlink())[:100]
         init_dirs = sorted(p.name for p in init_dir.iterdir()
                            if p.is_dir())[:50]
+    rc_dir = root / "etc/rc.d"
+    rc_scripts = []
+    if rc_dir.is_dir():
+        rc_scripts = sorted(p.relative_to(root).as_posix()
+                            for p in rc_dir.iterdir()
+                            if p.is_file() or p.is_symlink())[:80]
+    inittab_lines = []
+    inittab = root / "etc/inittab"
+    if inittab.is_file():
+        try:
+            inittab_lines = [x.strip()[:300] for x in
+                             inittab.read_text(encoding="utf-8", errors="ignore")
+                             .splitlines() if x.strip()][:40]
+        except OSError:
+            pass
     dangling = []
     for p in all_files:
         if not p.is_symlink():
@@ -460,11 +511,19 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
         jnap_actions = discover_action_urls(root)[:40]
     except Exception:
         jnap_actions = []
+    try:
+        binary_http_hints = workspace.search_strings(
+            "httpd", glob="**/*", limit=20)["matches"]
+    except Exception:
+        binary_http_hints = []
     return {
         "all_files_count": len(all_files),
         "keyword_files": keyword_files[:80],
         "init_scripts": init_scripts,
         "init_dirs": init_dirs,
+        "rc_scripts": rc_scripts,
+        "inittab_lines": inittab_lines,
+        "binary_http_hints": binary_http_hints,
         "dangling_symlinks": dangling[:50],
         "system_defaults_admin_lines": defaults_snippet,
         "jnap_action_urls": jnap_actions,

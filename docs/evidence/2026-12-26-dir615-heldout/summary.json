@@ -13,5 +13,25 @@
     "elapsed_s": 364.1,
     "adapter": null
   },
-  "finding": "Generic discovery currently assumes etc/init.d/HTTP service script. DIR-615 uses etc/rc.d/rcS -> /sbin/rc (binary contains 'httpd &') and /sbin/httpd. The 7B loop did not find the binary launcher and got stuck on rc.network."
+  "finding": "Generic discovery currently assumes etc/init.d/HTTP service script. DIR-615 uses etc/rc.d/rcS -> /sbin/rc (binary contains 'httpd &') and /sbin/httpd. The 7B loop did not find the binary launcher and got stuck on rc.network.",
+  "round_rc_binary_upgrade": {
+    "staged2": {
+      "status": "facts_extracted",
+      "service_script": "etc/rc.d/rcS",
+      "elapsed_s": 23.0
+    },
+    "binary_http_hints": 20,
+    "deepseek_compose_usage": {
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "total_tokens": 1956,
+      "note": "usage summary total only recorded in stdout"
+    },
+    "deepseek_draft": "httpd_bootstrap_auth_adapter; uses sbin/rc httpd & hint; but generates unsupported step kinds ensure_dir/exec/file_exists (executor has mkdir/start_process/etc)",
+    "remaining_gaps": [
+      "AdapterComposer prompt lacks not-yet-used executor allowed kinds in this path",
+      "AdapterExecutor hardcodes qemu-arm-static; DIR615 is MIPS and needs qemu-mips-static",
+      "adapter not executed/accepted"
+    ]
+  }
 }

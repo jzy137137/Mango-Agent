@@ -1,0 +1,161 @@
+{
+  "status": "adapter_proposed",
+  "adapter": {
+    "name": "httpd_bootstrap_auth_adapter",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_pid",
+        "kind": "file_exists",
+        "args": {
+          "path": "/var/run/httpd.pid"
+        }
+      },
+      {
+        "name": "check_httpd_binary",
+        "kind": "file_exists",
+        "args": {
+          "path": "/sbin/httpd"
+        }
+      },
+      {
+        "name": "check_rcS",
+        "kind": "file_exists",
+        "args": {
+          "path": "/etc/rc.d/rcS"
+        }
+      },
+      {
+        "name": "check_tmp_dir",
+        "kind": "file_exists",
+        "args": {
+          "path": "/tmp"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "ensure_runtime_dir",
+        "description": "Ensure the observed runtime directory /tmp exists before starting the HTTP service.",
+        "preconditions": [
+          "probe check_tmp_dir may report missing"
+        ],
+        "effect": "Runtime directory /tmp is available.",
+        "steps": [
+          {
+            "kind": "ensure_dir",
+            "args": {
+              "path": "/tmp"
+            }
+          }
+        ],
+        "evidence": [
+          "facts.runtime_dirs: /tmp"
+        ]
+      },
+      {
+        "name": "start_httpd",
+        "description": "Start the observed HTTP daemon binary /sbin/httpd in the background, as indicated by the observed launch hint 'httpd &'.",
+        "preconditions": [
+          "probe check_httpd_binary reports /sbin/httpd exists",
+          "probe check_httpd_pid reports /var/run/httpd.pid does not exist"
+        ],
+        "effect": "The HTTP daemon is launched and may create /var/run/httpd.pid.",
+        "steps": [
+          {
+            "kind": "exec",
+            "args": {
+              "command": "/sbin/httpd &"
+            }
+          }
+        ],
+        "evidence": [
+          "briefing.binary_http_hints[path=sbin/httpd].text: httpd",
+          "briefing.binary_http_hints[path=sbin/rc].text: httpd &",
+          "briefing.binary_http_hints[path=sbin/httpd].text: /var/run/httpd.pid"
+        ]
+      },
+      {
+        "name": "verify_httpd_started",
+        "description": "Verify the HTTP daemon startup by checking for the observed PID file /var/run/httpd.pid.",
+        "preconditions": [
+          "start_httpd has been attempted"
+        ],
+        "effect": "Confirms whether the HTTP daemon created its observed PID file.",
+        "steps": [
+          {
+            "kind": "file_exists",
+            "args": {
+              "path": "/var/run/httpd.pid"
+            }
+          }
+        ],
+        "evidence": [
+          "briefing.binary_http_hints[path=sbin/httpd].text: /var/run/httpd.pid",
+          "briefing.binary_http_hints[path=sbin/wsccmd].text: /var/run/httpd.pid",
+          "briefing.binary_http_hints[path=sbin/timer].text: /var/run/httpd.pid"
+        ]
+      },
+      {
+        "name": "reach_authenticated_request",
+        "description": "After the HTTP daemon is running, issue an authenticated HTTP request to the main service. The exact admin credential source is not present in the supplied evidence, so this action is conservative and requires an externally supplied credential.",
+        "preconditions": [
+          "verify_httpd_started confirms /var/run/httpd.pid exists",
+          "an admin credential is supplied by the caller"
+        ],
+        "effect": "An authenticated HTTP request is sent to the main HTTP/JNAP service.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "auth": "caller_supplied_admin_credential"
+            }
+          }
+        ],
+        "evidence": [
+          "briefing.binary_http_hints[path=sbin/httpd].text: httpd_main",
+          "briefing.binary_http_hints[path=sbin/httpd].text: httpd",
+          "briefing.binary_http_hints[path=sbin/httpd].text: /var/run/httpd.pid"
+        ]
+      }
+    ],
+    "other": {}
+  },
+  "warnings": [
+    "ensure_runtime_dir: evidence path does not exist: facts.runtime_dirs: /tmp",
+    "start_httpd: evidence path does not exist: briefing.binary_http_hints[path=sbin/httpd].text: httpd",
+    "start_httpd: evidence path does not exist: briefing.binary_http_hints[path=sbin/rc].text: httpd &",
+    "start_httpd: evidence path does not exist: briefing.binary_http_hints[path=sbin/httpd].text: /var/run/httpd.pid",
+    "verify_httpd_started: evidence path does not exist: briefing.binary_http_hints[path=sbin/httpd].text: /var/run/httpd.pid",
+    "verify_httpd_started: evidence path does not exist: briefing.binary_http_hints[path=sbin/wsccmd].text: /var/run/httpd.pid",
+    "verify_httpd_started: evidence path does not exist: briefing.binary_http_hints[path=sbin/timer].text: /var/run/httpd.pid",
+    "reach_authenticated_request: evidence path does not exist: briefing.binary_http_hints[path=sbin/httpd].text: httpd_main",
+    "reach_authenticated_request: evidence path does not exist: briefing.binary_http_hints[path=sbin/httpd].text: httpd",
+    "reach_authenticated_request: evidence path does not exist: briefing.binary_http_hints[path=sbin/httpd].text: /var/run/httpd.pid"
+  ],
+  "accepted": false,
+  "online_usage": {
+    "calls": 1,
+    "total_tokens": 1956,
+    "usages": [
+      {
+        "round": 1,
+        "elapsed_s": 4.4,
+        "prompt_tokens": 921,
+        "completion_tokens": 1035,
+        "total_tokens": 1956,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "safety_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 0,
+        "prompt_cache_miss_tokens": 921
+      }
+    ]
+  }
+}

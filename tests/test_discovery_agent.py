@@ -3,8 +3,10 @@ import unittest
 from pathlib import Path
 
 from mango.dynamic.discovery_agent import (
-    DiscoveryAgent, DiscoveryWorkspace, RuntimeAgentError, validate_adapter,
+    DiscoveryAgent, DiscoveryWorkspace, RuntimeAgentError,
+    build_rootfs_briefing, validate_adapter,
 )
+from mango.dynamic.staged_discovery import choose_service_script
 
 
 class TestDiscoveryWorkspace(unittest.TestCase):
@@ -37,6 +39,27 @@ class TestDiscoveryWorkspace(unittest.TestCase):
     def test_path_escape_is_rejected(self):
         with self.assertRaises(RuntimeAgentError):
             self.ws.stat_path("../../etc/passwd")
+
+    def test_search_strings_in_binary(self):
+        (self.root / "sbin").mkdir(exist_ok=True)
+        (self.root / "sbin/rc").write_bytes(b"\x00\x00httpd &\x00\x00")
+        result = self.ws.search_strings("httpd", glob="**/*")
+        self.assertTrue(result["matches"])
+        self.assertEqual(result["matches"][0]["path"], "sbin/rc")
+        self.assertIn("httpd &", result["matches"][0]["text"])
+
+    def test_briefing_and_service_choice_for_rcd_firmware(self):
+        (self.root / "etc/rc.d").mkdir(parents=True)
+        (self.root / "etc/rc.d/rcS").write_text("#!/bin/sh\nrc init &\n",
+                                                encoding="utf-8")
+        (self.root / "etc/inittab").write_text(
+            "::sysinit:/etc/rc.d/rcS\n", encoding="utf-8")
+        (self.root / "sbin/rc").write_bytes(b"\x00httpd &\x00")
+        b = build_rootfs_briefing(self.ws)
+        self.assertIn("etc/rc.d/rcS", b["rc_scripts"])
+        self.assertIn("::sysinit:/etc/rc.d/rcS", b["inittab_lines"][0])
+        self.assertTrue(any(x["path"] == "sbin/rc" for x in b["binary_http_hints"]))
+        self.assertEqual(choose_service_script(b), "etc/rc.d/rcS")
         # /etc is a chroot-style path inside this rootfs, not the host's /etc.
         self.assertEqual(self.ws.read_text("/etc/setup.lua")["path"], "/etc/setup.lua")
         self.assertIn("StopBlinkingNodeLed", self.ws.read_text("/etc/setup.lua")["text"])
