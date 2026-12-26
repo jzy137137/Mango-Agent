@@ -1,0 +1,61 @@
+import signal
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from mango.dynamic import runtime_env
+
+
+class TestRuntimeEnv(unittest.TestCase):
+    def test_detect_cfmd_and_preload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "bin").mkdir()
+            (root / "lib").mkdir()
+            (root / "bin/cfmd").write_bytes(b"x")
+            (root / "lib/libnvram_shim.so").write_bytes(b"x")
+            reqs = runtime_env.detect_requirements(root)
+            self.assertEqual([r["id"] for r in reqs], ["cfmd"])
+            self.assertEqual(reqs[0]["wait_socket"], "/var/cfm_socket")
+            self.assertEqual(reqs[0]["preload"], "/lib/libnvram_shim.so")
+
+    def test_detect_no_cfmd(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(runtime_env.detect_requirements(tmp), [])
+
+    def test_parse_ss_listener_pids(self):
+        text = ('LISTEN 0 128 0.0.0.0:80 0.0.0.0:* users:(("httpd",pid=111,fd=4))\n'
+                'LISTEN 0 128 0.0.0.0:80 0.0.0.0:* users:(("x",pid=222,fd=5))\n')
+        self.assertEqual(runtime_env.parse_ss_listener_pids(text), [111, 222])
+
+    def test_clear_only_kills_qemu_httpd(self):
+        with mock.patch.object(runtime_env, "listener_pids", return_value=[111, 222]), \
+                mock.patch.object(runtime_env, "_proc_cmdline",
+                                 side_effect=lambda pid: {"111": "/qemu-mips-static /sbin/httpd -f x",
+                                                          "222": "python -m nginx"}[str(pid)]), \
+                mock.patch.object(runtime_env.os, "kill") as kill, \
+                mock.patch.object(runtime_env.time, "sleep"):
+            killed = runtime_env.clear_stale_qemu_httpd(80, log=lambda *a: None)
+        self.assertEqual(killed, [111])
+        called_pids = [c.args[0] for c in kill.call_args_list]
+        self.assertIn(111, called_pids)
+        self.assertNotIn(222, called_pids)
+        self.assertIn(signal.SIGTERM, [c.args[1] for c in kill.call_args_list])
+
+    def test_loopback_host_address_is_noop(self):
+        with mock.patch.object(runtime_env, "_run") as run:
+            self.assertFalse(runtime_env.ensure_host_address("127.0.0.1"))
+            run.assert_not_called()
+
+    def test_qemu_env_adds_nvram_preload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "lib").mkdir()
+            (root / "lib/libnvram_shim.so").write_bytes(b"x")
+            env = runtime_env.qemu_env(root, {})
+            self.assertEqual(env["QEMU_SET_ENV"], "LD_PRELOAD=/lib/libnvram_shim.so")
+
+
+if __name__ == "__main__":
+    unittest.main()

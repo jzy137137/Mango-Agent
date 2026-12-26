@@ -83,7 +83,8 @@ def _positive_from_guard_probe(folder: Path) -> set[int]:
 def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                    max_rounds: int = 8, dfilter: str | None = None,
                    verdicts=("dynamic_no_crash", "dynamic_unverified"),
-                   write: bool = True, log=print) -> dict:
+                   write: bool = True, include_known_positive: bool = False,
+                   log=print) -> dict:
     folder = Path(folder)
     dynamic = json.loads((folder / "dynamic.json").read_text(encoding="utf-8"))
     m = dynamic.get("measurements") or {}
@@ -96,7 +97,8 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
     timeout = float(m.get("timeout") or 8.0)
     if not rootfs or not binary:
         raise ValueError("coverage feedback 需要 dynamic.json 的 rootfs/binary")
-    skip_positive = _positive_from_guard_probe(folder)
+    skip_positive = (set() if include_known_positive
+                     else _positive_from_guard_probe(folder))
     document = {"schema": SCHEMA, "function": dynamic.get("function") or
                 ((dynamic.get("results") or [{}])[0].get("function")),
                 "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
