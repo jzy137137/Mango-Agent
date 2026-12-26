@@ -26,7 +26,8 @@ SYSTEM_PROMPT = (
     "symlink_glob{glob,dest_dir}, copy_file{src,dst}, copy_host_file{src,dst}, "
     "write_text{path,text}, chroot_exec{argv,env?,stdout_to?}, "
     "start_process{argv,env?}, wait_port{port}, "
-    "http_request{method,path,port?,headers,body,auth}. "
+    "http_request{method,path,port?,headers,body,auth}, "
+    "ensure_dummy_interface{name,cidr}. "
     "Do NOT use ensure_dir/exec/file_exists or other named kinds; use mkdir, "
     "start_process, http_request etc. Evidence entries must be literal file "
     "paths that appear in facts/briefing, not description strings. "
@@ -41,7 +42,9 @@ SYSTEM_PROMPT = (
     "one-shot commands. If nvram_defaults contains a stock nvram default, "
     "consider bootstrapping its runtime conf (e.g. var/etc/nvram.conf). If a "
     "login page exists, inspect its form fields; HTTP 200 on / is not "
-    "authenticated acceptance by itself."
+    "authenticated acceptance by itself. If nvram_network_lines show "
+    "lan_ipaddr/lan_netmask and br0 is referenced, use ensure_dummy_interface "
+    "with that CIDR before starting the HTTP server."
 )
 
 
@@ -95,6 +98,8 @@ class AdapterComposer:
                     "nvram_defaults", []),
                 "nvram_admin_lines": staged_result.get("briefing", {}).get(
                     "nvram_admin_lines", []),
+                "nvram_network_lines": staged_result.get("briefing", {}).get(
+                    "nvram_network_lines", []),
                 "login_page_candidates": staged_result.get("briefing", {}).get(
                     "login_page_candidates", []),
             },

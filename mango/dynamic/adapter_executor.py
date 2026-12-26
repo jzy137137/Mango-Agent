@@ -174,7 +174,8 @@ def resolve_parent_in_rootfs(root, path: str) -> Path:
 
 class AdapterExecutor:
     SUPPORTED = {"mkdir", "symlink", "symlink_glob", "copy_file", "copy_host_file", "write_text",
-                 "chroot_exec", "start_process", "wait_port", "http_request"}
+                 "chroot_exec", "start_process", "wait_port", "http_request",
+                 "ensure_dummy_interface"}
 
     def __init__(self, rootfs, *, timeout=10, http_host="127.0.0.1",
                  http_port=80, allowed_host_source_prefixes=None):
@@ -184,6 +185,7 @@ class AdapterExecutor:
         self.http_port = http_port
         self.history = []
         self._processes = []
+        self._created_interfaces = []
         self.allowed_host_source_prefixes = allowed_host_source_prefixes
 
     def preflight(self, adapter: dict) -> list[str]:
@@ -428,6 +430,35 @@ class AdapterExecutor:
         finally:
             conn.close()
 
+    def step_ensure_dummy_interface(self, args):
+        name = args["name"]
+        cidr = args.get("cidr")
+        exists = subprocess.run(["ip", "link", "show", name],
+                                capture_output=True, text=True)
+        created = False
+        if exists.returncode != 0:
+            r = subprocess.run(["ip", "link", "add", name, "type", "dummy"],
+                               capture_output=True, text=True)
+            if r.returncode != 0:
+                raise AdapterStepError(f"cannot create interface {name}: {r.stderr[:300]}")
+            self._created_interfaces.append(name)
+            created = True
+        if cidr:
+            r = subprocess.run(["ip", "addr", "add", cidr, "dev", name],
+                               capture_output=True, text=True)
+            if r.returncode != 0 and "File exists" not in r.stderr:
+                raise AdapterStepError(f"cannot add {cidr} to {name}: {r.stderr[:300]}")
+        r = subprocess.run(["ip", "link", "set", name, "up"],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            raise AdapterStepError(f"cannot bring up {name}: {r.stderr[:300]}")
+        return {"ok": True, "interface": name, "cidr": cidr, "created": created}
+
+    def cleanup_interfaces(self):
+        for name in list(self._created_interfaces):
+            subprocess.run(["ip", "link", "del", name], capture_output=True)
+        self._created_interfaces = []
+
     def run(self, adapter: dict) -> dict:
         self.history = []
         started = time.time()
@@ -529,6 +560,7 @@ def main(argv=None) -> int:
         result = exe.run(adapter)
     except BaseException:
         exe.terminate_children()
+        exe.cleanup_interfaces()
         if snap:
             cleanup_new_sysv_shm(shm_before)
             snap.restore()
@@ -537,6 +569,7 @@ def main(argv=None) -> int:
     success = result["status"] in {"executed", "accepted"}
     if snap and not success:
         exe.terminate_children()
+        exe.cleanup_interfaces()
         result["process_tails"] = exe.process_tails()
         result["cleaned_shm"] = cleanup_new_sysv_shm(shm_before)
         snap.restore()

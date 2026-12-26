@@ -36,6 +36,7 @@ def _briefing_compact(staged: dict) -> dict:
         ],
         "elf_arch_hints": b.get("elf_arch_hints", []),
         "nvram_admin_lines": b.get("nvram_admin_lines", []),
+        "nvram_network_lines": b.get("nvram_network_lines", []),
         "credential_hints": credential_hints,
     }
 
@@ -108,11 +109,13 @@ class AutoRepairLoop:
             result = exe.finalize_acceptance(adapter, result)
         except BaseException:
             exe.terminate_children()
+            exe.cleanup_interfaces()
             cleanup_new_sysv_shm(shm_before)
             snap.restore()
             raise
         if result.get("status") not in ("accepted", "executed"):
             exe.terminate_children()
+            exe.cleanup_interfaces()
             result["process_tails"] = exe.process_tails()
             result["cleaned_shm"] = cleanup_new_sysv_shm(shm_before)
             snap.restore()
@@ -121,6 +124,7 @@ class AutoRepairLoop:
             # Formal acceptance is required to call an adapter accepted.
             result["status"] = "acceptance_missing"
             exe.terminate_children()
+            exe.cleanup_interfaces()
             result["cleaned_shm"] = cleanup_new_sysv_shm(shm_before)
             snap.restore()
             result["rolled_back"] = True

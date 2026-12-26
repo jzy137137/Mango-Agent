@@ -549,6 +549,16 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
                         break
         except OSError:
             pass
+    nvram_network_lines = []
+    for rel in nvram_defaults[:3]:
+        try:
+            for line in (root / rel).read_text(encoding="utf-8", errors="ignore").splitlines():
+                key = line.split("=", 1)[0].strip().lower()
+                if key in ("lan_ipaddr", "lan_netmask", "lan_proto",
+                           "wan_mode", "wan_proto"):
+                    nvram_network_lines.append(line.strip()[:200])
+        except OSError:
+            pass
     login_page_candidates = [p.relative_to(root).as_posix() for p in all_files
                              if p.name.lower().startswith("login") and
                              p.suffix.lower() in (".asp", ".html", ".htm", ".php",
@@ -564,6 +574,7 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
         "elf_arch_hints": elf_arch_hints[:30],
         "nvram_defaults": nvram_defaults,
         "nvram_admin_lines": nvram_admin_lines,
+        "nvram_network_lines": nvram_network_lines,
         "login_page_candidates": login_page_candidates,
         "dangling_symlinks": dangling[:50],
         "system_defaults_admin_lines": defaults_snippet,
