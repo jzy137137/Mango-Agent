@@ -1,0 +1,63 @@
+# Greenhouse roadblock→intervention catalog（第一步）
+
+日期：2026-12-26。目标：把 Greenhouse（USENIX Security 2023）的
+user-space single-service rehosting interventions 借鉴到 Mango。
+
+## 来源（实际读过的开源代码）
+
+- 仓库：<https://github.com/sefcom/greenhouse>（default branch `master`）
+- `Greenhouse/gh.py`：patch loop、`setup_cl_args`、full-system fallback、
+  no-daemon flags、子进程/线程 roadblock
+- `Greenhouse/backend/Planter.py`：
+  - `Fixer.initial_setup / setup_devfiles / remove_reboots / propgate_contents`
+  - `Planter.transplant`（missing dir/file/library、webroot、cert）
+  - `Planter.setup_cl_args`（port/config/webroot/cert arguments）
+  - `Planter.add_interfaces / parse_ips / parse_ports`
+  - `Planter.check_cwd`
+- GitHub raw 文件已下载到 `runs/third_party/greenhouse/`（不进 git，仅本地参考）
+
+论文摘要说明它是 qemu-user 的 single-service rehosting（不是 full-system），
+并报告 2,841 / 7,140 ≈ 39.7% 可自动 rehost，这作为基线期望。
+
+## 落地产物
+
+- `mango/dynamic/runtime_interventions.json`：17 条 roadblock→intervention 目录
+- `mango/dynamic/runtime_interventions.py`：
+  - `load_interventions()` / `get_intervention()` / `by_roadblock()`
+  - `validate_interventions()`（检查字段、重复 id、step kind 合法性）
+  - `coverage_summary()`
+  - `prompt_digest()`：紧凑 roadblock|mode|step_kinds|support 摘要
+- `tests/test_runtime_interventions.py`：6 个测试（含与 AdapterExecutor 的
+  step_* 实际方法名对齐检查）
+
+## 覆盖概况
+
+17 条：**7 full / 7 partial / 3 gap**；mode：13 fulfill / 4 bypass。
+
+full：
+- missing_directory → mkdir
+- missing_file → write_text/copy_file/copy_host_file
+- missing_library → copy_file/copy_host_file
+- missing_certificate → copy_host_file/write_text
+- missing_network_interface → ensure_dummy_interface/wait_port
+- reboot_shutdown_script → write_text/copy_host_file
+- webroot_ro_not_materialized → copy_tree
+
+partial：
+- missing_nvram_value / missing_webroot / missing_runtime_arguments
+- daemon_fork_or_blocking_foreground / blocking_wait_or_premature_exit
+- device_file_missing / multi_process_or_threading
+
+gap（接下来要处理）：
+- wrong_working_directory（AdapterExecutor.start_process 没有 cwd 字段）
+- dev_proc_path_assumption（没有 /ghdev、/ghproc 路径重定向）
+- fullsystem_derived_runtime_config（FirmAE full-system fallback，当前不走）
+
+## 下一步（goal 仍 active）
+
+1. 把 catalog 的 digest 接入 `deepseek_analyst` 的通用提示（可选开关，先测量 tokens）
+2. 把 adapter_executor 的 step kind 映射补上 gap 里的 cwd/ghdev 至少一个
+3. 把 `_auto_repair` 里的具体 auto-repair 规则与 intervention id 关联，形成
+   `failure_signature → intervention` 的可审计记录
+4. 用六系列 strict regression 验证无回归
+5. 后续再做 FirmCure 的 Manager/专家拆分、repair history、失败签名 KB
