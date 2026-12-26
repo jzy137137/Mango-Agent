@@ -33,6 +33,8 @@ SYSTEM_PROMPT = (
     "paths that appear in facts/briefing, not description strings. "
     "binary_http_hints are strings extracted from binaries and can name "
     "service launch commands; rc_scripts/inittab_lines are startup entries. "
+    "startup_candidates are scored candidates (name/content/reasons); prefer "
+    "the highest-scoring entry that mentions the HTTP service. "
     "Before chroot_exec/start_process, copy an appropriate host qemu-*-static "
     "into /qemu-*-static with copy_host_file if the rootfs lacks one. "
     "elf_arch_hints state the target architecture; choose the matching qemu. "
@@ -87,6 +89,8 @@ class AdapterComposer:
                     "rc_scripts", []),
                 "inittab_lines": staged_result.get("briefing", {}).get(
                     "inittab_lines", []),
+                "startup_candidates": staged_result.get("briefing", {}).get(
+                    "startup_candidates", []),
                 "binary_http_hints": [
                     {"path": h.get("path"), "text": str(h.get("text", ""))[:200]}
                     for h in staged_result.get("briefing", {}).get(

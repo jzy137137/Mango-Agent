@@ -30,6 +30,7 @@ def _briefing_compact(staged: dict) -> dict:
         "jnap_action_urls": b.get("jnap_action_urls", [])[:20],
         "rc_scripts": b.get("rc_scripts", []),
         "inittab_lines": b.get("inittab_lines", []),
+        "startup_candidates": b.get("startup_candidates", []),
         "binary_http_hints": [
             {"path": h.get("path"), "text": str(h.get("text", ""))[:200]}
             for h in b.get("binary_http_hints", [])[:20]

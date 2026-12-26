@@ -448,6 +448,37 @@ class DiscoveryAgent:
                 "trace": self.trace}
 
 
+_SERVICE_NAME_TERMS = ("httpd", "http", "lighttpd", "nginx", "uhttpd",
+                       "goahead", "http_server", "web_server", "webs", "web")
+
+
+def score_startup_candidate(rel: str, text: str = "") -> tuple[int, list[str]]:
+    """Name + content score for an init/rc/startup script candidate."""
+    name = Path(rel).name.lower()
+    reasons: list[str] = []
+    score = 0
+    for term in _SERVICE_NAME_TERMS:
+        if term in name:
+            score += 10
+            reasons.append(f"name:{term}")
+            break
+    if name in ("rcs", "rc.sh") or name.startswith("rcs."):
+        score += 3
+        reasons.append("main-init-name")
+    code = "\n".join(
+        ln.lower() for ln in text.splitlines()
+        if ln.strip() and not ln.lstrip().startswith("#"))
+    if code:
+        for term, points in (("httpd", 6), ("lighttpd", 6), ("nginx", 6),
+                             ("uhttpd", 5), ("goahead", 5), ("web_server", 4),
+                             ("http_server", 4), ("webs", 3), ("server", 1),
+                             ("web", 1), ("http", 1)):
+            if term in code:
+                score += points
+                reasons.append(f"content:{term}")
+    return score, reasons
+
+
 def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
     """Generic heuristic index (no target-specific names) to seed the model."""
     root = workspace.root
@@ -470,6 +501,24 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
                               if p.is_file() or p.is_symlink())[:100]
         init_dirs = sorted(p.name for p in init_dir.iterdir()
                            if p.is_dir())[:50]
+    alternate_init_scripts = []
+    alternate_rc_scripts = []
+    for alt_base in ("etc_ro", "etc.tmp", "rom/etc"):
+        alt_init_dir = root / alt_base / "init.d"
+        if alt_init_dir.is_dir():
+            alternate_init_scripts.extend(
+                p.relative_to(root).as_posix() for p in alt_init_dir.iterdir()
+                if p.is_file() or p.is_symlink())
+        alt_rc_dir = root / alt_base / "rc.d"
+        if alt_rc_dir.is_dir():
+            alternate_rc_scripts.extend(
+                p.relative_to(root).as_posix() for p in alt_rc_dir.iterdir()
+                if p.is_file() or p.is_symlink())
+    alt_sorted = sorted(set(alternate_init_scripts))
+    alternate_init_scripts = alt_sorted[:200]
+    alternate_rc_scripts = sorted(set(alternate_rc_scripts))[:200]
+    etc_ro_init_scripts = [p for p in alternate_init_scripts
+                           if p.startswith("etc_ro/init.d/")]
     rc_dir = root / "etc/rc.d"
     rc_scripts = []
     if rc_dir.is_dir():
@@ -485,6 +534,18 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
                              .splitlines() if x.strip()][:40]
         except OSError:
             pass
+    inittab_sysinit_paths = []
+    for line in inittab_lines:
+        # `::sysinit:/etc/rc.sh` and `:::sysinit:/etc/rc.sh` both occur in
+        # vendor inittabs; the action is the second-to-last colon field.
+        parts = line.split(":")
+        if len(parts) < 4 or parts[-2].strip() != "sysinit":
+            continue
+        process = parts[-1].strip()
+        if process:
+            rel = process.split()[0].lstrip("/")
+            if rel and rel not in inittab_sysinit_paths:
+                inittab_sysinit_paths.append(rel)
     dangling = []
     for p in all_files:
         if not p.is_symlink():
@@ -563,13 +624,46 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
                              if p.name.lower().startswith("login") and
                              p.suffix.lower() in (".asp", ".html", ".htm", ".php",
                                                   ".cgi", ".js")][:20]
+    candidate_sources: dict[str, list[str]] = {}
+    for name in init_scripts:
+        candidate_sources.setdefault("etc/init.d/" + name, []).append("etc/init.d")
+    for rel in rc_scripts:
+        candidate_sources.setdefault(rel, []).append("etc/rc.d")
+    for rel in etc_ro_init_scripts:
+        candidate_sources.setdefault(rel, []).append("etc_ro/init.d")
+    for rel in alternate_init_scripts:
+        candidate_sources.setdefault(rel, []).append("alternate_init.d")
+    for rel in alternate_rc_scripts:
+        candidate_sources.setdefault(rel, []).append("alternate_rc.d")
+    for rel in inittab_sysinit_paths:
+        candidate_sources.setdefault(rel, []).append("inittab:sysinit")
+    startup_candidates = []
+    for rel, sources in candidate_sources.items():
+        try:
+            script_text = (root / rel).read_bytes()[:20000].decode(
+                "utf-8", "ignore")
+        except OSError:
+            script_text = ""
+        score, reasons = score_startup_candidate(rel, script_text)
+        startup_candidates.append({
+            "path": rel, "name": Path(rel).name,
+            "sources": sorted(set(sources)), "score": score,
+            "reasons": reasons,
+            "exists": bool((root / rel).is_file() or (root / rel).is_symlink()),
+        })
+    startup_candidates.sort(key=lambda c: (-c["score"], len(c["path"]), c["path"]))
     return {
         "all_files_count": len(all_files),
         "keyword_files": keyword_files[:80],
         "init_scripts": init_scripts,
         "init_dirs": init_dirs,
+        "etc_ro_init_scripts": etc_ro_init_scripts,
+        "alternate_init_scripts": alternate_init_scripts,
+        "alternate_rc_scripts": alternate_rc_scripts,
         "rc_scripts": rc_scripts,
         "inittab_lines": inittab_lines,
+        "inittab_sysinit_paths": inittab_sysinit_paths,
+        "startup_candidates": startup_candidates[:50],
         "binary_http_hints": binary_http_hints,
         "elf_arch_hints": elf_arch_hints[:30],
         "nvram_defaults": nvram_defaults,

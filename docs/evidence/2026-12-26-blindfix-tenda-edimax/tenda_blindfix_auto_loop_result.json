@@ -1,0 +1,1259 @@
+{
+  "status": "budget_exhausted",
+  "rounds": 3,
+  "elapsed_s": 52.3,
+  "adapter": {
+    "name": "httpd_bootstrap_auth_adapter",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create runtime directories required by the HTTP service and its dependencies.",
+        "preconditions": [],
+        "effect": "Runtime directories exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/media"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/upan"
+            }
+          }
+        ],
+        "evidence": [
+          "/var/etc",
+          "/var/media",
+          "/var/webroot",
+          "/var/etc/iproute",
+          "/var/run",
+          "/var/etc/upan"
+        ]
+      },
+      {
+        "name": "bootstrap_nvram_conf",
+        "description": "Copy the stock nvram defaults into the runtime nvram configuration path.",
+        "preconditions": [
+          "Runtime directory /var/etc exists."
+        ],
+        "effect": "Runtime nvram configuration is populated from stock defaults.",
+        "steps": [
+          {
+            "kind": "copy_file",
+            "args": {
+              "src": "webroot_ro/nvram_default.cfg",
+              "dst": "/var/etc/nvram.conf"
+            }
+          }
+        ],
+        "evidence": [
+          "webroot_ro/nvram_default.cfg"
+        ]
+      },
+      {
+        "name": "start_httpd_service",
+        "description": "Start the main HTTP daemon using the observed binary and ARM static qemu support.",
+        "preconditions": [
+          "Runtime directories exist.",
+          "Runtime nvram configuration is populated."
+        ],
+        "effect": "The main HTTP service is started and listening.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/httpd"
+              ],
+              "env": {}
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          }
+        ],
+        "evidence": [
+          "bin/httpd",
+          "bin/busybox",
+          "bin/dhttpd"
+        ]
+      },
+      {
+        "name": "reach_authenticated_request",
+        "description": "Inspect the login page and issue an authenticated HTTP request to the main service.",
+        "preconditions": [
+          "The main HTTP service is listening on port 80."
+        ],
+        "effect": "An authenticated HTTP request is attempted against the main service.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.html",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": {
+                "type": "basic",
+                "username": "admin",
+                "password": ""
+              }
+            }
+          }
+        ],
+        "evidence": [
+          "webroot_ro/login.html",
+          "webroot_ro/loginerr.html",
+          "webroot_ro/js/login.js"
+        ]
+      }
+    ],
+    "other": {},
+    "acceptance": [
+      {
+        "kind": "http_status",
+        "status": 200
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "httpd_bootstrap_auth_adapter",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create runtime directories required by the HTTP service and its dependencies.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/webroot"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/media"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/iproute"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/upan"
+                }
+              }
+            ],
+            "evidence": [
+              "/var/etc",
+              "/var/media",
+              "/var/webroot",
+              "/var/etc/iproute",
+              "/var/run",
+              "/var/etc/upan"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_conf",
+            "description": "Copy the stock nvram defaults into the runtime nvram configuration path.",
+            "preconditions": [
+              "Runtime directory /var/etc exists."
+            ],
+            "effect": "Runtime nvram configuration is populated from stock defaults.",
+            "steps": [
+              {
+                "kind": "copy_file",
+                "args": {
+                  "src": "webroot_ro/nvram_default.cfg",
+                  "dst": "/var/etc/nvram.conf"
+                }
+              }
+            ],
+            "evidence": [
+              "webroot_ro/nvram_default.cfg"
+            ]
+          },
+          {
+            "name": "start_httpd_service",
+            "description": "Start the main HTTP daemon using the observed binary and ARM static qemu support.",
+            "preconditions": [
+              "Runtime directories exist.",
+              "Runtime nvram configuration is populated."
+            ],
+            "effect": "The main HTTP service is started and listening.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/httpd"
+                  ],
+                  "env": {}
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80
+                }
+              }
+            ],
+            "evidence": [
+              "bin/httpd",
+              "bin/busybox",
+              "bin/dhttpd"
+            ]
+          },
+          {
+            "name": "reach_authenticated_request",
+            "description": "Inspect the login page and issue an authenticated HTTP request to the main service.",
+            "preconditions": [
+              "The main HTTP service is listening on port 80."
+            ],
+            "effect": "An authenticated HTTP request is attempted against the main service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/login.html",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": {
+                    "type": "basic",
+                    "username": "admin",
+                    "password": ""
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "webroot_ro/login.html",
+              "webroot_ro/loginerr.html",
+              "webroot_ro/js/login.js"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 10.7,
+        "failed_action": "start_httpd_service",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/webroot"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/media"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/media"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 4,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/iproute"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 5,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/upan"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/upan"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "bootstrap_nvram_conf",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_file",
+              "args": {
+                "src": "webroot_ro/nvram_default.cfg",
+                "dst": "/var/etc/nvram.conf"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "webroot_ro/nvram_default.cfg",
+              "dst": "/var/etc/nvram.conf"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_httpd_service",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_httpd_service",
+            "step_index": 1,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/bin/httpd"
+                ],
+                "env": {}
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 22419,
+              "log": "/tmp/adapter-proc-rotw_qqp.log"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_httpd_service",
+            "step_index": 2,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80
+              }
+            },
+            "result": {
+              "ok": false,
+              "port": 80,
+              "error": "port timed out"
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 22419,
+            "returncode": null,
+            "output": "sh: can't create /proc/sys/kernel/core_pattern: nonexistent directory\n"
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 1,
+        "_cli_rc": "1"
+      }
+    },
+    {
+      "round": 2,
+      "adapter": {
+        "name": "httpd_bootstrap_auth_adapter",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create runtime directories required by the HTTP service and its dependencies.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/webroot"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/media"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/iproute"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/upan"
+                }
+              }
+            ],
+            "evidence": [
+              "/var/etc",
+              "/var/media",
+              "/var/webroot",
+              "/var/etc/iproute",
+              "/var/run",
+              "/var/etc/upan"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_conf",
+            "description": "Copy the stock nvram defaults into the runtime nvram configuration path.",
+            "preconditions": [
+              "Runtime directory /var/etc exists."
+            ],
+            "effect": "Runtime nvram configuration is populated from stock defaults.",
+            "steps": [
+              {
+                "kind": "copy_file",
+                "args": {
+                  "src": "webroot_ro/nvram_default.cfg",
+                  "dst": "/var/etc/nvram.conf"
+                }
+              }
+            ],
+            "evidence": [
+              "webroot_ro/nvram_default.cfg"
+            ]
+          },
+          {
+            "name": "start_httpd_service",
+            "description": "Start the main HTTP daemon using the observed binary and ARM static qemu support.",
+            "preconditions": [
+              "Runtime directories exist.",
+              "Runtime nvram configuration is populated."
+            ],
+            "effect": "The main HTTP service is started and listening.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/httpd"
+                  ],
+                  "env": {}
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80
+                }
+              }
+            ],
+            "evidence": [
+              "bin/httpd",
+              "bin/busybox",
+              "bin/dhttpd"
+            ]
+          },
+          {
+            "name": "reach_authenticated_request",
+            "description": "Inspect the login page and issue an authenticated HTTP request to the main service.",
+            "preconditions": [
+              "The main HTTP service is listening on port 80."
+            ],
+            "effect": "An authenticated HTTP request is attempted against the main service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/login.html",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": {
+                    "type": "basic",
+                    "username": "admin",
+                    "password": ""
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "webroot_ro/login.html",
+              "webroot_ro/loginerr.html",
+              "webroot_ro/js/login.js"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 10.6,
+        "failed_action": "start_httpd_service",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/webroot"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/media"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/media"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 4,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/iproute"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 5,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/upan"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/upan"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "bootstrap_nvram_conf",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_file",
+              "args": {
+                "src": "webroot_ro/nvram_default.cfg",
+                "dst": "/var/etc/nvram.conf"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "webroot_ro/nvram_default.cfg",
+              "dst": "/var/etc/nvram.conf"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_httpd_service",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_httpd_service",
+            "step_index": 1,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/bin/httpd"
+                ],
+                "env": {}
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 22669,
+              "log": "/tmp/adapter-proc-9i28nw5f.log"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_httpd_service",
+            "step_index": 2,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80
+              }
+            },
+            "result": {
+              "ok": false,
+              "port": 80,
+              "error": "port timed out"
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 22669,
+            "returncode": null,
+            "output": "sh: can't create /proc/sys/kernel/core_pattern: nonexistent directory\n"
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 2,
+        "_cli_rc": "1"
+      }
+    },
+    {
+      "round": 3,
+      "adapter": {
+        "name": "httpd_bootstrap_auth_adapter",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create runtime directories required by the HTTP service and its dependencies.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/webroot"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/media"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/iproute"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/upan"
+                }
+              }
+            ],
+            "evidence": [
+              "/var/etc",
+              "/var/media",
+              "/var/webroot",
+              "/var/etc/iproute",
+              "/var/run",
+              "/var/etc/upan"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_conf",
+            "description": "Copy the stock nvram defaults into the runtime nvram configuration path.",
+            "preconditions": [
+              "Runtime directory /var/etc exists."
+            ],
+            "effect": "Runtime nvram configuration is populated from stock defaults.",
+            "steps": [
+              {
+                "kind": "copy_file",
+                "args": {
+                  "src": "webroot_ro/nvram_default.cfg",
+                  "dst": "/var/etc/nvram.conf"
+                }
+              }
+            ],
+            "evidence": [
+              "webroot_ro/nvram_default.cfg"
+            ]
+          },
+          {
+            "name": "start_httpd_service",
+            "description": "Start the main HTTP daemon using the observed binary and ARM static qemu support.",
+            "preconditions": [
+              "Runtime directories exist.",
+              "Runtime nvram configuration is populated."
+            ],
+            "effect": "The main HTTP service is started and listening.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/httpd"
+                  ],
+                  "env": {}
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80
+                }
+              }
+            ],
+            "evidence": [
+              "bin/httpd",
+              "bin/busybox",
+              "bin/dhttpd"
+            ]
+          },
+          {
+            "name": "reach_authenticated_request",
+            "description": "Inspect the login page and issue an authenticated HTTP request to the main service.",
+            "preconditions": [
+              "The main HTTP service is listening on port 80."
+            ],
+            "effect": "An authenticated HTTP request is attempted against the main service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/login.html",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": {
+                    "type": "basic",
+                    "username": "admin",
+                    "password": ""
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "webroot_ro/login.html",
+              "webroot_ro/loginerr.html",
+              "webroot_ro/js/login.js"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 10.7,
+        "failed_action": "start_httpd_service",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/webroot"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/media"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/media"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 4,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/iproute"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 5,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/upan"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/upan"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "bootstrap_nvram_conf",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_file",
+              "args": {
+                "src": "webroot_ro/nvram_default.cfg",
+                "dst": "/var/etc/nvram.conf"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "webroot_ro/nvram_default.cfg",
+              "dst": "/var/etc/nvram.conf"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_httpd_service",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_httpd_service",
+            "step_index": 1,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/bin/httpd"
+                ],
+                "env": {}
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 22918,
+              "log": "/tmp/adapter-proc-7bzme26c.log"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "start_httpd_service",
+            "step_index": 2,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80
+              }
+            },
+            "result": {
+              "ok": false,
+              "port": 80,
+              "error": "port timed out"
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 22918,
+            "returncode": -9,
+            "output": "sh: can't create /proc/sys/kernel/core_pattern: nonexistent directory\n"
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 3,
+        "_cli_rc": "1"
+      }
+    }
+  ]
+}

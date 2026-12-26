@@ -18,6 +18,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import time
 import urllib.error
 import urllib.request
@@ -38,12 +39,26 @@ class DirectorySnapshot:
                               else self.root.parent / (self.root.name + ".snapshot"))
         self.created = False
 
+    @staticmethod
+    def _copy_tree(src, dst):
+        """Copy a rootfs without reading device nodes.
+
+        shutil.copytree opens char devices (e.g. /dev/console) to copy their
+        contents and can block forever on a tty.  cp -a recreates device nodes
+        by metadata only.  Keep shutil for Windows/test environments.
+        """
+        if os.name == "posix" and shutil.which("cp"):
+            subprocess.run(["cp", "-a", str(src), str(dst)],
+                           check=True, capture_output=True)
+        else:
+            shutil.copytree(src, dst, symlinks=True)
+
     def create(self):
         if self.snapshot_path == self.root:
             raise RuntimeAgentError("snapshot path must differ from rootfs")
         if self.snapshot_path.exists():
             shutil.rmtree(self.snapshot_path)
-        shutil.copytree(self.root, self.snapshot_path, symlinks=True)
+        self._copy_tree(self.root, self.snapshot_path)
         self.created = True
         return {"path": str(self.snapshot_path), "copied": True}
 
@@ -54,7 +69,7 @@ class DirectorySnapshot:
             raise RuntimeAgentError("refuse to restore snapshot over itself")
         if self.root.exists():
             shutil.rmtree(self.root)
-        shutil.copytree(self.snapshot_path, self.root, symlinks=True)
+        self._copy_tree(self.snapshot_path, self.root)
         return {"restored": True, "path": str(self.snapshot_path)}
 
 

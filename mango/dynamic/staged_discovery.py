@@ -16,7 +16,9 @@ import json
 import time
 from pathlib import Path
 
-from mango.dynamic.discovery_agent import DiscoveryWorkspace, build_rootfs_briefing
+from mango.dynamic.discovery_agent import (
+    DiscoveryWorkspace, build_rootfs_briefing, score_startup_candidate,
+)
 from mango.dynamic.runtime_agent import (
     RuntimeAgentError, chat_completion, extract_json_object,
 )
@@ -28,20 +30,27 @@ FACT_KEYS = ("service_binary", "library_paths", "sourced_files", "config_files",
 
 
 def choose_service_script(briefing: dict) -> str | None:
-    """Pick the most likely admin HTTP/web service script (generic names)."""
-    words = ("httpd", "http", "web", "lighttpd", "nginx", "uhttpd")
-    init_paths = ["etc/init.d/" + n for n in (briefing.get("init_scripts") or [])]
+    """Pick the likely admin HTTP/web service script from scored candidates."""
+    candidates = list(briefing.get("startup_candidates") or [])
+    if not candidates:
+        # Backward-compatible path for callers that only supply old name lists.
+        for name in briefing.get("init_scripts") or []:
+            path = "etc/init.d/" + name
+            candidates.append({"path": path,
+                               "score": score_startup_candidate(path)[0]})
+        for path in briefing.get("rc_scripts") or []:
+            candidates.append({"path": path,
+                               "score": score_startup_candidate(path)[0]})
+    scored = [c for c in candidates
+              if int(c.get("score", 0)) > 0
+              and c.get("exists", True) is not False]
+    if scored:
+        best = sorted(scored, key=lambda c: (
+            -int(c.get("score", 0)), len(c.get("path", "")),
+            c.get("path", "")))[0]
+        return best["path"]
+    # Older routers often only have etc/rc.d/rcS and no name/content score.
     rc_paths = list(briefing.get("rc_scripts") or [])
-    direct = [p for p in init_paths + rc_paths
-              if any(w in p.rsplit("/", 1)[-1].lower() for w in words)]
-    if direct:
-        direct.sort(key=lambda p: (
-            0 if "httpd" in p.lower() or "http" in p.lower() else 1,
-            len(p), p))
-        return direct[0]
-    # Older routers often only have /etc/rc.d/rcS plus binary launchers.
-    # rcS is a conservative generic starting point; the briefing separately
-    # carries binary_http_hints such as sbin/rc -> "httpd &".
     rcs = [p for p in rc_paths if p.rsplit("/", 1)[-1].lower() == "rcs"]
     if rcs:
         return rcs[0]
@@ -77,6 +86,7 @@ class StagedDiscoveryAgent:
         )
         extra = {
             "rc_scripts": self.briefing.get("rc_scripts", []),
+            "startup_candidates": (self.briefing.get("startup_candidates") or [])[:12],
             "inittab_lines": self.briefing.get("inittab_lines", []),
             "binary_http_hints": [
                 {"path": h.get("path"), "text": str(h.get("text", ""))[:200]}
@@ -117,8 +127,10 @@ class StagedDiscoveryAgent:
                        "elapsed_s": round(time.time() - started, 1),
                        "briefing": {k: self.briefing.get(k) for k in (
                            "all_files_count", "init_scripts", "dangling_symlinks",
-                           "system_defaults_admin_lines", "jnap_action_urls",
-                           "rc_scripts", "inittab_lines", "binary_http_hints",
+                            "system_defaults_admin_lines", "jnap_action_urls",
+                            "rc_scripts", "etc_ro_init_scripts", "inittab_lines",
+                            "inittab_sysinit_paths", "startup_candidates",
+                            "binary_http_hints",
                            "elf_arch_hints", "nvram_defaults", "nvram_admin_lines",
                            "login_page_candidates")}})
         return result
