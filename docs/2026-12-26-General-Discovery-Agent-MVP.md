@@ -149,3 +149,14 @@ executor 以及自动验收）。
 结论：从 facts 自动“写出 adapter 草案”现在可行；但“可执行 + 自动验收”仍缺一层：
 需要把 step kinds 映射到真实通用执行器（或让模型只用已支持的原语），并把 grounding warnings
 反馈给模型重写。本轮不把它当完成，goal active。
+
+
+## Round 5: grounding 反馈重写（7B 指令遵循失败）
+
+- 把第 4 轮草案 + 2 条 unresolved evidence warning 反馈给 7B 要求只改 evidence：
+  - max_tokens=1200：`finish_reason=length`，输出被截断
+  - max_tokens=2500：模型把输入 payload（facts/warnings/previous_adapter）原样回显，
+    没有生成新 adapter（`repair_attempt_echo.json`）
+- 结论：这不是 controller 少了一个 bug，而是 **Qwen2.5-7B 在长上下文/结构化改写上
+  的指令遵循能力不足**。同一 blocker 已在连续多轮（run1-7 free loop、facts composer、
+  warning repair）重复出现。
