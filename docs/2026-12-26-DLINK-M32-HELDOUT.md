@@ -51,3 +51,11 @@ RuntimeProbeAgent 新增：
 - 尚未 accepted（固定 http_status 200）；下一步是正确 HTTP 认证/入口请求。
 
 本轮重试成本：三份 probe-ledger 合计 6 calls / 52798 tokens；此前 blind test 26846 tokens。
+
+
+## DHMAPI Login(request) probe (not accepted)
+
+构造 POST /DHMAPI/ (API-ACTION Login, API-AUTH=without_login_auth("Login"), SOAP Login(Action=request),
+Cookie uid=, Content-Type text/xml) → 返回 **400，body 空**，not 200。
+可能原因：M32Harness 之前会 apply_mode_patch(httpd)（WirelessRouter mode）才开放 DHMAPI；
+direct httpd 无 patch 不行。手动 curl 无 auth GET / → 303；带错误 Authorization → 501。
