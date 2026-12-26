@@ -1,0 +1,116 @@
+"""Batch runner for the automatic AC15 truth35 closed loop."""
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+
+from mango.dynamic import auto_loop
+
+SCHEMA = "mango-auto-batch/1"
+
+
+def _truth_metrics(records: list[dict], truth_path) -> dict:
+    truth = json.loads(Path(truth_path).read_text(encoding="utf-8"))
+    names = {str(name).lower() for name in (truth.get("functions") or {})}
+    by_name = {str(r.get("function") or "").lower(): r for r in records}
+    tested = {name for name in names if by_name.get(name, {}).get("status")
+              in ("positive", "no_positive")}
+    positive = {name for name in tested
+                if by_name[name].get("status") == "positive"}
+    return {
+        "truth_total": len(names),
+        "truth_tested": len(tested),
+        "truth_testable": len([n for n in names if by_name.get(n, {}).get("status")
+                               in ("positive", "no_positive")
+                               or by_name.get(n, {}).get("status") == "skipped_no_queue"]),
+        "truth_positive_functions": sorted(positive),
+        "truth_untested": sorted(names - tested),
+        "recall_on_tested_truth": round(len(positive) / len(tested), 4) if tested else None,
+        "observed_hit_fraction_all_truth": round(len(positive) / len(names), 4) if names else None,
+    }
+
+
+def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
+              run_dynamic: bool = True, limit: int | None = None,
+              only: str | None = None, log=print) -> dict:
+    reports_dir = Path(reports_dir)
+    folders = sorted(p for p in reports_dir.iterdir()
+                     if p.is_dir() and (p / "report.json").is_file())
+    records: list[dict] = []
+    started = time.time()
+    for folder in folders:
+        report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+        function = str(report.get("function") or folder.name)
+        if only and only.lower() not in function.lower():
+            continue
+        if limit is not None and len(records) >= limit:
+            break
+        queue = report.get("dynamic_queue") or []
+        if not queue:
+            records.append({"folder": folder.name, "function": function,
+                            "status": "skipped_no_queue"})
+            log(f"[auto-batch] {function}: skipped (empty dynamic_queue)")
+            continue
+        t0 = time.time()
+        log(f"[auto-batch] {function}: run ({len(queue)} queued chains)")
+        try:
+            result = auto_loop.run_for_folder(
+                folder, rootfs=rootfs, run_dynamic=run_dynamic, log=log)
+            rec = {"folder": folder.name, "function": function,
+                   "status": result.get("status"), "elapsed_s": round(time.time() - t0, 1),
+                   "dynamic_verdicts": result.get("dynamic_verdicts"),
+                   "positive_chains": result.get("positive_chains"),
+                   "dynamic_ran": result.get("dynamic_ran"),
+                   "profile": (result.get("environment") or {}).get("profile")}
+        except Exception as exc:                           # noqa: BLE001
+            rec = {"folder": folder.name, "function": function,
+                   "status": "error", "elapsed_s": round(time.time() - t0, 1),
+                   "error": f"{type(exc).__name__}: {exc}"}
+            log(f"[auto-batch] {function}: ERROR {rec['error']}")
+        rec["queue_chains"] = len(queue)
+        records.append(rec)
+
+    summary = {
+        "schema": SCHEMA,
+        "reports_dir": str(reports_dir),
+        "rootfs": str(rootfs),
+        "run_dynamic": bool(run_dynamic),
+        "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "finished_at": None,
+        "elapsed_s": None,
+        "records": records,
+    }
+    if truth_path:
+        summary["truth"] = _truth_metrics(records, truth_path)
+    summary["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    summary["elapsed_s"] = round(time.time() - started, 1)
+    target = Path(out_path) if out_path else (reports_dir / "auto-batch-summary.json")
+    target.write_text(json.dumps(summary, ensure_ascii=False, indent=2),
+                      encoding="utf-8")
+    return summary
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description="Mango AC15 truth auto-batch loop")
+    p.add_argument("reports_dir")
+    p.add_argument("--rootfs", required=True)
+    p.add_argument("--truth")
+    p.add_argument("--out")
+    p.add_argument("--limit", type=int)
+    p.add_argument("--only")
+    p.add_argument("--no-run-dynamic", action="store_true")
+    args = p.parse_args(argv)
+    summary = run_batch(
+        args.reports_dir, rootfs=args.rootfs, truth_path=args.truth,
+        out_path=args.out, run_dynamic=not args.no_run_dynamic,
+        limit=args.limit, only=args.only)
+    print(json.dumps({"records": len(summary["records"]),
+                      "truth": summary.get("truth"),
+                      "elapsed_s": summary.get("elapsed_s")}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
