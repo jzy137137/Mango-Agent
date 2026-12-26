@@ -55,6 +55,28 @@ class TestRuntimeProbeAgent(unittest.TestCase):
                                 for s in out["profile"]["probe_steps"]))
             self.assertIn("bin/webs", out["profile"]["signature"])
 
+    def test_probe_adds_xmldb_daemon_when_xmldbc_failed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "usr/sbin").mkdir(parents=True)
+            (root / "usr/sbin/xmldb").write_bytes(b"xmldb")
+            (root / "etc/config").mkdir(parents=True)
+            (root / "etc/config/image_sign").write_text("sign123\n", encoding="utf-8")
+            (root / "etc/init.d").mkdir(parents=True)
+            (root / "etc/init.d/S20init.sh").write_text(
+                "xmldb -d -n sign123 -t\n", encoding="utf-8")
+            out = probe_runtime_profile(
+                root, {"service_script": "etc/init.d/rcS"},
+                {"history": [{"step": {"kind": "chroot_exec",
+                                        "args": {"argv": ["/bin/sh", "-c",
+                                                           "xmldbc -P x"]}}}]})
+            self.assertEqual(out["status"], "profile_proposed")
+            starts = [s["args"]["argv"] for s in out["profile"]["probe_steps"]
+                      if s["kind"] == "start_process"]
+            self.assertTrue(any(a[:2] == ["/usr/sbin/xmldb", "-d"] for a in starts))
+            self.assertTrue(any("/var/run/xmldb_sock" in str(s)
+                                for s in out["profile"]["probe_steps"]))
+
 
 if __name__ == "__main__":
     unittest.main()

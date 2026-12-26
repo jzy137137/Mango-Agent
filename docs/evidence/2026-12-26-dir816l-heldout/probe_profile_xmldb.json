@@ -1,0 +1,69 @@
+{
+  "status": "profile_proposed",
+  "profile": {
+    "id": "probe-4c2accf4c1",
+    "source": "runtime_probe_agent_v0",
+    "signature": [
+      "usr/sbin/xmldb"
+    ],
+    "match_threshold": 0.8,
+    "required_steps": [
+      "{\"kind\": \"mkdir\", \"args\": {\"path\": \"/var/servd\"}}",
+      "{\"kind\": \"mkdir\", \"args\": {\"path\": \"/var/run\"}}",
+      "start_process /usr/sbin/xmldb -d -n wrgac14_dlob.hans_dir816l -t",
+      "{\"kind\": \"wait_path\", \"args\": {\"path\": \"/var/run/xmldb_sock\", \"timeout\": 20}}",
+      "{\"kind\": \"ensure_dummy_interface\", \"args\": {\"name\": \"br0\", \"cidr\": \"192.168.0.1/24\"}}"
+    ],
+    "host_assets": [],
+    "probe_steps": [
+      {
+        "kind": "mkdir",
+        "args": {
+          "path": "/var/servd"
+        }
+      },
+      {
+        "kind": "mkdir",
+        "args": {
+          "path": "/var/run"
+        }
+      },
+      {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/usr/sbin/xmldb",
+            "-d",
+            "-n",
+            "wrgac14_dlob.hans_dir816l",
+            "-t"
+          ]
+        }
+      },
+      {
+        "kind": "wait_path",
+        "args": {
+          "path": "/var/run/xmldb_sock",
+          "timeout": 20
+        }
+      },
+      {
+        "kind": "ensure_dummy_interface",
+        "args": {
+          "name": "br0",
+          "cidr": "192.168.0.1/24"
+        }
+      }
+    ],
+    "notes": [
+      "xmldbc requires the xmldb daemon (start xmldb + wait sock)",
+      "LAN address evidence: 192.168.0.1",
+      "Start xmldb (daemon) and wait /var/run/xmldb_sock before running xmldbc -P; xmldbc is a client and returns 255 without xmldb.",
+      "HTTP server listens on 192.168.0.1; wait_port/http_request need host=192.168.0.1."
+    ]
+  },
+  "evidence": [
+    "xmldbc requires the xmldb daemon (start xmldb + wait sock)",
+    "LAN address evidence: 192.168.0.1"
+  ]
+}

@@ -97,6 +97,30 @@ def _daemon_hints(root: Path, script_text: str, server_binary: bytes):
     return result
 
 
+def _xmldb_hints(root: Path, trace_text: str, script_text: str) -> list[dict]:
+    """D-Link's xmldbc is a client; xmldb daemon must already be running."""
+    if "xmldbc" not in trace_text and "xmldbc" not in script_text:
+        return []
+    xmldb = _find_in_paths(root, "xmldb")
+    if not xmldb:
+        return []
+    steps = [{"kind": "mkdir", "args": {"path": "/var/servd"}},
+             {"kind": "mkdir", "args": {"path": "/var/run"}}]
+    argv = [xmldb, "-d"]
+    sign_file = root / "etc/config/image_sign"
+    try:
+        sign = sign_file.read_text(encoding="utf-8", errors="ignore").strip()
+    except OSError:
+        sign = ""
+    if sign:
+        argv += ["-n", sign]
+    argv += ["-t"]
+    steps.append({"kind": "start_process", "args": {"argv": argv}})
+    steps.append({"kind": "wait_path",
+                  "args": {"path": "/var/run/xmldb_sock", "timeout": 20}})
+    return steps
+
+
 def _text_scan_vm(root: Path):
     """Find LAN IPs and bridge names in small config/web text files."""
     ip_counts = Counter()
@@ -222,6 +246,10 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
     if daemons:
         evidence.append("daemons referenced by server: " +
                         ", ".join(x["name"] for x in daemons))
+    xmldb_steps = _xmldb_hints(root, trace_text, script_text)
+    if xmldb_steps:
+        steps.extend(xmldb_steps)
+        evidence.append("xmldbc requires the xmldb daemon (start xmldb + wait sock)")
     # LAN address and interface discovery.
     ip_counts, bridge_counts, _ = _text_scan_vm(root)
     listen = re.search(r"Listening[^\n]*at address\s+(\d+\.\d+\.\d+\.\d+)",
@@ -322,6 +350,10 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
             "Start these daemons before the HTTP server: " +
             ", ".join(d["name"] for d in daemons) +
             "; use QEMU_SET_ENV=LD_PRELOAD=/lib/libnvram_shim.so when the shim exists.")
+    if xmldb_steps:
+        notes.append(
+            "Start xmldb (daemon) and wait /var/run/xmldb_sock before running "
+            "xmldbc -P; xmldbc is a client and returns 255 without xmldb.")
     if lan_ip and not is_boa:
         notes.append(f"HTTP server listens on {lan_ip}; wait_port/http_request need host={lan_ip}.")
     profile = {
