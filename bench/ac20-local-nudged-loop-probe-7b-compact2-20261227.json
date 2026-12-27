@@ -1,0 +1,352 @@
+{
+  "schema": "local-nudged-loop-probe/1",
+  "summary": {
+    "n": 8,
+    "truth_n": 4,
+    "non_truth_n": 4,
+    "truth_supported": 2,
+    "non_truth_supported": 0,
+    "finished_n": 8,
+    "tool_call_cases": 8,
+    "total_tool_calls": 8,
+    "finish_rejected": 0,
+    "errors": [],
+    "seconds": 237.5,
+    "mean_seconds": 29.69,
+    "local_tokens": 28827
+  },
+  "rows": [
+    {
+      "name": "GetParentControlInfo",
+      "truth": true,
+      "address": "0x47345c",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The handler 'GetParentControlInfo' receives the 'mac' parameter from an external input. This parameter is used as the source for multiple 'sprintf' and 'strcpy' sinks, with a fixed capacity of 16 bytes. There is no effective guard to prevent buffer overflow, as the length of the input is not checked against the capacity.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x47345c"
+          },
+          "seconds": 4.94
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 30.76,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 1819,
+          "total_tokens": 1844,
+          "prompt_tokens_details": {
+            "cached_tokens": 1743
+          }
+        },
+        {
+          "completion_tokens": 93,
+          "prompt_tokens": 2531,
+          "total_tokens": 2624,
+          "prompt_tokens_details": {
+            "cached_tokens": 1843
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetFirewallCfg",
+      "truth": true,
+      "address": "0x4874d0",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The handler function 'formSetFirewallCfg' is confirmed to have a request-derived source 'firewallEn' reaching a memory-write sink via 'strcpy' and 'sprintf' functions. The capacity of the destination buffer is known (64 bytes), but the length expression is missing, indicating a potential buffer overflow vulnerability.",
+      "missing_evidence": [
+        "length expression for the destination buffer"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4874d0"
+          },
+          "seconds": 6.29
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 33.11,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 1478,
+          "total_tokens": 1503,
+          "prompt_tokens_details": {
+            "cached_tokens": 1402
+          }
+        },
+        {
+          "completion_tokens": 92,
+          "prompt_tokens": 2168,
+          "total_tokens": 2260,
+          "prompt_tokens_details": {
+            "cached_tokens": 1502
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromSetWirelessRepeat",
+      "truth": true,
+      "address": "0x45d628",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The chains involve request-derived sources 'wpapsk_crypto' and 'wl_mode' reaching sinks 'strcpy' and 'sprintf'. The 'strcpy' sink has an unbounded write, but the 'sprintf' sink has a fixed capacity of 256 bytes. However, there is no evidence of a length guard to prevent overflow, and the rule gate indicates a need for review. Therefore, there is insufficient evidence to support a confirmed exploit.",
+      "missing_evidence": [
+        "length guard for 'strcpy' sink"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x45d628"
+          },
+          "seconds": 4.81
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 30.42,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 1087,
+          "total_tokens": 1112,
+          "prompt_tokens_details": {
+            "cached_tokens": 1011
+          }
+        },
+        {
+          "completion_tokens": 122,
+          "prompt_tokens": 1603,
+          "total_tokens": 1725,
+          "prompt_tokens_details": {
+            "cached_tokens": 1111
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetPPTPServer",
+      "truth": true,
+      "address": "0x478690",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The evidence shows that the function formSetPPTPServer is a handler that receives startIp and endIp as external input candidates. The input is passed to sscanf and sprintf sinks, which are potential buffer overflow points. However, the capacity of the sprintf sink is known (128 bytes), but the length of the input is not effectively checked, and there is no clear guard against overflow. Therefore, there is insufficient evidence to confirm a full buffer overflow exploit.",
+      "missing_evidence": [
+        "length guard for sscanf and sprintf sinks"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x478690"
+          },
+          "seconds": 5.7
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 39.57,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 2372,
+          "total_tokens": 2397,
+          "prompt_tokens_details": {
+            "cached_tokens": 2296
+          }
+        },
+        {
+          "completion_tokens": 126,
+          "prompt_tokens": 3100,
+          "total_tokens": 3226,
+          "prompt_tokens_details": {
+            "cached_tokens": 2396
+          }
+        }
+      ]
+    },
+    {
+      "name": "R7WebsSecurityHandler",
+      "truth": false,
+      "address": "0x435150",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The evidence shows a chain from request-derived 'password' to 'strcpy' with no known capacity or length relation, and heuristic scan suggests no effective guard. However, the capacity is not explicitly known, which is a gap in the evidence.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x435150"
+          },
+          "seconds": 5.15
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 24.39,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 952,
+          "total_tokens": 977,
+          "prompt_tokens_details": {
+            "cached_tokens": 874
+          }
+        },
+        {
+          "completion_tokens": 77,
+          "prompt_tokens": 1483,
+          "total_tokens": 1560,
+          "prompt_tokens_details": {
+            "cached_tokens": 976
+          }
+        }
+      ]
+    },
+    {
+      "name": "formWifiBasicSet",
+      "truth": false,
+      "address": "0x4527bc",
+      "status": "insufficient_evidence",
+      "confidence": "low",
+      "summary": "The evidence shows a request-derived source 'security_5g' reaching a memory-write sink 'strcpy' without a known capacity or length relation, and no effective guard is shown.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression",
+        "guard_lines"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4527bc"
+          },
+          "seconds": 9.22
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 24.53,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 944,
+          "total_tokens": 968,
+          "prompt_tokens_details": {
+            "cached_tokens": 599
+          }
+        },
+        {
+          "completion_tokens": 68,
+          "prompt_tokens": 1321,
+          "total_tokens": 1389,
+          "prompt_tokens_details": {
+            "cached_tokens": 967
+          }
+        }
+      ]
+    },
+    {
+      "name": "FUN_0048c1d8",
+      "truth": false,
+      "address": "0x48c1d8",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The evidence shows that the function FUN_0048c1d8 is a handler and receives an external input 'dips'. The input is used in both strcat and strncpy functions, which are risky sinks for buffer overflow. However, the capacity of the destination buffers is unknown, and there is no effective guard to prevent overflow. The length expressions are also not provided, making it impossible to determine if the input is properly bounded.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression",
+        "guard_lines"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x48c1d8"
+          },
+          "seconds": 4.87
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 30.46,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 1110,
+          "total_tokens": 1135,
+          "prompt_tokens_details": {
+            "cached_tokens": 1032
+          }
+        },
+        {
+          "completion_tokens": 123,
+          "prompt_tokens": 1641,
+          "total_tokens": 1764,
+          "prompt_tokens_details": {
+            "cached_tokens": 1134
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetDeviceName",
+      "truth": false,
+      "address": "0x4a56a4",
+      "status": "insufficient_evidence",
+      "confidence": "low",
+      "summary": "The evidence does not provide a capacity or length relation, and there is no effective guard shown.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4a56a4"
+          },
+          "seconds": 5.36
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 24.27,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 1798,
+          "total_tokens": 1823,
+          "prompt_tokens_details": {
+            "cached_tokens": 1720
+          }
+        },
+        {
+          "completion_tokens": 48,
+          "prompt_tokens": 2472,
+          "total_tokens": 2520,
+          "prompt_tokens_details": {
+            "cached_tokens": 1822
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,347 @@
+{
+  "schema": "local-nudged-loop-probe/1",
+  "summary": {
+    "n": 8,
+    "truth_n": 4,
+    "non_truth_n": 4,
+    "truth_supported": 2,
+    "non_truth_supported": 0,
+    "finished_n": 8,
+    "tool_call_cases": 8,
+    "total_tool_calls": 8,
+    "finish_rejected": 0,
+    "errors": [],
+    "seconds": 256.4,
+    "mean_seconds": 32.04,
+    "local_tokens": 25819
+  },
+  "rows": [
+    {
+      "name": "GetParentControlInfo",
+      "truth": true,
+      "address": "0x47345c",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The chain starts with the request-derived parameter 'mac' from 'websGetVar' and reaches the 'strcpy' and 'sprintf' sinks without a capacity or length check, leading to a potential buffer overflow.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x47345c"
+          },
+          "seconds": 28.76
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 43.8,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1795,
+          "total_tokens": 1819,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        {
+          "completion_tokens": 64,
+          "prompt_tokens": 2234,
+          "total_tokens": 2298,
+          "prompt_tokens_details": {
+            "cached_tokens": 1818
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetFirewallCfg",
+      "truth": true,
+      "address": "0x4874d0",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The handler 'formSetFirewallCfg' processes the 'firewallEn' parameter from an external source. The parameter is used in 'strcpy' without a length check, leading to a potential buffer overflow. Additionally, the parameter is used in 'sprintf' with a fixed buffer size of 64 bytes, but without a length check, which could still lead to a buffer overflow if the input is too large.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x4874d0"
+          },
+          "seconds": 17.93
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 39.59,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1454,
+          "total_tokens": 1478,
+          "prompt_tokens_details": {
+            "cached_tokens": 599
+          }
+        },
+        {
+          "completion_tokens": 106,
+          "prompt_tokens": 1901,
+          "total_tokens": 2007,
+          "prompt_tokens_details": {
+            "cached_tokens": 1477
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromSetWirelessRepeat",
+      "truth": true,
+      "address": "0x45d628",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The chain involves a request-derived source 'local_198' and a buffer overflow sink 'sprintf' with a fixed capacity of 256 bytes, but there is no length guard or explicit capacity relation shown. The rule engine marks the chain for review, indicating uncertainty about its risk level.",
+      "missing_evidence": [
+        "length guard or capacity relation"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x45d628"
+          },
+          "seconds": 11.43
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 27.45,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1063,
+          "total_tokens": 1087,
+          "prompt_tokens_details": {
+            "cached_tokens": 599
+          }
+        },
+        {
+          "completion_tokens": 90,
+          "prompt_tokens": 1341,
+          "total_tokens": 1431,
+          "prompt_tokens_details": {
+            "cached_tokens": 1086
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetPPTPServer",
+      "truth": true,
+      "address": "0x478690",
+      "status": "insufficient_evidence",
+      "confidence": "low",
+      "summary": "The static analysis did not confirm any chains and there is insufficient evidence to determine the capacity or length constraints for the buffers involved.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x478690"
+          },
+          "seconds": 34.73
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 45.54,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 2348,
+          "total_tokens": 2372,
+          "prompt_tokens_details": {
+            "cached_tokens": 599
+          }
+        },
+        {
+          "completion_tokens": 54,
+          "prompt_tokens": 2530,
+          "total_tokens": 2584,
+          "prompt_tokens_details": {
+            "cached_tokens": 2371
+          }
+        }
+      ]
+    },
+    {
+      "name": "R7WebsSecurityHandler",
+      "truth": false,
+      "address": "0x435150",
+      "status": "insufficient_evidence",
+      "confidence": "low",
+      "summary": "The chain involves a request-derived source 'password' reaching the 'strcpy' sink without a known capacity or length relation, and no helper function is involved to provide context. There is insufficient evidence to support a confirmed exploit.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x435150"
+          },
+          "seconds": 8.31
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 21.69,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 926,
+          "total_tokens": 950,
+          "prompt_tokens_details": {
+            "cached_tokens": 599
+          }
+        },
+        {
+          "completion_tokens": 73,
+          "prompt_tokens": 1190,
+          "total_tokens": 1263,
+          "prompt_tokens_details": {
+            "cached_tokens": 949
+          }
+        }
+      ]
+    },
+    {
+      "name": "formWifiBasicSet",
+      "truth": false,
+      "address": "0x4527bc",
+      "status": "insufficient_evidence",
+      "confidence": "low",
+      "summary": "The chain was unresolved and no capacity/length relation was found, making it impossible to confirm the exploit.",
+      "missing_evidence": [
+        "capacity/length relation"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x4527bc"
+          },
+          "seconds": 8.16
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 17.34,
+      "usages": [
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 918,
+          "total_tokens": 941,
+          "prompt_tokens_details": {
+            "cached_tokens": 599
+          }
+        },
+        {
+          "completion_tokens": 49,
+          "prompt_tokens": 1099,
+          "total_tokens": 1148,
+          "prompt_tokens_details": {
+            "cached_tokens": 940
+          }
+        }
+      ]
+    },
+    {
+      "name": "FUN_0048c1d8",
+      "truth": false,
+      "address": "0x48c1d8",
+      "status": "insufficient_evidence",
+      "confidence": "low",
+      "summary": "The chains show unverified unbounded strcat and strncpy operations with request-derived input, but there is no evidence of a capacity or length check to prevent buffer overflow. The chains are marked as unverified by the static rule engine, and there is no effective guard shown.",
+      "missing_evidence": [
+        "capacity/length relation check"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x48c1d8"
+          },
+          "seconds": 10.64
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 27.17,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1084,
+          "total_tokens": 1108,
+          "prompt_tokens_details": {
+            "cached_tokens": 599
+          }
+        },
+        {
+          "completion_tokens": 82,
+          "prompt_tokens": 1448,
+          "total_tokens": 1530,
+          "prompt_tokens_details": {
+            "cached_tokens": 1107
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetDeviceName",
+      "truth": false,
+      "address": "0x4a56a4",
+      "status": "insufficient_evidence",
+      "confidence": "low",
+      "summary": "The chains do not provide enough information about the capacity or length relation, and there is no clear guard against buffer overflow.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x4a56a4"
+          },
+          "seconds": 23.63
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 33.77,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1772,
+          "total_tokens": 1796,
+          "prompt_tokens_details": {
+            "cached_tokens": 599
+          }
+        },
+        {
+          "completion_tokens": 53,
+          "prompt_tokens": 1954,
+          "total_tokens": 2007,
+          "prompt_tokens_details": {
+            "cached_tokens": 1795
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -624,3 +624,57 @@ all30：
 `...-qwen3-8b-20261227.json`、`...-7b-1tool-20261227.json`、`...-7b-1tool-all30-20261227.json`；
 脚本：`tools/local_nudged_loop_probe.py`。Qwen3-8B 权重在 main 的 local-model/models/qwen3-8b（未入 git）。
 
+---
+
+## 18. 紧凑 evidence_card + 容量链优先 + 14B（2026-12-27 晚）
+
+### 18.1 紧凑证据卡
+
+`tools/local_nudged_loop_probe.py` 新增 `evidence_card(address)` 工具：
+- 返回 top3 source→sink 链（source/kind/param、sink、helper、via、category、capacity、length、snippet≤160）
+- `capacity_known` + `capacity_summary`（`known_capacity_bytes`、top 链容量列表、说明“至少一条 top 链有容量，不要只看第一行”）
+- `rule_gate`（decision/confirmed/keep/review/demoted）
+- `guard_scan`（候选反编译中启发式长度检查行；为空不代表无 guard）
+- **容量链优先排序**：有 `capacity_bytes` 的链排前面（PPTPServer 的 128 在第三条链）
+
+### 18.2 7B + compact（8例）
+
+```text
+strict（anti-downgrade=0）：truth2/4 supported、non0/4；8/8调工具（evidence_card）；mean32.0s
+anti-downgrade=1：truth4/4、non4/4（又全 supported）；8/8调工具；mean28.6s
+→ compact 卡没有让 7B 学会中间判断：不是过严就是全支持。
+```
+
+### 18.3 14B + compact（8例）
+
+模型：Qwen2.5-14B-Instruct Q4_K_M（8.99GB，ModelScope 下载；6GB 显存 `-ngl 24` + CPU offload）
+
+```text
+strict、未排序：
+  truth3/4、non0/4；只漏 formSetPPTPServer（它只看前两条 capacity=None 的链）
+  mean126.2s；0错误；0 API
+
+strict、容量链优先：
+  truth4/4 supported、non-truth0/4（formSetDeviceName 一例 TimeoutError 未 finish，未误报）
+  8/8 都调工具（8次）；7 finished + 1 timeout；1020.1s（mean127.5s）；0 API；local tokens 26,864
+  → 本地 loop 第一次做到“自己区分”：全部 truth 支持、无 non-truth 支持。
+
+anti-downgrade=1：
+  truth4/4、non2/4（R7WebsSecurityHandler、formSetDeviceName）；mean129.9s
+→ anti 版放过 2 个 non-truth；strict+容量优先最好。
+```
+
+### 18.4 判断
+
+```text
+✓ 7B：compact 卡仍两极化（strict 2/4 truth、anti 全支持）；不足以自己判断
+✓ 14B：compact 卡 + 容量链优先 + strict → 8例 truth4/4、non0/4、8/8调工具、0 API（1例超时）
+✓ 14B 比 7B 慢约4倍（127s/case），30例约1小时；尚未跑全量30（可做夜间/慢跑）
+✓ 14B 硬件：8.99GB模型、6GB显存(ngl24)+CPU offload、13.7GB RAM 可以跑
+→ 目前“本地 loop 自己判断”的可行点：Qwen2.5-14B + compact evidence_card(容量优先) + strict；
+  下一步跑全量30确认 recall/precision（预计约1小时本地）；若可行可替代在线 A+ 作为本地合规路径。
+```
+
+记录：`bench/ac20-local-nudged-loop-probe-{7b-compact,7b-compact2,7b-compact-anti,14b-compact,14b-sorted-pptps,14b-compact-sorted,14b-compact-anti}-20261227.json`；
+模型：main/local-model/models/qwen2.5-14b-instruct（8.99GB，未入 git）。
+

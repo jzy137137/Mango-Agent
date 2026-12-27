@@ -1,0 +1,350 @@
+{
+  "schema": "local-nudged-loop-probe/1",
+  "summary": {
+    "n": 8,
+    "truth_n": 4,
+    "non_truth_n": 4,
+    "truth_supported": 3,
+    "non_truth_supported": 0,
+    "finished_n": 8,
+    "tool_call_cases": 8,
+    "total_tool_calls": 8,
+    "finish_rejected": 0,
+    "errors": [],
+    "seconds": 1009.2,
+    "mean_seconds": 126.15,
+    "local_tokens": 28941
+  },
+  "rows": [
+    {
+      "name": "GetParentControlInfo",
+      "truth": true,
+      "address": "0x47345c",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "The function GetParentControlInfo is a handler that processes external input from 'websGetVar' for the parameter 'mac'. It writes to a buffer of size 16 bytes using 'sprintf' without a length check, which can lead to a buffer overflow. There is no effective guard mechanism observed to prevent this overflow.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x47345c"
+          },
+          "seconds": 79.71
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 135.45,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 1819,
+          "total_tokens": 1844,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          }
+        },
+        {
+          "completion_tokens": 86,
+          "prompt_tokens": 2531,
+          "total_tokens": 2617,
+          "prompt_tokens_details": {
+            "cached_tokens": 1843
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetFirewallCfg",
+      "truth": true,
+      "address": "0x4874d0",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "The function formSetFirewallCfg acts as an HTTP handler and processes input from websGetVar for the parameter 'firewallEn'. It passes this input to strcpy and sprintf functions without a length guard, leading to potential buffer overflow vulnerabilities. The capacity of the sprintf buffer is known to be 64 bytes, but there is no evidence of a length check to ensure the input does not exceed this limit.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4874d0"
+          },
+          "seconds": 50.13
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 122.08,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 1478,
+          "total_tokens": 1503,
+          "prompt_tokens_details": {
+            "cached_tokens": 599
+          }
+        },
+        {
+          "completion_tokens": 103,
+          "prompt_tokens": 2168,
+          "total_tokens": 2271,
+          "prompt_tokens_details": {
+            "cached_tokens": 1502
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromSetWirelessRepeat",
+      "truth": true,
+      "address": "0x45d628",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "The function fromSetWirelessRepeat acts as an HTTP handler and contains two buffer overflow (BOF) chains. The first chain involves a strcpy operation with an external input candidate 'wpapsk_crypto' and a destination buffer of size 20 bytes, which lacks a length check. The second chain involves a sprintf operation with an external input candidate 'wl_mode' and a destination buffer of size 256 bytes, but also lacks a length check. There is no effective guard mechanism observed. Therefore, the function is supported as a candidate for a buffer overflow vulnerability.",
+      "missing_evidence": [
+        "effective length guard for strcpy and sprintf operations"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x45d628"
+          },
+          "seconds": 37.07
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 109.48,
+      "usages": [
+        {
+          "completion_tokens": 31,
+          "prompt_tokens": 1087,
+          "total_tokens": 1118,
+          "prompt_tokens_details": {
+            "cached_tokens": 599
+          }
+        },
+        {
+          "completion_tokens": 154,
+          "prompt_tokens": 1609,
+          "total_tokens": 1763,
+          "prompt_tokens_details": {
+            "cached_tokens": 1117
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetPPTPServer",
+      "truth": true,
+      "address": "0x478690",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The evidence shows that the function formSetPPTPServer is a handler and has chains involving external inputs from websGetVar reaching sscanf and sprintf sinks. However, the capacity of the sinks is not fully known, and there is no evidence of an effective guard against buffer overflows. Therefore, the evidence is insufficient to confirm the presence or absence of a vulnerability.",
+      "missing_evidence": [
+        "capacity/source/helper/capacity-length relation is missing"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x478690"
+          },
+          "seconds": 101.98
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 203.89,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 2372,
+          "total_tokens": 2397,
+          "prompt_tokens_details": {
+            "cached_tokens": 599
+          }
+        },
+        {
+          "completion_tokens": 107,
+          "prompt_tokens": 3100,
+          "total_tokens": 3207,
+          "prompt_tokens_details": {
+            "cached_tokens": 2396
+          }
+        }
+      ]
+    },
+    {
+      "name": "R7WebsSecurityHandler",
+      "truth": false,
+      "address": "0x435150",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The evidence shows a handler function with a source from websGetVar('password') reaching a strcpy sink, but the capacity of the destination buffer is unknown and there is no clear length check. The heuristic scan of the decompiled code did not find a definitive guard, but it also did not provide a clear view of the length validation logic. Therefore, the evidence is insufficient to confirm or deny the presence of a buffer overflow vulnerability.",
+      "missing_evidence": [
+        "capacity_bytes of the destination buffer",
+        "clear length validation logic"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x435150"
+          },
+          "seconds": 48.23
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 115.73,
+      "usages": [
+        {
+          "completion_tokens": 31,
+          "prompt_tokens": 952,
+          "total_tokens": 983,
+          "prompt_tokens_details": {
+            "cached_tokens": 599
+          }
+        },
+        {
+          "completion_tokens": 131,
+          "prompt_tokens": 1489,
+          "total_tokens": 1620,
+          "prompt_tokens_details": {
+            "cached_tokens": 982
+          }
+        }
+      ]
+    },
+    {
+      "name": "formWifiBasicSet",
+      "truth": false,
+      "address": "0x4527bc",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The evidence shows a handler function 'formWifiBasicSet' with a chain from 'websGetVar' to 'strcpy', but the capacity and length relation are unknown, and there is no evidence of an effective guard. Therefore, there is insufficient evidence to confirm or deny the presence of a buffer overflow vulnerability.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression",
+        "effective_guard"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4527bc"
+          },
+          "seconds": 27.52
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 89.43,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 944,
+          "total_tokens": 968,
+          "prompt_tokens_details": {
+            "cached_tokens": 599
+          }
+        },
+        {
+          "completion_tokens": 96,
+          "prompt_tokens": 1321,
+          "total_tokens": 1417,
+          "prompt_tokens_details": {
+            "cached_tokens": 967
+          }
+        }
+      ]
+    },
+    {
+      "name": "FUN_0048c1d8",
+      "truth": false,
+      "address": "0x48c1d8",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The evidence shows a handler function with two buffer overflow (BOF) sinks, but the capacity and length relation are not known. There is no evidence of an effective guard. Additional information is needed to confirm the risk.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression",
+        "guard_lines"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x48c1d8"
+          },
+          "seconds": 31.77
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 87.23,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 1110,
+          "total_tokens": 1135,
+          "prompt_tokens_details": {
+            "cached_tokens": 599
+          }
+        },
+        {
+          "completion_tokens": 78,
+          "prompt_tokens": 1641,
+          "total_tokens": 1719,
+          "prompt_tokens_details": {
+            "cached_tokens": 1134
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetDeviceName",
+      "truth": false,
+      "address": "0x4a56a4",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The evidence shows that the function formSetDeviceName is a handler that takes input from websGetVar, but the capacity and length expressions for the sinks (sprintf and printf) are not known. There is no evidence of an effective guard against buffer overflows.",
+      "missing_evidence": [
+        "capacity/length relation",
+        "effective guard"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4a56a4"
+          },
+          "seconds": 80.32
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 145.89,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 1798,
+          "total_tokens": 1823,
+          "prompt_tokens_details": {
+            "cached_tokens": 600
+          }
+        },
+        {
+          "completion_tokens": 84,
+          "prompt_tokens": 2472,
+          "total_tokens": 2556,
+          "prompt_tokens_details": {
+            "cached_tokens": 1822
+          }
+        }
+      ]
+    }
+  ]
+}

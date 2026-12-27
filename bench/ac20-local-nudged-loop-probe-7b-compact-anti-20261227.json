@@ -1,0 +1,334 @@
+{
+  "schema": "local-nudged-loop-probe/1",
+  "summary": {
+    "n": 8,
+    "truth_n": 4,
+    "non_truth_n": 4,
+    "truth_supported": 4,
+    "non_truth_supported": 4,
+    "finished_n": 8,
+    "tool_call_cases": 8,
+    "total_tool_calls": 8,
+    "finish_rejected": 0,
+    "errors": [],
+    "seconds": 228.6,
+    "mean_seconds": 28.57,
+    "local_tokens": 29136
+  },
+  "rows": [
+    {
+      "name": "GetParentControlInfo",
+      "truth": true,
+      "address": "0x47345c",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The chains from 'websGetVar' to 'strcpy' and 'sprintf' are supported, with the 'mac' parameter reaching the 'strcpy' and 'sprintf' sinks. The capacity for the 'sprintf' sink is known to be 16 bytes, and there is no explicit length check or guard found in the decompiled code.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x47345c"
+          },
+          "seconds": 4.1
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 31.96,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 1819,
+          "total_tokens": 1844,
+          "prompt_tokens_details": {
+            "cached_tokens": 1818
+          }
+        },
+        {
+          "completion_tokens": 92,
+          "prompt_tokens": 2567,
+          "total_tokens": 2659,
+          "prompt_tokens_details": {
+            "cached_tokens": 1843
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetFirewallCfg",
+      "truth": true,
+      "address": "0x4874d0",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The chains from the brief are confirmed by the tool, showing that the 'firewallEn' parameter from 'websGetVar' is used in 'strcpy' without a length check, leading to a buffer overflow vulnerability.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4874d0"
+          },
+          "seconds": 3.33
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 26.5,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 1478,
+          "total_tokens": 1503,
+          "prompt_tokens_details": {
+            "cached_tokens": 1477
+          }
+        },
+        {
+          "completion_tokens": 66,
+          "prompt_tokens": 2204,
+          "total_tokens": 2270,
+          "prompt_tokens_details": {
+            "cached_tokens": 1502
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromSetWirelessRepeat",
+      "truth": true,
+      "address": "0x45d628",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The chains show that the 'wpapsk_crypto' parameter from 'websGetVar' is used in an unbounded 'strcpy' call, and 'wl_mode' is used in a bounded 'sprintf' call. The rule gate indicates a review is needed, but the brief-supported case is not contradicted by the tool results.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x45d628"
+          },
+          "seconds": 3.23
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 24.6,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 1087,
+          "total_tokens": 1112,
+          "prompt_tokens_details": {
+            "cached_tokens": 1086
+          }
+        },
+        {
+          "completion_tokens": 89,
+          "prompt_tokens": 1639,
+          "total_tokens": 1728,
+          "prompt_tokens_details": {
+            "cached_tokens": 1111
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetPPTPServer",
+      "truth": true,
+      "address": "0x478690",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The brief shows that the 'startIp' and 'endIp' parameters are derived from user input and passed to functions like 'sscanf' and 'sprintf' without explicit length checks or guards. The 'sprintf' function has a fixed capacity of 128 bytes, but there is no evidence of a similar guard for 'sscanf'. However, the absence of a length check for 'sscanf' does not automatically mean there is a buffer overflow vulnerability, as the function may handle the input safely. The case is supported based on the brief and the evidence provided.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x478690"
+          },
+          "seconds": 3.75
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 39.36,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 2372,
+          "total_tokens": 2397,
+          "prompt_tokens_details": {
+            "cached_tokens": 2371
+          }
+        },
+        {
+          "completion_tokens": 139,
+          "prompt_tokens": 3136,
+          "total_tokens": 3275,
+          "prompt_tokens_details": {
+            "cached_tokens": 2396
+          }
+        }
+      ]
+    },
+    {
+      "name": "R7WebsSecurityHandler",
+      "truth": false,
+      "address": "0x435150",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The chain from `websGetVar` to `strcpy` is supported as the source parameter `password` is used in an unbounded `strcpy` call without a length check or explicit guard. The capacity_bytes is unknown, but the absence of a length check or guard confirms the buffer overflow potential.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x435150"
+          },
+          "seconds": 3.62
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 23.39,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 952,
+          "total_tokens": 977,
+          "prompt_tokens_details": {
+            "cached_tokens": 951
+          }
+        },
+        {
+          "completion_tokens": 82,
+          "prompt_tokens": 1519,
+          "total_tokens": 1601,
+          "prompt_tokens_details": {
+            "cached_tokens": 976
+          }
+        }
+      ]
+    },
+    {
+      "name": "formWifiBasicSet",
+      "truth": false,
+      "address": "0x4527bc",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The source 'security_5g' from 'websGetVar' is used to fill the buffer 'auStack_310' via 'iVar1' with 'strcpy'. The capacity of 'auStack_310' is 256 bytes, but there is no explicit length check or guard to prevent buffer overflow. The rule gate is unresolved, and the heuristic scan of the candidate decompile did not find any guard lines.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4527bc"
+          },
+          "seconds": 2.91
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 23.48,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 944,
+          "total_tokens": 968,
+          "prompt_tokens_details": {
+            "cached_tokens": 943
+          }
+        },
+        {
+          "completion_tokens": 114,
+          "prompt_tokens": 1357,
+          "total_tokens": 1471,
+          "prompt_tokens_details": {
+            "cached_tokens": 967
+          }
+        }
+      ]
+    },
+    {
+      "name": "FUN_0048c1d8",
+      "truth": false,
+      "address": "0x48c1d8",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The chains show that the input 'dips' is derived from an external source and reaches the 'strcat' and 'strncpy' functions without a capacity or length check, leading to a potential buffer overflow.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x48c1d8"
+          },
+          "seconds": 3.09
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 22.89,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 1110,
+          "total_tokens": 1135,
+          "prompt_tokens_details": {
+            "cached_tokens": 1109
+          }
+        },
+        {
+          "completion_tokens": 65,
+          "prompt_tokens": 1677,
+          "total_tokens": 1742,
+          "prompt_tokens_details": {
+            "cached_tokens": 1134
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetDeviceName",
+      "truth": false,
+      "address": "0x4a56a4",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "The chains show that the 'devName' parameter from 'websGetVar' is used in 'sprintf' and 'printf' functions, which are potential buffer overflow sinks. However, there is no explicit capacity or length relation check, and the guard scan did not find any lines that could act as a guard. The rule gate is unresolved, and there is no confirmed evidence of a guard. Given the absence of a length check or guard, the case is supported with medium confidence.",
+      "missing_evidence": [
+        "length check or guard"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4a56a4"
+          },
+          "seconds": 4.09
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 36.4,
+      "usages": [
+        {
+          "completion_tokens": 25,
+          "prompt_tokens": 1798,
+          "total_tokens": 1823,
+          "prompt_tokens_details": {
+            "cached_tokens": 1797
+          }
+        },
+        {
+          "completion_tokens": 123,
+          "prompt_tokens": 2508,
+          "total_tokens": 2631,
+          "prompt_tokens_details": {
+            "cached_tokens": 1822
+          }
+        }
+      ]
+    }
+  ]
+}
