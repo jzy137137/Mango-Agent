@@ -42,3 +42,19 @@
 - DIR-816L `sub_40F700`：harness-assisted（pthread patch/runtime state），不强行算通用 auto_loop
 - M60：需要 csman/TLV/topology/mode-memory 前置（harness），不是无状态黑盒触发
 - ASUS/LN1400：无函数级 truth，需新的候选发现/truth 来源后才可计分
+
+## 最简交付入口
+
+在 VM 的仓库根目录：
+
+```bash
+sudo python3 -m mango.dynamic.case_runner cases/dir816l-206.json
+python3 -m mango.dynamic.case_runner --list
+```
+
+- 每个 case 一个 `cases/<id>.json`，字段只有路径 + adapter 名称
+- 只需看 stdout 的 固件 / 旧正例 / 实测正例 / 召回率 / 漏报 / 未测
+- 结果写到 `runs/case-runs/<id>/case-result.json`
+- 6 个 case 合计（auto_loop/report-backed）**21/22 = 95.5%**；
+  历史 combined 3/3 的 scenario-only 数量在 evidence 里，不放进最简入口
+- 老师不需要知道 csman/topology/mode patch/Cookie/DHMAPI；这些在 adapter 内部
