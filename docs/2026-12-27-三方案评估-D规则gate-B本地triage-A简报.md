@@ -203,3 +203,63 @@ rounds：0；tools 4（case_brief/工具记录）；无 fallback
 - 全部 one-shot accepted，因此这 8 例未触发 fallback；上一条的 3 例 pilot 里 fromSet 曾 fallback 且合计 -29.3%；A+ 工具版 brief 后 fromSet 也能 one-shot 接受。
 - `case_brief` 默认关闭，需显式 `--config config.ghidra.ac20.brief.json`；未跑 full，余额查询可能超时。
 
+---
+
+## 9. A+ AC20 盲测全量结果（2026-12-27 13:55；真实在线 API）
+
+配置：`config.ghidra.ac20.brief.json`；`--role handler --strict-prefilter`；
+**truth 只用于最终打分，prefilter/A+ 流程不使用 truth**。
+
+### 9.1 总览
+
+```text
+121 handler 候选 → prefilter 91 跳过 → API 30
+completed 29 + budget_exhausted 1；model_error 0
+one-shot accepted 20；fallback 10（33.3%）
+  fallback 原因：verifier_status:insufficient_evidence ×9；low_confidence:low ×1
+
+truth 13/19 = 68.42%（weak-full 也是 13/19）
+non-truth 10（weak-full 是 7）
+supported 23 → precision 13/23 = 56.52%（weak-full 65.00%）
+negatives 0/4
+tokens 399,823（weak-full 1,035,234 → -61.38%；旧 baseline 757,578 → -47.22%）
+requests 34（weak-full 100）；wall 154.7s（weak-full 237.4s）
+mean rounds 0.26 / mean tools 1.45
+官方标价（输入¥2/M、输出¥8/M）：约 **¥0.92**（weak-full 约 ¥2.31）
+```
+
+### 9.2 accepted vs fallback 的代价
+
+```text
+accepted（20 例）：24,896 tokens（均 1,245/例）；truth 11、non-truth 9
+→ 一次 one-shot 接受的 precision 只有 11/20 = 55%
+fallback（10 例）：374,927 tokens（均 37.5k/例，占 93.8% tokens）；truth 2、non-truth 1 支持
+→ fallback 率 33%，是 token 的主要消耗；但 brief 仍只占少量
+```
+
+### 9.3 与 weak-full 的差异
+
+```text
+truth：同为 13/19（A+ 没有掉 recall；miss 仍 TendaTelnet、formSetRebootTimer）
+non-truth：
+  A+ 新支持：R7WebsSecurityHandler、formSetParentControlEnable、DownloadFlash、formSetMacFilterCfg
+  A+ 未支持：formsetNotUpgrade（weak-full 曾支持）
+  → 净 +3 个 non-truth；precision 65.00% → 56.52%（-8.48pp）
+```
+
+### 9.4 结论
+
+```text
+✓ AC20 盲测全量真实跑通：tokens -61.4%，requests -66%，wall -35%；recall 保持 13/19
+✗ precision 降 8.48pp（65→56.52）；A+ 不是“无代价省钱”
+原因：one-shot accepted 20 例里 9 个 non-truth（55% precision）；
+      fallback 10 例占 93.8% tokens，拉高了成本
+→ 要同时保 precision：需要收紧 one-shot 接受（更强证据/guard/quote-facts/校准），
+  并降低 fallback（brief 补齐 source→sink 证据）；当前默认仍关闭
+→ 不是 full 的“最终质量定稿”：下一轮可做 acceptance 过滤（例如高置信/强 sink/容量）
+  或只对高置信 one-shot 接受，其余 fallback。
+```
+
+记录：`bench/accuracy-blind-ranked-ac20-brief-full-20261227.json`；
+`bench/ac20-brief-full-detail-20261227.json`。
+
