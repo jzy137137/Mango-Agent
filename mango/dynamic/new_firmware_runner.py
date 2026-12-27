@@ -140,12 +140,13 @@ def _cleanup_repaired_service(port: int, log=print) -> None:
 def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                                  adapter_path, *, host="127.0.0.1", port=80,
                                  arch="mips", timeout=4.0, max_payloads=6,
-                                 auto_endpoint=True, log=print) -> dict:
+                                 auto_endpoint=True, chat=None, max_rounds=1,
+                                 acceptance=None, repair_max_tokens=3000,
+                                 log=print) -> dict:
     """Run AutoRepairLoop on the initial adapter, then the dynamic loop.
 
-    For the accepted adapter case the first attempt succeeds without any LLM
-    call.  If it fails, no online chat is configured here; the result is
-    returned as runtime_repair_failed.
+    For an accepted adapter the first attempt succeeds without any LLM call.
+    Otherwise ``chat`` is called with repair messages by AutoRepairLoop.
     """
     from mango.dynamic.repair_loop import AutoRepairLoop
     from mango.dynamic import auto_loop
@@ -157,27 +158,11 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
         raise RuntimeError("online repair chat is not configured in this runner")
 
     started = time.monotonic()
-    held = {}
-
-    def attempt(adapter_to_run):
-        exe = AdapterExecutor(
-            rootfs, timeout=timeout, http_host=host, http_port=port,
-            allowed_host_source_prefixes=("/usr/bin/qemu-",))
-        warnings = exe.preflight(adapter_to_run)
-        if warnings:
-            return {"status": "preflight_failed", "warnings": warnings}
-        result = exe.finalize_acceptance(
-            adapter_to_run, exe.run(adapter_to_run))
-        if result.get("status") == "accepted":
-            held["exe"] = exe
-        else:
-            exe.terminate_children()
-            exe.cleanup_interfaces()
-        return result
-
+    _cleanup_rootfs_mounts(rootfs)
     loop = AutoRepairLoop(
-        rootfs, staged, adapter, unavailable_chat, max_rounds=1,
-        log=log, attempt_fn=attempt, acceptance=adapter.get("acceptance"))
+        rootfs, staged, adapter, chat or unavailable_chat,
+        max_rounds=max_rounds, max_tokens=repair_max_tokens, log=log,
+        acceptance=acceptance or adapter.get("acceptance"))
     repaired = loop.run()
     log(f"[new-firmware] AutoRepairLoop: {repaired.get('status')}")
     if repaired.get("status") != "accepted":
@@ -210,11 +195,15 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                 "dynamic_ran": result.get("dynamic_ran"),
             })
     finally:
-        slow_exe = held.get("exe")
-        if slow_exe is not None:
-            slow_exe.terminate_children()
-            slow_exe.cleanup_interfaces()
         _cleanup_repaired_service(port, log=log)
+        for action in accepted_adapter.get("actions") or []:
+            for step in action.get("steps") or []:
+                if step.get("kind") == "ensure_dummy_interface":
+                    name = (step.get("args") or {}).get("name")
+                    if name:
+                        subprocess.run(["ip", "link", "del", str(name)],
+                                       stdout=subprocess.DEVNULL,
+                                       stderr=subprocess.DEVNULL)
         _cleanup_rootfs_mounts(rootfs)
     positive = [r["function"] for r in records if r.get("status") == "positive"]
     return {
