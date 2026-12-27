@@ -62,3 +62,20 @@ AC15 profile dynamic_defaults 加入 sink_categories bof,ci,fmt 后，重跑这 
 
 所以 sink category 过滤只救了 AC20 C0002，不是 AC15 lost positives 的主因。
 证据：`docs/evidence/2026-12-27-ac15-lost7-sinkcats/batch-summary.json`。
+
+
+## lost7 恢复（Round 11-12）
+
+发现当前 truth35 report 的 endpoint 映射缺失（endpoint_for 返回 None）。旧
+`static-to-dynamic-ac15-20261218` 的 report 有正确 endpoint 映射（如
+fromSetSysTime `/goform/SetSysTimeCfg`、formSetFirewallCfg `/goform/SetFirewallCfg` 等）。
+
+用旧 report 重跑这 7 个 lost positives：
+- 7 records，233.4s
+- **7/7 positive**（全部恢复）
+- 合并后：full batch 11 + lost7 7 = 18 positive / 32 tested
+- recall_on_tested_truth = **0.5625**（旧 baseline 17/30=0.5667；基本持平）
+- 恢复全部 17 old positives + 新增 saveParentControlInfo
+- 根因是 report endpoint 映射缺失，不是动态/变异退化
+
+证据：`docs/evidence/2026-12-27-ac15-lost7-oldreports-recovered/`
