@@ -803,8 +803,10 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                 if (evidence.get("type") == "marker_file" and marker.startswith("/")
                         and rootfs):
                     item_effect_path = _effect_path(rootfs, marker)
-                    if category in ("ci", "cmd"):
-                        can_exec = True
+                    # A recipe's explicit marker_file evidence already says
+                    # what command side effect to confirm; some GENA chains are
+                    # statically labelled bof even though the recipe proves cmd.
+                    can_exec = True
             raw_requests = []
             if recipe and trigger_recipes is not None:
                 raw_requests = trigger_recipes.raw_http_requests(

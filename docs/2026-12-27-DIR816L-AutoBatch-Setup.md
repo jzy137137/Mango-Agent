@@ -45,3 +45,15 @@ DIR816L 不是 cfmd+httpd 直接启动：
 尚未运行 DIR816L 6-report auto_batch，尚无工具 vs 旧 baseline 数字。
 下一步：自动化完整 rcS（多端口）或等价 daemons → 启动 server → auto_batch --external-service，
 然后按 5 native + 1 harness 分别给 recall / missing / extra。
+
+
+## Round 3 修复与结果
+
+- 发现 VM 缺少 data/dynamic-trigger-recipes → 同步后 recipe 被选中
+- external_service 时 coverage feedback 会启动失败的 qemu 并杀掉 rcS 服务
+  → auto_loop 在 external_service 下跳过 coverage（coverage.skipped=external_service）
+- recipe marker 被 auto_loop 的自动 cmd/check 覆盖
+  → use_recipes=True 时不再自动生成 cmd/check
+- dynamic_runner 的 recipe marker_file 现在无条件 can_exec（GENA callback category=bof 也能确认）
+- v3 6-report 仍 0/6：rcS 多端口状态在多次重启后退化（只剩 8181），未拿到最终数字
+- 下一次应先 reset VM，干净状态下重做 rcS 再跑

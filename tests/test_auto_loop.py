@@ -134,6 +134,25 @@ class TestAutoLoop(unittest.TestCase):
                 result = auto_loop.run_for_folder(folder, log=lambda *a: None)
             self.assertEqual(result["status"], "no_positive")
 
+    def test_external_service_skips_coverage_feedback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "dynamic.json").write_text(json.dumps({
+                "measurements": {"rootfs": tmp, "host": "127.0.0.1", "port": 80},
+                "results": []}), encoding="utf-8")
+            with mock.patch.object(auto_loop.runtime_env, "ensure_proc_mounts"), \
+                    mock.patch.object(auto_loop.runtime_env, "detect_requirements",
+                                      return_value=[]), \
+                    mock.patch.object(auto_loop.runtime_env, "qemu_env",
+                                      return_value={}), \
+                    mock.patch.object(auto_loop.dynamic_coverage_feedback,
+                                      "run_for_folder") as fb:
+                result = auto_loop.run_for_folder(
+                    folder, rootfs=tmp, dynamic_kwargs={"external_service": True},
+                    log=lambda *a: None)
+            fb.assert_not_called()
+            self.assertEqual(result["status"], "no_positive")
+
     def test_run_dynamic_starts_cfmd_first_and_merges_dynamic_crash(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

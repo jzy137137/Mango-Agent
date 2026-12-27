@@ -258,7 +258,8 @@ def run_for_folder(folder, *, rootfs: str | None = None,
         if run_dynamic or not dynamic_path.is_file():
             from mango.dynamic import dynamic_runner
             kwargs = dkw
-            if not kwargs.get("cmd") or not kwargs.get("check"):
+            if ((not kwargs.get("cmd") or not kwargs.get("check"))
+                    and not kwargs.get("use_recipes")):
                 report_name = folder.name
                 if (folder / "report.json").is_file():
                     try:
@@ -321,21 +322,27 @@ def run_for_folder(folder, *, rootfs: str | None = None,
 
         dynamic = json.loads(dynamic_path.read_text(encoding="utf-8"))
         dynamic_positive = _positive_from_dynamic(dynamic)
-        coverage_kwargs = dict(
-            only=only, max_length=max_length, max_rounds=max_rounds,
-            dfilter=dfilter, include_known_positive=True, prioritize=True, log=log)
-        if sink_categories is not None:
-            coverage_kwargs["sink_categories"] = tuple(sink_categories)
-        knowledge = None
-        if knowledge_path:
-            from mango.dynamic.repair_knowledge import RepairKnowledge
-            knowledge = RepairKnowledge(knowledge_path)
-            coverage_kwargs["knowledge"] = knowledge
-        coverage = dynamic_coverage_feedback.run_for_folder(folder, **coverage_kwargs)
-        if knowledge is not None:
-            from mango.dynamic import mutation_knowledge
-            mutation_knowledge.record_feedback(knowledge, coverage)
-            knowledge.save()
+        if dkw.get("external_service"):
+            coverage = {"schema": dynamic_coverage_feedback.SCHEMA,
+                        "function": dynamic.get("function"), "chains": [],
+                        "positive_chains": [], "input_dependent_chains": [],
+                        "skipped": "external_service"}
+        else:
+            coverage_kwargs = dict(
+                only=only, max_length=max_length, max_rounds=max_rounds,
+                dfilter=dfilter, include_known_positive=True, prioritize=True, log=log)
+            if sink_categories is not None:
+                coverage_kwargs["sink_categories"] = tuple(sink_categories)
+            knowledge = None
+            if knowledge_path:
+                from mango.dynamic.repair_knowledge import RepairKnowledge
+                knowledge = RepairKnowledge(knowledge_path)
+                coverage_kwargs["knowledge"] = knowledge
+            coverage = dynamic_coverage_feedback.run_for_folder(folder, **coverage_kwargs)
+            if knowledge is not None:
+                from mango.dynamic import mutation_knowledge
+                mutation_knowledge.record_feedback(knowledge, coverage)
+                knowledge.save()
     finally:
         if cfmd_proc is not None:
             runtime_env.stop_process(cfmd_proc)
