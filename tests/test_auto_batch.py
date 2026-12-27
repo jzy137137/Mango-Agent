@@ -43,6 +43,42 @@ class TestAutoBatch(unittest.TestCase):
             self.assertIn("missing", summary["truth"]["truth_untested"])
             self.assertTrue((root / "auto-batch-summary.json").is_file())
 
+    def test_resume_reuses_auto_loop_without_rerun(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "reports"
+            folder = root / "C0001"
+            folder.mkdir(parents=True)
+            (folder / "report.json").write_text(json.dumps({
+                "function": "formSetCfm", "dynamic_queue": [{"chain_index": 0}]}))
+            (folder / "auto-loop.json").write_text(json.dumps({
+                "status": "positive", "dynamic_verdicts": {"dynamic_crash": 1},
+                "positive_chains": [{"chain_index": 0}], "dynamic_ran": True,
+                "environment": {"profile": "ac15-httpd"}}))
+            truth = Path(tmp) / "truth.json"
+            truth.write_text(json.dumps({"functions": {"formsetcfm": []}}))
+            with mock.patch.object(auto_batch.auto_loop, "run_for_folder") as run:
+                summary = auto_batch.run_batch(
+                    root, rootfs=tmp, truth_path=truth, resume=True,
+                    log=lambda *a: None)
+            run.assert_not_called()
+            self.assertTrue(summary["records"][0]["resumed"])
+            self.assertEqual(summary["records"][0]["status"], "positive")
+            self.assertEqual(summary["truth"]["recall_on_tested_truth"], 1.0)
+
+    def test_truth_error_does_not_discard_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "reports"
+            folder = root / "C0001"
+            folder.mkdir(parents=True)
+            (folder / "report.json").write_text(json.dumps({
+                "function": "formSetCfm", "dynamic_queue": []}))
+            summary = auto_batch.run_batch(
+                root, rootfs=tmp, truth_path=Path(tmp) / "missing.json",
+                log=lambda *a: None)
+            self.assertEqual(len(summary["records"]), 1)
+            self.assertIn("truth_error", summary)
+            self.assertTrue((root / "auto-batch-summary.json").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

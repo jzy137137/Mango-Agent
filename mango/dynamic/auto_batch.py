@@ -36,11 +36,40 @@ def _truth_metrics(records: list[dict], truth_path) -> dict:
 def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
               run_dynamic: bool = True, limit: int | None = None,
               only: str | None = None, auto_endpoint: bool = False,
-              binary: str | None = None, log=print) -> dict:
+              binary: str | None = None, resume: bool = False,
+              log=print) -> dict:
     reports_dir = Path(reports_dir)
     folders = sorted(p for p in reports_dir.iterdir()
                      if p.is_dir() and (p / "report.json").is_file())
     records: list[dict] = []
+    summary = {
+        "schema": SCHEMA,
+        "reports_dir": str(reports_dir),
+        "rootfs": str(rootfs),
+        "run_dynamic": bool(run_dynamic),
+        "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "finished_at": None,
+        "elapsed_s": None,
+        "records": records,
+    }
+    target = Path(out_path) if out_path else (reports_dir / "auto-batch-summary.json")
+
+    def truth_block():
+        if not truth_path:
+            return
+        try:
+            summary["truth"] = _truth_metrics(records, truth_path)
+            summary.pop("truth_error", None)
+        except Exception as exc:                          # noqa: BLE001
+            summary["truth_error"] = f"{type(exc).__name__}: {exc}"
+
+    def checkpoint():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_name(target.name + ".tmp")
+        tmp.write_text(json.dumps(summary, ensure_ascii=False, indent=2),
+                       encoding="utf-8")
+        tmp.replace(target)
+
     started = time.monotonic()
     for folder in folders:
         report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
@@ -54,7 +83,26 @@ def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
             records.append({"folder": folder.name, "function": function,
                             "status": "skipped_no_queue"})
             log(f"[auto-batch] {function}: skipped (empty dynamic_queue)")
+            checkpoint()
             continue
+        auto_path = folder / "auto-loop.json"
+        if resume and auto_path.is_file():
+            try:
+                prior = json.loads(auto_path.read_text(encoding="utf-8"))
+            except Exception:                              # noqa: BLE001
+                prior = {}
+            if prior.get("status") in ("positive", "no_positive"):
+                records.append({
+                    "folder": folder.name, "function": function,
+                    "status": prior.get("status"), "elapsed_s": None,
+                    "dynamic_verdicts": prior.get("dynamic_verdicts"),
+                    "positive_chains": prior.get("positive_chains"),
+                    "dynamic_ran": prior.get("dynamic_ran"),
+                    "profile": (prior.get("environment") or {}).get("profile"),
+                    "queue_chains": len(queue), "resumed": True})
+                log(f"[auto-batch] {function}: resumed {prior.get('status')}")
+                checkpoint()
+                continue
         t0 = time.monotonic()
         log(f"[auto-batch] {function}: run ({len(queue)} queued chains)")
         try:
@@ -77,24 +125,12 @@ def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
             log(f"[auto-batch] {function}: ERROR {rec['error']}")
         rec["queue_chains"] = len(queue)
         records.append(rec)
+        checkpoint()
 
-    summary = {
-        "schema": SCHEMA,
-        "reports_dir": str(reports_dir),
-        "rootfs": str(rootfs),
-        "run_dynamic": bool(run_dynamic),
-        "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
-        "finished_at": None,
-        "elapsed_s": None,
-        "records": records,
-    }
-    if truth_path:
-        summary["truth"] = _truth_metrics(records, truth_path)
+    truth_block()
     summary["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     summary["elapsed_s"] = round(time.monotonic() - started, 1)
-    target = Path(out_path) if out_path else (reports_dir / "auto-batch-summary.json")
-    target.write_text(json.dumps(summary, ensure_ascii=False, indent=2),
-                      encoding="utf-8")
+    checkpoint()
     return summary
 
 
@@ -109,12 +145,14 @@ def main(argv=None) -> int:
     p.add_argument("--no-run-dynamic", action="store_true")
     p.add_argument("--auto-endpoint", action="store_true")
     p.add_argument("--binary")
+    p.add_argument("--resume", action="store_true",
+                   help="reuse existing auto-loop.json for positive/no_positive folders")
     args = p.parse_args(argv)
     summary = run_batch(
         args.reports_dir, rootfs=args.rootfs, truth_path=args.truth,
         out_path=args.out, run_dynamic=not args.no_run_dynamic,
         limit=args.limit, only=args.only, auto_endpoint=args.auto_endpoint,
-        binary=args.binary)
+        binary=args.binary, resume=args.resume)
     print(json.dumps({"records": len(summary["records"]),
                       "truth": summary.get("truth"),
                       "elapsed_s": summary.get("elapsed_s")}, ensure_ascii=False))
