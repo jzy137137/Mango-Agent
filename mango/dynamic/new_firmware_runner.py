@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
 from pathlib import Path
 
@@ -116,6 +117,115 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host="127.0.0.1",
     }
 
 
+def _cleanup_repaired_service(port: int, log=print) -> None:
+    from mango.dynamic import runtime_env
+    for pid in runtime_env.listener_pids(port):
+        try:
+            os.kill(pid, 9)
+        except OSError:
+            pass
+    log("[new-firmware] cleaned repaired service listeners")
+
+
+def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
+                                 adapter_path, *, host="127.0.0.1", port=80,
+                                 arch="mips", timeout=4.0, max_payloads=6,
+                                 auto_endpoint=True, log=print) -> dict:
+    """Run AutoRepairLoop on the initial adapter, then the dynamic loop.
+
+    For the accepted adapter case the first attempt succeeds without any LLM
+    call.  If it fails, no online chat is configured here; the result is
+    returned as runtime_repair_failed.
+    """
+    from mango.dynamic.repair_loop import AutoRepairLoop
+    from mango.dynamic import auto_loop
+
+    staged = json.loads(Path(staged_path).read_text(encoding="utf-8"))
+    adapter = json.loads(Path(adapter_path).read_text(encoding="utf-8-sig"))
+
+    def unavailable_chat(*_args, **_kwargs):
+        raise RuntimeError("online repair chat is not configured in this runner")
+
+    started = time.monotonic()
+    held = {}
+
+    def attempt(adapter_to_run):
+        exe = AdapterExecutor(
+            rootfs, timeout=timeout, http_host=host, http_port=port,
+            allowed_host_source_prefixes=("/usr/bin/qemu-",))
+        warnings = exe.preflight(adapter_to_run)
+        if warnings:
+            return {"status": "preflight_failed", "warnings": warnings}
+        result = exe.finalize_acceptance(
+            adapter_to_run, exe.run(adapter_to_run))
+        if result.get("status") == "accepted":
+            held["exe"] = exe
+        else:
+            exe.terminate_children()
+            exe.cleanup_interfaces()
+        return result
+
+    loop = AutoRepairLoop(
+        rootfs, staged, adapter, unavailable_chat, max_rounds=1,
+        log=log, attempt_fn=attempt, acceptance=adapter.get("acceptance"))
+    repaired = loop.run()
+    log(f"[new-firmware] AutoRepairLoop: {repaired.get('status')}")
+    if repaired.get("status") != "accepted":
+        return {
+            "schema": "mango-new-firmware/1", "stage": "runtime_repair_failed",
+            "status": "runtime_repair_failed",
+            "runtime_repair": {k: repaired.get(k) for k in
+                               ("status", "rounds", "elapsed_s", "repair_history")},
+        }
+    accepted_adapter = repaired.get("adapter") or adapter
+    records = []
+    try:
+        for folder in _queued_folders(Path(reports)):
+            report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+            function = report.get("function") or folder.name
+            log(f"[new-firmware] {function}")
+            result = auto_loop.run_for_folder(
+                folder, rootfs=str(Path(rootfs).resolve()), host=host, port=port,
+                run_dynamic=True, auto_endpoint=auto_endpoint,
+                dynamic_kwargs={
+                    "binary": str(Path(binary).resolve()), "arch": arch,
+                    "external_service": True, "timeout": timeout,
+                    "max_payloads": max_payloads,
+                }, log=log)
+            records.append({
+                "folder": folder.name, "function": function,
+                "status": result.get("status"),
+                "dynamic_verdicts": result.get("dynamic_verdicts"),
+                "positive_chains": result.get("positive_chains"),
+                "dynamic_ran": result.get("dynamic_ran"),
+            })
+    finally:
+        slow_exe = held.get("exe")
+        if slow_exe is not None:
+            slow_exe.terminate_children()
+            slow_exe.cleanup_interfaces()
+        _cleanup_repaired_service(port, log=log)
+    positive = [r["function"] for r in records if r.get("status") == "positive"]
+    return {
+        "schema": "mango-new-firmware/1",
+        "stage": "dynamic_done",
+        "status": "dynamic_done",
+        "runtime_repair": {"status": repaired.get("status"),
+                           "rounds": repaired.get("rounds"),
+                           "elapsed_s": repaired.get("elapsed_s")},
+        "accepted_adapter": accepted_adapter,
+        "rootfs": str(Path(rootfs).resolve()),
+        "reports": str(Path(reports)),
+        "auto_endpoint": bool(auto_endpoint),
+        "records": records,
+        "positive_functions": positive,
+        "record_count": len(records),
+        "positive_count": len(positive),
+        "elapsed_s": round(time.monotonic() - started, 1),
+        "note": "No truth supplied: this is a discovery verdict, not recall.",
+    }
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--rootfs", required=True)
@@ -123,6 +233,8 @@ def main(argv=None) -> int:
     p.add_argument("--binary", required=True)
     p.add_argument("--adapter", required=True,
                    help="accepted runtime adapter JSON from AdapterComposer/AutoRepairLoop")
+    p.add_argument("--staged",
+                   help="staged facts JSON: use AutoRepairLoop first (initial adapter may be proposed)")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=80)
     p.add_argument("--arch", default="mips")
@@ -131,11 +243,18 @@ def main(argv=None) -> int:
     p.add_argument("--no-auto-endpoint", action="store_true")
     p.add_argument("--out", default="runs/new-firmware-result.json")
     args = p.parse_args(argv)
-    result = run_new_firmware(
-        args.rootfs, args.reports, args.binary, args.adapter,
-        host=args.host, port=args.port, arch=args.arch, timeout=args.timeout,
-        max_payloads=args.max_payloads,
-        auto_endpoint=not args.no_auto_endpoint)
+    if args.staged:
+        result = run_new_firmware_with_repair(
+            args.rootfs, args.reports, args.binary, args.staged, args.adapter,
+            host=args.host, port=args.port, arch=args.arch, timeout=args.timeout,
+            max_payloads=args.max_payloads,
+            auto_endpoint=not args.no_auto_endpoint)
+    else:
+        result = run_new_firmware(
+            args.rootfs, args.reports, args.binary, args.adapter,
+            host=args.host, port=args.port, arch=args.arch, timeout=args.timeout,
+            max_payloads=args.max_payloads,
+            auto_endpoint=not args.no_auto_endpoint)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n",
