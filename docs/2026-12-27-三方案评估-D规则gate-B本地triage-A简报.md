@@ -168,3 +168,38 @@ config: config.ghidra.ac20.brief.json
 - 当前只对 truth 做小测，没有 full；余额查询可能超时，未算精确账单。
 ```
 
+---
+
+## 8. A+ 最终 8 例集成效果（2026-12-27 14:xx；真实在线 API）
+
+配置：`config.ghidra.ac20.brief.json`；8 个 API 候选（6 truth + 2 non-truth；API30 无 negatives）；
+全部走 A+ 正式模式（case_brief 工具 → one-shot 在线验证；如需可 fallback）。
+
+```text
+n=8：全部 one-shot accepted（fallback 0）
+truth：6/6 supported（旧 full online 同 8 例 5/6，formSetRebootTimer 旧未支持）
+non-truth：2/2 supported（formWifiBasicSet、formSetVirtualSer；旧 full 也支持这 2 个）
+precision（相对 truth）：6/8=75.0%（旧 full 5/7=71.4%）
+tokens：10,121 vs 旧 full 263,490（-96.16%）
+wall：18.1s vs 旧 full 60.4s
+rounds：0；tools 4（case_brief/工具记录）；无 fallback
+```
+
+| 候选 | label | A+ tokens | 旧 full tokens | A+ s | 旧 full s |
+|---|---|---:|---:|---:|---:|
+| formSetFirewallCfg | truth | 1,164 | 14,569 | 2.2 | 5.2 |
+| GetParentControlInfo | truth | 1,522 | 17,608 | 2.2 | 5.3 |
+| formWifiBasicSet | non-truth | 665 | 39,690 | 2.1 | 11.4 |
+| fromSetWirelessRepeat | truth | 902 | 43,557 | 3.0 | 8.7 |
+| saveParentControlInfo | truth | 1,268 | 52,516 | 2.3 | 8.0 |
+| formSetPPTPServer | truth | 2,203 | 18,278 | 2.4 | 5.4 |
+| formSetVirtualSer | non-truth | 1,288 | 38,201 | 1.8 | 6.9 |
+| formSetRebootTimer | truth | 1,109 | 39,071 | 2.1 | 9.5 |
+| **合计** | | **10,121** | **263,490** | **18.1** | **60.4** |
+
+说明/限制：
+- 这是 8/121 的小样本（6 truth + 2 non-truth），不是 AC20 full；API30 没有 negatives（negatives 在 prefilter 已被跳过）。
+- `formSetRebootTimer` 的 truth 本身存疑（旧 full 也 insufficient；A+ 接受它未必是真正增益）。
+- 全部 one-shot accepted，因此这 8 例未触发 fallback；上一条的 3 例 pilot 里 fromSet 曾 fallback 且合计 -29.3%；A+ 工具版 brief 后 fromSet 也能 one-shot 接受。
+- `case_brief` 默认关闭，需显式 `--config config.ghidra.ac20.brief.json`；未跑 full，余额查询可能超时。
+
