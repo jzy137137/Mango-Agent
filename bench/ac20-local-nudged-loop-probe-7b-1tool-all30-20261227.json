@@ -1,0 +1,1200 @@
+{
+  "schema": "local-nudged-loop-probe/1",
+  "summary": {
+    "n": 30,
+    "truth_n": 14,
+    "non_truth_n": 16,
+    "truth_supported": 14,
+    "non_truth_supported": 16,
+    "finished_n": 30,
+    "tool_call_cases": 30,
+    "total_tool_calls": 30,
+    "finish_rejected": 0,
+    "errors": [],
+    "seconds": 871.1,
+    "mean_seconds": 29.04,
+    "local_tokens": 94854
+  },
+  "rows": [
+    {
+      "name": "setSchedWifi",
+      "truth": true,
+      "address": "0x461ee8",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function setSchedWifi contains four chains where external input parameters (schedStartTime and schedEndTime) are directly passed to strcpy without any length checks or guards. This leads to potential buffer overflow vulnerabilities.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x461ee8"
+          },
+          "seconds": 15.8
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 32.0,
+      "usages": [
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 1251,
+          "total_tokens": 1274,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 62,
+          "prompt_tokens": 1724,
+          "total_tokens": 1786,
+          "prompt_tokens_details": {
+            "cached_tokens": 1273
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetFirewallCfg",
+      "truth": true,
+      "address": "0x4874d0",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The case is supported as the chains from the static rules show that the source 'firewallEn' from 'websGetVar' reaches the unbounded 'strcpy' and 'sprintf' sinks without any length checks or guards.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x4874d0"
+          },
+          "seconds": 17.73
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 35.28,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1343,
+          "total_tokens": 1367,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 67,
+          "prompt_tokens": 1826,
+          "total_tokens": 1893,
+          "prompt_tokens_details": {
+            "cached_tokens": 1366
+          }
+        }
+      ]
+    },
+    {
+      "name": "R7WebsSecurityHandler",
+      "truth": false,
+      "address": "0x435150",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The decompiled code shows that the 'websGetVar' function is used to retrieve the 'password' parameter, which is then used in a 'strcpy' call. However, there is no explicit length check or guard to prevent a buffer overflow. The capacity of the destination buffer is not specified, and the length of the source is not checked, supporting the brief's claim of a buffer overflow vulnerability.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x435150"
+          },
+          "seconds": 3.43
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 37.61,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 815,
+          "total_tokens": 839,
+          "prompt_tokens_details": {
+            "cached_tokens": 814
+          }
+        },
+        {
+          "completion_tokens": 103,
+          "prompt_tokens": 1969,
+          "total_tokens": 2072,
+          "prompt_tokens_details": {
+            "cached_tokens": 838
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromSetWifiGusetBasic",
+      "truth": true,
+      "address": "0x464708",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The case is supported as the request-derived source 'shareSpeed' reaches the memory-write sink 'strcpy' without an explicit length check or guard, leading to a potential buffer overflow.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x464708"
+          },
+          "seconds": 11.65
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 22.7,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 989,
+          "total_tokens": 1013,
+          "prompt_tokens_details": {
+            "cached_tokens": 493
+          }
+        },
+        {
+          "completion_tokens": 58,
+          "prompt_tokens": 1291,
+          "total_tokens": 1349,
+          "prompt_tokens_details": {
+            "cached_tokens": 1012
+          }
+        }
+      ]
+    },
+    {
+      "name": "formAddMacfilterRule",
+      "truth": false,
+      "address": "0x46d4ec",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "The case is supported as the external input 'mac' reaches the 'printf' sink without an explicit length check or guard. The 'strncpy' function has a capacity check of 128 bytes, but the 'printf' sink does not have any length validation, which is a potential buffer overflow vulnerability.",
+      "missing_evidence": [
+        "Length check for 'printf' sink"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x46d4ec"
+          },
+          "seconds": 25.1
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 45.43,
+      "usages": [
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 1835,
+          "total_tokens": 1858,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 91,
+          "prompt_tokens": 2330,
+          "total_tokens": 2421,
+          "prompt_tokens_details": {
+            "cached_tokens": 1857
+          }
+        }
+      ]
+    },
+    {
+      "name": "formDelMacfilterRule",
+      "truth": false,
+      "address": "0x46f094",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "The case is supported as the external input 'mac' reaches the 'printf' sink without an explicit length check or guard, leading to a potential buffer overflow.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x46f094"
+          },
+          "seconds": 29.47
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 43.81,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1939,
+          "total_tokens": 1963,
+          "prompt_tokens_details": {
+            "cached_tokens": 492
+          }
+        },
+        {
+          "completion_tokens": 54,
+          "prompt_tokens": 2335,
+          "total_tokens": 2389,
+          "prompt_tokens_details": {
+            "cached_tokens": 1962
+          }
+        }
+      ]
+    },
+    {
+      "name": "GetParentControlInfo",
+      "truth": true,
+      "address": "0x47345c",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The chains are supported by the static rules, with one chain explicitly verified by the sink helper 'sprintf' with a capacity of 16 bytes. The other chains do not show an explicit length check or guard, but the absence of such a guard does not contradict the brief's findings.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x47345c"
+          },
+          "seconds": 3.56
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 21.66,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1684,
+          "total_tokens": 1708,
+          "prompt_tokens_details": {
+            "cached_tokens": 1683
+          }
+        },
+        {
+          "completion_tokens": 80,
+          "prompt_tokens": 2159,
+          "total_tokens": 2239,
+          "prompt_tokens_details": {
+            "cached_tokens": 1707
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetParentControlEnable",
+      "truth": false,
+      "address": "0x47760c",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The case is supported as the chains show request-derived sources reaching unbounded memory writes via sprintf and sscanf functions. There is no explicit length check or guard provided in the chains.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x47760c"
+          },
+          "seconds": 20.46
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 35.66,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1441,
+          "total_tokens": 1465,
+          "prompt_tokens_details": {
+            "cached_tokens": 493
+          }
+        },
+        {
+          "completion_tokens": 57,
+          "prompt_tokens": 1922,
+          "total_tokens": 1979,
+          "prompt_tokens_details": {
+            "cached_tokens": 1464
+          }
+        }
+      ]
+    },
+    {
+      "name": "setSmartPowerManagement",
+      "truth": true,
+      "address": "0x486024",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The chains are supported by the static rules, with the source 'websGetVar' being directly from the external input 'time'. The 'sscanf' and 'sprintf' sinks are vulnerable to buffer overflow as there are no explicit length checks or guards provided.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x486024"
+          },
+          "seconds": 19.7
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 36.36,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1540,
+          "total_tokens": 1564,
+          "prompt_tokens_details": {
+            "cached_tokens": 492
+          }
+        },
+        {
+          "completion_tokens": 75,
+          "prompt_tokens": 2021,
+          "total_tokens": 2096,
+          "prompt_tokens_details": {
+            "cached_tokens": 1563
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetQosBand",
+      "truth": false,
+      "address": "0x4a71c4",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The case is supported as the chains top clearly show external input reaching unbounded memory writes via strcpy without any effective length check or guard.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x4a71c4"
+          },
+          "seconds": 17.6
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 26.54,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1424,
+          "total_tokens": 1448,
+          "prompt_tokens_details": {
+            "cached_tokens": 493
+          }
+        },
+        {
+          "completion_tokens": 49,
+          "prompt_tokens": 1642,
+          "total_tokens": 1691,
+          "prompt_tokens_details": {
+            "cached_tokens": 1447
+          }
+        }
+      ]
+    },
+    {
+      "name": "form_fast_setting_wifi_set",
+      "truth": true,
+      "address": "0x442148",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The case is supported as the chains top clearly show request-derived sources reaching unbounded sinks via helper functions, and there is no explicit length check or guard provided in the brief or by the tool.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x442148"
+          },
+          "seconds": 15.51
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 25.56,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1311,
+          "total_tokens": 1335,
+          "prompt_tokens_details": {
+            "cached_tokens": 492
+          }
+        },
+        {
+          "completion_tokens": 62,
+          "prompt_tokens": 1529,
+          "total_tokens": 1591,
+          "prompt_tokens_details": {
+            "cached_tokens": 1334
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromAdvSetMacMtuWan",
+      "truth": true,
+      "address": "0x44deec",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "The case is supported as the HTTP handler derives the source from configuration and external input, and the destination buffer size is 64 bytes. However, there is no explicit length check or guard to prevent buffer overflow, which is a potential security risk.",
+      "missing_evidence": [
+        "length check or guard"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x44deec"
+          },
+          "seconds": 15.63
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 28.93,
+      "usages": [
+        {
+          "completion_tokens": 22,
+          "prompt_tokens": 1336,
+          "total_tokens": 1358,
+          "prompt_tokens_details": {
+            "cached_tokens": 492
+          }
+        },
+        {
+          "completion_tokens": 75,
+          "prompt_tokens": 1647,
+          "total_tokens": 1722,
+          "prompt_tokens_details": {
+            "cached_tokens": 1357
+          }
+        }
+      ]
+    },
+    {
+      "name": "formWifiBasicSet",
+      "truth": false,
+      "address": "0x4527bc",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "The case is supported as the HTTP handler reaches a memory-write sink without an explicit length check or guard. The capacity is 256 bytes, but the length is not explicitly checked, which could lead to a buffer overflow if the input length exceeds the capacity.",
+      "missing_evidence": [
+        "length_check"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x4527bc"
+          },
+          "seconds": 7.39
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 18.55,
+      "usages": [
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 807,
+          "total_tokens": 830,
+          "prompt_tokens_details": {
+            "cached_tokens": 492
+          }
+        },
+        {
+          "completion_tokens": 76,
+          "prompt_tokens": 1024,
+          "total_tokens": 1100,
+          "prompt_tokens_details": {
+            "cached_tokens": 829
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromSetWirelessRepeat",
+      "truth": true,
+      "address": "0x45d628",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "The case is supported as the HTTP handler reaches a memory-write sink in the candidate helper function. The length of the input is not explicitly checked, but the absence of a length check does not constitute a guard. The capacity is 256 bytes, which is a fixed value, and the input source is verified as an external input candidate.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x45d628"
+          },
+          "seconds": 9.65
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 24.64,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 952,
+          "total_tokens": 976,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 92,
+          "prompt_tokens": 1266,
+          "total_tokens": 1358,
+          "prompt_tokens_details": {
+            "cached_tokens": 975
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetWifiWps",
+      "truth": false,
+      "address": "0x45f7ac",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "The chain is supported by the static rules engine, with a lengthless write to a fixed buffer of 64 bytes. There is no explicit length check or guard provided by the tool, but the absence of such a guard is consistent with the brief's description.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x45f7ac"
+          },
+          "seconds": 7.69
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 20.62,
+      "usages": [
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 829,
+          "total_tokens": 852,
+          "prompt_tokens_details": {
+            "cached_tokens": 492
+          }
+        },
+        {
+          "completion_tokens": 75,
+          "prompt_tokens": 1141,
+          "total_tokens": 1216,
+          "prompt_tokens_details": {
+            "cached_tokens": 851
+          }
+        }
+      ]
+    },
+    {
+      "name": "saveParentControlInfo",
+      "truth": true,
+      "address": "0x475860",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "The case is supported as the chains show request-derived sources reaching unguarded memory writes with potential buffer overflow (BOF) sinks. The length expressions are missing, but this is consistent with the brief and not contrary evidence.",
+      "missing_evidence": [
+        "length expressions for memory writes"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x475860"
+          },
+          "seconds": 15.56
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 31.35,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1312,
+          "total_tokens": 1336,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 71,
+          "prompt_tokens": 1796,
+          "total_tokens": 1867,
+          "prompt_tokens_details": {
+            "cached_tokens": 1335
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetPPTPServer",
+      "truth": true,
+      "address": "0x478690",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The case is supported as the chains top show external input-derived sources reaching unbounded memory writes via sscanf and sprintf without any effective length checks or guards.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x478690"
+          },
+          "seconds": 3.66
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 13.7,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 2237,
+          "total_tokens": 2261,
+          "prompt_tokens_details": {
+            "cached_tokens": 2236
+          }
+        },
+        {
+          "completion_tokens": 52,
+          "prompt_tokens": 2455,
+          "total_tokens": 2507,
+          "prompt_tokens_details": {
+            "cached_tokens": 2260
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetPPTPUserList",
+      "truth": true,
+      "address": "0x479714",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The case is supported as the chains top clearly show request-derived sources reaching unbounded memory writes via sprintf and strncpy without effective length checks or guards.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x479714"
+          },
+          "seconds": 17.23
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 26.34,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1411,
+          "total_tokens": 1435,
+          "prompt_tokens_details": {
+            "cached_tokens": 495
+          }
+        },
+        {
+          "completion_tokens": 51,
+          "prompt_tokens": 1629,
+          "total_tokens": 1680,
+          "prompt_tokens_details": {
+            "cached_tokens": 1434
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetVirtualSer",
+      "truth": false,
+      "address": "0x481b1c",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The case is supported as the chains from the static rules show that the external input 'list' from 'websGetVar' is reaching the 'sscanf' and 'sprintf' sinks without any explicit length check or guard. The sinks are categorized as buffer overflow (BOF) and the capacity is not bounded, which confirms the potential for a buffer overflow exploit.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x481b1c"
+          },
+          "seconds": 18.62
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 37.6,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1490,
+          "total_tokens": 1514,
+          "prompt_tokens_details": {
+            "cached_tokens": 493
+          }
+        },
+        {
+          "completion_tokens": 95,
+          "prompt_tokens": 1985,
+          "total_tokens": 2080,
+          "prompt_tokens_details": {
+            "cached_tokens": 1513
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromSetRouteStatic",
+      "truth": true,
+      "address": "0x482e70",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The chains are supported by the static rules engine, with the external input 'websGetVar' reaching the 'sscanf' and 'sprintf' sinks without any effective length checks or guards. The capacity_bytes for the 'sprintf' sinks is 256, but there is no length expression to guard against buffer overflow.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x482e70"
+          },
+          "seconds": 18.17
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 36.13,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1467,
+          "total_tokens": 1491,
+          "prompt_tokens_details": {
+            "cached_tokens": 493
+          }
+        },
+        {
+          "completion_tokens": 87,
+          "prompt_tokens": 1963,
+          "total_tokens": 2050,
+          "prompt_tokens_details": {
+            "cached_tokens": 1490
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromAdvSetLanip",
+      "truth": false,
+      "address": "0x48a0b8",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "The case is supported as the chains show external input reaching the printf sink without a capacity or length check. The static rules engine did not find any length guard or effective filter, confirming the brief's assessment.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x48a0b8"
+          },
+          "seconds": 34.37
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 50.55,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 2368,
+          "total_tokens": 2392,
+          "prompt_tokens_details": {
+            "cached_tokens": 494
+          }
+        },
+        {
+          "completion_tokens": 63,
+          "prompt_tokens": 2845,
+          "total_tokens": 2908,
+          "prompt_tokens_details": {
+            "cached_tokens": 2391
+          }
+        }
+      ]
+    },
+    {
+      "name": "FUN_0048c1d8",
+      "truth": false,
+      "address": "0x48c1d8",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function FUN_0048c1d8 processes input from 'dips' and uses it in a strcat and strncpy operation without an explicit length check or capacity relation. This leads to potential buffer overflow vulnerabilities.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x48c1d8"
+          },
+          "seconds": 3.05
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 16.52,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 973,
+          "total_tokens": 997,
+          "prompt_tokens_details": {
+            "cached_tokens": 972
+          }
+        },
+        {
+          "completion_tokens": 67,
+          "prompt_tokens": 1373,
+          "total_tokens": 1440,
+          "prompt_tokens_details": {
+            "cached_tokens": 996
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromSetIpMacBind",
+      "truth": false,
+      "address": "0x48ea68",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The case is supported by the static analysis, which confirms the chains and does not show any effective guard against buffer overflow for the source parameters 'list' and 'bindnum'.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x48ea68"
+          },
+          "seconds": 15.76
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 30.61,
+      "usages": [
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 1323,
+          "total_tokens": 1346,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 58,
+          "prompt_tokens": 1829,
+          "total_tokens": 1887,
+          "prompt_tokens_details": {
+            "cached_tokens": 1345
+          }
+        }
+      ]
+    },
+    {
+      "name": "DownloadFlash",
+      "truth": false,
+      "address": "0x49575c",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The chain is supported by the brief, and the static rules engine did not find any explicit length check or guard, indicating that the input is not properly bounded and can lead to a buffer overflow.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x49575c"
+          },
+          "seconds": 7.48
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 17.17,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 812,
+          "total_tokens": 836,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 61,
+          "prompt_tokens": 1030,
+          "total_tokens": 1091,
+          "prompt_tokens_details": {
+            "cached_tokens": 835
+          }
+        }
+      ]
+    },
+    {
+      "name": "formsetNotUpgrade",
+      "truth": false,
+      "address": "0x4a2384",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "The case is supported as the request-derived source 'newVersion' reaches the unbounded write sink 'printf' through the local variable 'local_194'. There is no explicit length check or guard shown in the evidence.",
+      "missing_evidence": [
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x4a2384"
+          },
+          "seconds": 8.33
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 20.36,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 845,
+          "total_tokens": 869,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 69,
+          "prompt_tokens": 1150,
+          "total_tokens": 1219,
+          "prompt_tokens_details": {
+            "cached_tokens": 868
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetDeviceName",
+      "truth": false,
+      "address": "0x4a56a4",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "The case is supported as the chains top show that the 'devName' parameter from 'websGetVar' is used in 'sprintf' and 'printf' functions without any explicit length check or guard, leading to a buffer overflow vulnerability.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x4a56a4"
+          },
+          "seconds": 21.65
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 33.23,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1661,
+          "total_tokens": 1685,
+          "prompt_tokens_details": {
+            "cached_tokens": 493
+          }
+        },
+        {
+          "completion_tokens": 70,
+          "prompt_tokens": 1879,
+          "total_tokens": 1949,
+          "prompt_tokens_details": {
+            "cached_tokens": 1684
+          }
+        }
+      ]
+    },
+    {
+      "name": "formWanParameterSetting",
+      "truth": false,
+      "address": "0x447978",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The case is supported as the HTTP request-derived source 'multiWanEn' reaches the memory-write sink 'doSystemCmd' without an explicit length check or guard. The static analysis confirms the chain and shows no effective guard.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x447978"
+          },
+          "seconds": 10.85
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 23.69,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1016,
+          "total_tokens": 1040,
+          "prompt_tokens_details": {
+            "cached_tokens": 492
+          }
+        },
+        {
+          "completion_tokens": 68,
+          "prompt_tokens": 1321,
+          "total_tokens": 1389,
+          "prompt_tokens_details": {
+            "cached_tokens": 1039
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetMacFilterCfg",
+      "truth": false,
+      "address": "0x468f10",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The case is supported as the chains show request-derived sources reaching unbounded memory writes via strcpy and strcat without explicit length checks or guards.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x468f10"
+          },
+          "seconds": 13.85
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 22.81,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1199,
+          "total_tokens": 1223,
+          "prompt_tokens_details": {
+            "cached_tokens": 492
+          }
+        },
+        {
+          "completion_tokens": 49,
+          "prompt_tokens": 1417,
+          "total_tokens": 1466,
+          "prompt_tokens_details": {
+            "cached_tokens": 1222
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromSetSysTime",
+      "truth": true,
+      "address": "0x496834",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The case is supported as the chains show request-derived sources reaching unguarded memory writes or sscanf sinks, and the static rules engine did not contradict the brief's analysis.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x496834"
+          },
+          "seconds": 16.71
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 26.36,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1362,
+          "total_tokens": 1386,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 55,
+          "prompt_tokens": 1580,
+          "total_tokens": 1635,
+          "prompt_tokens_details": {
+            "cached_tokens": 1385
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetRebootTimer",
+      "truth": true,
+      "address": "0x4972dc",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The case is supported as the chains are verified by the static rule engine, and the sinks are unbounded writes without effective length checks or guards.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x4972dc"
+          },
+          "seconds": 15.08
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 29.33,
+      "usages": [
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 1269,
+          "total_tokens": 1292,
+          "prompt_tokens_details": {
+            "cached_tokens": 493
+          }
+        },
+        {
+          "completion_tokens": 51,
+          "prompt_tokens": 1780,
+          "total_tokens": 1831,
+          "prompt_tokens_details": {
+            "cached_tokens": 1291
+          }
+        }
+      ]
+    }
+  ]
+}

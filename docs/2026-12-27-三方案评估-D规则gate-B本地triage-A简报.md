@@ -562,3 +562,65 @@ local supported 且 rule_gate=keep：
 `bench/ac20-local-brief-verifier-probe-all30-20261227.json`；
 脚本：`tools/local_brief_verifier_probe.py`。
 
+---
+
+## 17. 本地 7B nudged short loop（详细工具卡 + 缺口提示 + 强制调工具）
+
+目标：不是让 7B 做完整长循环，而是“证据预热 → 模型至少调 1 次工具 → 读结果 → finish”，
+用详细工具说明和提示器降低本地模型负担，并满足“模型循环取证”。
+
+实现：`tools/local_nudged_loop_probe.py`
+- 初始 evidence：case_brief
+- 可用工具（工具卡）：`decompile`、`static_rules`、`callees`
+- 提示器：先告知“尚未调用工具不能 finish”；工具结果后提示“若未见明确 guard/反证，不要仅因没有容量就降级”
+- JSON 协议：`{"action":"tool",...}` / `{"action":"finish",...}`
+- 强制至少 1 次真实工具调用；max 1–2 次工具
+
+### 17.1 7B、2 工具版本
+
+```text
+8例混合：truth3/4、non-truth2/4；8/8 finish、8/8 调工具（16次）、0错误；412.4s（均51.6s）
+all30：truth8/14 supported、non8/16；precision50%；8/14 召回
+  30/30 finish、30/30 调工具（60次）、0 JSON 错误、0 finish_rejected；1466.8s（均48.9s）
+  +rule keep：truth7、non6、precision53.85%、handler TP9/FP4=69.23%
+→ 机制跑通，但读回长 decompile/static_rules 后 7B 变得过度保守，召回掉太多。
+```
+
+### 17.2 Qwen3-8B 8例（更强模型，1 工具默认）
+
+```text
+下载 Qwen3-8B-Q4_K_M（ModelScope，4.68GB）到 D:\chatgpt\mango-agent\local-model\models\qwen3-8b\
+--reasoning off；8例：truth2/4、non2/4；8/8调工具（8次）、0错误；419.4s（均52.4s）
+→ 8B 并没有比 7B 更好；只调 1 个工具就 finish，truth 反而更少。
+```
+
+### 17.3 7B、1 工具 + anti-downgrade（当前本地 loop 最好）
+
+```text
+8例：truth4/4、non4/4；8/8调工具（8次）、0错误；289.8s（均36.2s）
+all30：
+  truth14/14 supported、non16/16 supported（模型变“全 supported”，自身 precision 46.67%）
+  30/30 finish、30/30 调工具（static_rules 29、decompile 1）、0 JSON 错误；871.1s（均29.0s）
+  +rule veto：truth13/19=68.42%、non9、precision59.09%、handler TP17/19=89.47%、FP5、precision77.27%
+  0 在线 API；本地 tokens 94,854（all30）
+→ 机制满足“30/30 调工具并读结果再 finish”；但模型自己不区分（全靠 rule veto 过滤）。
+```
+
+### 17.4 判断
+
+```text
+✓ 详细工具卡 + 缺口提示器 + 强制工具调用：7B 的 loop 机制完全跑通（0 JSON 错、30/30 调工具）
+✓ 当前本地 loop 最好：7B 1工具 + rule veto → truth13/19、precision59.09%、handler17/19=89.47%
+  （与本地 brief one-shot+rule veto 同效果，但这次模型确实调了工具）
+✗ 7B 2工具过度保守（truth8/14）；1工具+anti-downgrade 过度宽松（all supported）
+✗ Qwen3-8B 没有改善（8例 truth2/4、non2/4）
+✗ 本地模型自身 precision 仍不够；precision 靠 rule veto 兜底
+→ 若老师接受“模型循环调工具 + 确定性 rule veto 过滤”，当前 7B 1工具版本可用（0 API）；
+  若要求模型自己判断准确，7B/8B 不够：需要 14B/32B（机器只有6GB显存，14B q4需要CPU offload）
+  或把工具结果做成更短的“容量/guard 摘要工具”，避免 7B 被长代码干扰。
+```
+
+记录：`bench/ac20-local-nudged-loop-probe-{all30,}-20261227.json`、
+`...-qwen3-8b-20261227.json`、`...-7b-1tool-20261227.json`、`...-7b-1tool-all30-20261227.json`；
+脚本：`tools/local_nudged_loop_probe.py`。Qwen3-8B 权重在 main 的 local-model/models/qwen3-8b（未入 git）。
+

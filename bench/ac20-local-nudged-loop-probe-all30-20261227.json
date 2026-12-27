@@ -1,0 +1,1693 @@
+{
+  "schema": "local-nudged-loop-probe/1",
+  "summary": {
+    "n": 30,
+    "truth_n": 14,
+    "non_truth_n": 16,
+    "truth_supported": 8,
+    "non_truth_supported": 8,
+    "finished_n": 30,
+    "tool_call_cases": 30,
+    "total_tool_calls": 60,
+    "finish_rejected": 0,
+    "errors": [],
+    "seconds": 1466.8,
+    "mean_seconds": 48.89,
+    "local_tokens": 164527
+  },
+  "rows": [
+    {
+      "name": "setSchedWifi",
+      "truth": true,
+      "address": "0x461ee8",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function `setSchedWifi` is a HTTP handler where the `schedStartTime` and `schedEndTime` parameters are directly used in `strcpy` calls without any length validation or buffer size checks. The capacity of the destination buffers is unknown, and there are no length guards, making this a buffer overflow vulnerability.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x461ee8"
+          },
+          "seconds": 15.61
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x461ee8"
+          },
+          "seconds": 9.99
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 55.8,
+      "usages": [
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 1251,
+          "total_tokens": 1274,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 1651,
+          "total_tokens": 1674,
+          "prompt_tokens_details": {
+            "cached_tokens": 1273
+          }
+        },
+        {
+          "completion_tokens": 90,
+          "prompt_tokens": 2561,
+          "total_tokens": 2651,
+          "prompt_tokens_details": {
+            "cached_tokens": 1673
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetFirewallCfg",
+      "truth": true,
+      "address": "0x4874d0",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function `formSetFirewallCfg` processes the `firewallEn` parameter from `websGetVar` and uses it in unbounded `strcpy` and `sprintf` calls. The length of the input is not checked against the buffer size, leading to a buffer overflow vulnerability.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x4874d0"
+          },
+          "seconds": 4.07
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x4874d0"
+          },
+          "seconds": 10.13
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 38.02,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1343,
+          "total_tokens": 1367,
+          "prompt_tokens_details": {
+            "cached_tokens": 1342
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1753,
+          "total_tokens": 1777,
+          "prompt_tokens_details": {
+            "cached_tokens": 1366
+          }
+        },
+        {
+          "completion_tokens": 80,
+          "prompt_tokens": 2352,
+          "total_tokens": 2432,
+          "prompt_tokens_details": {
+            "cached_tokens": 1776
+          }
+        }
+      ]
+    },
+    {
+      "name": "R7WebsSecurityHandler",
+      "truth": false,
+      "address": "0x435150",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The 'websGetVar' function is used to retrieve the 'password' parameter, which is then passed to 'strcpy' without any length validation or bounds checking. This leads to a buffer overflow vulnerability.",
+      "missing_evidence": [
+        "Capacity bytes for the destination buffer"
+      ],
+      "tool_calls": [
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x435150"
+          },
+          "seconds": 3.19
+        },
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x435150"
+          },
+          "seconds": 22.85
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 40.14,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 815,
+          "total_tokens": 839,
+          "prompt_tokens_details": {
+            "cached_tokens": 814
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1896,
+          "total_tokens": 1920,
+          "prompt_tokens_details": {
+            "cached_tokens": 838
+          }
+        },
+        {
+          "completion_tokens": 68,
+          "prompt_tokens": 2138,
+          "total_tokens": 2206,
+          "prompt_tokens_details": {
+            "cached_tokens": 1919
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromSetWifiGusetBasic",
+      "truth": true,
+      "address": "0x464708",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function `fromSetWifiGusetBasic` contains a potential buffer overflow vulnerability where the `shareSpeed` parameter, obtained from `websGetVar`, is used as the source for a `strcpy` operation without a length check or capacity validation. The decompiled code confirms that there is no capacity or length relation provided to guard against this issue.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x464708"
+          },
+          "seconds": 12.1
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x464708"
+          },
+          "seconds": 6.73
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 43.49,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 989,
+          "total_tokens": 1013,
+          "prompt_tokens_details": {
+            "cached_tokens": 493
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1218,
+          "total_tokens": 1242,
+          "prompt_tokens_details": {
+            "cached_tokens": 1012
+          }
+        },
+        {
+          "completion_tokens": 96,
+          "prompt_tokens": 1861,
+          "total_tokens": 1957,
+          "prompt_tokens_details": {
+            "cached_tokens": 1241
+          }
+        }
+      ]
+    },
+    {
+      "name": "formAddMacfilterRule",
+      "truth": false,
+      "address": "0x46d4ec",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The evidence shows that the function formAddMacfilterRule contains potential buffer overflow vulnerabilities, but the capacity and length expressions are missing for some chains. Specifically, the chains involving 'websGetVar' with the 'mac' parameter do not have verified capacity and length expressions, which are necessary to fully assess the risk.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x46d4ec"
+          },
+          "seconds": 26.62
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x46d4ec"
+          },
+          "seconds": 10.73
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 63.84,
+      "usages": [
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 1835,
+          "total_tokens": 1858,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 2257,
+          "total_tokens": 2280,
+          "prompt_tokens_details": {
+            "cached_tokens": 1857
+          }
+        },
+        {
+          "completion_tokens": 93,
+          "prompt_tokens": 2894,
+          "total_tokens": 2987,
+          "prompt_tokens_details": {
+            "cached_tokens": 2279
+          }
+        }
+      ]
+    },
+    {
+      "name": "formDelMacfilterRule",
+      "truth": false,
+      "address": "0x46f094",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The function formDelMacfilterRule contains potential buffer overflow vulnerabilities due to the lack of capacity/length relation checks for the external input 'mac'. The static rules and decompiled code did not provide sufficient evidence to confirm the presence of a capacity/length relation check or an effective guard against the source reaching the sink.",
+      "missing_evidence": [
+        "capacity/length relation check"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x46f094"
+          },
+          "seconds": 29.02
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x46f094"
+          },
+          "seconds": 9.19
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 64.79,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1939,
+          "total_tokens": 1963,
+          "prompt_tokens_details": {
+            "cached_tokens": 492
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 2262,
+          "total_tokens": 2286,
+          "prompt_tokens_details": {
+            "cached_tokens": 1962
+          }
+        },
+        {
+          "completion_tokens": 93,
+          "prompt_tokens": 2895,
+          "total_tokens": 2988,
+          "prompt_tokens_details": {
+            "cached_tokens": 2285
+          }
+        }
+      ]
+    },
+    {
+      "name": "GetParentControlInfo",
+      "truth": true,
+      "address": "0x47345c",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function `GetParentControlInfo` processes the `mac` parameter from `websGetVar` and uses it in `strcpy` and `sprintf` without any length validation or guard. The capacity of the destination buffer is not explicitly checked, leading to a potential buffer overflow.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x47345c"
+          },
+          "seconds": 3.93
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x47345c"
+          },
+          "seconds": 10.9
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 44.17,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1684,
+          "total_tokens": 1708,
+          "prompt_tokens_details": {
+            "cached_tokens": 1683
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 2086,
+          "total_tokens": 2110,
+          "prompt_tokens_details": {
+            "cached_tokens": 1707
+          }
+        },
+        {
+          "completion_tokens": 78,
+          "prompt_tokens": 2930,
+          "total_tokens": 3008,
+          "prompt_tokens_details": {
+            "cached_tokens": 2109
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetParentControlEnable",
+      "truth": false,
+      "address": "0x47760c",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function `formSetParentControlEnable` processes user input from `websGetVar` and uses it in `sprintf` and `sscanf` calls without proper validation or length checks, leading to a potential buffer overflow. The capacity of the destination buffer is 1024 bytes, but there is no length guard or validation to prevent writing beyond this boundary.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x47760c"
+          },
+          "seconds": 19.88
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x47760c"
+          },
+          "seconds": 10.62
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 61.96,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1441,
+          "total_tokens": 1465,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1849,
+          "total_tokens": 1873,
+          "prompt_tokens_details": {
+            "cached_tokens": 1464
+          }
+        },
+        {
+          "completion_tokens": 96,
+          "prompt_tokens": 2738,
+          "total_tokens": 2834,
+          "prompt_tokens_details": {
+            "cached_tokens": 1872
+          }
+        }
+      ]
+    },
+    {
+      "name": "setSmartPowerManagement",
+      "truth": true,
+      "address": "0x486024",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function `setSmartPowerManagement` processes input from `websGetVar` and uses it in `sscanf` and `sprintf` calls without any length or capacity checks. The input is copied into buffers of fixed size, leading to potential buffer overflow vulnerabilities.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x486024"
+          },
+          "seconds": 21.87
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x486024"
+          },
+          "seconds": 10.57
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 60.55,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1540,
+          "total_tokens": 1564,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1948,
+          "total_tokens": 1972,
+          "prompt_tokens_details": {
+            "cached_tokens": 1563
+          }
+        },
+        {
+          "completion_tokens": 75,
+          "prompt_tokens": 2832,
+          "total_tokens": 2907,
+          "prompt_tokens_details": {
+            "cached_tokens": 1971
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetQosBand",
+      "truth": false,
+      "address": "0x4a71c4",
+      "status": "insufficient_evidence",
+      "confidence": "low",
+      "summary": "The decompiled code and static rules analysis did not provide enough evidence to confirm the buffer overflow (BOF) chains. The capacity and length expressions are missing for the memory writes, and there are no explicit guards shown.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression",
+        "effective guard"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x4a71c4"
+          },
+          "seconds": 19.0
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x4a71c4"
+          },
+          "seconds": 5.09
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 47.45,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1424,
+          "total_tokens": 1448,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1569,
+          "total_tokens": 1593,
+          "prompt_tokens_details": {
+            "cached_tokens": 1447
+          }
+        },
+        {
+          "completion_tokens": 76,
+          "prompt_tokens": 2229,
+          "total_tokens": 2305,
+          "prompt_tokens_details": {
+            "cached_tokens": 1592
+          }
+        }
+      ]
+    },
+    {
+      "name": "form_fast_setting_wifi_set",
+      "truth": true,
+      "address": "0x442148",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The decompiled code does not provide clear evidence of a buffer overflow or a length guard for the 'timeZone' parameter. The static rules tool also did not confirm any chains, indicating that the chains in the case brief may be unresolved or missing critical information.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x442148"
+          },
+          "seconds": 17.57
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x442148"
+          },
+          "seconds": 5.35
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 48.95,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1311,
+          "total_tokens": 1335,
+          "prompt_tokens_details": {
+            "cached_tokens": 492
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1456,
+          "total_tokens": 1480,
+          "prompt_tokens_details": {
+            "cached_tokens": 1334
+          }
+        },
+        {
+          "completion_tokens": 81,
+          "prompt_tokens": 2295,
+          "total_tokens": 2376,
+          "prompt_tokens_details": {
+            "cached_tokens": 1479
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromAdvSetMacMtuWan",
+      "truth": true,
+      "address": "0x44deec",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The function fromAdvSetMacMtuWan contains a potential buffer overflow vulnerability where external input is used in a sprintf call without a length guard. The capacity of the destination buffer is fixed at 64 bytes, but the length of the input is not verified, leading to potential buffer overflow.",
+      "missing_evidence": [
+        "capacity-length relation for the sprintf call"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x44deec"
+          },
+          "seconds": 17.63
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x44deec"
+          },
+          "seconds": 6.79
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 46.65,
+      "usages": [
+        {
+          "completion_tokens": 22,
+          "prompt_tokens": 1336,
+          "total_tokens": 1358,
+          "prompt_tokens_details": {
+            "cached_tokens": 492
+          }
+        },
+        {
+          "completion_tokens": 22,
+          "prompt_tokens": 1574,
+          "total_tokens": 1596,
+          "prompt_tokens_details": {
+            "cached_tokens": 1357
+          }
+        },
+        {
+          "completion_tokens": 91,
+          "prompt_tokens": 2125,
+          "total_tokens": 2216,
+          "prompt_tokens_details": {
+            "cached_tokens": 1595
+          }
+        }
+      ]
+    },
+    {
+      "name": "formWifiBasicSet",
+      "truth": false,
+      "address": "0x4527bc",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The capacity and length relation for the 'security_5g' parameter in the 'formWifiBasicSet' function is missing. The decompiled code does not show a clear capacity or length check for the destination buffer.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x4527bc"
+          },
+          "seconds": 7.95
+        },
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x4527bc"
+          },
+          "seconds": 12.71
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 32.61,
+      "usages": [
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 807,
+          "total_tokens": 830,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 1419,
+          "total_tokens": 1442,
+          "prompt_tokens_details": {
+            "cached_tokens": 829
+          }
+        },
+        {
+          "completion_tokens": 74,
+          "prompt_tokens": 1578,
+          "total_tokens": 1652,
+          "prompt_tokens_details": {
+            "cached_tokens": 1441
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromSetWirelessRepeat",
+      "truth": true,
+      "address": "0x45d628",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function `fromSetWirelessRepeat` contains a buffer overflow vulnerability in the `sprintf` call where the source parameter `local_198` is derived from an external input. The capacity of the destination buffer `acStack_190` is 256 bytes, but there is no length guard or validation to prevent writing beyond this boundary.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x45d628"
+          },
+          "seconds": 10.4
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x45d628"
+          },
+          "seconds": 6.58
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 40.14,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 952,
+          "total_tokens": 976,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1193,
+          "total_tokens": 1217,
+          "prompt_tokens_details": {
+            "cached_tokens": 975
+          }
+        },
+        {
+          "completion_tokens": 97,
+          "prompt_tokens": 1746,
+          "total_tokens": 1843,
+          "prompt_tokens_details": {
+            "cached_tokens": 1216
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetWifiWps",
+      "truth": false,
+      "address": "0x45f7ac",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function `formSetWifiWps` uses `websGetVar` to retrieve the `wpsEn` parameter, which is then used in a `sprintf` call without any length validation. The capacity of the destination buffer `acStack_264` is 64 bytes, but there is no length expression or guard to prevent an unbounded write, supporting a buffer overflow.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x45f7ac"
+          },
+          "seconds": 8.32
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x45f7ac"
+          },
+          "seconds": 6.41
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 41.77,
+      "usages": [
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 829,
+          "total_tokens": 852,
+          "prompt_tokens_details": {
+            "cached_tokens": 492
+          }
+        },
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 1068,
+          "total_tokens": 1091,
+          "prompt_tokens_details": {
+            "cached_tokens": 851
+          }
+        },
+        {
+          "completion_tokens": 102,
+          "prompt_tokens": 1843,
+          "total_tokens": 1945,
+          "prompt_tokens_details": {
+            "cached_tokens": 1090
+          }
+        }
+      ]
+    },
+    {
+      "name": "saveParentControlInfo",
+      "truth": true,
+      "address": "0x475860",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The decompiled code and static rules indicate that the function `saveParentControlInfo` uses `websGetVar` to retrieve the `deviceId` and `deviceName`, but there is no information about the capacity or length of the buffers used to store these values. The `strcpy` function is used without any length checks or capacity validation, which suggests a potential buffer overflow vulnerability.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x475860"
+          },
+          "seconds": 17.03
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x475860"
+          },
+          "seconds": 9.91
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 56.25,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1312,
+          "total_tokens": 1336,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1723,
+          "total_tokens": 1747,
+          "prompt_tokens_details": {
+            "cached_tokens": 1335
+          }
+        },
+        {
+          "completion_tokens": 106,
+          "prompt_tokens": 2438,
+          "total_tokens": 2544,
+          "prompt_tokens_details": {
+            "cached_tokens": 1746
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetPPTPServer",
+      "truth": true,
+      "address": "0x478690",
+      "status": "insufficient_evidence",
+      "confidence": "low",
+      "summary": "The decompiled code does not provide clear evidence of a buffer overflow or a length guard for the source parameters 'startIp' and 'endIp'. The chains top and rule gate from the static rules tool also indicate no clear decision or confirmed chain.",
+      "missing_evidence": [
+        "capacity_bytes for 'startIp' and 'endIp' parameters",
+        "length expression for 'startIp' and 'endIp' parameters"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x478690"
+          },
+          "seconds": 4.77
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x478690"
+          },
+          "seconds": 5.83
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 38.08,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 2237,
+          "total_tokens": 2261,
+          "prompt_tokens_details": {
+            "cached_tokens": 2236
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 2382,
+          "total_tokens": 2406,
+          "prompt_tokens_details": {
+            "cached_tokens": 2260
+          }
+        },
+        {
+          "completion_tokens": 102,
+          "prompt_tokens": 3016,
+          "total_tokens": 3118,
+          "prompt_tokens_details": {
+            "cached_tokens": 2405
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetPPTPUserList",
+      "truth": true,
+      "address": "0x479714",
+      "status": "insufficient_evidence",
+      "confidence": "low",
+      "summary": "The decompiled code does not show a clear chain of tainted data reaching a buffer overflow sink. The static rules engine also did not confirm any chains, indicating that the chains might be unresolved or missing critical information.",
+      "missing_evidence": [
+        "capacity/length relation for the source parameter 'list'",
+        "effective guard against buffer overflow"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x479714"
+          },
+          "seconds": 19.63
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x479714"
+          },
+          "seconds": 5.31
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 50.54,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1411,
+          "total_tokens": 1435,
+          "prompt_tokens_details": {
+            "cached_tokens": 495
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1556,
+          "total_tokens": 1580,
+          "prompt_tokens_details": {
+            "cached_tokens": 1434
+          }
+        },
+        {
+          "completion_tokens": 84,
+          "prompt_tokens": 2295,
+          "total_tokens": 2379,
+          "prompt_tokens_details": {
+            "cached_tokens": 1579
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetVirtualSer",
+      "truth": false,
+      "address": "0x481b1c",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function `formSetVirtualSer` processes input from `websGetVar` and uses it in `sscanf` and `sprintf` calls without proper length validation or bounds checking, leading to potential buffer overflow vulnerabilities. The `sscanf` and `sprintf` calls do not have effective length guards, and the capacity bytes are not specified, confirming the brief's analysis.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x481b1c"
+          },
+          "seconds": 20.5
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x481b1c"
+          },
+          "seconds": 10.54
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 51.63,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1490,
+          "total_tokens": 1514,
+          "prompt_tokens_details": {
+            "cached_tokens": 493
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1912,
+          "total_tokens": 1936,
+          "prompt_tokens_details": {
+            "cached_tokens": 1513
+          }
+        },
+        {
+          "completion_tokens": 97,
+          "prompt_tokens": 2305,
+          "total_tokens": 2402,
+          "prompt_tokens_details": {
+            "cached_tokens": 1935
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromSetRouteStatic",
+      "truth": true,
+      "address": "0x482e70",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function `fromSetRouteStatic` processes input from `websGetVar` and uses `sscanf` and `sprintf` to write to buffers without checking the length of the input. This leads to a buffer overflow (BOF) as the capacity of the destination buffers is not verified against the length of the input data.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x482e70"
+          },
+          "seconds": 20.28
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x482e70"
+          },
+          "seconds": 10.53
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 50.65,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1467,
+          "total_tokens": 1491,
+          "prompt_tokens_details": {
+            "cached_tokens": 493
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1890,
+          "total_tokens": 1914,
+          "prompt_tokens_details": {
+            "cached_tokens": 1490
+          }
+        },
+        {
+          "completion_tokens": 89,
+          "prompt_tokens": 2282,
+          "total_tokens": 2371,
+          "prompt_tokens_details": {
+            "cached_tokens": 1913
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromAdvSetLanip",
+      "truth": false,
+      "address": "0x48a0b8",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The function `fromAdvSetLanip` does not show a capacity or length relation for the buffer writes, and the static rules indicate that the chains are demoted without a confirmed keep. The evidence is insufficient to determine if there is a buffer overflow vulnerability.",
+      "missing_evidence": [
+        "capacity or length relation for buffer writes"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x48a0b8"
+          },
+          "seconds": 37.12
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x48a0b8"
+          },
+          "seconds": 12.39
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 81.43,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 2368,
+          "total_tokens": 2392,
+          "prompt_tokens_details": {
+            "cached_tokens": 492
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 2772,
+          "total_tokens": 2796,
+          "prompt_tokens_details": {
+            "cached_tokens": 2391
+          }
+        },
+        {
+          "completion_tokens": 84,
+          "prompt_tokens": 3651,
+          "total_tokens": 3735,
+          "prompt_tokens_details": {
+            "cached_tokens": 2795
+          }
+        }
+      ]
+    },
+    {
+      "name": "FUN_0048c1d8",
+      "truth": false,
+      "address": "0x48c1d8",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function FUN_0048c1d8 processes input from 'dips' and uses it in a 'strncpy' and 'strcat' operation without checking the length or capacity. The 'strncpy' operation uses the length of the input minus the length of the dot, which can lead to a buffer overflow if the input is too long. The 'strcat' operation appends a fixed string '1' to the buffer, further increasing the risk of overflow.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x48c1d8"
+          },
+          "seconds": 4.24
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x48c1d8"
+          },
+          "seconds": 8.85
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 47.27,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 973,
+          "total_tokens": 997,
+          "prompt_tokens_details": {
+            "cached_tokens": 972
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1300,
+          "total_tokens": 1324,
+          "prompt_tokens_details": {
+            "cached_tokens": 996
+          }
+        },
+        {
+          "completion_tokens": 125,
+          "prompt_tokens": 2157,
+          "total_tokens": 2282,
+          "prompt_tokens_details": {
+            "cached_tokens": 1323
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromSetIpMacBind",
+      "truth": false,
+      "address": "0x48ea68",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function `fromSetIpMacBind` processes input from `websGetVar` and uses it in unbounded `sprintf` and `strcpy` calls without proper length checks or guards, leading to potential buffer overflow vulnerabilities.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x48ea68"
+          },
+          "seconds": 17.22
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x48ea68"
+          },
+          "seconds": 10.96
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 53.41,
+      "usages": [
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 1323,
+          "total_tokens": 1346,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 1756,
+          "total_tokens": 1779,
+          "prompt_tokens_details": {
+            "cached_tokens": 1345
+          }
+        },
+        {
+          "completion_tokens": 67,
+          "prompt_tokens": 2551,
+          "total_tokens": 2618,
+          "prompt_tokens_details": {
+            "cached_tokens": 1778
+          }
+        }
+      ]
+    },
+    {
+      "name": "DownloadFlash",
+      "truth": false,
+      "address": "0x49575c",
+      "status": "insufficient_evidence",
+      "confidence": "low",
+      "summary": "The decompiled code does not show the chain or guard for the brief's chain. The capacity of 319 bytes is present, but the length expression is missing, making it impossible to determine if there is a buffer overflow condition.",
+      "missing_evidence": [
+        "length expression for the strcpy call"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x49575c"
+          },
+          "seconds": 8.69
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x49575c"
+          },
+          "seconds": 5.87
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 38.05,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 812,
+          "total_tokens": 836,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 957,
+          "total_tokens": 981,
+          "prompt_tokens_details": {
+            "cached_tokens": 835
+          }
+        },
+        {
+          "completion_tokens": 78,
+          "prompt_tokens": 1706,
+          "total_tokens": 1784,
+          "prompt_tokens_details": {
+            "cached_tokens": 980
+          }
+        }
+      ]
+    },
+    {
+      "name": "formsetNotUpgrade",
+      "truth": false,
+      "address": "0x4a2384",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The decompiled code shows that the length of the input `newVersion` is not checked before being passed to `printf`. However, the exact length relation or capacity is missing, making it impossible to fully confirm the buffer overflow condition.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x4a2384"
+          },
+          "seconds": 9.0
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x4a2384"
+          },
+          "seconds": 6.73
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 35.96,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 845,
+          "total_tokens": 869,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1077,
+          "total_tokens": 1101,
+          "prompt_tokens_details": {
+            "cached_tokens": 868
+          }
+        },
+        {
+          "completion_tokens": 76,
+          "prompt_tokens": 1636,
+          "total_tokens": 1712,
+          "prompt_tokens_details": {
+            "cached_tokens": 1100
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetDeviceName",
+      "truth": false,
+      "address": "0x4a56a4",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function `formSetDeviceName` uses `websGetVar` to retrieve the `devName` and `mac` parameters from an HTTP request. These parameters are then passed to the `set_device_name` function, which is a candidate helper. The `set_device_name` function does not have any length or capacity checks before writing to the `local_2c` buffer, leading to a buffer overflow vulnerability.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x4a56a4"
+          },
+          "seconds": 4.01
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x4a56a4"
+          },
+          "seconds": 5.63
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 42.93,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1661,
+          "total_tokens": 1685,
+          "prompt_tokens_details": {
+            "cached_tokens": 1660
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1806,
+          "total_tokens": 1830,
+          "prompt_tokens_details": {
+            "cached_tokens": 1684
+          }
+        },
+        {
+          "completion_tokens": 107,
+          "prompt_tokens": 2719,
+          "total_tokens": 2826,
+          "prompt_tokens_details": {
+            "cached_tokens": 1829
+          }
+        }
+      ]
+    },
+    {
+      "name": "formWanParameterSetting",
+      "truth": false,
+      "address": "0x447978",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function `formWanParameterSetting` processes the `multiWanEn` parameter derived from `websGetVar` and uses it in `memcpy` to write to `local_1c`. However, there is no capacity check or length guard to prevent buffer overflow. The length of the source string is determined by `strlen(uVar3)`, but there is no corresponding capacity check for the destination buffer, leading to a potential buffer overflow.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x447978"
+          },
+          "seconds": 12.63
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x447978"
+          },
+          "seconds": 6.89
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 51.08,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1016,
+          "total_tokens": 1040,
+          "prompt_tokens_details": {
+            "cached_tokens": 492
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1248,
+          "total_tokens": 1272,
+          "prompt_tokens_details": {
+            "cached_tokens": 1039
+          }
+        },
+        {
+          "completion_tokens": 117,
+          "prompt_tokens": 2085,
+          "total_tokens": 2202,
+          "prompt_tokens_details": {
+            "cached_tokens": 1271
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetMacFilterCfg",
+      "truth": false,
+      "address": "0x468f10",
+      "status": "insufficient_evidence",
+      "confidence": "low",
+      "summary": "The decompiled code does not provide clear information about the capacity or length relation for the buffer operations. The chains_top from static_rules also indicate no chains, suggesting that the length or capacity of the buffers is not properly checked.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x468f10"
+          },
+          "seconds": 15.64
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x468f10"
+          },
+          "seconds": 5.36
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 42.33,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1199,
+          "total_tokens": 1223,
+          "prompt_tokens_details": {
+            "cached_tokens": 493
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1344,
+          "total_tokens": 1368,
+          "prompt_tokens_details": {
+            "cached_tokens": 1222
+          }
+        },
+        {
+          "completion_tokens": 75,
+          "prompt_tokens": 1962,
+          "total_tokens": 2037,
+          "prompt_tokens_details": {
+            "cached_tokens": 1367
+          }
+        }
+      ]
+    },
+    {
+      "name": "fromSetSysTime",
+      "truth": true,
+      "address": "0x496834",
+      "status": "insufficient_evidence",
+      "confidence": "low",
+      "summary": "The decompiled code does not show the capacity or length relation for the buffer used in the sscanf function calls. The chains top show potential buffer overflow risks but lack the necessary capacity/length information to confirm the exploitability.",
+      "missing_evidence": [
+        "capacity_bytes",
+        "length_expression"
+      ],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x496834"
+          },
+          "seconds": 17.97
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x496834"
+          },
+          "seconds": 5.44
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 40.33,
+      "usages": [
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1362,
+          "total_tokens": 1386,
+          "prompt_tokens_details": {
+            "cached_tokens": 491
+          }
+        },
+        {
+          "completion_tokens": 24,
+          "prompt_tokens": 1507,
+          "total_tokens": 1531,
+          "prompt_tokens_details": {
+            "cached_tokens": 1385
+          }
+        },
+        {
+          "completion_tokens": 73,
+          "prompt_tokens": 1932,
+          "total_tokens": 2005,
+          "prompt_tokens_details": {
+            "cached_tokens": 1530
+          }
+        }
+      ]
+    },
+    {
+      "name": "formSetRebootTimer",
+      "truth": true,
+      "address": "0x4972dc",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "The function `formSetRebootTimer` processes the `rebootTime` parameter derived from an HTTP request. This parameter is used in `sscanf` and `sprintf` functions without any length validation, leading to potential buffer overflow. The `websGetVar` function is used to retrieve the `rebootTime` parameter, which is then directly used in `sscanf` and `sprintf` without bounds checking, confirming the brief's description of a buffer overflow vulnerability.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "static_rules",
+          "args": {
+            "address": "0x4972dc"
+          },
+          "seconds": 16.91
+        },
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x4972dc"
+          },
+          "seconds": 11.08
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 56.51,
+      "usages": [
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 1269,
+          "total_tokens": 1292,
+          "prompt_tokens_details": {
+            "cached_tokens": 492
+          }
+        },
+        {
+          "completion_tokens": 23,
+          "prompt_tokens": 1707,
+          "total_tokens": 1730,
+          "prompt_tokens_details": {
+            "cached_tokens": 1291
+          }
+        },
+        {
+          "completion_tokens": 118,
+          "prompt_tokens": 2286,
+          "total_tokens": 2404,
+          "prompt_tokens_details": {
+            "cached_tokens": 1729
+          }
+        }
+      ]
+    }
+  ]
+}
