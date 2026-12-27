@@ -263,3 +263,54 @@ non-truth：
 记录：`bench/accuracy-blind-ranked-ac20-brief-full-20261227.json`；
 `bench/ac20-brief-full-detail-20261227.json`。
 
+---
+
+## 10. A+ 正确率改进 #1：rule veto（2026-12-27 14:xx）
+
+### 10.1 改动
+
+```text
+case_brief 工具现在附 brief.rule_gate：function_keep.build(chains,[],name,addr,{entry_role})
+A+ 接受条件增加（config.ghidra.ac20.brief.json）：rule_gate.decision == keep；
+  否则不接受 one-shot，走 fallback 完整 loop。
+（规则结论仅作为“接受过滤器/否决”，不作为 prompt 提示；不自动支持规则 keep）
+```
+
+离线看：A+ accepted20 中 rule veto 会挡掉 3 个 non-truth：formSetParentControlEnable、DownloadFlash、formSetMacFilterCfg（均为 rule demoted）。
+
+### 10.2 全量结果（rule veto 开启）
+
+```text
+121 handler → prefilter 91 跳过 → API 30；completed 28 + budget_exhausted 2；model_error 0
+accepted 19（truth 12、non-truth 7）；fallback 11（truth 1：fromSetWifiGusetBasic；non-truth 1：FUN_0048c1d8）
+truth 13/19 = 68.42%（保持）
+non-truth 8（从 10 降到 8）
+precision 13/21 = 61.90%（原 A+ 56.52% → +5.38pp；weak-full 65.00%，仍 -3.10pp）
+negatives 0/4
+tokens 473,699（原 A+ 399,823；+18.5%；weak 1,035,234 → -54.24%）
+requests 38；wall 163.5s；官方标价约 ¥1.09（原 A+ ¥0.92；weak ¥2.31）
+accepted 19：24,648 tokens（truth12/non7）
+fallback 11：449,051 tokens（94.8%；truth1/non1 支持）
+```
+
+### 10.3 `min_chains=2` 试点（不采用）
+
+```text
+动机：单链 brief 不做 one-shot 接受（R7、formWifiBasicSet 都是 chain1）
+2 例 pilot（R7、formWifiBasicSet）：都 fallback → 都 supported（non-truth 仍 2/2）
+tokens 84,846；无 precision 收益，成本增加 → 不采用；config 已移除 min_chains
+```
+
+### 10.4 结论
+
+```text
+✓ rule veto 把 A+ 全量 precision 56.52% → 61.90%（+5.38pp），truth 13/19 不变
+✗ 仍未恢复 weak-full 的 65.00%；tokens 比原 A+ +18.5%（473,699，仍 -54.24% vs weak）
+✗ R7、formWifiBasicSet、formSetDeviceName、formSetMacFilterCfg 等 non-truth 仍被接受/fallback 支持
+→ 下一步若要继续提 precision：更强的 evidence/guard（quote/facts、容量/强 sink 门槛、
+  R7 类短 brief 的二次确认）或人工复核；不再简单加 chain 门槛。
+```
+
+记录：`bench/accuracy-blind-ranked-ac20-brief-full-veto-20261227.json`；
+`bench/ac20-brief-full-veto-detail-20261227.json`（若后续生成）；rule veto 全量明细见脚本可重算。
+

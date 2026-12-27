@@ -17,6 +17,7 @@ import ctree_taint
 import endpoint_analysis
 import entry_chain
 import flow_analysis
+import function_keep
 import helper_copy_rule
 import source_catalog
 import statement_taint
@@ -403,6 +404,17 @@ def _case_brief(ida, args):
     brief = {'candidate': {'name': name, 'address': address},
              'entry_role': role.get('role'), 'chain_count': len(chains),
              'chains_top': top}
+    try:
+        fk = function_keep.build(chains, [], name, address,
+                                 context={'entry_role': role.get('role')})
+        brief['rule_gate'] = {
+            'decision': fk.get('decision'), 'confirmed': fk.get('confirmed'),
+            'keep_count': fk.get('keep_count'), 'review_count': fk.get('review_count'),
+            'demoted_count': fk.get('demoted_count'),
+            'filter_reason': fk.get('filter_reason') or '',
+        }
+    except Exception as exc:  # noqa: BLE001
+        brief['rule_gate'] = {'decision': 'error', 'error': type(exc).__name__ + ':' + str(exc)[:160]}
     return {'tool': 'case_brief', 'address': address, 'name': name,
             'brief': brief,
             'note': ('Deterministic evidence brief; snippets are excerpts, '

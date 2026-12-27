@@ -44,6 +44,29 @@ class CaseBriefModeTest(unittest.TestCase):
         self.assertEqual(agent._case_brief_accept(low, GOOD_BRIEF, self.config)[0], False)
         self.assertTrue(agent._parse_case_brief_verdict('x {"status":"insufficient_evidence"} y')['status'])
 
+    def test_rule_veto_blocks_demoted_brief_but_allows_keep(self):
+        cfg = {'case_brief': {'accept_statuses': ['supported'],
+                              'min_confidence': 'medium', 'rule_veto': True,
+                              'rule_veto_allow': ['keep']},
+               'max_rounds': 4, 'max_tool_calls': 12}
+        verdict = {'status': 'supported', 'confidence': 'medium'}
+        demoted = dict(GOOD_BRIEF, rule_gate={'decision': 'demoted'})
+        keep = dict(GOOD_BRIEF, rule_gate={'decision': 'keep'})
+        self.assertEqual(agent._case_brief_accept(verdict, demoted, cfg),
+                         (False, 'rule_veto:demoted'))
+        self.assertEqual(agent._case_brief_accept(verdict, keep, cfg), (True, 'ok'))
+
+    def test_min_chains_blocks_single_chain_brief(self):
+        cfg = {'case_brief': {'accept_statuses': ['supported'],
+                              'min_confidence': 'medium', 'min_chains': 2},
+               'max_rounds': 4, 'max_tool_calls': 12}
+        verdict = {'status': 'supported', 'confidence': 'medium'}
+        one = dict(GOOD_BRIEF, chain_count=1)
+        two = dict(GOOD_BRIEF, chain_count=2)
+        self.assertEqual(agent._case_brief_accept(verdict, one, cfg),
+                         (False, 'insufficient_chain_breadth:1'))
+        self.assertEqual(agent._case_brief_accept(verdict, two, cfg), (True, 'ok'))
+
     def test_supported_verdict_finishes_with_brief_evidence(self):
         record_result = {'ok': True, 'id': 'E0001', 'tool': 'case_brief',
                          'result': {'tool': 'case_brief', 'brief': GOOD_BRIEF}}

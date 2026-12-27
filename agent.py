@@ -2738,6 +2738,14 @@ def _case_brief_accept(verdict, brief, config):
     if not guard_ok:
         return False, 'brief_guard:' + guard_reason
     cb = config.get('case_brief') or {}
+    if cb.get('rule_veto'):
+        rule_decision = str((brief.get('rule_gate') or {}).get('decision') or '')
+        allowed = set(cb.get('rule_veto_allow') or ['keep'])
+        if rule_decision not in allowed:
+            return False, 'rule_veto:' + (rule_decision or 'missing')
+    min_chains = _hybrid_positive_int(cb.get('min_chains'), 0)
+    if min_chains and int(brief.get('chain_count') or 0) < min_chains:
+        return False, 'insufficient_chain_breadth:' + str(brief.get('chain_count', 0))
     accept_statuses = set(cb.get('accept_statuses') or ['supported'])
     if verdict.get('status') not in accept_statuses:
         return False, 'verifier_status:' + str(verdict.get('status'))
