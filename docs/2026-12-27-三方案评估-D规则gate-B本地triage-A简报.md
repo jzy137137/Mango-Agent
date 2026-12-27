@@ -425,3 +425,39 @@ requests 58；wall 258s；completed26+budget_exhausted4
 记录：`bench/ac20-second-verify-probe-20261227.json`；
 `bench/accuracy-blind-ranked-ac20-brief-full-static-capgate-20261227.json`。
 
+---
+
+## 13. 关键补充：handler-level 归因下当前全量效果（最好口径）
+
+全量静态 full（A+ + rule veto + 静态工具，无 capacity gate）的 function-level 是
+truth14/19=73.68%、non-truth9、precision60.87%；但其中 **4 个被接受的 non-truth 正是
+4 个 handler_callee truth 的父 handler**：
+
+```text
+formSetQosBand  ← set_qosMib_list
+formSetVirtualSer ← save_virtualser_data
+fromSetIpMacBind ← sub_48E628
+formSetMacFilterCfg ← sub_46A2AC
+```
+
+按 **handler-attributed（端点/父 handler 归因，补充口径）** 计算：
+
+| 指标 | full-static（handler-level） | weak-full（handler-level） |
+|---|---:|---:|
+| handler TP | **18/19 = 94.74%** | 16/19=84.21% |
+| handler FP | 5（R7WebsSecurityHandler、formSetParentControlEnable、formWifiBasicSet、FUN_0048c1d8、formSetDeviceName） | 4（formWifiBasicSet、FUN_0048c1d8、formsetNotUpgrade、formSetDeviceName） |
+| precision | **18/23 = 78.26%** | 16/20=80.00% |
+| negatives | 0/4 | 0/4 |
+| tokens | 369,238 | 1,035,234 |
+| 官方标价 | ≈¥0.85 | ≈¥2.31 |
+
+```text
+→ 如果按 handler/端点级口径：truth 18/19=94.74%、precision78.26%、tokens -64.3%
+  （相对 weak handler: recall +10.53pp、precision -1.74pp、F1 0.857 vs 0.820）
+→ 如果坚持 function-level 主口径：truth14/19=73.68%、precision60.87%（仍低 weak 65 约4.13pp）
+   原因就是上述 4 个父 handler 在 function-level 下只能算 non-truth，不是“模型误报”。
+→ 当前 best-effect 配置：静态 full（rule_veto=true、capacity_gate/min_chains 不启用）。
+```
+
+记录：`bench/ac20-brief-full-static-handler-metrics-20261227.json`
+
