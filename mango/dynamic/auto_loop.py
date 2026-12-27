@@ -144,6 +144,21 @@ def ensure_endpoint_for_folder(folder, *, rootfs, binary, arch=None, host=None,
             "confirmed": out.get("confirmed") or []}
 
 
+def _dynamic_needs_env_retry(document: dict) -> bool:
+    """True for env_broken or the no-listener variants dynamic.json records."""
+    if not isinstance(document, dict):
+        return False
+    if document.get("env_broken"):
+        return True
+    if str((document.get("control") or {}).get("status") or "") == "no-listener":
+        return True
+    for result in document.get("results") or []:
+        for row in result.get("rows") or []:
+            if str((row.get("result") or {}).get("status") or "") == "no-listener":
+                return True
+    return False
+
+
 def run_for_folder(folder, *, rootfs: str | None = None,
                    dfilter: str | None = None, only: str | None = None,
                    max_length: int = 16384, max_rounds: int = 4,
@@ -280,8 +295,8 @@ def run_for_folder(folder, *, rootfs: str | None = None,
             dynamic_result = dynamic_runner.run_for_folder(folder, **kwargs)
             retries = 0
             try:
-                broken = bool(json.loads(
-                    dynamic_path.read_text(encoding="utf-8")).get("env_broken"))
+                broken = _dynamic_needs_env_retry(json.loads(
+                    dynamic_path.read_text(encoding="utf-8")))
             except Exception:                               # noqa: BLE001
                 broken = False
             while broken and retries < 1:
@@ -294,8 +309,8 @@ def run_for_folder(folder, *, rootfs: str | None = None,
                     pass
                 dynamic_result = dynamic_runner.run_for_folder(folder, **kwargs)
                 try:
-                    broken = bool(json.loads(
-                        dynamic_path.read_text(encoding="utf-8")).get("env_broken"))
+                    broken = _dynamic_needs_env_retry(json.loads(
+                        dynamic_path.read_text(encoding="utf-8")))
                 except Exception:                           # noqa: BLE001
                     broken = False
             env_event["env_retries"] = retries

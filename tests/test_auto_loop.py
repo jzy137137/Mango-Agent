@@ -227,6 +227,15 @@ class TestAutoLoop(unittest.TestCase):
             self.assertEqual(result["environment"]["env_retries"], 1)
             self.assertEqual(result["status"], "positive")
 
+    def test_dynamic_needs_env_retry_detects_no_listener(self):
+        self.assertTrue(auto_loop._dynamic_needs_env_retry(
+            {"control": {"status": "no-listener"}}))
+        self.assertTrue(auto_loop._dynamic_needs_env_retry(
+            {"results": [{"rows": [{"result": {"status": "no-listener"}}]}]}))
+        self.assertTrue(auto_loop._dynamic_needs_env_retry({"env_broken": True}))
+        self.assertFalse(auto_loop._dynamic_needs_env_retry(
+            {"control": {"status": "no-crash"}, "results": []}))
+
     def test_cfmd_without_nvram_preload_is_not_started(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

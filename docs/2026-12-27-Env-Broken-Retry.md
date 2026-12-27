@@ -15,3 +15,11 @@ AC15 old5 重跑时发现：dynamic.json 记录 env_broken=true、阶段最后�
 
 测试：test_env_broken_dynamic_retries_once（fake dynamic 第一次 env_broken，第二次
 dynamic_crash；断言调用 2 次、env_retries=1、最终 positive）。全量 614 passed / 4 skipped。
+
+
+## 修正（Round 10）
+
+真实 dynamic.json 中 no-listener 的 env_broken 仍是 False，只有 control.status='no-listener'
+/ rows.result.status='no-listener'。已加 `_dynamic_needs_env_retry(document)`：
+env_broken OR control no-listener OR 任一行 no-listener 都触发 retry。
+新增 helper 单测覆盖三种触发与普通 no-crash 不触发。
