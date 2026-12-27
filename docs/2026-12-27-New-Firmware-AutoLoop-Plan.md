@@ -11,3 +11,5 @@
 - [ ] R6：保留 6 case regression 和所有 tests，整理交付入口
 
 - 2026-12-27 R4: AutoRepairLoop accepted path verified with accepted initial adapter (round 1, no LLM); auto-unmount proc/sys; 6.5G snapshot disk-full incident documented.
+
+- 2026-12-27 R5: real StagedDiscoveryAgent SUCCESS on DIR825 (facts_extracted, etc/rc.d/rcS, 238.1s); AdapterComposer from that staged timed out at 300s (adapter_invalid).
