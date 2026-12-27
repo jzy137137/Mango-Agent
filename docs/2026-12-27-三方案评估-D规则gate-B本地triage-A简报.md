@@ -498,3 +498,67 @@ config.ghidra.ac20.brief.json 加 llm_options.temperature=0.0 后跑全量：
 当前 best 仍为默认采样静态 full：truth14/19=73.68%、non9、precision60.87%、tokens369,238；
 handler-level truth18/19=94.74%、precision78.26%。
 
+---
+
+## 16. 本地 7B 替代在线：brief 一次判定 probe（2026-12-27 15:3x）
+
+之前“本地 7B 完整 Agent loop”失败（0/5 supported、232–384s/case），但**完整 loop 对 7B 太重**。
+本轮测试更小的任务：让本地 `qwen2.5-7b-instruct` 直接读 A+ `case_brief`，输出同一套
+`status/confidence/summary`，**不调工具、不循环、不调用在线 API**。
+
+### 16.1 8 例混合 pilot
+
+```text
+GetParentControlInfo、formSetFirewallCfg、fromSetWirelessRepeat、formSetPPTPServer、
+R7WebsSecurityHandler、formWifiBasicSet、FUN_0048c1d8、formSetDeviceName
+local truth supported 4/4；non-truth supported 4/4；与 online 8/8 一致
+local tokens 8,591；207.4s；均 25.9s/case；0 在线 API
+```
+
+### 16.2 全量 30 个 API 候选（local 单独）
+
+```text
+local truth supported 14/14（全部 truth 都支持了）
+local non-truth supported 13/16；precision 14/27=51.85%
+与 online A+ 首轮一致 24/30（6 个分歧：2 个 truth online insufficient→local supported；
+  4 个 non online insufficient→local supported：formSetWifiWps、fromAdvSetLanip、
+  DownloadFlash、formWanParameterSetting）
+local tokens 33,077；717.5s（均 23.9s/case）；0 在线 API
+```
+
+### 16.3 本地 brief + rule veto（离线重放）
+
+```text
+local supported 且 rule_gate=keep：
+  truth 13/19=68.42%；只丢 formSetRebootTimer（本地支持但 rule demoted）
+  non-truth 9；precision 13/22=59.09%
+  handler-level：TP17/19=89.47%、FP5、precision17/22=77.27%
+  0 在线 API；本地计算约 12 分钟
+```
+
+### 16.4 对比在线 A+ 全量
+
+| 方案 | 模型循环 | truth | precision（function） | handler-level | 在线 tokens/费用 | 本地耗时 |
+|---|---|---:|---:|---:|---:|---:|
+| 在线 A+ full（当前 best） | 首轮 1 次 + fallback loop | 14/19=73.68% | 60.87% | 18/19=94.74%；78.26% | 369,238 / ≈¥0.85 | — |
+| **本地 7B brief + rule veto** | 无（1 次 local brief 判定） | 13/19=68.42% | 59.09% | 17/19=89.47%；77.27% | **0 / ¥0** | 约 12min（CPU） |
+| 本地 7B 完整 loop（旧） | 是 | 0/5 supported（真实 pilot） | — | — | 无节省 | 232–384s/case |
+
+### 16.5 结论
+
+```text
+✓ 本地 7B 可以胜任“短 brief 一次判定”——这是之前没测过的任务切片；
+✓ 纯本地 brief 召回全（14/14 truth），但误报偏多（non13），精度不足；
+✓ 加 rule veto 后：truth13/19、precision59.09%、handler17/19=89.47%/77.27%，0 API；
+✓ 相对在线 A+：只少 1 个 truth（formSetRebootTimer）、function precision -1.78pp、
+  handler precision -0.99pp；换来 API 费用从 ≈¥0.85 → 0，本地约 12 分钟；
+✗ 本地完整 loop 仍不可行；本地“全自动在线替代”目前依赖 rule veto，非纯模型自由判断；
+→ 如果本地算力不贵、希望摆脱在线费用：可把本地 7B 接成 A+ brief verifier（可选模式），
+  rule veto 必须保留；如需追回 formSetRebootTimer，可只对 rule-demoted + local-supported 的
+  少量 case 走在线 fallback（是否合算需再测）。
+```
+
+记录：`bench/ac20-local-brief-verifier-probe-20261227.json`；
+`bench/ac20-local-brief-verifier-probe-all30-20261227.json`；
+脚本：`tools/local_brief_verifier_probe.py`。
+

@@ -1,0 +1,221 @@
+{
+  "schema": "local-brief-verifier-probe/1",
+  "summary": {
+    "n": 8,
+    "truth_n": 4,
+    "non_truth_n": 4,
+    "local_truth_supported": 4,
+    "local_non_truth_supported": 4,
+    "local_agree_online": 8,
+    "online_truth_supported": 4,
+    "online_non_truth_supported": 4,
+    "local_supported_names": [
+      "GetParentControlInfo",
+      "formSetFirewallCfg",
+      "fromSetWirelessRepeat",
+      "formSetPPTPServer",
+      "R7WebsSecurityHandler",
+      "formWifiBasicSet",
+      "FUN_0048c1d8",
+      "formSetDeviceName"
+    ],
+    "local_errors": [],
+    "seconds": 207.4,
+    "mean_seconds": 25.92,
+    "local_tokens": 8591
+  },
+  "rows": [
+    {
+      "name": "GetParentControlInfo",
+      "truth": true,
+      "online_status": "supported",
+      "online_conf": "medium",
+      "local_status": "supported",
+      "local_conf": "high",
+      "local_summary": "The candidate function 'GetParentControlInfo' is a reachable HTTP handler. The top chain starts with the external input candidate 'websGetVar' for the parameter 'mac', which is then used in multiple 'sprintf' and 'strcpy' sinks. These sinks are buffer overflow vulnerabilities due to the lack of length validation, and the target buffer is not properly constrained in length. The function does not have an explicit guard or validator to prevent this issue.",
+      "local_missing": [
+        "Exact length of the input parameter 'mac' and the buffer capacity"
+      ],
+      "error": null,
+      "usage": {
+        "completion_tokens": 133,
+        "prompt_tokens": 1320,
+        "total_tokens": 1453,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "seconds": 32.18,
+      "brief_chars": 2731,
+      "agree_online": true
+    },
+    {
+      "name": "formSetFirewallCfg",
+      "truth": true,
+      "online_status": "supported",
+      "online_conf": "medium",
+      "local_status": "supported",
+      "local_conf": "high",
+      "local_summary": "The candidate function 'formSetFirewallCfg' is a reachable HTTP handler. The 'firewallEn' parameter from 'websGetVar' is used as the source for multiple chains that lead to buffer overflows via the 'strcpy' and 'sprintf' sinks. The function does not contain any explicit guards or validators to prevent this behavior, making the vulnerability highly supported.",
+      "local_missing": [
+        "Runtime length, authentication details, and exploitability"
+      ],
+      "error": null,
+      "usage": {
+        "completion_tokens": 114,
+        "prompt_tokens": 978,
+        "total_tokens": 1092,
+        "prompt_tokens_details": {
+          "cached_tokens": 221
+        }
+      },
+      "seconds": 24.29,
+      "brief_chars": 2059,
+      "agree_online": true
+    },
+    {
+      "name": "fromSetWirelessRepeat",
+      "truth": true,
+      "online_status": "supported",
+      "online_conf": "medium",
+      "local_status": "supported",
+      "local_conf": "medium",
+      "local_summary": "The candidate function fromSetWirelessRepeat at address 0x45d628 is a reachable HTTP handler. It has two chains that start from external input candidates (websGetVar) and lead to memory write sinks (strcpy and sprintf). The strcpy chain has a potential buffer overflow vulnerability due to the lack of length validation, and the sprintf chain writes to a fixed-size buffer without explicit length validation. The rule gate decision is to keep the function, which supports the hypothesis.",
+      "local_missing": [
+        "Exact length of the input parameters, explicit length validation or truncation logic"
+      ],
+      "error": null,
+      "usage": {
+        "completion_tokens": 142,
+        "prompt_tokens": 587,
+        "total_tokens": 729,
+        "prompt_tokens_details": {
+          "cached_tokens": 221
+        }
+      },
+      "seconds": 21.44,
+      "brief_chars": 1075,
+      "agree_online": true
+    },
+    {
+      "name": "formSetPPTPServer",
+      "truth": true,
+      "online_status": "supported",
+      "online_conf": "medium",
+      "local_status": "supported",
+      "local_conf": "high",
+      "local_summary": "The candidate function `formSetPPTPServer` is a reachable HTTP handler. The top chains involve external input parameters `startIp` and `endIp` from `websGetVar` being passed to `sscanf` and `sprintf` sinks, which can lead to buffer overflow vulnerabilities. The `sscanf` and `sprintf` functions do not have explicit guards or validators to prevent buffer overflows, thus supporting the static vulnerability hypothesis.",
+      "local_missing": [
+        "Exact runtime length and exploitability details"
+      ],
+      "error": null,
+      "usage": {
+        "completion_tokens": 127,
+        "prompt_tokens": 1871,
+        "total_tokens": 1998,
+        "prompt_tokens_details": {
+          "cached_tokens": 221
+        }
+      },
+      "seconds": 40.76,
+      "brief_chars": 3904,
+      "agree_online": true
+    },
+    {
+      "name": "R7WebsSecurityHandler",
+      "truth": false,
+      "online_status": "supported",
+      "online_conf": "medium",
+      "local_status": "supported",
+      "local_conf": "high",
+      "local_summary": "The candidate function R7WebsSecurityHandler is a reachable HTTP handler. It receives input from the 'password' parameter via the function websGetVar, which is an external input candidate. This input is then used to populate the acStack_514 buffer, which is subsequently passed to the strcpy function. The strcpy function is a strong sink for buffer overflows, and the candidate function does not contain any explicit guards or validators to prevent this. Therefore, the static vulnerability hypothes",
+      "local_missing": [
+        "Runtime length, authentication, and exploitability details"
+      ],
+      "error": null,
+      "usage": {
+        "completion_tokens": 139,
+        "prompt_tokens": 449,
+        "total_tokens": 588,
+        "prompt_tokens_details": {
+          "cached_tokens": 221
+        }
+      },
+      "seconds": 18.87,
+      "brief_chars": 668,
+      "agree_online": true
+    },
+    {
+      "name": "formWifiBasicSet",
+      "truth": false,
+      "online_status": "supported",
+      "online_conf": "medium",
+      "local_status": "supported",
+      "local_conf": "high",
+      "local_summary": "The function `formWifiBasicSet` is a reachable HTTP handler. The chain starts from the external input candidate `websGetVar` with the parameter `security_5g`, which is then passed to the `strcpy` function through the variable `iVar1`. This leads to a potential buffer overflow vulnerability as the length of the input is not validated before copying it into the fixed-size buffer `auStack_310`. The evidence_id is 0x4527bc.",
+      "local_missing": [
+        "Exact length of the input parameter `security_5g` and the capacity of the buffer `auStack_310`."
+      ],
+      "error": null,
+      "usage": {
+        "completion_tokens": 155,
+        "prompt_tokens": 444,
+        "total_tokens": 599,
+        "prompt_tokens_details": {
+          "cached_tokens": 221
+        }
+      },
+      "seconds": 20.03,
+      "brief_chars": 662,
+      "agree_online": true
+    },
+    {
+      "name": "FUN_0048c1d8",
+      "truth": false,
+      "online_status": "supported",
+      "online_conf": "medium",
+      "local_status": "supported",
+      "local_conf": "high",
+      "local_summary": "The candidate function FUN_0048c1d8 is a reachable HTTP handler. It processes external input from 'dips' via 'websGetVar' and writes it to local buffers using 'strcat' and 'strncpy', which can lead to buffer overflow. The 'strcat' and 'strncpy' calls do not have explicit length validation, supporting the vulnerability hypothesis.",
+      "local_missing": [
+        "Exact buffer capacity and length expressions"
+      ],
+      "error": null,
+      "usage": {
+        "completion_tokens": 116,
+        "prompt_tokens": 603,
+        "total_tokens": 719,
+        "prompt_tokens_details": {
+          "cached_tokens": 221
+        }
+      },
+      "seconds": 19.25,
+      "brief_chars": 1035,
+      "agree_online": true
+    },
+    {
+      "name": "formSetDeviceName",
+      "truth": false,
+      "online_status": "supported",
+      "online_conf": "medium",
+      "local_status": "supported",
+      "local_conf": "high",
+      "local_summary": "The candidate function `formSetDeviceName` is a reachable HTTP handler. The top chain goes from the `websGetVar` source parameter `devName` to the `sprintf` sink via the `set_device_name` helper function, which is a buffer overflow vulnerability. The `memory_write` capacity is unknown, but the function is clearly writing to a buffer based on the `sprintf` usage.",
+      "local_missing": [
+        "Exact buffer length and capacity"
+      ],
+      "error": null,
+      "usage": {
+        "completion_tokens": 116,
+        "prompt_tokens": 1297,
+        "total_tokens": 1413,
+        "prompt_tokens_details": {
+          "cached_tokens": 222
+        }
+      },
+      "seconds": 30.57,
+      "brief_chars": 2841,
+      "agree_online": true
+    }
+  ]
+}
