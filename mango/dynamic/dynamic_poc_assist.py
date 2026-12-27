@@ -343,6 +343,13 @@ def _document_markdown(document: dict) -> str:
         lines.append("")
         if chain.get("model_error"):
             lines.append(f"- 模型错误：{_md(chain.get('model_error'))}")
+        analysis = chain.get("taint_analysis") or {}
+        if analysis:
+            lines.append(
+                f"- LLM taint：{_md(analysis.get('taint'))}，"
+                f"confidence {analysis.get('confidence')}；{_md(analysis.get('reason'))}")
+        if chain.get("taint_error"):
+            lines.append(f"- taint 错误：{_md(chain.get('taint_error'))}")
         for index, candidate in enumerate(chain.get("candidates") or [], 1):
             verification = candidate.get("verification") or {}
             status = verification.get("status") or "未验证"
@@ -362,7 +369,8 @@ def _document_markdown(document: dict) -> str:
 def suggest_for_folder(folder, chat, *, only: str | None = None,
                        verdicts=DEFAULT_VERDICTS, max_chains: int = 1,
                        max_candidates: int = 3, max_value_len: int = 4096,
-                       model_name: str | None = None, log=print) -> dict:
+                       model_name: str | None = None,
+                       include_taint: bool = False, log=print) -> dict:
     """Ask ``chat(messages, **options)`` for bounded candidates; never change verdicts."""
     folder = Path(folder).resolve()
     if not callable(chat):
@@ -389,7 +397,8 @@ def suggest_for_folder(folder, chat, *, only: str | None = None,
 
     document = {
         "schema": SCHEMA, "generated_at": _now(), "model": model_name or "",
-        "scope": {"verdicts": sorted(verdict_set), "only": only},
+        "scope": {"verdicts": sorted(verdict_set), "only": only,
+                  "include_taint": bool(include_taint)},
         "counts": {}, "chains": [], "limitations": [
             "模型只提出候选值；未验证的候选不是漏洞证据。",
             "验证用确定性执行记录 crash/exec-confirmed；不修改 dynamic.json 的链级判定。",
@@ -425,6 +434,14 @@ def suggest_for_folder(folder, chat, *, only: str | None = None,
         except Exception as exc:                         # noqa: BLE001
             chain["model_error"] = f"{type(exc).__name__}: {exc}"
             log(f"      LLM PoC {chain.get('function')} 失败：{chain['model_error']}")
+        if include_taint:
+            try:
+                from mango.dynamic import taint_assist
+                chain["taint_analysis"] = taint_assist.analyze_for_folder(
+                    folder, result, report, chat, max_candidates=max_candidates,
+                    max_value_len=max_value_len)
+            except Exception as exc:                      # noqa: BLE001
+                chain["taint_error"] = f"{type(exc).__name__}: {exc}"
         document["chains"].append(chain)
     document["generated_at"] = _now()
     _write_document(folder, document)

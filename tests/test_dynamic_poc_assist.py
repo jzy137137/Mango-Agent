@@ -105,6 +105,27 @@ class TestDynamicPocAssist(unittest.TestCase):
         self.assertIn("LLM PoC 候选", html_text)
         self.assertIn("poc-assist.md", html_text)
 
+    def test_include_taint_runs_taint_assist_after_candidates(self):
+        responses = [
+            json.dumps({"candidates": [
+                {"param": "ssid", "value": "B" * 32, "reason": "candidate"}]}),
+            json.dumps({"taint": "tainted", "confidence": 0.7,
+                        "reason": "propagation reaches strcpy", "candidates": []}),
+        ]
+
+        def chat(messages, **options):
+            return responses.pop(0)
+
+        document = dynamic_poc_assist.suggest_for_folder(
+            self.folder, chat, max_chains=1, max_candidates=2,
+            include_taint=True)
+        analysis = document["chains"][0]["taint_analysis"]
+        self.assertEqual(analysis["taint"], "tainted")
+        self.assertEqual(analysis["chain_index"], 0)
+        self.assertTrue(document["scope"]["include_taint"])
+        self.assertIn("LLM taint",
+                      (self.folder / "poc-assist.md").read_text(encoding="utf-8"))
+
     def test_build_candidate_request_replaces_body_and_keeps_other_fields(self):
         base = self.dynamic["results"][0]["rows"][0]["req"]
         request = dynamic_poc_assist.build_candidate_request(
