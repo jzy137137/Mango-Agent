@@ -211,7 +211,7 @@ def run_for_folder(folder, *, rootfs: str | None = None,
         sink_categories = tuple(defaults["sink_categories"])
     if dfilter is None:
         dfilter = infer_dfilter(dkw.get("binary") or infer_binary(rootfs))
-    for key in ("timeout", "one_shot", "max_payloads"):
+    for key in ("timeout", "one_shot", "max_payloads", "auth"):
         if key in defaults and key not in dkw:
             dkw[key] = defaults[key]
 

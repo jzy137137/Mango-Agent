@@ -269,7 +269,7 @@ class TestAutoLoop(unittest.TestCase):
                             "bootstrap": "/main.html", "binary": "bin/httpd"},
                 "dynamic_defaults": {"dfilter": "0x8000..0xefce0",
                                      "timeout": 4.0, "one_shot": True,
-                                     "max_payloads": 6,
+                                     "max_payloads": 6, "auth": "admin:1234",
                                      "sink_categories": ["bof", "fmt"]},
             }
 
@@ -307,6 +307,7 @@ class TestAutoLoop(unittest.TestCase):
             self.assertEqual(captured["timeout"], 4.0)
             self.assertTrue(captured["one_shot"])
             self.assertEqual(captured["max_payloads"], 6)
+            self.assertEqual(captured["auth"], "admin:1234")
             self.assertTrue(captured["cmd"].startswith("touch /tmp/mango_auto_"))
             self.assertTrue(captured["check"].startswith("/tmp/mango_auto_"))
             self.assertEqual(cov.call_args.kwargs["dfilter"], "0x8000..0xefce0")
