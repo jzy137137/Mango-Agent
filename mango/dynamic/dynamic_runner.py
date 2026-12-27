@@ -537,12 +537,41 @@ def run_udp_request(request: dict, timeout: float = 8.0) -> dict:
             sock.close()
 
 
-def _response_json(resp):
+def _response_body_text(resp):
     text = str(resp or "")
+    head, sep, body = text.partition("\r\n\r\n")
+    if not sep:
+        return text
+    if "transfer-encoding: chunked" not in head.lower():
+        return body
+    out = []
+    data = body.encode("latin-1", "replace")
+    while data:
+        line, sep, rest = data.partition(b"\r\n")
+        if not sep:
+            out.append(data)
+            break
+        try:
+            size = int(line.split(b";", 1)[0].strip(), 16)
+        except ValueError:
+            out.append(data)
+            break
+        if size == 0:
+            break
+        out.append(rest[:size])
+        data = rest[size + 2:]
+    return b"".join(out).decode("latin-1", "replace")
+
+
+def _response_json(resp):
+    text = _response_body_text(resp)
     marker = text.find("{")
     if marker < 0:
         raise ValueError("auth response did not contain JSON")
-    return json.loads(text[marker:])
+    value, _end = json.JSONDecoder().raw_decode(text, marker)
+    if not isinstance(value, dict):
+        raise ValueError("auth response JSON is not an object")
+    return value
 
 
 def _dlink_webaccess_login(session, flow, timeout, log=print):

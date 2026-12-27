@@ -57,3 +57,14 @@ DIR816L 不是 cfmd+httpd 直接启动：
 - dynamic_runner 的 recipe marker_file 现在无条件 can_exec（GENA callback category=bof 也能确认）
 - v3 6-report 仍 0/6：rcS 多端口状态在多次重启后退化（只剩 8181），未拿到最终数字
 - 下一次应先 reset VM，干净状态下重做 rcS 再跑
+
+
+## Round 5
+
+- WebAccess login `/dws/api/Login` 的 resp 是 chunked HTTP body；`_response_json` 直接
+  json.loads 在 chunk 尾后 Extra data。已加 `_response_body_text` 去chunk + JSONDecoder.raw_decode
+  并加 test_response_json_accepts_chunked_http_body。
+- 之后试图 reset→rcS→v5：VM 上 dynamic_runner.py 因 scp 后立刻 reset 未落盘，出现 1245 个 NUL，
+  v5 全部 ERROR（0.2s，服务没发请求），不是结果；重传并校验无 NUL。
+- 教训：reset 前至少等待落盘；reset 后从干净磁盘重新校验/重传关键模块。
+- DIR816L 仍未完整有效对照；v4 partial 1/6（soapcgi_main）是目前唯一有效 positive。

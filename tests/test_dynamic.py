@@ -339,6 +339,14 @@ class TestRunner(unittest.TestCase):
         self.assertIn("password=" + expected, session.seen[1]["body"])
         self.assertEqual(session.seen[1]["headers"]["Cookie"], "uid=u123")
 
+    def test_response_json_accepts_chunked_http_body(self):
+        body = '{"status":"ok","uid":"u123","challenge":"c456"}\n'
+        resp = ("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+                + format(len(body), "x") + "\r\n" + body + "\r\n0\r\n\r\n")
+        doc = dynamic_runner._response_json(resp)
+        self.assertEqual(doc["uid"], "u123")
+        self.assertEqual(doc["challenge"], "c456")
+
     def test_lua_recipe_selected_by_queue_and_keeps_lua_protocol(self):
         report = self.report()
         report["function"] = "setup.stopBlinkingNodeLed"
