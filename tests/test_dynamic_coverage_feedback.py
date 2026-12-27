@@ -59,6 +59,8 @@ class TestCoverageFeedback(unittest.TestCase):
                                                        "function": "formTest"}])
             self.assertTrue(chain["input_dependency"]["input_dependent"])
             self.assertEqual(doc["input_dependent_chains"], [0])
+            self.assertIn("failure_signature", chain)
+            self.assertIn("strategy_order", chain)
             self.assertTrue((folder / "coverage-feedback.json").is_file())
 
     def test_no_new_coverage_stops_extension(self):

@@ -145,7 +145,8 @@ def run_for_folder(folder, *, rootfs: str | None = None,
                    dynamic_kwargs: dict | None = None,
                    probe_reachability: bool = False,
                    reachability_max_rows: int | None = 1,
-                   sink_categories=None, auto_endpoint: bool = False) -> dict:
+                   sink_categories=None, auto_endpoint: bool = False,
+                   knowledge_path: str | None = None) -> dict:
     folder = Path(folder)
     dynamic_path = folder / "dynamic.json"
     dkw = dict(dynamic_kwargs or {})
@@ -278,7 +279,16 @@ def run_for_folder(folder, *, rootfs: str | None = None,
             dfilter=dfilter, include_known_positive=True, prioritize=True, log=log)
         if sink_categories is not None:
             coverage_kwargs["sink_categories"] = tuple(sink_categories)
+        knowledge = None
+        if knowledge_path:
+            from mango.dynamic.repair_knowledge import RepairKnowledge
+            knowledge = RepairKnowledge(knowledge_path)
+            coverage_kwargs["knowledge"] = knowledge
         coverage = dynamic_coverage_feedback.run_for_folder(folder, **coverage_kwargs)
+        if knowledge is not None:
+            from mango.dynamic import mutation_knowledge
+            mutation_knowledge.record_feedback(knowledge, coverage)
+            knowledge.save()
     finally:
         if cfmd_proc is not None:
             runtime_env.stop_process(cfmd_proc)
@@ -347,6 +357,8 @@ def main(argv=None) -> int:
     p.add_argument("--sink-categories",
                    help="comma-separated coverage-feedback sink categories (default bof)")
     p.add_argument("--auto-endpoint", action="store_true")
+    p.add_argument("--mutation-knowledge",
+                   help="persistent RepairKnowledge JSON for mutation strategies")
     args = p.parse_args(argv)
     dkw = {}
     for kn, an in (("arch", "arch"), ("bootstrap_path", "bootstrap"),
@@ -367,7 +379,8 @@ def main(argv=None) -> int:
         run_dynamic=args.run_dynamic, host=args.host, port=args.port,
         dynamic_kwargs=dkw, probe_reachability=args.reachability,
         reachability_max_rows=args.reachability_max_rows,
-        sink_categories=sink_categories, auto_endpoint=args.auto_endpoint)
+        sink_categories=sink_categories, auto_endpoint=args.auto_endpoint,
+        knowledge_path=args.mutation_knowledge)
     print(json.dumps({"status": result["status"],
                       "positive_chains": result["positive_chains"],
                       "dynamic_verdicts": result.get("dynamic_verdicts"),

@@ -17,6 +17,7 @@ from pathlib import Path
 from mango.dynamic import dynamic_coverage
 from mango.dynamic import dynamic_rules
 from mango.dynamic import path_priority
+from mango.dynamic import mutation_knowledge
 from mango.dynamic.request_oracle import schema_hints, typed_variants
 
 SCHEMA = "mango-coverage-feedback/1"
@@ -107,6 +108,7 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                    verdicts=("dynamic_no_crash", "dynamic_unverified"),
                    write: bool = True, include_known_positive: bool = False,
                    sink_categories=("bof",), prioritize: bool = False,
+                   knowledge=None,
                    log=print) -> dict:
     folder = Path(folder)
     dynamic = json.loads((folder / "dynamic.json").read_text(encoding="utf-8"))
@@ -165,6 +167,10 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
         doc = {"chain_index": index, "function": result.get("function"),
                "original_verdict": result.get("verdict"), "source_param": result.get("source_param"),
                "base_length": len(value), "steps": [], "positive": False}
+        signature = mutation_knowledge.mutation_signature(result)
+        doc["failure_signature"] = signature
+        doc["strategy_order"] = mutation_knowledge.strategy_order(
+            signature, knowledge)
         if index in priorities:
             doc["priority"] = priorities[index]
         log(f"    coverage-feedback {result.get('function')} chain {index}: "
