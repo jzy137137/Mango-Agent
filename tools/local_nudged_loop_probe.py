@@ -57,7 +57,7 @@ insufficient_evidence = capacity/source/helper/capacity-length relation is missi
 Do NOT claim a confirmed exploit. You may finish only after at least one real tool call; if the evidence is already sufficient after that call, finish supported with a short evidence-based summary."""
 
 
-def call_local(base, model, messages, timeout=180):
+def call_local(base, model, messages, timeout=int(os.environ.get('LOCAL_TIMEOUT') or 300)):
     payload = {'model': model, 'messages': messages, 'temperature': 0.0,
                'max_tokens': 900, 'response_format': {'type': 'json_object'}}
     req = urllib.request.Request(base.rstrip('/') + '/chat/completions',

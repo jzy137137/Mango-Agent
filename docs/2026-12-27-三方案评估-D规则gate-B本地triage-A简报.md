@@ -678,3 +678,45 @@ anti-downgrade=1：
 记录：`bench/ac20-local-nudged-loop-probe-{7b-compact,7b-compact2,7b-compact-anti,14b-compact,14b-sorted-pptps,14b-compact-sorted,14b-compact-anti}-20261227.json`；
 模型：main/local-model/models/qwen2.5-14b-instruct（8.99GB，未入 git）。
 
+---
+
+## 19. 14B strict + compact 全量30结果（2026-12-27 晚，约89分钟）
+
+配置：Qwen2.5-14B-Instruct Q4_K_M，`-ngl24` + CPU offload，`evidence_card`（容量链优先），
+strict（anti-downgrade=0），1 次工具调用，0 在线 API。
+
+```text
+全量30：finished 26/30；tool_call_cases 28/30（总28次工具调用）；0 finish_rejected
+errors 4：formWanParameterSetting(timeout)、formSetMacFilterCfg(timeout)、
+          fromSetSysTime(ConnectionReset)、formSetRebootTimer(connection refused，末尾server退出)
+truth_supported 8/14 = 57.14%（setSchedWifi、fromSetWifiGusetBasic、fromAdvSetMacMtuWan、
+  saveParentControlInfo 被 strict 判 insufficient；fromSetSysTime、formSetRebootTimer 因错误 no_finish）
+non_truth_supported 7/16；precision 8/15 = 53.33%
+耗时 5341.1s（约89分钟；mean178s/case）；local tokens 101,531
++rule keep：truth8、non3（formSetQosBand、formSetVirtualSer、fromSetIpMacBind 3个父handler）、
+  precision 8/11=72.73%、recall42.11%；handler TP11、FP0、precision100%、recall57.89%
+```
+
+对比：
+
+| 方案 | truth | non | precision | handler | 成本 |
+|---|---:|---:|---:|---|---:|
+| 在线 A+ full（best） | 14/19 | 9 | 60.87% | 18/19=94.74%，78.26% | ¥0.85 |
+| 7B 1tool + rule | 13/19 | 9 | 59.09% | 17/19=89.47%，77.27% | 0 API，14.5min |
+| **14B strict full** | **8/19** | 7（rule后3） | 53.33%（rule后72.73%） | 11/19=57.89%，rule后100% | 0 API，89min |
+
+结论：
+
+```text
+✗ 8例的 truth4/4、non0/4 没有在全量复现；full strict 过度保守，丢6个 truth
+✗ 14B strict + rule：精度高（handler 100%）但召回只有8/14（function）/11/19（handler），
+  不如在线 A+ 和 7B+rule；89分钟也较慢
+✗ 4例错误（2 truth、2 non）来自超时/末尾server连接；即使补回也可能 truth10/14，仍低
+→ 本地 loop 目前还不能替代在线 A+；
+  7B 1tool+rule 是本地召回/时间更好的折中（13/14? 实际13/19、59.09%）；
+  14B anti 模式（8例 truth4/4、non2/4）没跑全量，可能召回更高但误报也高；
+  下一步要提召回：放宽 strict / 在 evidence_card 里补全 missing 证据，或 14B anti 全量。
+```
+
+记录：`bench/ac20-local-nudged-loop-probe-14b-compact-sorted-all30-20261227.json`
+
