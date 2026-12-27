@@ -81,7 +81,7 @@ def _port_open(host: str, port: int) -> bool:
 
 
 def _boot_dir816l(case: dict, log=print) -> None:
-    script = _path(case.get("boot_script", "${REPO}/runs/dir816l_rcs_boot.sh"))
+    script = _path(case.get("boot_script", "${REPO}/cases/dir816l_rcs_boot.sh"))
     env = dict(os.environ)
     env["DIR816L_ROOTFS"] = str(_path(case["rootfs"]))
     log(f"[run_case] starting DIR-816L rcS: {script.name}")
