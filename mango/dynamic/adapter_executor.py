@@ -12,6 +12,7 @@ import base64
 import http.client
 import json
 import os
+import re
 import signal
 import shutil
 import socket
@@ -22,6 +23,15 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 from mango.dynamic.runtime_agent import DirectorySnapshot
+
+
+def _expand_process_env(values: dict, base: dict) -> dict:
+    """Expand $PATH/${PATH} in adapter process env instead of literal values."""
+    def replace(match):
+        return str(base.get(match.group(1) or match.group(2), ""))
+    return {str(k): re.sub(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))",
+                           replace, str(v))
+            for k, v in values.items()}
 
 
 class AdapterStepError(RuntimeError):
@@ -408,7 +418,7 @@ class AdapterExecutor:
     def step_chroot_exec(self, args):
         argv = args.get("argv") or []
         env = dict(os.environ)
-        env.update({str(k): str(v) for k, v in (args.get("env") or {}).items()})
+        env.update(_expand_process_env(args.get("env") or {}, os.environ))
         result = subprocess.run(self._qemu_args(argv), capture_output=True,
                                 text=True, timeout=self.timeout, env=env)
         if args.get("stdout_to"):
@@ -425,7 +435,7 @@ class AdapterExecutor:
         log = tempfile.NamedTemporaryFile(prefix="adapter-proc-", suffix=".log",
                                           delete=False)
         env = dict(os.environ)
-        env.update({str(k): str(v) for k, v in (args.get("env") or {}).items()})
+        env.update(_expand_process_env(args.get("env") or {}, os.environ))
         cwd = args.get("cwd")
         host_cwd = None
         if cwd:

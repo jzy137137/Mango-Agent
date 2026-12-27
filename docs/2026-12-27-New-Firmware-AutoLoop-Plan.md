@@ -23,3 +23,5 @@
 - 2026-12-27 R9: fresh proposed adapter -> AutoRepairLoop via SSH reverse tunnel; LLM repair timed out at 900s (log only attempt1); no accepted yet.
 
 - 2026-12-27 R10: tried online DeepSeek via DPAPI key on host + SSH remote AdapterExecutor; 4 rounds/3 calls budget_exhausted, all failed with FileNotFoundError chroot from literal PATH="$PATH:/etc/ath".
+
+- 2026-12-27 R11: env PATH expansion fix in AdapterExecutor; online DeepSeek progressed past chroot, 4 rounds to rcS rc1 / wait timeout / httpd SIGSEGV; budget_exhausted, not accepted.

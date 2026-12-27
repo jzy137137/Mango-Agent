@@ -1,0 +1,1020 @@
+{
+  "status": "budget_exhausted",
+  "rounds": 4,
+  "elapsed_s": 32.4,
+  "adapter": {
+    "name": "HTTP Service Bootstrap",
+    "goal": "Start the main HTTP service and satisfy its runtime dependencies.",
+    "probe": [
+      {
+        "name": "Check HTTP Service Binary",
+        "kind": "wait_path",
+        "args": {
+          "path": "sbin/httpd",
+          "timeout": 5
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "Ensure Dummy Interface",
+        "description": "Ensure a dummy interface is created for the HTTP service.",
+        "preconditions": [
+          {
+            "name": "HTTP Service Binary Exists",
+            "kind": "wait_path",
+            "args": {
+              "path": "sbin/httpd",
+              "timeout": 5
+            }
+          }
+        ],
+        "effect": "Creates a dummy interface for the HTTP service.",
+        "steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "dummy0",
+              "cidr": "192.168.1.1/24"
+            }
+          }
+        ],
+        "evidence": [
+          "etc/rc.d/rc.network"
+        ]
+      },
+      {
+        "name": "Start HTTP Service Directly",
+        "description": "Start the HTTP service binary directly instead of via rcS.",
+        "preconditions": [
+          {
+            "name": "HTTP Service Binary Exists",
+            "kind": "wait_path",
+            "args": {
+              "path": "sbin/httpd",
+              "timeout": 5
+            }
+          }
+        ],
+        "effect": "Starts the HTTP service directly.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "sbin/httpd"
+              ],
+              "env": {
+                "PATH": "/usr/sbin:/usr/bin:/sbin:/bin:/etc/ath"
+              }
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd"
+        ]
+      },
+      {
+        "name": "Wait for HTTP Service",
+        "description": "Wait for the HTTP service to start.",
+        "preconditions": [
+          {
+            "name": "HTTP Service Binary Exists",
+            "kind": "wait_path",
+            "args": {
+              "path": "sbin/httpd",
+              "timeout": 5
+            }
+          }
+        ],
+        "effect": "Waits for the HTTP service to start.",
+        "steps": [
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.1.1"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/httpd"
+        ]
+      },
+      {
+        "name": "Check Login Page",
+        "description": "Check if the login page is accessible.",
+        "preconditions": [
+          {
+            "name": "HTTP Service Running",
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.1.1"
+            }
+          }
+        ],
+        "effect": "Checks if the login page is accessible.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/www/login.asp",
+              "port": 80,
+              "host": "192.168.1.1",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "www/login.asp"
+        ]
+      }
+    ],
+    "acceptance": [
+      {
+        "kind": "http_body_contains",
+        "text": "index.asp"
+      },
+      {
+        "kind": "file_exists",
+        "path": "/tmp"
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "HTTP Service Bootstrap",
+        "goal": "Start the main HTTP service and satisfy its runtime dependencies.",
+        "probe": [
+          {
+            "name": "Check HTTP Service Binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "sbin/httpd",
+              "timeout": 5
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "Ensure Dummy Interface",
+            "description": "Ensure a dummy interface is created for the HTTP service.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Creates a dummy interface for the HTTP service.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "dummy0",
+                  "cidr": "192.168.1.1/24"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rc.network"
+            ]
+          },
+          {
+            "name": "Start HTTP Service via rcS",
+            "description": "Start the HTTP service using the rcS script.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Starts the HTTP service via the rcS script.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "etc/rc.d/rcS"
+                  ],
+                  "env": {
+                    "PATH": "$PATH:/etc/ath"
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS"
+            ]
+          },
+          {
+            "name": "Wait for HTTP Service",
+            "description": "Wait for the HTTP service to start.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Waits for the HTTP service to start.",
+            "steps": [
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS"
+            ]
+          },
+          {
+            "name": "Check Login Page",
+            "description": "Check if the login page is accessible.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Running",
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "effect": "Checks if the login page is accessible.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/www/login.asp",
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "evidence": [
+              "www/login.asp"
+            ]
+          }
+        ],
+        "acceptance": [
+          {
+            "kind": "http_body_contains",
+            "text": "index.asp"
+          },
+          {
+            "kind": "file_exists",
+            "path": "/tmp"
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.6,
+        "failed_action": "Start HTTP Service via rcS",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "Ensure Dummy Interface",
+            "step_index": 0,
+            "step": {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "dummy0",
+                "cidr": "192.168.1.1/24"
+              }
+            },
+            "result": {
+              "ok": true,
+              "interface": "dummy0",
+              "cidr": "192.168.1.1/24",
+              "created": true
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "Start HTTP Service via rcS",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "etc/rc.d/rcS"
+                ],
+                "env": {
+                  "PATH": "$PATH:/etc/ath"
+                }
+              }
+            },
+            "result": {
+              "ok": false,
+              "pid": 4382,
+              "returncode": 1,
+              "daemonized": false,
+              "output": ""
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 4382,
+            "returncode": 1,
+            "output": ""
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 1,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"{'ok': False, 'pid': 4382, 'returncode': 1, 'daemonized': False, 'output': ''}\", \"failed_action\": \"Start HTTP Service via rcS\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "repeated_signature": false
+    },
+    {
+      "round": 2,
+      "adapter": {
+        "name": "HTTP Service Bootstrap",
+        "goal": "Start the main HTTP service and satisfy its runtime dependencies.",
+        "probe": [
+          {
+            "name": "Check HTTP Service Binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "sbin/httpd",
+              "timeout": 5
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "Ensure Dummy Interface",
+            "description": "Ensure a dummy interface is created for the HTTP service.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Creates a dummy interface for the HTTP service.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "dummy0",
+                  "cidr": "192.168.1.1/24"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rc.network"
+            ]
+          },
+          {
+            "name": "Start HTTP Service Directly",
+            "description": "Start the HTTP service binary directly instead of via rcS.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Starts the HTTP service directly.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "sbin/httpd"
+                  ],
+                  "env": {
+                    "PATH": "/usr/sbin:/usr/bin:/sbin:/bin:/etc/ath"
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd"
+            ]
+          },
+          {
+            "name": "Wait for HTTP Service",
+            "description": "Wait for the HTTP service to start.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Waits for the HTTP service to start.",
+            "steps": [
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd"
+            ]
+          },
+          {
+            "name": "Check Login Page",
+            "description": "Check if the login page is accessible.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Running",
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "effect": "Checks if the login page is accessible.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/www/login.asp",
+                  "port": 80,
+                  "host": "192.168.1.1",
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "www/login.asp"
+            ]
+          }
+        ],
+        "acceptance": [
+          {
+            "kind": "http_body_contains",
+            "text": "index.asp"
+          },
+          {
+            "kind": "file_exists",
+            "path": "/tmp"
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 10.7,
+        "failed_action": "Wait for HTTP Service",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "Ensure Dummy Interface",
+            "step_index": 0,
+            "step": {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "dummy0",
+                "cidr": "192.168.1.1/24"
+              }
+            },
+            "result": {
+              "ok": true,
+              "interface": "dummy0",
+              "cidr": "192.168.1.1/24",
+              "created": true
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "Start HTTP Service Directly",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "sbin/httpd"
+                ],
+                "env": {
+                  "PATH": "/usr/sbin:/usr/bin:/sbin:/bin:/etc/ath"
+                }
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 4515,
+              "log": "/tmp/adapter-proc-07e2b1fb.log"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "Wait for HTTP Service",
+            "step_index": 0,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.1.1"
+              }
+            },
+            "result": {
+              "ok": false,
+              "port": 80,
+              "error": "port timed out"
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 4515,
+            "returncode": -11,
+            "output": "qemu: uncaught target signal 11 (Segmentation fault) - core dumped\n"
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 2,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"Wait for HTTP Service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+      "repeated_signature": false
+    },
+    {
+      "round": 3,
+      "adapter": {
+        "name": "HTTP Service Bootstrap",
+        "goal": "Start the main HTTP service and satisfy its runtime dependencies.",
+        "probe": [
+          {
+            "name": "Check HTTP Service Binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "sbin/httpd",
+              "timeout": 5
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "Ensure Dummy Interface",
+            "description": "Ensure a dummy interface is created for the HTTP service.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Creates a dummy interface for the HTTP service.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "dummy0",
+                  "cidr": "192.168.1.1/24"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rc.network"
+            ]
+          },
+          {
+            "name": "Start HTTP Service Directly",
+            "description": "Start the HTTP service binary directly instead of via rcS.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Starts the HTTP service directly.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "sbin/httpd"
+                  ],
+                  "env": {
+                    "PATH": "/usr/sbin:/usr/bin:/sbin:/bin:/etc/ath"
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd"
+            ]
+          },
+          {
+            "name": "Wait for HTTP Service",
+            "description": "Wait for the HTTP service to start.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Waits for the HTTP service to start.",
+            "steps": [
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd"
+            ]
+          },
+          {
+            "name": "Check Login Page",
+            "description": "Check if the login page is accessible.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Running",
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "effect": "Checks if the login page is accessible.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/www/login.asp",
+                  "port": 80,
+                  "host": "192.168.1.1",
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "www/login.asp"
+            ]
+          }
+        ],
+        "acceptance": [
+          {
+            "kind": "http_body_contains",
+            "text": "index.asp"
+          },
+          {
+            "kind": "file_exists",
+            "path": "/tmp"
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.6,
+        "failed_action": "Start HTTP Service Directly",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "Ensure Dummy Interface",
+            "step_index": 0,
+            "step": {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "dummy0",
+                "cidr": "192.168.1.1/24"
+              }
+            },
+            "result": {
+              "ok": true,
+              "interface": "dummy0",
+              "cidr": "192.168.1.1/24",
+              "created": true
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "Start HTTP Service Directly",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "sbin/httpd"
+                ],
+                "env": {
+                  "PATH": "/usr/sbin:/usr/bin:/sbin:/bin:/etc/ath"
+                }
+              }
+            },
+            "result": {
+              "ok": false,
+              "pid": 4655,
+              "returncode": -11,
+              "daemonized": false,
+              "output": "qemu: uncaught target signal 11 (Segmentation fault) - core dumped\n"
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 4655,
+            "returncode": -11,
+            "output": "qemu: uncaught target signal 11 (Segmentation fault) - core dumped\n"
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 3,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"qemu: uncaught target signal 11 (Segmentation fault) - core dumped\\n\", \"failed_action\": \"Start HTTP Service Directly\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "repeated_signature": false
+    },
+    {
+      "round": 4,
+      "adapter": {
+        "name": "HTTP Service Bootstrap",
+        "goal": "Start the main HTTP service and satisfy its runtime dependencies.",
+        "probe": [
+          {
+            "name": "Check HTTP Service Binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "sbin/httpd",
+              "timeout": 5
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "Ensure Dummy Interface",
+            "description": "Ensure a dummy interface is created for the HTTP service.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Creates a dummy interface for the HTTP service.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "dummy0",
+                  "cidr": "192.168.1.1/24"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rc.network"
+            ]
+          },
+          {
+            "name": "Start HTTP Service Directly",
+            "description": "Start the HTTP service binary directly instead of via rcS.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Starts the HTTP service directly.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "sbin/httpd"
+                  ],
+                  "env": {
+                    "PATH": "/usr/sbin:/usr/bin:/sbin:/bin:/etc/ath"
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd"
+            ]
+          },
+          {
+            "name": "Wait for HTTP Service",
+            "description": "Wait for the HTTP service to start.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Waits for the HTTP service to start.",
+            "steps": [
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "evidence": [
+              "sbin/httpd"
+            ]
+          },
+          {
+            "name": "Check Login Page",
+            "description": "Check if the login page is accessible.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Running",
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "effect": "Checks if the login page is accessible.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/www/login.asp",
+                  "port": 80,
+                  "host": "192.168.1.1",
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "www/login.asp"
+            ]
+          }
+        ],
+        "acceptance": [
+          {
+            "kind": "http_body_contains",
+            "text": "index.asp"
+          },
+          {
+            "kind": "file_exists",
+            "path": "/tmp"
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.6,
+        "failed_action": "Start HTTP Service Directly",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "Ensure Dummy Interface",
+            "step_index": 0,
+            "step": {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "dummy0",
+                "cidr": "192.168.1.1/24"
+              }
+            },
+            "result": {
+              "ok": true,
+              "interface": "dummy0",
+              "cidr": "192.168.1.1/24",
+              "created": true
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "Start HTTP Service Directly",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "sbin/httpd"
+                ],
+                "env": {
+                  "PATH": "/usr/sbin:/usr/bin:/sbin:/bin:/etc/ath"
+                }
+              }
+            },
+            "result": {
+              "ok": false,
+              "pid": 4789,
+              "returncode": -11,
+              "daemonized": false,
+              "output": "qemu: uncaught target signal 11 (Segmentation fault) - core dumped\n"
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 4789,
+            "returncode": -11,
+            "output": "qemu: uncaught target signal 11 (Segmentation fault) - core dumped\n"
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 4,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"qemu: uncaught target signal 11 (Segmentation fault) - core dumped\\n\", \"failed_action\": \"Start HTTP Service Directly\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "repeated_signature": true
+    }
+  ],
+  "repair_history": [
+    {
+      "round": 1,
+      "failure_signature": "{\"detail\": \"{'ok': False, 'pid': 4382, 'returncode': 1, 'daemonized': False, 'output': ''}\", \"failed_action\": \"Start HTTP Service via rcS\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "failed_action": "Start HTTP Service via rcS",
+      "status": "step_failed",
+      "repeated": false
+    },
+    {
+      "round": 2,
+      "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"Wait for HTTP Service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+      "failed_action": "Wait for HTTP Service",
+      "status": "step_failed",
+      "repeated": false
+    },
+    {
+      "round": 3,
+      "failure_signature": "{\"detail\": \"qemu: uncaught target signal 11 (Segmentation fault) - core dumped\\n\", \"failed_action\": \"Start HTTP Service Directly\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "failed_action": "Start HTTP Service Directly",
+      "status": "step_failed",
+      "repeated": false
+    },
+    {
+      "round": 4,
+      "failure_signature": "{\"detail\": \"qemu: uncaught target signal 11 (Segmentation fault) - core dumped\\n\", \"failed_action\": \"Start HTTP Service Directly\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "failed_action": "Start HTTP Service Directly",
+      "status": "step_failed",
+      "repeated": true
+    }
+  ]
+}
