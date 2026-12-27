@@ -119,6 +119,21 @@ def ensure_host_address(host: str, log=print) -> bool:
         return False
 
 
+def ensure_multicast_route(interface: str = "br0", log=print) -> bool:
+    """DIR816L UPnP SSDP needs a multicast route; add it if absent."""
+    try:
+        routes = _run(["ip", "-o", "route", "show"]).stdout or ""
+        if "224.0.0.0/4" in routes and f"dev {interface}" in routes:
+            return False
+        result = _run(["ip", "route", "replace", "224.0.0.0/4", "dev", interface])
+        if getattr(result, "returncode", 1) == 0:
+            log(f"[runtime-env] multicast route 224.0.0.0/4 -> {interface}")
+            return True
+    except Exception:                                      # noqa: BLE001
+        pass
+    return False
+
+
 def ensure_proc_mounts(rootfs, log=print) -> None:
     """Mount proc/sys inside rootfs when not already mounted (Linux root)."""
     root = Path(rootfs)

@@ -48,6 +48,20 @@ class TestRuntimeEnv(unittest.TestCase):
             self.assertFalse(runtime_env.ensure_host_address("127.0.0.1"))
             run.assert_not_called()
 
+    def test_multicast_route_is_added_once(self):
+        with mock.patch.object(runtime_env, "_run") as run:
+            run.side_effect = [mock.Mock(stdout=""), mock.Mock(returncode=0)]
+            self.assertTrue(runtime_env.ensure_multicast_route(
+                "br0", log=lambda *a: None))
+        self.assertEqual(run.call_args.args[0],
+                         ["ip", "route", "replace", "224.0.0.0/4", "dev", "br0"])
+        with mock.patch.object(runtime_env, "_run",
+                               return_value=mock.Mock(
+                                   stdout="224.0.0.0/4 dev br0 scope link\n")) as run2:
+            self.assertFalse(runtime_env.ensure_multicast_route(
+                "br0", log=lambda *a: None))
+        self.assertEqual(run2.call_count, 1)
+
     def test_qemu_env_adds_nvram_preload(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -228,6 +228,9 @@ def run_for_folder(folder, *, rootfs: str | None = None,
         if host not in ("127.0.0.1", "localhost"):
             env_event["host_address_changed"] = runtime_env.ensure_host_address(
                 host, log=log)
+            if dkw.get("use_recipes") and str(host).startswith("192.168.0."):
+                env_event["multicast_route_changed"] = (
+                    runtime_env.ensure_multicast_route("br0", log=log))
         runtime_env.ensure_proc_mounts(rootfs, log=log)
         if port and not dkw.get("external_service"):
             env_event["stale_qemu_httpd_pids"] = runtime_env.clear_stale_qemu_httpd(
