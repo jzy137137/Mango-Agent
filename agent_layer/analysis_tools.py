@@ -67,6 +67,7 @@ TOOLS = {
     'extract_chains': {'address'},
     'classify_source': {'name'},
     'entry_role': {'name'},
+    'case_brief': {'address'},
     'config_write_path': {'key'},
     'candidate_queue': {'focus', 'offset', 'count'},
     'map_endpoints': {'address'},
@@ -332,6 +333,82 @@ def _backward_slices(ida, args):
             'count': len(rows), 'slices': rows[:20]}
 
 
+def _case_brief(ida, args):
+    """Compact deterministic evidence brief for the A+ one-shot verifier.
+
+    Returns the candidate role, top chains (strong sinks first), sink/via
+    details, and a few decompile snippet lines (sink line first, then target
+    array declarations for capacity).  No LLM is involved.
+    """
+    from_case = _function_body(ida, args['address'])
+    address = from_case['address']
+    name = from_case['name']
+    ch = _extract_chains(ida, {'address': address})
+    chains = ch.get('chains') or []
+    role = ((_entry_role(ida, {'name': name}) or {}).get('role') or {})
+    top = []
+    for c in sorted(chains, key=_sink_priority)[:4]:
+        src = c.get('source') or {}
+        sink = c.get('sink') or {}
+        row = {
+            'source': src.get('api'), 'source_kind': src.get('kind'),
+            'source_param': src.get('source_param') or src.get('param'),
+            'sink': sink.get('api'), 'sink_helper': sink.get('helper'),
+            'via': sink.get('via'), 'sink_category': sink.get('sink_category'),
+        }
+        mw = c.get('memory_write') or {}
+        if mw:
+            dest = mw.get('destination') if isinstance(mw.get('destination'), dict) else {}
+            row['memory_write'] = {
+                'capacity_bytes': dest.get('capacity_bytes'),
+                'length_expression': str(mw.get('length_expression') or '')[:160],
+            }
+        if c.get('validated'):
+            row['validated'] = c.get('validated')
+        # snippets: sink line first, then via lines, then capacity declarations
+        helper = str(sink.get('helper') or name)
+        try:
+            if helper in ('', name):
+                code = from_case['code']
+            else:
+                target = _resolve_symbol(ida, helper)
+                code = _function_body(ida, target['address'])['code'] if target else ''
+        except Exception:  # noqa: BLE001
+            code = ''
+        picked = []
+        for line in (code or '').splitlines():
+            text = line.strip()
+            if sink.get('api') and str(sink.get('api')) in text and text not in picked:
+                picked.append(text[:220])
+            if len(picked) >= 3:
+                break
+        if len(picked) < 3 and sink.get('via'):
+            for line in (code or '').splitlines():
+                text = line.strip()
+                if str(sink.get('via')) in text and text not in picked:
+                    picked.append(text[:220])
+                if len(picked) >= 3:
+                    break
+        if picked:
+            for ident in re.findall(r'\b([A-Za-z_]\w*)\b', picked[0]):
+                for line in (code or '').splitlines():
+                    text = line.strip()
+                    if ident in text and '[' in text and ']' in text and text not in picked:
+                        picked.append(text[:220])
+                        break
+                if len(picked) >= 5:
+                    break
+        row['snippet'] = picked
+        top.append(row)
+    brief = {'candidate': {'name': name, 'address': address},
+             'entry_role': role.get('role'), 'chain_count': len(chains),
+             'chains_top': top}
+    return {'tool': 'case_brief', 'address': address, 'name': name,
+            'brief': brief,
+            'note': ('Deterministic evidence brief; snippets are excerpts, '
+                     'original evidence remains in the ledger.')}
+
+
 def _config_write_path(ida, args):
     """Find request handlers that write a config key (e.g. SetValue("lan.ip", ...)).
 
@@ -447,6 +524,8 @@ def execute(ida, tool, args):
         return _classify_source(ida, args)
     if tool == 'entry_role':
         return _entry_role(ida, args)
+    if tool == 'case_brief':
+        return _case_brief(ida, args)
     if tool == 'config_write_path':
         return _config_write_path(ida, args)
     if tool == 'candidate_queue':

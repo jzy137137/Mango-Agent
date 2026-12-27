@@ -119,3 +119,52 @@ A 几轮小样本（含 earlier 4/7 例试跑）约 90k online tokens 量级；
 余额查询此轮超时（此前 8.37）；未跑 full。
 本轮 D/B 离线（0 API）；A+ 最终 7 例 7,937 tokens。
 ```
+
+---
+
+## 7. A+ 正式模式实现与集成 pilot（2026-12-27 下午）
+
+在 `agent/online-deepseek` 实现了 A+ 模式（默认关闭）：
+
+```text
+config: config.ghidra.ac20.brief.json
+  case_brief.enabled=true；max_chains=4；snippets=true；deep_chains=true；
+  accept_statuses=["supported"]；min_confidence="medium"
+流程：
+  1) record case_brief（确定性：entry_role + top4 链 + sink 行/数组声明片段）
+  2) one-shot 在线 verifier（不跑工具循环）
+  3) 只有：brief guard 通过（handler + request-derived risky-sink chain）、
+     verdict=supported、confidence>=medium → 直接完成（review finding 引用 case_brief evidence id）
+  4) 其余（insufficient/contradicted/low confidence/parse error/brief guard 失败）→
+     fallback 完整在线 agent loop（保留已有 brief evidence，在线预算追加）
+代码：
+  agent_layer/analysis_tools.py: case_brief 工具
+  agent.py: _case_brief_guard / _parse_case_brief_verdict / _case_brief_accept / run_case_brief_loop
+            run_api 分派；request_packet 注入 case_brief_fallback；report 增加 case_brief
+  test_case_brief_mode.py（5 个测试）；全量 588 tests OK
+```
+
+### 集成 pilot（3 个 truth，真实在线 API；不跑 full）
+
+| 候选 | 模式 | rounds/tools | tokens | 结果 | 旧 full online tokens |
+|---|---|---:|---:|---|---:|
+| formSetFirewallCfg | one-shot accepted | 0/4 | **1,209** | supported | 14,569 |
+| GetParentControlInfo | one-shot accepted | 0/4 | **1,550** | supported | 17,608 |
+| fromSetWirelessRepeat | one-shot insufficient → fallback loop（4轮/13工具） | 4/13 | **50,776**（brief 911 + online ~49,865） | supported | 43,557 |
+| **合计** | | | **53,535** | **3/3 truth** | **75,734（-29.3%）** |
+
+关键观察：
+- 两个可被 brief 直接支持的 case：one-shot 1.2–1.6k tokens，约为旧 full 的 8–9%（单 case 节省 >91%）；
+- fromSetWirelessRepeat：brief 未建立 source→via 关系 → 正确 fallback，在线仍 supported；
+  fallback 因先付了 brief 911 tokens 且在线重建部分上下文，比旧 full 略贵（50,776 vs 43,557，+16.6%）；
+- 合计 3 例仍 -29.3%；若 fallback 比例更低（扩展后 A+ 可覆盖更多），节省更大。
+
+### 后续
+
+```text
+- 修复 fromSetWirelessRepeat 的 brief：要包含 websGetVar source 行/链来源，减少 fallback；
+- 扩到 20–30 例（含 negatives / baseline miss），统计 one-shot 接受率、fallback 率、总 tokens；
+- A+ 正式模式已默认关闭（case_brief.enabled=false），需要显式 config.ghidra.ac20.brief.json；
+- 当前只对 truth 做小测，没有 full；余额查询可能超时，未算精确账单。
+```
+

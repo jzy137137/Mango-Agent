@@ -1,0 +1,101 @@
+import json
+import unittest
+from unittest import mock
+
+import agent
+
+
+GOOD_BRIEF = {
+    'candidate': {'name': 'cand', 'address': '0x1234'},
+    'entry_role': 'handler', 'chain_count': 2,
+    'chains_top': [{'source': 'websGetVar', 'source_kind': 'external_input_candidate',
+                    'source_param': 'p', 'sink': 'strcpy',
+                    'sink_helper': 'cand', 'via': 'v', 'sink_category': 'bof'}],
+}
+
+
+class CaseBriefModeTest(unittest.TestCase):
+    def setUp(self):
+        self.config = {
+            'case_brief': {'enabled': True, 'accept_statuses': ['supported'],
+                           'min_confidence': 'medium'},
+            'max_rounds': 4, 'max_tool_calls': 12,
+        }
+        self.state = {
+            'task': {'goal': '只分析候选函数 cand 0x1234'},
+            'evidence': [], 'seen': [], 'tool_calls': 0, 'round': 0,
+            'status': 'pending_model', 'protocol_feedback': [],
+        }
+
+    def test_guard_requires_handler_and_request_chain(self):
+        self.assertEqual(agent._case_brief_guard(GOOD_BRIEF), (True, 'ok'))
+        bad = dict(GOOD_BRIEF, entry_role='handler_callee')
+        self.assertEqual(agent._case_brief_guard(bad), (False, 'entry_role_not_handler'))
+        bad2 = dict(GOOD_BRIEF, chains_top=[{'source_kind': 'config', 'sink': 'printf'}])
+        self.assertFalse(agent._case_brief_guard(bad2)[0])
+
+    def test_parse_and_accept_verdict(self):
+        v = agent._parse_case_brief_verdict(json.dumps(
+            {'status': 'supported', 'confidence': 'medium', 'summary': 'ok',
+             'missing_evidence': ['x']}))
+        self.assertEqual(v['status'], 'supported')
+        self.assertEqual(agent._case_brief_accept(v, GOOD_BRIEF, self.config), (True, 'ok'))
+        low = dict(v, confidence='low')
+        self.assertEqual(agent._case_brief_accept(low, GOOD_BRIEF, self.config)[0], False)
+        self.assertTrue(agent._parse_case_brief_verdict('x {"status":"insufficient_evidence"} y')['status'])
+
+    def test_supported_verdict_finishes_with_brief_evidence(self):
+        record_result = {'ok': True, 'id': 'E0001', 'tool': 'case_brief',
+                         'result': {'tool': 'case_brief', 'brief': GOOD_BRIEF}}
+        with mock.patch.object(agent, 'record', return_value=record_result), \
+             mock.patch.object(agent, 'model_request', return_value=json.dumps(
+                 {'status': 'supported', 'confidence': 'medium',
+                  'summary': 'handler request chain', 'missing_evidence': ['runtime length']})), \
+             mock.patch.object(agent, 'run_loop') as run_loop:
+            agent.run_case_brief_loop(None, self.state, None, self.config)
+        run_loop.assert_not_called()
+        self.assertTrue(self.state['case_brief']['accepted'])
+        self.assertFalse(self.state['case_brief']['fallback'])
+        self.assertEqual(self.state['status'], 'completed')
+        self.assertEqual(self.state['review']['status'], 'supported')
+        self.assertEqual(self.state['review']['findings'][0]['evidence'][0]['id'], 'E0001')
+
+    def test_insufficient_verdict_falls_back_to_full_online_loop(self):
+        record_result = {'ok': True, 'id': 'E0001', 'tool': 'case_brief',
+                         'result': {'tool': 'case_brief', 'brief': GOOD_BRIEF}}
+        calls = []
+
+        def fake_loop(run_dir, state, ida, cfg):
+            calls.append((cfg.get('max_rounds'), cfg.get('max_tool_calls')))
+            state['status'] = 'completed'
+            state['review'] = {'status': 'insufficient_evidence', 'summary': 'fallback'}
+
+        with mock.patch.object(agent, 'record', return_value=record_result), \
+             mock.patch.object(agent, 'model_request', return_value=json.dumps(
+                 {'status': 'insufficient_evidence', 'confidence': 'medium',
+                  'summary': 'need more', 'missing_evidence': []})), \
+             mock.patch.object(agent, 'run_loop', side_effect=fake_loop):
+            agent.run_case_brief_loop(None, self.state, None, self.config)
+        self.assertEqual(calls, [(4, 12)])
+        self.assertTrue(self.state['case_brief']['fallback'])
+        self.assertEqual(self.state['case_brief']['fallback_reason'],
+                         'verifier_status:insufficient_evidence')
+        self.assertFalse(self.state['case_brief']['accepted'])
+
+    def test_bad_brief_guard_skips_online_one_shot(self):
+        bad = {'candidate': {'name': 'cand', 'address': '0x1234'},
+               'entry_role': 'handler_callee', 'chains_top': []}
+        record_result = {'ok': True, 'id': 'E0001', 'tool': 'case_brief',
+                         'result': {'tool': 'case_brief', 'brief': bad}}
+        with mock.patch.object(agent, 'record', return_value=record_result), \
+             mock.patch.object(agent, 'model_request') as req, \
+             mock.patch.object(agent, 'run_loop') as run_loop:
+            agent.run_case_brief_loop(None, self.state, None, self.config)
+        req.assert_not_called()
+        run_loop.assert_called_once()
+        self.assertTrue(self.state['case_brief']['fallback'])
+        self.assertTrue(self.state['case_brief']['fallback_reason'].startswith('brief_guard:'))
+
+
+if __name__ == '__main__':
+    unittest.main()
