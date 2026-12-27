@@ -71,6 +71,10 @@ classify_source(name) classifies a called function as request/config/unknown;
 entry_role(name) reports handler / handler_callee / unreachable.
 config_write_path(key) finds functions that call SetValue(key, ...) for an exact
 config key, with entry_role and request-API hints (config→command writer checks).
+static_rules(address) runs main-branch statement_taint + function_keep and returns
+rule-gate decision plus top chains (static evidence, not an automatic verdict);
+action_param_chains(address) / upload_flow(address) expose main static action-parameter
+and upload-filename chain engines; auth_logic(address) checks the HMAC-prefix auth rule.
 classify_source and entry_role take a function NAME; use function_by_name/function_at
 first if you only have an address.
 candidate_queue(focus, offset, count) lists callers of cmdi/overflow dangerous symbols;

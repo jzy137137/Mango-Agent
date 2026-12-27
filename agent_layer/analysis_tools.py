@@ -22,6 +22,17 @@ import helper_copy_rule
 import source_catalog
 import statement_taint
 
+# Static modules ported from main's mango.analysis / mango.rules (read-only).
+try:
+    from mango.analysis import action_param as main_action_param
+    from mango.analysis import upload_flow as main_upload_flow
+    from mango.analysis import auth_logic_rules as main_auth_logic
+    from mango.analysis import statement_taint as main_statement_taint
+    from mango.rules import function_keep as main_function_keep
+except Exception:  # pragma: no cover - keeps old agent tools usable without mango
+    main_action_param = main_upload_flow = main_auth_logic = None
+    main_statement_taint = main_function_keep = None
+
 # Evidence ordering for the model: memory-write/command sinks first, logging
 # printf last.  A handler can accumulate dozens of debug-printf chains; the
 # request packet has a char budget and truncates from the end, which previously
@@ -70,6 +81,10 @@ TOOLS = {
     'entry_role': {'name'},
     'case_brief': {'address'},
     'config_write_path': {'key'},
+    'static_rules': {'address'},
+    'action_param_chains': {'address'},
+    'upload_flow': {'address'},
+    'auth_logic': {'address'},
     'candidate_queue': {'focus', 'offset', 'count'},
     'map_endpoints': {'address'},
     'auth_profile': {'address'},
@@ -421,6 +436,86 @@ def _case_brief(ida, args):
                      'original evidence remains in the ledger.')}
 
 
+def _compact_chain(c):
+    src = c.get('source') or {}
+    sink = c.get('sink') or {}
+    row = {
+        'source': src.get('api'), 'source_kind': src.get('kind'),
+        'source_param': src.get('source_param') or src.get('param'),
+        'sink': sink.get('api'), 'sink_helper': sink.get('helper'),
+        'via': sink.get('via'), 'sink_category': sink.get('sink_category'),
+        'chain_engine': c.get('chain_engine') or 'mango',
+        'sink_verified': c.get('sink_verified'),
+        'validated': c.get('validated') or None,
+    }
+    mw = c.get('memory_write') or {}
+    if mw:
+        dest = mw.get('destination') if isinstance(mw.get('destination'), dict) else {}
+        row['memory_write'] = {
+            'capacity_bytes': dest.get('capacity_bytes'),
+            'length_expression': str(mw.get('length_expression') or '')[:160],
+        }
+    return row
+
+
+def _static_rules(ida, args):
+    """Main-branch static rule engine (statement_taint + function_keep)."""
+    if main_statement_taint is None or main_function_keep is None:
+        raise ValueError('main static modules are not available')
+    function = _function_body(ida, args['address'])
+    chains = main_statement_taint.analyze(ida, function['address'])
+    if not isinstance(chains, list):
+        chains = []
+    role = ((_entry_role(ida, {'name': function['name']}) or {}).get('role') or {})
+    fk = main_function_keep.build(chains, [], function['name'], function['address'],
+                                  context={'entry_role': role.get('role')})
+    rows = [_compact_chain(c) for c in sorted(chains, key=_sink_priority)[:10]]
+    return {'tool': 'static_rules', 'address': function['address'],
+            'name': function['name'], 'chain_count': len(chains),
+            'entry_role': role.get('role'),
+            'rule_gate': {
+                'decision': fk.get('decision'),
+                'confirmed': fk.get('confirmed'),
+                'keep_count': fk.get('keep_count'),
+                'review_count': fk.get('review_count'),
+                'demoted_count': fk.get('demoted_count'),
+                'filter_reason': fk.get('filter_reason') or '',
+            },
+            'chains_top': rows,
+            'note': ('main-branch statement_taint + function_keep evidence; '
+                     'rule decision is evidence, not an automatic verdict')}
+
+
+def _action_param_chains(ida, args):
+    if main_action_param is None:
+        raise ValueError('main action_param module is not available')
+    rows = main_action_param.analyze(ida, args['address']) or []
+    return {'tool': 'action_param_chains', 'address': str(args['address']),
+            'count': len(rows), 'chains': rows[:10],
+            'note': ('main static action-parameter chain analysis; empty means '
+                     'no action-parameter chain found by this engine')}
+
+
+def _upload_flow(ida, args):
+    if main_upload_flow is None:
+        raise ValueError('main upload_flow module is not available')
+    rows = main_upload_flow.analyze(ida, args['address']) or []
+    return {'tool': 'upload_flow', 'address': str(args['address']),
+            'count': len(rows), 'chains': rows[:10],
+            'note': ('main static upload-filename chain analysis; empty means '
+                     'no upload chain found by this engine')}
+
+
+def _auth_logic(ida, args):
+    if main_auth_logic is None:
+        raise ValueError('main auth_logic module is not available')
+    function = _function_body(ida, args['address'])
+    match = main_auth_logic.find_attacker_controlled_hmac_prefix_compare(function['code'])
+    return {'tool': 'auth_logic', 'address': function['address'],
+            'found': bool(match), 'match': match,
+            'note': 'main static auth-logic pattern (attacker-controlled HMAC prefix compare)'}
+
+
 def _config_write_path(ida, args):
     """Find request handlers that write a config key (e.g. SetValue("lan.ip", ...)).
 
@@ -538,6 +633,14 @@ def execute(ida, tool, args):
         return _entry_role(ida, args)
     if tool == 'case_brief':
         return _case_brief(ida, args)
+    if tool == 'static_rules':
+        return _static_rules(ida, args)
+    if tool == 'action_param_chains':
+        return _action_param_chains(ida, args)
+    if tool == 'upload_flow':
+        return _upload_flow(ida, args)
+    if tool == 'auth_logic':
+        return _auth_logic(ida, args)
     if tool == 'config_write_path':
         return _config_write_path(ida, args)
     if tool == 'candidate_queue':

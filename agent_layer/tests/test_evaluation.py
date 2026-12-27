@@ -17,7 +17,7 @@ class TestEvaluation(unittest.TestCase):
         self.assertEqual(metrics['executable'], 6)
         self.assertEqual(metrics['clarification_required'], 2)
         self.assertEqual(metrics['local_execute_violations'], 0)
-        self.assertEqual(metrics['baseline_tool_count'], 22)
+        self.assertEqual(metrics['baseline_tool_count'], 26)
 
     def test_ambiguous_scenario_is_not_executable(self):
         row = next(item for item in self.result['scenarios'] if item['id'] == 'ambiguous')
@@ -32,9 +32,9 @@ class TestEvaluation(unittest.TestCase):
 
     def test_review_row_narrows_the_baseline_surface(self):
         row = next(item for item in self.result['scenarios'] if item['id'] == 'review-results')
-        self.assertEqual(row['baseline_tools'], 22)
+        self.assertEqual(row['baseline_tools'], 26)
         self.assertEqual(row['routed_tools'], 16)
-        self.assertEqual(row['tool_reduction'], 6)
+        self.assertEqual(row['tool_reduction'], 10)
         self.assertEqual(row['baseline_tool_calls'], 16)
 
     def test_markdown_contains_table_and_metrics(self):
