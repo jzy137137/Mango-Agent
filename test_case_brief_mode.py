@@ -135,6 +135,26 @@ class CaseBriefModeTest(unittest.TestCase):
         self.assertTrue(self.state['case_brief']['fallback'])
         self.assertTrue(self.state['case_brief']['fallback_reason'].startswith('brief_guard:'))
 
+    def test_short_brief_second_verify_rejects_without_fallback(self):
+        record_result = {'ok': True, 'id': 'E0001', 'tool': 'case_brief',
+                         'result': {'tool': 'case_brief', 'brief': GOOD_BRIEF}}
+        cfg = dict(self.config)
+        cfg['case_brief'] = dict(cfg['case_brief'], second_verify={'enabled': True,
+                                                                   'max_chains': 2})
+        replies = [json.dumps({'status': 'supported', 'confidence': 'medium',
+                               'summary': 'first pass', 'missing_evidence': []}),
+                   json.dumps({'verified': False, 'confidence': 'high',
+                               'reason': 'capacity unclear', 'missing': ['capacity']})]
+        with mock.patch.object(agent, 'record', return_value=record_result), \
+             mock.patch.object(agent, 'model_request', side_effect=replies), \
+             mock.patch.object(agent, 'run_loop') as run_loop:
+            agent.run_case_brief_loop(None, self.state, None, cfg)
+        run_loop.assert_not_called()
+        self.assertTrue(self.state['case_brief']['second_verify_rejected'])
+        self.assertFalse(self.state['case_brief']['accepted'])
+        self.assertEqual(self.state['status'], 'completed')
+        self.assertEqual(self.state['review']['status'], 'insufficient_evidence')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -461,3 +461,23 @@ formSetMacFilterCfg ← sub_46A2AC
 
 记录：`bench/ac20-brief-full-static-handler-metrics-20261227.json`
 
+---
+
+## 14. 短链 second-verify 全量（不采用，已回退）
+
+对 `chain_count<=2` 的 accepted brief 加一次独立严格二次核对；二次验证 false 时直接判 insufficient、
+不 fallback。pilot（R7、formWifiBasicSet、FUN_0048c1d8、fromSetWirelessRepeat）：
+R7/FUN 被拒、formWifi/fromSetWireless 保留，tokens 6,951。但全量没复现：
+
+```text
+全量：121→prefilter91→API30；completed29/30；model_error0
+accepted 17 / fallback 13；truth 13/19=68.42%（丢 formSetRebootTimer）
+non-truth 9；precision 13/22 = 59.09%（比原 static full 60.87 更差）
+tokens 574,531（原369,238，+55.6%）；requests46；wall219.5s
+R7、FUN 这次 first-pass 走了 fallback，fallback 又支持了它们；DownloadFlash 也 fallback 支持
+→ 模型采样使 pilot 不成立；短链 second verify 不采用；config 已移除 second_verify（代码保留可选）。
+```
+
+记录：`bench/accuracy-blind-ranked-ac20-brief-full-static-sv2-20261227.json`；
+`bench/accuracy-blind-ranked-ac20-brief-secondverify-pilot-20261227.json`。
+
