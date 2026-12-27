@@ -95,12 +95,13 @@ class M32Harness:
     """
 
     def __init__(self, rootfs, *, host="192.168.0.1", port=80,
-                 timeout=8.0, log=print):
+                 timeout=8.0, log=print, mode_patch=True):
         self.root = Path(rootfs).resolve()
         self.host = host
         self.port = port
         self.timeout = timeout
         self.log = log
+        self.mode_patch = mode_patch
         self.profile = None
         self._orig_httpd = None
         self._csman = None
@@ -109,10 +110,14 @@ class M32Harness:
     def __enter__(self):
         if os.name != "posix" or os.geteuid() != 0:
             raise RuntimeError("M32Harness requires Linux root (use sudo)")
+        if self.host not in ("127.0.0.1", "localhost"):
+            from mango.dynamic import runtime_env
+            runtime_env.ensure_host_address(self.host, log=self.log)
         self.profile = detect_profile(self.root)
         httpd_path = self.root / "usr" / "bin" / "httpd"
-        self._orig_httpd = httpd_path.read_bytes()
-        httpd_path.write_bytes(apply_mode_patch(self._orig_httpd))
+        if self.mode_patch:
+            self._orig_httpd = httpd_path.read_bytes()
+            httpd_path.write_bytes(apply_mode_patch(self._orig_httpd))
 
         # The hand-validated VM script stops the old qemu instances and removes
         # stale csman sockets; otherwise csmanuds may reuse a dead endpoint.

