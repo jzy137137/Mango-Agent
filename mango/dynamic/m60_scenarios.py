@@ -224,6 +224,9 @@ class M60HarnessSession:
 
     def start(self):
         runtime = _runtime(self.root)
+        if self.host not in ("127.0.0.1", "localhost"):
+            from mango.dynamic import runtime_env
+            runtime_env.ensure_host_address(self.host, log=self.log)
         self.runtime_state = prepare_csman_runtime(self.root)
         if self.pre_start is not None:
             self.pre_start(self.root)
@@ -246,8 +249,9 @@ class M60HarnessSession:
             runtime, port=self.port, ready_timeout=self.ready_timeout,
             host=self.host, log=self.log, capture_log=self.capture_log)
         if not self.session.start():
+            error = self.session.error
             self.stop()
-            raise RuntimeError(self.session.error or "M60 httpd did not listen")
+            raise RuntimeError(error or "M60 httpd did not listen")
         if self.mode_harness:
             time.sleep(0.3)
             pids = _find_qemu_httpd_pids()
