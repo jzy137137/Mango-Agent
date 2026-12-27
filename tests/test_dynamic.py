@@ -64,6 +64,9 @@ class TestDynamicRules(unittest.TestCase):
             [{"result": {"status": "exec-confirmed"}},
              {"result": {"status": "no-crash"}}]), "dynamic_confirmed")
         self.assertEqual(dynamic_rules.chain_verdict(
+            [{"result": {"status": "observation-confirmed"}}]),
+            "dynamic_confirmed")
+        self.assertEqual(dynamic_rules.chain_verdict(
             [{"result": {"status": "crash"}}]), "dynamic_crash")
         self.assertEqual(dynamic_rules.chain_verdict(
             [{"result": {"status": "no-crash"}}]), "dynamic_no_crash")

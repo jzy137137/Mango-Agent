@@ -1,0 +1,91 @@
+{
+ "schema": "mango-dynamic-trigger-recipes/1",
+ "target": "D-Link M60 A1 1.12.B01",
+ "recipes": [
+  {
+   "id": "m60-112-getclientinfo-topology",
+   "cves": [],
+   "match": {
+    "handler": "sub_4B530",
+    "sink": "strcpy"
+   },
+   "transport": "dhmapi",
+   "request": {
+    "method": "POST",
+    "target": "/DHMAPI/",
+    "port": 80,
+    "executable": true,
+    "raw_dhmapi": true,
+    "dhmapi_action": "GetClientInfo",
+    "dhmapi_body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><GetClientInfo></GetClientInfo></soap:Body></soap:Envelope>"
+   },
+   "evidence": {
+    "type": "response_contains",
+    "contains": [
+     "<ClientInfo>",
+     "<MacAddress>AA:BB:CC:DD:EE:FF</MacAddress>"
+    ],
+    "note": "old scenario sub_4D430 -> 1.12 sub_4B530 dynamic-hit"
+   },
+   "preconditions": [
+    "pre_start append CSMAN_LIST_RECORDS_4D430 to tmp/csman/reset.dat",
+    "write tmp/topology_json al_mac=AA:BB:CC:DD:EE:01 iface=AA:BB:CC:DD:EE:FF"
+   ]
+  },
+  {
+   "id": "m60-112-getmeshsettings-topology",
+   "cves": [],
+   "match": {
+    "handler": "sub_8A020",
+    "sink": "strcpy"
+   },
+   "transport": "dhmapi",
+   "request": {
+    "method": "POST",
+    "target": "/DHMAPI/",
+    "port": 80,
+    "executable": true,
+    "raw_dhmapi": true,
+    "dhmapi_action": "GetMeshSettings",
+    "dhmapi_body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><GetMeshSettings></GetMeshSettings></soap:Body></soap:Envelope>"
+   },
+   "evidence": {
+    "type": "response_contains",
+    "contains": [
+     "<MacAddress>ALMAC_TEST_AA</MacAddress>",
+     "<MeshRole>Root</MeshRole>"
+    ],
+    "note": "old scenario sub_91B20 -> 1.12 sub_8A020 dynamic-hit"
+   },
+   "preconditions": [
+    "write tmp/topology_json al_mac=ALMAC_TEST_AA"
+   ]
+  },
+  {
+   "id": "m60-112-getuplink-resolv-crash",
+   "cves": [],
+   "match": {
+    "handler": "sub_9AF70",
+    "sink": "strcpy"
+   },
+   "transport": "dhmapi",
+   "request": {
+    "method": "POST",
+    "target": "/DHMAPI/",
+    "port": 80,
+    "executable": true,
+    "raw_dhmapi": true,
+    "dhmapi_action": "GetUplinkInterface",
+    "dhmapi_body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><GetUplinkInterface></GetUplinkInterface></soap:Body></soap:Envelope>"
+   },
+   "evidence": {
+    "type": "dynamic_crash",
+    "note": "old scenario sub_A2FA0 -> 1.12 sub_9AF70 crash-confirmed"
+   },
+   "preconditions": [
+    "memory mode patch value 2 (WirelessRouter?) via patch_mode_value(profile 1.12)",
+    "write etc/resolv.conf nameserver A*160"
+   ]
+  }
+ ]
+}

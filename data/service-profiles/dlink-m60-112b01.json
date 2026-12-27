@@ -1,0 +1,30 @@
+{
+ "schema": 1,
+ "name": "dlink-m60-112b01",
+ "version": 1,
+ "display": "D-Link M60 A1 1.12.B01",
+ "arch": "aarch64",
+ "firmware": {
+  "model": "D-Link M60 A1",
+  "version": "1.12.B01",
+  "binary": "usr/bin/httpd",
+  "elf_sha256": "5dd2f80d15a8607b712409d65cb25a2037e4b0459b3de5252acdf794419430dd"
+ },
+ "service": {
+  "binary": "usr/bin/httpd",
+  "host": "192.168.0.1",
+  "port": 80
+ },
+ "dynamic_defaults": {
+  "timeout": 8.0,
+  "max_payloads": 6,
+  "use_recipes": true,
+  "external_service": true,
+  "sink_categories": [
+   "bof",
+   "fmt",
+   "ci"
+  ]
+ },
+ "notes": "M60 1.12 requires M60HarnessSession (csmanuds + stock csman state + br0 192.168.0.1) kept alive externally. Recipes are DHMAPI protected-action recipes; auth flow handled by request protocol=dhmapi (Login request + GetDeviceSettings keystream + forged API-CONTENT/API-AUTH)."
+}

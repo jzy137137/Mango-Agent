@@ -19,7 +19,8 @@ from __future__ import annotations
 CRASH_HINTS = ("uncaught target signal", "Segmentation fault", "Illegal instruction",
                "Bus error", "Aborted", "core dumped", "invalid memory access")
 
-STATUSES = ("crash", "no-crash", "no-listener", "not-run", "env-broken", "exec-confirmed")
+STATUSES = ("crash", "no-crash", "no-listener", "not-run", "env-broken",
+            "exec-confirmed", "observation-confirmed")
 
 STATUS_LABELS = {
     "crash": "崩溃",
@@ -28,6 +29,7 @@ STATUS_LABELS = {
     "not-run": "未执行（只生成了 PoC）",
     "env-broken": "环境崩溃·未验证",
     "exec-confirmed": "命令已执行",
+    "observation-confirmed": "受控状态观测确认",
 }
 
 # 链级结论：只有前两个是正向证据。
@@ -109,6 +111,8 @@ def chain_verdict(rows: list[dict], *, env_broken: bool = False,
     """
     statuses = [str(row.get("result", {}).get("status") or "") for row in rows]
     if "exec-confirmed" in statuses:
+        return "dynamic_confirmed"
+    if "observation-confirmed" in statuses:
         return "dynamic_confirmed"
     if "crash" in statuses:
         return "dynamic_crash"

@@ -129,10 +129,13 @@ def select_recipe_for_queue(recipes, item):
         raw = request.get("raw_http") is True
         raw_udp = request.get("raw_udp") is True
         raw_lua = request.get("raw_lua") is True
+        raw_dhmapi = (request.get("raw_dhmapi") is True
+                      and bool(request.get("dhmapi_action")))
         target_ok = (raw_lua and target) or (raw_udp and target) or (
             target.startswith("/")
                 and "\n" not in target and "\r" not in target
                 and (raw or ("{{" not in target and "<" not in target)))
+        target_ok = target_ok or raw_dhmapi
         if request.get("executable") is True and target_ok:
             return recipe
     return None
@@ -228,6 +231,29 @@ def raw_lua_requests(recipe, item):
         "host": "", "port": 0, "headers": {}, "body": "",
         "channel": "lua", "protocol": "lua",
         "desc": f"recipe Lua call: {recipe.get('id')}",
+    }]
+
+
+def raw_dhmapi_requests(recipe, item, *, host, port):
+    """Describe a protected M60 DHMAPI action for the auto loop."""
+    spec = recipe.get("request") or {}
+    action = str(spec.get("dhmapi_action") or "")
+    if not spec.get("raw_dhmapi") or not spec.get("executable") or not action:
+        return []
+    body = str(spec.get("dhmapi_body") or f"<{action}></{action}>")
+    return [{
+        "function": str(item.get("function") or ""),
+        "sink": str(item.get("sink") or ""),
+        "sink_category": "",
+        "param": "dhmapi_action",
+        "value": action,
+        "path": "/DHMAPI/", "method": "POST",
+        "host": host, "port": int(spec.get("port") or port),
+        "headers": {"API-ACTION": action,
+                    "Content-Type": "text/xml; charset=UTF-8"},
+        "body": body, "channel": "dhmapi", "protocol": "dhmapi",
+        "dhmapi_action": action, "dhmapi_body": body,
+        "desc": f"recipe DHMAPI: {recipe.get('id')} action={action}",
     }]
 
 

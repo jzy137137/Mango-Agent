@@ -8,14 +8,15 @@ class TestDynamicTriggerRecipes(unittest.TestCase):
     def test_unified_recipes_are_valid_and_cover_learned_handlers(self):
         recipes = trigger_recipes.load_recipes()
         self.assertEqual(trigger_recipes.validate_recipes(recipes), [])
-        self.assertEqual(len(recipes), 31)
+        self.assertEqual(len(recipes), 34)
         self.assertTrue(all(r.get("request", {}).get("executable") for r in recipes))
         for handler in ("soapcgi_main", "genacgi_main", "scandir_main", "ssdpcgi_main",
                         "formGetSysToolDDNS", "sub_41B470", "setup.stopBlinkingNodeLed",
                         "formExpandDlnaFile", "formWifiWpsOOB", "fromAdvSetLanip",
                         "GetParentControlInfo", "setSmartPowerManagement",
                         "formAccept", "stainfo", "sub_411B48", "sub_411EC4",
-                        "authenticationcgi_main"):
+                        "authenticationcgi_main", "sub_4B530", "sub_8A020",
+                        "sub_9AF70"):
             self.assertTrue(trigger_recipes.recipes_for_handler(recipes, handler))
         ids = {r["id"] for r in recipes}
         self.assertIn("dir816l-206-soap-service-cmd", ids)
@@ -29,6 +30,9 @@ class TestDynamicTriggerRecipes(unittest.TestCase):
         self.assertIn("dir615c2-303-wps-pin-command-injection", ids)
         self.assertIn("dir615c2-303-ntp-server-command-injection", ids)
         self.assertIn("dir816l-206-authenticationcgi-password-crash", ids)
+        self.assertIn("m60-112-getclientinfo-topology", ids)
+        self.assertIn("m60-112-getmeshsettings-topology", ids)
+        self.assertIn("m60-112-getuplink-resolv-crash", ids)
 
     def test_executable_selection_matches_source_chain_and_wildcard(self):
         recipes = trigger_recipes.load_recipes()
@@ -127,6 +131,19 @@ class TestDynamicTriggerRecipes(unittest.TestCase):
         self.assertIn("local setup = require('setup')", script)
         self.assertIn('delayTimer="0; touch /tmp/x"', script)
         self.assertIn("pcall", script)
+
+    def test_m60_dhmapi_recipe_builds_protected_action_request(self):
+        recipes = trigger_recipes.load_recipes()
+        item = {"function": "sub_4B530", "source_param": "AL MAC",
+                "chain_index": 0, "sink": "strcpy"}
+        recipe = trigger_recipes.select_recipe_for_queue(recipes, item)
+        self.assertEqual(recipe["id"], "m60-112-getclientinfo-topology")
+        req = trigger_recipes.raw_dhmapi_requests(
+            recipe, item, host="192.168.0.1", port=80)[0]
+        self.assertEqual(req["protocol"], "dhmapi")
+        self.assertEqual(req["dhmapi_action"], "GetClientInfo")
+        self.assertIn("<GetClientInfo></GetClientInfo>", req["dhmapi_body"])
+        self.assertEqual(req["path"], "/DHMAPI/")
 
     def test_missing_handler_or_evidence_is_rejected(self):
         issues = trigger_recipes.validate_recipes([

@@ -32,10 +32,10 @@
 
 ## 阶段 2：M60 1.12.B01
 
-- [ ] B1. 把已有 csman/topology/harness 状态前置接进 auto_loop（不是只跑 scenario helper）
-- [ ] B2. 为旧 scenario 函数（1.12: sub_4B530, sub_8A020, sub_9AF70；sub_72BD0 unreachable）
+- [x] B1. 把已有 csman/topology/harness 状态前置接进 auto_loop（不是只跑 scenario helper）
+- [x] B2. 为旧 scenario 函数（1.12: sub_4B530, sub_8A020, sub_9AF70；sub_72BD0 unreachable）
   建立 endpoint/source/recipe 与可核验函数级 truth
-- [ ] B3. 重跑并给出 auto_loop recall / missing；不能的明确写出
+- [x] B3. 重跑并给出 auto_loop recall / missing；不能的明确写出
 
 ## 阶段 3：ASUS RT-AC68U / RT-AX86U Pro、Linksys LN1400
 

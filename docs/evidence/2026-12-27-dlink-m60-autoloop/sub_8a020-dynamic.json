@@ -1,0 +1,173 @@
+{
+  "counts": {
+    "crash": 0,
+    "no-crash": 0,
+    "no-listener": 0,
+    "not-run": 0,
+    "env-broken": 0,
+    "exec-confirmed": 0,
+    "observation-confirmed": 2
+  },
+  "verdicts": {
+    "dynamic_confirmed": 2,
+    "dynamic_crash": 0,
+    "dynamic_unverified": 0,
+    "dynamic_no_crash": 0
+  },
+  "chains": 2,
+  "positive": 2,
+  "control": {
+    "status": "no-crash",
+    "exit": null,
+    "signal": "",
+    "elapsed": 0.0,
+    "resp": "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nRetry-After: 0\r\nContent-Length: 1208\r\nCache-Control: max-age=60\r\nKeep-Alive: timeout=10, max=32\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: SAMEORIGIN\r\nX-XSS-Protection: 1; mode=block\r\nConnection: Keep-Alive\r\n\r\n<!DOCTYPE HTML PUBLIC \"-//W3C//DTD XHTML",
+    "resp_full": "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nRetry-After: 0\r\nContent-Length: 1208\r\nCache-Control: max-age=60\r\nKeep-Alive: timeout=10, max=32\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: SAMEORIGIN\r\nX-XSS-Protection: 1; mode=block\r\nConnection: Keep-Alive\r\n\r\n<!DOCTYPE HTML PUBLIC \"-//W3C//DTD XHTML 1.0 Strict//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd\"><html xmlns=\"http://www.w3c.org/1999/xhtml\"><head><title>D-LINK</title><meta http-equiv=\"cache-control\" content=\"no-cache\"><meta http-equiv=\"expires\" content=\"0\"><link rel=\"icon\" href=\"/image/dlink-favicon.ico?v=1075792207\"><link rel=\"shortcut icon\" href=\"/image/favicon.ico?v=1075792207\" type=\"image/x-icon\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=9\"><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\"><meta http-equiv=\"Content-Type\" content=\"text/css\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self' 'unsafe-inline' 'unsafe-eval'\"><meta name=\"viewport\" content=\"width=device-width\"></head><body><iframe class=\"login_frame\" id=\"defaultframe\" src=\"\" frameborder=\"0\" width=\"100%\" height=\"100%\" style=\"overflow:auto;-webkit-overflow-scrolling:touch\"></iframe><script type=\"text/javascript\">top!=self&&(top.location=self.location)</script><script type=\"text/javascript\">location.replace(\"/info/Login.html?\"+window.location.search.substring(1))</script></body></html><!-- gitbranch:azure_planC_AMIT_Aquila $ Revision:2af209c $ Date:2023-06-15_10:26:48 $ -->",
+    "resp_len": 1468,
+    "runtime": "chroot+qemu-aarch64",
+    "stderr": ""
+  },
+  "env_broken": false,
+  "note": "no-listener 与 no-crash 分开统计；no-crash 不等于没有漏洞",
+  "schema": "mango-dynamic/1",
+  "results": [
+    {
+      "chain_index": 8,
+      "function": "sub_8A020",
+      "address": "0x8a020",
+      "endpoint": "/DHMAPI/",
+      "recipe_id": "m60-112-getmeshsettings-topology",
+      "request_source": "recipe",
+      "source": "sub_BB820",
+      "source_param": "neighbor almac addr",
+      "sink": "strcpy",
+      "sink_category": "bof",
+      "via": "v44",
+      "verdict": "dynamic_confirmed",
+      "rows": [
+        {
+          "req": {
+            "function": "sub_8A020",
+            "sink": "strcpy",
+            "sink_category": "bof",
+            "param": "dhmapi_action",
+            "value": "GetMeshSettings",
+            "path": "/DHMAPI/",
+            "method": "POST",
+            "host": "192.168.0.1",
+            "port": 80,
+            "headers": {
+              "API-ACTION": "GetMeshSettings",
+              "Content-Type": "text/xml; charset=UTF-8"
+            },
+            "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><GetMeshSettings></GetMeshSettings></soap:Body></soap:Envelope>",
+            "channel": "dhmapi",
+            "protocol": "dhmapi",
+            "dhmapi_action": "GetMeshSettings",
+            "dhmapi_body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><GetMeshSettings></GetMeshSettings></soap:Body></soap:Envelope>",
+            "desc": "recipe DHMAPI: m60-112-getmeshsettings-topology action=GetMeshSettings"
+          },
+          "result": {
+            "status": "observation-confirmed",
+            "exit": null,
+            "signal": "",
+            "elapsed": 0.1,
+            "http": 200,
+            "resp": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><GetMeshSettingsResponse><GetMeshSettingsResult>OK</GetMeshSettingsResult><Role>Me",
+            "resp_full": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><GetMeshSettingsResponse><GetMeshSettingsResult>OK</GetMeshSettingsResult><Role>Mesh</Role><MeshList><MeshNode><MacAddress>ALMAC_TEST_AA</MacAddress><MeshRole>Root</MeshRole><RadioInfos><RadioInfo><RadioID>RADIO_2.4GHz</RadioID><Frequency>2</Frequency><CountryCode>NA</CountryCode><MacAddress>00:00:00:00:00:00</MacAddress></RadioInfo><RadioInfo><RadioID>RADIO_5GHz</RadioID><Frequency>5</Frequency><CountryCode>NA</CountryCode><MacAddress>00:00:00:00:00:00</MacAddress></RadioInfo><RadioInfo><RadioID>RADIO_2.4GHz_Guest</RadioID><Frequency>2</Frequency><CountryCode>NA</CountryCode><MacAddress>00:00:00:00:00:00</MacAddress></RadioInfo><RadioInfo><RadioID>RADIO_5GHz_Guest</RadioID><Frequency>5</Frequency><CountryCode>NA</CountryCode><MacAddress>00:00:00:00:00:00</MacAddress></RadioInfo><RadioInfo><RadioID>RADIO_2.4GHz_Backhaul</RadioID><Frequency>2</Frequency><CountryCode>NA</CountryCode><MacAddress>00:00:00:00:00:00</MacAddress></RadioInfo><RadioInfo><RadioID>RADIO_5GHz_Backhaul</RadioID><Frequency>5</Frequency><CountryCode>NA</CountryCode><MacAddress>00:00:00:00:00:00</MacAddress></RadioInfo></RadioInfos><HOP></HOP><UplinkMacAddress></UplinkMacAddress><UplinkType></UplinkType><ErrorCode></ErrorCode><VarInfo></VarInfo></MeshNode></MeshList><MeshStatus>true</MeshStatus><MeshEnabled>true</MeshEnabled><Abilities><string>Mimic</string></Abilities></GetMeshSettingsResponse></soap:Body></soap:Envelope>",
+            "resp_len": 1631,
+            "runtime": "m60_dhmapi",
+            "dhmapi_action": "GetMeshSettings",
+            "dhmapi_prefix": "1",
+            "evidence": "response_contains",
+            "evidence_contains": [
+              "<MacAddress>ALMAC_TEST_AA</MacAddress>",
+              "<MeshRole>Root</MeshRole>"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "chain_index": 3,
+      "function": "sub_8A020",
+      "address": "0x8a020",
+      "endpoint": "/DHMAPI/",
+      "recipe_id": "m60-112-getmeshsettings-topology",
+      "request_source": "recipe",
+      "source": "sub_BB820",
+      "source_param": "input",
+      "sink": "strcpy",
+      "sink_category": "bof",
+      "via": "v31",
+      "verdict": "dynamic_confirmed",
+      "rows": [
+        {
+          "req": {
+            "function": "sub_8A020",
+            "sink": "strcpy",
+            "sink_category": "bof",
+            "param": "dhmapi_action",
+            "value": "GetMeshSettings",
+            "path": "/DHMAPI/",
+            "method": "POST",
+            "host": "192.168.0.1",
+            "port": 80,
+            "headers": {
+              "API-ACTION": "GetMeshSettings",
+              "Content-Type": "text/xml; charset=UTF-8"
+            },
+            "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><GetMeshSettings></GetMeshSettings></soap:Body></soap:Envelope>",
+            "channel": "dhmapi",
+            "protocol": "dhmapi",
+            "dhmapi_action": "GetMeshSettings",
+            "dhmapi_body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><GetMeshSettings></GetMeshSettings></soap:Body></soap:Envelope>",
+            "desc": "recipe DHMAPI: m60-112-getmeshsettings-topology action=GetMeshSettings"
+          },
+          "result": {
+            "status": "observation-confirmed",
+            "exit": null,
+            "signal": "",
+            "elapsed": 0.1,
+            "http": 200,
+            "resp": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><GetMeshSettingsResponse><GetMeshSettingsResult>OK</GetMeshSettingsResult><Role>Me",
+            "resp_full": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><GetMeshSettingsResponse><GetMeshSettingsResult>OK</GetMeshSettingsResult><Role>Mesh</Role><MeshList><MeshNode><MacAddress>ALMAC_TEST_AA</MacAddress><MeshRole>Root</MeshRole><RadioInfos><RadioInfo><RadioID>RADIO_2.4GHz</RadioID><Frequency>2</Frequency><CountryCode>NA</CountryCode><MacAddress>00:00:00:00:00:00</MacAddress></RadioInfo><RadioInfo><RadioID>RADIO_5GHz</RadioID><Frequency>5</Frequency><CountryCode>NA</CountryCode><MacAddress>00:00:00:00:00:00</MacAddress></RadioInfo><RadioInfo><RadioID>RADIO_2.4GHz_Guest</RadioID><Frequency>2</Frequency><CountryCode>NA</CountryCode><MacAddress>00:00:00:00:00:00</MacAddress></RadioInfo><RadioInfo><RadioID>RADIO_5GHz_Guest</RadioID><Frequency>5</Frequency><CountryCode>NA</CountryCode><MacAddress>00:00:00:00:00:00</MacAddress></RadioInfo><RadioInfo><RadioID>RADIO_2.4GHz_Backhaul</RadioID><Frequency>2</Frequency><CountryCode>NA</CountryCode><MacAddress>00:00:00:00:00:00</MacAddress></RadioInfo><RadioInfo><RadioID>RADIO_5GHz_Backhaul</RadioID><Frequency>5</Frequency><CountryCode>NA</CountryCode><MacAddress>00:00:00:00:00:00</MacAddress></RadioInfo></RadioInfos><HOP></HOP><UplinkMacAddress></UplinkMacAddress><UplinkType></UplinkType><ErrorCode></ErrorCode><VarInfo></VarInfo></MeshNode></MeshList><MeshStatus>true</MeshStatus><MeshEnabled>true</MeshEnabled><Abilities><string>Mimic</string></Abilities></GetMeshSettingsResponse></soap:Body></soap:Envelope>",
+            "resp_len": 1631,
+            "runtime": "m60_dhmapi",
+            "dhmapi_action": "GetMeshSettings",
+            "dhmapi_prefix": "6",
+            "evidence": "response_contains",
+            "evidence_contains": [
+              "<MacAddress>ALMAC_TEST_AA</MacAddress>",
+              "<MeshRole>Root</MeshRole>"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "skipped": [],
+  "measurements": {
+    "arch": "aarch64",
+    "runtime": "chroot+qemu-aarch64",
+    "binary": "/home/vboxuser/m60-112-rootfs-extract/usr/bin/httpd",
+    "binary_sha256": "5dd2f80d15a8607b712409d65cb25a2037e4b0459b3de5252acdf794419430dd",
+    "port": 80,
+    "dry_run": false,
+    "max_payloads": 6,
+    "timeout": 8.0,
+    "cmd": null,
+    "check": null,
+    "one_shot": false,
+    "retry_on_error": true,
+    "rootfs": "/home/vboxuser/m60-112-rootfs-extract",
+    "host": "192.168.0.1",
+    "bootstrap_path": null,
+    "use_recipes": true,
+    "external_service": true,
+    "multicast_interface": null,
+    "child_signal_monitor": false
+  },
+  "generated_at": 1798371493.4625978,
+  "binary": "/home/vboxuser/m60-112-rootfs-extract/usr/bin/httpd"
+}
