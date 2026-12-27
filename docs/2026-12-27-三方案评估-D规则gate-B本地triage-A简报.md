@@ -314,3 +314,63 @@ tokens 84,846；无 precision 收益，成本增加 → 不采用；config 已�
 记录：`bench/accuracy-blind-ranked-ac20-brief-full-veto-20261227.json`；
 `bench/ac20-brief-full-veto-detail-20261227.json`（若后续生成）；rule veto 全量明细见脚本可重算。
 
+---
+
+## 11. 静态工具接入后的 A+ 全量复测（2026-12-27 14:38）
+
+接入 main 的 `mango` 静态包 + 4 个只读工具（`static_rules`、`action_param_chains`、
+`upload_flow`、`auth_logic`；见 `docs/2026-12-27-静态工具接入-main静态模块.md`）后，
+用 `config.ghidra.ac20.brief.json`（A+ + rule veto）再跑一次 AC20 盲测全量。
+
+### 11.1 结果
+
+```text
+121 handler → prefilter 91 跳过 → API 30；completed 29 + budget_exhausted 1；model_error 0
+one-shot accepted 20 / fallback 10
+truth 14/19 = 73.68%（上次 full-veto 13/19；miss 仅 TendaTelnet）
+  new truth：formSetRebootTimer（fallback 中被支持）
+non-truth 9（上次 8）
+precision 14/23 = 60.87%（上次 full-veto 61.90%；weak-full 65.00%）
+negatives 0/4
+tokens 369,238（上次 full-veto 473,699 → -22.0%；weak 1,035,234 → -64.33%）
+requests 31（上次 38）；wall 171.3s（上次 163.5s）
+官方标价约 ¥0.85（上次 ¥1.09；weak ¥2.31）
+accepted 20：25,227 tokens（truth12/non8）
+fallback 10：344,011 tokens（truth2/non1 支持；formSetParentControlEnable 重新支持）
+```
+
+### 11.2 新静态工具的实际使用
+
+```text
+全量 30 API case 中，新工具调用次数：
+  static_rules: 1
+  action_param_chains: 0
+  upload_flow: 0
+  auth_logic: 0
+→ 新工具目前只是“可选工具”，fallback 模型很少主动调用；本次变化主要来自
+  fallback 结果/模型采样变化，不是新静态工具的大规模使用。
+```
+
+### 11.3 与上次对比
+
+```text
+truth：13/19 → 14/19（+1；formSetRebootTimer 找回，Tenda 仍 miss）
+non-truth：8 → 9（+1；formSetParentControlEnable 重新被 fallback 支持）
+precision：61.90% → 60.87%（-1.03pp；仍低于 weak 65.00% 约 4.13pp）
+tokens：473,699 → 369,238（-22.0%；fallback 从 11 降到 10、token 降）
+```
+
+### 11.4 判断
+
+```text
+✓ 召回达到静态全量最好：14/19=73.68%；成本进一步下降（-64.33% vs weak）
+✗ precision 仍低于 weak（60.87% vs 65.00%）；non-truth 仍 9 个
+✗ 新静态工具几乎没有被模型主动使用（static_rules 1 次）→ 工具接入了但未发挥
+→ 下一步要“改一改”应做：
+  1) 把 static_rules/action_param 等作为 A+ brief 的补充证据源（本地自动跑，不等模型调用）；
+  2) 对 accepted 的 weak brief/高风险 non-truth 加更强证据门槛或二次验证；
+  3) 在 fallback prompt 中明确要求先查 static_rules（但需测 precision，不要只加提示）。
+```
+
+记录：`bench/accuracy-blind-ranked-ac20-brief-full-static20261227.json`。
+
