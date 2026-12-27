@@ -481,3 +481,20 @@ R7、FUN 这次 first-pass 走了 fallback，fallback 又支持了它们；Downl
 记录：`bench/accuracy-blind-ranked-ac20-brief-full-static-sv2-20261227.json`；
 `bench/accuracy-blind-ranked-ac20-brief-secondverify-pilot-20261227.json`。
 
+---
+
+## 15. temperature=0 全量复测（不采用，已回退）
+
+```text
+config.ghidra.ac20.brief.json 加 llm_options.temperature=0.0 后跑全量：
+  completed30/30；model_error0；accepted?（记录见 JSON）
+  truth 13/19=68.42%（丢 formSetRebootTimer）
+  non-truth 8；precision 13/21=61.90%（+1.03pp vs 默认 best 60.87）
+  tokens 430,716（比默认 best 369,238 +16.7%）
+  requests32；wall164.5s
+→ precision 小幅上升但 truth -1、tokens +16.7%，F1 更低；不采用，config 移除 temperature。
+```
+
+当前 best 仍为默认采样静态 full：truth14/19=73.68%、non9、precision60.87%、tokens369,238；
+handler-level truth18/19=94.74%、precision78.26%。
+
