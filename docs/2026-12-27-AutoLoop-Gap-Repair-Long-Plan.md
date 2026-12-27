@@ -39,10 +39,10 @@
 
 ## 阶段 3：ASUS RT-AC68U / RT-AX86U Pro、Linksys LN1400
 
-- [ ] C1. 若 static 候选为空，尝试新的候选发现/truth 来源（不把 review 当 positive）
-- [ ] C2. LN1400 StopBlinkingNodeLed：查清 JNAP schema/typed input 与真实 command injection
+- [x] C1. 若 static 候选为空，尝试新的候选发现/truth 来源（不把 review 当 positive）
+- [x] C2. LN1400 StopBlinkingNodeLed：查清 JNAP schema/typed input 与真实 command injection
   可达性，或证明当前 HTTP 入口不可达
-- [ ] C3. 最终逐固件表：旧手工效果 vs 自动闭环是否一致
+- [x] C3. 最终逐固件表：旧手工效果 vs 自动闭环是否一致
 
 ## 验证命令 / 证据约定
 
@@ -50,3 +50,7 @@
 - DIR816L：clean reset → rcS 全端口 → `auto_batch`（details: data/service-profiles）
 - evidence 统一放 `docs/evidence/<date>-...`，文档含 baseline/result/missing/tool_only/elapsed
 - 每条 commit message 写清命中/回归变化
+
+## 完成结论（Round 3）
+
+阶段1 DIR-816L 已 5/6（native 5/5）；阶段2 M60 已 auto_loop 3/3；阶段3 ASUS RT-AC68U/AX86U Pro 与 LN1400 复核为当前无可核验函数 truth（keep0/queue0；LN1400 仅 oracle invalid_input/OK），按约束不计分、不虚构 recall。

@@ -44,3 +44,7 @@
 - runs/asus-rt-ax86u-pro-20261225/full-static-summary.json
 - docs/2026-12-26-ASUS-RT-AX86U-PRO-HELDOUT.md / docs/2026-12-26-ASUS-STATIC-TO-DYNAMIC-E2E.md
 - docs/evidence/2026-12-27-ln1400-stopblinking-oracle-closed-loop/evidence.json
+
+## 2026-12-27 Round 3 复核
+
+重新核对同一 report/Evidence 文件后结论不变：ASUS AC68U 31 reports/41 chains/keep0/queue0；AX86U Pro 55/58/keep0/queue0；LN1400 无 ELF report，StopBlinkingNodeLed 仍只有 string invalid_input 与 integer OK，无 marker/handler reachability。无新 truth，**recall/precision 仍不计算**。
