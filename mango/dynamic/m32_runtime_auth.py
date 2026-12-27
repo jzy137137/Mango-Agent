@@ -45,6 +45,10 @@ PROFILES = {
         "login_action": "Login",
         "protected_action": "GetAdministrationSettings",
     },
+    "R32.1.10B02": {
+        "name": "D-Link R32 1.10B02",
+        "httpd_sha256": "2a453738349ada7989b64307a7b1ccde620c5ca30f632b6984a0af9f8d314119",
+    },
 }
 
 
