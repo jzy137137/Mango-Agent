@@ -278,6 +278,29 @@ def run_for_folder(folder, *, rootfs: str | None = None,
                 if key in m and key not in kwargs:
                     kwargs[key] = m[key]
             dynamic_result = dynamic_runner.run_for_folder(folder, **kwargs)
+            retries = 0
+            try:
+                broken = bool(json.loads(
+                    dynamic_path.read_text(encoding="utf-8")).get("env_broken"))
+            except Exception:                               # noqa: BLE001
+                broken = False
+            while broken and retries < 1:
+                retries += 1
+                log("[auto-loop] env_broken/no-listener; clearing stale port and retrying dynamic once")
+                time.sleep(1.0)
+                try:
+                    runtime_env.clear_stale_qemu_httpd(port)
+                except Exception:                           # noqa: BLE001
+                    pass
+                dynamic_result = dynamic_runner.run_for_folder(folder, **kwargs)
+                try:
+                    broken = bool(json.loads(
+                        dynamic_path.read_text(encoding="utf-8")).get("env_broken"))
+                except Exception:                           # noqa: BLE001
+                    broken = False
+            env_event["env_retries"] = retries
+            if broken:
+                env_event["env_broken_after_retry"] = True
 
         dynamic = json.loads(dynamic_path.read_text(encoding="utf-8"))
         dynamic_positive = _positive_from_dynamic(dynamic)

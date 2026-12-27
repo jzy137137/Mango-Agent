@@ -185,6 +185,48 @@ class TestAutoLoop(unittest.TestCase):
             self.assertEqual(result["positive_chains"][0]["function"], "f")
             self.assertTrue(result["dynamic_ran"])
 
+    def test_env_broken_dynamic_retries_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            calls = []
+
+            def fake_dynamic_run(folder_arg, **kwargs):
+                calls.append(1)
+                doc = {
+                    "measurements": {"rootfs": tmp, "host": "192.168.0.1",
+                                     "port": 80, "arch": "armel"},
+                    "env_broken": len(calls) == 1,
+                    "results": ([] if len(calls) == 1 else [{
+                        "chain_index": 0, "function": "f",
+                        "verdict": "dynamic_crash"}]),
+                }
+                Path(folder_arg, "dynamic.json").write_text(json.dumps(doc),
+                                                            encoding="utf-8")
+                return doc
+
+            with mock.patch.object(auto_loop.runtime_env, "ensure_host_address",
+                                   return_value=True), \
+                    mock.patch.object(auto_loop.runtime_env, "ensure_proc_mounts"), \
+                    mock.patch.object(auto_loop.runtime_env, "clear_stale_qemu_httpd",
+                                      return_value=[]), \
+                    mock.patch.object(auto_loop.runtime_env, "detect_requirements",
+                                      return_value=[]), \
+                    mock.patch.object(auto_loop.runtime_env, "qemu_env",
+                                      return_value={}), \
+                    mock.patch.object(auto_loop.time, "sleep"), \
+                    mock.patch.object(auto_loop.dynamic_coverage_feedback,
+                                      "run_for_folder",
+                                      return_value={"positive_chains": [],
+                                                    "chains": []}), \
+                    mock.patch.object(dynamic_runner, "run_for_folder",
+                                      fake_dynamic_run):
+                result = auto_loop.run_for_folder(
+                    folder, rootfs=tmp, run_dynamic=True,
+                    host="192.168.0.1", log=lambda *a: None)
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(result["environment"]["env_retries"], 1)
+            self.assertEqual(result["status"], "positive")
+
     def test_cfmd_without_nvram_preload_is_not_started(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
