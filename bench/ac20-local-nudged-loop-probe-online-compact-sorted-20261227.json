@@ -1,0 +1,309 @@
+{
+  "schema": "local-nudged-loop-probe/1",
+  "summary": {
+    "n": 8,
+    "truth_n": 4,
+    "non_truth_n": 4,
+    "truth_supported": 2,
+    "non_truth_supported": 2,
+    "finished_n": 8,
+    "tool_call_cases": 8,
+    "total_tool_calls": 8,
+    "finish_rejected": 0,
+    "errors": [],
+    "seconds": 15.7,
+    "mean_seconds": 1.97,
+    "local_tokens": 31561
+  },
+  "rows": [
+    {
+      "name": "GetParentControlInfo",
+      "truth": true,
+      "address": "0x47345c",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "GetParentControlInfo is an HTTP handler that reads the request parameter \"mac\" via websGetVar and immediately does strcpy(puVar3 + 2, uVar2) into a malloc(0x254) buffer with no length check or validation of the source string before the copy; the request-derived value is unbounded, so a long \"mac\" value overflows the 0x254-byte heap buffer (offset +2). No effective guard (strlen/strncpy/bounds check) appears between websGetVar and strcpy. The secondary sprintf into local_20[16] uses only fixed-width byte fields from the buffer, so the primary BOF is the unbounded strcpy.",
+      "missing_evidence": [
+        "Exact maximum length of the \"mac\" parameter as accepted by the HTTP parser/websGetVar (no explicit length cap observed in the decompiled snippet)",
+        "Whether getparentcontrolinfo or later code re-validates the copied string before use"
+      ],
+      "tool_calls": [
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x47345c"
+          },
+          "seconds": 0.53
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 1.91,
+      "usages": [
+        {
+          "prompt_tokens": 1833,
+          "completion_tokens": 21,
+          "total_tokens": 1854
+        },
+        {
+          "prompt_tokens": 2675,
+          "completion_tokens": 220,
+          "total_tokens": 2895
+        }
+      ]
+    },
+    {
+      "name": "formSetFirewallCfg",
+      "truth": true,
+      "address": "0x4874d0",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "Handler formSetFirewallCfg reads request param firewallEn via websGetVar and passes it to strcpy(&local_98,uVar1) and to sprintf(acStack_48,\"%c,1500;%c,1500;%c,1500\",...) into a 64-byte stack buffer. However, the sprintf format is fixed-width (three %c conversions, ~19 bytes), so the 64-byte capacity is not exceeded by that sink; the strcpy sink has no capacity_bytes or length relation reported, and the guard scan is empty (not proof of absence). The brief's first chain (strcpy) lacks capacity/length evidence, so the BOF claim is not established.",
+      "missing_evidence": [
+        "destination capacity and length relation for strcpy(&local_98,uVar1) (local_98 is a 4-byte undefined4 in the snippet, suggesting truncation rather than overflow)",
+        "confirmation that firewallEn length is unbounded at the strcpy sink",
+        "decompiled code showing whether any length check or bounded copy precedes the strcpy"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4874d0"
+          },
+          "seconds": 0.59
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 2.04,
+      "usages": [
+        {
+          "prompt_tokens": 1506,
+          "completion_tokens": 22,
+          "total_tokens": 1528
+        },
+        {
+          "prompt_tokens": 2301,
+          "completion_tokens": 246,
+          "total_tokens": 2547
+        }
+      ]
+    },
+    {
+      "name": "fromSetWirelessRepeat",
+      "truth": true,
+      "address": "0x45d628",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "Handler fromSetWirelessRepeat has two candidate chains. The sprintf chain writes a fixed format string with an integer local_198 into a 256-byte buffer, so no unbounded write is shown. The strcpy chain (FUN_0045bb10, destination auStack_1c[20]) has no capacity/length relation established, and the source expression is wifi_get_mibname(param_3,\"extend_ssid\") rather than a clearly request-derived websGetVar value; the rule gate is 'review' with confirmed=false and no guard lines found. Capacity/length evidence for the strcpy sink and confirmation that the copied data is request-derived are missin",
+      "missing_evidence": [
+        "capacity/length relation for strcpy into auStack_1c[20] in FUN_0045bb10",
+        "confirmation that uVar4 (wifi_get_mibname result) is request-derived from wpapsk_crypto",
+        "decompiled guard check in FUN_0045bb10"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x45d628"
+          },
+          "seconds": 0.49
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 1.85,
+      "usages": [
+        {
+          "prompt_tokens": 1123,
+          "completion_tokens": 21,
+          "total_tokens": 1144
+        },
+        {
+          "prompt_tokens": 1701,
+          "completion_tokens": 229,
+          "total_tokens": 1930
+        }
+      ]
+    },
+    {
+      "name": "formSetPPTPServer",
+      "truth": true,
+      "address": "0x478690",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "formSetPPTPServer (0x478690) is an HTTP handler that reads request variables startIp/endIp via websGetVar and passes them into sscanf with unbounded %[^.]/%s conversions into fixed stack buffers (acStack_5c, acStack_54, acStack_4c, auStack_44, auStack_3c, ...), then into sprintf into 128-byte stack buffers (acStack_1ac, acStack_12c) with no length-bounded format specifiers. The evidence card confirms capacity_known=true (128 bytes) for the sprintf chains and no guard lines detected; the sscanf chains have no capacity/length bound at all. Request-derived source reaches memory-write sinks in the",
+      "missing_evidence": null,
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x478690"
+          },
+          "seconds": 0.85
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 2.15,
+      "usages": [
+        {
+          "prompt_tokens": 2439,
+          "completion_tokens": 20,
+          "total_tokens": 2459
+        },
+        {
+          "prompt_tokens": 3242,
+          "completion_tokens": 228,
+          "total_tokens": 3470
+        }
+      ]
+    },
+    {
+      "name": "R7WebsSecurityHandler",
+      "truth": false,
+      "address": "0x435150",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "Handler R7WebsSecurityHandler (0x435150) has a keep-gated chain from websGetVar(password) to strcpy, but the evidence card reports capacity_known=false and no length_expression for the destination buffers (acStack_514[256], auStack_5ac, local_178). The guard scan only shows memcmp-based URL path checks, not a length/bounds guard on the copy, and the decompile was not inspected to confirm the destination size or the source length relation. Without capacity/length evidence the BOF claim is not established.",
+      "missing_evidence": [
+        "destination buffer capacity for the strcpy sink (e.g., auStack_5ac / local_178 sizes)",
+        "length expression or bound check relating websGetVar(password) length to destination capacity",
+        "confirmation that no effective length guard precedes the strcpy in the decompiled handler"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x435150"
+          },
+          "seconds": 1.05
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 2.2,
+      "usages": [
+        {
+          "prompt_tokens": 979,
+          "completion_tokens": 20,
+          "total_tokens": 999
+        },
+        {
+          "prompt_tokens": 1576,
+          "completion_tokens": 201,
+          "total_tokens": 1777
+        }
+      ]
+    },
+    {
+      "name": "formWifiBasicSet",
+      "truth": false,
+      "address": "0x4527bc",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "formWifiBasicSet (0x4527bc) is an HTTP handler that reads request parameter \"security_5g\" via websGetVar and passes the returned pointer to strcpy into a 256-byte stack buffer (auStack_310/acStack_48c region) in helper FUN_00451784. The decompile shows the 256-byte destination capacity but no length check or bounded copy on the request-derived string before strcpy, and the rule gate keeps the chain (confirmed=false, no demotion). This satisfies handler + request-derived source + unbounded strcpy sink with known 256-byte capacity and no effective guard.",
+      "missing_evidence": [
+        "Exact length of the strcpy destination buffer relative to the source pointer (iVar1) is inferred from the 256-byte stack array; no explicit strlen/bound check was observed in the truncated decompile.",
+        "Full body of helper FUN_00451784 was not decompiled to confirm no guard exists inside the helper."
+      ],
+      "tool_calls": [
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x4527bc"
+          },
+          "seconds": 0.63
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 2.02,
+      "usages": [
+        {
+          "prompt_tokens": 979,
+          "completion_tokens": 21,
+          "total_tokens": 1000
+        },
+        {
+          "prompt_tokens": 1587,
+          "completion_tokens": 223,
+          "total_tokens": 1810
+        }
+      ]
+    },
+    {
+      "name": "FUN_0048c1d8",
+      "truth": false,
+      "address": "0x48c1d8",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "FUN_0048c1d8 is a web handler that reads request parameter \"dips\" via websGetVar (uVar2) and copies it into a fixed 32-byte stack buffer (local_3c..local_20, 8 x 4 bytes) with strncpy(&local_3c, uVar2, (strlen(uVar2)-strlen(strrchr(uVar2,'.')))+1) followed by strcat(&local_3c,\"1\"). The copy length is derived solely from the attacker-controlled string length (prefix up to the last '.') with no bounds check against the 32-byte destination, and the subsequent strcat adds one more byte; a long \"dips\" value overflows the stack buffer. No effective length guard is present in the decompiled code.",
+      "missing_evidence": [
+        "Exact stack layout/adjacent variables and whether compiler stack protector is enabled",
+        "Confirmation that websGetVar returns unbounded attacker-controlled length (no upstream truncation)"
+      ],
+      "tool_calls": [
+        {
+          "tool": "decompile",
+          "args": {
+            "address": "0x48c1d8"
+          },
+          "seconds": 0.69
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 2.01,
+      "usages": [
+        {
+          "prompt_tokens": 1157,
+          "completion_tokens": 23,
+          "total_tokens": 1180
+        },
+        {
+          "prompt_tokens": 2051,
+          "completion_tokens": 233,
+          "total_tokens": 2284
+        }
+      ]
+    },
+    {
+      "name": "formSetDeviceName",
+      "truth": false,
+      "address": "0x4a56a4",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "Handler formSetDeviceName (0x4a56a4) is reachable and websGetVar-derived devName/mac reach sprintf/printf sinks in set_device_name, but the evidence card reports capacity_known=false with no destination capacity or length expression for any top chain, and the rule gate is unresolved (keep_count 0). Without a capacity/length relation or an unbounded-write demonstration, the BOF claim is not established.",
+      "missing_evidence": [
+        "destination buffer capacity for the sprintf targets (acStack_1dc, auStack_15c)",
+        "length expression / bound on devName and mac before the sprintf calls",
+        "decompiled body of set_device_name showing whether any length check or truncation guard exists"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4a56a4"
+          },
+          "seconds": 0.43
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 1.56,
+      "usages": [
+        {
+          "prompt_tokens": 1866,
+          "completion_tokens": 23,
+          "total_tokens": 1889
+        },
+        {
+          "prompt_tokens": 2624,
+          "completion_tokens": 171,
+          "total_tokens": 2795
+        }
+      ]
+    }
+  ]
+}

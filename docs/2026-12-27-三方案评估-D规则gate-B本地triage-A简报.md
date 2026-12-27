@@ -720,3 +720,52 @@ non_truth_supported 7/16；precision 8/15 = 53.33%
 
 记录：`bench/ac20-local-nudged-loop-probe-14b-compact-sorted-all30-20261227.json`
 
+---
+
+## 20. 同 harness 对照：在线 DeepSeek vs 本地 14B（同 prompt / 工具卡 / evidence_card / 案例）
+
+目的：把“模型”与“工具/证据/提示”分离，回答 14B 全量召回低是谁的问题。
+同一 `local_nudged_loop_probe.py`，仅把后端从本地 llama 换成在线 DeepSeek（`PROBE_BACKEND=online`），
+其余完全一致：strict、1 次工具、compact evidence_card、容量链优先、同 8例 / 同 30候选。
+
+### 20.1 8例对照
+
+| | truth | non-truth | 工具调用 | 耗时 |
+|---|---:|---:|---|---:|
+| 在线 DeepSeek | 2/4 supported | 2/4 supported | 8/8 调工具 | 15.7s |
+| 本地 14B | **4/4** | **0/4**（formSetDeviceName timeout 未 finish） | 8/8 调工具 | 1020s |
+
+逐例：在线漏了 formSetFirewallCfg、fromSetWirelessRepeat（insufficient），
+放过 formWifiBasicSet、FUN_0048c1d8（supported）；本地 14B 漏 formSetDeviceName（timeout），其余全对。
+
+### 20.2 全量30对照
+
+| | truth | non-truth | precision | handler-level | 耗时 / tokens |
+|---|---:|---:|---:|---|---|
+| 在线 DeepSeek（同 harness） | **7/14=50%** | 2/16 | **7/9=77.78%** | TP8/19=42.11%，precision88.89% | 60.5s；119,848 tokens |
+| 本地 14B（strict） | **8/14=57.14%** | 7/16 | 8/15=53.33% | TP11/19=57.89%，precision73.33% | 5341s≈89min；101,531 local tokens |
+| 在线 +rule keep | 6/19 | 2 | 6/8=75% | TP7/19=36.84%，87.5% | — |
+| 14B +rule keep | 8/19 | 3（parents） | 8/11=72.73% | TP11/19=57.89%，precision100% | — |
+
+### 20.3 结论：模型 vs 工具/提示
+
+```text
+✓ 两边全量 recall 都低（7/14 vs 8/14）→ 主因是 strict 提示/证据门槛，不是 14B 单独不行；
+  4 个 truth（setSchedWifi、fromSetWifiGusetBasic、fromAdvSetMacMtuWan、saveParentControlInfo）
+  在 strict 的“capacity unclear → insufficient”规则下对在线/本地都会被拒。
+✓ precision 在线明显更好（77.78% vs 53.33%）：14B 对 non-truth 的校准/拒答不如在线，
+  full 里多放过 5 个 non（formAddMacfilterRule、formSetParentControlEnable、formSetQosBand、
+  formSetWifiWps、DownloadFlash 等），这是模型差异；
+✓ 14B + rule keep 能把 non 压到 3 个 parent handler（handler precision 100%），但 recall 只有8/14；
+✓ 8例在线差、14B好 → 小样本波动；全量在线 precision更强、14B recall略高，二者 recall 都被 strict 拖住。
+→ 下一步“修一修”的正确顺序：
+  1) 改 evidence_card/提示：把 unbounded sink（strcpy/sscanf %s 等）标出；capacity 缺失不等于 insufficient；
+     或给每链 capacity_source / unbounded 标志，让 strict 不再误杀 truth；
+  2) 再用同 harness 跑 8/30 在线 vs 14B，看 recall 是否回升、precision 掉多少；
+  3) 模型侧：14B 比在线更容易放过 non；可加 rule veto/更强 guard 或换更大模型；
+  4) 工程：14B 在6GB显存 offload 太慢且偶发超时，full 89min；在线同 harness 60s。
+```
+
+记录：`bench/ac20-local-nudged-loop-probe-online-compact-sorted-20261227.json`（8例）、
+`bench/ac20-local-nudged-loop-probe-online-compact-sorted-all30-20261227.json`（30例）。
+

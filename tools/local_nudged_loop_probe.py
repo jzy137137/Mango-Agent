@@ -71,6 +71,13 @@ def call_local(base, model, messages, timeout=int(os.environ.get('LOCAL_TIMEOUT'
     return content, usage, round(time.time() - t, 2)
 
 
+def call_online(cfg, messages):
+    t = time.time()
+    content = agent.model_request(cfg, messages, temperature=0.0)
+    usage = agent.LAST_MODEL_USAGE if isinstance(agent.LAST_MODEL_USAGE, dict) else {}
+    return content, usage, round(time.time() - t, 2)
+
+
 def parse_action(raw):
     text = str(raw or '').strip()
     try:
@@ -170,8 +177,10 @@ def main():
     base = os.environ.get('LOCAL_MODEL_URL') or local_cfg['llm_base_url']
     model = os.environ.get('LOCAL_MODEL_NAME') or local_cfg['llm_model']
     tag = os.environ.get('LOCAL_PROBE_TAG') or ''
+    backend = os.environ.get('PROBE_BACKEND') or 'local'
     cfg = json.loads((ROOT / 'config.ghidra.ac20.json').read_text(encoding='utf-8-sig'))
     ida = agent.create_ida(cfg)
+    online_cfg = cfg if backend == 'online' else None
     rows = []
     for name in names:
         r = by[name]
@@ -195,7 +204,10 @@ def main():
         finish_rejected = 0
         for turn in range(MAX_ROUNDS + 2):
             try:
-                raw, usage, sec = call_local(base, model, messages)
+                if backend == 'online':
+                    raw, usage, sec = call_online(online_cfg, messages)
+                else:
+                    raw, usage, sec = call_local(base, model, messages)
                 usages.append(usage); seconds += sec
             except Exception as exc:  # noqa: BLE001
                 errors.append(type(exc).__name__ + ': ' + str(exc)[:200])
@@ -292,7 +304,10 @@ def main():
         'errors': [{'name': x['name'], 'errors': x['errors']} for x in rows if x['errors']],
         'seconds': round(sum(x['seconds'] for x in rows), 1),
         'mean_seconds': round(sum(x['seconds'] for x in rows) / len(rows), 2),
-        'local_tokens': sum(int((u or {}).get('total_tokens') or 0) for x in rows for u in x['usages']),
+        'local_tokens': sum(int((u or {}).get('total_tokens') or
+                                ((u or {}).get('prompt_tokens') or 0) +
+                                ((u or {}).get('completion_tokens') or 0))
+                            for x in rows for u in x['usages']),
     }
     suffix = ('-' + tag) if tag else ''
     out = ('ac20-local-nudged-loop-probe' + suffix + '-all30-20261227.json' if all_cases
