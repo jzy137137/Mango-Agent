@@ -4,7 +4,7 @@
 
 - [x] R1：accepted runtime adapter → 服务 → auto_loop(auto_endpoint) → dynamic verdict
   - 实测 DIR-825 heldout（无 case/profile/recipe/truth）：4 records，0 positive，51.8s
-- [ ] R2：接 StagedDiscoveryAgent/build_rootfs_briefing → AdapterComposer
+- [ ] R2：接 StagedDiscoveryAgent/build_rootfs_briefing → AdapterComposer（hook 已实现+单测；2026-12-27 真实本地 Qwen 试跑 73s ConnectionResetError，fact_extraction_error，留给下一轮重试/换 config）
 - [ ] R3：接 AutoRepairLoop + RuntimeProbeAgent，现场从 rootfs 生成 accepted adapter
 - [ ] R4：接静态报告生成/候选发现（无 report 时从 binary 产生 dynamic_queue）
 - [ ] R5：对“无 case、无 report、无 adapter”的固件端到端跑出 verdict

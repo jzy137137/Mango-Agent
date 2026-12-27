@@ -22,6 +22,26 @@ from mango.dynamic import auto_loop
 from mango.dynamic.adapter_executor import AdapterExecutor
 
 
+def discover_runtime_adapter(rootfs, config_path, *, log=print) -> dict:
+    """Run the existing staged-discovery + adapter-composer steps.
+
+    This is the upstream half of the new-firmware loop.  It returns the
+    composed adapter proposal; turning it into an accepted adapter is the
+    AutoRepairLoop step.
+    """
+    from mango.dynamic.staged_discovery import StagedDiscoveryAgent
+    from mango.dynamic.discovery_agent import DiscoveryWorkspace
+    from mango.dynamic.adapter_composer import AdapterComposer
+
+    config = json.loads(Path(config_path).read_text(encoding="utf-8-sig"))
+    workspace = DiscoveryWorkspace(rootfs)
+    staged = StagedDiscoveryAgent(config, workspace, log=log).run()
+    if staged.get("status") != "facts_extracted":
+        return {"status": "fact_stage_failed", "staged": staged}
+    composed = AdapterComposer(config, workspace, log=log).compose(staged)
+    return {"staged": staged, **composed}
+
+
 def _queued_folders(reports: Path) -> list[Path]:
     folders = []
     for folder in sorted(p for p in reports.iterdir()
