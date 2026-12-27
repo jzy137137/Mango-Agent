@@ -62,6 +62,27 @@ def _row_status(result: dict) -> str:
     return "ok" if result.get("ok") else "error"
 
 
+def input_dependency_signal(chain: dict) -> dict:
+    """Coverage delta after changing the source value = input-sensitive path.
+
+    This is a differential-coverage proxy, not a taint proof.  The base
+    coverage step is excluded because all of its PCs are "new" by definition.
+    """
+    steps = list(chain.get("steps") or [])[1:]
+    items = steps + list(chain.get("field_mutations") or []) \
+        + list(chain.get("schema_mutations") or [])
+    new_pcs = [int(item.get("new_pcs") or 0) for item in items
+               if item.get("status") != "error"]
+    total = sum(new_pcs)
+    return {
+        "input_dependent": total > 0,
+        "new_pcs_observed": total,
+        "max_new_pcs": max(new_pcs) if new_pcs else 0,
+        "method": "differential-coverage-proxy",
+        "limitation": "coverage delta suggests input-sensitive code; not taint proof",
+    }
+
+
 def _variant_text(variant: dict) -> str:
     value = variant.get("value")
     if variant.get("type") == "string":
@@ -287,6 +308,11 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
             seen |= pcs
             current_len = next_len
         document["chains"].append(doc)
+    for chain in document["chains"]:
+        chain["input_dependency"] = input_dependency_signal(chain)
+    document["input_dependent_chains"] = [
+        c.get("chain_index") for c in document["chains"]
+        if (c.get("input_dependency") or {}).get("input_dependent")]
     document["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     document["positive_chains"] = [
         {"chain_index": c.get("chain_index"), "function": c.get("function")}

@@ -57,6 +57,8 @@ class TestCoverageFeedback(unittest.TestCase):
             self.assertEqual(calls, [200, 400, 800])
             self.assertEqual(doc["positive_chains"], [{"chain_index": 0,
                                                        "function": "formTest"}])
+            self.assertTrue(chain["input_dependency"]["input_dependent"])
+            self.assertEqual(doc["input_dependent_chains"], [0])
             self.assertTrue((folder / "coverage-feedback.json").is_file())
 
     def test_no_new_coverage_stops_extension(self):
@@ -76,6 +78,7 @@ class TestCoverageFeedback(unittest.TestCase):
                                         log=lambda *a: None)
             self.assertFalse(doc["chains"][0]["positive"])
             self.assertEqual(len(doc["chains"][0]["steps"]), 2)
+            self.assertFalse(doc["chains"][0]["input_dependency"]["input_dependent"])
 
     def test_schema_type_mutations_after_invalid_string(self):
         with tempfile.TemporaryDirectory() as tmp:
