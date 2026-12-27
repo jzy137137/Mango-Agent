@@ -19,3 +19,5 @@
 - 2026-12-27 R7: composer on fresh 14B c4096 got ConnectionReset (likely context overflow); 14B c8192/7B start did not become ready. Next: shrink prompt.
 
 - 2026-12-27 R8: fresh 14B c4096 compose after restart succeeded: adapter_proposed, actions=5 (max_tokens1200); 512 was truncated. Stage1->Composer now live. Next AutoRepairLoop.
+
+- 2026-12-27 R9: fresh proposed adapter -> AutoRepairLoop via SSH reverse tunnel; LLM repair timed out at 900s (log only attempt1); no accepted yet.
