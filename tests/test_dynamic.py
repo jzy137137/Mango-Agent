@@ -7,7 +7,7 @@ import socket
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from mango.dynamic import dynamic_rules
 from mango.dynamic import dynamic_runner
@@ -747,6 +747,19 @@ class TestExternalService(unittest.TestCase):
             popen.assert_not_called()
             session.stop()
         self.assertIsNone(session.proc)
+
+    def test_udp_multicast_ensures_route_before_send(self):
+        fake_sock = Mock()
+        with patch.object(dynamic_runner.socket, "socket", return_value=fake_sock), \
+                patch("mango.dynamic.runtime_env.ensure_multicast_route") as route:
+            out = dynamic_runner.run_udp_request(
+                {"host": "239.255.255.250", "port": 1900,
+                 "udp_payload": "M-SEARCH"}, timeout=0.1,
+                multicast_interface="br0")
+        route.assert_called_once()
+        self.assertEqual(route.call_args.args[0], "br0")
+        self.assertTrue(fake_sock.sendto.called)
+        self.assertEqual(out["status"], "no-crash")
 
 
 if __name__ == "__main__":

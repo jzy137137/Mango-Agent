@@ -514,7 +514,8 @@ def run_isolated_request(request: dict, runtime: dict, timeout: float = 8.0,
     return result
 
 
-def run_udp_request(request: dict, timeout: float = 8.0) -> dict:
+def run_udp_request(request: dict, timeout: float = 8.0,
+                    multicast_interface: str | None = None) -> dict:
     """Send one recorded UDP datagram (SSDP M-SEARCH) and report send status."""
     started = time.time()
     payload = str(request.get("udp_payload") or "")
@@ -522,6 +523,14 @@ def run_udp_request(request: dict, timeout: float = 8.0) -> dict:
     port = int(request.get("port") or 1900)
     sock = None
     try:
+        try:
+            multicast = 224 <= int(host.split(".", 1)[0]) <= 239
+        except (TypeError, ValueError):
+            multicast = False
+        if multicast and multicast_interface:
+            from mango.dynamic import runtime_env
+            runtime_env.ensure_multicast_route(
+                str(multicast_interface), log=lambda *a: None)
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.settimeout(timeout)
         sock.sendto(payload.encode("utf-8"), (host, port))
@@ -708,6 +717,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
               bootstrap_path: str | None = None, pre_requests=None,
               use_recipes: bool = False, recipes=None,
               external_service: bool = False,
+              multicast_interface: str | None = None,
               log=print) -> dict:
     """跑一轮动态验证，返回结果（不写文件）。"""
     if type(max_payloads) is not int or max_payloads < 1:
@@ -759,7 +769,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                     "rootfs": rootfs,
                     "host": host, "bootstrap_path": bootstrap_path,
                     "use_recipes": bool(use_recipes),
-                    "external_service": bool(external_service)}
+                    "external_service": bool(external_service),
+                    "multicast_interface": multicast_interface}
     if pre_requests:
         measurements["pre_requests"] = pre_requests
 
@@ -928,7 +939,9 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                     except Exception as exc:               # noqa: BLE001
                         result = {"status": "no-listener", "detail": str(exc)}
                 elif request.get("protocol") == "udp":
-                    result = run_udp_request(request, timeout=timeout)
+                    result = run_udp_request(
+                        request, timeout=timeout,
+                        multicast_interface=multicast_interface)
                     time.sleep(0.5)
                 elif one_shot:
                     result = run_isolated_request(

@@ -212,7 +212,7 @@ def run_for_folder(folder, *, rootfs: str | None = None,
     if dfilter is None:
         dfilter = infer_dfilter(dkw.get("binary") or infer_binary(rootfs))
     for key in ("timeout", "one_shot", "max_payloads", "auth",
-                "use_recipes", "external_service"):
+                "use_recipes", "external_service", "multicast_interface"):
         if key in defaults and key not in dkw:
             dkw[key] = defaults[key]
 
@@ -418,6 +418,7 @@ def main(argv=None) -> int:
                    help="persistent RepairKnowledge JSON for mutation strategies")
     p.add_argument("--use-recipes", action="store_true")
     p.add_argument("--external-service", action="store_true")
+    p.add_argument("--multicast-interface")
     args = p.parse_args(argv)
     dkw = {}
     for kn, an in (("arch", "arch"), ("bootstrap_path", "bootstrap"),
@@ -432,6 +433,8 @@ def main(argv=None) -> int:
         dkw["use_recipes"] = True
     if args.external_service:
         dkw["external_service"] = True
+    if args.multicast_interface:
+        dkw["multicast_interface"] = args.multicast_interface
     sink_categories = None
     if args.sink_categories:
         sink_categories = tuple(x.strip() for x in args.sink_categories.split(",")
