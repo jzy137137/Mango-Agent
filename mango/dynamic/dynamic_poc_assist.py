@@ -22,6 +22,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from mango.dynamic.request_oracle import classify_attempt, schema_hints
+from mango.dynamic import path_priority
+from mango.dynamic.dynamic_coverage_feedback import input_dependency_signal
 
 SCHEMA = "mango-poc-assist/1"
 DEFAULT_VERDICTS = ("dynamic_no_crash", "dynamic_unverified")
@@ -45,6 +47,13 @@ SYSTEM_PROMPT = """你是固件 HTTP 处理器的动态验证助手。
 - 不要输出 verdict、概率评分或与候选无关的说明。
 """
 
+SYSTEM_PROMPT += (
+    "\nUse propagation_evidence and input_dependency as taint-like context: "
+    "judge whether the source value can reach the sink. invalid_input and "
+    "not_reached are not no_crash evidence. Cite the relevant evidence in "
+    "each candidate's reason."
+)
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -56,6 +65,19 @@ def _read_json(path: Path) -> dict:
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
+
+
+def _coverage_context(folder, chain_index) -> dict:
+    document = _read_json(Path(folder) / "coverage-feedback.json")
+    for chain in document.get("chains") or []:
+        if not isinstance(chain, dict) or chain.get("chain_index") != chain_index:
+            continue
+        dependency = chain.get("input_dependency")
+        if not dependency:
+            dependency = input_dependency_signal(chain)
+        return {"input_dependency": dependency,
+                "path_priority": chain.get("priority")}
+    return {"input_dependency": None, "path_priority": None}
 
 
 def _write_json(path: Path, data: dict) -> None:
@@ -147,6 +169,20 @@ def build_messages(folder, result: dict, report: dict, *, max_candidates: int = 
         "max_value_len": max_value_len,
         "existing_verdict": result.get("verdict"),
     }
+    propagation = []
+    for step in (chain.get("propagation") or [])[:30]:
+        if not isinstance(step, dict):
+            continue
+        item = {key: step.get(key) for key in
+                ("function", "function_address", "kind", "via", "index", "code", "api")
+                if step.get(key) is not None}
+        if item:
+            propagation.append(item)
+    packet["propagation_evidence"] = propagation
+    coverage_context = _coverage_context(folder, result.get("chain_index"))
+    packet["input_dependency"] = coverage_context.get("input_dependency")
+    packet["path_priority"] = (path_priority.score_chain(chain, report)
+                               if chain else None)
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content":
