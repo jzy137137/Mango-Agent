@@ -630,6 +630,17 @@ def _read_effect(path: str) -> str:
         return ""
 
 
+def _wait_effect(path: str, timeout: float = 3.0) -> bool:
+    """Some triggered commands create the marker asynchronously."""
+    deadline = time.time() + max(0.0, float(timeout))
+    while True:
+        if os.path.exists(path):
+            return True
+        if time.time() >= deadline:
+            return False
+        time.sleep(0.1)
+
+
 def _queue_chains(report: dict, only: str | None) -> tuple[list[dict], list[dict]]:
     """从 dynamic_queue / keep 里取待验证的链；配置源无法用 HTTP 控制，跳过。"""
     chains = (report.get("flow") or {}).get("chains") or []
@@ -900,7 +911,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                     result = run_request(request, runtime, timeout=timeout, host=host,
                                          bootstrap_path=bootstrap_path)
                 # 命令注入不一定崩，真正的证据是命令的副作用出现了。
-                if can_exec and item_effect_path and os.path.exists(item_effect_path):
+                if can_exec and item_effect_path and _wait_effect(item_effect_path):
                     result["status"] = "exec-confirmed"
                     result["effect"] = _read_effect(item_effect_path)
                 log(f"      {result['status']}"
@@ -971,7 +982,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                             result = run_isolated_request(
                                 req2, runtime, timeout=timeout, host=host,
                                 bootstrap_path=bootstrap_path)
-                        if can_exec and item_effect_path and os.path.exists(item_effect_path):
+                        if can_exec and item_effect_path and _wait_effect(item_effect_path):
                             result["status"] = "exec-confirmed"
                             result["effect"] = _read_effect(item_effect_path)
                         head = (result.get("resp") or "").split("\r\n")[0][:40]
