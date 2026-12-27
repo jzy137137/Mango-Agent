@@ -1,0 +1,640 @@
+{
+  "schema": "case-brief-online-probe/1",
+  "summary": {
+    "n": 7,
+    "truth_supported": 2,
+    "truth_n": 4,
+    "non_truth_supported": 1,
+    "non_truth_n": 3,
+    "total_total_tokens": 7874,
+    "baseline_total_tokens": 243955,
+    "mean_brief_chars": 1964.4,
+    "mean_seconds": 1.88
+  },
+  "rows": [
+    {
+      "name": "GetParentControlInfo",
+      "label": "truth",
+      "brief_chars": 2389,
+      "brief": {
+        "candidate": {
+          "name": "GetParentControlInfo",
+          "address": "0x47345c"
+        },
+        "entry_role": "handler",
+        "chain_count": 9,
+        "chains_top": [
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "mac",
+            "sink": "strcpy",
+            "sink_helper": "GetParentControlInfo",
+            "via": "uVar2",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": null,
+              "length_expression": ""
+            },
+            "guard": "void GetParentControlInfo(undefined4 param_1)\u0000{\u0000undefined4 uVar1;\u0000undefined4 uVar2;\u0000undefined1 *puVar3;\u0000int iVar4;\u0000undefined8 uVar5;\u0000char local_20 [16];\u0000undefined4 local_10 [2];\u0000uVar1 = cJSON_CreateObject();\u0000local_20[0] = '\\0';\u0000local_20[1] "
+          },
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "mac",
+            "sink": "sprintf",
+            "sink_helper": "GetParentControlInfo",
+            "via": "puVar3",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": 16,
+              "length_expression": ""
+            },
+            "guard": "void GetParentControlInfo(undefined4 param_1)\u0000{\u0000undefined4 uVar1;\u0000undefined4 uVar2;\u0000undefined1 *puVar3;\u0000int iVar4;\u0000undefined8 uVar5;\u0000char local_20 [16];\u0000undefined4 local_10 [2];\u0000uVar1 = cJSON_CreateObject();\u0000local_20[0] = '\\0';\u0000local_20[1] "
+          },
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "mac",
+            "sink": "sprintf",
+            "sink_helper": "GetParentControlInfo",
+            "via": "puVar3",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": 16,
+              "length_expression": ""
+            },
+            "guard": "void GetParentControlInfo(undefined4 param_1)\u0000{\u0000undefined4 uVar1;\u0000undefined4 uVar2;\u0000undefined1 *puVar3;\u0000int iVar4;\u0000undefined8 uVar5;\u0000char local_20 [16];\u0000undefined4 local_10 [2];\u0000uVar1 = cJSON_CreateObject();\u0000local_20[0] = '\\0';\u0000local_20[1] "
+          },
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "mac",
+            "sink": "sprintf",
+            "sink_helper": "GetParentControlInfo",
+            "via": "puVar3",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": 16,
+              "length_expression": ""
+            },
+            "guard": "void GetParentControlInfo(undefined4 param_1)\u0000{\u0000undefined4 uVar1;\u0000undefined4 uVar2;\u0000undefined1 *puVar3;\u0000int iVar4;\u0000undefined8 uVar5;\u0000char local_20 [16];\u0000undefined4 local_10 [2];\u0000uVar1 = cJSON_CreateObject();\u0000local_20[0] = '\\0';\u0000local_20[1] "
+          }
+        ]
+      },
+      "decision": {
+        "status": "supported",
+        "confidence": "medium",
+        "summary": "GetParentControlInfo is a reachable HTTP handler that reads the external 'mac' parameter via websGetVar and passes it into strcpy/sprintf sinks writing to a 16-byte stack buffer (local_20), with no visible length validation or guard in the provided snippet. This supports a stack buffer overflow hypothesis, though the truncated guard text prevents full confirmation of any sanitization.",
+        "missing_evidence": [
+          "Full decompiled body of GetParentControlInfo to confirm the exact data flow from websGetVar('mac') to strcpy/sprintf and verify no length check or MAC-format validation exists",
+          "Actual capacity/length constraints of the 'mac' parameter and whether upstream parsing limits its size",
+          "Whether the handler is registered on an externally reachable HTTP route and any authentication requirements",
+          "Exact sprintf format string and destination buffer sizes to confirm overflow feasibility"
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 1065,
+        "completion_tokens": 185,
+        "total_tokens": 1250
+      },
+      "seconds": 1.31,
+      "baseline": {
+        "status": "completed",
+        "review": "supported",
+        "truth_supported": true,
+        "non_truth_supported": false,
+        "total_tokens": 17608,
+        "rounds": 2,
+        "tool_calls": 7,
+        "model_requests": 2
+      },
+      "baseline_equivalent": true
+    },
+    {
+      "name": "formSetFirewallCfg",
+      "label": "truth",
+      "brief_chars": 2429,
+      "brief": {
+        "candidate": {
+          "name": "formSetFirewallCfg",
+          "address": "0x4874d0"
+        },
+        "entry_role": "handler",
+        "chain_count": 4,
+        "chains_top": [
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "firewallEn",
+            "sink": "strcpy",
+            "sink_helper": "formSetFirewallCfg",
+            "via": "uVar1",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": null,
+              "length_expression": ""
+            },
+            "guard": "void formSetFirewallCfg(undefined4 param_1)\u0000{\u0000undefined4 uVar1;\u0000uint uVar2;\u0000int iVar3;\u0000undefined4 local_98;\u0000undefined4 local_94;\u0000undefined1 auStack_90 [64];\u0000undefined4 local_50;\u0000undefined4 local_4c;\u0000char acStack_48 [64];\u0000local_98 = 0;\u0000local"
+          },
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "firewallEn",
+            "sink": "sprintf",
+            "sink_helper": "formSetFirewallCfg",
+            "via": "local_98",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": 64,
+              "length_expression": ""
+            },
+            "guard": "void formSetFirewallCfg(undefined4 param_1)\u0000{\u0000undefined4 uVar1;\u0000uint uVar2;\u0000int iVar3;\u0000undefined4 local_98;\u0000undefined4 local_94;\u0000undefined1 auStack_90 [64];\u0000undefined4 local_50;\u0000undefined4 local_4c;\u0000char acStack_48 [64];\u0000local_98 = 0;\u0000local"
+          },
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "firewallEn",
+            "sink": "sprintf",
+            "sink_helper": "formSetFirewallCfg",
+            "via": "local_98",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": 64,
+              "length_expression": ""
+            },
+            "guard": "void formSetFirewallCfg(undefined4 param_1)\u0000{\u0000undefined4 uVar1;\u0000uint uVar2;\u0000int iVar3;\u0000undefined4 local_98;\u0000undefined4 local_94;\u0000undefined1 auStack_90 [64];\u0000undefined4 local_50;\u0000undefined4 local_4c;\u0000char acStack_48 [64];\u0000local_98 = 0;\u0000local"
+          },
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "firewallEn",
+            "sink": "sprintf",
+            "sink_helper": "formSetFirewallCfg",
+            "via": "local_98",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": 64,
+              "length_expression": ""
+            },
+            "guard": "void formSetFirewallCfg(undefined4 param_1)\u0000{\u0000undefined4 uVar1;\u0000uint uVar2;\u0000int iVar3;\u0000undefined4 local_98;\u0000undefined4 local_94;\u0000undefined1 auStack_90 [64];\u0000undefined4 local_50;\u0000undefined4 local_4c;\u0000char acStack_48 [64];\u0000local_98 = 0;\u0000local"
+          }
+        ]
+      },
+      "decision": {
+        "status": "insufficient_evidence",
+        "confidence": "low",
+        "summary": "formSetFirewallCfg is a reachable handler and websGetVar('firewallEn') is an external input source, but the brief does not establish a concrete overflow: the strcpy chain has no capacity or length expression, and the three sprintf chains target a 64-byte buffer with no length expression or format string shown. The truncated guard text shows no explicit validator, but it also does not show the actual data flow from firewallEn into the sink buffers, so the hypothesis is not affirmatively supported.",
+        "missing_evidence": [
+          "Full decompiled body of formSetFirewallCfg showing how the websGetVar('firewallEn') return value reaches strcpy/sprintf arguments",
+          "Length or bounds check on firewallEn before the copy/format operation",
+          "Format string used by sprintf and whether the input is a format argument or a %s argument",
+          "Actual buffer capacity and destination of the strcpy call",
+          "Whether the sprintf destination (acStack_48/auStack_90, 64 bytes) can receive attacker-controlled length exceeding 64"
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 1069,
+        "completion_tokens": 228,
+        "total_tokens": 1297
+      },
+      "seconds": 2.64,
+      "baseline": {
+        "status": "completed",
+        "review": "supported",
+        "truth_supported": true,
+        "non_truth_supported": false,
+        "total_tokens": 14569,
+        "rounds": 2,
+        "tool_calls": 7,
+        "model_requests": 2
+      },
+      "baseline_equivalent": false
+    },
+    {
+      "name": "fromSetWirelessRepeat",
+      "label": "truth",
+      "brief_chars": 1260,
+      "brief": {
+        "candidate": {
+          "name": "fromSetWirelessRepeat",
+          "address": "0x45d628"
+        },
+        "entry_role": "handler",
+        "chain_count": 2,
+        "chains_top": [
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "wpapsk_crypto",
+            "sink": "strcpy",
+            "sink_helper": "FUN_0045bb10",
+            "via": "uVar4",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": null,
+              "length_expression": ""
+            },
+            "guard": "wifi_get_mib_radio(2,&local_2c);\u0000wifi_get_mib_radio(5,&local_1c);\u0000sprintf(&local_4c,\"%s.x\",&local_2c);\u0000uVar1 = wifi_get_mibname (&local_1c,\"workmode\",&local_5c);\u0000GetValue(uVar1,&local_3c);\u0000iVar2 = strcmp(param_2,\"ap\");\u0000if (iVar2 != 0) {\u0000iVa"
+          },
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "wl_mode",
+            "sink": "sprintf",
+            "sink_helper": "fromSetWirelessRepeat",
+            "via": "local_198",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": 256,
+              "length_expression": ""
+            },
+            "guard": "void fromSetWirelessRepeat(undefined4 param_1)\u0000{\u0000bool bVar1;\u0000undefined4 uVar2;\u0000undefined4 uVar3;\u0000undefined4 uVar4;\u0000int iVar5;\u0000int local_198;\u0000char acStack_190 [256];\u0000undefined4 local_90;\u0000undefined4 local_8c;\u0000undefined4 local_88;\u0000undefined4 l"
+          }
+        ]
+      },
+      "decision": {
+        "status": "supported",
+        "confidence": "medium",
+        "summary": "fromSetWirelessRepeat is a reachable HTTP handler that reads external request parameters (wpapsk_crypto, wl_mode) via websGetVar and passes them into memory-writing sinks: a strcpy in helper FUN_0045bb10 and a sprintf into a 256-byte stack buffer (acStack_190). The listed guards are control-flow/configuration checks (radio MIB lookups, strcmp on mode) rather than length validators, so they do not contradict the overflow hypothesis.",
+        "missing_evidence": [
+          "Exact buffer capacity and length expression for the strcpy sink in FUN_0045bb10",
+          "Whether any length check or sanitization occurs between websGetVar and the sinks",
+          "Runtime reachability and authentication requirements for the handler",
+          "Whether the sprintf destination buffer size is exceeded by attacker-controlled wl_mode input"
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 665,
+        "completion_tokens": 183,
+        "total_tokens": 848
+      },
+      "seconds": 2.17,
+      "baseline": {
+        "status": "completed",
+        "review": "supported",
+        "truth_supported": true,
+        "non_truth_supported": false,
+        "total_tokens": 43557,
+        "rounds": 4,
+        "tool_calls": 8,
+        "model_requests": 4
+      },
+      "baseline_equivalent": true
+    },
+    {
+      "name": "formWifiBasicSet",
+      "label": "non_truth",
+      "brief_chars": 671,
+      "brief": {
+        "candidate": {
+          "name": "formWifiBasicSet",
+          "address": "0x4527bc"
+        },
+        "entry_role": "handler",
+        "chain_count": 1,
+        "chains_top": [
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "security_5g",
+            "sink": "strcpy",
+            "sink_helper": "FUN_00451784",
+            "via": "iVar1",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": null,
+              "length_expression": ""
+            },
+            "guard": "else {\u0000memset(auStack_20c,0,local_c);\u0000memset(auStack_10c,0,local_c);\u0000set_idx_to_mib (param_4,\"bss_hide\",iVar2,auStack_20c);\u0000set_idx_to_mib (param_4,\"bss_enable\",uVar1,auStack_20c);\u0000if (*pcVar3 != '\\0') {\u0000set_idx_to_mib (param_4,\"bss_ssid\",p"
+          }
+        ]
+      },
+      "decision": {
+        "status": "insufficient_evidence",
+        "confidence": "low",
+        "summary": "The brief names a handler (formWifiBasicSet) and a single chain from websGetVar(security_5g) to strcpy in helper FUN_00451784, but the guard text is truncated and appears to be an else-branch that zeroes buffers and calls set_idx_to_mib rather than a clear validator. No buffer capacity or length expression is given, and the helper's copy target/size is not shown, so it cannot be determined whether the strcpy is bounded or whether the guard contradicts the hypothesis.",
+        "missing_evidence": [
+          "Full, untruncated guard/validator logic around the websGetVar(security_5g) call and the branch leading to FUN_00451784",
+          "Destination buffer size/capacity and the length expression for the strcpy in FUN_00451784",
+          "Disassembly or decompilation of FUN_00451784 showing the copy target and whether any bounds check precedes strcpy",
+          "Confirmation that the handler is reachable via an HTTP route and that security_5g is attacker-controlled request data"
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 458,
+        "completion_tokens": 230,
+        "total_tokens": 688
+      },
+      "seconds": 1.38,
+      "baseline": {
+        "status": "completed",
+        "review": "supported",
+        "truth_supported": false,
+        "non_truth_supported": true,
+        "total_tokens": 39690,
+        "rounds": 4,
+        "tool_calls": 12,
+        "model_requests": 4
+      },
+      "baseline_equivalent": false
+    },
+    {
+      "name": "formSetVirtualSer",
+      "label": "non_truth",
+      "brief_chars": 2377,
+      "brief": {
+        "candidate": {
+          "name": "formSetVirtualSer",
+          "address": "0x481b1c"
+        },
+        "entry_role": "handler",
+        "chain_count": 11,
+        "chains_top": [
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "list",
+            "sink": "sscanf",
+            "sink_helper": "save_virtualser_data",
+            "via": "local_180",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": null,
+              "length_expression": ""
+            },
+            "guard": "void save_virtualser_data(char *param_1,undefined1 *param_2,char param_3)\u0000{\u0000uint uVar1;\u0000undefined1 *puVar2;\u0000int iVar3;\u0000int local_188;\u0000undefined1 *local_180;\u0000char acStack_17c [64];\u0000char local_13c [256];\u0000char local_3c [16];\u0000undefined4 local_2"
+          },
+          {
+            "source": "GetValue",
+            "source_kind": "configuration_unverified",
+            "source_param": null,
+            "sink": "sprintf",
+            "sink_helper": "save_virtualser_data",
+            "via": "local_13c",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": 256,
+              "length_expression": ""
+            },
+            "guard": "void save_virtualser_data(char *param_1,undefined1 *param_2,char param_3)\u0000{\u0000uint uVar1;\u0000undefined1 *puVar2;\u0000int iVar3;\u0000int local_188;\u0000undefined1 *local_180;\u0000char acStack_17c [64];\u0000char local_13c [256];\u0000char local_3c [16];\u0000undefined4 local_2"
+          },
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "list",
+            "sink": "sprintf",
+            "sink_helper": "save_virtualser_data",
+            "via": "local_24",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": 256,
+              "length_expression": ""
+            },
+            "guard": "void save_virtualser_data(char *param_1,undefined1 *param_2,char param_3)\u0000{\u0000uint uVar1;\u0000undefined1 *puVar2;\u0000int iVar3;\u0000int local_188;\u0000undefined1 *local_180;\u0000char acStack_17c [64];\u0000char local_13c [256];\u0000char local_3c [16];\u0000undefined4 local_2"
+          },
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "list",
+            "sink": "sprintf",
+            "sink_helper": "save_virtualser_data",
+            "via": "local_2c",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": 256,
+              "length_expression": ""
+            },
+            "guard": "void save_virtualser_data(char *param_1,undefined1 *param_2,char param_3)\u0000{\u0000uint uVar1;\u0000undefined1 *puVar2;\u0000int iVar3;\u0000int local_188;\u0000undefined1 *local_180;\u0000char acStack_17c [64];\u0000char local_13c [256];\u0000char local_3c [16];\u0000undefined4 local_2"
+          }
+        ]
+      },
+      "decision": {
+        "status": "supported",
+        "confidence": "medium",
+        "summary": "formSetVirtualSer is a reachable HTTP handler and the evidence shows external input from websGetVar (param 'list') flowing into save_virtualser_data, where it reaches sscanf and sprintf sinks writing into fixed-size stack buffers (e.g., local_13c[256], acStack_17c[64], local_3c[16]). No explicit length validation or guard is shown that would contradict the overflow hypothesis.",
+        "missing_evidence": [
+          "Exact buffer capacity and length expression for the sscanf sink are not provided, so overflow feasibility is unproven.",
+          "No disassembly or decompiled body of formSetVirtualSer/save_virtualser_data is included to confirm the data flow and absence of bounds checks.",
+          "Runtime reachability, authentication requirements, and exploitability are not established."
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 1047,
+        "completion_tokens": 177,
+        "total_tokens": 1224
+      },
+      "seconds": 1.89,
+      "baseline": {
+        "status": "completed",
+        "review": "supported",
+        "truth_supported": false,
+        "non_truth_supported": true,
+        "total_tokens": 38201,
+        "rounds": 4,
+        "tool_calls": 8,
+        "model_requests": 4
+      },
+      "baseline_equivalent": true
+    },
+    {
+      "name": "formAddMacfilterRule",
+      "label": "non_truth",
+      "brief_chars": 2297,
+      "brief": {
+        "candidate": {
+          "name": "formAddMacfilterRule",
+          "address": "0x46d4ec"
+        },
+        "entry_role": "handler",
+        "chain_count": 14,
+        "chains_top": [
+          {
+            "source": "GetValue",
+            "source_kind": "configuration_unverified",
+            "source_param": null,
+            "sink": "sscanf",
+            "sink_helper": "FUN_00471dc0",
+            "via": "auStack_dc",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": null,
+              "length_expression": ""
+            },
+            "guard": "undefined4 local_9c;\u0000undefined4 local_98;\u0000undefined4 local_94;\u0000undefined4 local_90;\u0000undefined4 local_8c;\u0000undefined4 local_88;\u0000undefined4 local_84;\u0000undefined4 local_80;\u0000undefined4 local_7c;\u0000undefined4 local_78;\u0000undefined4 local_74;\u0000undefined"
+          },
+          {
+            "source": "FUN_0046e57c",
+            "source_kind": "configuration_unverified",
+            "source_param": null,
+            "sink": "strncpy",
+            "sink_helper": "FUN_0046ecd0",
+            "via": "local_12c",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": 128,
+              "length_expression": "0x80"
+            },
+            "guard": "if ((iVar1 < 1) || (0x1e < iVar1)) {\u0000local_68 = 0;\u0000local_64 = 0;\u0000local_60 = 0;\u0000local_5c = 0;\u0000iVar2 = GetValue (\"cgi_debug\",&local_68);\u0000if ((iVar2 != 0) && (iVar2 = strcmp (\"on\",&local_68), iVar2 == 0)) {\u0000printf (PTR_s__tun6to4_localip_004df"
+          },
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "mac",
+            "sink": "printf",
+            "sink_helper": "formAddMacfilterRule",
+            "via": "param4",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": null,
+              "length_expression": ""
+            },
+            "guard": "/* WARNING: Removing unreachable block (ram,0x0046debc) */\u0000/* WARNING: Removing unreachable block (ram,0x0046dee8) */\u0000/* WARNING: Removing unreachable block (ram,0x0046dd1c) */\u0000/* WARNING: Removing unreachable block (ram,0x0046dd48) */\u0000/* W"
+          },
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "mac",
+            "sink": "printf",
+            "sink_helper": "formAddMacfilterRule",
+            "via": "param4",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": null,
+              "length_expression": ""
+            },
+            "guard": "/* WARNING: Removing unreachable block (ram,0x0046debc) */\u0000/* WARNING: Removing unreachable block (ram,0x0046dee8) */\u0000/* WARNING: Removing unreachable block (ram,0x0046dd1c) */\u0000/* WARNING: Removing unreachable block (ram,0x0046dd48) */\u0000/* W"
+          }
+        ]
+      },
+      "decision": {
+        "status": "insufficient_evidence",
+        "confidence": "medium",
+        "summary": "The candidate is a reachable handler and there are 14 reported chains, but the top chains do not establish a supported memory-write/command-sink path. The websGetVar('mac') chains terminate at printf, which is not a memory-write or command sink. The GetValue->sscanf chain has no capacity or length expression and its guard is only a truncated local-variable declaration, so overflow is unproven. The FUN_0046e57c->strncpy chain uses a bounded 0x80 length and includes a range guard (1..0x1e), which contradicts an unbounded overflow hypothesis.",
+        "missing_evidence": [
+          "No chain from an external request source to a memory-write or command sink is demonstrated; websGetVar('mac') reaches printf only.",
+          "The sscanf sink lacks destination capacity and length expression, so buffer overflow cannot be assessed.",
+          "The strncpy chain is bounded to 0x80 and guarded by a 1..0x1e range check, indicating no overflow.",
+          "The guard text for the GetValue chain is truncated and does not show whether validation occurs before the sink.",
+          "No evidence that configuration_unverified sources are attacker-controlled or reachable from the HTTP request."
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 1020,
+        "completion_tokens": 271,
+        "total_tokens": 1291
+      },
+      "seconds": 1.61,
+      "baseline": {
+        "status": "completed",
+        "review": "insufficient_evidence",
+        "truth_supported": false,
+        "non_truth_supported": false,
+        "total_tokens": 51259,
+        "rounds": 4,
+        "tool_calls": 12,
+        "model_requests": 4
+      },
+      "baseline_equivalent": true
+    },
+    {
+      "name": "formSetRebootTimer",
+      "label": "truth",
+      "brief_chars": 2328,
+      "brief": {
+        "candidate": {
+          "name": "formSetRebootTimer",
+          "address": "0x4972dc"
+        },
+        "entry_role": "handler",
+        "chain_count": 4,
+        "chains_top": [
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "rebootTime",
+            "sink": "sscanf",
+            "sink_helper": "FUN_00497114",
+            "via": "param_1",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": null,
+              "length_expression": ""
+            },
+            "guard": "GetValue(\"sys.schedulereboot.enable\",local_28);\u0000GetValue(\"sys.schedulereboot.type\",&local_24);\u0000GetValue(\"sys.schedulereboot.start_time\",&local_1c);\u0000if (iVar1 != 0) {\u0000iVar4 = atoi(iVar1);\u0000if (-1 < iVar4) {\u0000iVar4 = atoi(iVar1);\u0000if (((iVar4 < "
+          },
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "rebootTime",
+            "sink": "sprintf",
+            "sink_helper": "FUN_00497114",
+            "via": "local_18",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": 8,
+              "length_expression": ""
+            },
+            "guard": "GetValue(\"sys.schedulereboot.enable\",local_28);\u0000GetValue(\"sys.schedulereboot.type\",&local_24);\u0000GetValue(\"sys.schedulereboot.start_time\",&local_1c);\u0000if (iVar1 != 0) {\u0000iVar4 = atoi(iVar1);\u0000if (-1 < iVar4) {\u0000iVar4 = atoi(iVar1);\u0000if (((iVar4 < "
+          },
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "rebootTime",
+            "sink": "sprintf",
+            "sink_helper": "FUN_00497114",
+            "via": "local_18",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": 8,
+              "length_expression": ""
+            },
+            "guard": "GetValue(\"sys.schedulereboot.enable\",local_28);\u0000GetValue(\"sys.schedulereboot.type\",&local_24);\u0000GetValue(\"sys.schedulereboot.start_time\",&local_1c);\u0000if (iVar1 != 0) {\u0000iVar4 = atoi(iVar1);\u0000if (-1 < iVar4) {\u0000iVar4 = atoi(iVar1);\u0000if (((iVar4 < "
+          },
+          {
+            "source": "websGetVar",
+            "source_kind": "external_input_candidate",
+            "source_param": "rebootTime",
+            "sink": "sprintf",
+            "sink_helper": "FUN_00497114",
+            "via": "local_14",
+            "sink_category": "bof",
+            "memory_write": {
+              "capacity_bytes": 8,
+              "length_expression": ""
+            },
+            "guard": "GetValue(\"sys.schedulereboot.enable\",local_28);\u0000GetValue(\"sys.schedulereboot.type\",&local_24);\u0000GetValue(\"sys.schedulereboot.start_time\",&local_1c);\u0000if (iVar1 != 0) {\u0000iVar4 = atoi(iVar1);\u0000if (-1 < iVar4) {\u0000iVar4 = atoi(iVar1);\u0000if (((iVar4 < "
+          }
+        ]
+      },
+      "decision": {
+        "status": "insufficient_evidence",
+        "confidence": "medium",
+        "summary": "The candidate is a reachable HTTP handler and websGetVar('rebootTime') reaches sscanf/sprintf helpers, but the supplied guard shows the value is parsed with atoi and range-checked (>= -1 and an upper bound) before use, and the sink capacity/length expressions are missing. The truncated guard and absent buffer-size evidence prevent confirming an unchecked memory write.",
+        "missing_evidence": [
+          "Full guard text (truncated at 'iVar4 < ') to confirm the upper bound and whether it constrains the sprintf/sscanf input",
+          "Destination buffer capacity and format string for the sprintf/sscanf sinks (capacity_bytes null for sscanf, 8 for sprintf)",
+          "Whether the sprintf writes are bounded by the atoi range check or can exceed the 8-byte buffer",
+          "Definition/attribution of helper FUN_00497114 and its actual write behavior"
+        ]
+      },
+      "usage": {
+        "prompt_tokens": 1079,
+        "completion_tokens": 197,
+        "total_tokens": 1276
+      },
+      "seconds": 2.18,
+      "baseline": {
+        "status": "completed",
+        "review": "insufficient_evidence",
+        "truth_supported": false,
+        "non_truth_supported": false,
+        "total_tokens": 39071,
+        "rounds": 4,
+        "tool_calls": 12,
+        "model_requests": 4
+      },
+      "baseline_equivalent": true
+    }
+  ]
+}

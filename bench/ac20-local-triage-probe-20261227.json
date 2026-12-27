@@ -1,0 +1,261 @@
+{
+  "schema": "local-triage-probe/1",
+  "model": "qwen2.5-7b-instruct",
+  "summary": {
+    "n": 12,
+    "decisions": {
+      "truth": {
+        "n": 6,
+        "yes": 1,
+        "no": 1,
+        "uncertain": 4,
+        "parse_error": 0
+      },
+      "non_truth": {
+        "n": 6,
+        "yes": 2,
+        "no": 1,
+        "uncertain": 3,
+        "parse_error": 0
+      },
+      "negative": {
+        "n": 0,
+        "yes": 0,
+        "no": 0,
+        "uncertain": 0,
+        "parse_error": 0
+      }
+    },
+    "skip_if_no": {
+      "skipped_cases": 2,
+      "skipped_non_truth": 1,
+      "skipped_truth": 1,
+      "truth_no_names": [
+        "formSetRebootTimer"
+      ],
+      "no_precision_non_truth": 0.5,
+      "online_cases_after_skip": 10,
+      "truth_recall_after_skip": 0.8333
+    },
+    "seconds_total": 159.3,
+    "seconds_mean": 13.28
+  },
+  "rows": [
+    {
+      "name": "GetParentControlInfo",
+      "address": "0x47345c",
+      "label": "truth",
+      "decision": "uncertain",
+      "reason": "While there are multiple instances of external input being written to local arrays via sprintf, the exact flow to a memory-write or command sink is not clearly defined. More information is needed to determine if this leads to a risk.",
+      "chain_count": 9,
+      "entry_role": "handler",
+      "usage": {
+        "completion_tokens": 54,
+        "prompt_tokens": 693,
+        "total_tokens": 747,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "seconds": 14.81
+    },
+    {
+      "name": "formSetFirewallCfg",
+      "address": "0x4874d0",
+      "label": "truth",
+      "decision": "yes",
+      "reason": "The candidate function `formSetFirewallCfg` is used as a sink in multiple chains where it receives input from `websGetVar` and writes to `acStack_48`, a local array. This indicates a potential buffer overflow risk.",
+      "chain_count": 4,
+      "entry_role": "handler",
+      "usage": {
+        "completion_tokens": 59,
+        "prompt_tokens": 523,
+        "total_tokens": 582,
+        "prompt_tokens_details": {
+          "cached_tokens": 104
+        }
+      },
+      "seconds": 11.69
+    },
+    {
+      "name": "saveParentControlInfo",
+      "address": "0x475860",
+      "label": "truth",
+      "decision": "uncertain",
+      "reason": "The chains provided show multiple instances of `strcpy` being called with potentially untrusted data, but it is not clear if these calls ultimately lead to a memory-write or command sink within the `saveParentControlInfo` handler. More evidence is needed to determine if there is a direct and risky f",
+      "chain_count": 49,
+      "entry_role": "handler",
+      "usage": {
+        "completion_tokens": 76,
+        "prompt_tokens": 583,
+        "total_tokens": 659,
+        "prompt_tokens_details": {
+          "cached_tokens": 104
+        }
+      },
+      "seconds": 14.41
+    },
+    {
+      "name": "formSetPPTPServer",
+      "address": "0x478690",
+      "label": "truth",
+      "decision": "uncertain",
+      "reason": "While there are multiple instances of external input being passed to sinks that could lead to buffer overflows, the specific handler 'formSetPPTPServer' does not directly appear in the chains. There is no clear evidence that the handler itself processes the input in a way that leads to a memory writ",
+      "chain_count": 10,
+      "entry_role": "handler",
+      "usage": {
+        "completion_tokens": 74,
+        "prompt_tokens": 731,
+        "total_tokens": 805,
+        "prompt_tokens_details": {
+          "cached_tokens": 104
+        }
+      },
+      "seconds": 17.32
+    },
+    {
+      "name": "fromSetWirelessRepeat",
+      "address": "0x45d628",
+      "label": "truth",
+      "decision": "uncertain",
+      "reason": "The evidence suggests a potential risk due to an external input ('wl_mode') being used in a sprintf function, which could lead to a buffer overflow. However, the exact nature of the 'acStack_190' and its usage in the context of the 'fromSetWirelessRepeat' function is not fully clear from the provide",
+      "chain_count": 1,
+      "entry_role": "handler",
+      "usage": {
+        "completion_tokens": 80,
+        "prompt_tokens": 249,
+        "total_tokens": 329,
+        "prompt_tokens_details": {
+          "cached_tokens": 104
+        }
+      },
+      "seconds": 11.71
+    },
+    {
+      "name": "formSetRebootTimer",
+      "address": "0x4972dc",
+      "label": "truth",
+      "decision": "no",
+      "reason": "All chains lead to buffer overflow sinks (sprintf/sscanf) but do not directly lead to a memory-write or command sink that could be used to execute a command or write to a critical memory location. The evidence suggests potential buffer overflow risks but no clear path to a risky sink from the handle",
+      "chain_count": 4,
+      "entry_role": "handler",
+      "usage": {
+        "completion_tokens": 69,
+        "prompt_tokens": 536,
+        "total_tokens": 605,
+        "prompt_tokens_details": {
+          "cached_tokens": 104
+        }
+      },
+      "seconds": 14.62
+    },
+    {
+      "name": "R7WebsSecurityHandler",
+      "address": "0x435150",
+      "label": "non_truth",
+      "decision": "yes",
+      "reason": "The handler R7WebsSecurityHandler receives an external input 'password' and passes it to strcpy, which is a buffer overflow (BOF) risk. This indicates a plausible request-derived flow to a memory-write sink.",
+      "chain_count": 1,
+      "entry_role": "handler",
+      "usage": {
+        "completion_tokens": 54,
+        "prompt_tokens": 223,
+        "total_tokens": 277,
+        "prompt_tokens_details": {
+          "cached_tokens": 104
+        }
+      },
+      "seconds": 7.74
+    },
+    {
+      "name": "formAddMacfilterRule",
+      "address": "0x46d4ec",
+      "label": "non_truth",
+      "decision": "uncertain",
+      "reason": "While there are external input sources and potential buffer overflow sinks, the specific flow to a memory-write or command sink from the external input 'mac' is not clearly established. The evidence is incomplete.",
+      "chain_count": 14,
+      "entry_role": "handler",
+      "usage": {
+        "completion_tokens": 49,
+        "prompt_tokens": 734,
+        "total_tokens": 783,
+        "prompt_tokens_details": {
+          "cached_tokens": 104
+        }
+      },
+      "seconds": 15.21
+    },
+    {
+      "name": "formWifiBasicSet",
+      "address": "0x4527bc",
+      "label": "non_truth",
+      "decision": "uncertain",
+      "reason": "The evidence provided does not clearly show a request-derived flow to a memory-write or command sink. The source is an external input candidate, but the exact relationship and flow to the memory write are not fully established.",
+      "chain_count": 1,
+      "entry_role": "handler",
+      "usage": {
+        "completion_tokens": 58,
+        "prompt_tokens": 228,
+        "total_tokens": 286,
+        "prompt_tokens_details": {
+          "cached_tokens": 105
+        }
+      },
+      "seconds": 8.4
+    },
+    {
+      "name": "formSetVirtualSer",
+      "address": "0x481b1c",
+      "label": "non_truth",
+      "decision": "yes",
+      "reason": "The function `formSetVirtualSer` processes external inputs (`websGetVar` and `GetValue`) and writes them to a local array (`local_13c`), which has a fixed capacity of 256 bytes. This could lead to a buffer overflow if the input is larger than the buffer size, which is a potential risk.",
+      "chain_count": 11,
+      "entry_role": "handler",
+      "usage": {
+        "completion_tokens": 85,
+        "prompt_tokens": 712,
+        "total_tokens": 797,
+        "prompt_tokens_details": {
+          "cached_tokens": 105
+        }
+      },
+      "seconds": 18.8
+    },
+    {
+      "name": "formSetDeviceName",
+      "address": "0x4a56a4",
+      "label": "non_truth",
+      "decision": "uncertain",
+      "reason": "The evidence shows that the 'devName' parameter is used in multiple chains leading to potential buffer overflow sinks via 'sprintf' and 'printf'. However, the 'mac' parameter is also used in a chain leading to a potential sink, which complicates the analysis. Given the incomplete information, it is ",
+      "chain_count": 4,
+      "entry_role": "handler",
+      "usage": {
+        "completion_tokens": 87,
+        "prompt_tokens": 486,
+        "total_tokens": 573,
+        "prompt_tokens_details": {
+          "cached_tokens": 106
+        }
+      },
+      "seconds": 15.3
+    },
+    {
+      "name": "formsetNotUpgrade",
+      "address": "0x4a2384",
+      "label": "non_truth",
+      "decision": "no",
+      "reason": "The chain leads to a buffer overflow (BOF) sink via a printf function, but there is no direct memory write or command execution from the request parameter 'newVersion'. The sink does not appear to be a direct risk to memory integrity or command execution based on the provided information.",
+      "chain_count": 1,
+      "entry_role": "handler",
+      "usage": {
+        "completion_tokens": 66,
+        "prompt_tokens": 245,
+        "total_tokens": 311,
+        "prompt_tokens_details": {
+          "cached_tokens": 105
+        }
+      },
+      "seconds": 9.31
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+# 2026-12-27 三种结合方案评估：D 规则 gate / B 本地 triage / A 确定性 brief
+
+> 目标：比较“本地 + 在线”的替代结合方式，看哪种适合降预算。
+> 结论：**A（确定性 case brief + 在线一次性判定）最合适；A+（brief + 少量 decompile 片段）更好；D/B 不合适。**
+> 不跑 full；A 使用少量在线 API（小样本 7 例）。
+
+---
+
+## 1. D：规则/确定性 gate → 在线审灰区（离线，0 API）
+
+实现/记录：`tools/eval_rule_gate_ac20.py` → `bench/ac20-rule-gate-eval-20261227.json`
+
+```text
+AC20 handler 候选 121；prefilter 后 API 30
+rule_gate + keep_rules + function_keep（用 agent extract_chains 链，context entry_role=handler）
+API30 上：
+  keep    20：truth 12、non-truth 8、negatives 0 → precision 60.0%；recall(truth19) 12/19=63.16%
+  review   0
+  demoted 10：truth 2（fromSetWirelessRepeat、formSetRebootTimer）、non-truth 8
+auto-keep：accepted20（online0）；TP12/19=63.16%、precision60%，
+           比 online baseline（TP13/19=68.42%、precision65%）更差（recall -5.26pp，precision -5pp）；
+skip-demoted：online 20（30→20，-33%），但丢 2 个 truth，recall 12/19。
+```
+
+结论：**D 不能直接 auto-keep；跳过 demoted 省 33% API cases 但会丢 2 个 truth，需要人工/在线兜底，不适合作为默认 gate。**
+（注：这是用 agent extract_chains 链算的；Study 合并链的规则口径可能不同；无论口径，AC20 上 keep 的 precision/recall 不足以自动支持。）
+
+---
+
+## 2. B：本地 7B 短 triage（本地仅计算，0 在线 API）
+
+实现/记录：`tools/local_triage_probe.py` → `bench/ac20-local-triage-probe-20261227.json`
+
+```text
+本地 7B（qwen2.5-7b-instruct）对 12 个混合候选（6 truth + 6 non-truth；API30 无 negatives）
+输入：deterministic brief（entry_role + top chains，不跑完整 loop）
+问：yes/no/uncertain = 是否值得在线审
+结果：
+  truth：   yes 1、no 1（formSetRebootTimer）、uncertain 4（parse_error 0）
+  non-truth：yes 2、no 1（formsetNotUpgrade）、uncertain 3
+若跳过 no：跳过 2/12（-16.7%），但含 1 个 truth（recall 5/6=83.3%），
+           no 的 non-truth precision 仅 50% → 不能安全省。
+耗时：总 159.3s，均值 13.28s/case（本地 CPU）。
+```
+
+结论：**B 不合适**：大多数为 uncertain（7/12），yes 精度低（1/3），no 会误杀 truth，且本地时延高。
+
+---
+
+## 3. A / A+：确定性 case brief → 在线一次性判定（少量 API）
+
+实现/记录：
+- `tools/case_brief_online_probe.py`
+- compact brief：`bench/ac20-case-brief-online-probe-20261227.json`
+- brief + 少量 decompile 片段（A+）：`bench/ac20-case-brief-snippet-online-probe-20261227.json`
+
+7 个候选：truth `GetParentControlInfo、formSetFirewallCfg、fromSetWirelessRepeat、formSetRebootTimer`；
+non-truth `formWifiBasicSet、formSetVirtualSer、formAddMacfilterRule`。
+brief 内容：candidate/entry_role/top4 链（source、sink、helper、via、category、memory_write 容量/长度摘要）；
+A+ 再附 sink 行的 1–2 行 decompile 片段 + 目标数组声明（容量）。
+
+### 3.1 A（compact brief）
+
+```text
+n=7；truth 2/4 supported（GetParent、fromSet）；non-truth 1/3 supported（formSetVirtualSer）
+tokens 7,874 vs 旧 full online 243,955（-96.8%）
+mean brief chars 1,964；mean 1.88s/case
+```
+
+### 3.2 A+（brief + decompile 片段）
+
+```text
+n=7；truth 3/4 supported（GetParent、formSetFirewall、formSetRebootTimer；miss fromSet）
+non-truth 2/3 supported（formWifiBasicSet、formSetVirtualSer；formAdd 判 insufficient）
+tokens 7,937 vs 旧 full online 243,955（-96.7%）
+mean brief chars 1,825；mean 1.66s/case
+```
+
+对照旧 full online 同 7 例：truth 3/4、non-truth 2/3（相同计数；具体 case 不同：
+A+ miss fromSet、gain formSetRebootTimer；基线 miss formSetRebootTimer）。  
+→ A+ 质量计数与基线持平，**在线 tokens 约 -97%**；不需要本地 7B。
+
+```text
+备注：
+- fromSetWirelessRepeat A+ 仍 insufficient：片段只看 strcpy(auStack_1c,uVar4) 与声明，
+  source→via 关系在片段中不明确；后续可让 brief 加一行 source 调用/链来源（或该 case fallback 在线 loop）。
+- formSetRebootTimer truth 本身存疑（旧 online 也是 insufficient）；A+ 支持它未必是增益。
+- 当前 A+ 是直接在线 one-shot，没有走 agent 的 strict guard/工具循环；作为“验证器/筛选”原型，
+  正式接入需保留 evidence 引用/guard 与不足时 fallback。
+```
+
+---
+
+## 4. 三方案对比与选择
+
+| 方案 | 在线省多少 | truth 覆盖 | precision/风险 | 本地成本 | 结论 |
+|---|---:|---|---|---|---|
+| D 规则 gate | auto keep: 100%；skip demoted: -33% cases | auto keep 12/19；skip 丢 2 truth | auto keep 60% precision；skip 丢 truth | 0 | 不合适 |
+| B 本地 triage | 跳过 no 只 -16.7% | 丢 1/6 truth | no precision 50% | 159s/12 cases | 不合适 |
+| A compact brief | tokens -96.8% | 2/4 truth | non-truth 1/3 | 0（本地工具） | 有潜力 |
+| **A+ brief+snippet** | **tokens -96.7%** | **3/4 truth**（与基线同计数） | non-truth 2/3（与基线同计数） | **0（本地工具）** | **最合适** |
+
+## 5. 建议
+
+```text
+1) 采用 A+ 作为首选的 hybrid 形态：本地确定性工具生成“case brief + 关键片段”→
+   在线一次性判定（不跑本地 7B、不做工具循环）；
+2) 为 insufficient 的 case 加 fallback：回退到完整 agent loop（只对少量灰区）；
+   例如 A+ 的 2 个 insufficient（fromSet、formAdd）回退，预计 token 仍远低于 full；
+3) 扩大样本（20–30 个正/负例，包含 baseline 不支持/negatives）再定稿；
+4) 不要采用 D 的规则 auto-keep / skip-demoted（会丢 truth）、不要采用 B 本地 7B triage（no 误杀+uncertain 多）；
+5) A+ brief 生成可复用现有的 `config_write_path`/evidence pin/强 sink 排序；不需本地大模型。
+```
+
+## 6. API 使用
+
+```text
+A 几轮小样本（含 earlier 4/7 例试跑）约 90k online tokens 量级；
+余额查询此轮超时（此前 8.37）；未跑 full。
+本轮 D/B 离线（0 API）；A+ 最终 7 例 7,937 tokens。
+```
