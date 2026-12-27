@@ -79,3 +79,13 @@ fromSetSysTime `/goform/SetSysTimeCfg`、formSetFirewallCfg `/goform/SetFirewall
 - 根因是 report endpoint 映射缺失，不是动态/变异退化
 
 证据：`docs/evidence/2026-12-27-ac15-lost7-oldreports-recovered/`
+
+
+## remaining14 auto_endpoint 重跑（Round 1）
+
+对 14 个剩余 no_positive（其中 9 个 endpoint_for=None）重跑 auto_batch + auto_endpoint：
+- 第一次 1200s timeout，checkpoint 保存 8 records，formWriteFacMac 已 positive
+- 同目录 --resume 续跑剩余 6 个，786.7s 完成
+- 新增 positive：formWriteFacMac、formSetPPTPServer
+- AC15 合并：18 → **20/32 = 62.5%**，超过旧 17/30
+- 证据：docs/evidence/2026-12-27-ac15-remaining14/
