@@ -39,3 +39,17 @@ auto_batch + --binary httpd-ac18 + --auto-endpoint + truth-ac15
   auto_batch 的 checkpoint/续跑
 
 证据：`docs/evidence/2026-12-27-ac18-autobatch/combined-summary.json`
+
+
+## --resume 真实验证（Round 17）
+
+把 resume 批的 10 个 auto-loop.json 补进第一次 timeout 的 36-report 工作目录，
+再执行 `auto_batch ... --resume`：
+
+- 36 records 全部 `resumed: true`（没有重跑）
+- 0.1s 写出完整 batch-summary.json
+- truth_tested=32, truth_positive=22, recall=0.6875
+- 记录 function 来自 report；修复了 merge 时 fromAdvSetMacMtuWan 被 auto-loop
+  返回的 function sub_7343C 去重/重复的问题
+
+证据：`docs/evidence/2026-12-27-ac18-autobatch/batch-summary.json`
