@@ -173,6 +173,37 @@ class TestCoverageFeedback(unittest.TestCase):
             self.assertEqual(default["chains"], [])
             self.assertEqual(len(fmt["chains"]), 1)
 
+    def test_prioritize_orders_near_sink_chain_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            report = {"flow": {"chains": [
+                {"source": {"index": 0}, "sink": {"index": 10}},
+                {"source": {"index": 0}, "sink": {"index": 2}},
+            ]}}
+            (folder / "report.json").write_text(json.dumps(report),
+                                                 encoding="utf-8")
+            req = {"param": "x", "value": "abc", "body": "x=abc"}
+            dynamic = {
+                "measurements": {"rootfs": tmp, "binary": "httpd"},
+                "results": [
+                    {"function": "f", "chain_index": 0,
+                     "verdict": "dynamic_no_crash", "sink_category": "bof",
+                     "rows": [{"req": req}]},
+                    {"function": "f", "chain_index": 1,
+                     "verdict": "dynamic_no_crash", "sink_category": "bof",
+                     "rows": [{"req": req}]},
+                ],
+            }
+            (folder / "dynamic.json").write_text(json.dumps(dynamic),
+                                                 encoding="utf-8")
+            with mock.patch.object(cf.dynamic_coverage, "collect_for_request",
+                                   return_value={"ok": True, "pcs": {1},
+                                                 "exit": None}):
+                doc = cf.run_for_folder(folder, max_rounds=0, write=False,
+                                        prioritize=True, log=lambda *a: None)
+            self.assertEqual([c["chain_index"] for c in doc["chains"]], [1, 0])
+            self.assertIn("priority", doc["chains"][0])
+
 
 if __name__ == "__main__":
     unittest.main()

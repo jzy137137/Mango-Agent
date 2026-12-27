@@ -275,7 +275,7 @@ def run_for_folder(folder, *, rootfs: str | None = None,
         dynamic_positive = _positive_from_dynamic(dynamic)
         coverage_kwargs = dict(
             only=only, max_length=max_length, max_rounds=max_rounds,
-            dfilter=dfilter, include_known_positive=True, log=log)
+            dfilter=dfilter, include_known_positive=True, prioritize=True, log=log)
         if sink_categories is not None:
             coverage_kwargs["sink_categories"] = tuple(sink_categories)
         coverage = dynamic_coverage_feedback.run_for_folder(folder, **coverage_kwargs)

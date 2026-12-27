@@ -16,6 +16,7 @@ from pathlib import Path
 
 from mango.dynamic import dynamic_coverage
 from mango.dynamic import dynamic_rules
+from mango.dynamic import path_priority
 from mango.dynamic.request_oracle import schema_hints, typed_variants
 
 SCHEMA = "mango-coverage-feedback/1"
@@ -84,7 +85,8 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                    max_rounds: int = 8, dfilter: str | None = None,
                    verdicts=("dynamic_no_crash", "dynamic_unverified"),
                    write: bool = True, include_known_positive: bool = False,
-                   sink_categories=("bof",), log=print) -> dict:
+                   sink_categories=("bof",), prioritize: bool = False,
+                   log=print) -> dict:
     folder = Path(folder)
     dynamic = json.loads((folder / "dynamic.json").read_text(encoding="utf-8"))
     m = dynamic.get("measurements") or {}
@@ -103,7 +105,24 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                 ((dynamic.get("results") or [{}])[0].get("function")),
                 "started_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
                 "dfilter": dfilter, "max_length": max_length, "chains": []}
-    for result in dynamic.get("results") or []:
+    report = {}
+    report_path = folder / "report.json"
+    if report_path.is_file():
+        try:
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        except Exception:                                  # noqa: BLE001
+            report = {}
+    priorities = {}
+    try:
+        priorities = {p["chain_index"]: p for p in path_priority.chain_priorities(report)}
+    except Exception:                                      # noqa: BLE001
+        priorities = {}
+    results = list(dynamic.get("results") or [])
+    if prioritize and priorities:
+        results.sort(key=lambda r: (-float(
+            (priorities.get(r.get("chain_index")) or {}).get("score") or 0),
+            r.get("chain_index") or 0))
+    for result in results:
         if result.get("verdict") not in set(verdicts or ()):
             continue
         index = int(result.get("chain_index") or 0)
@@ -125,6 +144,8 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
         doc = {"chain_index": index, "function": result.get("function"),
                "original_verdict": result.get("verdict"), "source_param": result.get("source_param"),
                "base_length": len(value), "steps": [], "positive": False}
+        if index in priorities:
+            doc["priority"] = priorities[index]
         log(f"    coverage-feedback {result.get('function')} chain {index}: "
             f"base {len(value)}B")
         seen: set[int] = set()
