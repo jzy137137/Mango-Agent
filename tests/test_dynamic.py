@@ -702,6 +702,30 @@ class TestServiceResponseRead(unittest.TestCase):
         self.assertEqual(result["resp_len"], len(header) + len(body))
         self.assertIn("<pin>00000000</pin>", result["resp_full"])
 
+    def test_portal_session_cookie_placeholder_is_replaced(self):
+        session = dynamic_runner.ServiceSession.__new__(
+            dynamic_runner.ServiceSession)
+        session.ok = True
+        session.cookie = "uid=REAL_UID"
+        session.host = "127.0.0.1"
+        session.port = 80
+        session.proc = None
+        session.label = "fake"
+        seen = []
+
+        def render(req):
+            seen.append(req)
+            return b"request"
+
+        with patch.object(dynamic_runner.socket, "create_connection",
+                          return_value=_ResponseSocket()), \
+                patch.object(poc_build, "render_http", side_effect=render):
+            session.request(
+                {"method": "GET", "path": "/", "port": 80,
+                 "headers": {"Cookie": "uid=<portal_session_uid>"}},
+                timeout=1.0)
+        self.assertEqual(seen[0]["headers"]["Cookie"], "uid=REAL_UID")
+
 
 class _DelayedCrashProc:
     def __init__(self):
@@ -760,6 +784,27 @@ class TestExternalService(unittest.TestCase):
         self.assertEqual(route.call_args.args[0], "br0")
         self.assertTrue(fake_sock.sendto.called)
         self.assertEqual(out["status"], "no-crash")
+
+    def test_child_signal_from_trace_detects_segv(self):
+        text = ("11272 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_DUMPED, "
+                "si_pid=47049, si_status=SIGSEGV} ---\n"
+                "47049 +++ killed by SIGSEGV (core dumped) +++\n")
+        self.assertEqual(dynamic_runner.child_signal_from_trace(text), "SIGSEGV")
+        self.assertEqual(dynamic_runner.child_signal_from_trace("normal exit"), "")
+
+    def test_child_trace_window_reads_appended_signal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "trace.log"
+            path.write_text("")
+            session = dynamic_runner.ServiceSession(
+                {"label": "fake", "prefix": [], "exe": "/bin/false",
+                 "args": [], "cwd": "."},
+                port=80, external_service=True, child_signal_monitor=True)
+            session._child_trace_path = path
+            session._child_trace_offset = 0
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write("47049 +++ killed by SIGSEGV (core dumped) +++\n")
+            self.assertEqual(session._wait_child_signal(0.1), "SIGSEGV")
 
 
 if __name__ == "__main__":

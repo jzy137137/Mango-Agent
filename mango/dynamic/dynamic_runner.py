@@ -23,11 +23,13 @@ import hmac
 import json
 import os
 import platform
+import re
 import shutil
 import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.parse
 from pathlib import Path
@@ -281,14 +283,25 @@ def _drain(proc, wait: float) -> tuple[str, str]:
             (err or b"").decode("latin-1", "replace"))
 
 
+def child_signal_from_trace(text: str) -> str:
+    """Return the first fatal child signal visible in a strace window."""
+    for name in ServiceSession._CHILD_SIGNALS:
+        if re.search(rf"\b{name}\b", str(text or "")):
+            return name
+    return ""
+
+
 class ServiceSession:
     """一次启动、多次请求，避免每个请求都重启服务撞端口。"""
+
+    _CHILD_SIGNALS = ("SIGSEGV", "SIGBUS", "SIGABRT", "SIGILL", "SIGFPE")
 
     def __init__(self, runtime: dict, port: int = 80, ready_timeout: float = 8.0,
                  log=None, host: str = "127.0.0.1",
                  bootstrap_path: str | None = None,
                  capture_log: str | Path | None = None,
-                 external_service: bool = False):
+                 external_service: bool = False,
+                 child_signal_monitor: bool = False):
         self.runtime = runtime
         self.port = port
         self.host = host
@@ -302,6 +315,11 @@ class ServiceSession:
         self.error = ""
         self.label = runtime.get("label", "?")
         self.external_service = external_service
+        self.child_signal_monitor = bool(child_signal_monitor)
+        self._child_trace_proc = None
+        self._child_trace_path = None
+        self._child_trace_offset = 0
+        self.child_trace_detail = ""
 
     def __enter__(self):
         self.start()
@@ -317,6 +335,8 @@ class ServiceSession:
         if self.external_service:
             if _port_open(self.port, self.host):
                 self.ok = True
+                if self.child_signal_monitor:
+                    self._start_child_signal_monitor()
                 return True
             self.error = f"external service is not listening on {self.host}:{self.port}"
             return False
@@ -384,12 +404,93 @@ class ServiceSession:
 
     def stop(self) -> None:
         if self.external_service:
+            self._stop_child_signal_monitor()
             return
         if self.proc is not None:
             _kill(self.proc)
             _kill_guest(self.runtime.get("exe", ""))
             self.proc = None
         self.ok = False
+
+    def _start_child_signal_monitor(self) -> bool:
+        """Attach strace to the external server and watch for child fatal signals."""
+        if self._child_trace_proc is not None:
+            return True
+        try:
+            from mango.dynamic import runtime_env
+            pids = runtime_env.listener_pids(self.port)
+            if not pids:
+                self.child_trace_detail = "no listener pid for child-signal monitor"
+                return False
+            if shutil.which("strace") is None:
+                self.child_trace_detail = "strace not installed"
+                return False
+            fd, path = tempfile.mkstemp(prefix="mango-childtrace-", suffix=".log")
+            os.close(fd)
+            self._child_trace_path = Path(path)
+            self._child_trace_offset = 0
+            proc = subprocess.Popen(
+                ["strace", "-f", "-p", str(pids[0]), "-s", "100",
+                 "-e", "trace=wait4", "-o", path],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(0.25)
+            if proc.poll() is not None:
+                self.child_trace_detail = (
+                    f"strace exited immediately ({proc.returncode})")
+                self._child_trace_proc = None
+                return False
+            self._child_trace_proc = proc
+            self.log(f"    [child-signal] strace attached to listener pid {pids[0]}")
+            return True
+        except Exception as exc:                          # noqa: BLE001
+            self.child_trace_detail = f"child-signal monitor failed: {exc!r}"
+            return False
+
+    def _stop_child_signal_monitor(self) -> None:
+        proc = self._child_trace_proc
+        if proc is not None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=1)
+            except Exception:                             # noqa: BLE001
+                try:
+                    proc.kill()
+                except Exception:                         # noqa: BLE001
+                    pass
+            self._child_trace_proc = None
+        if self._child_trace_path is not None:
+            try:
+                self._child_trace_path.unlink()
+            except OSError:
+                pass
+            self._child_trace_path = None
+
+    def _arm_child_signal_window(self) -> None:
+        if self._child_trace_path is None:
+            return
+        try:
+            self._child_trace_offset = self._child_trace_path.stat().st_size
+        except OSError:
+            self._child_trace_offset = 0
+
+    def _wait_child_signal(self, wait_s: float = 2.0) -> str:
+        if self._child_trace_path is None:
+            return ""
+        deadline = time.time() + wait_s
+        while True:
+            try:
+                data = self._child_trace_path.read_bytes()
+            except OSError:
+                data = b""
+            text = data[self._child_trace_offset:].decode("utf-8", "replace")
+            signal_name = child_signal_from_trace(text)
+            if signal_name:
+                self._child_trace_offset = len(data)
+                return signal_name
+            if time.time() >= deadline:
+                self._child_trace_offset = len(data)
+                return ""
+            time.sleep(0.05)
 
     def request(self, request: dict, timeout: float = 8.0) -> dict:
         started = time.time()
@@ -405,9 +506,19 @@ class ServiceSession:
             if cookie_key is None:
                 headers["Cookie"] = self.cookie
             else:
-                headers[cookie_key] = f"{headers[cookie_key]}; {self.cookie}"
+                current = str(headers[cookie_key])
+                if "<portal_session_uid>" in current:
+                    uid = (self.cookie.split("=", 1)[1]
+                           if "=" in self.cookie else self.cookie)
+                    headers[cookie_key] = current.replace(
+                        "<portal_session_uid>", uid)
+                else:
+                    headers[cookie_key] = f"{current}; {self.cookie}"
             request["headers"] = headers
 
+        if (getattr(self, "external_service", False)
+                and getattr(self, "child_signal_monitor", False)):
+            self._arm_child_signal_window()
         response, sent = b"", False
         try:
             connection = socket.create_connection(
@@ -469,15 +580,27 @@ class ServiceSession:
             elif not _port_open(self.port, self.host):
                 self.ok = False                         # 单请求型服务，下次重启
 
+        child_signal = ""
+        if (not crashed and getattr(self, "external_service", False)
+                and getattr(self, "child_signal_monitor", False)):
+            child_signal = self._wait_child_signal(
+                min(2.0, max(0.5, timeout)))
+            if child_signal:
+                crashed = True
         status = dynamic_rules.result_status(crashed=crashed, sent=sent,
                                              text=text, exit_code=code)
-        return {"status": status, "exit": code,
-                "signal": dynamic_rules.signal_of(text, code) if crashed else "",
+        signal_name = (child_signal or
+                       (dynamic_rules.signal_of(text, code) if crashed else ""))
+        out = {"status": status, "exit": code, "signal": signal_name,
                 "elapsed": round(time.time() - started, 1),
                 "resp": response[:300].decode("latin-1", "replace"),
                 "resp_full": response[:65536].decode("latin-1", "replace"),
                 "resp_len": len(response), "runtime": self.label,
                 "stderr": text[:400]}
+        if child_signal:
+            out["child_crash"] = True
+            out["child_signal"] = child_signal
+        return out
 
 
 def run_request(request: dict, runtime: dict, timeout: float = 8.0,
@@ -718,6 +841,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
               use_recipes: bool = False, recipes=None,
               external_service: bool = False,
               multicast_interface: str | None = None,
+              child_signal_monitor: bool = False,
               log=print) -> dict:
     """跑一轮动态验证，返回结果（不写文件）。"""
     if type(max_payloads) is not int or max_payloads < 1:
@@ -770,7 +894,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                     "host": host, "bootstrap_path": bootstrap_path,
                     "use_recipes": bool(use_recipes),
                     "external_service": bool(external_service),
-                    "multicast_interface": multicast_interface}
+                    "multicast_interface": multicast_interface,
+                    "child_signal_monitor": bool(child_signal_monitor)}
     if pre_requests:
         measurements["pre_requests"] = pre_requests
 
@@ -786,6 +911,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                                   bootstrap_path=bootstrap_path)
             if external_service:
                 session_kwargs["external_service"] = True
+            if external_service and child_signal_monitor:
+                session_kwargs["child_signal_monitor"] = True
             session = ServiceSession(runtime, **session_kwargs)
             if not session.start():
                 log(f"    [!] 服务没起来：{session.error}")

@@ -8,13 +8,14 @@ class TestDynamicTriggerRecipes(unittest.TestCase):
     def test_unified_recipes_are_valid_and_cover_learned_handlers(self):
         recipes = trigger_recipes.load_recipes()
         self.assertEqual(trigger_recipes.validate_recipes(recipes), [])
-        self.assertEqual(len(recipes), 30)
+        self.assertEqual(len(recipes), 31)
         self.assertTrue(all(r.get("request", {}).get("executable") for r in recipes))
         for handler in ("soapcgi_main", "genacgi_main", "scandir_main", "ssdpcgi_main",
                         "formGetSysToolDDNS", "sub_41B470", "setup.stopBlinkingNodeLed",
                         "formExpandDlnaFile", "formWifiWpsOOB", "fromAdvSetLanip",
                         "GetParentControlInfo", "setSmartPowerManagement",
-                        "formAccept", "stainfo", "sub_411B48", "sub_411EC4"):
+                        "formAccept", "stainfo", "sub_411B48", "sub_411EC4",
+                        "authenticationcgi_main"):
             self.assertTrue(trigger_recipes.recipes_for_handler(recipes, handler))
         ids = {r["id"] for r in recipes}
         self.assertIn("dir816l-206-soap-service-cmd", ids)
@@ -27,6 +28,7 @@ class TestDynamicTriggerRecipes(unittest.TestCase):
         self.assertIn("edimax-6478-formaccept-submiturl-ci", ids)
         self.assertIn("dir615c2-303-wps-pin-command-injection", ids)
         self.assertIn("dir615c2-303-ntp-server-command-injection", ids)
+        self.assertIn("dir816l-206-authenticationcgi-password-crash", ids)
 
     def test_executable_selection_matches_source_chain_and_wildcard(self):
         recipes = trigger_recipes.load_recipes()

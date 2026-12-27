@@ -212,7 +212,8 @@ def run_for_folder(folder, *, rootfs: str | None = None,
     if dfilter is None:
         dfilter = infer_dfilter(dkw.get("binary") or infer_binary(rootfs))
     for key in ("timeout", "one_shot", "max_payloads", "auth",
-                "use_recipes", "external_service", "multicast_interface"):
+                "use_recipes", "external_service", "multicast_interface",
+                "child_signal_monitor"):
         if key in defaults and key not in dkw:
             dkw[key] = defaults[key]
 
@@ -419,6 +420,7 @@ def main(argv=None) -> int:
     p.add_argument("--use-recipes", action="store_true")
     p.add_argument("--external-service", action="store_true")
     p.add_argument("--multicast-interface")
+    p.add_argument("--child-signal-monitor", action="store_true")
     args = p.parse_args(argv)
     dkw = {}
     for kn, an in (("arch", "arch"), ("bootstrap_path", "bootstrap"),
@@ -435,6 +437,8 @@ def main(argv=None) -> int:
         dkw["external_service"] = True
     if args.multicast_interface:
         dkw["multicast_interface"] = args.multicast_interface
+    if args.child_signal_monitor:
+        dkw["child_signal_monitor"] = True
     sink_categories = None
     if args.sink_categories:
         sink_categories = tuple(x.strip() for x in args.sink_categories.split(",")
