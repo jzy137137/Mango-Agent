@@ -86,10 +86,14 @@ def _merge_positive(a: list[dict], b: list[dict]) -> list[dict]:
     return out
 
 
-def oracle_for_dynamic(dynamic: dict, reachability: dict) -> list[dict]:
+def oracle_for_dynamic(dynamic: dict, reachability: dict,
+                       coverage: dict | None = None) -> list[dict]:
     """Classify each dynamic chain by merging its last response with gdb hits."""
     reach_by_index = {
         c.get("chain_index"): c for c in reachability.get("chains") or []
+        if isinstance(c, dict)}
+    coverage_by_index = {
+        c.get("chain_index"): c for c in (coverage or {}).get("chains") or []
         if isinstance(c, dict)}
     out = []
     for row in dynamic.get("results") or []:
@@ -105,8 +109,11 @@ def oracle_for_dynamic(dynamic: dict, reachability: dict) -> list[dict]:
         if row.get("verdict") in POSITIVE_VERDICTS:
             attempt["crash"] = True
         classified = classify_attempt(attempt, summary)
+        extra = coverage_by_index.get(row.get("chain_index")) or {}
         out.append({"chain_index": row.get("chain_index"),
                     "function": row.get("function"),
+                    "input_dependency": extra.get("input_dependency"),
+                    "path_priority": extra.get("priority"),
                     **classified})
     return out
 
@@ -308,7 +315,7 @@ def run_for_folder(folder, *, rootfs: str | None = None,
             reachability = dynamic_reachability.run_for_folder(
                 folder, only=only, verdicts=("dynamic_no_crash", "dynamic_unverified"),
                 max_rows_per_chain=reachability_max_rows, log=log)
-            oracle = oracle_for_dynamic(dynamic, reachability)
+            oracle = oracle_for_dynamic(dynamic, reachability, coverage)
         except Exception as exc:                           # noqa: BLE001
             reachability_error = f"{type(exc).__name__}: {exc}"
     result = {

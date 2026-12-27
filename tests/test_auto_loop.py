@@ -48,6 +48,12 @@ class TestAutoLoop(unittest.TestCase):
         item = auto_loop.oracle_for_dynamic(dynamic, reach)[0]
         self.assertEqual(item["verdict"], "reached_sink_no_crash")
         self.assertTrue(item["valid_for_no_crash"])
+        item = auto_loop.oracle_for_dynamic(dynamic, reach, {"chains": [{
+            "chain_index": 0,
+            "input_dependency": {"input_dependent": True},
+            "priority": {"score": 0.2}}]})[0]
+        self.assertTrue(item["input_dependency"]["input_dependent"])
+        self.assertEqual(item["path_priority"]["score"], 0.2)
 
     def test_parse_exec_ranges_picks_runnable_load(self):
         text = (
