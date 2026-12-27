@@ -12,20 +12,20 @@
 
 目标：从 3/6（native 3/5）往 5/6（native 5/5）推进，或证明某个仍不可自动
 
-- [ ] A1. external service 子 worker SIGSEGV 检测
+- [x] A1. external service 子 worker SIGSEGV 检测
   - 旧事实：authenticationcgi_main / scandir_main 都是 HTTP 后 httpd 主进程活着、
     worker SIGSEGV（strace wait4：si_status=SIGSEGV / WNOHANG wait4）
   - 设计：ServiceSession(external) 可选 child_signal_monitor，在 listener httpd pid
     上 attach `strace -f -e trace=wait4`，每个请求窗口读增量，识别 SIGSEGV 并返回
     crash 结果/signal；只在 profile 开启，避免影响其它固件
   - 验收：authenticationcgi、scandir 在外部 rcS 服务上出现 dynamic_crash
-- [ ] A2. authenticationcgi_main endpoint/source/recipe
+- [x] A2. authenticationcgi_main endpoint/source/recipe
   - 旧手工：GET `/authentication.cgi?id=admin&password=<1200A>` → HTTP500 + SIGSEGV
   - 当前 report queue source_param 为空、endpoint="(registered handler)"
   - 做 raw_http recipe（match authenticationcgi_main/chain0/strcpy），并保留真实
     endpoint 映射，不假装 generic builder 已覆盖
   - 验收：1200B recipe 在干净 rcS 下同一次 auto_batch 命中
-- [ ] A3. clean rcS 全量回合（6 reports，ordered）验证
+- [x] A3. clean rcS 全量回合（6 reports，ordered）验证
   - 目标：至少 genacgi/soap/ssdp 不回归；scandir/auth 新增命中
   - 新 truth 对照、missing、evidence/commit
   - sub_40F700 仍 harness-assisted：要说明不把它强行算通用 auto_loop 命中

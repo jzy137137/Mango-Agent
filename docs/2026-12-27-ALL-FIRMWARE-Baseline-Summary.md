@@ -7,7 +7,7 @@
 | 固件 | 旧函数级 positive | auto_loop positive | recall | 漏报 | tool_only | 运行时间 | evidence / commit |
 |---|---:|---:|---:|---|---:|---:|---|
 | Edimax BR-6478AC V2 v1.23 | 6 | 6 | 6/6=100% | 0 | 0 | 361.6s | `docs/evidence/2026-12-27-edimax-autobatch-baseline/` / `778cf61` |
-| D-Link DIR-816L 2.06.B01 | 6 (5 native +1 harness) | 3 | 3/6=50% (native 3/5=60%) | authcgi_main, scandir_main, sub_40F700 | 0 | 6.2s | `2026-12-27-dir816l-v11` / `8e26c45` |
+| D-Link DIR-816L 2.06.B01 | 6 (5 native +1 harness) | 5 | 5/6=83.3% (native 5/5=100%) | sub_40F700 | 0 | 37.4s | `2026-12-27-dir816l-v13` / `7fbb93c` |
 | D-Link DIR-615 C2 3.03RUB21beta06 | 3 (2 report +1 scenario-only) | 2 | report 2/2=100%；合计 3/3 | 0 | 0 | 14.9s | `2026-12-27-dir615c2-autobatch` / `ebf061b` |
 | D-Link M60 A1 1.12.B01 | 无函数级 truth | N/A | N/A | N/A | N/A | N/A | `2026-12-27-dlink-m60-scenario` / `fde8976` |
 | D-Link M32 A1 1.11B02 | 3 (2 report +1 scenario-only) | 2 | report 2/2=100%；合计 3/3 | 0 | 0 | 未单独计时 | `2026-12-27-dlink-m32-autoloop` / `fcdf16a` |
@@ -18,10 +18,10 @@
 
 ## 聚合（只对有函数级 truth 的 5 个固件）
 
-- 旧基线旧函数级 positive 总数 **21**，综合 confirmed **18/21 = 85.7%**
+- 旧基线旧函数级 positive 总数 **21**，综合 confirmed **20/21 = 95.2%**
   - 其中 DIR615 C2 和 M32 的 third positive 是 scenario-only（不是 auto_loop report）。
-- **auto_loop/report-backed**：旧基线 19，实际命中 **16/19 = 84.2%**
-- 漏报合计：DIR-816L 的 authenticationcgi_main、scandir_main、sub_40F700（3）
+- **auto_loop/report-backed**：旧基线 19，实际命中 **18/19 = 94.7%**
+- 漏报合计：DIR-816L 的 sub_40F700（1；harness-assisted）
 - tool_only 新增：0
 - precision：**全部不计算**（无完整负例标签）
 - 基线是不同来源的 heterogeneous set，不是统一 prospective 样本；聚合不必过度解读。
@@ -38,3 +38,7 @@
 - DIR816L：child SIGSEGV 检测（scandir）、authenticationcgi_main endpoint/recipe、sub_40F700 harness
 - M60：scenario-only、无 report endpoints；需造 endpoint/state profile 才能进入 auto_loop truth 对照
 - ASUS/LN1400：没有足够静态候选/函数级 truth；review 不应当正例
+
+## 2026-12-27 Round 1 更新
+
+DIR-816L v13 经 child SIGSEGV strace 监控、authenticationcgi_main 1200B recipe 与 cookie 占位符修复后，从 3/6 提升到 **5/6（native 5/5）**；仅剩 harness-assisted sub_40F700。详见 `docs/2026-12-27-DIR816L-AutoBatch-v13.md` / commit `7fbb93c`。

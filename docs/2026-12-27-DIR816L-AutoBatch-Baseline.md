@@ -53,3 +53,5 @@
 - docs/evidence/2026-12-27-dir816l-v11/（batch-summary/log/comparison）
 - 前序 partial：dir816l-v4-partial, v6-partial, v9-partial
 - truth: data/truth-dir816l.json; profile: data/service-profiles/dlink-dir816l-2.06-httpd.json
+
+> **后续更新**：v13 经 child SIGSEGV monitor + authenticationcgi recipe + cookie fix 已到 5/6（native 5/5）；见 `docs/2026-12-27-DIR816L-AutoBatch-v13.md` / `7fbb93c`。本文保持 v11 历史记录。
