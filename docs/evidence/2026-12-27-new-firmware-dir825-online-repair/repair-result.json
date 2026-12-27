@@ -1,0 +1,977 @@
+{
+  "status": "budget_exhausted",
+  "rounds": 4,
+  "elapsed_s": 25.0,
+  "adapter": {
+    "name": "HTTP Service Bootstrap",
+    "goal": "Start the main HTTP service and satisfy its runtime dependencies.",
+    "probe": [
+      {
+        "name": "Check HTTP Service Binary",
+        "kind": "wait_path",
+        "args": {
+          "path": "sbin/httpd",
+          "timeout": 5
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "Ensure Dummy Interface",
+        "description": "Ensure a dummy interface is created for the HTTP service.",
+        "preconditions": [
+          {
+            "name": "HTTP Service Binary Exists",
+            "kind": "wait_path",
+            "args": {
+              "path": "sbin/httpd",
+              "timeout": 5
+            }
+          }
+        ],
+        "effect": "Creates a dummy interface for the HTTP service.",
+        "steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "dummy0",
+              "cidr": "192.168.1.1/24"
+            }
+          }
+        ],
+        "evidence": [
+          "etc/rc.d/rc.network"
+        ]
+      },
+      {
+        "name": "Start HTTP Service via rcS",
+        "description": "Start the HTTP service using the rcS script.",
+        "preconditions": [
+          {
+            "name": "HTTP Service Binary Exists",
+            "kind": "wait_path",
+            "args": {
+              "path": "sbin/httpd",
+              "timeout": 5
+            }
+          }
+        ],
+        "effect": "Starts the HTTP service via the rcS script.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "etc/rc.d/rcS"
+              ],
+              "env": {
+                "PATH": "$PATH:/etc/ath"
+              }
+            }
+          }
+        ],
+        "evidence": [
+          "etc/rc.d/rcS"
+        ]
+      },
+      {
+        "name": "Wait for HTTP Service",
+        "description": "Wait for the HTTP service to start.",
+        "preconditions": [
+          {
+            "name": "HTTP Service Binary Exists",
+            "kind": "wait_path",
+            "args": {
+              "path": "sbin/httpd",
+              "timeout": 5
+            }
+          }
+        ],
+        "effect": "Waits for the HTTP service to start.",
+        "steps": [
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.1.1"
+            }
+          }
+        ],
+        "evidence": [
+          "etc/rc.d/rcS"
+        ]
+      },
+      {
+        "name": "Check Login Page",
+        "description": "Check if the login page is accessible.",
+        "preconditions": [
+          {
+            "name": "HTTP Service Running",
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.1.1"
+            }
+          }
+        ],
+        "effect": "Checks if the login page is accessible.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/www/login.asp",
+              "port": 80,
+              "host": "192.168.1.1"
+            }
+          }
+        ],
+        "evidence": [
+          "www/login.asp"
+        ]
+      }
+    ],
+    "acceptance": [
+      {
+        "kind": "http_body_contains",
+        "text": "index.asp"
+      },
+      {
+        "kind": "file_exists",
+        "path": "/tmp"
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "HTTP Service Bootstrap",
+        "goal": "Start the main HTTP service and satisfy its runtime dependencies.",
+        "probe": [
+          {
+            "name": "Check HTTP Service Binary",
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "sbin/httpd"
+              ],
+              "env": {
+                "PATH": "$PATH:/etc/ath"
+              }
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "Start HTTP Service",
+            "description": "Start the HTTP service using the rcS script.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Starts the HTTP service.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "sbin/httpd"
+                  ],
+                  "env": {
+                    "PATH": "$PATH:/etc/ath"
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS"
+            ]
+          },
+          {
+            "name": "Ensure Dummy Interface",
+            "description": "Ensure a dummy interface is created for the HTTP service.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Creates a dummy interface for the HTTP service.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "dummy0",
+                  "cidr": "192.168.1.1/24"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rc.network"
+            ]
+          },
+          {
+            "name": "Start HTTP Service via rcS",
+            "description": "Start the HTTP service using the rcS script.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Starts the HTTP service via the rcS script.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "etc/rc.d/rcS"
+                  ],
+                  "env": {
+                    "PATH": "$PATH:/etc/ath"
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS"
+            ]
+          },
+          {
+            "name": "Wait for HTTP Service",
+            "description": "Wait for the HTTP service to start.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Waits for the HTTP service to start.",
+            "steps": [
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS"
+            ]
+          },
+          {
+            "name": "Check Login Page",
+            "description": "Check if the login page is accessible.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Running",
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "effect": "Checks if the login page is accessible.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/www/login.asp",
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "evidence": [
+              "www/login.asp"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_body_contains",
+            "text": "index.asp"
+          },
+          {
+            "kind": "file_exists",
+            "path": "/tmp"
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.0,
+        "failed_action": "Start HTTP Service",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "Start HTTP Service",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "sbin/httpd"
+                ],
+                "env": {
+                  "PATH": "$PATH:/etc/ath"
+                }
+              }
+            },
+            "error": "FileNotFoundError: [Errno 2] No such file or directory: 'chroot'"
+          }
+        ],
+        "process_tails": [],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 1,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"FileNotFoundError: [Errno 2] No such file or directory: 'chroot'\", \"failed_action\": \"Start HTTP Service\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "repeated_signature": false
+    },
+    {
+      "round": 2,
+      "adapter": {
+        "name": "HTTP Service Bootstrap",
+        "goal": "Start the main HTTP service and satisfy its runtime dependencies.",
+        "probe": [
+          {
+            "name": "Check HTTP Service Binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "sbin/httpd",
+              "timeout": 5
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "Start HTTP Service",
+            "description": "Start the HTTP service using the rcS script.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Starts the HTTP service.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "sbin/httpd"
+                  ],
+                  "env": {
+                    "PATH": "$PATH:/etc/ath"
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS"
+            ]
+          },
+          {
+            "name": "Ensure Dummy Interface",
+            "description": "Ensure a dummy interface is created for the HTTP service.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Creates a dummy interface for the HTTP service.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "dummy0",
+                  "cidr": "192.168.1.1/24"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rc.network"
+            ]
+          },
+          {
+            "name": "Start HTTP Service via rcS",
+            "description": "Start the HTTP service using the rcS script.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Starts the HTTP service via the rcS script.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "etc/rc.d/rcS"
+                  ],
+                  "env": {
+                    "PATH": "$PATH:/etc/ath"
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS"
+            ]
+          },
+          {
+            "name": "Wait for HTTP Service",
+            "description": "Wait for the HTTP service to start.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Waits for the HTTP service to start.",
+            "steps": [
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS"
+            ]
+          },
+          {
+            "name": "Check Login Page",
+            "description": "Check if the login page is accessible.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Running",
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "effect": "Checks if the login page is accessible.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/www/login.asp",
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "evidence": [
+              "www/login.asp"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_body_contains",
+            "text": "index.asp"
+          },
+          {
+            "kind": "file_exists",
+            "path": "/tmp"
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.0,
+        "failed_action": "Start HTTP Service",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "Start HTTP Service",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "sbin/httpd"
+                ],
+                "env": {
+                  "PATH": "$PATH:/etc/ath"
+                }
+              }
+            },
+            "error": "FileNotFoundError: [Errno 2] No such file or directory: 'chroot'"
+          }
+        ],
+        "process_tails": [],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 2,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"FileNotFoundError: [Errno 2] No such file or directory: 'chroot'\", \"failed_action\": \"Start HTTP Service\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "repeated_signature": true
+    },
+    {
+      "round": 3,
+      "adapter": {
+        "name": "HTTP Service Bootstrap",
+        "goal": "Start the main HTTP service and satisfy its runtime dependencies.",
+        "probe": [
+          {
+            "name": "Check HTTP Service Binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "sbin/httpd",
+              "timeout": 5
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "Ensure Dummy Interface",
+            "description": "Ensure a dummy interface is created for the HTTP service.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Creates a dummy interface for the HTTP service.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "dummy0",
+                  "cidr": "192.168.1.1/24"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rc.network"
+            ]
+          },
+          {
+            "name": "Start HTTP Service via rcS",
+            "description": "Start the HTTP service using the rcS script.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Starts the HTTP service via the rcS script.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "etc/rc.d/rcS"
+                  ],
+                  "env": {
+                    "PATH": "$PATH:/etc/ath"
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS"
+            ]
+          },
+          {
+            "name": "Wait for HTTP Service",
+            "description": "Wait for the HTTP service to start.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Waits for the HTTP service to start.",
+            "steps": [
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS"
+            ]
+          },
+          {
+            "name": "Check Login Page",
+            "description": "Check if the login page is accessible.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Running",
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "effect": "Checks if the login page is accessible.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/www/login.asp",
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "evidence": [
+              "www/login.asp"
+            ]
+          }
+        ],
+        "acceptance": [
+          {
+            "kind": "http_body_contains",
+            "text": "index.asp"
+          },
+          {
+            "kind": "file_exists",
+            "path": "/tmp"
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.3,
+        "failed_action": "Start HTTP Service via rcS",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "Ensure Dummy Interface",
+            "step_index": 0,
+            "step": {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "dummy0",
+                "cidr": "192.168.1.1/24"
+              }
+            },
+            "result": {
+              "ok": true,
+              "interface": "dummy0",
+              "cidr": "192.168.1.1/24",
+              "created": true
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "Start HTTP Service via rcS",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "etc/rc.d/rcS"
+                ],
+                "env": {
+                  "PATH": "$PATH:/etc/ath"
+                }
+              }
+            },
+            "error": "FileNotFoundError: [Errno 2] No such file or directory: 'chroot'"
+          }
+        ],
+        "process_tails": [],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 3,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"FileNotFoundError: [Errno 2] No such file or directory: 'chroot'\", \"failed_action\": \"Start HTTP Service via rcS\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "repeated_signature": false
+    },
+    {
+      "round": 4,
+      "adapter": {
+        "name": "HTTP Service Bootstrap",
+        "goal": "Start the main HTTP service and satisfy its runtime dependencies.",
+        "probe": [
+          {
+            "name": "Check HTTP Service Binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "sbin/httpd",
+              "timeout": 5
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "Ensure Dummy Interface",
+            "description": "Ensure a dummy interface is created for the HTTP service.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Creates a dummy interface for the HTTP service.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "dummy0",
+                  "cidr": "192.168.1.1/24"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rc.network"
+            ]
+          },
+          {
+            "name": "Start HTTP Service via rcS",
+            "description": "Start the HTTP service using the rcS script.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Starts the HTTP service via the rcS script.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "etc/rc.d/rcS"
+                  ],
+                  "env": {
+                    "PATH": "$PATH:/etc/ath"
+                  }
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS"
+            ]
+          },
+          {
+            "name": "Wait for HTTP Service",
+            "description": "Wait for the HTTP service to start.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Binary Exists",
+                "kind": "wait_path",
+                "args": {
+                  "path": "sbin/httpd",
+                  "timeout": 5
+                }
+              }
+            ],
+            "effect": "Waits for the HTTP service to start.",
+            "steps": [
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS"
+            ]
+          },
+          {
+            "name": "Check Login Page",
+            "description": "Check if the login page is accessible.",
+            "preconditions": [
+              {
+                "name": "HTTP Service Running",
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "effect": "Checks if the login page is accessible.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/www/login.asp",
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              }
+            ],
+            "evidence": [
+              "www/login.asp"
+            ]
+          }
+        ],
+        "acceptance": [
+          {
+            "kind": "http_body_contains",
+            "text": "index.asp"
+          },
+          {
+            "kind": "file_exists",
+            "path": "/tmp"
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.1,
+        "failed_action": "Start HTTP Service via rcS",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "Ensure Dummy Interface",
+            "step_index": 0,
+            "step": {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "dummy0",
+                "cidr": "192.168.1.1/24"
+              }
+            },
+            "result": {
+              "ok": true,
+              "interface": "dummy0",
+              "cidr": "192.168.1.1/24",
+              "created": true
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "Start HTTP Service via rcS",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "etc/rc.d/rcS"
+                ],
+                "env": {
+                  "PATH": "$PATH:/etc/ath"
+                }
+              }
+            },
+            "error": "FileNotFoundError: [Errno 2] No such file or directory: 'chroot'"
+          }
+        ],
+        "process_tails": [],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_attempt": 4,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"FileNotFoundError: [Errno 2] No such file or directory: 'chroot'\", \"failed_action\": \"Start HTTP Service via rcS\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "repeated_signature": true
+    }
+  ],
+  "repair_history": [
+    {
+      "round": 1,
+      "failure_signature": "{\"detail\": \"FileNotFoundError: [Errno 2] No such file or directory: 'chroot'\", \"failed_action\": \"Start HTTP Service\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "failed_action": "Start HTTP Service",
+      "status": "step_failed",
+      "repeated": false
+    },
+    {
+      "round": 2,
+      "failure_signature": "{\"detail\": \"FileNotFoundError: [Errno 2] No such file or directory: 'chroot'\", \"failed_action\": \"Start HTTP Service\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "failed_action": "Start HTTP Service",
+      "status": "step_failed",
+      "repeated": true
+    },
+    {
+      "round": 3,
+      "failure_signature": "{\"detail\": \"FileNotFoundError: [Errno 2] No such file or directory: 'chroot'\", \"failed_action\": \"Start HTTP Service via rcS\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "failed_action": "Start HTTP Service via rcS",
+      "status": "step_failed",
+      "repeated": false
+    },
+    {
+      "round": 4,
+      "failure_signature": "{\"detail\": \"FileNotFoundError: [Errno 2] No such file or directory: 'chroot'\", \"failed_action\": \"Start HTTP Service via rcS\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "failed_action": "Start HTTP Service via rcS",
+      "status": "step_failed",
+      "repeated": true
+    }
+  ]
+}
