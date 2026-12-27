@@ -9,3 +9,5 @@
 - [ ] R4：接静态报告生成/候选发现（无 report 时从 binary 产生 dynamic_queue）
 - [ ] R5：对“无 case、无 report、无 adapter”的固件端到端跑出 verdict
 - [ ] R6：保留 6 case regression 和所有 tests，整理交付入口
+
+- 2026-12-27 R4: AutoRepairLoop accepted path verified with accepted initial adapter (round 1, no LLM); auto-unmount proc/sys; 6.5G snapshot disk-full incident documented.

@@ -16,11 +16,20 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import time
 from pathlib import Path
 
 from mango.dynamic import auto_loop
 from mango.dynamic.adapter_executor import AdapterExecutor
+
+
+def _cleanup_rootfs_mounts(rootfs) -> None:
+    """Auto_loop mounts proc/sys in the rootfs; unmount so snapshots stay small."""
+    root = Path(rootfs)
+    for rel in ("proc", "sys"):
+        subprocess.run(["umount", "-l", str(root / rel)],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def discover_runtime_adapter(rootfs, config_path, *, log=print) -> dict:
@@ -98,6 +107,7 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host="127.0.0.1",
     finally:
         exe.terminate_children()
         exe.cleanup_interfaces()
+        _cleanup_rootfs_mounts(rootfs)
     positive = [r["function"] for r in records if r.get("status") == "positive"]
     return {
         "schema": "mango-new-firmware/1",
@@ -205,6 +215,7 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
             slow_exe.terminate_children()
             slow_exe.cleanup_interfaces()
         _cleanup_repaired_service(port, log=log)
+        _cleanup_rootfs_mounts(rootfs)
     positive = [r["function"] for r in records if r.get("status") == "positive"]
     return {
         "schema": "mango-new-firmware/1",
