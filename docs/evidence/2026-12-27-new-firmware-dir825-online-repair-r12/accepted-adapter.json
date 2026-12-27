@@ -1,0 +1,209 @@
+{
+  "name": "HTTP Service Bootstrap",
+  "goal": "Start the main HTTP service and satisfy its runtime dependencies.",
+  "probe": [
+    {
+      "name": "Check HTTP Service Binary",
+      "kind": "wait_path",
+      "args": {
+        "path": "sbin/httpd",
+        "timeout": 5
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "Prepare Runtime Directories and NVRAM",
+      "description": "Create required runtime directories, copy NVRAM defaults, and install the matching QEMU static binary.",
+      "preconditions": [
+        {
+          "name": "HTTP Service Binary Exists",
+          "kind": "wait_path",
+          "args": {
+            "path": "sbin/httpd",
+            "timeout": 5
+          }
+        }
+      ],
+      "effect": "Runtime directories, NVRAM configuration, and QEMU are ready.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "copy_file",
+          "args": {
+            "src": "/etc/nvram.default",
+            "dst": "/var/etc/nvram.conf"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-mips-static",
+            "dst": "/qemu-mips-static"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/rc.d/rcS",
+        "etc/rc.d/rc.network"
+      ]
+    },
+    {
+      "name": "Ensure Dummy Interface",
+      "description": "Create the br0 dummy interface with the firmware LAN address.",
+      "preconditions": [
+        {
+          "name": "Runtime Prepared",
+          "kind": "wait_path",
+          "args": {
+            "path": "/var/etc/nvram.conf",
+            "timeout": 5
+          }
+        }
+      ],
+      "effect": "Creates br0 with 192.168.0.1/24.",
+      "steps": [
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.0.1/24"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/rc.d/rc.network",
+        "etc/rc.d/rc.bridge"
+      ]
+    },
+    {
+      "name": "Start HTTP Service Directly",
+      "description": "Start the HTTP service with the required webroot argument.",
+      "preconditions": [
+        {
+          "name": "HTTP Service Binary Exists",
+          "kind": "wait_path",
+          "args": {
+            "path": "sbin/httpd",
+            "timeout": 5
+          }
+        }
+      ],
+      "effect": "Starts the HTTP service on port 80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/sbin/httpd",
+              "-h",
+              "/usr/www/"
+            ],
+            "env": {
+              "PATH": "/usr/sbin:/usr/bin:/sbin:/bin:/etc/ath"
+            }
+          }
+        }
+      ],
+      "evidence": [
+        "sbin/httpd",
+        "etc/rc.d/rcS"
+      ]
+    },
+    {
+      "name": "Wait for HTTP Service",
+      "description": "Wait for the HTTP service to listen on port 80.",
+      "preconditions": [
+        {
+          "name": "HTTP Service Started",
+          "kind": "wait_path",
+          "args": {
+            "path": "/var/run/httpd.pid",
+            "timeout": 5
+          }
+        }
+      ],
+      "effect": "Confirms the HTTP service is listening.",
+      "steps": [
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "sbin/httpd"
+      ]
+    },
+    {
+      "name": "Authenticate to HTTP Service",
+      "description": "Fetch the login page and submit the admin login form with an empty password.",
+      "preconditions": [
+        {
+          "name": "HTTP Service Running",
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        }
+      ],
+      "effect": "Reaches an authenticated HTTP request.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.asp",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login.cgi",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "html_response_page=login.asp&login_name=YWRtaW4=&login_pass=&graph_id=e7b6c&alert_id=0&login_n=admin&log_pass=",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "www/login.asp",
+        "sbin/httpd"
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "http_body_contains",
+      "text": "index.asp"
+    },
+    {
+      "kind": "file_exists",
+      "path": "/tmp"
+    }
+  ]
+}

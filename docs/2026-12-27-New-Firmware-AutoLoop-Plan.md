@@ -25,3 +25,5 @@
 - 2026-12-27 R10: tried online DeepSeek via DPAPI key on host + SSH remote AdapterExecutor; 4 rounds/3 calls budget_exhausted, all failed with FileNotFoundError chroot from literal PATH="$PATH:/etc/ath".
 
 - 2026-12-27 R11: env PATH expansion fix in AdapterExecutor; online DeepSeek progressed past chroot, 4 rounds to rcS rc1 / wait timeout / httpd SIGSEGV; budget_exhausted, not accepted.
+
+- 2026-12-27 END-TO-END SUCCESS on DIR825 heldout: fresh Stage1 -> fresh Composer (adapter_proposed 5) -> online DeepSeek AutoRepairLoop accepted (2 rounds/1 call) -> new_firmware_runner -> auto_loop/auto_endpoint -> dynamic_done 4 records 0 positive. No truth/recall. 631 tests passed.
