@@ -67,6 +67,22 @@ class CaseBriefModeTest(unittest.TestCase):
                          (False, 'insufficient_chain_breadth:1'))
         self.assertEqual(agent._case_brief_accept(verdict, two, cfg), (True, 'ok'))
 
+    def test_capacity_gate_requires_capacity_or_confirmed(self):
+        cfg = {'case_brief': {'accept_statuses': ['supported'],
+                              'min_confidence': 'medium', 'capacity_gate': True},
+               'max_rounds': 4, 'max_tool_calls': 12}
+        verdict = {'status': 'supported', 'confidence': 'medium'}
+        no_cap = dict(GOOD_BRIEF, chains_top=[{
+            'source_kind': 'external_input_candidate', 'sink': 'strcpy',
+            'sink_category': 'bof', 'memory_write': {'capacity_bytes': None}}],
+            rule_gate={'decision': 'keep', 'confirmed': False})
+        self.assertEqual(agent._case_brief_accept(verdict, no_cap, cfg),
+                         (False, 'no_capacity_evidence'))
+        with_cap = dict(no_cap, chains_top=[{
+            'source_kind': 'external_input_candidate', 'sink': 'strcpy',
+            'sink_category': 'bof', 'memory_write': {'capacity_bytes': 64}}])
+        self.assertEqual(agent._case_brief_accept(verdict, with_cap, cfg), (True, 'ok'))
+
     def test_supported_verdict_finishes_with_brief_evidence(self):
         record_result = {'ok': True, 'id': 'E0001', 'tool': 'case_brief',
                          'result': {'tool': 'case_brief', 'brief': GOOD_BRIEF}}

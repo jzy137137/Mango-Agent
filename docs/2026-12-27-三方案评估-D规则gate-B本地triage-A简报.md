@@ -374,3 +374,54 @@ tokens：473,699 → 369,238（-22.0%；fallback 从 11 降到 10、token 降）
 
 记录：`bench/accuracy-blind-ranked-ac20-brief-full-static20261227.json`。
 
+---
+
+## 12. A+ 正确率长线：二次核对 / capacity gate 试验（2026-12-27 下午）
+
+基线仍为 **静态 full（rule veto + 静态工具）**：truth14/19=73.68%、non-truth9、precision60.87%、
+tokens369,238。
+
+### 12.1 二次严格核对 probe（不采用）
+
+对 accepted20（truth12、non8）做一次保守的 second verifier（同 brief，无工具）：
+
+```text
+truth verified 9/12；non-truth verified 6/8
+rejected truth：setSchedWifi、fromAdvSetMacMtuWan、saveParentControlInfo
+rejected non-truth：R7WebsSecurityHandler、FUN_0048c1d8
+tokens 28,053；37.4s
+→ 若只接受 second verified：truth9/15=60% precision，未改善；不采用。
+```
+
+### 12.2 capacity gate 全量（不采用，config 已回退）
+
+规则：BOF one-shot accepted 要求 brief 有 `memory_write.capacity_bytes`（或 ci 链 / rule confirmed），
+否则 fallback。
+
+```text
+全量：truth 12/19=63.16%（-2：丢 formSetRebootTimer、fromSetSysTime）
+non-truth 7；precision 12/19=63.16%（+2.29pp vs 60.87，仍低于 weak65）
+tokens 709,445（+92% vs 369,238；仍比 weak -31.5%）
+requests 58；wall 258s；completed26+budget_exhausted4
+→ 用 recall/成本换 precision，不划算；不采用；config 移除 capacity_gate（代码保留可选）。
+```
+
+### 12.3 当前结论
+
+```text
+真·最好仍是：静态 full（A+ + rule veto + 静态工具，无 capacity gate）
+  truth14/19=73.68%、non9、precision60.87%、tokens369,238、官方≈¥0.85、neg0/4
+尝试过的额外门槛（min_chains、second verify、capacity gate）均未净改善：
+  - min_chains=2：无 precision 收益，成本增加
+  - second verify：precision 仍 ~60%，还多花 token
+  - capacity gate：precision +2.29pp 但 recall -2、tokens +92%
+→ 不再继续简单加门槛；若还要"更好"，需要：
+  1) 用 handler-level 口径单独报告（parent-handler truth 3 个在 function-level 下是 non-truth；
+     handler-level 当前 TP17/19? 以全量记录重算为准）
+  2) 做 quote/claim 证据核对或更强静态证据（而不是阈值）；
+  3) 把 main 静态工具自动并入 brief 并重测。
+```
+
+记录：`bench/ac20-second-verify-probe-20261227.json`；
+`bench/accuracy-blind-ranked-ac20-brief-full-static-capgate-20261227.json`。
+

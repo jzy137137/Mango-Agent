@@ -1,0 +1,399 @@
+{
+  "schema": "second-verify-probe/1",
+  "summary": {
+    "accepted_n": 20,
+    "truth_n": 12,
+    "non_truth_n": 8,
+    "truth_verified": 9,
+    "non_truth_verified": 6,
+    "truth_rejected": [
+      "setSchedWifi",
+      "fromAdvSetMacMtuWan",
+      "saveParentControlInfo"
+    ],
+    "non_truth_rejected": [
+      "R7WebsSecurityHandler",
+      "FUN_0048c1d8"
+    ],
+    "tokens": 28053,
+    "seconds": 37.4
+  },
+  "rows": [
+    {
+      "name": "setSchedWifi",
+      "truth": true,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": false,
+      "second_conf": "medium",
+      "reason": "The candidate setSchedWifi is a reachable HTTP handler and request-derived values (websGetVar schedStartTime/schedEndTime) do reach strcpy sinks in the candidate itself, so the source-to-sink relation is clear. However, the buffer-overflow criterion is not met: the brief gives no destination capacity (capacity_bytes is null) and no length expression, and iVar6 is an untyped local whose allocation size is never shown. Without either an unbounded copy/parse into a buffer or a stated destination ca",
+      "missing": [
+        "destination buffer capacity for the strcpy targets (iVar6+2 and iVar6+10), e.g. allocation size of iVar6 or struct field sizes",
+        "length/validation facts for schedStartTime and schedEndTime (e.g. websGetVar max length or any bounds check before strcpy)",
+        "evidence that iVar6 is a fixed-size buffer rather than a pointer to a sufficiently large allocation"
+      ],
+      "usage": {
+        "prompt_tokens": 1144,
+        "completion_tokens": 233,
+        "total_tokens": 1377
+      },
+      "seconds": 1.83
+    },
+    {
+      "name": "formSetFirewallCfg",
+      "truth": true,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": true,
+      "second_conf": "medium",
+      "reason": "formSetFirewallCfg is an HTTP handler; chain 1 shows websGetVar(param_1,\"firewallEn\",\"1111\") returning uVar1 that is passed directly to strcpy(&local_98,uVar1) with no length bound or validation shown in the brief, i.e. an unbounded copy of request-derived data into a stack buffer. The three sprintf chains are format-limited (three %c into a 64-byte buffer) and are not the basis for support. The strcpy chain alone satisfies the buffer-overflow criterion (unbounded copy into a fixed stack destina",
+      "missing": [
+        "No explicit destination capacity for local_98 is given in the brief (only that it is a stack local), so the exact overflow margin is not quantified.",
+        "No snippet showing the surrounding code that might bound or sanitize firewallEn before the strcpy (e.g., length check or prior truncation) is included."
+      ],
+      "usage": {
+        "prompt_tokens": 1168,
+        "completion_tokens": 207,
+        "total_tokens": 1375
+      },
+      "seconds": 2.1
+    },
+    {
+      "name": "R7WebsSecurityHandler",
+      "truth": false,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": false,
+      "second_conf": "medium",
+      "reason": "The candidate is a reachable HTTP handler and a websGetVar-derived value (password) reaches a strcpy sink via iVar2, so the source-to-sink link is present. However, the buffer-overflow criteria are not met: the brief gives capacity_bytes=null and an empty length_expression, and the snippet does not establish which destination buffer iVar2 is copied into or its capacity. The only declared buffer shown is acStack_514 [256], which is the destination of a different strcpy (from PTR_g_Pass), not the ",
+      "missing": [
+        "destination buffer and capacity for the strcpy(auStack_5ac, iVar2) write",
+        "length/size relationship showing the request-derived value can exceed that destination",
+        "confirmation that iVar2 is the websGetVar password value rather than a fixed/derived string"
+      ],
+      "usage": {
+        "prompt_tokens": 596,
+        "completion_tokens": 221,
+        "total_tokens": 817
+      },
+      "seconds": 2.15
+    },
+    {
+      "name": "GetParentControlInfo",
+      "truth": true,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": true,
+      "second_conf": "medium",
+      "reason": "GetParentControlInfo is a reachable HTTP handler (websGetVar usage confirms request handling). The brief shows a request-derived value from websGetVar(param_1,\"mac\") flowing via uVar2 directly into strcpy(puVar3 + 2, uVar2) inside the candidate itself, with no length bound or validation shown — an unbounded copy into a heap-allocated (malloc 0x254) buffer, satisfying the buffer-overflow criterion. The sprintf(local_20[16], \"%d,%d,...\") chains are weaker (values are byte-cast, max ~28 bytes into ",
+      "missing": [
+        "No explicit size of the destination region at puVar3+2 relative to the 0x254 allocation is given, so the exact overflow margin is unquantified (though the copy is unbounded).",
+        "No evidence of any length check or sanitization on the mac parameter before strcpy."
+      ],
+      "usage": {
+        "prompt_tokens": 1479,
+        "completion_tokens": 232,
+        "total_tokens": 1711
+      },
+      "seconds": 2.05
+    },
+    {
+      "name": "setSmartPowerManagement",
+      "truth": true,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": true,
+      "second_conf": "high",
+      "reason": "setSmartPowerManagement is a reachable HTTP handler that reads request-derived input via websGetVar(param_1,\"time\",...) into iVar2, then passes it to sscanf with unbounded %[^:] and %s conversions writing into fixed 8-byte stack buffers (local_24c, local_23c) and adjacent locals (local_244, local_234). The brief supplies both the destination capacity (8 bytes) and the unbounded copy semantics, so the overflow condition is established; the subsequent sprintf into 128-byte buffers is a secondary s",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 1367,
+        "completion_tokens": 147,
+        "total_tokens": 1514
+      },
+      "seconds": 1.43
+    },
+    {
+      "name": "formSetQosBand",
+      "truth": false,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": true,
+      "second_conf": "medium",
+      "reason": "formSetQosBand is a reachable HTTP handler; the brief shows websGetVar(\"list\") flowing into set_qosMib_list, where strcpy copies into a 256-byte stack buffer (local_264) with no length bound, and sscanf uses unbounded %[^;] conversions into stack locals (auStack_11c, local_164, etc.) with no width limits. The destination capacities are stated (256 bytes) and the copies are unbounded, satisfying the buffer-overflow criteria. The GetValue config chain into strcpy(&local_3c,&local_5c) is weaker (ca",
+      "missing": [
+        "No explicit proof that the websGetVar-derived string can exceed 256 bytes before reaching strcpy/sscanf (no length check shown, but also no attacker-controlled length demonstration)",
+        "The GetValue chain's destination capacity for strcpy(&local_3c,&local_5c) is unspecified and local_5c is typed as undefined4, so that chain alone would not support overflow"
+      ],
+      "usage": {
+        "prompt_tokens": 1231,
+        "completion_tokens": 258,
+        "total_tokens": 1489
+      },
+      "seconds": 2.02
+    },
+    {
+      "name": "form_fast_setting_wifi_set",
+      "truth": true,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": true,
+      "second_conf": "medium",
+      "reason": "The candidate form_fast_setting_wifi_set is a reachable HTTP handler (websGetVar usage). Request-derived input from websGetVar(\"timeZone\") flows into helper FUN_00441f30, where sscanf(\"%[^:]:%s\", auStack_10, auStack_c) performs unbounded %s/%[^:] writes into 4-byte stack buffers (auStack_c, auStack_10), and the parsed value is then copied via strcpy(&local_14, auStack_c) into another small stack buffer. The brief shows both the unbounded copy/parse and the small destination capacities (4 bytes),",
+      "missing": [
+        "Exact capacity of local_14 destination in strcpy is not stated (only auStack_c/auStack_10 are shown as 4 bytes); the sscanf unbounded writes alone are sufficient, but the strcpy capacity would strengthen the chain.",
+        "No explicit confirmation that FUN_00441f30 is directly invoked from form_fast_setting_wifi_set in the shown snippets (attribution is implied by the chain)."
+      ],
+      "usage": {
+        "prompt_tokens": 1194,
+        "completion_tokens": 260,
+        "total_tokens": 1454
+      },
+      "seconds": 2.11
+    },
+    {
+      "name": "fromAdvSetMacMtuWan",
+      "truth": true,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": false,
+      "second_conf": "medium",
+      "reason": "The brief does not establish the buffer-overflow criteria: the strcpy writes at param_3+0x10/0x18/0x24 have capacity_bytes=null and an empty length_expression, and no destination capacity or unbounded-length relationship is shown. The snippets are identical across all chains and do not demonstrate how the request-derived websGetVar values (wanMTU/wanSpeed) reach uVar2 or param_3 in FUN_0044c7a8, nor that the handler fromAdvSetMacMtuWan actually invokes that helper. The only concrete link is a ge",
+      "missing": [
+        "Destination buffer capacity for param_3+0x10/0x18/0x24 (struct layout or allocation size)",
+        "Length/termination relationship showing the copied string can exceed that capacity",
+        "Concrete call path from handler fromAdvSetMacMtuWan to FUN_0044c7a8",
+        "Data-flow evidence that websGetVar(wanMTU/wanSpeed) values become uVar2/param_3 rather than being length-validated or transformed"
+      ],
+      "usage": {
+        "prompt_tokens": 1167,
+        "completion_tokens": 256,
+        "total_tokens": 1423
+      },
+      "seconds": 2.11
+    },
+    {
+      "name": "formWifiBasicSet",
+      "truth": false,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": true,
+      "second_conf": "medium",
+      "reason": "formWifiBasicSet is an HTTP handler; the brief shows websGetVar(\"security_5g\") feeding iVar1 into strcpy(auStack_310, iVar1) where auStack_310 is a 256-byte stack buffer, with no length bound shown. This satisfies the unbounded-copy criterion for a buffer-overflow hypothesis. Caveat: the sink is attributed to helper FUN_00451784 and the brief does not explicitly show the call path from the handler to that helper, so the relation is inferred rather than demonstrated.",
+      "missing": [
+        "explicit call edge from formWifiBasicSet to FUN_00451784 showing iVar1 is passed through",
+        "any length validation on security_5g before the strcpy"
+      ],
+      "usage": {
+        "prompt_tokens": 601,
+        "completion_tokens": 169,
+        "total_tokens": 770
+      },
+      "seconds": 1.41
+    },
+    {
+      "name": "fromSetWirelessRepeat",
+      "truth": true,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": true,
+      "second_conf": "medium",
+      "reason": "Candidate fromSetWirelessRepeat is a reachable HTTP handler. Chain 1 shows a request-derived value (websGetVar param wpapsk_crypto) flowing via uVar4 into strcpy(auStack_1c, uVar4) where auStack_1c is a 20-byte stack buffer, with no bounds check or length validation shown — an unbounded copy into a fixed-capacity buffer, satisfying the buffer-overflow criterion. Chain 2 (wl_mode -> sprintf of an integer into a 256-byte buffer) is not a credible overflow and is effectively demoted, but chain 1 al",
+      "missing": [
+        "Explicit confirmation that FUN_0045bb10 is invoked from within fromSetWirelessRepeat's handler path (helper-to-candidate call edge not shown in brief)",
+        "Any evidence of a length check or validator on the wpapsk_crypto value before the strcpy"
+      ],
+      "usage": {
+        "prompt_tokens": 777,
+        "completion_tokens": 234,
+        "total_tokens": 1011
+      },
+      "seconds": 1.83
+    },
+    {
+      "name": "saveParentControlInfo",
+      "truth": true,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": false,
+      "second_conf": "medium",
+      "reason": "The candidate is a reachable HTTP handler and websGetVar(\"deviceId\") is a request-derived source reaching strcpy in the handler body and in the attributed helper get_parentControl_list_Info, so the source-to-sink relation is present. However, for the buffer-overflow hypothesis the brief supplies no destination capacity (capacity_bytes is null) and no length expression or bound on the copied value; the snippets only show fixed offsets (iVar3+2, param_2+2/0x22/0x50) without any stated size of the ",
+      "missing": [
+        "destination buffer capacity for the strcpy targets (iVar3+2 in saveParentControlInfo; param_2+2, +0x22, +0x50 in get_parentControl_list_Info)",
+        "length bound or validation of the websGetVar(\"deviceId\") value before the strcpy, or evidence that the source string can exceed the destination capacity",
+        "allocation size of the object pointed to by iVar3 / param_2 to establish whether the fixed offsets can be overrun"
+      ],
+      "usage": {
+        "prompt_tokens": 1189,
+        "completion_tokens": 268,
+        "total_tokens": 1457
+      },
+      "seconds": 2.08
+    },
+    {
+      "name": "formSetPPTPServer",
+      "truth": true,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": true,
+      "second_conf": "medium",
+      "reason": "The candidate formSetPPTPServer is a reachable HTTP handler; websGetVar supplies request-derived startIp/endIp, which flow into helper FUN_00478164 and reach unbounded stack writes: sscanf with %[^.]/%s conversions into fixed stack buffers (acStack_5c, acStack_54, acStack_4c, auStack_44, auStack_3c...) with no width limits, and sprintf into acStack_1ac[128] using those unbounded fields. The unbounded parse into fixed-size stack buffers is sufficient to support the overflow hypothesis; no length ",
+      "missing": [
+        "Exact byte capacities of the sscanf destination stack buffers (acStack_5c, acStack_54, acStack_4c, auStack_44, auStack_3c)",
+        "Explicit confirmation that FUN_00478164 is called from formSetPPTPServer with these parameters (attribution is asserted but call-site snippet not shown)"
+      ],
+      "usage": {
+        "prompt_tokens": 2098,
+        "completion_tokens": 256,
+        "total_tokens": 2354
+      },
+      "seconds": 2.07
+    },
+    {
+      "name": "formSetPPTPUserList",
+      "truth": true,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": true,
+      "second_conf": "medium",
+      "reason": "The candidate formSetPPTPUserList is an HTTP handler that reads the request parameter 'list' via websGetVar and passes it (pcVar1/puVar5/local_3d4) into the attributed helper set_pptpuser_list. The brief shows a concrete capacity/length mismatch: strncpy(local_3d4, ..., 0x200) writes up to 512 bytes into a declared 511-byte stack buffer (char local_3d4 [511]), followed by local_3d4[iVar2]='\\0' indexing, which is an off-by-one/bounds overflow of the destination. A second sprintf path also concate",
+      "missing": [
+        "Exact byte-level layout/adjacency of local_3d4 and the sprintf destination buffers (param_2 + local_3dc*0x200) is not shown, so the precise overwrite target is unconfirmed.",
+        "No explicit evidence that the 'list' value can reach 512 bytes without prior truncation in websGetVar or the handler."
+      ],
+      "usage": {
+        "prompt_tokens": 1293,
+        "completion_tokens": 266,
+        "total_tokens": 1559
+      },
+      "seconds": 2.09
+    },
+    {
+      "name": "formSetVirtualSer",
+      "truth": false,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": true,
+      "second_conf": "medium",
+      "reason": "Candidate formSetVirtualSer (0x481b1c) is a reachable HTTP handler; the brief shows request-derived websGetVar('list') flowing into helper save_virtualser_data, where an unbounded sscanf with %[^,] and %s conversions writes into fixed stack buffers (acStack_17c[64], local_13c[256], local_3c/local_2c/local_24/local_1c) with no width limits, and sprintf into 64/256-byte stack buffers. The unbounded-copy condition for the buffer-overflow hypothesis is satisfied by the format-string evidence; no gua",
+      "missing": [
+        "Exact destination buffer sizes for local_3c, local_2c, local_24, local_1c are not given in the brief (only acStack_17c[64] and local_13c[256] are shown), so the precise overflow target for the sscanf chain is inferred rather than explicit.",
+        "No explicit confirmation that save_virtualser_data is directly invoked from formSetVirtualSer (attribution is via chain metadata only)."
+      ],
+      "usage": {
+        "prompt_tokens": 1341,
+        "completion_tokens": 250,
+        "total_tokens": 1591
+      },
+      "seconds": 2.16
+    },
+    {
+      "name": "fromSetRouteStatic",
+      "truth": true,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": true,
+      "second_conf": "high",
+      "reason": "The candidate fromSetRouteStatic (0x482e70) is a reachable HTTP handler; websGetVar supplies the request-derived 'list' parameter into local_698, which is passed to sscanf in the attributed helper save_staticroute_data. The format string \"%[^,],%[^,],%[^,],%s\" has no field-width limits, so the conversions write unbounded input into fixed 16-byte stack buffers (local_50, local_30, and the %s target local_20), which is a clear unbounded-copy-into-fixed-buffer relationship. Additional sprintf chain",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 1287,
+        "completion_tokens": 181,
+        "total_tokens": 1468
+      },
+      "seconds": 1.34
+    },
+    {
+      "name": "FUN_0048c1d8",
+      "truth": false,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": false,
+      "second_conf": "high",
+      "reason": "The brief does not establish a buffer overflow. Both memory_write entries have capacity_bytes=null and no destination size is given for local_3c, so the capacity/length relationship is genuinely unclear. The strcat snippet only shows strcat(&local_3c,\"1\") with a constant, not a request-derived value, and the strncpy length (iVar7 - iVar8) + 1 is not shown to be derived from the websGetVar(\"dips\") input or to exceed any known buffer size. Per the criteria, an unclear capacity/length relationship ",
+      "missing": [
+        "Destination buffer capacity for local_3c (declared size or stack layout)",
+        "Evidence that the strncpy length expression (iVar7 - iVar8) + 1 is derived from the request-controlled value or can exceed the destination capacity",
+        "Evidence that the strcat target receives request-derived data rather than only the constant \"1\""
+      ],
+      "usage": {
+        "prompt_tokens": 802,
+        "completion_tokens": 212,
+        "total_tokens": 1014
+      },
+      "seconds": 2.0
+    },
+    {
+      "name": "fromSetIpMacBind",
+      "truth": false,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": true,
+      "second_conf": "medium",
+      "reason": "fromSetIpMacBind (0x48ea68) is a reachable HTTP handler; websGetVar(\"list\") is request-derived external input that flows via param_2 into helper FUN_0048e628, where strcpy(&local_1c8,*param_2) performs an unbounded copy into a stack buffer (local_1c8, memset 0x80) with no length check shown between source and sink. The bindnum/sprintf chains into 64-byte acStack_24c are weaker (empty length expression, one marked validated), but the list->strcpy chain alone satisfies the buffer-overflow criteria",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 1220,
+        "completion_tokens": 160,
+        "total_tokens": 1380
+      },
+      "seconds": 1.44
+    },
+    {
+      "name": "formSetDeviceName",
+      "truth": false,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": true,
+      "second_conf": "medium",
+      "reason": "formSetDeviceName is a reachable HTTP handler; websGetVar supplies request-derived devName/mac, which flow as param_1/param_2 into the attributed helper set_device_name. That helper performs sprintf into a fixed 128-byte stack buffer acStack_1dc using attacker-influenced %s content (\"client.devicename%s\" and \"%s;1\"), with no length bound or guard shown in the brief, so the destination capacity (128) and an unbounded copy relationship are both present. This supports the buffer-overflow hypothesis",
+      "missing": [
+        "No explicit statement of the maximum length websGetVar can return for devName, so the exact overflow threshold is not quantified.",
+        "The printf chains are logging sinks, not memory-write sinks; only the sprintf chain carries the overflow evidence."
+      ],
+      "usage": {
+        "prompt_tokens": 1507,
+        "completion_tokens": 187,
+        "total_tokens": 1694
+      },
+      "seconds": 1.65
+    },
+    {
+      "name": "formSetMacFilterCfg",
+      "truth": false,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": true,
+      "second_conf": "medium",
+      "reason": "formSetMacFilterCfg (0x468f10) is an HTTP handler; the brief shows request-derived websGetVar('deviceList') reaching unbounded strcpy calls in attributed helper FUN_0046bc10 (strcpy(param_2+0x20,param_1) and strcpy(param_2,puVar1+1)) with no length guard or capacity shown, which satisfies the unbounded-copy criterion for a buffer-overflow hypothesis. The GetValue->strcat chain is configuration-sourced and weaker, but the websGetVar chains alone suffice.",
+      "missing": [
+        "Destination buffer capacity for param_2 in FUN_0046bc10 is not stated (null), so the exact overflow margin is unquantified.",
+        "No explicit confirmation that the websGetVar return value is passed unmodified into FUN_0046bc10's param_1/param_2 arguments beyond the 'via' labels."
+      ],
+      "usage": {
+        "prompt_tokens": 1043,
+        "completion_tokens": 203,
+        "total_tokens": 1246
+      },
+      "seconds": 1.72
+    },
+    {
+      "name": "fromSetSysTime",
+      "truth": true,
+      "accepted": true,
+      "first_conf": "medium",
+      "verified": true,
+      "second_conf": "medium",
+      "reason": "fromSetSysTime is an HTTP handler; websGetVar-derived request parameters (timeZone, time) flow into unbounded strcpy(&local_44,uVar1) and %s sscanf conversions into fixed-size stack locals (local_44/local_34, local_88..local_4c) in attributed helpers FUN_004960c4/FUN_004964a4. The brief shows unbounded copy/parse into stack buffers with no length guard, satisfying the buffer-overflow criterion; this is a static hypothesis, not a confirmed exploit.",
+      "missing": [
+        "Exact stack buffer capacities (capacity_bytes null) and the precise call path from fromSetSysTime to FUN_004960c4/FUN_004964a4 are not spelled out, though the handler attribution and unbounded copy/parse are shown."
+      ],
+      "usage": {
+        "prompt_tokens": 1167,
+        "completion_tokens": 182,
+        "total_tokens": 1349
+      },
+      "seconds": 1.84
+    }
+  ]
+}

@@ -2750,6 +2750,23 @@ def _case_brief_accept(verdict, brief, config):
     min_chains = _hybrid_positive_int(cb.get('min_chains'), 0)
     if min_chains and int(brief.get('chain_count') or 0) < min_chains:
         return False, 'insufficient_chain_breadth:' + str(brief.get('chain_count', 0))
+    if cb.get('capacity_gate'):
+        # For a buffer-overflow one-shot acceptance, require either a known
+        # destination capacity, a command-injection chain (capacity not
+        # applicable), or a rule_gate-confirmed chain.  Otherwise the brief is
+        # not sufficient for a one-shot verdict; let the full loop fill the gap.
+        has_capacity_evidence = bool((brief.get('rule_gate') or {}).get('confirmed'))
+        for chain in brief.get('chains_top') or []:
+            if str(chain.get('sink_category') or '').lower() in {
+                    'ci', 'cmdi', 'command_injection'}:
+                has_capacity_evidence = True
+                break
+            dest = (chain.get('memory_write') or {}).get('capacity_bytes')
+            if dest not in (None, '', 0):
+                has_capacity_evidence = True
+                break
+        if not has_capacity_evidence:
+            return False, 'no_capacity_evidence'
     accept_statuses = set(cb.get('accept_statuses') or ['supported'])
     if verdict.get('status') not in accept_statuses:
         return False, 'verifier_status:' + str(verdict.get('status'))
