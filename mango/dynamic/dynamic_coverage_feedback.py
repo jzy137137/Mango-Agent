@@ -205,11 +205,15 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                 report = json.loads(report_path.read_text(encoding="utf-8"))
             except Exception:                                  # noqa: BLE001
                 report = {}
-        if report:
+
+        def _try_field_stage():
+            nonlocal seen
+            if not report:
+                return
+            param = str(request.get("param") or "")
             try:
                 from mango.dynamic.dynamic_poc_assist import build_candidate_request
                 from mango.dynamic.guard_fields import field_candidates
-                param = str(request.get("param") or "")
                 guard_variants = field_candidates(
                     report, value, source_param=param or None,
                     max_candidates=8)
@@ -246,16 +250,17 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                 seen |= pcs
             if mutations:
                 doc["field_mutations"] = mutations
-            if doc.get("positive"):
-                document["chains"].append(doc)
-                continue
-        hint = None
-        for row in rows:
-            outcome = row.get("result") or {}
-            hint = schema_hints(outcome.get("resp") or "")
-            if hint:
-                break
-        if hint:
+
+        def _try_schema_stage():
+            nonlocal seen
+            hint = None
+            for row in rows:
+                outcome = row.get("result") or {}
+                hint = schema_hints(outcome.get("resp") or "")
+                if hint:
+                    break
+            if not hint:
+                return
             doc["schema_hint"] = hint
             mutations = []
             for variant in typed_variants(value):
@@ -283,36 +288,46 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                     break
                 seen |= pcs
             doc["schema_mutations"] = mutations
+
+        def _try_length_stage():
+            nonlocal seen, current_len
+            for _ in range(max(0, int(max_rounds))):
+                next_len = min(int(max_length), current_len * 2)
+                if next_len <= current_len:
+                    break
+                candidate = with_value(request, "A" * next_len)
+                try:
+                    got = dynamic_coverage.collect_for_request(
+                        candidate, arch=arch, rootfs=rootfs, binary=binary,
+                        host=host, port=port, bootstrap_path=bootstrap_path,
+                        timeout=timeout, dfilter=dfilter)
+                except Exception as exc:                          # noqa: BLE001
+                    doc["error"] = repr(exc)
+                    break
+                pcs = set(got.get("pcs") or [])
+                new_pcs = pcs - seen
+                status = _row_status(got)
+                doc["steps"].append({"length": next_len, "pcs": len(pcs),
+                                     "new_pcs": len(new_pcs), "status": status,
+                                     "bytes": got.get("bytes")})
+                log(f"      {next_len}B -> pcs={len(pcs)} new={len(new_pcs)} status={status}")
+                if status == "crash":
+                    doc["positive"] = True
+                    break
+                if not got.get("ok") or not new_pcs:
+                    break
+                seen |= pcs
+                current_len = next_len
+
+        for strategy in doc["strategy_order"]:
             if doc.get("positive"):
-                document["chains"].append(doc)
-                continue
-        for _ in range(max(0, int(max_rounds))):
-            next_len = min(int(max_length), current_len * 2)
-            if next_len <= current_len:
                 break
-            candidate = with_value(request, "A" * next_len)
-            try:
-                got = dynamic_coverage.collect_for_request(
-                    candidate, arch=arch, rootfs=rootfs, binary=binary, host=host,
-                    port=port, bootstrap_path=bootstrap_path, timeout=timeout,
-                    dfilter=dfilter)
-            except Exception as exc:                          # noqa: BLE001
-                doc["error"] = repr(exc)
-                break
-            pcs = set(got.get("pcs") or [])
-            new_pcs = pcs - seen
-            status = _row_status(got)
-            doc["steps"].append({"length": next_len, "pcs": len(pcs),
-                                 "new_pcs": len(new_pcs), "status": status,
-                                 "bytes": got.get("bytes")})
-            log(f"      {next_len}B -> pcs={len(pcs)} new={len(new_pcs)} status={status}")
-            if status == "crash":
-                doc["positive"] = True
-                break
-            if not got.get("ok") or not new_pcs:
-                break
-            seen |= pcs
-            current_len = next_len
+            if strategy == "field_guard":
+                _try_field_stage()
+            elif strategy == "schema":
+                _try_schema_stage()
+            elif strategy == "length":
+                _try_length_stage()
         document["chains"].append(doc)
     for chain in document["chains"]:
         chain["input_dependency"] = input_dependency_signal(chain)

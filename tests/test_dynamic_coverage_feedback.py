@@ -7,6 +7,8 @@ from pathlib import Path
 from unittest import mock
 
 from mango.dynamic import dynamic_coverage_feedback as cf
+from mango.dynamic import mutation_knowledge as mk
+from mango.dynamic.repair_knowledge import RepairKnowledge
 
 
 class TestCoverageFeedback(unittest.TestCase):
@@ -208,6 +210,50 @@ class TestCoverageFeedback(unittest.TestCase):
                                         prioritize=True, log=lambda *a: None)
             self.assertEqual([c["chain_index"] for c in doc["chains"]], [1, 0])
             self.assertIn("priority", doc["chains"][0])
+
+    def test_knowledge_order_runs_schema_before_field(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            report = {"flow": {"chains": [
+                {"source": {"index": 0}, "sink": {"index": 1}}]}}
+            (folder / "report.json").write_text(json.dumps(report),
+                                                 encoding="utf-8")
+            req = {"param": "x", "value": "abc", "body": "x=abc"}
+            result = {"function": "f", "chain_index": 0,
+                      "verdict": "dynamic_no_crash", "sink_category": "bof",
+                      "sink": "strcpy", "source_api": "websGetVar",
+                      "rows": [{"req": req, "result": {"resp": "integer only"}}]}
+            dynamic = {"measurements": {"rootfs": tmp, "binary": "httpd"},
+                       "results": [result]}
+            (folder / "dynamic.json").write_text(json.dumps(dynamic),
+                                                 encoding="utf-8")
+            knowledge = RepairKnowledge(folder / "knowledge.json")
+            signature = mk.mutation_signature(result)
+            knowledge.record_attempt(signature + "::schema", "schema")
+            knowledge.record_success(signature + "::schema", "schema")
+            calls = []
+
+            def fake_collect(candidate, **kwargs):
+                calls.append(candidate)
+                if len(calls) == 1:
+                    return {"ok": True, "pcs": {1}, "exit": None}
+                return {"ok": True, "pcs": {1, 2}, "exit": -11}
+
+            with mock.patch.object(cf.dynamic_coverage, "collect_for_request",
+                                   side_effect=fake_collect), \
+                    mock.patch.object(cf, "schema_hints",
+                                      return_value={"suggested_types": ["integer"]}), \
+                    mock.patch("mango.dynamic.guard_fields.field_candidates",
+                               return_value=[{"other": "X"}]):
+                doc = cf.run_for_folder(folder, max_rounds=0, write=False,
+                                        knowledge=knowledge,
+                                        log=lambda *a: None)
+            chain = doc["chains"][0]
+            self.assertEqual(chain["strategy_order"][0], "schema")
+            self.assertTrue(chain["positive"])
+            self.assertIn("schema_mutations", chain)
+            self.assertNotIn("field_mutations", chain)
+            self.assertEqual(len(calls), 2)
 
 
 if __name__ == "__main__":

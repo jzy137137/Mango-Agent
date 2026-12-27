@@ -26,3 +26,9 @@
 本轮 strategy_order 已持久化并写入 chain doc，但 coverage feedback 的实际执行块
 仍按固定 field_guard -> schema -> length 顺序，下一轮会按 strategy_order 真正重排
 三个 mutation 阶段。故现在只是“统计 + ranking 已接上”，还没改变 recall。
+
+
+## 后续（Round 8 已接入实际执行顺序）
+
+上面的限制已解决：strategy_order 现在实际控制 field_guard/schema/length 三个阶段执行顺序，见
+`2026-12-27-Mutation-Knowledge-Order-Execution.md`。
