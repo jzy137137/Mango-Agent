@@ -1,0 +1,30 @@
+{
+ "schema": 1,
+ "name": "dlink-dir816l-2.06-httpd",
+ "version": 1,
+ "display": "D-Link DIR-816L 2.06.B01",
+ "arch": "mips",
+ "firmware": {
+  "model": "D-Link DIR-816L",
+  "version": "2.06.B01",
+  "binary": "sbin/httpd",
+  "elf_sha256": "e6f8d5a485ae79fc8e12e1ff58de4a209a1b1dc30be17929d0749ad8bb92e208"
+ },
+ "service": {
+  "binary": "sbin/httpd",
+  "host": "192.168.0.1",
+  "port": 80
+ },
+ "dynamic_defaults": {
+  "timeout": 4.0,
+  "max_payloads": 6,
+  "use_recipes": true,
+  "external_service": true,
+  "sink_categories": [
+   "bof",
+   "fmt",
+   "ci"
+  ]
+ },
+ "notes": "DIR816L 2.06.B01 needs xmldb + generated httpd.conf + external service startup; use_recipes matches DIR816L trigger recipes (SOAP/GENA/UDP/WebAccess auth). Start server before auto_loop --external-service."
+}

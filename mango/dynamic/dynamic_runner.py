@@ -287,7 +287,8 @@ class ServiceSession:
     def __init__(self, runtime: dict, port: int = 80, ready_timeout: float = 8.0,
                  log=None, host: str = "127.0.0.1",
                  bootstrap_path: str | None = None,
-                 capture_log: str | Path | None = None):
+                 capture_log: str | Path | None = None,
+                 external_service: bool = False):
         self.runtime = runtime
         self.port = port
         self.host = host
@@ -300,6 +301,7 @@ class ServiceSession:
         self.ok = False
         self.error = ""
         self.label = runtime.get("label", "?")
+        self.external_service = external_service
 
     def __enter__(self):
         self.start()
@@ -312,6 +314,12 @@ class ServiceSession:
     def start(self) -> bool:
         if self.ok:
             return True
+        if self.external_service:
+            if _port_open(self.port, self.host):
+                self.ok = True
+                return True
+            self.error = f"external service is not listening on {self.host}:{self.port}"
+            return False
         # 有些服务不看命令行端口（Boa 从 /etc 读配置，固定 80）。
         if self.port != 80 and not _port_open(self.port, self.host) and _port_open(80, self.host):
             self.log(f"    [!] 服务不听 --port {self.port}，它自己开在 80，改用 80")
@@ -375,6 +383,8 @@ class ServiceSession:
         return False
 
     def stop(self) -> None:
+        if self.external_service:
+            return
         if self.proc is not None:
             _kill(self.proc)
             _kill_guest(self.runtime.get("exe", ""))
@@ -657,6 +667,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
               only: str | None = None, host: str = "127.0.0.1",
               bootstrap_path: str | None = None, pre_requests=None,
               use_recipes: bool = False, recipes=None,
+              external_service: bool = False,
               log=print) -> dict:
     """跑一轮动态验证，返回结果（不写文件）。"""
     if type(max_payloads) is not int or max_payloads < 1:
@@ -668,6 +679,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
     base_pre_steps = list((pre_requests or {}).get("steps") or []) if pre_requests else []
     if base_pre_steps and one_shot:
         raise ValueError("pre-request sequence 需要共享服务会话，不能和 --one-shot 同用")
+    if external_service and one_shot:
+        raise ValueError("external_service cannot be combined with one_shot")
     if use_recipes and recipes is None:
         from mango.dynamic import trigger_recipes
         recipes = trigger_recipes.load_recipes()
@@ -705,7 +718,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                     "check": check, "one_shot": one_shot, "retry_on_error": retry_on_error,
                     "rootfs": rootfs,
                     "host": host, "bootstrap_path": bootstrap_path,
-                    "use_recipes": bool(use_recipes)}
+                    "use_recipes": bool(use_recipes),
+                    "external_service": bool(external_service)}
     if pre_requests:
         measurements["pre_requests"] = pre_requests
 
@@ -717,8 +731,11 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                    "detail": "Lua function harness; no HTTP service required"}
     elif label and not dry_run:
         try:
-            session = ServiceSession(runtime, port=port, log=log, host=host,
-                                     bootstrap_path=bootstrap_path)
+            session_kwargs = dict(port=port, log=log, host=host,
+                                  bootstrap_path=bootstrap_path)
+            if external_service:
+                session_kwargs["external_service"] = True
+            session = ServiceSession(runtime, **session_kwargs)
             if not session.start():
                 log(f"    [!] 服务没起来：{session.error}")
                 session = None
@@ -940,15 +957,18 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                             except OSError:
                                 pass
                         # 重打必须换一个新服务实例；旧会话里的请求状态可能已经坏了。
-                        if session is not None:
+                        if session is not None and not external_service:
                             try:
                                 session.stop()
                             except Exception:       # noqa: BLE001
                                 pass
                             session = None
-                        result = run_isolated_request(
-                            req2, runtime, timeout=timeout, host=host,
-                            bootstrap_path=bootstrap_path)
+                        if external_service and session is not None:
+                            result = session.request(req2, timeout=timeout)
+                        else:
+                            result = run_isolated_request(
+                                req2, runtime, timeout=timeout, host=host,
+                                bootstrap_path=bootstrap_path)
                         if can_exec and item_effect_path and os.path.exists(item_effect_path):
                             result["status"] = "exec-confirmed"
                             result["effect"] = _read_effect(item_effect_path)

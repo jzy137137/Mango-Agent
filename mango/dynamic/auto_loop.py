@@ -211,7 +211,8 @@ def run_for_folder(folder, *, rootfs: str | None = None,
         sink_categories = tuple(defaults["sink_categories"])
     if dfilter is None:
         dfilter = infer_dfilter(dkw.get("binary") or infer_binary(rootfs))
-    for key in ("timeout", "one_shot", "max_payloads", "auth"):
+    for key in ("timeout", "one_shot", "max_payloads", "auth",
+                "use_recipes", "external_service"):
         if key in defaults and key not in dkw:
             dkw[key] = defaults[key]
 
@@ -228,7 +229,7 @@ def run_for_folder(folder, *, rootfs: str | None = None,
             env_event["host_address_changed"] = runtime_env.ensure_host_address(
                 host, log=log)
         runtime_env.ensure_proc_mounts(rootfs, log=log)
-        if port:
+        if port and not dkw.get("external_service"):
             env_event["stale_qemu_httpd_pids"] = runtime_env.clear_stale_qemu_httpd(
                 port, log=log)
         reqs = runtime_env.detect_requirements(rootfs)
@@ -304,7 +305,8 @@ def run_for_folder(folder, *, rootfs: str | None = None,
                 log("[auto-loop] env_broken/no-listener; clearing stale port and retrying dynamic once")
                 time.sleep(1.0)
                 try:
-                    runtime_env.clear_stale_qemu_httpd(port)
+                    if not dkw.get("external_service"):
+                        runtime_env.clear_stale_qemu_httpd(port)
                 except Exception:                           # noqa: BLE001
                     pass
                 dynamic_result = dynamic_runner.run_for_folder(folder, **kwargs)
@@ -404,6 +406,8 @@ def main(argv=None) -> int:
     p.add_argument("--auto-endpoint", action="store_true")
     p.add_argument("--mutation-knowledge",
                    help="persistent RepairKnowledge JSON for mutation strategies")
+    p.add_argument("--use-recipes", action="store_true")
+    p.add_argument("--external-service", action="store_true")
     args = p.parse_args(argv)
     dkw = {}
     for kn, an in (("arch", "arch"), ("bootstrap_path", "bootstrap"),
@@ -414,6 +418,10 @@ def main(argv=None) -> int:
             dkw[kn] = value
     if args.one_shot:
         dkw["one_shot"] = True
+    if args.use_recipes:
+        dkw["use_recipes"] = True
+    if args.external_service:
+        dkw["external_service"] = True
     sink_categories = None
     if args.sink_categories:
         sink_categories = tuple(x.strip() for x in args.sink_categories.split(",")

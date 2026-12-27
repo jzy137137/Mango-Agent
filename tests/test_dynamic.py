@@ -727,5 +727,19 @@ class TestPostResponseCrashWindow(unittest.TestCase):
         self.assertEqual(result["signal"], "SIGSEGV")
 
 
+class TestExternalService(unittest.TestCase):
+    def test_external_session_does_not_spawn_or_stop_process(self):
+        runtime = {"label": "fake", "prefix": [], "exe": "/bin/false",
+                   "args": [], "cwd": "."}
+        session = dynamic_runner.ServiceSession(
+            runtime, port=80, host="127.0.0.1", external_service=True)
+        with patch.object(dynamic_runner, "_port_open", return_value=True), \
+                patch.object(dynamic_runner.subprocess, "Popen") as popen:
+            self.assertTrue(session.start())
+            popen.assert_not_called()
+            session.stop()
+        self.assertIsNone(session.proc)
+
+
 if __name__ == "__main__":
     unittest.main()
