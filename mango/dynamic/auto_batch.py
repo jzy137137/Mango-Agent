@@ -35,7 +35,8 @@ def _truth_metrics(records: list[dict], truth_path) -> dict:
 
 def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
               run_dynamic: bool = True, limit: int | None = None,
-              only: str | None = None, log=print) -> dict:
+              only: str | None = None, auto_endpoint: bool = False,
+              log=print) -> dict:
     reports_dir = Path(reports_dir)
     folders = sorted(p for p in reports_dir.iterdir()
                      if p.is_dir() and (p / "report.json").is_file())
@@ -58,7 +59,8 @@ def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
         log(f"[auto-batch] {function}: run ({len(queue)} queued chains)")
         try:
             result = auto_loop.run_for_folder(
-                folder, rootfs=rootfs, run_dynamic=run_dynamic, log=log)
+                folder, rootfs=rootfs, run_dynamic=run_dynamic, log=log,
+                auto_endpoint=auto_endpoint)
             rec = {"folder": folder.name, "function": function,
                    "status": result.get("status"),
                    "elapsed_s": round(time.monotonic() - t0, 1),
@@ -104,11 +106,12 @@ def main(argv=None) -> int:
     p.add_argument("--limit", type=int)
     p.add_argument("--only")
     p.add_argument("--no-run-dynamic", action="store_true")
+    p.add_argument("--auto-endpoint", action="store_true")
     args = p.parse_args(argv)
     summary = run_batch(
         args.reports_dir, rootfs=args.rootfs, truth_path=args.truth,
         out_path=args.out, run_dynamic=not args.no_run_dynamic,
-        limit=args.limit, only=args.only)
+        limit=args.limit, only=args.only, auto_endpoint=args.auto_endpoint)
     print(json.dumps({"records": len(summary["records"]),
                       "truth": summary.get("truth"),
                       "elapsed_s": summary.get("elapsed_s")}, ensure_ascii=False))

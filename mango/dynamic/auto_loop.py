@@ -111,6 +111,32 @@ def oracle_for_dynamic(dynamic: dict, reachability: dict) -> list[dict]:
     return out
 
 
+def ensure_endpoint_for_folder(folder, *, rootfs, binary, arch=None, host=None,
+                               port=80, bootstrap_path=None, timeout=4.0,
+                               limit=40, log=print) -> dict:
+    """Discover and apply a confirmed handler URL when the report has none."""
+    from mango.dynamic import endpoint_discovery, poc_build
+    folder = Path(folder)
+    report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+    function = str(report.get("function") or "")
+    address = report.get("address")
+    if poc_build.endpoint_for(report.get("endpoints") or [], function, address):
+        return {"needed": False, "confirmed": []}
+    extra = [m.get("endpoint") for m in (report.get("endpoints") or [])
+             if isinstance(m, dict) and m.get("endpoint")]
+    pool = endpoint_discovery.endpoint_pool(rootfs, extra=extra)
+    candidates = endpoint_discovery.candidate_paths(function, pool, limit=limit)
+    if not candidates:
+        return {"needed": True, "candidates": 0, "confirmed": []}
+    out = endpoint_discovery.discover_for_folder(
+        folder, candidates, binary=binary, rootfs=rootfs, arch=arch,
+        host=host, port=int(port), bootstrap_path=bootstrap_path,
+        timeout=float(timeout or 4.0), write=True, apply=True,
+        stop_on_first=True, log=log)
+    return {"needed": True, "candidates": len(candidates),
+            "confirmed": out.get("confirmed") or []}
+
+
 def run_for_folder(folder, *, rootfs: str | None = None,
                    dfilter: str | None = None, only: str | None = None,
                    max_length: int = 16384, max_rounds: int = 4,
@@ -119,7 +145,7 @@ def run_for_folder(folder, *, rootfs: str | None = None,
                    dynamic_kwargs: dict | None = None,
                    probe_reachability: bool = False,
                    reachability_max_rows: int | None = 1,
-                   sink_categories=None) -> dict:
+                   sink_categories=None, auto_endpoint: bool = False) -> dict:
     folder = Path(folder)
     dynamic_path = folder / "dynamic.json"
     dkw = dict(dynamic_kwargs or {})
@@ -193,6 +219,17 @@ def run_for_folder(folder, *, rootfs: str | None = None,
             env_event["cfmd_started"] = bool(cfmd_proc)
         elif cfmd_req:
             env_event["cfmd_skipped_no_preload"] = True
+        if auto_endpoint:
+            try:
+                discovered = ensure_endpoint_for_folder(
+                    folder, rootfs=rootfs, binary=dkw.get("binary") or infer_binary(rootfs),
+                    arch=dkw.get("arch"), host=host, port=port,
+                    bootstrap_path=dkw.get("bootstrap_path"),
+                    timeout=float(dkw.get("timeout") or 4.0),
+                    limit=40, log=log)
+                env_event["endpoint_discovery"] = discovered
+            except Exception as exc:                       # noqa: BLE001
+                env_event["endpoint_discovery_error"] = f"{type(exc).__name__}: {exc}"
 
         if run_dynamic or not dynamic_path.is_file():
             from mango.dynamic import dynamic_runner
@@ -309,6 +346,7 @@ def main(argv=None) -> int:
     p.add_argument("--reachability-max-rows", type=int, default=1)
     p.add_argument("--sink-categories",
                    help="comma-separated coverage-feedback sink categories (default bof)")
+    p.add_argument("--auto-endpoint", action="store_true")
     args = p.parse_args(argv)
     dkw = {}
     for kn, an in (("arch", "arch"), ("bootstrap_path", "bootstrap"),
@@ -329,7 +367,7 @@ def main(argv=None) -> int:
         run_dynamic=args.run_dynamic, host=args.host, port=args.port,
         dynamic_kwargs=dkw, probe_reachability=args.reachability,
         reachability_max_rows=args.reachability_max_rows,
-        sink_categories=sink_categories)
+        sink_categories=sink_categories, auto_endpoint=args.auto_endpoint)
     print(json.dumps({"status": result["status"],
                       "positive_chains": result["positive_chains"],
                       "dynamic_verdicts": result.get("dynamic_verdicts"),

@@ -8,6 +8,26 @@ from mango.dynamic import auto_loop, dynamic_runner
 
 
 class TestAutoLoop(unittest.TestCase):
+    def test_ensure_endpoint_discovers_when_report_has_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "report.json").write_text(json.dumps(
+                {"function": "f", "address": "0x1", "endpoints": []}))
+            with mock.patch("mango.dynamic.poc_build.endpoint_for",
+                            return_value={}), \
+                    mock.patch("mango.dynamic.endpoint_discovery.endpoint_pool",
+                               return_value=["/goform/f"]), \
+                    mock.patch("mango.dynamic.endpoint_discovery.candidate_paths",
+                               return_value=["/goform/f"]), \
+                    mock.patch("mango.dynamic.endpoint_discovery.discover_for_folder",
+                               return_value={"confirmed": ["/goform/f"]}) as disco:
+                out = auto_loop.ensure_endpoint_for_folder(
+                    folder, rootfs=tmp, binary="httpd", log=lambda *a: None)
+            self.assertTrue(out["needed"])
+            self.assertEqual(out["confirmed"], ["/goform/f"])
+            self.assertEqual(disco.call_args.kwargs["stop_on_first"], True)
+            self.assertEqual(disco.call_args.kwargs["apply"], True)
+
     def test_oracle_for_dynamic_uses_reachability_and_response(self):
         dynamic = {"results": [{
             "chain_index": 0, "function": "f", "verdict": "dynamic_no_crash",
