@@ -1,0 +1,14 @@
+[dir615c2] runtime=chroot+qemu-mips cve=CVE-2021-37388 length=201
+{
+  "scenario": "cve_2021_37388_ping_ipaddr_overflow",
+  "cve": "CVE-2021-37388",
+  "function": "get_ping_app_stat",
+  "passed": true,
+  "status": "crash-confirmed",
+  "http_post": 200,
+  "http_get": 200,
+  "payload_length": 201,
+  "exit_code_after": -11,
+  "trigger": "POST /ping_response.cgi then GET /tools_vct.asp; CmoGetStatus(ping_result) -> get_ping_app_stat -> parse_special_char 200-byte strcpy",
+  "login": "admin/blank base64 frontend fields"
+}
