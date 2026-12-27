@@ -1,0 +1,134 @@
+"""New-firmware loop connector: accepted runtime adapter -> auto_loop.
+
+This is deliberately *not* a truth/recall runner.  It takes a firmware with a
+static report (no prebuilt service profile or trigger recipe), starts the
+service with an accepted runtime adapter produced by the existing
+StagedDiscoveryAgent/AdapterComposer/AutoRepairLoop/RuntimeProbeAgent stack,
+then runs auto_loop with endpoint discovery.
+
+    sudo python3 -m mango.dynamic.new_firmware_runner \
+        --rootfs /path/rootfs --reports /path/reports \
+        --binary /path/rootfs/sbin/httpd \
+        --adapter /path/accepted_adapter.json --out result.json
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+
+from mango.dynamic import auto_loop
+from mango.dynamic.adapter_executor import AdapterExecutor
+
+
+def _queued_folders(reports: Path) -> list[Path]:
+    folders = []
+    for folder in sorted(p for p in reports.iterdir()
+                         if p.is_dir() and (p / "report.json").is_file()):
+        report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+        if report.get("dynamic_queue"):
+            folders.append(folder)
+    return folders
+
+
+def run_new_firmware(rootfs, reports, binary, adapter_path, *, host="127.0.0.1",
+                     port=80, arch="mips", timeout=4.0, max_payloads=6,
+                     auto_endpoint=True, log=print) -> dict:
+    rootfs = str(Path(rootfs).resolve())
+    reports = Path(reports)
+    adapter = json.loads(Path(adapter_path).read_text(encoding="utf-8-sig"))
+    exe = AdapterExecutor(
+        rootfs, timeout=timeout, http_host=host, http_port=port,
+        allowed_host_source_prefixes=("/usr/bin/qemu-",))
+    warnings = exe.preflight(adapter)
+    if warnings:
+        return {"schema": "mango-new-firmware/1", "stage": "preflight_failed",
+                "warnings": warnings, "status": "preflight_failed"}
+    started = time.monotonic()
+    exe_res = exe.finalize_acceptance(adapter, exe.run(adapter))
+    log(f"[new-firmware] adapter: {exe_res.get('status')}")
+    if exe_res.get("status") not in ("accepted", "executed"):
+        exe.terminate_children()
+        exe.cleanup_interfaces()
+        return {"schema": "mango-new-firmware/1", "stage": "runtime_failed",
+                "status": exe_res.get("status"), "adapter_result": exe_res}
+    records = []
+    try:
+        for folder in _queued_folders(reports):
+            report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+            function = report.get("function") or folder.name
+            log(f"[new-firmware] {function}")
+            result = auto_loop.run_for_folder(
+                folder, rootfs=rootfs, host=host, port=port,
+                run_dynamic=True, auto_endpoint=auto_endpoint,
+                dynamic_kwargs={
+                    "binary": str(Path(binary).resolve()), "arch": arch,
+                    "external_service": True, "timeout": timeout,
+                    "max_payloads": max_payloads,
+                }, log=log)
+            records.append({
+                "folder": folder.name, "function": function,
+                "status": result.get("status"),
+                "dynamic_verdicts": result.get("dynamic_verdicts"),
+                "positive_chains": result.get("positive_chains"),
+                "dynamic_ran": result.get("dynamic_ran"),
+            })
+    finally:
+        exe.terminate_children()
+        exe.cleanup_interfaces()
+    positive = [r["function"] for r in records if r.get("status") == "positive"]
+    return {
+        "schema": "mango-new-firmware/1",
+        "stage": "dynamic_done",
+        "status": "dynamic_done",
+        "rootfs": rootfs,
+        "reports": str(reports),
+        "adapter": str(Path(adapter_path)),
+        "adapter_status": exe_res.get("status"),
+        "auto_endpoint": bool(auto_endpoint),
+        "records": records,
+        "positive_functions": positive,
+        "record_count": len(records),
+        "positive_count": len(positive),
+        "elapsed_s": round(time.monotonic() - started, 1),
+        "note": "No truth supplied: this is a discovery verdict, not recall.",
+    }
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--rootfs", required=True)
+    p.add_argument("--reports", required=True)
+    p.add_argument("--binary", required=True)
+    p.add_argument("--adapter", required=True,
+                   help="accepted runtime adapter JSON from AdapterComposer/AutoRepairLoop")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=80)
+    p.add_argument("--arch", default="mips")
+    p.add_argument("--timeout", type=float, default=4.0)
+    p.add_argument("--max-payloads", type=int, default=6)
+    p.add_argument("--no-auto-endpoint", action="store_true")
+    p.add_argument("--out", default="runs/new-firmware-result.json")
+    args = p.parse_args(argv)
+    result = run_new_firmware(
+        args.rootfs, args.reports, args.binary, args.adapter,
+        host=args.host, port=args.port, arch=args.arch, timeout=args.timeout,
+        max_payloads=args.max_payloads,
+        auto_endpoint=not args.no_auto_endpoint)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n",
+                   encoding="utf-8")
+    print("=" * 64)
+    print(f"stage: {result['stage']}  records: {result.get('record_count')}  "
+          f"positive: {result.get('positive_count')}")
+    print("positive functions: " + (", ".join(result.get("positive_functions") or []) or "无"))
+    print("note: " + result.get("note", ""))
+    print(f"result: {out}")
+    print("=" * 64)
+    return 0 if result.get("stage") == "dynamic_done" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

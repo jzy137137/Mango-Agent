@@ -1,0 +1,11 @@
+# 新固件自动闭环长计划
+
+日期：2026-12-27。Goal: goal-d096d929。
+
+- [x] R1：accepted runtime adapter → 服务 → auto_loop(auto_endpoint) → dynamic verdict
+  - 实测 DIR-825 heldout（无 case/profile/recipe/truth）：4 records，0 positive，51.8s
+- [ ] R2：接 StagedDiscoveryAgent/build_rootfs_briefing → AdapterComposer
+- [ ] R3：接 AutoRepairLoop + RuntimeProbeAgent，现场从 rootfs 生成 accepted adapter
+- [ ] R4：接静态报告生成/候选发现（无 report 时从 binary 产生 dynamic_queue）
+- [ ] R5：对“无 case、无 report、无 adapter”的固件端到端跑出 verdict
+- [ ] R6：保留 6 case regression 和所有 tests，整理交付入口
