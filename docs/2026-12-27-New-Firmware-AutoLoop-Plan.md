@@ -15,3 +15,5 @@
 - 2026-12-27 R5: real StagedDiscoveryAgent SUCCESS on DIR825 (facts_extracted, etc/rc.d/rcS, 238.1s); AdapterComposer from that staged timed out at 300s (adapter_invalid).
 
 - 2026-12-27 R6: AdapterComposer retry with timeout_seconds=1200 still timed out (adapter_invalid). Need restart llama-server queue and/or reduce max_tokens; not just increase timeout.
+
+- 2026-12-27 R7: composer on fresh 14B c4096 got ConnectionReset (likely context overflow); 14B c8192/7B start did not become ready. Next: shrink prompt.
