@@ -39,5 +39,37 @@ class TestNewFirmwareRunner(unittest.TestCase):
         ws_cls.assert_called_once_with(tmp)
 
 
+class TestLiveRunner(unittest.TestCase):
+    def test_live_runner_sets_one_shot_false_for_external_service(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root = tmp / "rootfs"
+            root.mkdir()
+            reports = tmp / "reports"
+            (reports / "f").mkdir(parents=True)
+            (reports / "f" / "report.json").write_text(json.dumps(
+                {"function": "f", "dynamic_queue": [{}]}), encoding="utf-8")
+            adapter = tmp / "adapter.json"
+            adapter.write_text('{"actions": []}', encoding="utf-8")
+            captured = {}
+
+            def fake_run_for_folder(folder, **kw):
+                captured.update(kw)
+                return {"status": "no_positive", "dynamic_verdicts": {},
+                        "positive_chains": [], "dynamic_ran": True}
+
+            with patch.object(new_firmware_runner.auto_loop, "run_for_folder",
+                              fake_run_for_folder), \
+                    patch.object(new_firmware_runner,
+                                 "_cleanup_repaired_service"), \
+                    patch.object(new_firmware_runner, "_cleanup_rootfs_mounts"):
+                result = new_firmware_runner.run_new_firmware_live(
+                    str(root), str(reports), str(root / "httpd"), str(adapter),
+                    log=lambda *a: None)
+            self.assertEqual(result["stage"], "dynamic_done")
+            self.assertIs(captured["dynamic_kwargs"]["one_shot"], False)
+            self.assertIs(captured["dynamic_kwargs"]["external_service"], True)
+
+
 if __name__ == "__main__":
     unittest.main()

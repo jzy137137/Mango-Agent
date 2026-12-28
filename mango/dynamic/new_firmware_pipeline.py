@@ -426,10 +426,24 @@ def _remote_dynamic(remote, *, remote_rootfs, reports, binary, accepted_adapter,
     script = (
         "printf '%s' " + shlex.quote(payload) +
         " | base64 -d > " + shlex.quote(accepted_path) + "\n" +
-        "rm -f " + shlex.quote(_REMOTE_DYNAMIC) + "\n" +
+        _sudo_script(password,
+                     "rm -f " + shlex.quote(_REMOTE_DYNAMIC)) + "\n" +
         _sudo_script(password, command) + "\n" +
         "echo RC=$?\n")
     rc, out, err = remote.run(script, timeout=dynamic_timeout + 30)
+    rcs = re.findall(r"RC=(\d+)", out)
+    remote_rc = int(rcs[-1]) if rcs else None
+    if rc != 0 or (remote_rc not in (0, None)):
+        _, logtail, _ = remote.run(
+            "tail -80 " + shlex.quote(_REMOTE_DYNAMIC_LOG), timeout=30)
+        result = {"schema": "mango-new-firmware-pipeline/1",
+                  "stage": "dynamic_remote_failed",
+                  "status": "dynamic_remote_failed",
+                  "remote_rc": remote_rc if remote_rc is not None else rc,
+                  "remote_log_tail": logtail[-4000:],
+                  "stderr_tail": err[-1000:]}
+        log(f"[pipeline] remote dynamic stage: {result['stage']}")
+        return result
     rc2, raw, err2 = remote.run(
         "cat " + shlex.quote(_REMOTE_DYNAMIC), timeout=30)
     try:

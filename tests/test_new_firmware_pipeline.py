@@ -216,5 +216,27 @@ class TestSSHPipeline(unittest.TestCase):
             for s in fake_remote.calls))
 
 
+class TestRemoteDynamicFailure(unittest.TestCase):
+    def test_nonzero_rc_does_not_reuse_stale_result(self):
+        class BadRemote:
+            def run(self, script, timeout=420):
+                if "tail -80 /tmp/mango-new-firmware-dynamic.log" in script:
+                    return 0, "ValueError: one_shot", ""
+                if "cat /tmp/mango-new-firmware-dynamic.json" in script:
+                    return 0, json.dumps({"stage": "dynamic_done",
+                                          "record_count": 2}), ""
+                return 0, "RC=1\n", ""
+
+        result = pipeline._remote_dynamic(
+            BadRemote(), remote_rootfs="/rr", reports="/rr/reports",
+            binary="/rr/httpd", accepted_adapter={"actions": []},
+            remote_repo="/repo", password="pw", host="127.0.0.1", port=80,
+            arch="arm", timeout=4.0, max_payloads=6, auto_endpoint=True,
+            dynamic_timeout=300, log=lambda *a: None)
+        self.assertEqual(result["stage"], "dynamic_remote_failed")
+        self.assertEqual(result["remote_rc"], 1)
+        self.assertIn("one_shot", result["remote_log_tail"])
+
+
 if __name__ == "__main__":
     unittest.main()

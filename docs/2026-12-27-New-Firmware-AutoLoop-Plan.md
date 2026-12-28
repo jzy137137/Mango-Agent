@@ -29,3 +29,5 @@
 - 2026-12-27 END-TO-END SUCCESS on DIR825 heldout: fresh Stage1 -> fresh Composer (adapter_proposed 5) -> online DeepSeek AutoRepairLoop accepted (2 rounds/1 call) -> new_firmware_runner -> auto_loop/auto_endpoint -> dynamic_done 4 records 0 positive. No truth/recall. 631 tests passed.
 
 - 2026-12-28 PRODUCT ENTRY: mango.dynamic.new_firmware_pipeline (local + SSH mode); 4 mock tests; full suite 635 passed.
+
+- 2026-12-28 BLIND: Tenda AC18 blind rootfs, --no-auto-hints (hints=0), auto acceptance; StagedDiscovery facts_extracted -> Composer 4 actions -> DeepSeek repair accepted (rounds2, 1 call) -> dynamic_done 2 records/0 positive (both dynamic_unverified). No truth/no recall. Fixed one_shot override and stale remote result bug; tests 640 pass.
