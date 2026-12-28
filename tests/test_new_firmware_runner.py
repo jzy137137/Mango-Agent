@@ -71,5 +71,29 @@ class TestLiveRunner(unittest.TestCase):
             self.assertIs(captured["dynamic_kwargs"]["external_service"], True)
 
 
+class TestAdapterHostPort(unittest.TestCase):
+    def test_wait_port_wins(self):
+        adapter = {"actions": [
+            {"steps": [{"kind": "http_request",
+                        "args": {"host": "10.0.0.1", "port": 8080}}]},
+            {"steps": [{"kind": "wait_port",
+                        "args": {"host": "192.168.0.1", "port": 80}}]},
+        ]}
+        self.assertEqual(new_firmware_runner.adapter_host_port(adapter),
+                         ("192.168.0.1", 80))
+
+    def test_request_and_cidr_fallbacks(self):
+        req = {"actions": [{"steps": [{"kind": "http_request",
+                                      "args": {"host": "192.168.1.254"}}]}]}
+        self.assertEqual(new_firmware_runner.adapter_host_port(req),
+                         ("192.168.1.254", 80))
+        cidr = {"actions": [{"steps": [{"kind": "ensure_dummy_interface",
+                                       "args": {"cidr": "192.168.0.1/24"}}]}]}
+        self.assertEqual(new_firmware_runner.adapter_host_port(cidr),
+                         ("192.168.0.1", 80))
+        self.assertEqual(new_firmware_runner.adapter_host_port({"actions": []}),
+                         ("127.0.0.1", 80))
+
+
 if __name__ == "__main__":
     unittest.main()

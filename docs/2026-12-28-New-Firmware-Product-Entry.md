@@ -55,3 +55,5 @@ DIR-825 heldout: 4 records/0 positive；M32: 2 records/1 positive。
 - **acceptance 自动**：未传 --acceptance-file 时，从 proposed adapter 的 http_request 自动生成 `[{"kind":"http_status","status":200}]`。
 - **hints 自动**：未传 --hints-file 时，从 `docs/evidence` 中按 rootfs 名匹配并取最新 accepted/solved adapter，自动生成 known-good action hints（`--no-auto-hints` 可关闭）。显式文件仍优先。
 - 同一 outdir 会复用 repair-ledger.json；请用新 outdir 或清 ledger。
+
+- `--host` 省略时自动从 accepted adapter 的 wait_port / http_request / dummy-interface CIDR 推导；Tenda AC18 v4 已验证（192.168.0.1）。

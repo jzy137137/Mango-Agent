@@ -18,9 +18,9 @@
 - AdapterComposer：`adapter_proposed`，4 actions
 - AutoRepairLoop（DeepSeek）：attempt1 preflight_failed → **attempt2 accepted**
   - rounds=2，1 call，7,932 tokens
-- dynamic_done：**2 records / 0 positive / 246.0s**
-  - `cve-2026-154140-56a74-v2` / `formGetPortStatus`：no_positive，**dynamic_unverified=1**
-  - `v5-formQuickIndex` / `formQuickIndex`：no_positive，**dynamic_unverified=1**
+- dynamic_done：**2 records / 0 positive**（v2 246.0s；修 host 后 v4 14.0s）
+  - `cve-2026-154140-56a74-v2` / `formGetPortStatus`：no_positive（v2 wrong-host 时 dynamic_unverified=1；v3/v4 修 host 后 dynamic_no_crash=1）
+  - `v5-formQuickIndex` / `formQuickIndex`：no_positive（v2 wrong-host 时 dynamic_unverified=1；v3/v4 修 host 后 dynamic_no_crash=1）
 - 没有 truth → 只报 discovery verdict，**不计算 recall / precision**。
 - 解释：blind heldout 的自动闭环确实跑到了 dynamic verdict，但这次没有动态确认；
   dynamic_unverified 不等于 no-crash，也不能据此声称“不存在漏洞”。
@@ -42,3 +42,21 @@
 
 - docs/evidence/2026-12-28-tenda-ac18-blind-heldout/（8 个文件，含 result.json/hints.json/repaired 记录）
 - 测试：640 passed / 4 skipped
+
+
+## 修订：wrong-host bug 与正确结果（v3/v4）
+
+v2 的 `dynamic_unverified` 其实不是“动态证据不足”，而是 **我们动态验证用了默认 host 127.0.0.1**；
+Tenda accepted adapter 建的是 `br0 192.168.0.1`，`wait_port` / `http_request` 都在 192.168.0.1。
+dynamic.json counts 是 `no-listener=5`，control=no-listener“服务没起来”。
+
+- v3 手动 `--host 192.168.0.1`：2 records 都是 no_positive，dynamic_no_crash=1 each。
+- v4 **不传 --host**：`adapter_host_port()` 自动从 accepted adapter 推导出 192.168.0.1，日志
+  `[pipeline] effective dynamic host: 192.168.0.1`；同样 dynamic_no_crash=1 each，14.0s。
+- 相应修复：`new_firmware_runner.adapter_host_port()`，优先级 wait_port.host → http_request.host →
+  ensure_dummy_interface.cidr → 127.0.0.1；runner 三处动态入口和 pipeline `_remote_dynamic` 在未显式给 host 时
+  自动使用；CLI `--host` 默认 None。
+- **正确口径**：Tenda blind 走到了 dynamic_no_crash（已测试、未观察到确认效果），不再是 dynamic_unverified。
+  没有 truth → 仍不报 recall；0 positive 不能当“无漏洞”。
+
+证据：`docs/evidence/2026-12-28-tenda-ac18-blind-v4/`（自动 host 最终结果）；另见 `...-v3/`（手动 host 复验）

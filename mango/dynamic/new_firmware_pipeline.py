@@ -227,7 +227,7 @@ def _discovery_artifacts(outdir, discovery):
 
 
 def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
-                       acceptance=None, hints=None, host="127.0.0.1", port=80,
+                       acceptance=None, hints=None, host=None, port=80,
                        arch="mips", timeout=4.0, max_payloads=6,
                        auto_endpoint=True, max_rounds=4, max_calls=8,
                        max_total_tokens=60000, repair_max_tokens=3000,
@@ -403,6 +403,9 @@ def _make_remote_attempt(remote, *, remote_rootfs, remote_repo, password,
 def _remote_dynamic(remote, *, remote_rootfs, reports, binary, accepted_adapter,
                     remote_repo, password, host, port, arch, timeout,
                     max_payloads, auto_endpoint, dynamic_timeout, log=print):
+    if host is None:
+        host, _ = runner.adapter_host_port(accepted_adapter, default_port=port)
+        log(f"[pipeline] effective dynamic host: {host}")
     payload = base64.b64encode(json.dumps(
         accepted_adapter, ensure_ascii=False).encode("utf-8")).decode("ascii")
     accepted_path = "/tmp/mango-new-firmware-accepted.json"
@@ -471,7 +474,7 @@ def _remote_dynamic(remote, *, remote_rootfs, reports, binary, accepted_adapter,
 def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
                      outdir, ssh_target, remote_repo, sudo_password=None,
                      known_hosts=None, acceptance=None, hints=None,
-                     host="127.0.0.1", port=80, arch="mips", timeout=4.0,
+                     host=None, port=80, arch="mips", timeout=4.0,
                      max_payloads=6, auto_endpoint=True, max_rounds=4,
                      max_calls=8, max_total_tokens=60000,
                      repair_max_tokens=3000, attempt_timeout=240,
@@ -587,7 +590,8 @@ def main(argv=None):
                    default=str(_DEFAULT_EVIDENCE_DIR),
                    help="evidence root used by automatic hint matching")
     p.add_argument("--outdir", default="runs/new-firmware-pipeline")
-    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--host", default=None,
+                   help="default: infer from the accepted adapter's wait_port/request host")
     p.add_argument("--port", type=int, default=80)
     p.add_argument("--arch", default="mips")
     p.add_argument("--timeout", type=float, default=4.0)

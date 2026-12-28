@@ -32,6 +32,36 @@ def _cleanup_rootfs_mounts(rootfs) -> None:
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def adapter_host_port(adapter, default_host="127.0.0.1", default_port=80):
+    """Infer the runtime host/port from the accepted adapter's own steps.
+
+    A Tenda-style adapter can create br0 (192.168.0.1) while the generic
+    dynamic default is 127.0.0.1 -> no-listener/unverified.  Prefer the
+    adapter's wait_port (the concrete service-ready target), then request
+    hosts, then the dummy interface address.
+    """
+    actions = adapter.get("actions") or []
+    for kind in ("wait_port", "http_request"):
+        for action in actions:
+            for step in action.get("steps") or []:
+                if step.get("kind") != kind:
+                    continue
+                args = step.get("args") or {}
+                host = args.get("host")
+                if host:
+                    try:
+                        return str(host), int(args.get("port") or default_port)
+                    except (TypeError, ValueError):
+                        return str(host), default_port
+    for action in actions:
+        for step in action.get("steps") or []:
+            if step.get("kind") == "ensure_dummy_interface":
+                cidr = str((step.get("args") or {}).get("cidr") or "")
+                if cidr:
+                    return cidr.split("/", 1)[0], default_port
+    return default_host, default_port
+
+
 def discover_runtime_adapter(rootfs, config_path, *, log=print) -> dict:
     """Run the existing staged-discovery + adapter-composer steps.
 
@@ -62,12 +92,14 @@ def _queued_folders(reports: Path) -> list[Path]:
     return folders
 
 
-def run_new_firmware(rootfs, reports, binary, adapter_path, *, host="127.0.0.1",
+def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                      port=80, arch="mips", timeout=4.0, max_payloads=6,
                      auto_endpoint=True, log=print) -> dict:
     rootfs = str(Path(rootfs).resolve())
     reports = Path(reports)
     adapter = json.loads(Path(adapter_path).read_text(encoding="utf-8-sig"))
+    if host is None:
+        host, _ = adapter_host_port(adapter, default_port=port)
     exe = AdapterExecutor(
         rootfs, timeout=timeout, http_host=host, http_port=port,
         allowed_host_source_prefixes=("/usr/bin/qemu-",))
@@ -138,7 +170,7 @@ def _cleanup_repaired_service(port: int, log=print) -> None:
 
 
 def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
-                                 adapter_path, *, host="127.0.0.1", port=80,
+                                 adapter_path, *, host=None, port=80,
                                  arch="mips", timeout=4.0, max_payloads=6,
                                  auto_endpoint=True, chat=None, max_rounds=1,
                                  acceptance=None, repair_max_tokens=3000,
@@ -173,6 +205,8 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                                ("status", "rounds", "elapsed_s", "repair_history")},
         }
     accepted_adapter = repaired.get("adapter") or adapter
+    if host is None:
+        host, _ = adapter_host_port(accepted_adapter, default_port=port)
     records = []
     try:
         for folder in _queued_folders(Path(reports)):
@@ -227,13 +261,15 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
 
 
 def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
-                          host="127.0.0.1", port=80, arch="mips",
+                          host=None, port=80, arch="mips",
                           timeout=4.0, max_payloads=6, auto_endpoint=True,
                           log=print) -> dict:
     """Run dynamic validation against the service an accepted adapter left live."""
     rootfs = str(Path(rootfs).resolve())
     reports = Path(reports)
     adapter = json.loads(Path(adapter_path).read_text(encoding="utf-8-sig"))
+    if host is None:
+        host, _ = adapter_host_port(adapter, default_port=port)
     started = time.monotonic()
     records = []
     try:
@@ -297,7 +333,8 @@ def main(argv=None) -> int:
                    help="staged facts JSON: use AutoRepairLoop first (initial adapter may be proposed)")
     p.add_argument("--assume-live", action="store_true",
                    help="accepted adapter already started the service; only run auto_loop")
-    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--host", default=None,
+                   help="default: infer from the accepted adapter's wait_port/request host")
     p.add_argument("--port", type=int, default=80)
     p.add_argument("--arch", default="mips")
     p.add_argument("--timeout", type=float, default=4.0)
