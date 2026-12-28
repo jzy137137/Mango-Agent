@@ -1,0 +1,511 @@
+"""One-command product entry for the new-firmware automatic loop.
+
+The pipeline stitches the existing components together:
+
+    StagedDiscoveryAgent -> AdapterComposer -> AutoRepairLoop
+        -> accepted adapter -> new_firmware_runner (auto_loop/auto_endpoint)
+
+It writes discovery/staged/proposed-adapter/repair/accepted-adapter/result
+artifacts into ``--outdir``.  No truth is accepted by this entry; the final
+verdict is a discovery verdict and never a recall claim.
+
+Local mode (the rootfs is on this machine):
+
+    sudo python3 -m mango.dynamic.new_firmware_pipeline \
+        --rootfs /path/rootfs --reports /path/reports \
+        --binary /path/rootfs/usr/bin/httpd \
+        --config config.hybrid-deepseek.json \
+        --acceptance-file acceptance.json --outdir runs/article
+
+SSH mode (discovery/LLM run on the Windows host; firmware execution on a
+Linux VM).  --rootfs is the rootfs path readable on this host for Stage1;
+--remote-rootfs, --reports and --binary are paths on the VM:
+
+    python -m mango.dynamic.new_firmware_pipeline \
+        --rootfs D:/fw/rootfs --remote-rootfs /home/u/fw/rootfs \
+        --reports /home/u/fw/reports --binary /home/u/fw/rootfs/usr/bin/httpd \
+        --config config.hybrid-deepseek.json \
+        --acceptance-file acceptance.json --hints-file hints.json \
+        --ssh-target u@192.168.56.101 --remote-repo /home/u/mango-agent \
+        --outdir runs/article
+
+The CLI needs an acceptance-check list because the current StagedDiscovery /
+AdapterComposer artifacts do not carry one.  Environment hints are optional
+but can substantially shorten the repair loop.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import importlib.util
+import json
+import os
+import posixpath
+import re
+import shlex
+import subprocess
+import time
+from pathlib import Path
+
+from mango.dynamic import new_firmware_runner as runner
+
+
+def _write_json(path, value) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8")
+
+
+def _read_optional_list(path, what):
+    if not path:
+        return None
+    value = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    if not isinstance(value, list):
+        raise ValueError(f"{what} must be a JSON array")
+    return value
+
+
+def _load_api_key(config):
+    env_name = config.get("api_key_env")
+    if not env_name or os.environ.get(env_name):
+        return
+    try:
+        from mango.core.credentials import load_key
+        key = load_key(env_name)
+    except Exception:
+        key = ""
+    if key:
+        os.environ[env_name] = key
+
+
+def _make_chat(config, ledger_path, max_calls, max_total_tokens):
+    if importlib.util.find_spec("agent") is not None:
+        from mango.dynamic.online_client import OnlineChatClient
+        return OnlineChatClient(
+            config, max_calls=max_calls, max_total_tokens=max_total_tokens,
+            timeout_seconds=int(config.get("timeout_seconds") or 240),
+            ledger_path=str(ledger_path))
+    # Same-process/VM mode can run without the desktop agent module.
+    from mango.dynamic.runtime_agent import chat_completion
+
+    class _Chat:
+        def __call__(self, _config, messages, *, max_tokens=None, **_kw):
+            return chat_completion(config, messages, max_tokens=max_tokens)
+
+    return _Chat()
+
+
+def _budget_summary(chat):
+    if hasattr(chat, "usage_summary"):
+        try:
+            usage = chat.usage_summary()
+            return {k: usage.get(k) for k in ("calls", "total_tokens")}
+        except Exception:
+            pass
+    return {}
+
+
+def _adapter_interface_names(adapter):
+    names = set()
+    for action in adapter.get("actions") or []:
+        for step in action.get("steps") or []:
+            if step.get("kind") == "ensure_dummy_interface":
+                name = (step.get("args") or {}).get("name")
+                if name:
+                    names.add(str(name))
+    return sorted(names)
+
+
+def _adapter_wait_paths(adapter):
+    paths = set()
+    for action in adapter.get("actions") or []:
+        for step in action.get("steps") or []:
+            if step.get("kind") == "wait_path":
+                path = (step.get("args") or {}).get("path")
+                if path:
+                    paths.add(str(path))
+    return sorted(paths)
+
+
+def _acceptance_or_error(acceptance, adapter):
+    chosen = acceptance or adapter.get("acceptance")
+    if not chosen:
+        return None
+    if not isinstance(chosen, list):
+        raise ValueError("acceptance must be a JSON array")
+    return chosen
+
+
+def _discovery_artifacts(outdir, discovery):
+    _write_json(outdir / "discovery.json", discovery)
+
+
+def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
+                       acceptance=None, hints=None, host="127.0.0.1", port=80,
+                       arch="mips", timeout=4.0, max_payloads=6,
+                       auto_endpoint=True, max_rounds=4, max_calls=8,
+                       max_total_tokens=60000, repair_max_tokens=3000,
+                       chat=None, log=print):
+    """Run the whole fresh loop in-process on the machine owning rootfs."""
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    config = json.loads(Path(config_path).read_text(encoding="utf-8-sig"))
+    _load_api_key(config)
+    discovery = runner.discover_runtime_adapter(rootfs, config_path, log=log)
+    _discovery_artifacts(outdir, discovery)
+    if discovery.get("status") != "adapter_proposed" or not discovery.get("adapter"):
+        result = {"schema": "mango-new-firmware-pipeline/1",
+                  "stage": "discovery_failed",
+                  "status": discovery.get("status"),
+                  "error": discovery.get("error")}
+        _write_json(outdir / "result.json", result)
+        return result
+
+    staged = discovery["staged"]
+    proposed = discovery["adapter"]
+    if hints:
+        staged.setdefault("facts", {}).setdefault(
+            "environment_hints", []).extend(str(x) for x in hints)
+    acceptance = _acceptance_or_error(acceptance, proposed)
+    if not acceptance:
+        result = {"schema": "mango-new-firmware-pipeline/1",
+                  "stage": "acceptance_required",
+                  "error": "composer provided no acceptance; pass --acceptance-file"}
+        _write_json(outdir / "result.json", result)
+        return result
+    _write_json(outdir / "staged.json", staged)
+    _write_json(outdir / "proposed-adapter.json", proposed)
+    chat = chat or _make_chat(
+        config, outdir / "repair-ledger.json", max_calls, max_total_tokens)
+    result = runner.run_new_firmware_with_repair(
+        rootfs, reports, binary, str(outdir / "staged.json"),
+        str(outdir / "proposed-adapter.json"), host=host, port=port,
+        arch=arch, timeout=timeout, max_payloads=max_payloads,
+        auto_endpoint=auto_endpoint, chat=chat, max_rounds=max_rounds,
+        acceptance=acceptance, repair_max_tokens=repair_max_tokens, log=log)
+    result["pipeline"] = {
+        "schema": "mango-new-firmware-pipeline/1",
+        "mode": "local",
+        "discovery_status": "adapter_proposed",
+        "proposed_actions": len(proposed.get("actions") or []),
+        "hints": len(hints or []),
+        "budget": _budget_summary(chat),
+    }
+    if result.get("accepted_adapter"):
+        _write_json(outdir / "accepted-adapter.json", result["accepted_adapter"])
+    _write_json(outdir / "repair.json", result)
+    _write_json(outdir / "result.json", result)
+    return result
+
+
+class SSHRemote:
+    """Small ssh/stdin helper (bash -s); auth comes from the normal ssh setup."""
+
+    def __init__(self, target, *, known_hosts=None):
+        self.target = target
+        self.known_hosts = known_hosts
+
+    def run(self, script, timeout=420):
+        args = ["ssh", "-o", "StrictHostKeyChecking=no"]
+        if self.known_hosts:
+            args += ["-o", f"UserKnownHostsFile={self.known_hosts}"]
+        args += [self.target, "bash -s"]
+        proc = subprocess.run(
+            args, input=script.replace("\r\n", "\n"), text=True,
+            encoding="utf-8", errors="replace", capture_output=True,
+            timeout=timeout)
+        return proc.returncode, proc.stdout, proc.stderr
+
+
+def _sudo_script(password, command):
+    if password:
+        return ("printf '%s\\n' " + shlex.quote(password) +
+                " | sudo -S -p '' bash -c " + shlex.quote(command))
+    return "sudo -n bash -c " + shlex.quote(command)
+
+
+def _bracket_regex(path):
+    escaped = re.escape(path)
+    first = re.escape(path[0]) if path else "."
+    return "[" + first + "]" + escaped[1:]
+
+
+def _cleanup_remote(remote, remote_rootfs, port, interfaces, wait_paths,
+                    password, log=print):
+    commands = [
+        "umount -l " + shlex.quote(remote_rootfs + "/proc") + " 2>/dev/null || true",
+        "umount -l " + shlex.quote(remote_rootfs + "/sys") + " 2>/dev/null || true",
+        "rm -rf " + shlex.quote(remote_rootfs + ".snapshot"),
+    ]
+    if remote_rootfs:
+        commands.append(
+            "pkill -f -- " + shlex.quote(_bracket_regex(remote_rootfs) + "/qemu-") +
+            " || true")
+    if port:
+        commands.append(f"fuser -k {int(port)}/tcp 2>/dev/null || true")
+    for name in interfaces or []:
+        commands.append("ip link del " + shlex.quote(str(name)) +
+                        " 2>/dev/null || true")
+    for path in wait_paths or []:
+        stripped = str(path).lstrip("/")
+        if stripped and ".." not in stripped.split("/"):
+            commands.append("rm -f " +
+                            shlex.quote(posixpath.join(remote_rootfs, stripped)) +
+                            " 2>/dev/null || true")
+    script = "sleep 1\n".join(
+        _sudo_script(password, cmd) for cmd in commands) + "\nsleep 1\n"
+    rc, out, err = remote.run(script, timeout=120)
+    if rc != 0:
+        log(f"[pipeline] remote cleanup rc={rc}: {err.strip()[-300:]}")
+    return rc
+
+
+_REMOTE_ADAPTER = "/tmp/mango-new-firmware-adapter.json"
+_REMOTE_RESULT = "/tmp/mango-new-firmware-adapter-result.json"
+_REMOTE_RESULT_LOG = "/tmp/mango-new-firmware-adapter.log"
+_REMOTE_DYNAMIC = "/tmp/mango-new-firmware-dynamic.json"
+_REMOTE_DYNAMIC_LOG = "/tmp/mango-new-firmware-dynamic.log"
+
+
+def _make_remote_attempt(remote, *, remote_rootfs, remote_repo, password,
+                         attempt_timeout=240, log=print):
+    def attempt(adapter):
+        payload = base64.b64encode(json.dumps(
+            adapter, ensure_ascii=False).encode("utf-8")).decode("ascii")
+        command = (
+            "env PYTHONPATH=" + shlex.quote(remote_repo) +
+            " timeout " + str(int(attempt_timeout)) +
+            " python3 -m mango.dynamic.adapter_executor" +
+            " --rootfs " + shlex.quote(remote_rootfs) +
+            " --adapter " + shlex.quote(_REMOTE_ADAPTER) +
+            " --snapshot --result " + shlex.quote(_REMOTE_RESULT) +
+            " > " + shlex.quote(_REMOTE_RESULT_LOG) + " 2>&1")
+        script = (
+            "printf '%s' " + shlex.quote(payload) +
+            " | base64 -d > " + shlex.quote(_REMOTE_ADAPTER) + "\n" +
+            "rm -f " + shlex.quote(_REMOTE_RESULT) + "\n" +
+            _sudo_script(password, command) + "\n" +
+            "echo RC=$?\n")
+        rc, out, err = remote.run(script, timeout=attempt_timeout + 30)
+        rc2, raw, err2 = remote.run(
+            "cat " + shlex.quote(_REMOTE_RESULT), timeout=30)
+        try:
+            result = json.loads(raw)
+        except Exception:
+            result = {"status": "remote_error",
+                      "stdout_tail": out[-1000:], "stderr_tail": err[-1000:]}
+        result["_remote_rc"] = rc
+        log(f"[pipeline] attempt: {result.get('status')} "
+            f"{result.get('failed_action') or ''}")
+        return result
+    return attempt
+
+
+def _remote_dynamic(remote, *, remote_rootfs, reports, binary, accepted_adapter,
+                    remote_repo, password, host, port, arch, timeout,
+                    max_payloads, auto_endpoint, dynamic_timeout, log=print):
+    payload = base64.b64encode(json.dumps(
+        accepted_adapter, ensure_ascii=False).encode("utf-8")).decode("ascii")
+    accepted_path = "/tmp/mango-new-firmware-accepted.json"
+    command = (
+        "env PYTHONPATH=" + shlex.quote(remote_repo) +
+        " timeout " + str(int(dynamic_timeout)) +
+        " python3 -u -m mango.dynamic.new_firmware_runner" +
+        " --rootfs " + shlex.quote(remote_rootfs) +
+        " --reports " + shlex.quote(str(reports)) +
+        " --binary " + shlex.quote(str(binary)) +
+        " --adapter " + shlex.quote(accepted_path) +
+        " --host " + shlex.quote(str(host)) +
+        " --port " + str(int(port)) +
+        " --arch " + shlex.quote(str(arch)) +
+        " --timeout " + str(timeout) +
+        " --max-payloads " + str(int(max_payloads)) +
+        (" --no-auto-endpoint" if not auto_endpoint else "") +
+        " --out " + shlex.quote(_REMOTE_DYNAMIC) +
+        " > " + shlex.quote(_REMOTE_DYNAMIC_LOG) + " 2>&1")
+    script = (
+        "printf '%s' " + shlex.quote(payload) +
+        " | base64 -d > " + shlex.quote(accepted_path) + "\n" +
+        "rm -f " + shlex.quote(_REMOTE_DYNAMIC) + "\n" +
+        _sudo_script(password, command) + "\n" +
+        "echo RC=$?\n")
+    rc, out, err = remote.run(script, timeout=dynamic_timeout + 30)
+    rc2, raw, err2 = remote.run(
+        "cat " + shlex.quote(_REMOTE_DYNAMIC), timeout=30)
+    try:
+        result = json.loads(raw)
+    except Exception:
+        rc3, logtail, _ = remote.run(
+            "tail -80 " + shlex.quote(_REMOTE_DYNAMIC_LOG), timeout=30)
+        result = {"schema": "mango-new-firmware-pipeline/1",
+                  "stage": "dynamic_remote_failed",
+                  "status": "dynamic_remote_failed",
+                  "remote_rc": rc,
+                  "remote_log_tail": logtail[-4000:],
+                  "stderr_tail": err[-1000:]}
+    if result.get("stage") != "dynamic_done" and "remote_log_tail" not in result:
+        try:
+            _, logtail, _ = remote.run(
+                "tail -40 " + shlex.quote(_REMOTE_DYNAMIC_LOG), timeout=30)
+            result["remote_log_tail"] = logtail[-2500:]
+        except Exception:
+            pass
+    log(f"[pipeline] remote dynamic stage: {result.get('stage')}")
+    return result
+
+
+def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
+                     outdir, ssh_target, remote_repo, sudo_password=None,
+                     known_hosts=None, acceptance=None, hints=None,
+                     host="127.0.0.1", port=80, arch="mips", timeout=4.0,
+                     max_payloads=6, auto_endpoint=True, max_rounds=4,
+                     max_calls=8, max_total_tokens=60000,
+                     repair_max_tokens=3000, attempt_timeout=240,
+                     dynamic_timeout=300, chat=None, log=print):
+    """DeepSeek/discovery on the host; AdapterExecutor + dynamic on the VM."""
+    from mango.dynamic.repair_loop import AutoRepairLoop
+
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    config = json.loads(Path(config_path).read_text(encoding="utf-8-sig"))
+    _load_api_key(config)
+    discovery = runner.discover_runtime_adapter(rootfs, config_path, log=log)
+    _discovery_artifacts(outdir, discovery)
+    if discovery.get("status") != "adapter_proposed" or not discovery.get("adapter"):
+        result = {"schema": "mango-new-firmware-pipeline/1",
+                  "stage": "discovery_failed",
+                  "status": discovery.get("status"),
+                  "error": discovery.get("error")}
+        _write_json(outdir / "result.json", result)
+        return result
+
+    staged = discovery["staged"]
+    proposed = discovery["adapter"]
+    if hints:
+        staged.setdefault("facts", {}).setdefault(
+            "environment_hints", []).extend(str(x) for x in hints)
+    acceptance = _acceptance_or_error(acceptance, proposed)
+    if not acceptance:
+        result = {"schema": "mango-new-firmware-pipeline/1",
+                  "stage": "acceptance_required",
+                  "error": "composer provided no acceptance; pass --acceptance-file"}
+        _write_json(outdir / "result.json", result)
+        return result
+    _write_json(outdir / "staged.json", staged)
+    _write_json(outdir / "proposed-adapter.json", proposed)
+    chat = chat or _make_chat(
+        config, outdir / "repair-ledger.json", max_calls, max_total_tokens)
+    remote = SSHRemote(ssh_target, known_hosts=known_hosts)
+    interfaces = set(_adapter_interface_names(proposed))
+    wait_paths = set(_adapter_wait_paths(proposed))
+    _cleanup_remote(remote, remote_rootfs, port, interfaces, wait_paths,
+                    sudo_password, log=log)
+    prepared = _make_remote_attempt(
+        remote, remote_rootfs=remote_rootfs, remote_repo=remote_repo,
+        password=sudo_password, attempt_timeout=attempt_timeout, log=log)
+    loop = AutoRepairLoop(
+        remote_rootfs, staged, proposed, chat, max_rounds=max_rounds,
+        max_tokens=repair_max_tokens, log=log, attempt_fn=prepared,
+        acceptance=acceptance)
+    repaired = loop.run()
+    _write_json(outdir / "repair.json", repaired)
+    if repaired.get("status") != "accepted":
+        result = {"schema": "mango-new-firmware-pipeline/1",
+                  "stage": "runtime_repair_failed",
+                  "status": "runtime_repair_failed",
+                  "runtime_repair": {k: repaired.get(k) for k in
+                                     ("status", "rounds", "elapsed_s",
+                                      "repair_history")}}
+        _write_json(outdir / "result.json", result)
+        return result
+
+    accepted = repaired.get("accepted_adapter") or repaired.get("adapter")
+    _write_json(outdir / "accepted-adapter.json", accepted)
+    interfaces |= set(_adapter_interface_names(accepted))
+    wait_paths |= set(_adapter_wait_paths(accepted))
+    _cleanup_remote(remote, remote_rootfs, port, interfaces, wait_paths,
+                    sudo_password, log=log)
+    result = _remote_dynamic(
+        remote, remote_rootfs=remote_rootfs, reports=reports, binary=binary,
+        accepted_adapter=accepted, remote_repo=remote_repo,
+        password=sudo_password, host=host, port=port, arch=arch,
+        timeout=timeout, max_payloads=max_payloads,
+        auto_endpoint=auto_endpoint, dynamic_timeout=dynamic_timeout, log=log)
+    result["runtime_repair"] = {
+        "status": repaired.get("status"), "rounds": repaired.get("rounds"),
+        "elapsed_s": repaired.get("elapsed_s")}
+    result["pipeline"] = {
+        "schema": "mango-new-firmware-pipeline/1", "mode": "ssh",
+        "discovery_status": "adapter_proposed",
+        "proposed_actions": len(proposed.get("actions") or []),
+        "hints": len(hints or []), "budget": _budget_summary(chat),
+    }
+    _write_json(outdir / "result.json", result)
+    return result
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--rootfs", required=True,
+                   help="rootfs readable on this host for Stage1/Composer")
+    p.add_argument("--remote-rootfs",
+                   help="rootfs path on the VM (SSH mode; default=--rootfs)")
+    p.add_argument("--reports", required=True,
+                   help="reports path (local mode: local; SSH mode: VM path)")
+    p.add_argument("--binary", required=True,
+                   help="binary path (local mode: local; SSH mode: VM path)")
+    p.add_argument("--config", required=True)
+    p.add_argument("--acceptance-file")
+    p.add_argument("--hints-file", help="JSON array of strings injected into staged facts")
+    p.add_argument("--outdir", default="runs/new-firmware-pipeline")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=80)
+    p.add_argument("--arch", default="mips")
+    p.add_argument("--timeout", type=float, default=4.0)
+    p.add_argument("--max-payloads", type=int, default=6)
+    p.add_argument("--no-auto-endpoint", action="store_true")
+    p.add_argument("--max-rounds", type=int, default=4)
+    p.add_argument("--max-calls", type=int, default=8)
+    p.add_argument("--max-total-tokens", type=int, default=60000)
+    p.add_argument("--repair-max-tokens", type=int, default=3000)
+    p.add_argument("--ssh-target", help="e.g. vboxuser@192.168.56.101; enables SSH mode")
+    p.add_argument("--ssh-known-hosts")
+    p.add_argument("--remote-repo", default="/home/vboxuser/mango-agent",
+                   help="checkout path on the VM containing mango.dynamic")
+    p.add_argument("--sudo-password-env", default="MANGO_VM_SUDO_PASSWORD",
+                   help="env var holding the VM sudo password (never a CLI arg)")
+    p.add_argument("--attempt-timeout", type=float, default=240)
+    p.add_argument("--dynamic-timeout", type=float, default=300)
+    args = p.parse_args(argv)
+    acceptance = _read_optional_list(args.acceptance_file, "acceptance-file")
+    hints = _read_optional_list(args.hints_file, "hints-file")
+    common = dict(
+        acceptance=acceptance, hints=hints, host=args.host, port=args.port,
+        arch=args.arch, timeout=args.timeout, max_payloads=args.max_payloads,
+        auto_endpoint=not args.no_auto_endpoint, max_rounds=args.max_rounds,
+        max_calls=args.max_calls, max_total_tokens=args.max_total_tokens,
+        repair_max_tokens=args.repair_max_tokens)
+    if args.ssh_target:
+        result = run_ssh_pipeline(
+            args.rootfs, args.remote_rootfs or args.rootfs, args.reports,
+            args.binary, args.config, outdir=args.outdir,
+            ssh_target=args.ssh_target, remote_repo=args.remote_repo,
+            sudo_password=os.environ.get(args.sudo_password_env),
+            known_hosts=args.ssh_known_hosts,
+            attempt_timeout=args.attempt_timeout,
+            dynamic_timeout=args.dynamic_timeout, **common)
+    else:
+        result = run_local_pipeline(
+            args.rootfs, args.reports, args.binary, args.config,
+            outdir=args.outdir, **common)
+    print("=" * 64)
+    print(f"stage: {result.get('stage')}  records: {result.get('record_count')}  "
+          f"positive: {result.get('positive_count')}")
+    print("note: " + str(result.get("note") or ""))
+    print("result: " + str(Path(args.outdir) / "result.json"))
+    print("=" * 64)
+    return 0 if result.get("stage") == "dynamic_done" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
