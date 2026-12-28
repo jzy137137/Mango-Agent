@@ -56,6 +56,21 @@ _HEADER_OF = {
     "http_x_forwarded_for": "X-Forwarded-For",
 }
 
+_GUARD_HELPER_SKIP = {
+    "websgetvar", "websgetval", "webswrite", "websdone",
+    "strcpy", "strncpy", "strcat", "strncat",
+    "strcmp", "strncmp", "strstr", "strlen", "sscanf", "sprintf", "snprintf",
+    "memcpy", "memset", "malloc", "free", "printf", "getvalue", "setvalue",
+    "atoi", "atol", "strtol", "fopen", "fclose", "fread", "fwrite", "system",
+}
+_GUARD_HELPER_WORD_STOP = {
+    "compare", "check", "validate", "verify", "parse", "read", "write",
+    "get", "set", "is", "has", "have", "handle", "process", "update",
+    "create", "delete", "remove", "build", "make", "format", "send",
+    "receive", "list", "info", "data", "new", "free", "copy", "length",
+    "str", "string", "value", "values", "config", "cfg", "control",
+}
+
 _RE_GETVAR = re.compile(r'webs?GetVar\s*\(\s*[^,()]+,\s*"([^"]{2,32})"')
 _RE_GETVAL = re.compile(r'GetValue\s*\(\s*"([^"]{2,32})"')
 _RE_APMIB = re.compile(r'apmib_get\s*\(\s*[^,()]+,\s*"([^"]{2,32})"')
@@ -127,16 +142,46 @@ def delimited_payloads(segments: int, separator: str = ".",
     return values
 
 
+def _benign_page_value(field: str) -> str:
+    low = str(field or "").lower()
+    if "time" in low:
+        return "00:00-00:01"
+    if "mac" in low or low in ("deviceid", "device_id"):
+        return "00:11:22:33:44:55"
+    if "day" in low:
+        return "1,1,1,1,1,1,1"
+    if "url" in low:
+        return "example.com"
+    if "enable" in low or "limit" in low:
+        return "1"
+    if low.endswith("name"):
+        return "test"
+    return "1"
+
+
 def guard_hints(chain: dict) -> dict:
     """从 guard 片段读出"处理器怎么拼命令"：单引号包裹？分号被截断？"""
     g = f"{chain.get('guard') or ''} {chain.get('via') or ''}"
     lengths = [int(value) for value in re.findall(
         r'strlen\([^)]*\)\s*==\s*(\d+)', g)]
+    helper_tokens = []
+    for helper in re.findall(r'\b([A-Za-z_][A-Za-z0-9_]*)\s*\(', g):
+        if helper.lower() in _GUARD_HELPER_SKIP:
+            continue
+        for chunk in re.split(r'[^A-Za-z0-9]+', helper):
+            for token in re.findall(
+                    r'[A-Z]+(?=[A-Z][a-z]|$)|[A-Z]?[a-z]+|\d+', chunk):
+                low = token.lower()
+                if len(low) < 3 or low in _GUARD_HELPER_WORD_STOP:
+                    continue
+                if low not in helper_tokens:
+                    helper_tokens.append(low)
     return {
         "single_quoted": bool(re.search(r"echo\s+'%s'|'[^']*%s[^']*'", g)),
         "semicolon_cut": bool(re.search(r"!=\s*';'|!=\s*\";\"", g)),
         "exact_length": lengths[0] if lengths and len(set(lengths)) == 1 else None,
         "delimited": _delimited_guard(g),
+        "helper_tokens": helper_tokens,
     }
 
 
@@ -381,7 +426,7 @@ def guess_path(function: str, uri: str = "") -> str:
 
 
 def adapt_chain(chain: dict, function: str, address: str = "", page_params=None,
-                function_fields=None) -> dict:
+                function_fields=None, page_fields=None) -> dict:
     """把 Study 链拍平成 fwmap poc.py 认识的形状。"""
     source = chain.get("source") or {}
     sink = chain.get("sink") or {}
@@ -399,6 +444,7 @@ def adapt_chain(chain: dict, function: str, address: str = "", page_params=None,
         "chain_index": chain.get("chain_index"),
         "guard_bypass": chain.get("guard_bypass") or {},
         "function_fields": list(function_fields or []),
+        "page_fields": list(page_fields or []),
     }
 
 
@@ -463,6 +509,20 @@ def build_requests(chain: dict, endpoint: dict | None = None,
                 if any(str(key).lower() == str(field).lower() for key in companion):
                     continue
                 companion[str(field)] = benign
+    page_fields = [str(field) for field in chain.get("page_fields") or []]
+    if channel in ("form", "query") and page_fields:
+        known_sources = {str(field).lower()
+                         for field in chain.get("function_fields") or []}
+        helper_tokens = [str(token).lower()
+                         for token in hints.get("helper_tokens") or []]
+        for field in page_fields:
+            low = field.lower()
+            if (not field or low == param.lower() or low in known_sources
+                    or any(str(key).lower() == low for key in companion)):
+                continue
+            if not any(token and token in low for token in helper_tokens):
+                continue
+            companion[field] = _benign_page_value(field)
     short_value = None
 
     if channel == "action_param":

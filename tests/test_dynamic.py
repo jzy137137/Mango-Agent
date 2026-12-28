@@ -225,6 +225,28 @@ class TestPocBuild(unittest.TestCase):
             'sprintf(v6, "%s.%s.%s.%s", v10, v11, v12, "0");')
         self.assertIsNone(poc_build.guard_hints(chain)["delimited"])
 
+    def test_helper_tokens_and_page_fields_add_time_precondition(self):
+        guarded = chain("websGetVar", source_args=[], sink="strcpy")
+        guarded["source"]["source_param"] = "deviceId"
+        guarded["guard"] = (
+            'if (*v19) set_device_name(v19, Var); '
+            'if (!compare_parentcontrol_time(a1)) { '
+            's = malloc(0x254u); strcpy(s + 2, Var); }')
+        adapted = poc_build.adapt_chain(
+            guarded, "saveParentControlInfo", "0x475860",
+            function_fields=["deviceName", "deviceId"],
+            page_fields=["deviceId", "deviceName", "enable", "time",
+                         "url_enable", "urls", "day", "limit_type"])
+        hints = poc_build.guard_hints(adapted)
+        self.assertIn("time", hints["helper_tokens"])
+        requests = poc_build.build_requests(
+            adapted, {"uri": "saveParentControlInfo"}, port=80)
+        parsed = urllib.parse.parse_qs(requests[0]["body"])
+        self.assertEqual(parsed["time"], ["00:00-00:01"])
+        self.assertEqual(parsed["deviceId"], [requests[0]["value"]])
+        self.assertNotIn("enable", parsed)
+        self.assertEqual(requests[0]["companion_fields"], ["time"])
+
     def test_page_params_take_precedence_over_guard_candidates(self):
         guarded = chain("get_cgi", source_args=[], sink="strcpy")
         guarded["guard"] = (

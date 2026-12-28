@@ -1011,6 +1011,17 @@ def _load_page_forms(rootfs: str | None) -> dict:
     return out
 
 
+def _load_page_js_fields(rootfs: str | None) -> dict:
+    if not rootfs:
+        return {}
+    try:
+        from mango.analysis import page_endpoint_analysis
+        schemas = page_endpoint_analysis.scan_js_request_schemas(rootfs)
+        return schemas if isinstance(schemas, dict) else {}
+    except Exception:                                      # noqa: BLE001
+        return {}
+
+
 def _companion_fields_for(forms_by_endpoint: dict, endpoint_uri: str,
                           tainted_param: str) -> dict:
     if not forms_by_endpoint or not endpoint_uri or not tainted_param:
@@ -1170,6 +1181,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
     short_search = str(short_check) if (short_check and check_search) else None
     effective_port = session.port if session is not None else port
     page_forms = _load_page_forms(rootfs)
+    page_js_fields = _load_page_js_fields(rootfs)
     endpoints = list(report.get("endpoints") or [])
     report_function = str(report.get("function") or "")
     report_address = str(report.get("address") or "")
@@ -1205,9 +1217,21 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
             address = str(item["queue"].get("address") or report.get("address") or "")
             endpoint = poc_build.endpoint_for(endpoints,
                                               function, address)
+            page_fields = []
+            if endpoint and endpoint.get("uri"):
+                from mango.analysis import page_endpoint_analysis
+                uri = page_endpoint_analysis.normalize_endpoint(
+                    endpoint.get("uri"))
+                tail = uri.rstrip("/").rsplit("/", 1)[-1]
+                for candidate in (uri, "/goform/" + tail,
+                                  "/cgi-bin/" + tail):
+                    if candidate in page_js_fields:
+                        page_fields = page_js_fields[candidate]
+                        break
             adapted = poc_build.adapt_chain(chain, function, address,
                                             page_params=(endpoint or {}).get("params"),
-                                            function_fields=report_fields)
+                                            function_fields=report_fields,
+                                            page_fields=page_fields)
             category = str(adapted.get("sink_category") or "").lower()
             can_exec = bool(cmd) and poc_build.is_command_category(category)
             recipe = (trigger_recipes.select_recipe_for_queue(recipes, item["queue"])

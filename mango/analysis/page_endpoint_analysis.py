@@ -26,6 +26,17 @@ _FORM_ATTR = re.compile(
     r'''([A-Za-z_:][-\w:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))''')
 _SENSITIVE_FIELD = re.compile(
     r'(pass|pwd|token|csrf|session|auth|captcha|nonce|secret)', re.I)
+_JS_SET_URL = re.compile(
+    r'''setUrl\s*:\s*["']([^"']+)["']''', re.I)
+_JS_SUBMIT_OBJECT = re.compile(
+    r'''\b(?:subObj|submitData|subData|payload|params)\s*=\s*\{([^{}]*)\}''',
+    re.S)
+_JS_OBJECT_KEY = re.compile(
+    r'''["']?([A-Za-z_$][\w$]{0,40})["']?\s*:''')
+_JS_OBJECT_RESERVED = {
+    "success", "error", "url", "type", "function", "var", "return", "if",
+    "else", "new", "this",
+}
 
 
 def normalize_endpoint(value: str) -> str:
@@ -184,6 +195,54 @@ def scan_forms(rootfs: str | Path, max_files: int = MAX_FILES) -> list[dict]:
             if count >= max_files:
                 return found
     return found
+
+
+def scan_js_request_schemas(rootfs: str | Path,
+                            max_files: int = MAX_FILES) -> dict[str, list[str]]:
+    """Extract endpoint -> submit-object field names from JS page models.
+
+    A page-model declaration such as ``setUrl: "goform/saveParentControlInfo"``
+    identifies the endpoint; object literals assigned to submit-like variables
+    in the same file identify request fields.  This is static field evidence
+    only; values and validation still need to be observed dynamically.
+    """
+    root = Path(rootfs).resolve()
+    schemas: dict[str, list[str]] = {}
+    count = 0
+    for base, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in {'proc', 'sys', 'dev', 'tmp'}]
+        for filename in files:
+            path = Path(base) / filename
+            if path.suffix.lower() != '.js':
+                continue
+            try:
+                if path.stat().st_size > MAX_FILE_BYTES:
+                    continue
+                text = path.read_text(encoding='utf-8', errors='replace')
+            except OSError:
+                continue
+            endpoints = [normalize_endpoint(value)
+                         for value in _JS_SET_URL.findall(text)]
+            endpoints = [endpoint for endpoint in endpoints if endpoint]
+            if endpoints:
+                fields = []
+                for match in _JS_SUBMIT_OBJECT.finditer(text):
+                    for key in _JS_OBJECT_KEY.findall(match.group(1)):
+                        if (key in _JS_OBJECT_RESERVED
+                                or not re.fullmatch(
+                                    r'[A-Za-z_$][\w$]{0,40}', key)
+                                or key in fields):
+                            continue
+                        fields.append(key)
+                for endpoint in endpoints:
+                    bucket = schemas.setdefault(endpoint, [])
+                    for field in fields:
+                        if field not in bucket:
+                            bucket.append(field)
+            count += 1
+            if count >= max_files:
+                return schemas
+    return schemas
 
 
 def parameter_hints(pages: list[dict], function: dict, chains: list[dict]) -> list[dict]:

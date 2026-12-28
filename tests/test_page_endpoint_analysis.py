@@ -31,6 +31,22 @@ class TestPageForms(unittest.TestCase):
              "html_response_return_page": "do_wps.asp",
              "reboot_type": "none"})
 
+    def test_scan_js_request_schemas_extracts_submit_object_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "www/js").mkdir(parents=True)
+            (root / "www/js/parental_control.js").write_text(
+                'var pageModel = R.pageModel({setUrl: "goform/saveParentControlInfo"});\n'
+                'var submitData = {};\n'
+                'function checkParentData(){\n'
+                '  var subObj = {"deviceId": mac, "deviceName": name, '
+                '"enable": en, "time": start + "-" + end};\n'
+                '  if (!enabled) { subObj = {"deviceId": mac, "enable": "0"}; }\n'
+                '}\n', encoding="utf-8")
+            schemas = pages.scan_js_request_schemas(root)
+        self.assertEqual(schemas["/goform/saveParentControlInfo"],
+                         ["deviceId", "deviceName", "enable", "time"])
+
 
 if __name__ == "__main__":
     unittest.main()
