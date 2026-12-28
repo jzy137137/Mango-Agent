@@ -1,0 +1,272 @@
+{
+  "name": "mango_http_auth_bootstrap",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin authentication, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_http_root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    },
+    {
+      "name": "check_login_page",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/login.html",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the runtime directories observed in the startup plan and missing_paths.",
+      "preconditions": [],
+      "effect": "Runtime directories exist for the HTTP service and its dependencies.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/media"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/webroot"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/iproute"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/etc/udhcpc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/debug"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/dev/pts"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ppp"
+          }
+        }
+      ],
+      "evidence": [
+        "/var/",
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/etc/udhcpc",
+        "/var/debug",
+        "/dev/pts",
+        "/var/ppp"
+      ]
+    },
+    {
+      "name": "populate_etc_and_webroot",
+      "description": "Copy the read-only etc and webroot trees into their runtime locations as observed in the startup plan.",
+      "preconditions": [
+        "prepare_runtime_dirs"
+      ],
+      "effect": "Runtime /etc and /webroot contain the firmware configuration and web assets.",
+      "steps": [
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/etc_ro",
+            "dst": "/etc"
+          }
+        },
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/webroot_ro",
+            "dst": "/webroot"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc_ro",
+        "/webroot_ro",
+        "/etc",
+        "/webroot"
+      ]
+    },
+    {
+      "name": "install_mips_qemu",
+      "description": "Install the matching MIPS static QEMU binary into the rootfs before executing target binaries.",
+      "preconditions": [],
+      "effect": "The rootfs has /qemu-mipsel-static available for chroot execution.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-mipsel-static",
+            "dst": "/qemu-mipsel-static"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/busybox",
+        "bin/httpd",
+        "bin/dhttpd"
+      ]
+    },
+    {
+      "name": "start_http_service",
+      "description": "Create the observed LAN interface, start the main HTTP daemon, and wait for its listening port on the observed LAN address.",
+      "preconditions": [
+        "prepare_runtime_dirs",
+        "populate_etc_and_webroot",
+        "install_mips_qemu"
+      ],
+      "effect": "The main HTTP service is running and listening on 192.168.0.1:80.",
+      "steps": [
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.0.1/24"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/httpd"
+            ],
+            "env": {
+              "PATH": "/sbin:/bin:/usr/sbin:/usr/bin"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/httpd",
+        "etc_ro/init.d/rcS",
+        "webroot_ro/default.cfg"
+      ]
+    },
+    {
+      "name": "authenticate_admin",
+      "description": "Submit the observed login form request using the page-declared admin defaults and MD5 password transform.",
+      "preconditions": [
+        "start_http_service"
+      ],
+      "effect": "An authenticated HTTP session is established for the admin user.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login/Auth",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "webroot_ro/js/login.js",
+        "webroot_ro/login.html",
+        "webroot_ro/loginerr.html"
+      ]
+    },
+    {
+      "name": "verify_authenticated_request",
+      "description": "Reach an authenticated request after login and verify the HTTP service responds.",
+      "preconditions": [
+        "authenticate_admin"
+      ],
+      "effect": "An authenticated request to the main HTTP service is completed.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {},
+            "body": "",
+            "auth": "session"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/httpd",
+        "webroot_ro/js/login.js"
+      ]
+    }
+  ],
+  "other": {},
+  "acceptance": [
+    {
+      "kind": "http_last_status",
+      "status": 200
+    },
+    {
+      "kind": "http_last_body_not_contains",
+      "text": "login/Auth"
+    }
+  ]
+}

@@ -180,6 +180,51 @@ class TestPocBuild(unittest.TestCase):
         self.assertNotIn("asp_temp_", poc_build.guard_field_candidates(guarded["guard"]))
         self.assertNotIn("_dns", poc_build.guard_field_candidates(guarded["guard"]))
 
+    def test_guard_delimited_payload_and_sibling_fields(self):
+        base = {
+            "source": {"api": "websGetVar", "kind": "external_input_candidate",
+                       "arguments": ["a1", '"startIp"', "(int)unk"]},
+            "sink": {"api": "sprintf", "arguments": [
+                "v6", '"%s.%s.%s.%s"', "v10", "v11", "v12", '"0"'],
+                "via": "v10", "sink_category": "fmt"},
+            "guard": (
+                "if (!*s || !*v2) return 1; "
+                'if (sscanf(s, "%[^.].%[^.].%[^.].%s", v10, v11, v12, '
+                '&v12[8]) != 4 || sscanf(v2, "%[^.].%[^.].%[^.].%s", '
+                '&v12[16], &v12[24], &v12[32], v13) != 4) return 1; '
+                'sprintf(v6, "%s.%s.%s.%s", v10, v11, v12, "0");'),
+        }
+        sibling = {
+            "source": {"api": "websGetVar", "kind": "external_input_candidate",
+                       "arguments": ["a1", '"endIp"', "(int)unk"]},
+            "sink": base["sink"], "guard": base["guard"],
+        }
+        fields = poc_build.function_request_fields([base, sibling, base])
+        self.assertEqual(fields, ["startIp", "endIp"])
+        adapted = poc_build.adapt_chain(
+            base, "formSetPPTPServer", "0x478690", function_fields=fields)
+        hints = poc_build.guard_hints(adapted)
+        self.assertEqual(hints["delimited"]["segments"], 4)
+        self.assertEqual(hints["delimited"]["separator"], ".")
+        requests = poc_build.build_requests(
+            adapted, {"uri": "/goform/SetPptpServerCfg"}, port=80)
+        self.assertEqual([len(item["value"]) for item in requests],
+                         [64, 200, 512, 1024, 2048])
+        first = requests[0]
+        parts = first["value"].split(".")
+        self.assertEqual(len(parts), 4)
+        self.assertEqual(max(len(part) for part in parts), 58)
+        parsed = urllib.parse.parse_qs(first["body"])
+        self.assertEqual(parsed["startIp"], [first["value"]])
+        self.assertEqual(parsed["endIp"], ["1.1.1.1"])
+        self.assertEqual(first["companion_fields"], ["endIp"])
+
+    def test_sprintf_format_is_not_a_delimited_guard(self):
+        chain = {}
+        chain["guard"] = (
+            'sprintf(v6, "%s.%s.%s.%s", v10, v11, v12, "0");')
+        self.assertIsNone(poc_build.guard_hints(chain)["delimited"])
+
     def test_page_params_take_precedence_over_guard_candidates(self):
         guarded = chain("get_cgi", source_args=[], sink="strcpy")
         guarded["guard"] = (

@@ -5,10 +5,10 @@
 
 ## 0. 当前基线（必须保持，不许回退）
 
-- 全量测试：737 passed / 4 skipped（Round 22）
-- 6 case 回归：21/22 = 95.5%（Round 22 完整重跑通过；Round 21 的 M60
-  随机链波动见 Round 13；Round 22 回归见
-  `docs/2026-12-28-Six-Case-Regression-Round14.md`）
+- 全量测试：739 passed / 4 skipped（Round 23）
+- 6 case 回归：21/22 = 95.5%（Round 23 完整重跑通过；Round 21 的 M60
+  随机链波动见 Round 13；Round 23 回归见
+  `docs/2026-12-28-Six-Case-Regression-Round15.md`）
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
   - M32：2 records / 1 positive（使用旧自动 hints）
@@ -37,6 +37,12 @@
     blind，validate `blind_evidence=true / warnings=[]`。剩余漏报
     `form_fast_setting_wifi_set`、`formsetpptpserver`、
     `saveparentcontrolinfo`。
+  - AC20 strict profile-less v21（Round 23，guard-shaped dot payload +
+    sibling 字段）：accepted→dynamic_done，11 records / **9 positive**；
+    truth tested 11 / tp 9 / fn 2 / recall 0.8182 / precision null，新增
+    `formSetPPTPServer`；metadata 全 blind，validate
+    `blind_evidence=true / warnings=[]`。剩余漏报
+    `form_fast_setting_wifi_set`、`saveparentcontrolinfo`。
   - DIR-825 Rev.B 2.10WWB01 strict profile-less v1/v2/v3：旧弱 acceptance 下到了
     dynamic_done，4 records / 0 positive；但 **Round 9 truth 评测 recall=0/4**
     （`data/truth-dir825.json`，4 个已知正例），且 v3 的 login POST 返回跳回
@@ -157,7 +163,7 @@
 - result/文档明确标出 assisted 还是 profile-less；不伪造 recall/precision。
 - 新代码不得按固件名特判；任何经验必须进入可审计的 evidence profile/干预目录，并能在 blind 模式禁用。
 
-## 5. 进度与下一步（Round 22 后）
+## 5. 进度与下一步（Round 23 后）
 
 - **M1**：完成。盲测开关、metadata、qemu ELF 选择、child signal monitor 均有测试。
 - **M2**：部分完成。`network_host_hints` 已从 default cfg 通用提取 host；AC20
@@ -169,8 +175,10 @@
   加入 AJAX 登录 endpoint/字段/哈希/页面默认值提取、空 POST login guard 与
   JS/Basic 确定性 fallback；AC20 strict-blind v19 恢复 accepted→dynamic
   （truth 7/11）；Round 22 通过 chain-scoped accepted auth pre-request 达到
-  strict-blind 8/11，新增 `setSchedWifi`。更复杂的 JS token/签名、受保护
-  handler 的真实认证语义与更多架构 caller 扫描仍需继续。
+  strict-blind 8/11，新增 `setSchedWifi`；Round 23 通过 guard-shaped 点分
+  payload 与 sibling 字段补齐达到 9/11，新增 `formSetPPTPServer`。
+  更复杂的 JS token/签名、受保护 handler 的真实认证语义与更多架构 caller
+  扫描仍需继续。
 - **M3**：显著推进。FirmCure minimal plan、失败驱动 repair、qemu auto-install
   （包括 rootfs 无 qemu 时按 ELF 从 host 安装）、child-process crash 监控、
   failure-driven runtime probe（qemu/mtd/nvram/cfmd blocker 分类 → rootfs
@@ -189,18 +197,21 @@
   endpoint/method/字段/selector/md5/base64/页面默认值）、空 POST 登录 guard、
   JS/Basic 确定性 fallback、composer 输出预算 1200→2000、accepted auth
   pre-request 的 `scope=chain`（每 chain 登录一次，recipe/manual 仍每
-  payload）已具备；
+  payload）、guard-shaped 点分 payload（长段轮换）与同函数 sibling 字段
+  自动补齐已具备；
   DIR-825 strict-blind v13 truth 4/4，AC20 replay truth 8/11，AC20 v19
-  strict-blind truth 7/11、v20 truth 8/11；更多架构的 caller 扫描与复杂
-  JS token/签名仍未完成；AC20 受保护 handler 的真实认证尚未验证；
+  strict-blind truth 7/11、v20 truth 8/11、v21 truth 9/11；更多架构的
+  caller 扫描与复杂 JS token/签名仍未完成；AC20 受保护 handler 的真实认证
+  尚未验证；
   probe 仍由模型选择性采用，host asset donor 与自动执行/验证还未完成。
 - **M4**：`mango.dynamic.evidence_validator` 校验 dynamic verdict、pipeline
   metadata/blind 标记与 truth recall/precision；Round 9 落地 DIR-825 truth 并发现
   0/4 recall；同时加固自动 acceptance（last HTTP + login guard），必须区分
   “acceptance 通过”和“真正认证/状态正确”。文档见 M4 / Round 9 文档。
-- **M5**：持续中。6 case 21/22、全量 737 pass；严格 profile-less 的有效
+- **M5**：持续中。6 case 21/22、全量 739 pass；严格 profile-less 的有效
   accepted→dynamic 成功：AC20 v15/v19（truth 7/11 tested）、AC20 v20
-  （truth 8/11 tested，recall 0.7273、precision null）、M32 v17（truth
+  （truth 8/11 tested，recall 0.7273、precision null）、AC20 v21
+  （truth 9/11 tested，recall 0.8182、precision null）、M32 v17（truth
   2/2 tested，recall 1.0、precision null）和 DIR-825 v13（truth 4/4 tested，
   recall 1.0、precision null）。模型输出波动会导致部分运行停在
   discovery/repair；AC20 v12/v14/v16、v17/v18（discovery 截断）、M32 v13、
@@ -226,7 +237,13 @@ Round 22 发现 v19 的 auth pre-request 在每个 payload 前重复执行，延
 `form_fast_setting_wifi_set` 的受保护 handler 在匿名/Basic/login cookie 下都返回
 登录跳转，hidden 默认凭据不能证明可认证。6 case 回归结果见 Round 14 文档。
 
-下一步优先继续 M2/M3/M4：解决受保护 handler 的真实认证/会话语义，分析
-`formSetPPTPServer` 与 `saveParentControlInfo` 的字段/校验路径，把 MIPS
-route-caller 推理扩展到更多架构，完善 JS token/签名与 runtime probing/干预目录，
-并继续寻找 profile-less 的新固件。
+Round 23 从 guard 提取 delimited sscanf 格式，生成 4 段点分长组件 payload，
+并从同函数 source 字段补上 sibling `endIp`；C0002 strict-blind v21 新增命中
+`formSetPPTPServer`，truth 达到 9/11。剩余 `form_fast_setting_wifi_set`
+的真实认证与 `saveParentControlInfo` 的 `errCode=1` 字段校验。6 case 回归
+结果见 Round 15 文档。
+
+下一步优先继续 M2/M3/M4：解决受保护 handler 的真实认证/会话语义与
+`saveParentControlInfo` 的必需字段/前置校验，把 MIPS route-caller 推理扩展到
+更多架构，完善 JS token/签名与 runtime probing/干预目录，并继续寻找
+profile-less 的新固件。

@@ -251,6 +251,17 @@ Round 22 的 AC20 strict profile-less v20（chain-scoped auth pre-requests）：
   precision=null`；新增命中 `setSchedWifi`
 - 归档：`ac20-v20-validate.json`、`ac20-v20-truth.json`
 
+Round 23 的 AC20 strict profile-less v21（guard-shaped dot payload）：
+
+- `validate`：`ok=true / blind_evidence=true / warnings=[] /
+  11 records / 9 positive`；metadata 为
+  `profile_assisted=false / support_profile_used=false /
+  runtime_profiles_used=0 / auto_hints_used=false / hints_count=0`
+- `truth`（`data/truth-ac20.json`）：
+  `positive_truth=19, tested_truth=11, tp=9, fn=2, recall=0.8182,
+  precision=null`；新增命中 `formSetPPTPServer`
+- 归档：`ac20-v21-validate.json`、`ac20-v21-truth.json`
+
 Round 8 的 DIR-825 strict profile-less v1/v2/v3 也通过 validator：
 
 - v3：`ok=true / blind_evidence=true / record_count=4 / positive_count=0`

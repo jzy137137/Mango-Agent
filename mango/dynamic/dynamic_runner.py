@@ -1196,6 +1196,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
         session.stop()
         session = None
     results = []
+    report_chains = (report.get("flow") or {}).get("chains") or []
+    report_fields = poc_build.function_request_fields(report_chains)
     try:
         for item in selected:
             chain = item["chain"]
@@ -1204,7 +1206,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
             endpoint = poc_build.endpoint_for(endpoints,
                                               function, address)
             adapted = poc_build.adapt_chain(chain, function, address,
-                                            page_params=(endpoint or {}).get("params"))
+                                            page_params=(endpoint or {}).get("params"),
+                                            function_fields=report_fields)
             category = str(adapted.get("sink_category") or "").lower()
             can_exec = bool(cmd) and poc_build.is_command_category(category)
             recipe = (trigger_recipes.select_recipe_for_queue(recipes, item["queue"])
