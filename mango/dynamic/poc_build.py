@@ -210,11 +210,66 @@ def _literal(argument: str) -> str:
     return match.group(1) if match else ""
 
 
-def infer_source_param(chain: dict) -> str:
+_GUARD_FIELD_LITERAL = re.compile(
+    r'''["']([A-Za-z_][A-Za-z0-9_]{2,48})["']''')
+_GUARD_COMPARE = ("strcmp", "strncmp", "strstr", "strcasecmp", "strncasecmp")
+
+
+def guard_field_candidates(guard: str) -> list[str]:
+    """Extract plausible request-field names from a decompiled guard.
+
+    The strongest structure is a condition comparing several literal field
+    names against the same request key (for example a list of fields that
+    are skipped only for a particular value).  A lone literal may instead be
+    a value or a branch that rewrites the input, so those candidates come
+    after the multi-field condition.  Prefix/suffix fragments such as
+    ``asp_temp_`` and ``_dns`` are not field names.
+    """
+    text = str(guard or "").replace("\x00", "\n")
+    blocks, current = [], None
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith(("if (", "if(")):
+            if current:
+                blocks.append(current)
+            current = [stripped]
+        elif current and stripped.startswith(("&&", "||")):
+            current.append(stripped)
+        else:
+            if current:
+                blocks.append(current)
+                current = None
+    if current:
+        blocks.append(current)
+
+    primary, secondary = [], []
+    for block in blocks:
+        condition = " ".join(block)
+        if not any(compare in condition for compare in _GUARD_COMPARE):
+            continue
+        names = []
+        for match in _GUARD_FIELD_LITERAL.finditer(condition):
+            name = match.group(1)
+            if name.startswith("_") or name.endswith("_"):
+                continue
+            if name.lower() in {"wep", "wlan0", "wlan1"}:
+                continue
+            if name not in names:
+                names.append(name)
+        bucket = primary if len(names) >= 2 else secondary
+        for name in names:
+            if name not in primary and name not in secondary:
+                bucket.append(name)
+    return primary + secondary
+
+
+def infer_source_param(chain: dict, page_params=None) -> str:
     """从 Study 的 `source.arguments` 里取 HTTP 参数名。
 
     `websGetVar(wp, "list", ...)` 的参数名在第二个实参；`getenv("HTTP_COOKIE")`
-    在第一个；配置类取最后一个字符串。都取不到就看 guard，最后兜底 `input`。
+    在第一个；配置类取最后一个字符串。匿名 get_cgi(*v12) 这类链没有直接
+    字面量，应先使用端点对应的页面字段；否则才从 guard 的多字段比较或
+    单字段分支中取候选，最后兜底 `input`。
     """
     source = chain.get("source") or {}
     direct = str(source.get("source_param") or chain.get("source_param") or "").strip()
@@ -241,6 +296,13 @@ def infer_source_param(chain: dict) -> str:
             literal = _literal(argument)
             if literal:
                 return literal
+    for name in page_params or []:
+        name = str(name).strip()
+        if name:
+            return name
+    candidates = guard_field_candidates(chain.get("guard") or "")
+    if candidates:
+        return candidates[0]
     return guess_param({"guard": chain.get("guard") or ""})
 
 
@@ -266,7 +328,7 @@ def adapt_chain(chain: dict, function: str, address: str = "", page_params=None)
         "function": function,
         "address": address,
         "source_api": str(source.get("api") or ""),
-        "source_param": infer_source_param(chain),
+        "source_param": infer_source_param(chain, page_params),
         "guard": str(chain.get("guard") or ""),
         "via": str(sink.get("via") or ""),
         "sink": str(sink.get("api") or ""),

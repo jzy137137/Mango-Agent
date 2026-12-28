@@ -69,6 +69,40 @@ class TestFunctionKeep(unittest.TestCase):
         self.assertEqual(function_keep.dynamic_queue([result], [copy, command], limit=1)[0]["sink"],
                          "doSystemCmd")
 
+    def test_dynamic_queue_does_not_merge_distinct_destinations(self):
+        source = {"api": "get_cgi", "kind": "external_input_candidate",
+                  "source_param": None}
+        helper = {
+            "source": source,
+            "sink": {"api": "strcpy", "arguments": ["nvram_wepkey_value", "v"],
+                     "via": "v", "argument_index": 1, "sink_category": "bof"},
+            "guard": "if (strstr(key, \"wep\"))",
+            "memory_write": {"destination": {"name": "nvram_wepkey_value"}},
+        }
+        stack = {
+            "source": source,
+            "sink": {"api": "strcpy", "arguments": ["v19", "v16"],
+                     "via": "v16", "argument_index": 0, "sink_category": "bof"},
+            "guard": "if (strcmp(key, \"dmz_ipaddr\") && strcmp(key, \"hostname\"))",
+            "memory_write": {"destination": {
+                "name": "v19", "capacity_bytes": 1024, "storage": "stack"}},
+        }
+        fmt = {
+            "source": source,
+            "sink": {"api": "sprintf", "arguments": ["g", "\"%s\""],
+                     "via": "g", "argument_index": 0, "sink_category": "bof"},
+            "guard": "if (x)", "memory_write": {"destination": {"name": "g"}},
+        }
+        result = {"decision": "keep", "function": "set_basic_api",
+                  "address": "0x41b6b0", "chains": [
+                      {"chain_index": 0, "decision": "keep"},
+                      {"chain_index": 1, "decision": "keep"},
+                      {"chain_index": 2, "decision": "keep"},
+                  ]}
+        queue = function_keep.dynamic_queue([result], [helper, stack, fmt], limit=2)
+        self.assertEqual([item["chain_index"] for item in queue], [1, 0])
+        self.assertIn("bounded-destination", queue[0]["reasons"])
+
     def test_chain_view_keeps_every_chain(self):
         kept = chain("doSystemCmd", ["\"%s\"", "x"], "x")
         demoted = chain("strcpy", ["dst", "other"], "dst")

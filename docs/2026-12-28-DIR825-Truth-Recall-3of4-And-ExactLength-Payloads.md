@@ -5,6 +5,11 @@
 > `dynamic_no_crash`，DIR-825 仍为 3/4。本文保留 Round 17 的 exact-length
 > payload 结果。
 
+> **Round 20 update**：`set_basic_api` 的 1024B 栈拷贝链此前被
+> `dynamic_queue` 去重合并而丢失；修复后 strict-profile-less v13 与
+> accepted-adapter replay 均为 **4/4 / recall 1.0 / precision null**。
+> 当前结果见 `docs/2026-12-28-DIR825-SetBasicAPI-Endpoint-Inference-And-4of4.md`。
+
 日期：2026-12-28。
 
 ## 结果

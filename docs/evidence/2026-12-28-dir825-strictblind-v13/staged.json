@@ -1,0 +1,537 @@
+{
+  "service_script": "etc/rc.d/rcS",
+  "text_chars": 840,
+  "text_truncated": false,
+  "facts": {
+    "service_binary": null,
+    "library_paths": [],
+    "sourced_files": [],
+    "config_files": [],
+    "runtime_dirs": [
+      "/tmp",
+      "/proc/bus/usb"
+    ],
+    "syscfg_keys": [],
+    "admin_auth_related": [],
+    "missing_paths": [],
+    "service_entrypoints": [
+      "rc init &"
+    ],
+    "notes": [
+      "Script mounts everything in fstab via 'mount -a' and remounts root read-write via 'mount -o remount +w /'.",
+      "Mounts tmpfs on /tmp with size=256k.",
+      "Exports PATH=$PATH:/etc/ath.",
+      "Mounts usbfs on /proc/bus/usb.",
+      "Commented-out insmod of /lib/modules/2.6.15/net/ag7100_mod.ko.",
+      "Commented-out references to /etc/rc.d/rc.network, /etc/rc.d/rc.bridge, /etc/ath/apup, /usr/sbin/telnetd, and /usr/sbin/httpd -h /usr/www/.",
+      "Commented-out untar of /sbin/debug.tgz into /tmp/tools.",
+      "Commented-out WLAN_ON_BOOT check."
+    ]
+  },
+  "other": {},
+  "status": "facts_extracted",
+  "elapsed_s": 3.1,
+  "briefing": {
+    "all_files_count": 646,
+    "init_scripts": [],
+    "dangling_symlinks": [],
+    "system_defaults_admin_lines": [],
+    "jnap_action_urls": [],
+    "rc_scripts": [
+      "etc/rc.d/rc.bridge",
+      "etc/rc.d/rc.network",
+      "etc/rc.d/rc.wlan",
+      "etc/rc.d/rcS"
+    ],
+    "etc_ro_init_scripts": [],
+    "inittab_lines": [
+      "::sysinit:/etc/rc.d/rcS",
+      "7:2345:respawn:/sbin/getty ttyS0 -L 115200",
+      "ttyS0::askfirst:/bin/ash",
+      "::shutdown:/bin/umount -a"
+    ],
+    "inittab_sysinit_paths": [
+      "etc/rc.d/rcS"
+    ],
+    "startup_candidates": [
+      {
+        "path": "etc/rc.d/rcS",
+        "name": "rcS",
+        "sources": [
+          "etc/rc.d",
+          "inittab:sysinit"
+        ],
+        "score": 3,
+        "reasons": [
+          "main-init-name"
+        ],
+        "exists": true
+      },
+      {
+        "path": "etc/rc.d/rc.wlan",
+        "name": "rc.wlan",
+        "sources": [
+          "etc/rc.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/rc.d/rc.bridge",
+        "name": "rc.bridge",
+        "sources": [
+          "etc/rc.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/rc.d/rc.network",
+        "name": "rc.network",
+        "sources": [
+          "etc/rc.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      }
+    ],
+    "runtime_profiles": [],
+    "network_host_hints": [
+      {
+        "host": "192.168.0.1",
+        "source": "etc/nvram.default",
+        "key": "lan_ipaddr",
+        "line": 15
+      }
+    ],
+    "binary_http_hints": [
+      {
+        "path": "bin/cli",
+        "text": "killall -SIGUSR2 httpd"
+      },
+      {
+        "path": "etc/rc.d/rcS",
+        "text": "#/usr/sbin/httpd -h /usr/www/"
+      },
+      {
+        "path": "lib/libnvram.so",
+        "text": "/var/run/httpd.pid"
+      },
+      {
+        "path": "sbin/dnsmasq",
+        "text": "killall -SIGSYS httpd"
+      },
+      {
+        "path": "sbin/dnsmasq",
+        "text": "killall -SIGILL httpd"
+      },
+      {
+        "path": "sbin/hostapd",
+        "text": "killall -SIGQUIT httpd &"
+      },
+      {
+        "path": "sbin/hostapd",
+        "text": "WPS DONE and send signal to httpd for GUI PBC SUCCCESS"
+      },
+      {
+        "path": "sbin/hostapd",
+        "text": "killall -SIGUSR1 httpd &"
+      },
+      {
+        "path": "sbin/hostapd",
+        "text": "killall -SIGUSR2 httpd &"
+      },
+      {
+        "path": "sbin/hostapd",
+        "text": "send signal to httpd reflash GUI value"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "httpd_main"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "httpd: IPv4 HTTPS enabled"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "httpd: IPv6 HTTPS enabled"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "httpd"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "!!!! HTTPD: check_file_exist: %s: Fail !!!!"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "/var/run/httpd.pid"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "httpd: adjust priority to -10 "
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "httpd: Support IPv6 HTTPS"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "httpd: Support IPv4 HTTPS"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "httpd: adjust priority to -10 failed, errno = %d "
+      }
+    ],
+    "elf_arch_hints": [
+      {
+        "path": "bin/busybox",
+        "arch": "MIPS-32-big-endian"
+      },
+      {
+        "path": "sbin/httpd",
+        "arch": "MIPS-32-big-endian"
+      }
+    ],
+    "nvram_defaults": [
+      "bin/nvram",
+      "etc/nvram.default"
+    ],
+    "nvram_admin_lines": [
+      "admin_username=admin",
+      "admin_password=",
+      "user_password=",
+      "wan_pppoe_password_00=",
+      "wan_pptp_password=",
+      "wan_l2tp_password=",
+      "wan_bigpond_password=",
+      "ddns_password=",
+      "log_email_password=pass",
+      "ipv6_pppoe_password=",
+      "usb3g_password=",
+      "wan_others_password="
+    ],
+    "nvram_network_lines": [
+      "lan_ipaddr=192.168.0.1",
+      "lan_netmask=255.255.255.0",
+      "wan_proto=dhcpc"
+    ],
+    "login_page_candidates": [
+      "www/login.asp",
+      "www/login_auth_fail.asp",
+      "www/login_fail.asp"
+    ],
+    "login_form_hints": [
+      {
+        "path": "www/login.asp",
+        "forms": [
+          {
+            "action": "login.cgi",
+            "method": "POST",
+            "fields": [
+              {
+                "name": "html_response_page",
+                "type": "hidden"
+              },
+              {
+                "name": "login_name",
+                "type": "hidden"
+              },
+              {
+                "name": "login_pass",
+                "type": "hidden"
+              },
+              {
+                "name": "graph_id",
+                "type": "hidden"
+              },
+              {
+                "name": "alert_id",
+                "type": "hidden"
+              },
+              {
+                "name": "login_n",
+                "type": "text"
+              },
+              {
+                "name": "log_pass",
+                "type": "password"
+              },
+              {
+                "name": "graph_code",
+                "type": "password"
+              },
+              {
+                "name": "login",
+                "type": "submit"
+              }
+            ],
+            "hidden_fields": [
+              "html_response_page",
+              "login_name",
+              "login_pass",
+              "graph_id",
+              "alert_id"
+            ]
+          },
+          {
+            "action": "switch_language.cgi",
+            "method": "GET",
+            "fields": [
+              {
+                "name": "html_response_lang",
+                "type": "hidden"
+              },
+              {
+                "name": "language",
+                "type": "hidden"
+              },
+              {
+                "name": "site",
+                "type": "text"
+              }
+            ],
+            "hidden_fields": [
+              "html_response_lang",
+              "language"
+            ]
+          },
+          {
+            "action": "relogin_auth.cgi",
+            "method": "POST",
+            "fields": [
+              {
+                "name": "html_response_page",
+                "type": "hidden"
+              }
+            ],
+            "hidden_fields": [
+              "html_response_page"
+            ]
+          }
+        ],
+        "base64_fields": [
+          "graph_code",
+          "graph_id",
+          "login_name",
+          "login_pass"
+        ],
+        "encoding_evidence": [
+          "get_by_id(\"login_name\").value=encode_base64(get_by_id(\"login_n\").value);",
+          "get_by_id(\"login_pass\").value=encode_base64(pwd);",
+          "get_by_id(\"graph_id\").value=encode_base64(get_by_id(\"graph_id\").value);",
+          "get_by_id(\"graph_code\").value=encode_base64(get_by_id(\"graph_code\").value);"
+        ],
+        "note": "static form/JS clues; hidden values may be rendered by the device"
+      }
+    ]
+  },
+  "structured_context": {
+    "schema": "mango-structured-context/1",
+    "service_script": "etc/rc.d/rcS",
+    "architecture": [
+      {
+        "path": "bin/busybox",
+        "arch": "MIPS-32-big-endian"
+      },
+      {
+        "path": "sbin/httpd",
+        "arch": "MIPS-32-big-endian"
+      }
+    ],
+    "service_binary": null,
+    "library_paths": [],
+    "config_files": [],
+    "runtime_dirs": [
+      "/tmp",
+      "/proc/bus/usb"
+    ],
+    "service_entrypoints": [
+      "rc init &"
+    ],
+    "startup_classification": [
+      {
+        "line": "#!/bin/sh",
+        "class": "neutral"
+      },
+      {
+        "line": "# This script runs when init it run during the boot process.",
+        "class": "neutral"
+      },
+      {
+        "line": "# Mounts everything in the fstab",
+        "class": "neutral"
+      },
+      {
+        "line": "mount -a",
+        "class": "neutral"
+      },
+      {
+        "line": "mount -o remount +w /",
+        "class": "neutral"
+      },
+      {
+        "line": "#",
+        "class": "neutral"
+      },
+      {
+        "line": "# Mount the RAM filesystem to /tmp",
+        "class": "neutral"
+      },
+      {
+        "line": "#",
+        "class": "neutral"
+      },
+      {
+        "line": "#mount -t ramfs -n none /tmp",
+        "class": "neutral"
+      },
+      {
+        "line": "mount -t tmpfs tmpfs /tmp -o size=256k",
+        "class": "neutral"
+      },
+      {
+        "line": "export PATH=$PATH:/etc/ath",
+        "class": "neutral"
+      },
+      {
+        "line": "#insmod /lib/modules/2.6.15/net/ag7100_mod.ko",
+        "class": "neutral"
+      },
+      {
+        "line": "#",
+        "class": "neutral"
+      },
+      {
+        "line": "# Need to enable USB interface",
+        "class": "neutral"
+      },
+      {
+        "line": "#",
+        "class": "neutral"
+      },
+      {
+        "line": "mount -t usbfs none /proc/bus/usb",
+        "class": "hardware"
+      },
+      {
+        "line": "##",
+        "class": "neutral"
+      },
+      {
+        "line": "## Put the names of the interfaces in the environmental variables",
+        "class": "neutral"
+      },
+      {
+        "line": "## (They can be board unique)",
+        "class": "neutral"
+      },
+      {
+        "line": "##",
+        "class": "neutral"
+      },
+      {
+        "line": "#export ETH0=eth0",
+        "class": "neutral"
+      },
+      {
+        "line": "#export ETH1=eth1",
+        "class": "neutral"
+      },
+      {
+        "line": "#ifconfig $ETH0 up",
+        "class": "neutral"
+      },
+      {
+        "line": "#ifconfig $ETH1 up",
+        "class": "neutral"
+      },
+      {
+        "line": "#/etc/rc.d/rc.network",
+        "class": "neutral"
+      },
+      {
+        "line": "#/etc/rc.d/rc.bridge",
+        "class": "neutral"
+      },
+      {
+        "line": "#if [ \"${WLAN_ON_BOOT}\" = \"y\" ]; then",
+        "class": "neutral"
+      },
+      {
+        "line": "#   /etc/ath/apup",
+        "class": "neutral"
+      },
+      {
+        "line": "#fi",
+        "class": "neutral"
+      },
+      {
+        "line": "#",
+        "class": "neutral"
+      },
+      {
+        "line": "# Untar the debug tools into /tmp/tools",
+        "class": "neutral"
+      },
+      {
+        "line": "#",
+        "class": "neutral"
+      },
+      {
+        "line": "#mkdir /tmp/tools",
+        "class": "neutral"
+      },
+      {
+        "line": "#cd /tmp/tools",
+        "class": "neutral"
+      },
+      {
+        "line": "#tar -xzvf /sbin/debug.tgz",
+        "class": "neutral"
+      },
+      {
+        "line": "#/usr/sbin/telnetd",
+        "class": "neutral"
+      },
+      {
+        "line": "#/usr/sbin/httpd -h /usr/www/",
+        "class": "neutral"
+      },
+      {
+        "line": "rc init &",
+        "class": "neutral"
+      }
+    ],
+    "service_critical": [],
+    "suppression_manifest": [
+      {
+        "line": "mount -t usbfs none /proc/bus/usb",
+        "reason": "hardware-related keyword"
+      }
+    ],
+    "notes": "Deterministic classification; service_critical takes precedence over hardware.",
+    "minimal_startup_plan": {
+      "schema": "mango-startup-plan/1",
+      "service_script": "etc/rc.d/rcS",
+      "script": "#!/bin/sh\n# Mango minimal startup plan (heuristic, not executed directly)\n# source: etc/rc.d/rcS\nmount -a\nmount -o remount +w /\nmount -t tmpfs tmpfs /tmp -o size=256k\nexport PATH=$PATH:/etc/ath\nrc init &\n",
+      "kept_lines": 5,
+      "suppressed_lines": 1,
+      "suppression_manifest": [
+        {
+          "line": "mount -t usbfs none /proc/bus/usb",
+          "reason": "hardware-related keyword"
+        }
+      ],
+      "execute": false,
+      "note": "Heuristic plan for AdapterComposer/AutoRepairLoop; hardware lines are suppressed and may be restored during repair."
+    },
+    "minimal_startup_script": "#!/bin/sh\n# Mango minimal startup plan (heuristic, not executed directly)\n# source: etc/rc.d/rcS\nmount -a\nmount -o remount +w /\nmount -t tmpfs tmpfs /tmp -o size=256k\nexport PATH=$PATH:/etc/ath\nrc init &\n"
+  }
+}

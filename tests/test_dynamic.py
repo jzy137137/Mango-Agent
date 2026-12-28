@@ -166,6 +166,30 @@ class TestPocBuild(unittest.TestCase):
         requests = poc_build.build_requests(adapted, port=80, cmd="id")
         self.assertTrue(any("'$(id)'" in request["value"] for request in requests))
 
+    def test_guard_multi_field_condition_yields_request_param(self):
+        guarded = chain("get_cgi", source_args=[], sink="strcpy")
+        guarded["guard"] = (
+            "if ( !strcmp(v14, \"0.0.0.0\")\n"
+            "&& strncmp(v15, \"asp_temp_\", 9u)\n"
+            "&& strcmp(v15, \"dmz_ipaddr\")\n"
+            "&& strcmp(v15, \"wan_pptp_server_ip\")\n"
+            "&& !strstr(v15, \"_dns\") )"
+        )
+        adapted = poc_build.adapt_chain(guarded, "set_basic_api", "0x41b6b0")
+        self.assertEqual(adapted["source_param"], "dmz_ipaddr")
+        self.assertNotIn("asp_temp_", poc_build.guard_field_candidates(guarded["guard"]))
+        self.assertNotIn("_dns", poc_build.guard_field_candidates(guarded["guard"]))
+
+    def test_page_params_take_precedence_over_guard_candidates(self):
+        guarded = chain("get_cgi", source_args=[], sink="strcpy")
+        guarded["guard"] = (
+            "if (!strcmp(v15, \"dmz_ipaddr\") && "
+            "!strcmp(v15, \"wan_pptp_server_ip\"))"
+        )
+        adapted = poc_build.adapt_chain(
+            guarded, "formX", page_params=["hostname"])
+        self.assertEqual(adapted["source_param"], "hostname")
+
     def test_render_http_is_plain_text(self):
         request = poc_build.control_request(port=80)
         raw = poc_build.render_http(request)
@@ -985,6 +1009,50 @@ class TestExternalService(unittest.TestCase):
             with path.open("a", encoding="utf-8") as handle:
                 handle.write("47049 +++ killed by SIGSEGV (core dumped) +++\n")
             self.assertEqual(session._wait_child_signal(0.1), "SIGSEGV")
+
+
+class TestQueueRefresh(unittest.TestCase):
+    def test_old_queue_with_hidden_bounded_chain_is_refreshed(self):
+        source = {"api": "get_cgi", "kind": "external_input_candidate",
+                  "source_param": None}
+        helper = {
+            "source": source,
+            "sink": {"api": "strcpy", "arguments": ["global", "v"],
+                     "via": "v", "argument_index": 1, "sink_category": "bof"},
+            "guard": "if (strstr(key, \"wep\"))",
+            "memory_write": {"destination": {"name": "global"}},
+        }
+        stack = {
+            "source": source,
+            "sink": {"api": "strcpy", "arguments": ["v19", "v16"],
+                     "via": "v16", "argument_index": 0, "sink_category": "bof"},
+            "guard": "if (strcmp(key, \"dmz_ipaddr\") && strcmp(key, \"hostname\"))",
+            "memory_write": {"destination": {
+                "name": "v19", "capacity_bytes": 1024}},
+        }
+        fmt = {
+            "source": source,
+            "sink": {"api": "sprintf", "arguments": ["g", "\"%s\""],
+                     "via": "g", "argument_index": 0, "sink_category": "bof"},
+            "guard": "if (x)", "memory_write": {"destination": {"name": "g"}},
+        }
+        report = {
+            "function": "set_basic_api", "address": "0x41b6b0",
+            "flow": {"chains": [helper, stack, fmt]},
+            "dynamic_queue": [
+                {"chain_index": 0, "function": "set_basic_api"},
+                {"chain_index": 2, "function": "set_basic_api"},
+            ],
+            "keep": {"function": "set_basic_api", "address": "0x41b6b0",
+                     "decision": "keep", "chains": [
+                {"chain_index": 0, "decision": "keep"},
+                {"chain_index": 1, "decision": "keep"},
+                {"chain_index": 2, "decision": "keep"},
+            ]},
+        }
+        selected, skipped = dynamic_runner._queue_chains(report, None)
+        self.assertEqual([item["queue"]["chain_index"] for item in selected], [1, 0])
+        self.assertEqual(skipped, [])
 
 
 if __name__ == "__main__":

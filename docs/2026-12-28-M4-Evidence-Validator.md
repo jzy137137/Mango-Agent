@@ -204,6 +204,29 @@ Round 18 的 report 间服务重启 replay（非盲 accepted-adapter replay）�
   归档：`dir825-v11-replay-{validate,truth}.json`、
   `ac20-v15-replay-{validate,truth}.json`
 
+Round 20 的 DIR-825 strict profile-less v13（`set_basic_api` endpoint 推导）：
+
+- `validate`：`ok=true / blind_evidence=true / warnings=[] /
+  4 records / 4 positive`；metadata 为
+  `profile_assisted=false / support_profile_used=false /
+  runtime_profiles_used=0 / auto_hints_used=false / hints_count=0`
+- `truth`（`data/truth-dir825.json`）：
+  `positive_truth=4, tested_truth=4, tp=4, fn=0, recall=1.0,
+  precision=null`
+- 新增命中 `set_basic_api`：chain 16 `strcpy(v19,v16)`，
+  `/send_log_email.cgi` + `dmz_ipaddr`，2048B SIGSEGV
+- 归档：`dir825-v13-validate.json`、`dir825-v13-truth.json`
+
+Round 20 的非盲 DIR-825 accepted-adapter replay：
+
+- `validate` 返回 `ok=true`，但带
+  `pipeline metadata is missing; assisted/blind status cannot be verified`
+  warning；`checked` 为 4 records / 4 positive
+- truth：`tested_truth=4, tp=4, recall=1.0, precision=null`
+- 注意：仍不能作为 blind evidence；归档
+  `dir825-round20-replay-validate.json`、
+  `dir825-round20-replay-truth.json`
+
 Round 8 的 DIR-825 strict profile-less v1/v2/v3 也通过 validator：
 
 - v3：`ok=true / blind_evidence=true / record_count=4 / positive_count=0`

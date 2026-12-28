@@ -22,7 +22,8 @@ class ELFImage:
     """Minimal ELF32/ELF64 loader for VA <-> file offset and pointer scans."""
 
     def __init__(self, path):
-        self.data = open(path, "rb").read()
+        with open(path, "rb") as handle:
+            self.data = handle.read()
         if self.data[:4] != b"\x7fELF":
             raise ValueError("not an ELF")
         self.is64 = self.data[4] == 2
@@ -147,7 +148,7 @@ def structured_table_mappings(ida, binary_path):
     result = []
     try:
         elf = ELFImage(binary_path)
-        functions = _function_addresses(ida)
+        functions = _function_addresses(ida) if ida is not None else None
         rows = []
         slot_values = {}
         for offset, word in elf.data_words(include_exec=False):
@@ -162,7 +163,9 @@ def structured_table_mappings(ida, binary_path):
                 if pos + 4 > len(elf.data):
                     break
                 value = struct.unpack_from(elf.endian + "I", elf.data, pos)[0]
-                if value in functions:
+                candidate = (value in functions if functions is not None
+                             else elf.is_exec(value))
+                if candidate:
                     candidates[slot] = value
                     slot_values.setdefault(slot, set()).add(value)
             if len(candidates) >= 2:

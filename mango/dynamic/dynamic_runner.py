@@ -941,6 +941,36 @@ def _queue_chains(report: dict, only: str | None) -> tuple[list[dict], list[dict
     """从 dynamic_queue / keep 里取待验证的链；配置源无法用 HTTP 控制，跳过。"""
     chains = (report.get("flow") or {}).get("chains") or []
     queue = report.get("dynamic_queue")
+    keep = report.get("keep") or {}
+    if queue and keep.get("decision") == "keep":
+        # Reports produced by older Study runs can have a queue that merged
+        # two different sinks in one function.  In particular an unbounded
+        # helper copy can hide a bounded stack copy, which is the much better
+        # dynamic target.  Refresh only in that situation, so existing valid
+        # queues keep their order and request budget.
+        queued = {item.get("chain_index") for item in queue}
+        missing_bounded = False
+        for decision in keep.get("chains") or []:
+            if decision.get("decision") != "keep":
+                continue
+            index = decision.get("chain_index")
+            if index in queued or not isinstance(index, int) or not 0 <= index < len(chains):
+                continue
+            destination = (chains[index].get("memory_write") or {}).get("destination") or {}
+            capacity = (destination.get("capacity_bytes")
+                        if isinstance(destination, dict) else None)
+            if isinstance(capacity, int):
+                missing_bounded = True
+                break
+        if missing_bounded:
+            try:
+                from mango.rules import function_keep
+                refreshed = function_keep.dynamic_queue(
+                    [keep], chains, max(1, len(queue)))
+            except Exception:                           # noqa: BLE001
+                refreshed = []
+            if refreshed:
+                queue = refreshed
     if not queue:
         decisions = (report.get("keep") or {}).get("chains") or []
         queue = [{"chain_index": item.get("chain_index"),
@@ -1137,6 +1167,25 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
     short_search = str(short_check) if (short_check and check_search) else None
     effective_port = session.port if session is not None else port
     page_forms = _load_page_forms(rootfs)
+    endpoints = list(report.get("endpoints") or [])
+    report_function = str(report.get("function") or "")
+    report_address = str(report.get("address") or "")
+    if not poc_build.endpoint_for(endpoints, report_function, report_address):
+        try:
+            from mango.analysis import page_endpoint_analysis, route_callers
+            derived = route_callers.calling_routes(
+                binary, report_address, report_function)
+            def _form_count(mapping):
+                uri = page_endpoint_analysis.normalize_endpoint(
+                    mapping.get("endpoint"))
+                return len(page_forms.get(uri) or [])
+            derived.sort(key=lambda item: (_form_count(item),
+                                           str(item.get("endpoint") or "")))
+            for mapping in derived:
+                mapping.setdefault("evidence", {})["static_form_count"] = _form_count(mapping)
+            endpoints.extend(derived)
+        except Exception:                               # noqa: BLE001
+            pass
 
     if one_shot and session is not None:
         # 每个载荷各自起服务时，先释放对照组占用的端口，否则后面的
@@ -1149,7 +1198,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
             chain = item["chain"]
             function = str(item["queue"].get("function") or report.get("function") or "")
             address = str(item["queue"].get("address") or report.get("address") or "")
-            endpoint = poc_build.endpoint_for(report.get("endpoints") or [],
+            endpoint = poc_build.endpoint_for(endpoints,
                                               function, address)
             adapted = poc_build.adapt_chain(chain, function, address,
                                             page_params=(endpoint or {}).get("params"))

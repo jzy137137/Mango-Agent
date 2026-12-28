@@ -212,6 +212,11 @@ def _chain_priority(chain):
     if isinstance(capacity, int) and capacity <= 256:
         score += 2
         reasons.append("small-destination")
+    elif isinstance(capacity, int):
+        # A concrete stack/global destination is stronger evidence than a
+        # sink whose capacity is still unknown, even when the buffer is large.
+        score += 1
+        reasons.append("bounded-destination")
     if chain.get("numeric_narrowed"):
         score -= 4
         reasons.append("numeric-source")
@@ -267,7 +272,20 @@ def dynamic_queue(results, chains=None, limit=2):
         for score, reasons, index, chain in ranked:
             sink = chain.get("sink") or {}
             source = chain.get("source") or {}
-            key = (sink.get("api"), source.get("source_param"), sink.get("argument_index"))
+            write = chain.get("memory_write") or {}
+            destination = write.get("destination")
+            if isinstance(destination, dict):
+                destination_name = destination.get("name")
+                capacity = destination.get("capacity_bytes")
+            else:
+                destination_name = None
+                capacity = write.get("capacity")
+            # The same API/parameter can reach several distinct sinks in one
+            # function.  DIR-825 set_basic_api has both a WEP helper copy into
+            # a global and a direct 1024-byte stack copy; merging them by
+            # (api, param, argument) silently drops the bounded stack chain.
+            key = (sink.get("api"), source.get("source_param"),
+                   sink.get("argument_index"), destination_name, capacity)
             if key in seen:
                 continue
             seen.add(key)
