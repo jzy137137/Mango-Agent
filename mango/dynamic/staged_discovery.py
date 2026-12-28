@@ -141,8 +141,8 @@ class StagedDiscoveryAgent:
                            "all_files_count", "init_scripts", "dangling_symlinks",
                             "system_defaults_admin_lines", "jnap_action_urls",
                             "rc_scripts", "etc_ro_init_scripts", "inittab_lines",
-                            "inittab_sysinit_paths", "startup_candidates",
-                            "runtime_profiles", "binary_http_hints",
+                           "inittab_sysinit_paths", "startup_candidates",
+                           "runtime_profiles", "network_host_hints", "binary_http_hints",
                            "elf_arch_hints", "nvram_defaults", "nvram_admin_lines",
                            "login_page_candidates")}})
         script_text = ""

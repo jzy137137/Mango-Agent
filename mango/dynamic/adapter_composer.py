@@ -87,6 +87,8 @@ class AdapterComposer:
             "briefing": {
                 "dangling_symlinks": staged_result.get("briefing", {}).get(
                     "dangling_symlinks", [])[:25],
+                "network_host_hints": staged_result.get("briefing", {}).get(
+                    "network_host_hints", [])[:20],
                 "system_defaults_admin_lines": staged_result.get("briefing", {}).get(
                     "system_defaults_admin_lines", []),
                 "jnap_action_urls": staged_result.get("briefing", {}).get(

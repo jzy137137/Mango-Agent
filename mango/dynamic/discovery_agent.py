@@ -480,6 +480,53 @@ def score_startup_candidate(rel: str, text: str = "") -> tuple[int, list[str]]:
     return score, reasons
 
 
+def extract_network_host_hints(root, files=None):
+    """Extract LAN host candidates from default/config files (no firmware names)."""
+    import ipaddress
+    import re
+    root = Path(root)
+    hints = []
+    seen = set()
+    paths = files if files is not None else root.rglob("*")
+    for p in paths:
+        try:
+            if not p.is_file() or p.stat().st_size > 2_000_000:
+                continue
+            name = p.name.lower()
+            if not (p.suffix.lower() in (".cfg", ".conf", ".ini") or
+                    "default" in name or "config" in name):
+                continue
+            text = p.read_text(encoding="utf-8", errors="ignore")
+        except (OSError, ValueError):
+            continue
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            low = key.strip().lower()
+            if "lan" not in low or "ip" not in low:
+                continue
+            match = re.search(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", value)
+            if not match:
+                continue
+            ip = match.group(0)
+            try:
+                addr = ipaddress.ip_address(ip)
+                if addr.is_unspecified or addr.is_loopback or addr.is_multicast:
+                    continue
+            except ValueError:
+                continue
+            if ip in seen:
+                continue
+            seen.add(ip)
+            hints.append({"host": ip,
+                          "source": p.relative_to(root).as_posix(),
+                          "key": low, "line": lineno})
+            if len(hints) >= 20:
+                return hints
+    return hints
+
+
 def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
     """Generic heuristic index (no target-specific names) to seed the model."""
     root = workspace.root
@@ -676,6 +723,7 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
             break
     startup_candidates.sort(key=lambda c: (-c["score"], len(c["path"]), c["path"]))
     runtime_profiles = detect_runtime_profiles(root)
+    network_host_hints = extract_network_host_hints(root, all_files)
     return {
         "all_files_count": len(all_files),
         "keyword_files": keyword_files[:80],
@@ -689,6 +737,7 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
         "inittab_sysinit_paths": inittab_sysinit_paths,
         "startup_candidates": startup_candidates[:50],
         "runtime_profiles": runtime_profiles,
+        "network_host_hints": network_host_hints,
         "binary_http_hints": binary_http_hints,
         "elf_arch_hints": elf_arch_hints[:30],
         "nvram_defaults": nvram_defaults,

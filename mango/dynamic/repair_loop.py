@@ -30,6 +30,7 @@ def _briefing_compact(staged: dict) -> dict:
             if "admin" in key.lower() or "user" in key.lower():
                 credential_hints[key.strip()] = value.strip()
     return {
+        "network_host_hints": b.get("network_host_hints", [])[:20],
         "dangling_symlinks": b.get("dangling_symlinks", [])[:25],
         "system_defaults_admin_lines": b.get("system_defaults_admin_lines", []),
         "jnap_action_urls": b.get("jnap_action_urls", [])[:20],
