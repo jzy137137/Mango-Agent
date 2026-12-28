@@ -1,0 +1,176 @@
+{
+  "name": "mango-http-bootstrap-auth-adapter",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_http_root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    },
+    {
+      "name": "check_login_page",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/login.asp",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create runtime directories required by the HTTP service and NVRAM-backed configuration.",
+      "preconditions": [],
+      "effect": "Runtime directories exist.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/proc/bus/usb"
+          }
+        }
+      ],
+      "evidence": [
+        "/tmp",
+        "/proc/bus/usb"
+      ]
+    },
+    {
+      "name": "bootstrap_nvram_defaults",
+      "description": "Copy the observed NVRAM defaults into the runtime configuration location so the HTTP service can read admin and network defaults.",
+      "preconditions": [
+        "Runtime directories are prepared."
+      ],
+      "effect": "Runtime NVRAM configuration is available.",
+      "steps": [
+        {
+          "kind": "copy_file",
+          "args": {
+            "src": "etc/nvram.default",
+            "dst": "var/etc/nvram.conf"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/nvram.default"
+      ]
+    },
+    {
+      "name": "prepare_network_interface",
+      "description": "Create the LAN dummy interface matching the observed NVRAM LAN address and netmask before starting the HTTP service.",
+      "preconditions": [
+        "Runtime directories are prepared."
+      ],
+      "effect": "LAN interface 192.168.0.1/24 exists.",
+      "steps": [
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.0.1/24"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/nvram.default"
+      ]
+    },
+    {
+      "name": "start_http_service",
+      "description": "Start the observed HTTP daemon with the observed web root and wait for its listening port.",
+      "preconditions": [
+        "Runtime directories are prepared.",
+        "Runtime NVRAM configuration is available.",
+        "LAN interface is prepared."
+      ],
+      "effect": "HTTP service is listening on port 80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/httpd",
+              "-h",
+              "/usr/www/"
+            ],
+            "env": {
+              "PATH": "/usr/sbin:/usr/bin:/sbin:/bin:/etc/ath"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/rc.d/rcS",
+        "sbin/httpd"
+      ]
+    },
+    {
+      "name": "reach_authenticated_request",
+      "description": "Submit the observed login form using the observed base64-encoded fields and then request the root page with the resulting authentication state.",
+      "preconditions": [
+        "HTTP service is listening on port 80.",
+        "Login page is reachable."
+      ],
+      "effect": "An authenticated HTTP request is attempted.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login.cgi",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "html_response_page=&login_name=YWRtaW4=&login_pass=&graph_id=&alert_id=&login_n=admin&log_pass=&graph_code=&login=1",
+            "auth": null
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "www/login.asp",
+        "etc/nvram.default"
+      ]
+    }
+  ],
+  "other": {}
+}

@@ -1,0 +1,177 @@
+{
+  "name": "mango-httpd-bootstrap",
+  "goal": "Start the main HTTP service, satisfy its observed runtime dependencies and admin authentication, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "wait_path",
+      "args": {
+        "path": "/usr/bin/httpd",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_httpd_config",
+      "kind": "wait_path",
+      "args": {
+        "path": "/etc/whttpd.cnf",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_httpd_certificate",
+      "kind": "wait_path",
+      "args": {
+        "path": "/etc/whttpd.pem",
+        "timeout": 5
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the observed runtime directories required by the HTTP service.",
+      "preconditions": [],
+      "effect": "Runtime directories /tmp, /etc, and /var exist.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var"
+          }
+        }
+      ],
+      "evidence": [
+        "/tmp",
+        "/etc",
+        "/var"
+      ]
+    },
+    {
+      "name": "install_qemu_aarch64",
+      "description": "Install the matching AArch64 static QEMU binary for the observed HTTP service architecture.",
+      "preconditions": [],
+      "effect": "/qemu-aarch64-static is available for chroot execution.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-aarch64-static",
+            "dst": "/qemu-aarch64-static"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/bin/httpd"
+      ]
+    },
+    {
+      "name": "start_httpd",
+      "description": "Start the observed HTTP daemon using the command string found in the firmware binary.",
+      "preconditions": [
+        "/usr/bin/httpd exists",
+        "/etc/whttpd.cnf exists",
+        "/etc/whttpd.pem exists"
+      ],
+      "effect": "The HTTP daemon is launched and its PID file is expected at /var/run/httpd.pid.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/sh",
+              "-c",
+              "killall -9 httpd;httpd &"
+            ]
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/var/run/httpd.pid",
+            "timeout": 10
+          }
+        }
+      ],
+      "evidence": [
+        "usr/bin/commander",
+        "etc/whttpd.cnf",
+        "/var/run/httpd.pid"
+      ]
+    },
+    {
+      "name": "verify_httpd_certificate",
+      "description": "Verify the observed HTTP certificate before relying on the service.",
+      "preconditions": [
+        "/etc/whttpd.pem exists"
+      ],
+      "effect": "The certificate verification result is written to /tmp/check_httpd_pem.",
+      "steps": [
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/bin/sh",
+              "-c",
+              "openssl verify /etc/whttpd.pem > /tmp/check_httpd_pem"
+            ]
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/tmp/check_httpd_pem",
+            "timeout": 5
+          }
+        }
+      ],
+      "evidence": [
+        "usr/bin/commander",
+        "/etc/whttpd.pem",
+        "/tmp/check_httpd_pem"
+      ]
+    },
+    {
+      "name": "reach_authenticated_request",
+      "description": "Send an HTTP request to the started service using the observed certificate-backed configuration; authentication details are not invented beyond the observed certificate and config paths.",
+      "preconditions": [
+        "/var/run/httpd.pid exists",
+        "/etc/whttpd.cnf exists",
+        "/etc/whttpd.pem exists"
+      ],
+      "effect": "An HTTP request is issued to the main service.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "usr/bin/commander",
+        "etc/whttpd.cnf",
+        "/etc/whttpd.pem"
+      ]
+    }
+  ],
+  "other": {}
+}

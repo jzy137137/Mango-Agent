@@ -23,6 +23,7 @@ import time
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
+from mango.dynamic import runtime_env
 from mango.dynamic.runtime_agent import DirectorySnapshot
 
 HOST_BIN_DIR = Path("/usr/bin")
@@ -817,6 +818,7 @@ def main(argv=None) -> int:
             healed = heal_placeholder_symlinks(args.rootfs)
             if healed:
                 print(f"[adapter_executor] healed {len(healed)} placeholder symlinks")
+    runtime_env.ensure_proc_mounts(args.rootfs, log=print)
     exe = AdapterExecutor(
         args.rootfs, allowed_host_source_prefixes=allowed_prefixes)
     try:
@@ -824,19 +826,22 @@ def main(argv=None) -> int:
     except BaseException:
         exe.terminate_children()
         exe.cleanup_interfaces()
+        runtime_env.release_proc_mounts(args.rootfs, log=print)
         if snap:
             cleanup_new_sysv_shm(shm_before)
             snap.restore()
         raise
     result = exe.finalize_acceptance(adapter, result)
     success = result["status"] in {"executed", "accepted"}
-    if snap and not success:
+    if not success:
         exe.terminate_children()
         exe.cleanup_interfaces()
         result["process_tails"] = exe.process_tails()
         result["cleaned_shm"] = cleanup_new_sysv_shm(shm_before)
-        snap.restore()
-        result["rolled_back"] = True
+        runtime_env.release_proc_mounts(args.rootfs, log=print)
+        if snap:
+            snap.restore()
+            result["rolled_back"] = True
     text = json.dumps(result, ensure_ascii=False, indent=2)
     if args.result:
         Path(args.result).write_text(text, encoding="utf-8")

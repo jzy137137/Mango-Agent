@@ -1,5 +1,10 @@
 # 第二台 profile-less 新固件尝试：DIR-825 strict blind（Round 8）
 
+> **Round 15 update**：在 proc 挂载与登录表单编码线索修复后，DIR-825 v5
+> strict profile-less 已 accepted→dynamic，4 records / 1 positive，truth
+> tested 4 / tp 1 / recall 0.25。v1-v3 的弱 acceptance 历史结论仍然有效；
+> 新结果见 [DIR-825 v5](2026-12-28-DIR825-Proc-Mount-And-Login-Hints.md)。
+
 日期：2026-12-28。
 
 > **Round 9 口径更正**：DIR-825 v1/v2/v3 的 accepted 依赖旧的弱 auto acceptance

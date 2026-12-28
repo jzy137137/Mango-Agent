@@ -48,6 +48,8 @@ def _briefing_compact(staged: dict) -> dict:
         "nvram_admin_lines": b.get("nvram_admin_lines", []),
         "nvram_network_lines": b.get("nvram_network_lines", []),
         "credential_hints": credential_hints,
+        "login_page_candidates": b.get("login_page_candidates", []),
+        "login_form_hints": b.get("login_form_hints", []),
     }
 
 
@@ -249,6 +251,9 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
         "credential_hints['admin_password'] == '', the HTTP form must use "
         "login_pass= and log_pass= (base64 of an empty string is empty) — never "
         "the literal password 'admin'.\n"
+        "LOGIN FORM: if login_form_hints is present, use its observed form "
+        "action/method, field names, hidden fields and base64_fields; do not "
+        "replace page-declared encodings with plaintext credentials.\n"
         "REPAIR DISCIPLINE: propose exactly ONE targeted modification per iteration; "
         "do not bundle unrelated fixes. If the failure signature was already tried, "
         "do not repeat the same change.\n"

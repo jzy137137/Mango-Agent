@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import re
 import signal
+import shutil
 import socket as socketlib
 import stat
 import subprocess
@@ -134,8 +135,15 @@ def ensure_multicast_route(interface: str = "br0", log=print) -> bool:
     return False
 
 
+def _mount_capable() -> bool:
+    return (os.name == "posix" and hasattr(os, "geteuid")
+            and os.geteuid() == 0 and bool(shutil.which("mount")))
+
+
 def ensure_proc_mounts(rootfs, log=print) -> None:
     """Mount proc/sys inside rootfs when not already mounted (Linux root)."""
+    if not _mount_capable():
+        return
     root = Path(rootfs)
     for rel, cmd in (("proc", ["mount", "-t", "proc", "proc", str(root / "proc")]),
                      ("sys", ["mount", "--bind", "/sys", str(root / "sys")])):
@@ -146,6 +154,26 @@ def ensure_proc_mounts(rootfs, log=print) -> None:
                 log(f"[runtime-env] mounted {rel} -> {target}")
             except Exception:                              # noqa: BLE001
                 pass
+
+
+def release_proc_mounts(rootfs, log=print) -> list[str]:
+    """Lazily unmount proc/sys inside rootfs before snapshot rollback/cleanup."""
+    if not _mount_capable() or not shutil.which("umount"):
+        return []
+    root = Path(rootfs)
+    released = []
+    for rel in ("proc", "sys"):
+        target = root / rel
+        if not target.exists() or not os.path.ismount(target):
+            continue
+        try:
+            result = _run(["umount", "-l", str(target)], timeout=15)
+            if result.returncode == 0:
+                released.append(rel)
+                log(f"[runtime-env] released {rel} <- {target}")
+        except Exception:                                  # noqa: BLE001
+            pass
+    return released
 
 
 def qemu_env(rootfs, base: dict | None = None) -> dict:

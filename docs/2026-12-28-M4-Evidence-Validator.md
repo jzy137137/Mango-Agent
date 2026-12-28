@@ -138,6 +138,23 @@ Round 14 的 AC20 v10（同一 marker 搜索策略）回归：
 - `truth`：`tested_truth=11, tp=7, recall=0.6364, precision=null`
 - 归档：`ac20-v10-validate.json`、`ac20-v10-truth.json`
 
+Round 15 的 DIR-825 strict profile-less v5（proc 启动前挂载 + 登录表单线索）：
+
+- `validate`：`ok=true / blind_evidence=true / 4 records / 1 positive`
+- `truth`（`data/truth-dir825.json`）：`positive_truth=4, tested_truth=4, tp=1,
+  fn=3, recall=0.25, precision=null`；命中 `sub_414134`，漏报
+  `sub_413868`、`sub_413C60`、`set_basic_api`
+- 归档：`dir825-v5-validate.json`、`dir825-v5-truth.json`
+
+Round 15 回归：
+
+- AC20 v11：`validate` `ok=true / blind_evidence=true / 11 records / 7 positive`；
+  truth `tested_truth=11, tp=7, recall=0.6364, precision=null`
+- M32 v11：`validate` `ok=true / blind_evidence=true / 2 records / 2 positive`；
+  truth `tested_truth=2, tp=2, recall=1.0, precision=null`
+- 归档：`ac20-v11-validate.json`、`ac20-v11-truth.json`、
+  `m32-v11-validate.json`、`m32-v11-truth.json`
+
 Round 8 的 DIR-825 strict profile-less v1/v2/v3 也通过 validator：
 
 - v3：`ok=true / blind_evidence=true / record_count=4 / positive_count=0`

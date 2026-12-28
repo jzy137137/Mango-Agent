@@ -5,14 +5,14 @@
 
 ## 0. 当前基线（必须保持，不许回退）
 
-- 全量测试：701 passed / 4 skipped（Round 14）
+- 全量测试：706 passed / 4 skipped（Round 15）
 - 6 case 回归：21/22 = 95.5%（只漏 sub_40f700；Round 10 完整重跑）
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
   - M32：2 records / 1 positive（使用旧自动 hints）
   - Tenda AC18 `--no-auto-hints`：2 records / 0 positive，**dynamic_no_crash**（仍用了 runtime_profiles，不算严格的无 profile 盲测）
   - AC20 v4：11 records / 6 positive（全是 dynamic_crash，113.1s）——**用了 SHA 匹配的 ac20-httpd support_profile**，不是无 profile 盲测
-  - AC20 clean profile-less v6 / v8 / v9 / v10：11 records / **7 positive**；metadata
+  - AC20 clean profile-less v6 / v8 / v9 / v10 / v11：11 records / **7 positive**；metadata
     `profile_assisted=false / support_profile_used=false / runtime_profiles_used=0 /
     auto_hints_used=false`。这里没有传 truth；离线严格 dynamic_crash truth 为
     7/11 tested，precision 因无负例 truth 不计算。v8 在失败轮留下
@@ -22,6 +22,11 @@
     （`data/truth-dir825.json`，4 个已知正例），且 v3 的 login POST 返回跳回
     login.asp 的 200，是假接受，**不计入 valid accepted→dynamic 成功**。
     v4 在加固 gate 后 `runtime_repair_failed`，未到 dynamic。
+  - DIR-825 strict profile-less v5（Round 15，proc 启动前挂载 + 登录表单
+    base64 线索）：accepted→dynamic_done，4 records / **1 positive**；
+    metadata 全 blind；truth tested 4 / tp 1 / recall 0.25 / precision null，
+    命中 `sub_414134`。剩余漏报是 8B payload、companion fields、report 间
+    服务重启/隔离问题。
   - M32 strict profile-less v6：有效失败，stage `runtime_repair_failed`（3 rounds
     duplicate adapter），证据在 `docs/evidence/2026-12-28-m32-strictblind-v6/`。
     失败后的 runtime probe 已触发，模型采纳了 csmanuds/mtd3/目录等部分候选，
@@ -42,6 +47,8 @@
     accepted→dynamic_done，2 records / **2 positive** / 18.7s；metadata 全 blind；
     truth tested 2 / tp 2 / recall 1.0 / precision null。clean rootfs 恢复了
     固件静态 `/tmp/www3`，并删除运行产物；restore 不是 profile/hint。
+  - M32 strict profile-less v11（Round 15 回归）：在新增 proc 启动前挂载与
+    登录表单线索后仍为 2 records / 2 positive / 18.9s，truth 2/2 tested。
 - 没有 truth 的 run 只能报 discovery；不得报 recall/precision。
 
 ## 1. 两个必须分开的评测口径
@@ -102,13 +109,14 @@
 - result/文档明确标出 assisted 还是 profile-less；不伪造 recall/precision。
 - 新代码不得按固件名特判；任何经验必须进入可审计的 evidence profile/干预目录，并能在 blind 模式禁用。
 
-## 5. 进度与下一步（Round 14 后）
+## 5. 进度与下一步（Round 15 后）
 
 - **M1**：完成。盲测开关、metadata、qemu ELF 选择、child signal monitor 均有测试。
 - **M2**：部分完成。`network_host_hints` 已从 default cfg 通用提取 host；AC20
   在无 support profile / runtime profile / auto hints 下自动发现 host 并跑到
-  dynamic verdict。DIR-825 也自动发现 host，但 truth recall 0/4 且登录未成功，
-  不能算有效通过；bootstrap / auth 线索的通用提取仍需继续从 staged 文件扩展。
+  dynamic verdict。DIR-825 自动发现 host，且在 proc 挂载与登录表单编码线索
+  修复后登录成功、truth recall 从 0/4 提升到 1/4；bootstrap/token/companion
+  fields 的通用提取仍需继续从 staged 文件扩展。
 - **M3**：显著推进。FirmCure minimal plan、失败驱动 repair、qemu auto-install
   （包括 rootfs 无 qemu 时按 ELF 从 host 安装）、child-process crash 监控、
   failure-driven runtime probe（qemu/mtd/nvram/cfmd blocker 分类 → rootfs
@@ -117,19 +125,21 @@
   fallback（让 probe 不再静默跳过）、probe adoption missing-critical-step
   diff 反馈（让模型补齐 host/依赖/device/patch/wait_port）、new-firmware
   相对 marker + rootfs marker 搜索（规避带路径 marker 在部分 handler 下
-  不产生副作用）已具备；
-  真实 DIR-825 登录仍失败；probe 仍由模型选择性采用，host asset donor 与
+  不产生副作用）、AdapterExecutor 服务启动前 proc/sys 挂载（恢复客户端键/
+  登录会话）、登录表单字段与 base64 JS 编码线索已具备；
+  DIR-825 登录已恢复，但 8B 长度 payload、CGI companion fields 和 report 间
+  崩溃服务重启仍未完成；probe 仍由模型选择性采用，host asset donor 与
   自动执行/验证还未完成。
 - **M4**：`mango.dynamic.evidence_validator` 校验 dynamic verdict、pipeline
   metadata/blind 标记与 truth recall/precision；Round 9 落地 DIR-825 truth 并发现
   0/4 recall；同时加固自动 acceptance（last HTTP + login guard），必须区分
   “acceptance 通过”和“真正认证/状态正确”。文档见 M4 / Round 9 文档。
-- **M5**：持续中。6 case 21/22、全量 701 pass；严格 profile-less 的有效
-  accepted→dynamic 成功：AC20 v10（truth 7/11 tested）和 M32 v10（truth 2/2
-  tested，recall 1.0、precision null）；DIR-825 是 0/4 truth / false-accept
-  失败靶子。后续继续做未见固件尝试，
+- **M5**：持续中。6 case 21/22、全量 706 pass；严格 profile-less 的有效
+  accepted→dynamic 成功：AC20 v11（truth 7/11 tested）、M32 v11（truth 2/2
+  tested，recall 1.0、precision null）和 DIR-825 v5（truth 1/4 tested，
+  recall 0.25、precision null）。后续继续做未见固件尝试，
   并把失败阶段/token 用时入表。
 
-下一步优先继续 M2/M3：补 bootstrap/auth 的通用 staged 提取、认证会话/动态
-auth precondition、完整 runtime probing 与干预目录，并继续寻找 profile-less
-的新固件。
+下一步优先继续 M2/M3/M4：补短长度/受限参数 payload 覆盖、CGI companion
+fields、report 间崩溃服务的重启/隔离，完善 runtime probing 与干预目录，
+并继续寻找 profile-less 的新固件。

@@ -1,5 +1,10 @@
 # accepted adapter 登录流复用到 dynamic 阶段（Round 10）
 
+> **Round 15 update**：登录不持久化的根因已定位为 AdapterExecutor 启动服务时
+> rootfs `/proc` 未挂载；挂载后 DIR-825 客户端键自动生成，base64 admin 登录
+> 后 `GET /index.asp` 返回 HOME。strict profile-less v5 已 accepted→dynamic，
+> truth 1/4。本文保留 Round 10 的历史 auth-reuse 验证。
+
 日期：2026-12-28。
 
 ## 动机

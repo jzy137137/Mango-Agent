@@ -31,6 +31,14 @@ class TestStagedDiscovery(unittest.TestCase):
 
     def test_facts_extraction_flow(self):
         seen = []
+        (self.root / "www").mkdir()
+        (self.root / "www/login.asp").write_text(
+            '<form action="login.cgi" method="post">'
+            '<input type="hidden" name="login_name"></form>\n'
+            '<script>get_by_id("login_name").value=encode_base64(x);</script>\n',
+            encoding="utf-8")
+        (self.root / "etc/nvram.default").write_text(
+            "lan_ipaddr=192.168.0.1\n", encoding="utf-8")
         fact_json = ('{"service_binary":null,"library_paths":["/usr/sbin/tr069"],'
                      '"sourced_files":["/etc/init.d/syscfg_api.sh"],'
                      '"config_files":[],"runtime_dirs":[],"syscfg_keys":["http_admin_user"],'
@@ -51,6 +59,10 @@ class TestStagedDiscovery(unittest.TestCase):
                          "mango-structured-context/1")
         self.assertEqual(result["structured_context"]["service_script"],
                          "etc/init.d/service_httpd.sh")
+        self.assertEqual(result["briefing"]["login_form_hints"][0]["path"],
+                         "www/login.asp")
+        self.assertTrue(any("lan_ipaddr" in line
+                            for line in result["briefing"]["nvram_network_lines"]))
 
     def test_no_service_script(self):
         with tempfile.TemporaryDirectory() as tmp:

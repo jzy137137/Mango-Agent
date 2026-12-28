@@ -1,0 +1,271 @@
+{
+  "name": "mango-httpd-bootstrap",
+  "goal": "Start the main HTTP service, satisfy its observed runtime dependencies and admin authentication, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "wait_path",
+      "args": {
+        "path": "/usr/bin/httpd",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_httpd_config",
+      "kind": "wait_path",
+      "args": {
+        "path": "/etc/whttpd.cnf",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_httpd_certificate",
+      "kind": "wait_path",
+      "args": {
+        "path": "/etc/whttpd.pem",
+        "timeout": 5
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the observed runtime directories required by the HTTP service.",
+      "preconditions": [],
+      "effect": "Runtime directories /tmp, /etc, and /var exist.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var"
+          }
+        }
+      ],
+      "evidence": [
+        "/tmp",
+        "/etc",
+        "/var"
+      ]
+    },
+    {
+      "name": "install_qemu_aarch64",
+      "description": "Install the matching AArch64 static QEMU binary for the observed HTTP service architecture.",
+      "preconditions": [],
+      "effect": "/qemu-aarch64-static is available for chroot execution.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-aarch64-static",
+            "dst": "/qemu-aarch64-static"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/bin/httpd"
+      ]
+    },
+    {
+      "name": "prepare_httpd_runtime_dependencies",
+      "description": "Create the observed runtime paths and device node required before starting the HTTP service and its csmanuds dependency.",
+      "preconditions": [],
+      "effect": "/var/run, /tmp/usb, /tmp/csman, and /dev/mtd3 exist.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/usb"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/csman"
+          }
+        },
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "/dev/mtd3",
+            "text": ""
+          }
+        }
+      ],
+      "evidence": [
+        "/var/run/httpd.pid",
+        "/tmp/csman/s",
+        "/dev/mtd3"
+      ]
+    },
+    {
+      "name": "start_csmanuds",
+      "description": "Start the observed csmanuds daemon required by httpd and wait for its socket.",
+      "preconditions": [
+        "/var/run exists",
+        "/tmp/csman exists",
+        "/dev/mtd3 exists"
+      ],
+      "effect": "csmanuds is running and /tmp/csman/s exists.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/csmanuds",
+              "-p",
+              "/var/run/csman.pid"
+            ]
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/tmp/csman/s",
+            "timeout": 20
+          }
+        }
+      ],
+      "evidence": [
+        "/usr/sbin/csmanuds",
+        "/var/run/csman.pid",
+        "/tmp/csman/s"
+      ]
+    },
+    {
+      "name": "configure_lan_interface",
+      "description": "Create the observed LAN interface address used by the HTTP service.",
+      "preconditions": [],
+      "effect": "br0 exists with 192.168.123.254/24.",
+      "steps": [
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.123.254/24"
+          }
+        }
+      ],
+      "evidence": [
+        "192.168.123.254"
+      ]
+    },
+    {
+      "name": "patch_httpd_wireless_router_mode",
+      "description": "Apply the observed M32 WirelessRouter mode patch to the HTTP binary.",
+      "preconditions": [
+        "/usr/bin/httpd exists"
+      ],
+      "effect": "The HTTP binary is patched at the observed offset.",
+      "steps": [
+        {
+          "kind": "patch_file",
+          "args": {
+            "path": "/usr/bin/httpd",
+            "offset": 141952,
+            "hex": "00088052c0035fd6"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/bin/httpd"
+      ]
+    },
+    {
+      "name": "start_httpd",
+      "description": "Start the observed HTTP daemon after its runtime dependencies and LAN interface are ready.",
+      "preconditions": [
+        "/usr/bin/httpd exists",
+        "/etc/whttpd.cnf exists",
+        "/etc/whttpd.pem exists",
+        "/tmp/csman/s exists",
+        "br0 has 192.168.123.254/24"
+      ],
+      "effect": "The HTTP daemon is launched and listens on 192.168.123.254:80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/bin/httpd"
+            ]
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.123.254"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/bin/httpd",
+        "etc/whttpd.cnf",
+        "/etc/whttpd.pem",
+        "/tmp/csman/s",
+        "192.168.123.254"
+      ]
+    },
+    {
+      "name": "reach_authenticated_request",
+      "description": "Send the observed DHMAPI Login request to the started service on the LAN address.",
+      "preconditions": [
+        "httpd listens on 192.168.123.254:80",
+        "/etc/whttpd.cnf exists",
+        "/etc/whttpd.pem exists"
+      ],
+      "effect": "A DHMAPI Login request is issued to the main service.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/DHMAPI/",
+            "port": 80,
+            "host": "192.168.123.254",
+            "headers": {
+              "API-ACTION": "Login",
+              "API-CONTENT": "null",
+              "Cookie": "uid=",
+              "Content-Type": "text/xml; charset=UTF-8",
+              "User-Agent": "Mozilla/5.0",
+              "X-Requested-With": "XMLHttpRequest"
+            },
+            "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><Login><Action>request</Action><Username>Admin</Username><LoginPassword></LoginPassword><Captcha></Captcha></Login></soap:Body></soap:Envelope>",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "usr/bin/commander",
+        "etc/whttpd.cnf",
+        "/etc/whttpd.pem",
+        "192.168.123.254"
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "http_last_status",
+      "status": 200
+    }
+  ]
+}

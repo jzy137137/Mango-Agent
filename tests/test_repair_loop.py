@@ -205,6 +205,17 @@ class TestAutoRepairLoop(unittest.TestCase):
         user = json.loads(msgs[1]["content"])
         self.assertTrue(user["runtime_probe"]["missing_critical_steps"])
 
+    def test_repair_prompt_includes_login_form_hints(self):
+        staged = {"facts": {}, "briefing": {
+            "login_form_hints": [{"path": "www/login.asp",
+                                  "base64_fields": ["login_name"]}]}}
+        msgs = build_repair_messages(
+            staged, {"actions": []}, {"status": "step_failed", "history": []})
+        user = json.loads(msgs[1]["content"])
+        self.assertEqual(
+            user["briefing"]["login_form_hints"][0]["path"],
+            "www/login.asp")
+
 
 if __name__ == "__main__":
     unittest.main()

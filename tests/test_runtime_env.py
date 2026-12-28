@@ -48,6 +48,32 @@ class TestRuntimeEnv(unittest.TestCase):
             self.assertFalse(runtime_env.ensure_host_address("127.0.0.1"))
             run.assert_not_called()
 
+    def test_proc_mounts_noop_without_linux_root(self):
+        with mock.patch.object(runtime_env, "_mount_capable", return_value=False), \
+                mock.patch.object(runtime_env, "_run") as run:
+            runtime_env.ensure_proc_mounts("/does/not/exist")
+            self.assertEqual(runtime_env.release_proc_mounts("/does/not/exist"), [])
+            run.assert_not_called()
+
+    def test_release_proc_mounts_unmounts_only_mounted_targets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "proc").mkdir()
+            (root / "sys").mkdir()
+            with mock.patch.object(runtime_env, "_mount_capable", return_value=True), \
+                    mock.patch.object(runtime_env.shutil, "which",
+                                      return_value="/bin/umount"), \
+                    mock.patch.object(runtime_env.os.path, "ismount",
+                                      side_effect=lambda p: Path(p).name == "proc"), \
+                    mock.patch.object(runtime_env, "_run",
+                                      return_value=mock.Mock(returncode=0)) as run:
+                released = runtime_env.release_proc_mounts(
+                    root, log=lambda *a: None)
+        self.assertEqual(released, ["proc"])
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.args[0],
+                         ["umount", "-l", str(root / "proc")])
+
     def test_multicast_route_is_added_once(self):
         with mock.patch.object(runtime_env, "_run") as run:
             run.side_effect = [mock.Mock(stdout=""), mock.Mock(returncode=0)]

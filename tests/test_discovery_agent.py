@@ -4,7 +4,7 @@ from pathlib import Path
 
 from mango.dynamic.discovery_agent import (
     DiscoveryAgent, DiscoveryWorkspace, RuntimeAgentError,
-    build_rootfs_briefing, validate_adapter,
+    build_rootfs_briefing, extract_login_form_hints, validate_adapter,
 )
 from mango.dynamic.staged_discovery import choose_service_script
 
@@ -65,6 +65,38 @@ class TestDiscoveryWorkspace(unittest.TestCase):
         self.assertIn("StopBlinkingNodeLed", self.ws.read_text("/etc/setup.lua")["text"])
         with self.assertRaises(RuntimeAgentError):
             self.ws.stat_path("../../etc/passwd")
+
+    def test_login_form_hints_extract_base64_fields(self):
+        (self.root / "www").mkdir()
+        (self.root / "www/login.asp").write_text(
+            '<script>\n'
+            'function encode_base64(x){return x;}\n'
+            'function check(){\n'
+            'get_by_id("login_name").value=encode_base64(get_by_id("login_n").value);\n'
+            'get_by_id("login_pass").value=encode_base64(pwd);\n'
+            'get_by_id("graph_id").value=encode_base64(get_by_id("graph_id").value);\n'
+            '}\n</script>\n'
+            '<form name="form1" action="login.cgi" method="post">\n'
+            '<input type="hidden" name="login_name">\n'
+            '<input type="hidden" name="login_pass">\n'
+            '<input type="hidden" name="graph_id" value="<% token %>">\n'
+            '<input type="password" name="log_pass">\n'
+            '<input type="submit" name="login" value="1">\n'
+            '</form>\n', encoding="utf-8")
+        hints = extract_login_form_hints(self.root, ["www/login.asp"])
+        self.assertEqual(hints[0]["path"], "www/login.asp")
+        form = hints[0]["forms"][0]
+        self.assertEqual(form["action"], "login.cgi")
+        self.assertEqual(form["method"], "POST")
+        self.assertIn("graph_id", form["hidden_fields"])
+        self.assertIn("login_name", form["hidden_fields"])
+        self.assertIn("login_name", hints[0]["base64_fields"])
+        self.assertIn("login_pass", hints[0]["base64_fields"])
+        self.assertTrue(any("encode_base64" in line
+                            for line in hints[0]["encoding_evidence"]))
+        briefing = build_rootfs_briefing(self.ws)
+        self.assertEqual(briefing["login_form_hints"][0]["path"],
+                         "www/login.asp")
 
 
 class TestDiscoveryAgent(unittest.TestCase):

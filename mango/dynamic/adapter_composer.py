@@ -50,7 +50,10 @@ SYSTEM_PROMPT = (
     "one-shot commands. If nvram_defaults contains a stock nvram default, "
     "consider bootstrapping its runtime conf (e.g. var/etc/nvram.conf). If a "
     "login page exists, inspect its form fields; HTTP 200 on / is not "
-    "authenticated acceptance by itself. If nvram_network_lines show "
+    "authenticated acceptance by itself. login_form_hints are deterministic "
+    "form field and page-JS encoding observations: use the observed action, "
+    "method, fields, hidden fields and base64_fields instead of assuming "
+    "plaintext credentials are accepted. If nvram_network_lines show "
     "lan_ipaddr/lan_netmask and br0 is referenced, use ensure_dummy_interface "
     "with that CIDR before starting the HTTP server."
 )
@@ -116,6 +119,8 @@ class AdapterComposer:
                     "nvram_network_lines", []),
                 "login_page_candidates": staged_result.get("briefing", {}).get(
                     "login_page_candidates", []),
+                "login_form_hints": staged_result.get("briefing", {}).get(
+                    "login_form_hints", []),
             },
             "goal": "propose a bootstrap/auth adapter for the main HTTP/JNAP service",
         }

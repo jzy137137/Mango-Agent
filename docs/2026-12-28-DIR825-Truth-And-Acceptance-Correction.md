@@ -1,5 +1,10 @@
 # DIR-825 truth 评测与 acceptance 口径更正（Round 9）
 
+> **Round 15 update**：DIR-825 v5 在加入 AdapterExecutor 启动前 proc 挂载与
+> 登录表单 base64 线索后，strict profile-less 首次 accepted→dynamic：
+> 4 records / 1 positive，truth tested 4 / tp 1 / recall 0.25。详见
+> [proc 挂载与登录表单线索](2026-12-28-DIR825-Proc-Mount-And-Login-Hints.md)。
+
 日期：2026-12-28。
 
 ## 1. truth-dir825 落地

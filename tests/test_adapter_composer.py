@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -47,6 +48,22 @@ class TestAdapterComposer(unittest.TestCase):
         comp = AdapterComposer({}, self.ws, chat=lambda *a, **k: '{"name":"only"}')
         result = comp.compose(self._staged())
         self.assertEqual(result["status"], "adapter_invalid")
+
+    def test_login_form_hints_reach_composer_payload(self):
+        seen = []
+        staged = self._staged()
+        staged["briefing"]["login_form_hints"] = [
+            {"path": "www/login.asp", "forms": [{"action": "login.cgi"}],
+             "base64_fields": ["login_name", "login_pass"]}]
+
+        def chat(config, messages, max_tokens=None):
+            seen.append(json.loads(messages[1]["content"]))
+            return '{"name":"only"}'
+
+        AdapterComposer({}, self.ws, chat=chat).compose(staged)
+        self.assertEqual(
+            seen[0]["briefing"]["login_form_hints"][0]["path"],
+            "www/login.asp")
 
 
 if __name__ == "__main__":

@@ -527,6 +527,92 @@ def extract_network_host_hints(root, files=None):
     return hints
 
 
+_FORM_BLOCK_RE = re.compile(r'<form\b([^>]*)>(.*?)</form>', re.I | re.S)
+_FORM_ATTR_RE = re.compile(
+    r'''([A-Za-z_:][-\w:.]*)\s*=\s*["']([^"']*)["']''')
+_FORM_INPUT_RE = re.compile(
+    r'<(?:input|select|textarea|button)\b[^>]*>', re.I)
+_ENCODE_ASSIGN_RE = re.compile(
+    r'''(?:get_by_id|getElementById)\(\s*["']([\w\-]+)["']\s*\)'''
+    r'''\s*\.value\s*=\s*([\w.]*(?:base64|btoa|encode64)[\w.]*)\s*\(''',
+    re.I)
+
+
+def extract_login_form_hints(root, candidates=None, *, max_pages=5):
+    """Extract login form fields and page-JS encoding evidence deterministically."""
+    root = Path(root)
+    if candidates is None:
+        candidates = [p.relative_to(root).as_posix() for p in root.rglob("*")
+                      if p.is_file() and p.name.lower().startswith("login")
+                      and p.suffix.lower() in (".asp", ".html", ".htm", ".php",
+                                               ".cgi", ".js")]
+    hints = []
+    for value in candidates or []:
+        rel = str(value).replace("\\", "/").lstrip("/")
+        path = root / rel
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_bytes()[:262144].decode("utf-8", "ignore")
+        except OSError:
+            continue
+        forms = []
+        all_names = set()
+        for match in _FORM_BLOCK_RE.finditer(text):
+            attrs = {k.lower(): v for k, v in _FORM_ATTR_RE.findall(
+                match.group(1))}
+            action = attrs.get("action")
+            if not action:
+                continue
+            fields = []
+            seen = set()
+            for tag in _FORM_INPUT_RE.findall(match.group(2)):
+                tag_attrs = {k.lower(): v for k, v in _FORM_ATTR_RE.findall(tag)}
+                name = tag_attrs.get("name") or tag_attrs.get("id")
+                if not name or name in seen:
+                    continue
+                seen.add(name)
+                all_names.add(name)
+                fields.append({"name": name,
+                               "type": (tag_attrs.get("type") or "text").lower()})
+            forms.append({
+                "action": action,
+                "method": (attrs.get("method") or "get").upper(),
+                "fields": fields[:40],
+                "hidden_fields": [f["name"] for f in fields
+                                  if f["type"] == "hidden"][:20],
+            })
+        if not forms:
+            continue
+        base64_fields = sorted({
+            match.group(1) for match in _ENCODE_ASSIGN_RE.finditer(text)
+            if match.group(1) in all_names
+        })
+        evidence = []
+        for line in text.splitlines():
+            low = line.lower()
+            if not any(name.lower() in low for name in all_names):
+                continue
+            if not any(token in low for token in
+                       ("base64", "btoa", "encode64")):
+                continue
+            clean = line.strip()[:260]
+            if clean and clean not in evidence:
+                evidence.append(clean)
+                if len(evidence) >= 12:
+                    break
+        hints.append({
+            "path": rel,
+            "forms": forms[:6],
+            "base64_fields": base64_fields,
+            "encoding_evidence": evidence,
+            "note": "static form/JS clues; hidden values may be rendered by the device",
+        })
+        if len(hints) >= max_pages:
+            break
+    return hints
+
+
 def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
     """Generic heuristic index (no target-specific names) to seed the model."""
     root = workspace.root
@@ -724,6 +810,7 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
     startup_candidates.sort(key=lambda c: (-c["score"], len(c["path"]), c["path"]))
     runtime_profiles = detect_runtime_profiles(root)
     network_host_hints = extract_network_host_hints(root, all_files)
+    login_form_hints = extract_login_form_hints(root, login_page_candidates)
     return {
         "all_files_count": len(all_files),
         "keyword_files": keyword_files[:80],
@@ -744,6 +831,7 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
         "nvram_admin_lines": nvram_admin_lines,
         "nvram_network_lines": nvram_network_lines,
         "login_page_candidates": login_page_candidates,
+        "login_form_hints": login_form_hints,
         "dangling_symlinks": dangling[:50],
         "system_defaults_admin_lines": defaults_snippet,
         "jnap_action_urls": jnap_actions,
