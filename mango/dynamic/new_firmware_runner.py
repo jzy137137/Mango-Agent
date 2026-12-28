@@ -88,6 +88,15 @@ def discover_runtime_adapter(rootfs, config_path, *, log=print) -> dict:
     staged = StagedDiscoveryAgent(config, workspace, log=log).run()
     if staged.get("status") != "facts_extracted":
         return {"status": "fact_stage_failed", "staged": staged}
+    try:
+        from mango.observation import support_profiles
+        profile, _reason = support_profiles.match_profile(rootfs)
+        if profile:
+            staged = dict(staged)
+            staged["support_profile"] = {
+                k: v for k, v in profile.items() if not str(k).startswith("_")}
+    except Exception:
+        pass
     composed = AdapterComposer(config, workspace, log=log).compose(staged)
     return {"staged": staged, **composed}
 

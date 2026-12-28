@@ -127,6 +127,9 @@ class AdapterComposer:
                 "suppression_manifest": plan.get("suppression_manifest") or [],
                 "note": plan.get("note"),
             }
+        support = staged_result.get("support_profile")
+        if support:
+            payload["support_profile"] = support
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},

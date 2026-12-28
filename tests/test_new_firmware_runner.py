@@ -38,6 +38,23 @@ class TestNewFirmwareRunner(unittest.TestCase):
             {"status": "facts_extracted", "service_script": "etc/rc.d/rcS"})
         ws_cls.assert_called_once_with(tmp)
 
+    def test_discover_runtime_adapter_attaches_matched_support_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "config.json"
+            cfg.write_text("{}", encoding="utf-8")
+            with patch("mango.dynamic.staged_discovery.StagedDiscoveryAgent") as staged_cls, \
+                    patch("mango.dynamic.adapter_composer.AdapterComposer") as comp_cls, \
+                    patch("mango.dynamic.discovery_agent.DiscoveryWorkspace"), \
+                    patch("mango.observation.support_profiles.match_profile",
+                          return_value=({"name": "p", "_path": "x"}, "")):
+                staged_cls.return_value.run.return_value = {
+                    "status": "facts_extracted", "service_script": "etc/rcS"}
+                comp_cls.return_value.compose.return_value = {
+                    "status": "adapter_proposed", "adapter": {"actions": []}}
+                out = new_firmware_runner.discover_runtime_adapter(
+                    tmp, cfg, log=lambda *a: None)
+        self.assertEqual(out["staged"]["support_profile"]["name"], "p")
+
 
 class TestLiveRunner(unittest.TestCase):
     def test_live_runner_sets_one_shot_false_for_external_service(self):

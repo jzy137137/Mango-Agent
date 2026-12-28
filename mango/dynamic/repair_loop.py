@@ -135,6 +135,9 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
         "as an ordered service-critical candidate plan; suppression_manifest "
         "lists hardware lines temporarily hidden and may be restored when "
         "needed. The plan is heuristic and never overrides acceptance.\n"
+        "SUPPORT PROFILE: if support_profile is present, its service host/port/"
+        "bootstrap/arch and dynamic_defaults are SHA-verified firmware facts; "
+        "use them in the adapter.\n"
         "GREENHOUSE-DERIVED ROADBLOCK -> INTERVENTION DIGEST "
         "(roadblock|mode|step_kinds|support):\n" + prompt_digest(include_gaps=False)
     )
@@ -157,6 +160,8 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
             "minimal_startup_script": plan.get("script"),
             "service_critical": context.get("service_critical") or [],
         }
+    if staged.get("support_profile"):
+        user["support_profile"] = staged["support_profile"]
     return [
         {"role": "system", "content": system},
         {"role": "user", "content": json.dumps(user, ensure_ascii=False)},

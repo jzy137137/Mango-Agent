@@ -1,0 +1,208 @@
+{
+  "name": "tenda-ac20-httpd-bootstrap",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_http_root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the runtime directories required by the firmware startup plan.",
+      "preconditions": [],
+      "effect": "Runtime directories exist.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/media"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/webroot"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/iproute"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/etc/udhcpc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/debug"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/dev/pts"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ppp"
+          }
+        }
+      ],
+      "evidence": [
+        "/var/",
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/etc/udhcpc",
+        "/var/debug",
+        "/dev/pts",
+        "/var/ppp"
+      ]
+    },
+    {
+      "name": "copy_runtime_content",
+      "description": "Copy read-only etc and webroot content into the runtime locations used by the startup plan.",
+      "preconditions": [],
+      "effect": "Runtime etc and webroot content is populated.",
+      "steps": [
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/etc_ro",
+            "dst": "/etc"
+          }
+        },
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/webroot_ro",
+            "dst": "/webroot"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc_ro/*",
+        "/webroot_ro/*"
+      ]
+    },
+    {
+      "name": "install_qemu",
+      "description": "Install the matching MIPS little-endian static QEMU binary for chroot execution.",
+      "preconditions": [],
+      "effect": "QEMU static binary is available in the rootfs.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-mipsel-static",
+            "dst": "/qemu-mipsel-static"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/busybox",
+        "bin/httpd",
+        "bin/dhttpd"
+      ]
+    },
+    {
+      "name": "start_httpd",
+      "description": "Start the main HTTP daemon from the firmware binary.",
+      "preconditions": [
+        "Runtime directories and content are prepared.",
+        "QEMU static binary is installed."
+      ],
+      "effect": "HTTP daemon is running and listening on port 80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/httpd"
+            ],
+            "env": {
+              "PATH": "/sbin:/bin:/usr/sbin:/usr/bin/"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/httpd",
+        "etc_ro/init.d/rcS"
+      ]
+    },
+    {
+      "name": "reach_authenticated_request",
+      "description": "Reach the HTTP service and request the login page to begin authenticated access.",
+      "preconditions": [
+        "HTTP daemon is listening on port 80."
+      ],
+      "effect": "An HTTP request to the login page is issued.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.html",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "webroot_ro/login.html",
+        "webroot_ro/js/login.js",
+        "bin/httpd"
+      ]
+    }
+  ],
+  "other": {}
+}

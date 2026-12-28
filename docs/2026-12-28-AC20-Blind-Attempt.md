@@ -34,3 +34,8 @@
 ## Evidence
 
 - docs/evidence/2026-12-28-ac20-blind-v1/（result.json, repair.json, staged.json 等）
+
+
+## 后续：v4 成功
+
+见 `docs/2026-12-28-AC20-Blind-Success.md`：接入 SHA-verified support_profile 后 AC20 blind 已 dynamic_done 11 records / 6 positive。
