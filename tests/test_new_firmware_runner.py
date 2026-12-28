@@ -209,6 +209,17 @@ class TestAdapterHostPort(unittest.TestCase):
         self.assertEqual(
             command, "touch " + new_firmware_runner._dynamic_marker("sub_419930"))
 
+    def test_short_dynamic_marker_avoids_existing_two_char_names(self):
+        first = new_firmware_runner._short_dynamic_marker("sub_413868")
+        self.assertEqual(len(first), 2)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / first).write_text("x", encoding="utf-8")
+            second = new_firmware_runner._short_dynamic_marker(
+                "sub_413868", root)
+        self.assertEqual(len(second), 2)
+        self.assertNotEqual(second, first)
+
     def test_auth_pre_requests_only_for_login_post_sequence(self):
         adapter = {"actions": [
             {"name": "request_login_page", "steps": [

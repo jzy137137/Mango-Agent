@@ -5,7 +5,7 @@
 
 ## 0. 当前基线（必须保持，不许回退）
 
-- 全量测试：717 passed / 4 skipped（Round 16）
+- 全量测试：720 passed / 4 skipped（Round 17）
 - 6 case 回归：21/22 = 95.5%（只漏 sub_40f700；Round 10 完整重跑）
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
@@ -18,7 +18,7 @@
     auto_hints_used=false`。这里没有传 truth；离线严格 dynamic_crash truth 为
     7/11 tested，precision 因无负例 truth 不计算。v8 在失败轮留下
     runtime_probe（waiting_port → 192.168.0.1 / br0 / /main.html）。
-    v12/v14 因模型生成无效登录请求/repair no-op 失败，未到 dynamic。
+    v12/v14/v16 因模型生成无效登录请求/repair no-op 失败，未到 dynamic。
   - DIR-825 Rev.B 2.10WWB01 strict profile-less v1/v2/v3：旧弱 acceptance 下到了
     dynamic_done，4 records / 0 positive；但 **Round 9 truth 评测 recall=0/4**
     （`data/truth-dir825.json`，4 个已知正例），且 v3 的 login POST 返回跳回
@@ -34,6 +34,10 @@
     4 records / **2 positive**；truth tested 4 / tp 2 / recall 0.5 /
     precision null，命中 `sub_413C60`、`sub_414134`；剩余 `sub_413868`（8B）
     和 `set_basic_api`（跨 report 服务死亡/endpoint 映射）。
+  - DIR-825 strict profile-less v11（Round 17，exact-length command payload +
+    2 字符短 marker）：accepted→dynamic_done，4 records / **3 positive**；
+    truth tested 4 / tp 3 / recall 0.75 / precision null，新增命中
+    `sub_413868`；剩余 `set_basic_api`。
   - M32 strict profile-less v6：有效失败，stage `runtime_repair_failed`（3 rounds
     duplicate adapter），证据在 `docs/evidence/2026-12-28-m32-strictblind-v6/`。
     失败后的 runtime probe 已触发，模型采纳了 csmanuds/mtd3/目录等部分候选，
@@ -61,6 +65,8 @@
     truth 1/2 tested；是 marker 命令兼容性的负证据。
   - M32 strict profile-less v16（Round 16，rootfs-aware marker 选择）：
     2 records / 2 positive，truth 2/2 tested，recall 1.0，precision null。
+  - M32 strict profile-less v17（Round 17 回归）：仍为 2 records / 2 positive，
+    truth 2/2 tested，recall 1.0，precision null。
 - 没有 truth 的 run 只能报 discovery；不得报 recall/precision。
 
 ## 1. 两个必须分开的评测口径
@@ -121,14 +127,15 @@
 - result/文档明确标出 assisted 还是 profile-less；不伪造 recall/precision。
 - 新代码不得按固件名特判；任何经验必须进入可审计的 evidence profile/干预目录，并能在 blind 模式禁用。
 
-## 5. 进度与下一步（Round 16 后）
+## 5. 进度与下一步（Round 17 后）
 
 - **M1**：完成。盲测开关、metadata、qemu ELF 选择、child signal monitor 均有测试。
 - **M2**：部分完成。`network_host_hints` 已从 default cfg 通用提取 host；AC20
   在无 support profile / runtime profile / auto hints 下自动发现 host 并跑到
   dynamic verdict。DIR-825 自动发现 host，且在 proc 挂载、登录表单编码线索、
-  `cmdi` 类别统一、静态表单 companion fields 后 truth recall 从 0/4 提升到
-  2/4；JS 驱动登录（AJAX endpoint/哈希）与 8B 受限参数的通用提取仍需继续。
+  `cmdi` 类别统一、静态表单 companion fields、exact-length payload + 短 marker
+  后 truth recall 从 0/4 提升到 3/4；JS 驱动登录（AJAX endpoint/哈希）与
+  `set_basic_api` 的 endpoint/callback 映射仍需继续。
 - **M3**：显著推进。FirmCure minimal plan、失败驱动 repair、qemu auto-install
   （包括 rootfs 无 qemu 时按 ELF 从 host 安装）、child-process crash 监控、
   failure-driven runtime probe（qemu/mtd/nvram/cfmd blocker 分类 → rootfs
@@ -140,21 +147,23 @@
   不产生副作用）、AdapterExecutor 服务启动前 proc/sys 挂载（恢复客户端键/
   登录会话）、登录表单字段与 base64 JS 编码线索、`cmdi` 命令类别统一、
   静态表单 companion fields、rootfs-aware marker 命令、模型 no-op 时的
-  structural probe/acceptance redirect fallback 已具备；
-  DIR-825 登录已恢复且 truth 2/4；8B 长度 payload、report 间崩溃服务重启和
-  JS 驱动登录提取仍未完成；probe 仍由模型选择性采用，host asset donor 与
-  自动执行/验证还未完成。
+  structural probe/acceptance redirect fallback、exact-length command payload
+  + 2 字符短 marker 搜索已具备；
+  DIR-825 登录已恢复且 truth 3/4；report 间崩溃服务重启、
+  `set_basic_api` endpoint/callback 映射和 JS 驱动登录提取仍未完成；
+  probe 仍由模型选择性采用，host asset donor 与自动执行/验证还未完成。
 - **M4**：`mango.dynamic.evidence_validator` 校验 dynamic verdict、pipeline
   metadata/blind 标记与 truth recall/precision；Round 9 落地 DIR-825 truth 并发现
   0/4 recall；同时加固自动 acceptance（last HTTP + login guard），必须区分
   “acceptance 通过”和“真正认证/状态正确”。文档见 M4 / Round 9 文档。
-- **M5**：持续中。6 case 21/22、全量 717 pass；严格 profile-less 的有效
-  accepted→dynamic 成功：AC20 v15（truth 7/11 tested）、M32 v16（truth 2/2
-  tested，recall 1.0、precision null）和 DIR-825 v10（truth 2/4 tested，
-  recall 0.5、precision null）。模型输出波动会导致部分运行停在 repair；
-  AC20 v12/v14、M32 v13、DIR-825 v9 作为负证据保留。后续继续做未见固件尝试，
+- **M5**：持续中。6 case 21/22、全量 720 pass；严格 profile-less 的有效
+  accepted→dynamic 成功：AC20 v15（truth 7/11 tested）、M32 v17（truth 2/2
+  tested，recall 1.0、precision null）和 DIR-825 v11（truth 3/4 tested，
+  recall 0.75、precision null）。模型输出波动会导致部分运行停在 repair；
+  AC20 v12/v14/v16、M32 v13、DIR-825 v9 作为负证据保留。后续继续做未见固件尝试，
   并把失败阶段/token 用时入表。
 
-下一步优先继续 M2/M3/M4：补 8B/受限参数 payload、report 间崩溃服务的重启/
-隔离、JS 驱动登录 endpoint/哈希提取与空 POST 登录校验，完善 runtime probing
-与干预目录，并继续寻找 profile-less 的新固件。
+下一步优先继续 M2/M3/M4：补 report 间崩溃服务的重启/隔离、
+`set_basic_api`/callback 表的 endpoint 映射、JS 驱动登录 endpoint/哈希提取
+与空 POST 登录校验，完善 runtime probing 与干预目录，并继续寻找 profile-less
+的新固件。

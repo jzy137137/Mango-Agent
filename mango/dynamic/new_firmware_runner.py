@@ -162,6 +162,38 @@ def _dynamic_marker_command(function: str, rootfs=None) -> str:
     return "echo x>" + marker
 
 
+_TWO_CHAR_NAME_CACHE: dict[str, set[str]] = {}
+
+
+def _existing_two_char_names(rootfs) -> set[str]:
+    if not rootfs:
+        return set()
+    key = str(Path(rootfs).resolve())
+    if key in _TWO_CHAR_NAME_CACHE:
+        return _TWO_CHAR_NAME_CACHE[key]
+    names = set()
+    try:
+        for base, dirs, files in os.walk(key):
+            dirs[:] = [d for d in dirs if d not in ("proc", "sys", "dev")]
+            names.update(name for name in files if len(name) == 2)
+    except OSError:
+        pass
+    _TWO_CHAR_NAME_CACHE[key] = names
+    return names
+
+
+def _short_dynamic_marker(function: str, rootfs=None) -> str:
+    """Two-char marker for exact-length command payloads (e.g. strlen == 8)."""
+    digest = hashlib.sha1(str(function or "f").encode("utf-8")).hexdigest()
+    existing = _existing_two_char_names(rootfs)
+    for prefix in ("q", "z", "x", "k", "v", "w"):
+        for char in digest:
+            candidate = prefix + char
+            if candidate not in existing:
+                return candidate
+    return "q" + digest[0]
+
+
 def _service_reachable(host, port, timeout=4.0):
     try:
         with socket.create_connection((str(host), int(port)),
@@ -259,6 +291,7 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                     "cmd": _dynamic_marker_command(function, rootfs),
                     "check": _dynamic_marker(function),
                     "check_search": True,
+                    "short_check": _short_dynamic_marker(function, rootfs),
                     **({"pre_requests": auth_pre} if auth_pre else {}),
                 }, log=log)
             records.append({
@@ -357,6 +390,7 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                     "cmd": _dynamic_marker_command(function, rootfs),
                     "check": _dynamic_marker(function),
                     "check_search": True,
+                    "short_check": _short_dynamic_marker(function, rootfs),
                     **({"pre_requests": auth_pre} if auth_pre else {}),
                 }, log=log)
             records.append({
@@ -436,6 +470,7 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                     "cmd": _dynamic_marker_command(function, rootfs),
                     "check": _dynamic_marker(function),
                     "check_search": True,
+                    "short_check": _short_dynamic_marker(function, rootfs),
                     **({"pre_requests": auth_pre} if auth_pre else {}),
                 }, log=log)
             records.append({

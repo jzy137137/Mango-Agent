@@ -176,6 +176,20 @@ Round 16 回归与负证据：
   `m32-v16-validate.json`、`m32-v16-truth.json`、
   `m32-v15-validate.json`、`m32-v15-truth.json`
 
+Round 17 的 DIR-825 strict profile-less v11（exact-length payload + 短 marker）：
+
+- `validate`：`ok=true / blind_evidence=true / 4 records / 3 positive`
+- `truth`（`data/truth-dir825.json`）：`positive_truth=4, tested_truth=4, tp=3,
+  fn=1, recall=0.75, precision=null`；新增命中 `sub_413868`
+- 归档：`dir825-v11-validate.json`、`dir825-v11-truth.json`
+
+Round 17 回归与负证据：
+
+- M32 v17：`ok=true / blind_evidence=true / 2 records / 2 positive`；truth
+  `tested_truth=2, tp=2, recall=1.0, precision=null`
+- AC20 v16：模型 repair no-op，未到 dynamic；无 truth 可计算，保留为负证据
+- 归档：`m32-v17-validate.json`、`m32-v17-truth.json`
+
 Round 8 的 DIR-825 strict profile-less v1/v2/v3 也通过 validator：
 
 - v3：`ok=true / blind_evidence=true / record_count=4 / positive_count=0`

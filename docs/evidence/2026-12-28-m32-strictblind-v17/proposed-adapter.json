@@ -1,0 +1,148 @@
+{
+  "name": "mango_http_bootstrap_adapter",
+  "goal": "Start the main HTTP service, satisfy its observed runtime dependencies and admin authentication, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "wait_path",
+      "args": {
+        "path": "/usr/bin/httpd",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_httpd_config",
+      "kind": "wait_path",
+      "args": {
+        "path": "/etc/whttpd.cnf",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_httpd_certificate",
+      "kind": "wait_path",
+      "args": {
+        "path": "/etc/whttpd.pem",
+        "timeout": 5
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the observed runtime directories required by the HTTP service.",
+      "preconditions": [],
+      "effect": "Ensures /tmp, /etc, and /var exist before service startup.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc/init.d/rcS",
+        "/usr/etc/rcS"
+      ]
+    },
+    {
+      "name": "install_qemu_aarch64",
+      "description": "Copy the matching AArch64 static QEMU binary into the rootfs before executing target binaries.",
+      "preconditions": [
+        "Target architecture is AArch64-64-little-endian."
+      ],
+      "effect": "Provides /qemu-aarch64-static for chroot execution.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-aarch64-static",
+            "dst": "/qemu-aarch64-static"
+          }
+        }
+      ],
+      "evidence": [
+        "/usr/bin/httpd"
+      ]
+    },
+    {
+      "name": "start_httpd_service",
+      "description": "Start the observed HTTP daemon using the command embedded in the commander binary.",
+      "preconditions": [
+        "/usr/bin/httpd exists.",
+        "/etc/whttpd.cnf exists.",
+        "/etc/whttpd.pem exists.",
+        "/tmp, /etc, and /var exist."
+      ],
+      "effect": "Starts the main HTTP service and creates /var/run/httpd.pid.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/bin/httpd"
+            ],
+            "env": {
+              "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"
+            }
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/var/run/httpd.pid",
+            "timeout": 10
+          }
+        }
+      ],
+      "evidence": [
+        "/usr/bin/commander",
+        "/etc/whttpd.cnf",
+        "/usr/bin/httpd"
+      ]
+    },
+    {
+      "name": "reach_authenticated_http_request",
+      "description": "Send an HTTP request to the started service after runtime dependencies and certificate material are present.",
+      "preconditions": [
+        "HTTP service is running.",
+        "/var/run/httpd.pid exists.",
+        "/etc/whttpd.pem exists."
+      ],
+      "effect": "Reaches the HTTP service with an authenticated request context.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {},
+            "body": "",
+            "auth": "admin"
+          }
+        }
+      ],
+      "evidence": [
+        "/usr/bin/commander",
+        "/etc/whttpd.cnf",
+        "/etc/whttpd.pem"
+      ]
+    }
+  ],
+  "other": {}
+}

@@ -1,5 +1,11 @@
 # DIR-825 truth 2/4、命令类别/companion 与修复 fallback（Round 16）
 
+> **Round 17 update**：加入 exact-length command payload 和 2 字符短 marker
+> 搜索后，DIR-825 v11 truth 已达到 tested 4 / tp 3 / recall 0.75；新增命中
+> `sub_413868`（8 字节 `';:>qc;#` → exec-confirmed）。本文保留 Round 16
+> 2/4 的证据与修复过程。新结果见
+> [Round 17 3/4](2026-12-28-DIR825-Truth-Recall-3of4-And-ExactLength-Payloads.md)。
+
 日期：2026-12-28。
 
 ## 最终结果

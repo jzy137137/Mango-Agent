@@ -926,6 +926,17 @@ def _wait_named_effect(rootfs: str, name: str, timeout: float = 3.0):
         time.sleep(0.1)
 
 
+def _wait_any_named_effect(rootfs: str, names, timeout: float = 3.0):
+    deadline = time.time() + max(0.0, float(timeout))
+    while True:
+        for name in names or []:
+            for path in _iter_named_effects(rootfs, name):
+                return path
+        if time.time() >= deadline:
+            return None
+        time.sleep(0.1)
+
+
 def _queue_chains(report: dict, only: str | None) -> tuple[list[dict], list[dict]]:
     """从 dynamic_queue / keep 里取待验证的链；配置源无法用 HTTP 控制，跳过。"""
     chains = (report.get("flow") or {}).get("chains") or []
@@ -997,6 +1008,7 @@ def _companion_fields_for(forms_by_endpoint: dict, endpoint_uri: str,
 def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
               port: int = 80, arch: str | None = None, cmd: str | None = None,
               check: str | None = None, check_search: bool = False,
+              short_check: str | None = None,
               auth: str | None = None,
               max_payloads: int = 6, timeout: float = 8.0, dry_run: bool = False,
               one_shot: bool = False, retry_on_error: bool = True,
@@ -1020,6 +1032,11 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
             raise ValueError("check_search requires check and rootfs")
         if "/" in check or "\\" in check or check in (".", ".."):
             raise ValueError("check_search requires a bare marker filename")
+    if short_check:
+        if not check_search:
+            raise ValueError("short_check requires check_search")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,8}", str(short_check)):
+            raise ValueError("short_check must be a short bare marker filename")
     base_pre_steps = list((pre_requests or {}).get("steps") or []) if pre_requests else []
     if base_pre_steps and one_shot:
         raise ValueError("pre-request sequence 需要共享服务会话，不能和 --one-shot 同用")
@@ -1060,6 +1077,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                     "binary_sha256": actual, "port": port, "dry_run": dry_run,
                     "max_payloads": max_payloads, "timeout": timeout, "cmd": cmd,
                     "check": check, "check_search": bool(check_search),
+                    "short_check": short_check,
                     "one_shot": one_shot, "retry_on_error": retry_on_error,
                     "rootfs": rootfs,
                     "host": host, "bootstrap_path": bootstrap_path,
@@ -1116,6 +1134,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
     effect_path = (_effect_path(rootfs, check)
                    if check and not check_search else None)
     effect_search = check if check_search else None
+    short_search = str(short_check) if (short_check and check_search) else None
     effective_port = session.port if session is not None else port
     page_forms = _load_page_forms(rootfs)
 
@@ -1185,7 +1204,13 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                 requests = [_with_auth(request, request_auth) for request in
                             poc_build.build_requests(adapted, build_endpoint,
                                                      port=effective_port, host=host, cmd=cmd,
-                                                     companion_fields=companion_fields)]
+                                                     companion_fields=companion_fields,
+                                                     short_marker=short_search)]
+            item_search_names = [item_search_name] if item_search_name else []
+            if (short_search
+                    and any(req.get("short_marker") == short_search
+                            for req in requests)):
+                item_search_names.append(short_search)
             rows = []
             for request in requests[:max_payloads]:
                 if dry_run:
@@ -1237,8 +1262,9 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                     if setup_failed:
                         break
                 if can_exec:
-                    if item_search_name:
-                        _remove_named_effects(rootfs, item_search_name)
+                    if item_search_names:
+                        for name in item_search_names:
+                            _remove_named_effects(rootfs, name)
                     elif item_effect_path:
                         try:
                             os.remove(item_effect_path)     # 每条请求前清掉上一轮残留
@@ -1275,8 +1301,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                                          bootstrap_path=bootstrap_path)
                 # 命令注入不一定崩，真正的证据是命令的副作用出现了。
                 if can_exec:
-                    hit = (_wait_named_effect(rootfs, item_search_name)
-                           if item_search_name else None)
+                    hit = (_wait_any_named_effect(rootfs, item_search_names)
+                           if item_search_names else None)
                     if not hit and item_effect_path and _wait_effect(item_effect_path):
                         hit = item_effect_path
                     if hit:
@@ -1345,8 +1371,9 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                             "value": first["req"].get("value") or "",
                             "function": function,
                         }
-                        if item_search_name:
-                            _remove_named_effects(rootfs, item_search_name)
+                        if item_search_names:
+                            for name in item_search_names:
+                                _remove_named_effects(rootfs, name)
                         elif item_effect_path:
                             try:
                                 os.remove(item_effect_path)
@@ -1366,8 +1393,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                                 req2, runtime, timeout=timeout, host=host,
                                 bootstrap_path=bootstrap_path)
                         if can_exec:
-                            hit = (_wait_named_effect(rootfs, item_search_name)
-                                   if item_search_name else None)
+                            hit = (_wait_any_named_effect(rootfs, item_search_names)
+                                   if item_search_names else None)
                             if not hit and item_effect_path and _wait_effect(item_effect_path):
                                 hit = item_effect_path
                             if hit:
