@@ -1,0 +1,140 @@
+{
+  "name": "httpd_bootstrap_auth_adapter",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "wait_path",
+      "args": {
+        "path": "/sbin/httpd",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_login_page",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/login.asp",
+        "port": 80,
+        "host": "127.0.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create runtime directories required by httpd and nvram.",
+      "preconditions": [],
+      "effect": "Ensures /tmp and /var/run exist for pid and runtime files.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/rc.d/rcS",
+        "sbin/httpd",
+        "lib/libnvram.so"
+      ]
+    },
+    {
+      "name": "bootstrap_nvram_defaults",
+      "description": "Copy stock nvram defaults into runtime configuration so httpd can read admin credentials and network settings.",
+      "preconditions": [
+        "prepare_runtime_dirs"
+      ],
+      "effect": "Provides /var/etc/nvram.conf with default admin_username=admin and empty admin_password.",
+      "steps": [
+        {
+          "kind": "copy_file",
+          "args": {
+            "src": "/etc/nvram.default",
+            "dst": "/var/etc/nvram.conf"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/nvram.default",
+        "bin/nvram"
+      ]
+    },
+    {
+      "name": "start_httpd_service",
+      "description": "Start the main HTTP daemon using the observed launch command from rcS comments.",
+      "preconditions": [
+        "prepare_runtime_dirs",
+        "bootstrap_nvram_defaults"
+      ],
+      "effect": "Starts /usr/sbin/httpd serving /usr/www on port 80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/httpd",
+              "-h",
+              "/usr/www/"
+            ],
+            "env": {
+              "PATH": "/usr/sbin:/usr/bin:/sbin:/bin:/etc/ath"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/rc.d/rcS",
+        "sbin/httpd"
+      ]
+    },
+    {
+      "name": "authenticated_request",
+      "description": "Reach an authenticated HTTP request using the default admin username and empty password from nvram defaults.",
+      "preconditions": [
+        "start_httpd_service"
+      ],
+      "effect": "Performs an authenticated GET to the login page using admin credentials.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.asp",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {},
+            "body": "",
+            "auth": {
+              "username": "admin",
+              "password": ""
+            }
+          }
+        }
+      ],
+      "evidence": [
+        "www/login.asp",
+        "etc/nvram.default"
+      ]
+    }
+  ],
+  "other": {}
+}

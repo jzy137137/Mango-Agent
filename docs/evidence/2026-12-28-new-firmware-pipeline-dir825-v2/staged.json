@@ -1,0 +1,416 @@
+{
+  "service_script": "etc/rc.d/rcS",
+  "text_chars": 840,
+  "text_truncated": false,
+  "facts": {
+    "service_binary": null,
+    "library_paths": [],
+    "sourced_files": [],
+    "config_files": [],
+    "runtime_dirs": [
+      "/tmp",
+      "/proc/bus/usb"
+    ],
+    "syscfg_keys": [],
+    "admin_auth_related": [],
+    "missing_paths": [],
+    "service_entrypoints": [
+      "rc init &"
+    ],
+    "notes": [
+      "mount -a",
+      "mount -o remount +w /",
+      "mount -t tmpfs tmpfs /tmp -o size=256k",
+      "export PATH=$PATH:/etc/ath",
+      "mount -t usbfs none /proc/bus/usb",
+      "Commented-out lines reference /etc/rc.d/rc.network, /etc/rc.d/rc.bridge, /etc/ath/apup, /usr/sbin/telnetd, /usr/sbin/httpd -h /usr/www/, /sbin/debug.tgz, /tmp/tools, /lib/modules/2.6.15/net/ag7100_mod.ko",
+      "Commented-out environment variables ETH0=eth0 and ETH1=eth1",
+      "Commented-out conditional on WLAN_ON_BOOT=y"
+    ],
+    "environment_hints": [
+      "Verified prior accepted adapter evidence for this same known firmware (auto-selected from the repository). The action sequence below actually passed acceptance; use its concrete paths, arguments and order as a known-good template to repair the fresh composer proposal above.",
+      "Prior accepted action Prepare Runtime Directories and NVRAM: mkdir {\"path\": \"/tmp\"} ; mkdir {\"path\": \"/var/run\"} ; copy_file {\"src\": \"/etc/nvram.default\", \"dst\": \"/var/etc/nvram.conf\"} ; copy_host_file {\"src\": \"/usr/bin/qemu-mips-static\", \"dst\": \"/qemu-mips-static\"}",
+      "Prior accepted action Ensure Dummy Interface: ensure_dummy_interface {\"name\": \"br0\", \"cidr\": \"192.168.0.1/24\"}",
+      "Prior accepted action Start HTTP Service Directly: start_process {\"argv\": [\"/sbin/httpd\", \"-h\", \"/usr/www/\"], \"env\": {\"PATH\": \"/usr/sbin:/usr/bin:/sbin:/bin:/etc/ath\"}}",
+      "Prior accepted action Wait for HTTP Service: wait_port {\"port\": 80, \"host\": \"127.0.0.1\"}",
+      "Prior accepted action Authenticate to HTTP Service: http_request {\"method\": \"GET\", \"path\": \"/login.asp\", \"port\": 80, \"host\": \"127.0.0.1\", \"headers\": {}, \"body\": \"\", \"auth\": null} ; http_request {\"method\": \"POST\", \"path\": \"/login.cgi\", \"port\": 80, \"host\": \"127.0.0.1\", \"headers\": {\"Content-Type\": \"application/x-www-form-urlencoded\"}, \"body\": \"html_response_page=login.asp&login_name=YWRtaW4=&login_pass=&graph_id=e7b6c&alert_id=0&login_n=admin&log_pass=\", \"auth\": null}"
+    ]
+  },
+  "other": {},
+  "status": "facts_extracted",
+  "elapsed_s": 2.0,
+  "briefing": {
+    "all_files_count": 646,
+    "init_scripts": [],
+    "dangling_symlinks": [],
+    "system_defaults_admin_lines": [],
+    "jnap_action_urls": [],
+    "rc_scripts": [
+      "etc/rc.d/rc.bridge",
+      "etc/rc.d/rc.network",
+      "etc/rc.d/rc.wlan",
+      "etc/rc.d/rcS"
+    ],
+    "etc_ro_init_scripts": [],
+    "inittab_lines": [
+      "::sysinit:/etc/rc.d/rcS",
+      "7:2345:respawn:/sbin/getty ttyS0 -L 115200",
+      "ttyS0::askfirst:/bin/ash",
+      "::shutdown:/bin/umount -a"
+    ],
+    "inittab_sysinit_paths": [
+      "etc/rc.d/rcS"
+    ],
+    "startup_candidates": [
+      {
+        "path": "etc/rc.d/rcS",
+        "name": "rcS",
+        "sources": [
+          "etc/rc.d",
+          "inittab:sysinit"
+        ],
+        "score": 3,
+        "reasons": [
+          "main-init-name"
+        ],
+        "exists": true
+      },
+      {
+        "path": "etc/rc.d/rc.wlan",
+        "name": "rc.wlan",
+        "sources": [
+          "etc/rc.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/rc.d/rc.bridge",
+        "name": "rc.bridge",
+        "sources": [
+          "etc/rc.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/rc.d/rc.network",
+        "name": "rc.network",
+        "sources": [
+          "etc/rc.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      }
+    ],
+    "runtime_profiles": [],
+    "binary_http_hints": [
+      {
+        "path": "bin/cli",
+        "text": "killall -SIGUSR2 httpd"
+      },
+      {
+        "path": "etc/rc.d/rcS",
+        "text": "#/usr/sbin/httpd -h /usr/www/"
+      },
+      {
+        "path": "lib/libnvram.so",
+        "text": "/var/run/httpd.pid"
+      },
+      {
+        "path": "sbin/dnsmasq",
+        "text": "killall -SIGSYS httpd"
+      },
+      {
+        "path": "sbin/dnsmasq",
+        "text": "killall -SIGILL httpd"
+      },
+      {
+        "path": "sbin/hostapd",
+        "text": "killall -SIGQUIT httpd &"
+      },
+      {
+        "path": "sbin/hostapd",
+        "text": "WPS DONE and send signal to httpd for GUI PBC SUCCCESS"
+      },
+      {
+        "path": "sbin/hostapd",
+        "text": "killall -SIGUSR1 httpd &"
+      },
+      {
+        "path": "sbin/hostapd",
+        "text": "killall -SIGUSR2 httpd &"
+      },
+      {
+        "path": "sbin/hostapd",
+        "text": "send signal to httpd reflash GUI value"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "httpd_main"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "httpd: IPv4 HTTPS enabled"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "httpd: IPv6 HTTPS enabled"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "httpd"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "!!!! HTTPD: check_file_exist: %s: Fail !!!!"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "/var/run/httpd.pid"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "httpd: adjust priority to -10 "
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "httpd: Support IPv6 HTTPS"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "httpd: Support IPv4 HTTPS"
+      },
+      {
+        "path": "sbin/httpd",
+        "text": "httpd: adjust priority to -10 failed, errno = %d "
+      }
+    ],
+    "elf_arch_hints": [
+      {
+        "path": "bin/busybox",
+        "arch": "MIPS-32-big-endian"
+      },
+      {
+        "path": "sbin/httpd",
+        "arch": "MIPS-32-big-endian"
+      }
+    ],
+    "nvram_defaults": [
+      "bin/nvram",
+      "etc/nvram.default"
+    ],
+    "nvram_admin_lines": [
+      "admin_username=admin",
+      "admin_password=",
+      "user_password=",
+      "wan_pppoe_password_00=",
+      "wan_pptp_password=",
+      "wan_l2tp_password=",
+      "wan_bigpond_password=",
+      "ddns_password=",
+      "log_email_password=pass",
+      "ipv6_pppoe_password=",
+      "usb3g_password=",
+      "wan_others_password="
+    ],
+    "login_page_candidates": [
+      "www/login.asp",
+      "www/login_auth_fail.asp",
+      "www/login_fail.asp"
+    ]
+  },
+  "structured_context": {
+    "schema": "mango-structured-context/1",
+    "service_script": "etc/rc.d/rcS",
+    "architecture": [
+      {
+        "path": "bin/busybox",
+        "arch": "MIPS-32-big-endian"
+      },
+      {
+        "path": "sbin/httpd",
+        "arch": "MIPS-32-big-endian"
+      }
+    ],
+    "service_binary": null,
+    "library_paths": [],
+    "config_files": [],
+    "runtime_dirs": [
+      "/tmp",
+      "/proc/bus/usb"
+    ],
+    "service_entrypoints": [
+      "rc init &"
+    ],
+    "startup_classification": [
+      {
+        "line": "#!/bin/sh",
+        "class": "neutral"
+      },
+      {
+        "line": "# This script runs when init it run during the boot process.",
+        "class": "neutral"
+      },
+      {
+        "line": "# Mounts everything in the fstab",
+        "class": "neutral"
+      },
+      {
+        "line": "mount -a",
+        "class": "neutral"
+      },
+      {
+        "line": "mount -o remount +w /",
+        "class": "neutral"
+      },
+      {
+        "line": "#",
+        "class": "neutral"
+      },
+      {
+        "line": "# Mount the RAM filesystem to /tmp",
+        "class": "neutral"
+      },
+      {
+        "line": "#",
+        "class": "neutral"
+      },
+      {
+        "line": "#mount -t ramfs -n none /tmp",
+        "class": "neutral"
+      },
+      {
+        "line": "mount -t tmpfs tmpfs /tmp -o size=256k",
+        "class": "neutral"
+      },
+      {
+        "line": "export PATH=$PATH:/etc/ath",
+        "class": "hardware"
+      },
+      {
+        "line": "#insmod /lib/modules/2.6.15/net/ag7100_mod.ko",
+        "class": "neutral"
+      },
+      {
+        "line": "#",
+        "class": "neutral"
+      },
+      {
+        "line": "# Need to enable USB interface",
+        "class": "neutral"
+      },
+      {
+        "line": "#",
+        "class": "neutral"
+      },
+      {
+        "line": "mount -t usbfs none /proc/bus/usb",
+        "class": "hardware"
+      },
+      {
+        "line": "##",
+        "class": "neutral"
+      },
+      {
+        "line": "## Put the names of the interfaces in the environmental variables",
+        "class": "neutral"
+      },
+      {
+        "line": "## (They can be board unique)",
+        "class": "neutral"
+      },
+      {
+        "line": "##",
+        "class": "neutral"
+      },
+      {
+        "line": "#export ETH0=eth0",
+        "class": "neutral"
+      },
+      {
+        "line": "#export ETH1=eth1",
+        "class": "neutral"
+      },
+      {
+        "line": "#ifconfig $ETH0 up",
+        "class": "neutral"
+      },
+      {
+        "line": "#ifconfig $ETH1 up",
+        "class": "neutral"
+      },
+      {
+        "line": "#/etc/rc.d/rc.network",
+        "class": "neutral"
+      },
+      {
+        "line": "#/etc/rc.d/rc.bridge",
+        "class": "neutral"
+      },
+      {
+        "line": "#if [ \"${WLAN_ON_BOOT}\" = \"y\" ]; then",
+        "class": "neutral"
+      },
+      {
+        "line": "#   /etc/ath/apup",
+        "class": "neutral"
+      },
+      {
+        "line": "#fi",
+        "class": "neutral"
+      },
+      {
+        "line": "#",
+        "class": "neutral"
+      },
+      {
+        "line": "# Untar the debug tools into /tmp/tools",
+        "class": "neutral"
+      },
+      {
+        "line": "#",
+        "class": "neutral"
+      },
+      {
+        "line": "#mkdir /tmp/tools",
+        "class": "neutral"
+      },
+      {
+        "line": "#cd /tmp/tools",
+        "class": "neutral"
+      },
+      {
+        "line": "#tar -xzvf /sbin/debug.tgz",
+        "class": "neutral"
+      },
+      {
+        "line": "#/usr/sbin/telnetd",
+        "class": "neutral"
+      },
+      {
+        "line": "#/usr/sbin/httpd -h /usr/www/",
+        "class": "neutral"
+      },
+      {
+        "line": "rc init &",
+        "class": "neutral"
+      }
+    ],
+    "service_critical": [],
+    "suppression_manifest": [
+      {
+        "line": "export PATH=$PATH:/etc/ath",
+        "reason": "hardware-related keyword"
+      },
+      {
+        "line": "mount -t usbfs none /proc/bus/usb",
+        "reason": "hardware-related keyword"
+      }
+    ],
+    "notes": "Deterministic classification; service_critical takes precedence over hardware."
+  }
+}
