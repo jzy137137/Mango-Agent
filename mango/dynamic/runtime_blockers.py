@@ -51,7 +51,46 @@ def extract_runtime_blockers(result: dict, *, limit: int = 12) -> list[dict]:
         if item not in out and len(out) < limit:
             out.append(item)
 
-    for m in re.finditer(r"(/[A-Za-z0-9_.\-/]+): No such file or directory", text):
+    # QEMU picked the wrong-endian/architecture interpreter.
+    if ("Invalid ELF image for this architecture" in text
+            or ("Invalid ELF image" in text and "qemu-" in text)):
+        m = re.search(r"(qemu-[A-Za-z0-9_-]+-static)", text)
+        add("qemu_arch_mismatch", m.group(1) if m else "qemu",
+            "Invalid ELF image for this architecture")
+
+    # Dynamic loader errors are usually quoted by qemu (e.g.
+    # "Could not open '/lib/ld-uClibc.so.0': No such file or directory").
+    for m in re.finditer(
+            r"['\"](/[^'\"\s:]*ld-[^'\"\s:]+\.so[^'\"\s:]*)['\"]: "
+            r"No such file or directory", text):
+        add("missing_loader", m.group(1), m.group(0))
+
+    for m in re.finditer(r"Unable to open device \((/dev/mtdblock[^)]*)\)",
+                         text):
+        add("missing_mtd_device", m.group(1), m.group(0))
+    for m in re.finditer(
+            r"['\"]?(/dev/mtdblock[^\s:'\"]+)['\"]?: Could not open|"
+            r"['\"]?(/dev/mtdblock[^\s:'\"]+)['\"]?: No such file",
+            text):
+        path = m.group(1) or m.group(2)
+        add("missing_mtd_device", path, m.group(0))
+
+    for m in re.finditer(
+            r"['\"]?(/dev/nvram)['\"]?: "
+            r"(?:No such file|not found|cannot open|Unable to open)",
+            text, re.I):
+        add("missing_nvram_device", m.group(1), m.group(0))
+
+    if "cfm_socket" in text:
+        m = re.search(r"(/[\w./-]*cfm_socket[\w./-]*)", text)
+        if m and re.search(r"cfm_socket[^\n]{0,120}"
+                           r"(No such file|cannot|fail|refus|connect)",
+                           text, re.I):
+            add("missing_cfmd_socket", m.group(1), m.group(0))
+
+    for m in re.finditer(
+            r"['\"]?(/[A-Za-z0-9_.\-/]+)['\"]?: No such file or directory",
+            text):
         add("missing_path", m.group(1), m.group(0))
 
     for m in re.finditer(r"executable does not exist:\s*([^\s'\"]+)", text):

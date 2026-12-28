@@ -5,17 +5,18 @@
 
 ## 0. 当前基线（必须保持，不许回退）
 
-- 全量测试：678 passed / 4 skipped（Round 6）
-- 6 case 回归：21/22 = 95.5%（只漏 sub_40f700，Round 6 重新验证）
+- 全量测试：686 passed / 4 skipped（Round 7）
+- 6 case 回归：21/22 = 95.5%（只漏 sub_40f700，Round 7 一次性重跑）
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
   - M32：2 records / 1 positive（使用旧自动 hints）
   - Tenda AC18 `--no-auto-hints`：2 records / 0 positive，**dynamic_no_crash**（仍用了 runtime_profiles，不算严格的无 profile 盲测）
   - AC20 v4：11 records / 6 positive（全是 dynamic_crash，113.1s）——**用了 SHA 匹配的 ac20-httpd support_profile**，不是无 profile 盲测
-  - AC20 clean profile-less v6：11 records / **7 positive**；metadata
+  - AC20 clean profile-less v6 / v8：11 records / **7 positive**；metadata
     `profile_assisted=false / support_profile_used=false / runtime_profiles_used=0 /
     auto_hints_used=false`。这里没有传 truth；离线严格 dynamic_crash truth 为
-    7/11 tested，precision 因无负例 truth 不计算。
+    7/11 tested，precision 因无负例 truth 不计算。v8 在失败轮留下
+    runtime_probe（waiting_port → 192.168.0.1 / br0 / /main.html）。
 - 没有 truth 的 run 只能报 discovery；不得报 recall/precision。
 
 ## 1. 两个必须分开的评测口径
@@ -82,13 +83,14 @@
 - **M2**：部分完成。`network_host_hints` 已从 default cfg 通用提取 host；AC20
   在无 support profile / runtime profile / auto hints 下能自动发现 host 并跑通。
   bootstrap / auth 线索的通用提取仍需继续从 staged 文件扩展。
-- **M3**：部分完成。FirmCure minimal plan、失败驱动 repair、qemu auto-install、
-  child-process crash 监控已具备；完整的 mtd/nvram/cfmd 通用 probe + intervention
-  目录尚未完成。
+- **M3**：显著推进。FirmCure minimal plan、失败驱动 repair、qemu auto-install、
+  child-process crash 监控、failure-driven runtime probe（qemu/mtd/nvram/cfmd
+  blocker 分类 → rootfs probe → repair prompt/trace）已具备；probe 仍由模型
+  选择性采用，host asset donor 与自动执行/验证还未完成。
 - **M4**：本轮完成第一版。`mango.dynamic.evidence_validator` 校验 dynamic verdict、
   pipeline metadata/blind 标记与 truth recall/precision；文档见
   `docs/2026-12-28-M4-Evidence-Validator.md`。
-- **M5**：持续中。6 case 21/22、全量 678 pass；后续继续做未见固件尝试，
+- **M5**：持续中。6 case 21/22、全量 686 pass；后续继续做未见固件尝试，
   并把失败阶段/token 用时入表。
 
 下一步优先继续 M2/M3：补 bootstrap/auth 的通用 staged 提取、完整 runtime probing

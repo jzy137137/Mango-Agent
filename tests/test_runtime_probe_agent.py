@@ -99,6 +99,33 @@ class TestRuntimeProbeAgent(unittest.TestCase):
             self.assertTrue(any("/tmp/csman/s" in str(s)
                                 for s in out["profile"]["probe_steps"]))
 
+    def test_probe_uses_rootfs_nvram_shim_without_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "bin").mkdir()
+            (root / "lib").mkdir()
+            (root / "etc/init.d").mkdir(parents=True)
+            (root / "bin/cfmd").write_bytes(b"cfmd\x00/var/cfm_socket\x00")
+            (root / "bin/httpd").write_bytes(b"httpd\x00killall -9 cfmd\x00")
+            (root / "lib/libnvram_shim.so").write_bytes(b"shim")
+            (root / "etc/init.d/rcS").write_text(
+                "#!/bin/sh\ncfmd &\n", encoding="utf-8")
+            out = probe_runtime_profile(
+                root, {"service_script": "etc/init.d/rcS"}, {})
+            self.assertEqual(out["status"], "profile_proposed")
+            steps = out["profile"]["probe_steps"]
+            starts = [s for s in steps if s.get("kind") == "start_process"]
+            cfmd = [s for s in starts
+                    if (s["args"].get("argv") or [None])[0] == "/bin/cfmd"]
+            self.assertTrue(cfmd)
+            self.assertEqual(
+                cfmd[0]["args"].get("env", {}).get("QEMU_SET_ENV"),
+                "LD_PRELOAD=/lib/libnvram_shim.so")
+            self.assertFalse(any(
+                s.get("kind") == "copy_host_file"
+                and s["args"].get("dst") == "/lib/libnvram_shim.so"
+                for s in steps))
+
     def test_m32_mode_patch_offset_matches_shared_code(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -1,0 +1,247 @@
+{
+  "name": "mango_http_bootstrap_adapter",
+  "goal": "Start the main HTTP service after satisfying observed runtime directories and webroot layout, then issue an unauthenticated request to the observed login page.",
+  "probe": [
+    {
+      "name": "check_http_root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    },
+    {
+      "name": "check_login_page",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/login.html",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the observed runtime directories required by the startup plan.",
+      "preconditions": [],
+      "effect": "Runtime directories exist under the rootfs.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/media"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/webroot"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/iproute"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/etc/udhcpc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/debug"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/dev/pts"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ppp"
+          }
+        }
+      ],
+      "evidence": [
+        "/var/",
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/etc/udhcpc",
+        "/var/debug",
+        "/dev/pts",
+        "/var/ppp"
+      ]
+    },
+    {
+      "name": "populate_webroot",
+      "description": "Copy the observed read-only webroot tree into the runtime webroot location.",
+      "preconditions": [
+        "prepare_runtime_dirs"
+      ],
+      "effect": "The observed login page and web assets are available under /webroot.",
+      "steps": [
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/webroot_ro",
+            "dst": "/webroot"
+          }
+        }
+      ],
+      "evidence": [
+        "/webroot_ro/login.html",
+        "/webroot_ro/loginerr.html",
+        "/webroot_ro/js/login.js",
+        "/webroot_ro/default.cfg"
+      ]
+    },
+    {
+      "name": "copy_qemu_mips_static",
+      "description": "Place the matching MIPS static QEMU binary into the rootfs before executing target binaries.",
+      "preconditions": [],
+      "effect": "A MIPS qemu-static binary is available at /qemu-mips-static.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-mips-static",
+            "dst": "/qemu-mips-static"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/httpd",
+        "bin/dhttpd",
+        "bin/busybox",
+        "lib/busybox"
+      ]
+    },
+    {
+      "name": "ensure_lan_interface",
+      "description": "Create the observed LAN dummy interface at the address the HTTP daemon binds to.",
+      "preconditions": [],
+      "effect": "A dummy interface br0 exists with 192.168.0.1/24.",
+      "steps": [
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.0.1/24"
+          }
+        }
+      ],
+      "evidence": [
+        "webroot_ro/default.cfg",
+        "bin/httpd"
+      ]
+    },
+    {
+      "name": "start_httpd",
+      "description": "Start the observed main HTTP daemon as a long-running process and wait on its observed listen address.",
+      "preconditions": [
+        "prepare_runtime_dirs",
+        "populate_webroot",
+        "copy_qemu_mips_static",
+        "ensure_lan_interface"
+      ],
+      "effect": "The HTTP daemon is launched and expected to listen on 192.168.0.1:80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/httpd"
+            ],
+            "env": {
+              "PATH": "/sbin:/bin:/usr/sbin:/usr/bin"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/httpd",
+        "etc_ro/init.d/rcS",
+        "webroot_ro/default.cfg"
+      ]
+    },
+    {
+      "name": "request_login_page",
+      "description": "Reach the observed login page over HTTP without claiming authenticated acceptance.",
+      "preconditions": [
+        "start_httpd"
+      ],
+      "effect": "An HTTP request to the observed login page is issued.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.html",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "webroot_ro/login.html",
+        "webroot_ro/js/login.js",
+        "bin/httpd"
+      ]
+    }
+  ],
+  "other": {},
+  "acceptance": [
+    {
+      "kind": "http_status",
+      "status": 200
+    }
+  ]
+}

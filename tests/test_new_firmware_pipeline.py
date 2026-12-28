@@ -195,6 +195,8 @@ class TestSSHPipeline(unittest.TestCase):
             self.assertEqual(result["pipeline"]["mode"], "ssh")
             self.assertEqual(result["runtime_repair"]["status"], "accepted")
             self.assertIs(captured["loop_kw"]["acceptance"], acceptance)
+            self.assertEqual(captured["loop_kw"]["probe_rootfs"],
+                             str(tmp / "rootfs"))
             self.assertTrue(callable(captured["loop_kw"]["attempt_fn"]))
             self.assertTrue(any(
                 "mango.dynamic.new_firmware_runner" in s and

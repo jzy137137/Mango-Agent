@@ -8,6 +8,19 @@ from mango.dynamic.repair_loop import (
 )
 
 
+def _probe_rootfs(tmp):
+    root = Path(tmp) / "root"
+    (root / "bin").mkdir(parents=True)
+    (root / "lib").mkdir()
+    (root / "etc/init.d").mkdir(parents=True)
+    (root / "bin/cfmd").write_bytes(b"cfmd\x00/var/cfm_socket\x00")
+    (root / "bin/httpd").write_bytes(b"httpd\x00killall -9 cfmd\x00")
+    (root / "lib/libnvram_shim.so").write_bytes(b"shim")
+    (root / "etc/init.d/rcS").write_text(
+        "#!/bin/sh\ncfmd &\n", encoding="utf-8")
+    return root
+
+
 class TestAutoRepairLoop(unittest.TestCase):
     def test_repair_until_formal_acceptance(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -85,6 +98,60 @@ class TestAutoRepairLoop(unittest.TestCase):
         self.assertEqual(len(res["repair_history"]), 2)
         self.assertTrue(res["repair_history"][1]["repeated"])
         self.assertTrue(res["trace"][1]["repeated_signature"])
+
+    def test_repair_messages_include_failure_driven_runtime_probe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _probe_rootfs(tmp)
+            result = {"status": "step_failed", "history": [
+                {"step": {"kind": "start_process",
+                          "args": {"argv": ["/bin/httpd"]}},
+                 "result": {"ok": False, "stderr": (
+                     "qemu-mips-static: /bin/httpd: Invalid ELF image for "
+                     "this architecture\n")}}]}
+            msgs = build_repair_messages(
+                {"facts": {}, "briefing": {},
+                 "service_script": "etc/init.d/rcS"},
+                {"name": "a"}, result, rootfs=str(root))
+        self.assertIn("RUNTIME PROBE", msgs[0]["content"])
+        user = json.loads(msgs[1]["content"])
+        probe = user["runtime_probe"]
+        self.assertEqual(probe["status"], "profile_proposed")
+        self.assertIn("qemu_arch_mismatch",
+                      probe["trigger"]["fault_types"])
+        self.assertTrue(probe["probe_steps"])
+
+    def test_no_runtime_probe_when_failure_has_no_blockers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _probe_rootfs(tmp)
+            msgs = build_repair_messages(
+                {"facts": {}, "briefing": {}}, {"name": "a"},
+                {"status": "acceptance_missing", "history": []},
+                rootfs=str(root))
+        user = json.loads(msgs[1]["content"])
+        self.assertNotIn("runtime_probe", user)
+
+    def test_auto_repair_loop_records_runtime_probe_in_trace(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _probe_rootfs(tmp)
+            fail = {"status": "step_failed", "history": [
+                {"step": {"kind": "start_process",
+                          "args": {"argv": ["/bin/httpd"]}},
+                 "result": {"ok": False, "stderr": (
+                     "qemu-mips-static: /bin/httpd: Invalid ELF image for "
+                     "this architecture\n")}}]}
+            loop = AutoRepairLoop(
+                Path(tmp) / "remote-rootfs", {"facts": {}, "briefing": {},
+                                              "service_script": "etc/init.d/rcS"},
+                {"name": "bad", "actions": []},
+                lambda *a, **k: "{}", max_rounds=1,
+                attempt_fn=lambda adapter: json.loads(json.dumps(fail)),
+                probe_rootfs=root)
+            result = loop.run()
+        self.assertEqual(result["status"], "budget_exhausted")
+        probe = result["trace"][0]["runtime_probe"]
+        self.assertEqual(probe["status"], "profile_proposed")
+        self.assertGreater(result["repair_history"][0]
+                           ["runtime_probe"]["step_count"], 0)
 
 
 if __name__ == "__main__":

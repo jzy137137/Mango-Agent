@@ -19,13 +19,15 @@ SPECIALISTS = {
                     "no_space"],
     },
     "EnvironmentExpert": {
-        "handles": ["executable_missing"],
+        "handles": ["executable_missing", "qemu_arch_mismatch",
+                    "missing_loader", "missing_mtd_device",
+                    "missing_nvram_device"],
     },
     "NetworkExpert": {
         "handles": ["waiting_port", "port_in_use"],
     },
     "ProcessExpert": {
-        "handles": ["blocked_process"],
+        "handles": ["blocked_process", "missing_cfmd_socket"],
     },
     "RequestSchemaExpert": {
         "handles": ["invalid_input"],
@@ -43,12 +45,13 @@ _KIND_TO_SPECIALIST = {
 SPECIALIST_GUIDANCE = {
     "FileExpert": "Focus on missing files/dirs, path conflicts and permissions. "
                   "Create/fix only the failing path; do not rewrite working steps.",
-    "EnvironmentExpert": "Focus on qemu architecture, binary path, ELF loader "
-                         "and host-source setup.",
+    "EnvironmentExpert": "Focus on qemu architecture, ELF loader, mtd/nvram "
+                         "devices and host-source setup. Use a minimal runtime "
+                         "probe only when rootfs evidence supports it.",
     "NetworkExpert": "Focus on interfaces, IP/host, listen port and timeout; "
                      "use ensure_dummy_interface / wait_port correctly.",
     "ProcessExpert": "Focus on daemon lifecycle: foreground blocking vs "
-                     "start_process, child dependencies and waits.",
+                     "start_process, cfmd/child sockets, dependencies and waits.",
     "RequestSchemaExpert": "Focus on request schema/types (integer, bool, null, "
                            "array, object); invalid input is not a no-crash result.",
     "GenericExpert": "Use shell diagnostics and submit the smallest adapter change.",

@@ -5,6 +5,7 @@ import json
 import time
 import copy
 import hashlib
+import os
 from pathlib import Path
 
 from mango.dynamic.adapter_composer import SYSTEM_PROMPT
@@ -18,6 +19,7 @@ from mango.dynamic.runtime_agent import (
 )
 from mango.dynamic.runtime_blockers import extract_runtime_blockers
 from mango.dynamic.runtime_interventions import prompt_digest
+from mango.dynamic.runtime_probe_agent import probe_runtime_profile
 from mango.dynamic.repair_knowledge import RepairKnowledge
 
 
@@ -71,6 +73,56 @@ def failure_signature(result: dict) -> str:
     }, ensure_ascii=False, sort_keys=True)
 
 
+def _probe_asset_roots_from_env() -> list[Path]:
+    raw = os.environ.get("MANGO_PROBE_ASSET_ROOTS", "")
+    return [Path(part.strip()) for part in raw.split(os.pathsep)
+            if part.strip()]
+
+
+def runtime_probe_for_failure(rootfs, staged: dict, result: dict, *,
+                              asset_roots=None) -> dict | None:
+    """Turn a failed attempt into a compact, auditable runtime-probe proposal.
+
+    The probe is deterministic rootfs inspection.  It runs only when the last
+    attempt produced concrete blockers, and the result is explicitly marked as
+    an unverified candidate rather than acceptance evidence.
+    """
+    if not rootfs or not Path(rootfs).is_dir():
+        return None
+    diagnosis = diagnose_fault(result)
+    if not diagnosis.get("blockers"):
+        return None
+    briefing = dict(staged.get("briefing") or {})
+    if staged.get("service_script"):
+        briefing["service_script"] = staged["service_script"]
+    try:
+        out = probe_runtime_profile(
+            rootfs, briefing, result,
+            asset_roots if asset_roots is not None
+            else _probe_asset_roots_from_env())
+    except Exception:                                       # noqa: BLE001
+        return None
+    if out.get("status") != "profile_proposed":
+        return None
+    profile = out.get("profile") or {}
+    return {
+        "status": "profile_proposed",
+        "id": profile.get("id"),
+        "source": profile.get("source"),
+        "trigger": {
+            "fault_types": diagnosis.get("fault_types") or [],
+            "specialist": diagnosis.get("specialist"),
+            "blockers": (diagnosis.get("blockers") or [])[:8],
+        },
+        "evidence": (out.get("evidence") or [])[:20],
+        "probe_steps": (profile.get("probe_steps") or [])[:40],
+        "notes": (profile.get("notes") or [])[:20],
+        "host_assets": (profile.get("host_assets") or [])[:20],
+        "caveat": "deterministic rootfs-derived candidates; "
+                  "not verified ground truth",
+    }
+
+
 def adapter_fingerprint(adapter: dict) -> str:
     """Stable fingerprint excluding the evaluator-owned acceptance field."""
     body = {k: v for k, v in (adapter or {}).items()
@@ -104,7 +156,8 @@ def summarize_adapter_change(previous: dict, current: dict) -> dict:
 def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
                           previous_repairs: list[dict] | None = None,
                           signature_repeated: bool = False,
-                          knowledge_stats: dict | None = None) -> list[dict]:
+                          knowledge_stats: dict | None = None,
+                          rootfs=None, runtime_probe: dict | None = None) -> list[dict]:
     """Build compact repair context from evidence + last execution failure."""
     failed = {
         "status": result.get("status"),
@@ -141,8 +194,14 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
         "use them in the adapter.\n"
         "GREENHOUSE-DERIVED ROADBLOCK -> INTERVENTION DIGEST "
         "(roadblock|mode|step_kinds|support):\n" + prompt_digest(include_gaps=False)
+        + "\nRUNTIME PROBE: if runtime_probe is present, it is a deterministic "
+        "candidate list derived from rootfs/init/daemon evidence and the last "
+        "failure. Treat its steps as unverified candidates, not ground truth; "
+        "use only the smallest step that addresses the reported blockers and "
+        "never let it override acceptance.\n"
     )
     context = staged.get("structured_context") or {}
+    diagnosis = diagnose_fault(result)
     user = {
         "facts": staged.get("facts", {}),
         "briefing": _briefing_compact(staged),
@@ -151,7 +210,7 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
         "failure_signature": failure_signature(result),
         "previous_repairs": (previous_repairs or [])[-5:],
         "signature_repeated": signature_repeated,
-        "diagnosis": diagnose_fault(result),
+        "diagnosis": diagnosis,
         "signature_knowledge": knowledge_stats or {},
     }
     plan = context.get("minimal_startup_plan")
@@ -163,6 +222,10 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
         }
     if staged.get("support_profile"):
         user["support_profile"] = staged["support_profile"]
+    if runtime_probe is None and rootfs:
+        runtime_probe = runtime_probe_for_failure(rootfs, staged, result)
+    if runtime_probe:
+        user["runtime_probe"] = runtime_probe
     return [
         {"role": "system", "content": system},
         {"role": "user", "content": json.dumps(user, ensure_ascii=False)},
@@ -172,8 +235,10 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
 class AutoRepairLoop:
     def __init__(self, rootfs, staged: dict, initial_adapter: dict, chat, *,
                  max_rounds=2, max_tokens=3000, log=None, attempt_fn=None,
-                 acceptance=None, knowledge_path=None):
+                 acceptance=None, knowledge_path=None, probe_rootfs=None):
         self.rootfs = Path(rootfs).resolve()
+        self.probe_rootfs = (Path(probe_rootfs).resolve()
+                             if probe_rootfs else self.rootfs)
         self.staged = staged
         self.adapter = initial_adapter
         self.chat = chat
@@ -263,14 +328,27 @@ class AutoRepairLoop:
             signature = failure_signature(result)
             repeated = signature in seen_signatures
             seen_signatures.add(signature)
-            self.trace.append({"round": round_no, "adapter": adapter,
-                               "result": result,
-                               "failure_signature": signature,
-                               "repeated_signature": repeated})
-            self.repair_history.append({
+            probe = runtime_probe_for_failure(
+                self.probe_rootfs, self.staged, result)
+            trace_entry = {"round": round_no, "adapter": adapter,
+                           "result": result,
+                           "failure_signature": signature,
+                           "repeated_signature": repeated}
+            if probe:
+                trace_entry["runtime_probe"] = probe
+            self.trace.append(trace_entry)
+            history_entry = {
                 "round": round_no, "failure_signature": signature,
                 "failed_action": result.get("failed_action"),
-                "status": result.get("status"), "repeated": repeated})
+                "status": result.get("status"), "repeated": repeated}
+            if probe:
+                history_entry["runtime_probe"] = {
+                    "id": probe.get("id"),
+                    "fault_types": probe["trigger"]["fault_types"],
+                    "step_count": len(probe.get("probe_steps") or []),
+                    "evidence": probe.get("evidence", [])[:5],
+                }
+            self.repair_history.append(history_entry)
             knowledge_stats = None
             if self.knowledge:
                 knowledge_stats = self.knowledge.lookup(signature) or {}
@@ -285,7 +363,9 @@ class AutoRepairLoop:
                         self.staged, adapter, result,
                         previous_repairs=self.repair_history,
                         signature_repeated=repeated,
-                        knowledge_stats=knowledge_stats),
+                        knowledge_stats=knowledge_stats,
+                        rootfs=str(self.probe_rootfs),
+                        runtime_probe=probe),
                     max_tokens=self.max_tokens)
                 repaired = extract_json_object(reply)
                 validate_adapter(repaired)

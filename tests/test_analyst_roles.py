@@ -8,11 +8,30 @@ class TestAnalystRoles(unittest.TestCase):
     def test_missing_path_routes_to_file_expert(self):
         r = {"status": "step_failed", "history": [
             {"step": {"kind": "chroot_exec", "args": {}},
-             "result": {"stderr": "/dev/nvram: No such file or directory"}}]}
+             "result": {"stderr": "/var/run/httpd.pid: No such file or directory"}}]}
         d = diagnose_fault(r)
         self.assertEqual(d["specialist"], "FileExpert")
         self.assertIn("missing_path", d["fault_types"])
         self.assertIn("missing files", d["guidance"])
+
+    def test_missing_nvram_routes_to_environment_expert(self):
+        r = {"status": "step_failed", "history": [
+            {"step": {"kind": "chroot_exec", "args": {}},
+             "result": {"stderr": "/dev/nvram: No such file or directory"}}]}
+        d = diagnose_fault(r)
+        self.assertEqual(d["specialist"], "EnvironmentExpert")
+        self.assertIn("missing_nvram_device", d["fault_types"])
+        self.assertIn("mtd/nvram", d["guidance"])
+
+    def test_qemu_arch_mismatch_routes_to_environment_expert(self):
+        r = {"status": "step_failed", "history": [
+            {"step": {"kind": "start_process", "args": {"argv": ["/bin/httpd"]}},
+             "result": {"ok": False,
+                        "stderr": "qemu-mips-static: /bin/httpd: Invalid ELF "
+                                  "image for this architecture"}}]}
+        d = diagnose_fault(r)
+        self.assertEqual(d["specialist"], "EnvironmentExpert")
+        self.assertIn("qemu_arch_mismatch", d["fault_types"])
 
     def test_waiting_port_routes_to_network_expert(self):
         r = {"status": "step_failed", "history": [

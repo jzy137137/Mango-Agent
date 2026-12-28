@@ -50,6 +50,39 @@ class TestRuntimeBlockers(unittest.TestCase):
         self.assertIn(("path_type_conflict", "/var/run/httpd.pid"),
                       _kinds(extract_runtime_blockers(r2)))
 
+    def test_qemu_arch_and_quoted_loader_blockers(self):
+        r = {"status": "step_failed", "history": [
+            {"step": {"kind": "start_process",
+                      "args": {"argv": ["/bin/httpd"]}},
+             "result": {"ok": False,
+                        "stderr": "qemu-mips-static: /bin/httpd: "
+                                  "Invalid ELF image for this architecture\n"}}]}
+        self.assertIn(("qemu_arch_mismatch", "qemu-mips-static"),
+                      _kinds(extract_runtime_blockers(r)))
+        r2 = {"status": "step_failed", "history": [
+            {"step": {"kind": "start_process",
+                      "args": {"argv": ["/bin/httpd"]}},
+             "result": {"ok": False,
+                        "stderr": "qemu-mipsel-static: Could not open "
+                                  "'/lib/ld-uClibc.so.0': No such file or "
+                                  "directory\n"}}]}
+        kinds = _kinds(extract_runtime_blockers(r2))
+        self.assertIn(("missing_loader", "/lib/ld-uClibc.so.0"), kinds)
+        self.assertIn(("missing_path", "/lib/ld-uClibc.so.0"), kinds)
+
+    def test_mtd_nvram_cfmd_blockers(self):
+        r = {"status": "step_failed", "history": [
+            {"step": {"kind": "start_process",
+                      "args": {"argv": ["/bin/httpd"]}},
+             "result": {"ok": False, "stderr": (
+                 "Unable to open device (/dev/mtdblock/1) to read !\n"
+                 "/dev/nvram: No such file or directory\n"
+                 "/var/cfm_socket: No such file or directory\n")}}]}
+        kinds = _kinds(extract_runtime_blockers(r))
+        self.assertIn(("missing_mtd_device", "/dev/mtdblock/1"), kinds)
+        self.assertIn(("missing_nvram_device", "/dev/nvram"), kinds)
+        self.assertIn(("missing_cfmd_socket", "/var/cfm_socket"), kinds)
+
     def test_compact_result_contains_blockers(self):
         r = {"status": "step_failed", "history": [
             {"step": {"kind": "wait_port", "args": {"port": 80}},

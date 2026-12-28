@@ -560,7 +560,7 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
     loop = AutoRepairLoop(
         remote_rootfs, staged, proposed, chat, max_rounds=max_rounds,
         max_tokens=repair_max_tokens, log=log, attempt_fn=prepared,
-        acceptance=acceptance)
+        acceptance=acceptance, probe_rootfs=rootfs)
     repaired = loop.run()
     _write_json(outdir / "repair.json", repaired)
     if repaired.get("status") != "accepted":

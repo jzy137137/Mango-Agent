@@ -94,3 +94,11 @@ python -m mango.dynamic.evidence_validator truth <result.json> <truth.json> --ne
 - `docs/evidence/2026-12-28-m4-evidence-validator/v6-truth.json`
 - `docs/evidence/2026-12-28-m4-evidence-validator/old-baseline-validate.json`
 - `docs/evidence/2026-12-28-m4-evidence-validator/old-baseline-truth.json`
+
+Round 7 的 v8（接入 failure-driven runtime probe 后的 strict profile-less
+AC20）再次校验：
+
+- `validate docs/evidence/2026-12-28-ac20-strictblind-clean-v8`：
+  `ok=true / blind_evidence=true / 11 records / 7 positive`
+- `truth`：`tested_truth=11, tp=7, recall=0.6364, precision=null`
+- 归档：`v8-validate.json`、`v8-truth.json`

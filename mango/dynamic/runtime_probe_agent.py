@@ -421,16 +421,20 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
 
     # cfmd/nvram runtime assets.  Only propose if the daemon is a real binary.
     shim = None
-    clean_nvram = None
     if daemons:
-        shim = _find_asset(asset_roots or [], "libnvram_shim.so")
-        clean_nvram = _find_asset(asset_roots or [], "nvram-clean.bin")
-        if shim:
-            host_assets.append({"src": str(shim),
+        shim_asset = _find_asset(asset_roots or [], "libnvram_shim.so")
+        shim_in_rootfs = (root / "lib/libnvram_shim.so").is_file()
+        shim = shim_asset or ("/lib/libnvram_shim.so"
+                              if shim_in_rootfs else None)
+        if shim_asset and not shim_in_rootfs:
+            host_assets.append({"src": str(shim_asset),
                                 "dst": "/lib/libnvram_shim.so"})
             steps.append({"kind": "copy_host_file",
-                          "args": {"src": str(shim), "dst": "/lib/libnvram_shim.so"}})
-        if clean_nvram:
+                          "args": {"src": str(shim_asset),
+                                   "dst": "/lib/libnvram_shim.so"}})
+        clean_nvram = _find_asset(asset_roots or [], "nvram-clean.bin")
+        nvram_in_rootfs = (root / "dev/nvram").is_file()
+        if clean_nvram and not nvram_in_rootfs:
             host_assets.append({"src": str(clean_nvram), "dst": "/dev/nvram"})
             steps.append({"kind": "copy_host_file",
                           "args": {"src": str(clean_nvram), "dst": "/dev/nvram"}})
