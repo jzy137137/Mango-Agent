@@ -103,7 +103,7 @@ class TestLocalPipeline(unittest.TestCase):
                     chat=object(), evidence_dir=str(tmp / "no-evidence"))
             self.assertEqual(result["stage"], "dynamic_done")
             self.assertEqual(captured["acceptance"],
-                             [{"kind": "http_status", "status": 200}])
+                             [{"kind": "http_last_status", "status": 200}])
 
 
 class TestAutoDerivation(unittest.TestCase):
@@ -112,9 +112,23 @@ class TestAutoDerivation(unittest.TestCase):
             {"kind": "wait_port", "args": {}},
             {"kind": "http_request", "args": {"method": "GET"}}]}]}
         self.assertEqual(pipeline.derive_acceptance(adapter),
-                         [{"kind": "http_status", "status": 200}])
+                         [{"kind": "http_last_status", "status": 200}])
         self.assertIsNone(pipeline.derive_acceptance(
             {"actions": [{"steps": [{"kind": "mkdir", "args": {}}]}]}))
+
+    def test_acceptance_guards_login_redirect_after_auth_flow(self):
+        adapter = {"actions": [
+            {"name": "request_login_page", "steps": [
+                {"kind": "http_request",
+                 "args": {"method": "GET", "path": "/login.asp"}}]},
+            {"name": "reach_authenticated_request", "steps": [
+                {"kind": "http_request",
+                 "args": {"method": "POST", "path": "/login.cgi"}}]},
+        ]}
+        self.assertEqual(pipeline.derive_acceptance(adapter), [
+            {"kind": "http_last_status", "status": 200},
+            {"kind": "http_last_body_not_contains", "text": "login.asp"},
+        ])
 
     def test_auto_hints_uses_matching_accepted_evidence(self):
         with tempfile.TemporaryDirectory() as td:

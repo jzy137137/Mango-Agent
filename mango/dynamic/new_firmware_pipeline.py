@@ -59,15 +59,36 @@ _GENERIC_HINT_TOKENS = {
 def derive_acceptance(adapter):
     """Derive a deterministic acceptance check from a proposed adapter.
 
-    A proposed adapter that reaches an HTTP request can use HTTP 200 as its
-    first formal gate.  Composer artifacts do not normally carry acceptance;
-    an explicit --acceptance-file still overrides this rule.
+    A proposed adapter that reaches an HTTP request must have its **last**
+    request return HTTP 200.  When the sequence first fetches a login/auth
+    page and then continues, the last response must not still contain that
+    login page path (a 200 login-page redirect is not authentication).
+    Composer artifacts do not normally carry acceptance; an explicit
+    --acceptance-file still overrides this rule.
     """
+    http_requests = []
     for action in adapter.get("actions") or []:
         for step in action.get("steps") or []:
             if step.get("kind") == "http_request":
-                return [{"kind": "http_status", "status": 200}]
-    return None
+                http_requests.append((action, step.get("args") or {}))
+    if not http_requests:
+        return None
+    acceptance = [{"kind": "http_last_status", "status": 200}]
+    if len(http_requests) > 1:
+        first_action, first_args = http_requests[0]
+        first_path = str(first_args.get("path") or "")
+        action_name = str(first_action.get("name") or "").lower()
+        path_low = first_path.lower()
+        auth_like = any(token in path_low
+                        for token in ("login", "logon", "signin", "auth"))
+        auth_like = auth_like or any(token in action_name
+                                     for token in ("login", "logon", "signin",
+                                                   "auth"))
+        marker = first_path.lstrip("/")
+        if auth_like and marker:
+            acceptance.append({"kind": "http_last_body_not_contains",
+                               "text": marker})
+    return acceptance
 
 
 def _accepted_adapter_candidates(evidence_dir):
@@ -273,7 +294,7 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
     if acceptance is None:
         acceptance = derive_acceptance(proposed)
         if acceptance:
-            log("[pipeline] auto acceptance: http_status 200")
+            log("[pipeline] auto acceptance: last HTTP 200 + auth guard")
     acceptance = _acceptance_or_error(acceptance, proposed)
     if not acceptance:
         result = {"schema": "mango-new-firmware-pipeline/1",
@@ -536,7 +557,7 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
     if acceptance is None:
         acceptance = derive_acceptance(proposed)
         if acceptance:
-            log("[pipeline] auto acceptance: http_status 200")
+            log("[pipeline] auto acceptance: last HTTP 200 + auth guard")
     acceptance = _acceptance_or_error(acceptance, proposed)
     if not acceptance:
         result = {"schema": "mango-new-firmware-pipeline/1",

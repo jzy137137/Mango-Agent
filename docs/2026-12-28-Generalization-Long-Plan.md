@@ -5,7 +5,7 @@
 
 ## 0. 当前基线（必须保持，不许回退）
 
-- 全量测试：688 passed / 4 skipped（Round 8）
+- 全量测试：690 passed / 4 skipped（Round 9）
 - 6 case 回归：21/22 = 95.5%（只漏 sub_40f700；最近一次完整重跑在 Round 7）
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
@@ -17,9 +17,11 @@
     auto_hints_used=false`。这里没有传 truth；离线严格 dynamic_crash truth 为
     7/11 tested，precision 因无负例 truth 不计算。v8 在失败轮留下
     runtime_probe（waiting_port → 192.168.0.1 / br0 / /main.html）。
-  - DIR-825 Rev.B 2.10WWB01 strict profile-less v3：accepted→dynamic_done，
-    4 records / 0 positive（无 truth；只报 discovery）；失败轮记录 runtime_probe，
-    并修了 `/sbin/httpd` 识别和 rootfs 无 qemu 时的 ELF 自动安装。
+  - DIR-825 Rev.B 2.10WWB01 strict profile-less v1/v2/v3：旧弱 acceptance 下到了
+    dynamic_done，4 records / 0 positive；但 **Round 9 truth 评测 recall=0/4**
+    （`data/truth-dir825.json`，4 个已知正例），且 v3 的 login POST 返回跳回
+    login.asp 的 200，是假接受，**不计入 valid accepted→dynamic 成功**。
+    v4 在加固 gate 后 `runtime_repair_failed`，未到 dynamic。
 - 没有 truth 的 run 只能报 discovery；不得报 recall/precision。
 
 ## 1. 两个必须分开的评测口径
@@ -80,24 +82,27 @@
 - result/文档明确标出 assisted 还是 profile-less；不伪造 recall/precision。
 - 新代码不得按固件名特判；任何经验必须进入可审计的 evidence profile/干预目录，并能在 blind 模式禁用。
 
-## 5. 进度与下一步（Round 6 后）
+## 5. 进度与下一步（Round 9 后）
 
 - **M1**：完成。盲测开关、metadata、qemu ELF 选择、child signal monitor 均有测试。
 - **M2**：部分完成。`network_host_hints` 已从 default cfg 通用提取 host；AC20
-  与 DIR-825 在无 support profile / runtime profile / auto hints 下都自动发现
-  host 并跑到 dynamic verdict。bootstrap / auth 线索的通用提取仍需继续从
-  staged 文件扩展。
+  在无 support profile / runtime profile / auto hints 下自动发现 host 并跑到
+  dynamic verdict。DIR-825 也自动发现 host，但 truth recall 0/4 且登录未成功，
+  不能算有效通过；bootstrap / auth 线索的通用提取仍需继续从 staged 文件扩展。
 - **M3**：显著推进。FirmCure minimal plan、失败驱动 repair、qemu auto-install
   （包括 rootfs 无 qemu 时按 ELF 从 host 安装）、child-process crash 监控、
   failure-driven runtime probe（qemu/mtd/nvram/cfmd blocker 分类 → rootfs
   probe → repair prompt/trace，支持 `/sbin/httpd`）已具备；probe 仍由模型
   选择性采用，host asset donor 与自动执行/验证还未完成。
-- **M4**：本轮完成第一版。`mango.dynamic.evidence_validator` 校验 dynamic verdict、
-  pipeline metadata/blind 标记与 truth recall/precision；文档见
-  `docs/2026-12-28-M4-Evidence-Validator.md`。
-- **M5**：持续中。6 case 21/22、全量 688 pass、DIR-825 strict blind 第二台
-  accepted→dynamic；后续继续做未见固件尝试，
+- **M4**：`mango.dynamic.evidence_validator` 校验 dynamic verdict、pipeline
+  metadata/blind 标记与 truth recall/precision；Round 9 落地 DIR-825 truth 并发现
+  0/4 recall；同时加固自动 acceptance（last HTTP + login guard），必须区分
+  “acceptance 通过”和“真正认证/状态正确”。文档见 M4 / Round 9 文档。
+- **M5**：持续中。6 case 21/22、全量 690 pass；AC20 v8 仍是唯一严格
+  profile-less 的 valid accepted→dynamic 成功；DIR-825 是 0/4 truth 与
+  acceptance 失败靶子。后续继续做未见固件尝试，
   并把失败阶段/token 用时入表。
 
-下一步优先继续 M2/M3：补 bootstrap/auth 的通用 staged 提取、完整 runtime probing
-与干预目录，并继续寻找 profile-less 的新固件。
+下一步优先继续 M2/M3：补 bootstrap/auth 的通用 staged 提取、认证会话/动态
+auth precondition、完整 runtime probing 与干预目录，并继续寻找 profile-less
+的新固件。

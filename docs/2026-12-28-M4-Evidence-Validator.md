@@ -106,5 +106,9 @@ AC20）再次校验：
 Round 8 的 DIR-825 strict profile-less v1/v2/v3 也通过 validator：
 
 - v3：`ok=true / blind_evidence=true / record_count=4 / positive_count=0`
-- 仓库没有 DIR-825 truth 文件，因此不计算 recall/precision；
-- 归档：`dir825-v{1,2,3}-validate.json`
+- Round 9 落地 `data/truth-dir825.json` 后，v1/v2/v3 均为
+  `tested_truth=4 / tp=0 / recall=0.0 / precision=null`（无负例）；
+- **注意**：`blind_evidence=true` 只校验 profile/hints 元数据，不代表 acceptance
+  语义正确；v3 的登录失败 200 已被 Round 9 新 gate 拒绝。详见
+  `docs/2026-12-28-DIR825-Truth-And-Acceptance-Correction.md`；
+- 归档：`dir825-v{1,2,3}-validate.json`、`dir825-v{1,2,3}-truth.json`

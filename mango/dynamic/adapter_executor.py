@@ -119,6 +119,8 @@ def evaluate_acceptance(adapter: dict, history: list[dict], root=None) -> dict:
       {"kind":"http_body_contains","text":"index.asp"}
       {"kind":"http_body_contains_all","texts":["a","b"]}
       {"kind":"http_status","status":200}
+      {"kind":"http_last_status","status":200}
+      {"kind":"http_last_body_not_contains","text":"login.asp"}
       {"kind":"file_exists","path":"/var/etc/nvram.conf"}
     """
     spec = adapter.get("acceptance")
@@ -145,6 +147,12 @@ def evaluate_acceptance(adapter: dict, history: list[dict], root=None) -> dict:
         elif kind == "http_status":
             status = check.get("status")
             ok = any(h["result"].get("status") == status for h in http)
+        elif kind == "http_last_status":
+            ok = bool(http) and http[-1]["result"].get("status") == check.get("status")
+        elif kind == "http_last_body_not_contains":
+            text = str(check.get("text", "")).lower()
+            ok = bool(http) and bool(text) and text not in str(
+                http[-1]["result"].get("body", "")).lower()
         elif kind == "file_exists" and root is not None:
             try:
                 ok = resolve_in_rootfs(root, check["path"]).exists()

@@ -1,0 +1,54 @@
+{
+  "schema": "mango-new-firmware-pipeline/1",
+  "stage": "runtime_repair_failed",
+  "status": "runtime_repair_failed",
+  "runtime_repair": {
+    "status": "duplicate_adapter",
+    "rounds": 3,
+    "elapsed_s": 14.0,
+    "repair_history": [
+      {
+        "round": 1,
+        "failure_signature": "{\"detail\": \"action[3] start_http_service step[0]: executable does not exist: /usr/sbin/httpd\", \"failed_action\": null, \"status\": \"preflight_failed\", \"step_kind\": null}",
+        "failed_action": null,
+        "status": "preflight_failed",
+        "repeated": false,
+        "runtime_probe": {
+          "id": "probe-2f15ab6c0e",
+          "fault_types": [
+            "executable_missing"
+          ],
+          "step_count": 4,
+          "evidence": [
+            "LAN address evidence: 192.168.0.1"
+          ]
+        },
+        "repair_change": {
+          "changed_fields": [
+            "actions"
+          ],
+          "changed_actions": [
+            "start_http_service"
+          ],
+          "single_point": true
+        }
+      },
+      {
+        "round": 2,
+        "failure_signature": "{\"detail\": \"qemu: uncaught target signal 11 (Segmentation fault) - core dumped\\n\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+        "failed_action": "start_http_service",
+        "status": "step_failed",
+        "repeated": false,
+        "repair_change": {
+          "changed_fields": [],
+          "changed_actions": [],
+          "single_point": false
+        }
+      },
+      {
+        "round": 3,
+        "duplicate_adapter": true
+      }
+    ]
+  }
+}

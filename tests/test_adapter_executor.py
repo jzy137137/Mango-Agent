@@ -158,6 +158,32 @@ class TestAdapterExecutor(unittest.TestCase):
         self.assertFalse(evaluate_acceptance(failing, hist)["passed"])
         self.assertFalse(evaluate_acceptance({"acceptance": []}, hist)["present"])
 
+    def test_last_http_acceptance_rejects_old_response_and_login_redirect(self):
+        hist = [
+            {"step": {"kind": "http_request"},
+             "result": {"status": 200, "body": "login page"}},
+            {"step": {"kind": "http_request"},
+             "result": {"status": 500, "body": "error"}},
+        ]
+        last_status = {"acceptance": [
+            {"kind": "http_last_status", "status": 200}]}
+        self.assertFalse(evaluate_acceptance(last_status, hist)["passed"])
+
+        hist2 = [
+            {"step": {"kind": "http_request"},
+             "result": {"status": 200, "body": "login page"}},
+            {"step": {"kind": "http_request"},
+             "result": {"status": 200,
+                        "body": "document.location.href = 'login.asp'"}},
+        ]
+        guard = {"acceptance": [
+            {"kind": "http_last_status", "status": 200},
+            {"kind": "http_last_body_not_contains", "text": "login.asp"},
+        ]}
+        self.assertFalse(evaluate_acceptance(guard, hist2)["passed"])
+        hist2[-1]["result"]["body"] = "welcome to index.asp"
+        self.assertTrue(evaluate_acceptance(guard, hist2)["passed"])
+
     def test_cli_refuses_mutating_adapter_without_snapshot(self):
         adapter = {"name": "x", "goal": "g", "probe": [{"name": "p"}],
                    "actions": [{"name": "a", "steps": [

@@ -1,0 +1,178 @@
+{
+  "name": "mango_http_bootstrap_auth_adapter",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_http_root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    },
+    {
+      "name": "check_login_page",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/login.asp",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the observed runtime directories required by the firmware.",
+      "preconditions": [],
+      "effect": "Runtime directories /tmp and /proc/bus/usb exist.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/proc/bus/usb"
+          }
+        }
+      ],
+      "evidence": [
+        "/tmp",
+        "/proc/bus/usb"
+      ]
+    },
+    {
+      "name": "bootstrap_nvram_defaults",
+      "description": "Copy the observed stock NVRAM defaults into the runtime configuration location so admin and network defaults are available.",
+      "preconditions": [
+        "prepare_runtime_dirs"
+      ],
+      "effect": "Runtime NVRAM configuration is seeded from etc/nvram.default.",
+      "steps": [
+        {
+          "kind": "copy_file",
+          "args": {
+            "src": "etc/nvram.default",
+            "dst": "var/etc/nvram.conf"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/nvram.default",
+        "bin/nvram"
+      ]
+    },
+    {
+      "name": "prepare_qemu_runtime",
+      "description": "Place the matching MIPS static QEMU binary into the rootfs before executing target binaries.",
+      "preconditions": [],
+      "effect": "/qemu-mips-static is available for chroot execution.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-mips-static",
+            "dst": "/qemu-mips-static"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/busybox",
+        "sbin/httpd"
+      ]
+    },
+    {
+      "name": "start_http_service",
+      "description": "Start the observed HTTP daemon with the documented web root.",
+      "preconditions": [
+        "prepare_runtime_dirs",
+        "bootstrap_nvram_defaults",
+        "prepare_qemu_runtime"
+      ],
+      "effect": "The HTTP service is running and listening on port 80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/httpd",
+              "-h",
+              "/usr/www/"
+            ],
+            "env": {
+              "PATH": "/usr/sbin:/usr/bin:/sbin:/bin:/etc/ath"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/rc.d/rcS",
+        "sbin/httpd",
+        "lib/libnvram.so"
+      ]
+    },
+    {
+      "name": "reach_authenticated_request",
+      "description": "Request the observed login page and then issue an authenticated request using the stock admin username and empty default password.",
+      "preconditions": [
+        "start_http_service"
+      ],
+      "effect": "An authenticated HTTP request is attempted against the main service.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.asp",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {},
+            "body": "",
+            "auth": {
+              "username": "admin",
+              "password": ""
+            }
+          }
+        }
+      ],
+      "evidence": [
+        "www/login.asp",
+        "etc/nvram.default",
+        "sbin/httpd"
+      ]
+    }
+  ],
+  "other": {}
+}
