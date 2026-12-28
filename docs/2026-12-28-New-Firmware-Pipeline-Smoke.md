@@ -36,3 +36,12 @@
 - 这次仍是人工提供 acceptance/hints；下一任务是把它们自动化。
 - v1–v4 的失败都是真实 bug（SSH CRLF、join、qemu busy、模型截断/波动），保留在 runs/ 日志中；
   成功 v5 的 evidence 已归档。
+
+## 自动化 v7（完全不传 acceptance/hints 文件）
+
+- 命令不带 --acceptance-file / --hints-file
+- 日志：`auto hints: 10 from docs/evidence/2026-12-28-new-firmware-pipeline-smoke-m32/accepted-adapter.json`
+- `auto acceptance: http_status 200`（由 composer adapter 的 http_request 推导）
+- attempt1 preflight_failed → attempt2 accepted → live dynamic_done
+- `dynamic_done`：2 records / 1 positive，无 truth→不报 recall
+- evidence：`docs/evidence/2026-12-28-new-firmware-pipeline-m32-v7/`

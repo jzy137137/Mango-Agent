@@ -42,9 +42,9 @@ DIR-825 heldout: 4 records/0 positive；M32: 2 records/1 positive。
 
 ## 验证
 
-- `tests/test_new_firmware_pipeline.py`: 4 个 mock 单测（local 顺序/hints/acceptance/产物；缺 acceptance 提前失败；SSH accepted→remote dynamic；remote adapter_executor --snapshot）
+- `tests/test_new_firmware_pipeline.py`: 7 个 mock 单测（local 顺序/hints/acceptance/产物；缺 acceptance 提前失败；SSH accepted→remote dynamic；remote adapter_executor --snapshot；自动 acceptance 与 hints 推导）。
 - 全量: **635 passed / 4 skipped**
-- 注意：本次新增入口本身只做了 mock 单测，没有再用 CLI 重新真跑一次；其底层各段在 R8-R13 已有真实 evidence。下一步应使用新 CLI 在 M32 或 DIR825 上做一次 smoke run。
+- 首次产品入口 smoke：M32 v5 成功；自动化（无 acceptance/hints 文件）v7 也成功（见 New-Firmware-Pipeline-Smoke.md）。
 
 
 ## 实际 smoke 结果（2026-12-28）
@@ -52,4 +52,6 @@ DIR-825 heldout: 4 records/0 positive；M32: 2 records/1 positive。
 - M32 via SSH 模式：**dynamic_done, 2 records / 1 positive / 15.3s**
 - repair accepted（rounds=3, calls=2, 15,649 tokens）
 - 详细记录见 `docs/2026-12-28-New-Firmware-Pipeline-Smoke.md`；evidence 见 `docs/evidence/2026-12-28-new-firmware-pipeline-smoke-m32/`
-- 注意：acceptance/hints 仍为手工文件；同一 outdir 会复用 ledger，请用新 outdir 或清 ledger。
+- **acceptance 自动**：未传 --acceptance-file 时，从 proposed adapter 的 http_request 自动生成 `[{"kind":"http_status","status":200}]`。
+- **hints 自动**：未传 --hints-file 时，从 `docs/evidence` 中按 rootfs 名匹配并取最新 accepted/solved adapter，自动生成 known-good action hints（`--no-auto-hints` 可关闭）。显式文件仍优先。
+- 同一 outdir 会复用 repair-ledger.json；请用新 outdir 或清 ledger。

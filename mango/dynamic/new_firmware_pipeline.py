@@ -49,6 +49,91 @@ from pathlib import Path
 
 from mango.dynamic import new_firmware_runner as runner
 
+_DEFAULT_EVIDENCE_DIR = Path(__file__).resolve().parents[2] / "docs" / "evidence"
+_GENERIC_HINT_TOKENS = {
+    "rootfs", "root", "cross", "fw", "firmware", "chatgpt", "mango",
+    "agent", "dlink", "tenda", "asus", "linksys", "edimax", "netgear",
+}
+
+
+def derive_acceptance(adapter):
+    """Derive a deterministic acceptance check from a proposed adapter.
+
+    A proposed adapter that reaches an HTTP request can use HTTP 200 as its
+    first formal gate.  Composer artifacts do not normally carry acceptance;
+    an explicit --acceptance-file still overrides this rule.
+    """
+    for action in adapter.get("actions") or []:
+        for step in action.get("steps") or []:
+            if step.get("kind") == "http_request":
+                return [{"kind": "http_status", "status": 200}]
+    return None
+
+
+def _accepted_adapter_candidates(evidence_dir):
+    root = Path(evidence_dir)
+    if not root.is_dir():
+        return
+    for path in root.rglob("*.json"):
+        name = path.name.lower()
+        if not any(tag in name for tag in ("accepted", "solved")):
+            continue
+        try:
+            value = json.loads(path.read_text(encoding="utf-8-sig"))
+        except Exception:
+            continue
+        if (isinstance(value, dict) and value.get("actions")
+                and value.get("acceptance")):
+            yield path, value
+
+
+def _rootfs_aliases(rootfs):
+    text = Path(rootfs).parent.name.lower()
+    tokens = set(re.findall(r"[a-z0-9]+", text))
+    return {t for t in tokens if len(t) >= 2 and t not in _GENERIC_HINT_TOKENS}
+
+
+def auto_hints(rootfs, evidence_dir=None):
+    """Find an evidence-backed prior accepted adapter and derive hints.
+
+    Selection uses the owning directory name (e.g. dlink-m32 -> "m32") so a
+    known firmware gets its previously verified environment facts without a
+    manual JSON file.  A firmware with no matching accepted evidence yields
+    no hints (a true blind run); explicit --hints-file always overrides.
+    """
+    aliases = _rootfs_aliases(rootfs)
+    if not aliases:
+        return [], None
+    best = None
+    for path, adapter in _accepted_adapter_candidates(
+            evidence_dir or _DEFAULT_EVIDENCE_DIR):
+        low = str(path).lower()
+        matches = sum(1 for token in aliases if token in low)
+        if not matches:
+            continue
+        score = (matches, path.stat().st_mtime)
+        if best is None or score > best[0]:
+            best = (score, path, adapter)
+    if best is None:
+        return [], None
+    _, path, adapter = best
+    hints = [
+        "Verified prior accepted adapter evidence for this same known firmware "
+        "(auto-selected from the repository). The action sequence below "
+        "actually passed acceptance; use its concrete paths, arguments and "
+        "order as a known-good template to repair the fresh composer "
+        "proposal above."
+    ]
+    for action in adapter.get("actions") or []:
+        steps = []
+        for step in action.get("steps") or []:
+            kind = step.get("kind")
+            args = step.get("args") or {}
+            steps.append(f"{kind} {json.dumps(args, ensure_ascii=False)}")
+        hints.append(f"Prior accepted action {action.get('name')}: " +
+                     " ; ".join(steps))
+    return hints, str(path)
+
 
 def _write_json(path, value) -> None:
     path = Path(path)
@@ -146,7 +231,8 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
                        arch="mips", timeout=4.0, max_payloads=6,
                        auto_endpoint=True, max_rounds=4, max_calls=8,
                        max_total_tokens=60000, repair_max_tokens=3000,
-                       chat=None, log=print):
+                       chat=None, evidence_dir=None, auto_hints_enabled=True,
+                       log=print):
     """Run the whole fresh loop in-process on the machine owning rootfs."""
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -164,9 +250,18 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
 
     staged = discovery["staged"]
     proposed = discovery["adapter"]
+    hints_source = None
+    if hints is None and auto_hints_enabled:
+        hints, hints_source = auto_hints(rootfs, evidence_dir)
+        if hints_source:
+            log(f"[pipeline] auto hints: {len(hints)} from {hints_source}")
     if hints:
         staged.setdefault("facts", {}).setdefault(
             "environment_hints", []).extend(str(x) for x in hints)
+    if acceptance is None:
+        acceptance = derive_acceptance(proposed)
+        if acceptance:
+            log("[pipeline] auto acceptance: http_status 200")
     acceptance = _acceptance_or_error(acceptance, proposed)
     if not acceptance:
         result = {"schema": "mango-new-firmware-pipeline/1",
@@ -176,6 +271,7 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
         return result
     _write_json(outdir / "staged.json", staged)
     _write_json(outdir / "proposed-adapter.json", proposed)
+    _write_json(outdir / "hints.json", hints or [])
     chat = chat or _make_chat(
         config, outdir / "repair-ledger.json", max_calls, max_total_tokens)
     result = runner.run_new_firmware_with_repair(
@@ -190,6 +286,7 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
         "discovery_status": "adapter_proposed",
         "proposed_actions": len(proposed.get("actions") or []),
         "hints": len(hints or []),
+        "hints_source": hints_source,
         "budget": _budget_summary(chat),
     }
     if result.get("accepted_adapter"):
@@ -364,7 +461,8 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
                      max_payloads=6, auto_endpoint=True, max_rounds=4,
                      max_calls=8, max_total_tokens=60000,
                      repair_max_tokens=3000, attempt_timeout=240,
-                     dynamic_timeout=300, chat=None, log=print):
+                     dynamic_timeout=300, chat=None, evidence_dir=None,
+                     auto_hints_enabled=True, log=print):
     """DeepSeek/discovery on the host; AdapterExecutor + dynamic on the VM."""
     from mango.dynamic.repair_loop import AutoRepairLoop
 
@@ -384,9 +482,18 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
 
     staged = discovery["staged"]
     proposed = discovery["adapter"]
+    hints_source = None
+    if hints is None and auto_hints_enabled:
+        hints, hints_source = auto_hints(rootfs, evidence_dir)
+        if hints_source:
+            log(f"[pipeline] auto hints: {len(hints)} from {hints_source}")
     if hints:
         staged.setdefault("facts", {}).setdefault(
             "environment_hints", []).extend(str(x) for x in hints)
+    if acceptance is None:
+        acceptance = derive_acceptance(proposed)
+        if acceptance:
+            log("[pipeline] auto acceptance: http_status 200")
     acceptance = _acceptance_or_error(acceptance, proposed)
     if not acceptance:
         result = {"schema": "mango-new-firmware-pipeline/1",
@@ -396,6 +503,7 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
         return result
     _write_json(outdir / "staged.json", staged)
     _write_json(outdir / "proposed-adapter.json", proposed)
+    _write_json(outdir / "hints.json", hints or [])
     chat = chat or _make_chat(
         config, outdir / "repair-ledger.json", max_calls, max_total_tokens)
     remote = SSHRemote(ssh_target, known_hosts=known_hosts)
@@ -440,7 +548,8 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
         "schema": "mango-new-firmware-pipeline/1", "mode": "ssh",
         "discovery_status": "adapter_proposed",
         "proposed_actions": len(proposed.get("actions") or []),
-        "hints": len(hints or []), "budget": _budget_summary(chat),
+        "hints": len(hints or []), "hints_source": hints_source,
+        "budget": _budget_summary(chat),
     }
     _write_json(outdir / "result.json", result)
     return result
@@ -458,6 +567,11 @@ def main(argv=None):
     p.add_argument("--config", required=True)
     p.add_argument("--acceptance-file")
     p.add_argument("--hints-file", help="JSON array of strings injected into staged facts")
+    p.add_argument("--no-auto-hints", action="store_true",
+                   help="disable automatic evidence-backed environment hints")
+    p.add_argument("--evidence-dir",
+                   default=str(_DEFAULT_EVIDENCE_DIR),
+                   help="evidence root used by automatic hint matching")
     p.add_argument("--outdir", default="runs/new-firmware-pipeline")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=80)
@@ -485,7 +599,9 @@ def main(argv=None):
         arch=args.arch, timeout=args.timeout, max_payloads=args.max_payloads,
         auto_endpoint=not args.no_auto_endpoint, max_rounds=args.max_rounds,
         max_calls=args.max_calls, max_total_tokens=args.max_total_tokens,
-        repair_max_tokens=args.repair_max_tokens)
+        repair_max_tokens=args.repair_max_tokens,
+        evidence_dir=args.evidence_dir,
+        auto_hints_enabled=not args.no_auto_hints)
     if args.ssh_target:
         result = run_ssh_pipeline(
             args.rootfs, args.remote_rootfs or args.rootfs, args.reports,

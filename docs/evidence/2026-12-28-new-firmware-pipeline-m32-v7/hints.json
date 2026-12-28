@@ -1,0 +1,12 @@
+[
+  "Verified prior accepted adapter evidence for this same known firmware (auto-selected from the repository). The action sequence below actually passed acceptance; use its concrete paths, arguments and order as a known-good template to repair the fresh composer proposal above.",
+  "Prior accepted action prepare_runtime_dirs: mkdir {\"path\": \"/tmp\"} ; mkdir {\"path\": \"/var/run\"} ; mkdir {\"path\": \"/tmp/usb\"} ; mkdir {\"path\": \"/tmp/csman\"} ; mkdir {\"path\": \"/etc\"} ; mkdir {\"path\": \"/var\"}",
+  "Prior accepted action install_qemu_aarch64: copy_host_file {\"src\": \"/usr/bin/qemu-aarch64-static\", \"dst\": \"/qemu-aarch64-static\"}",
+  "Prior accepted action prepare_device_node: write_text {\"path\": \"/dev/mtd3\", \"text\": \"\"}",
+  "Prior accepted action start_csmanuds: start_process {\"argv\": [\"/usr/sbin/csmanuds\", \"-p\", \"/var/run/csman.pid\"], \"env\": {\"PATH\": \"/usr/bin:/bin:/usr/sbin:/sbin\"}} ; wait_path {\"path\": \"/tmp/csman/s\", \"timeout\": 20}",
+  "Prior accepted action ensure_br0_interface: ensure_dummy_interface {\"name\": \"br0\", \"cidr\": \"192.168.123.254/24\"}",
+  "Prior accepted action patch_httpd_headless: patch_file {\"path\": \"/usr/bin/httpd\", \"offset\": 141952, \"hex\": \"00088052c0035fd6\"}",
+  "Prior accepted action start_httpd_service: start_process {\"argv\": [\"/usr/bin/httpd\"], \"env\": {\"PATH\": \"/usr/bin:/bin:/usr/sbin:/sbin\"}}",
+  "Prior accepted action wait_httpd_port: wait_port {\"port\": 80, \"host\": \"192.168.123.254\"}",
+  "Prior accepted action reach_authenticated_request: http_request {\"method\": \"POST\", \"path\": \"/DHMAPI/\", \"port\": 80, \"host\": \"192.168.123.254\", \"headers\": {\"API-ACTION\": \"Login\", \"API-CONTENT\": \"null\", \"Cookie\": \"uid=\", \"Content-Type\": \"text/xml; charset=UTF-8\", \"User-Agent\": \"Mozilla/5.0\", \"X-Requested-With\": \"XMLHttpRequest\"}, \"body\": \"<?xml version=\\\"1.0\\\" encoding=\\\"utf-8\\\"?><soap:Envelope xmlns:xsi=\\\"http://www.w3.org/2001/XMLSchema-instance\\\" xmlns:xsd=\\\"http://www.w3.org/2001/XMLSchema\\\" xmlns:soap=\\\"http://schemas.xmlsoap.org/soap/envelope/\\\"><soap:Body><Login><Action>request</Action><Username>Admin</Username><LoginPassword></LoginPassword><Captcha></Captcha></Login></soap:Body></soap:Envelope>\", \"auth\": \"\"}"
+]

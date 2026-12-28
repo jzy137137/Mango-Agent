@@ -75,6 +75,70 @@ class TestLocalPipeline(unittest.TestCase):
             self.assertEqual(result["stage"], "acceptance_required")
             self.assertIn("acceptance", result["error"])
 
+    def test_auto_acceptance_is_passed_without_a_file(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            cfg = tmp / "config.json"
+            cfg.write_text("{}", encoding="utf-8")
+            captured = {}
+
+            def fake_repair(*args, **kw):
+                captured.update(kw)
+                return {"stage": "dynamic_done", "accepted_adapter": {"actions": []},
+                        "record_count": 1, "positive_count": 0}
+
+            proposed = {"actions": [{
+                "name": "check", "steps": [
+                    {"kind": "http_request", "args": {"method": "GET", "path": "/"}}]}]}
+            with patch.object(
+                    pipeline.runner, "discover_runtime_adapter",
+                    return_value={"status": "adapter_proposed",
+                                  "staged": {"facts": {}}, "adapter": proposed}), \
+                    patch.object(pipeline.runner,
+                                 "run_new_firmware_with_repair", fake_repair):
+                result = pipeline.run_local_pipeline(
+                    str(tmp / "rootfs"), str(tmp / "reports"),
+                    str(tmp / "rootfs/httpd"), str(cfg),
+                    outdir=str(tmp / "out"), acceptance=None, hints=[],
+                    chat=object(), evidence_dir=str(tmp / "no-evidence"))
+            self.assertEqual(result["stage"], "dynamic_done")
+            self.assertEqual(captured["acceptance"],
+                             [{"kind": "http_status", "status": 200}])
+
+
+class TestAutoDerivation(unittest.TestCase):
+    def test_acceptance_comes_from_http_request(self):
+        adapter = {"actions": [{"steps": [
+            {"kind": "wait_port", "args": {}},
+            {"kind": "http_request", "args": {"method": "GET"}}]}]}
+        self.assertEqual(pipeline.derive_acceptance(adapter),
+                         [{"kind": "http_status", "status": 200}])
+        self.assertIsNone(pipeline.derive_acceptance(
+            {"actions": [{"steps": [{"kind": "mkdir", "args": {}}]}]}))
+
+    def test_auto_hints_uses_matching_accepted_evidence(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root = tmp / "dlink-m32" / "rootfs"
+            root.mkdir(parents=True)
+            evidence = tmp / "evidence"
+            evidence.mkdir()
+            adapter = {
+                "acceptance": [{"kind": "http_status", "status": 200}],
+                "actions": [{"name": "start_httpd", "steps": [
+                    {"kind": "start_process",
+                     "args": {"argv": ["/usr/bin/httpd"]}}]}],
+            }
+            (evidence / "m32_solved_adapter.json").write_text(
+                json.dumps(adapter), encoding="utf-8")
+            hints, source = pipeline.auto_hints(str(root), evidence)
+            self.assertTrue(hints)
+            self.assertIn("m32_solved_adapter", source)
+            self.assertIn("/usr/bin/httpd", "\n".join(hints))
+            other = tmp / "dlink-z999" / "rootfs"
+            other.mkdir(parents=True)
+            self.assertEqual(pipeline.auto_hints(str(other), evidence), ([], None))
+
 
 class FakeRemote:
     def __init__(self):
