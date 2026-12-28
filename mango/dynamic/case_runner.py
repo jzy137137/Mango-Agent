@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -80,7 +81,17 @@ def _port_open(host: str, port: int) -> bool:
         return False
 
 
-def _boot_dir816l(case: dict, log=print) -> None:
+def _udp_port_listening(port: int) -> bool:
+    """Return True when ss reports a local UDP listener on ``port``."""
+    try:
+        proc = subprocess.run(["ss", "-lun"], capture_output=True, text=True,
+                              timeout=2)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return any(f":{int(port)} " in line for line in proc.stdout.splitlines())
+
+
+def _boot_dir816l(case: dict, log=print) -> subprocess.Popen:
     script = _path(case.get("boot_script", "${REPO}/cases/dir816l_rcs_boot.sh"))
     env = dict(os.environ)
     env["DIR816L_ROOTFS"] = str(_path(case["rootfs"]))
@@ -93,25 +104,49 @@ def _boot_dir816l(case: dict, log=print) -> None:
         ["bash", script_path], env=env, stdin=subprocess.DEVNULL,
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         start_new_session=True)
-    deadline = time.monotonic() + 90
-    while time.monotonic() < deadline:
-        if (_port_open("192.168.0.1", 80)
-                and _port_open("192.168.0.1", 49152)):
-            # The rcS startup prints all listeners before the GENA/UPnP
-            # worker is fully ready; without this settle the first gena
-            # request gets an empty response and falls back to /goform/404.
-            time.sleep(5)
-            return
-        if proc.poll() is not None:
-            break
-        time.sleep(1)
-    raise RuntimeError(
-        f"DIR-816L rcS listeners 80/49152 did not appear (rcS rc={proc.poll()})")
+    try:
+        # rcS/UPnP can be slow after a long test run; wait for TCP listeners
+        # and the UDP SSDP listener.  On failure, kill the whole boot process
+        # group so a still-running rcS cannot later contaminate the next case.
+        deadline = time.monotonic() + 360
+        while time.monotonic() < deadline:
+            if (_port_open("192.168.0.1", 80)
+                    and _port_open("192.168.0.1", 49152)
+                    and _udp_port_listening(1900)):
+                # The rcS startup opens TCP listeners before the GENA/UPnP
+                # worker and SSDP marker handler are fully ready.  The first
+                # ssdpcgi_main M-SEARCH otherwise gets no response (then the
+                # generic fallback is a 404).  Wait for the actual UPnP UDP
+                # listener, then let the handler settle.
+                time.sleep(60)
+                return proc
+            if proc.poll() is not None:
+                break
+            time.sleep(1)
+        raise RuntimeError(
+            f"DIR-816L rcS listeners 80/49152 + UDP 1900 did not appear "
+            f"(rcS rc={proc.poll()})")
+    except Exception:
+        _stop_dir816l(log=log, proc=proc)
+        raise
 
 
-def _stop_dir816l(log=print) -> None:
-    """Best-effort cleanup so the next case can bind port 80."""
-    pattern = r"mips-binfmt-P .*(sbin/httpd|usr/sbin/xmldb|usr/sbin/servd)"
+def _stop_dir816l(log=print, proc=None) -> None:
+    """Kill the boot script and lingering MIPS binfmt processes."""
+    if proc is not None and proc.poll() is None:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        try:
+            proc.wait(timeout=3)
+        except Exception:                                     # noqa: BLE001
+            pass
+        log("[run_case] stopped DIR-816L boot process group")
+    # rcS daemonizes helpers into their own sessions; the big-endian
+    # mips-binfmt interpreter is only used by this case, so clear all of its
+    # remaining processes before the next firmware binds port 80.
+    pattern = r"mips-binfmt-P"
     proc = subprocess.run(["pgrep", "-f", pattern], capture_output=True, text=True)
     pids = [int(x) for x in proc.stdout.split() if x.isdigit()]
     for pid in pids:
@@ -124,11 +159,12 @@ def _stop_dir816l(log=print) -> None:
 
 
 def _run_dir816l_rcs(case: dict, reports: Path, out_path: Path, log=print) -> list[dict]:
-    _boot_dir816l(case, log=log)
+    boot_proc = None
     try:
+        boot_proc = _boot_dir816l(case, log=log)
         return _run_auto_batch(case, reports, out_path, log=log)
     finally:
-        _stop_dir816l(log=log)
+        _stop_dir816l(log=log, proc=boot_proc)
 
 
 def _run_m32_like(case: dict, reports: Path, out_path: Path, log=print) -> list[dict]:

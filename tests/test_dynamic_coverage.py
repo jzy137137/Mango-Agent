@@ -1,7 +1,11 @@
 """Tests for QEMU exec-coverage parsing and command construction."""
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from mango.dynamic import dynamic_coverage as cov
+from mango.dynamic import dynamic_bof_offset, dynamic_runner
 
 
 class TestDynamicCoverage(unittest.TestCase):
@@ -27,6 +31,37 @@ class TestDynamicCoverage(unittest.TestCase):
         self.assertEqual(command[-2:], ["-p", "80"])
         plain = cov.coverage_command(runtime, [], "/tmp/trace.log")
         self.assertNotIn("-dfilter", plain)
+
+    def test_collect_for_request_kills_daemonized_guest(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "tmp").mkdir()
+            runtime = {
+                "root": str(root), "qemu": str(root / ".mango_qemu"),
+                "guest_qemu": "/.mango_qemu", "guest_bin": "/bin/webs",
+                "env": {},
+            }
+            proc = mock.Mock()
+            proc.poll.return_value = None
+            with mock.patch.object(dynamic_bof_offset, "prepare_runtime",
+                                   return_value=(runtime, "")), \
+                    mock.patch.object(dynamic_bof_offset, "_wait_service",
+                                      return_value=(True, "", "")), \
+                    mock.patch.object(dynamic_bof_offset, "_send_payload",
+                                      return_value=(True, "")), \
+                    mock.patch.object(dynamic_bof_offset, "_kill"), \
+                    mock.patch.object(dynamic_runner,
+                                      "_kill_guest") as kill_guest, \
+                    mock.patch.object(cov.subprocess, "Popen",
+                                      return_value=proc), \
+                    mock.patch.object(cov.time, "sleep"):
+                result = cov.collect_for_request(
+                    {"method": "GET", "path": "/"}, arch="mipsel",
+                    rootfs=str(root), binary="/bin/webs",
+                    host="127.0.0.1", port=80, timeout=0.1,
+                    startup_args=[])
+        self.assertTrue(result["ok"])
+        kill_guest.assert_called_once_with("/bin/webs")
 
 
 if __name__ == "__main__":

@@ -8,7 +8,10 @@ ip link set br0 up
 mountpoint -q $R/proc || mount -t proc proc $R/proc 2>/dev/null || true
 mountpoint -q $R/sys || mount --bind /sys $R/sys 2>/dev/null || true
 cd $R || exit 1
-timeout 150 chroot $R /bin/sh /etc/init.d/rcS > /tmp/dir816l_rcs_boot.log 2>&1
+# rcS is the long-lived parent of the test daemons.  A short timeout kills
+# httpd in the middle of a slow dynamic run (the old 150s value did exactly
+# that).  case_runner kills this process group after the case completes.
+timeout 1800 chroot $R /bin/sh /etc/init.d/rcS > /tmp/dir816l_rcs_boot.log 2>&1
 echo RC=$?
 for i in $(seq 1 180); do
   if ss -ltn | grep -qE '192\.168\.0\.1(%br0)?:80 ' && ss -ltn | grep -qE '192\.168\.0\.1(%br0)?:49152 '; then echo PORTS_AT=$i; break; fi

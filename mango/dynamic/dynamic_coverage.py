@@ -92,6 +92,13 @@ def collect_for_request(request: dict, *, arch: str, rootfs: str, binary: str,
         except Exception:                                    # noqa: BLE001
             pass
         try:
+            # webs/httpd can daemonize and be reparented to init after the
+            # coverage wrapper exits; _kill(proc) alone then leaves port 80
+            # occupied for the next case.  Kill the guest process by name too.
+            dynamic_runner._kill_guest(runtime.get("guest_bin", ""))
+        except Exception:                                    # noqa: BLE001
+            pass
+        try:
             raw = host_trace.read_bytes()
         except OSError:
             raw = b""
