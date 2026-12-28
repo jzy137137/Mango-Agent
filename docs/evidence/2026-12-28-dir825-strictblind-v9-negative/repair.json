@@ -1,0 +1,1117 @@
+{
+  "status": "duplicate_adapter",
+  "rounds": 3,
+  "elapsed_s": 11.8,
+  "adapter": {
+    "name": "mango_http_bootstrap_auth",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_http_root",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "host": "192.168.0.1",
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      },
+      {
+        "name": "check_login_page",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/login.asp",
+          "port": 80,
+          "host": "192.168.0.1",
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create runtime directories required by the HTTP service and its PID file.",
+        "preconditions": [],
+        "effect": "Runtime directories exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          }
+        ],
+        "evidence": [
+          "etc/rc.d/rcS",
+          "sbin/httpd",
+          "lib/libnvram.so"
+        ]
+      },
+      {
+        "name": "bootstrap_nvram_defaults",
+        "description": "Copy the stock NVRAM defaults into the runtime configuration location used by the firmware.",
+        "preconditions": [
+          "prepare_runtime_dirs"
+        ],
+        "effect": "Runtime NVRAM configuration is seeded from stock defaults.",
+        "steps": [
+          {
+            "kind": "copy_file",
+            "args": {
+              "src": "etc/nvram.default",
+              "dst": "var/etc/nvram.conf"
+            }
+          }
+        ],
+        "evidence": [
+          "etc/nvram.default",
+          "bin/nvram"
+        ]
+      },
+      {
+        "name": "configure_lan_interface",
+        "description": "Create the LAN bridge interface with the stock LAN address and netmask before starting the HTTP service.",
+        "preconditions": [
+          "bootstrap_nvram_defaults"
+        ],
+        "effect": "The LAN interface br0 exists with 192.168.0.1/24.",
+        "steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.1/24"
+            }
+          }
+        ],
+        "evidence": [
+          "etc/nvram.default",
+          "etc/rc.d/rc.bridge",
+          "etc/rc.d/rc.network"
+        ]
+      },
+      {
+        "name": "start_http_service",
+        "description": "Start the main HTTP daemon from its observed rootfs path and wait for its listening port.",
+        "preconditions": [
+          "prepare_runtime_dirs",
+          "bootstrap_nvram_defaults",
+          "configure_lan_interface"
+        ],
+        "effect": "The HTTP service is running and listening on port 80.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/httpd"
+              ],
+              "env": {
+                "PATH": "/bin:/sbin:/usr/bin:/usr/sbin:/etc/ath"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "etc/rc.d/rcS",
+          "sbin/httpd",
+          "lib/libnvram.so"
+        ]
+      },
+      {
+        "name": "reach_authenticated_request",
+        "description": "Submit the observed login form using the stock admin username and the observed base64-encoded form fields, then verify an authenticated request.",
+        "preconditions": [
+          "start_http_service"
+        ],
+        "effect": "An authenticated HTTP request is attempted against the main service.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/login.cgi",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              "body": "html_response_page=&login_name=YWRtaW4=&login_pass=&graph_id=&alert_id=&login_n=admin&log_pass=&graph_code=&login=Login",
+              "auth": null
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "www/login.asp",
+          "etc/nvram.default",
+          "sbin/httpd"
+        ]
+      }
+    ],
+    "other": {},
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      },
+      {
+        "kind": "http_last_body_not_contains",
+        "text": "login.cgi"
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "mango_http_bootstrap_auth",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_http_root",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          },
+          {
+            "name": "check_login_page",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.asp",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create runtime directories required by the HTTP service and its PID file.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS",
+              "sbin/httpd",
+              "lib/libnvram.so"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_defaults",
+            "description": "Copy the stock NVRAM defaults into the runtime configuration location used by the firmware.",
+            "preconditions": [
+              "prepare_runtime_dirs"
+            ],
+            "effect": "Runtime NVRAM configuration is seeded from stock defaults.",
+            "steps": [
+              {
+                "kind": "copy_file",
+                "args": {
+                  "src": "etc/nvram.default",
+                  "dst": "var/etc/nvram.conf"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/nvram.default",
+              "bin/nvram"
+            ]
+          },
+          {
+            "name": "configure_lan_interface",
+            "description": "Create the LAN bridge interface with the stock LAN address and netmask before starting the HTTP service.",
+            "preconditions": [
+              "bootstrap_nvram_defaults"
+            ],
+            "effect": "The LAN interface br0 exists with 192.168.0.1/24.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.0.1/24"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/nvram.default",
+              "etc/rc.d/rc.bridge",
+              "etc/rc.d/rc.network"
+            ]
+          },
+          {
+            "name": "start_http_service",
+            "description": "Start the main HTTP daemon with the observed web root and wait for its listening port.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "bootstrap_nvram_defaults",
+              "configure_lan_interface"
+            ],
+            "effect": "The HTTP service is running and listening on port 80.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/sbin/httpd",
+                    "-h",
+                    "/usr/www/"
+                  ],
+                  "env": {
+                    "PATH": "/bin:/sbin:/usr/bin:/usr/sbin:/etc/ath"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS",
+              "sbin/httpd",
+              "lib/libnvram.so"
+            ]
+          },
+          {
+            "name": "reach_authenticated_request",
+            "description": "Submit the observed login form using the stock admin username and the observed base64-encoded form fields, then verify an authenticated request.",
+            "preconditions": [
+              "start_http_service"
+            ],
+            "effect": "An authenticated HTTP request is attempted against the main service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/login.cgi",
+                  "port": 80,
+                  "host": "192.168.0.1",
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "html_response_page=&login_name=YWRtaW4=&login_pass=&graph_id=&alert_id=&login_n=admin&log_pass=&graph_code=&login=Login",
+                  "auth": null
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "host": "192.168.0.1",
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "www/login.asp",
+              "etc/nvram.default",
+              "sbin/httpd"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          },
+          {
+            "kind": "http_last_body_not_contains",
+            "text": "login.cgi"
+          }
+        ]
+      },
+      "result": {
+        "status": "preflight_failed",
+        "warnings": [
+          "action[3] start_http_service step[0]: executable does not exist: /usr/sbin/httpd"
+        ],
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"action[3] start_http_service step[0]: executable does not exist: /usr/sbin/httpd\", \"failed_action\": null, \"status\": \"preflight_failed\", \"step_kind\": null}",
+      "repeated_signature": false,
+      "runtime_probe": {
+        "status": "profile_proposed",
+        "id": "probe-2f15ab6c0e",
+        "source": "runtime_probe_agent_v0",
+        "trigger": {
+          "fault_types": [
+            "executable_missing"
+          ],
+          "specialist": "EnvironmentExpert",
+          "blockers": [
+            {
+              "kind": "executable_missing",
+              "resource": "/usr/sbin/httpd",
+              "evidence": "executable does not exist: /usr/sbin/httpd"
+            }
+          ]
+        },
+        "evidence": [
+          "LAN address evidence: 192.168.0.1"
+        ],
+        "probe_steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.1/24"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/httpd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          }
+        ],
+        "notes": [
+          "LAN address evidence: 192.168.0.1",
+          "HTTP server listens on 192.168.0.1; wait_port/http_request need host=192.168.0.1."
+        ],
+        "host_assets": [],
+        "caveat": "deterministic rootfs-derived candidates; not verified ground truth",
+        "missing_critical_steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/httpd"
+              ]
+            }
+          }
+        ]
+      },
+      "repair_change": {
+        "changed_fields": [
+          "actions"
+        ],
+        "changed_actions": [
+          "start_http_service"
+        ],
+        "single_point": true
+      }
+    },
+    {
+      "round": 2,
+      "adapter": {
+        "name": "mango_http_bootstrap_auth",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_http_root",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          },
+          {
+            "name": "check_login_page",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.asp",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create runtime directories required by the HTTP service and its PID file.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS",
+              "sbin/httpd",
+              "lib/libnvram.so"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_defaults",
+            "description": "Copy the stock NVRAM defaults into the runtime configuration location used by the firmware.",
+            "preconditions": [
+              "prepare_runtime_dirs"
+            ],
+            "effect": "Runtime NVRAM configuration is seeded from stock defaults.",
+            "steps": [
+              {
+                "kind": "copy_file",
+                "args": {
+                  "src": "etc/nvram.default",
+                  "dst": "var/etc/nvram.conf"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/nvram.default",
+              "bin/nvram"
+            ]
+          },
+          {
+            "name": "configure_lan_interface",
+            "description": "Create the LAN bridge interface with the stock LAN address and netmask before starting the HTTP service.",
+            "preconditions": [
+              "bootstrap_nvram_defaults"
+            ],
+            "effect": "The LAN interface br0 exists with 192.168.0.1/24.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.0.1/24"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/nvram.default",
+              "etc/rc.d/rc.bridge",
+              "etc/rc.d/rc.network"
+            ]
+          },
+          {
+            "name": "start_http_service",
+            "description": "Start the main HTTP daemon from its observed rootfs path and wait for its listening port.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "bootstrap_nvram_defaults",
+              "configure_lan_interface"
+            ],
+            "effect": "The HTTP service is running and listening on port 80.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/sbin/httpd"
+                  ],
+                  "env": {
+                    "PATH": "/bin:/sbin:/usr/bin:/usr/sbin:/etc/ath"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS",
+              "sbin/httpd",
+              "lib/libnvram.so"
+            ]
+          },
+          {
+            "name": "reach_authenticated_request",
+            "description": "Submit the observed login form using the stock admin username and the observed base64-encoded form fields, then verify an authenticated request.",
+            "preconditions": [
+              "start_http_service"
+            ],
+            "effect": "An authenticated HTTP request is attempted against the main service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/login.cgi",
+                  "port": 80,
+                  "host": "192.168.0.1",
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "html_response_page=&login_name=YWRtaW4=&login_pass=&graph_id=&alert_id=&login_n=admin&log_pass=&graph_code=&login=Login",
+                  "auth": null
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "host": "192.168.0.1",
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "www/login.asp",
+              "etc/nvram.default",
+              "sbin/httpd"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          },
+          {
+            "kind": "http_last_body_not_contains",
+            "text": "login.cgi"
+          }
+        ]
+      },
+      "result": {
+        "status": "acceptance_failed",
+        "elapsed_s": 0.6,
+        "actions": 5,
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "bootstrap_nvram_defaults",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_file",
+              "args": {
+                "src": "etc/nvram.default",
+                "dst": "var/etc/nvram.conf"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "etc/nvram.default",
+              "dst": "var/etc/nvram.conf"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "configure_lan_interface",
+            "step_index": 0,
+            "step": {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br0",
+                "cidr": "192.168.0.1/24"
+              }
+            },
+            "result": {
+              "ok": true,
+              "interface": "br0",
+              "cidr": "192.168.0.1/24",
+              "created": true
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_http_service",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/sbin/httpd"
+                ],
+                "env": {
+                  "PATH": "/bin:/sbin:/usr/bin:/usr/sbin:/etc/ath"
+                }
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 525988,
+              "log": "/tmp/adapter-proc-gxfl9_5f.log"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_http_service",
+            "step_index": 1,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.0.1"
+              }
+            },
+            "result": {
+              "ok": true,
+              "host": "192.168.0.1",
+              "port": 80
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "reach_authenticated_request",
+            "step_index": 0,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "POST",
+                "path": "/login.cgi",
+                "port": 80,
+                "host": "192.168.0.1",
+                "headers": {
+                  "Content-Type": "application/x-www-form-urlencoded"
+                },
+                "body": "html_response_page=&login_name=YWRtaW4=&login_pass=&graph_id=&alert_id=&login_n=admin&log_pass=&graph_code=&login=Login",
+                "auth": null
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<html><head><script>function redirect(){\tdocument.location.href = 'http://192.168.0.1/index.asp';}</script></head><script>\tredirect();</script></html>",
+              "headers": {
+                "Server": "httpd",
+                "Date": "Mon, 28 Dec 2026 11:03:43 GMT",
+                "Cache-Control": "no-cache",
+                "Pragma": "no-cache",
+                "Expires": "0",
+                "Content-Type": "text/html",
+                "Connection": "close"
+              },
+              "redirects": []
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "reach_authenticated_request",
+            "step_index": 1,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "host": "192.168.0.1",
+                "headers": {},
+                "body": "",
+                "auth": null
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<html>\n<head>\n<link rel=\"STYLESHEET\" type=\"text/css\" href=\"css_router.css\">\n<title>D-LINK CORPORATION, INC | WIRELESS ROUTER | LOGIN</title>\n<meta http-equiv=Content-Type content=\"text/html; charset=UTF-8\">\n<script type=\"text/javascript\" src=\"lang_en.js\"></script>\n<script language=\"Javascript\" src=\"public.js\"></script>\n<script language=\"JavaScript\">\nvar submit_button_flag = true;\nfunction encode_base64(psstr) {\nreturn encode(psstr,psstr.length); \n}\nfunction encode (psstrs, iLen) {\nvar map1=\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/\";\nvar oDataLen = (iLen*4+2)/3;\nvar oLen = ((iLen+2)/3)*4;\nvar out='';\nvar ip = 0;\nvar op = 0;\nwhile (ip < iLen) {\nvar xx = psstrs.charCodeAt(ip++);\nvar yy = ip < iLen ? psstrs.charCodeAt(ip++) : 0;\nvar zz = ip < iLen ? psstrs.charCodeAt(ip++) : 0;\nvar aa = xx >>> 2;\nvar bb = ((xx & 3) << 4) | (yy >>> 4);\nvar cc = ((yy & 0xf) << 2) | (zz >>> 6);\nvar dd = zz & 0x3F;\nout += map1.charAt(aa);\nop++;\nout += map1.charAt(bb);\nop++;\nout += op < oDataLen ? map1.charAt(cc) : '='; \nop++;\nout += op < oDataLen ? map1.charAt(dd) : '='; \nop++; \n}\nreturn out; \n}\nfunction check()\n{\nvar pwd=get_by_id(\"log_pass\").value;\nif(submit_button_flag){\nget_by_id(\"login_name\").value=encode_base64(get_by_id(\"login_n\").value); \nget_by_id(\"login_pass\").value=encode_base64(pwd); \nget_by_id(\"login_n\").value=get_by_id(\"login_name\").value; \nget_by_id(\"log_pass\").value=get_by_id(\"login_pass\").value; \nvar auth = \"0\";\nif (auth == 1){\nget_by_id(\"graph_id\").value=encode_base64(get_by_id(\"graph_id\").value);\nget_by_id(\"graph_code\").value=encode_base64(get_by_id(\"graph_code\").value);\n}\nsubmit_button_flag = false;\n}\nreturn true;\n}\nfunction chk_KeyValue(e){\nvar salt = \"4a6faa37\"\nif(browserName == \"Netscape\") { \nvar pKey=e.which; \n} \nif(browserName==\"Microsoft Internet Explorer\") { \nvar pKey=event.keyCode; \n} \nif(pKey==13){\nif(check()){\nsend_submit(\"form1\");\n}\n}\n}\nfunction AuthShow(){\nget_by_id(\"show_graph\").style.display = \"none\";\nget_by_id(\"show_graph2\").style.display = \"none\";\nvar auth = \"0\";\nif (auth == 1){\nget_by_id(\"show_graph\").style.display = \"\";\nget_by_id(\"show_graph2\").style.display = \"\";\n}\t\n}\nfunction ReLogin_Auth(){\nsend_submit(\"form2\");\n}\nfunction OnPageLoad(){\nvar check_login = get_by_id(\"alert_id\").value;\nif(check_login == 1){\nalert(li_alert_3);\nReLogin_Auth();\n}else if(check_login == 2){\nalert(li_alert_4);\nReLogin_Auth();\n}else{\n}\n}\nvar browserName = navigator.appName;\ndocument.onkeyup=chk_KeyValue;\n</script>\n</head>\n<body topmargin=\"1\" leftmargin=\"0\" rightmargin=\"0\" bgcolor=\"#757575\" onLoad=\"document.form1.log_pass.focus();\">\n<table border=0 cellspacing=0 cellpadding=0 align=center width=30>\n<tr>\n<td></td>\n</tr>\n<tr>\n<td>\n<div align=left>\n<table width=836 border=0 cellspacing=0 cellpadding=0 align=center>\n<tr>\n<td align=\"center\" valign=\"baseline\" bgcolor=\"#FFFFFF\">\n<table id=\"header_container\" border=\"0\" cellpadding=\"5\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td width=\"100%\">&nbsp;&nbsp;<script>show_words(TA2)</script>: <a href=\"http://support.dlink.com.tw/\">DIR-825</a></td>\n<td width=\"60%\">&nbsp;</td>\n<td align=\"right\" nowrap><script>show_words(TA3)</script>: B1 &nbsp;</td>\n<td align=\"right\" nowrap><script>show_words(sd_FWV)</script>: 2.10WW</td>\n<td>&nbsp;</td>\n<td>&nbsp;</td>\n</tr>\n</table></td>\n</tr>\n<tr>\n<td align=\"center\" valign=\"baseline\" bgcolor=\"#FFFFFF\">\n<div align=center>\n<table id=\"topnav_container\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td align=\"center\" valign=\"middle\"><img src=\"wlan_masthead.gif\" width=\"836\" height=\"92\"></td>\n</tr>\n</table>\n<br><br>\n<table width=\"650\" border=\"0\">\n<tr>\n<td height=\"10\">\n<div id=box_header>\n<H1 align=\"left\"><script>show_words(li_Login)</script></H1>\n<div align=\"left\">\n<script>show_words(li_intro)</script><p>\n<form name=\"form1\" id=\"form1\" action=\"login.cgi\" method=\"post\" onSubmit=\"return check();\">\n<input type=\"hidden\" id=\"html_response_page\" name=\"html_response_page\" value=\"login.asp\">\n<input type=\"hidden\" id=\"login_name\" name=\"login_name\">\n<input type=\"hidden\" id=\"login_pass\" name=\"login_pass\">\n<input type=\"hidden\" id=\"graph_id\" name=\"graph_id\" value=\"271f5\">\n<input type=\"hidden\" id=\"alert_id\" name=\"alert_id\" value=\"0\"> \n<table width=\"100%\" border=\"0\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\">\n<tr height=\"24\">\n<td width=\"30%\"></td>\n<td colspan=\"2\"><b><script>show_words(_username)</script> :&nbsp;</b>\n<select id=\"login_n\" name=\"login_n\">\n<option value=\"admin\"><script>show_words(_admin)</script></option>\n<option value=\"user\"><script>show_words(_user)</script></option>\n</select></td>\n</tr>\n<tr height=\"24\">\n<td width=\"30%\"></td>\n<td colspan=\"2\"><b><script>show_words(_password)</script> :&nbsp;</b>\n<input type=\"password\" id=\"log_pass\" name=\"log_pass\" value=\"\" tabindex=\"120\" /></td>\n</tr>\n<tr height=\"54\" id=\"show_graph\" style=\"display:yes\">\n<td width=\"30%\"></td>\n<td colspan=\"2\" width=\"280\"><b><script>show_words(_authword)</script>&nbsp;</b>\n<input type=\"password\" id=\"graph_code\" name=\"graph_code\" value=\"\" maxlength=\"8\" /></td>\n</tr>\n<tr id=\"show_graph2\" style=\"display:yes\">\n<td width=\"30%\"></td>\n<td width=\"90\" height=\"40\"><img src=\"auth.bmp\"></td>\n<td><input class=\"button_submit_padleft\" type=button name=Refresh id=Refresh value=\"\" onClick=\"ReLogin_Auth()\" style=\"width:120 \">\n<script>get_by_id(\"Refresh\").value = regenerate;</script></td>\n</tr>\n</table>\n<div align=\"center\"></div>\n<div align=\"center\"></div>\n<table width=\"100%\" border=\"0\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\">\n<tr>\n<td width=\"25%\"></td>\n<td width=\"90\"></td>\n<td><br>\n<input class=\"button_submit_padleft\" type=\"submit\" name=\"login\" id=\"login\" value=\"\" style=\"width:120 \">\n<script>get_by_id(\"login\").value = li_Log_In;</script>\n</td>\n</tr>\n</table>\n</form>\n</div>\n</div></td>\n</tr>\n</table>\n<form name=\"lang_form\" id=\"lang_form\" action=\"switch_language.cgi\" method=post>\n<input type=\"hidden\" id=\"html_response_lang\" name=\"html_response_lang\" value=\"login.asp\">\n<input type=\"hidden\" id=\"language\" name=\"language\" value= \"en\">\n<select name=\"site\" id=\"site\" style=\"vertical-align:top; height:20px; font-size:8pt;\" onChange=\"set_lang();\">\n<!--option value=\"de\"><script>show_words(DE)</script></option-->\n<option value=\"en\"><script>show_words(EN)</script></option>\n<option value=\"es\"><script>show_words(ES)</script></option>\n<!--option value=\"fr\"><script>show_words(FR)</script></option-->\n<!--option value=\"it\"><script>show_words(IT)</script></option-->\n</select>\n</form>\n<form name=\"form2\" id=\"form2\" action=\"relogin_auth.cgi\" method=\"post\"> \n<input type=\"hidden\" id=\"html_response_page\" name=\"html_response_page\" value=\"login.asp\">\n</form>\n<p>&nbsp;</p>\n</div></td>\n</tr>\n</table>\n</div>\n</td>\n</tr>\n<tr>\n<td bgcolor=\"#FFFFFF\"><table id=\"footer_container\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"836\" align=\"center\">\n<tr>\n<td width=\"125\" align=\"center\">&nbsp;&nbsp;<img src=\"wireless_tail.gif\" width=\"114\" height=\"35\"></td>\n<td width=\"10\">&nbsp;</td>\n<td>&nbsp;</td>\n<td>&nbsp;</td>\n</tr>\n</table></td>\n</tr>\n</table><br>\n<div id=\"copyright\">Copyright &copy; 2004-2010 D-Link Corporation, Inc.</div>\n</body>\n<script>\nAuthShow();\nget_lang();\nOnPageLoad();\n</script>\n</html>\n",
+              "headers": {
+                "Server": "httpd",
+                "Date": "Mon, 28 Dec 2026 11:03:43 GMT",
+                "Cache-Control": "no-cache",
+                "Pragma": "no-cache",
+                "Expires": "0",
+                "Content-Type": "text/html",
+                "Connection": "close"
+              },
+              "redirects": []
+            }
+          }
+        ],
+        "acceptance": {
+          "present": true,
+          "passed": false,
+          "checks": [
+            {
+              "kind": "http_last_status",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "kind": "http_last_body_not_contains",
+              "ok": false,
+              "detail": ""
+            }
+          ]
+        },
+        "process_tails": [
+          {
+            "pid": 525988,
+            "returncode": -15,
+            "output": ""
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"{'ok': True, 'status': 200, 'body': '<html>\\\\n<head>\\\\n<link rel=\\\"STYLESHEET\\\" type=\\\"text/css\\\" href=\\\"css_router.css\\\">\\\\n<title>D-LINK CORPORATION, INC | WIRELESS ROUTER | LOGIN</title>\\\\n<meta http-equiv=Content-Type content=\\\"text/html; charset=UTF-8\\\">\\\\n<script type=\\\"text/javascript\\\" src=\\\"lang_en.js\\\"></s\", \"failed_action\": null, \"status\": \"acceptance_failed\", \"step_kind\": \"http_request\"}",
+      "repeated_signature": false,
+      "repair_change": {
+        "changed_fields": [],
+        "changed_actions": [],
+        "single_point": false
+      }
+    },
+    {
+      "round": 3,
+      "adapter": {
+        "name": "mango_http_bootstrap_auth",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_http_root",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          },
+          {
+            "name": "check_login_page",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.asp",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create runtime directories required by the HTTP service and its PID file.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS",
+              "sbin/httpd",
+              "lib/libnvram.so"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_defaults",
+            "description": "Copy the stock NVRAM defaults into the runtime configuration location used by the firmware.",
+            "preconditions": [
+              "prepare_runtime_dirs"
+            ],
+            "effect": "Runtime NVRAM configuration is seeded from stock defaults.",
+            "steps": [
+              {
+                "kind": "copy_file",
+                "args": {
+                  "src": "etc/nvram.default",
+                  "dst": "var/etc/nvram.conf"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/nvram.default",
+              "bin/nvram"
+            ]
+          },
+          {
+            "name": "configure_lan_interface",
+            "description": "Create the LAN bridge interface with the stock LAN address and netmask before starting the HTTP service.",
+            "preconditions": [
+              "bootstrap_nvram_defaults"
+            ],
+            "effect": "The LAN interface br0 exists with 192.168.0.1/24.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.0.1/24"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/nvram.default",
+              "etc/rc.d/rc.bridge",
+              "etc/rc.d/rc.network"
+            ]
+          },
+          {
+            "name": "start_http_service",
+            "description": "Start the main HTTP daemon from its observed rootfs path and wait for its listening port.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "bootstrap_nvram_defaults",
+              "configure_lan_interface"
+            ],
+            "effect": "The HTTP service is running and listening on port 80.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/sbin/httpd"
+                  ],
+                  "env": {
+                    "PATH": "/bin:/sbin:/usr/bin:/usr/sbin:/etc/ath"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "etc/rc.d/rcS",
+              "sbin/httpd",
+              "lib/libnvram.so"
+            ]
+          },
+          {
+            "name": "reach_authenticated_request",
+            "description": "Submit the observed login form using the stock admin username and the observed base64-encoded form fields, then verify an authenticated request.",
+            "preconditions": [
+              "start_http_service"
+            ],
+            "effect": "An authenticated HTTP request is attempted against the main service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/login.cgi",
+                  "port": 80,
+                  "host": "192.168.0.1",
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "html_response_page=&login_name=YWRtaW4=&login_pass=&graph_id=&alert_id=&login_n=admin&log_pass=&graph_code=&login=Login",
+                  "auth": null
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "host": "192.168.0.1",
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "www/login.asp",
+              "etc/nvram.default",
+              "sbin/httpd"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          },
+          {
+            "kind": "http_last_body_not_contains",
+            "text": "login.cgi"
+          }
+        ]
+      },
+      "duplicate_adapter": true
+    }
+  ],
+  "repair_history": [
+    {
+      "round": 1,
+      "failure_signature": "{\"detail\": \"action[3] start_http_service step[0]: executable does not exist: /usr/sbin/httpd\", \"failed_action\": null, \"status\": \"preflight_failed\", \"step_kind\": null}",
+      "failed_action": null,
+      "status": "preflight_failed",
+      "repeated": false,
+      "runtime_probe": {
+        "id": "probe-2f15ab6c0e",
+        "fault_types": [
+          "executable_missing"
+        ],
+        "step_count": 4,
+        "missing_critical": 1,
+        "evidence": [
+          "LAN address evidence: 192.168.0.1"
+        ]
+      },
+      "repair_change": {
+        "changed_fields": [
+          "actions"
+        ],
+        "changed_actions": [
+          "start_http_service"
+        ],
+        "single_point": true
+      }
+    },
+    {
+      "round": 2,
+      "failure_signature": "{\"detail\": \"{'ok': True, 'status': 200, 'body': '<html>\\\\n<head>\\\\n<link rel=\\\"STYLESHEET\\\" type=\\\"text/css\\\" href=\\\"css_router.css\\\">\\\\n<title>D-LINK CORPORATION, INC | WIRELESS ROUTER | LOGIN</title>\\\\n<meta http-equiv=Content-Type content=\\\"text/html; charset=UTF-8\\\">\\\\n<script type=\\\"text/javascript\\\" src=\\\"lang_en.js\\\"></s\", \"failed_action\": null, \"status\": \"acceptance_failed\", \"step_kind\": \"http_request\"}",
+      "failed_action": null,
+      "status": "acceptance_failed",
+      "repeated": false,
+      "repair_change": {
+        "changed_fields": [],
+        "changed_actions": [],
+        "single_point": false
+      }
+    },
+    {
+      "round": 3,
+      "duplicate_adapter": true
+    }
+  ]
+}

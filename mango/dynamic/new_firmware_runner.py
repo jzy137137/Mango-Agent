@@ -149,6 +149,19 @@ def _dynamic_marker(function: str) -> str:
     return "m" + digest
 
 
+def _dynamic_marker_command(function: str, rootfs=None) -> str:
+    """Prefer touch when present; otherwise use a shell-builtin redirection."""
+    marker = _dynamic_marker(function)
+    if rootfs:
+        root = Path(rootfs)
+        for relative in ("bin/touch", "usr/bin/touch", "sbin/touch",
+                         "usr/sbin/touch"):
+            path = root / relative
+            if path.exists() or path.is_symlink():
+                return "touch " + marker
+    return "echo x>" + marker
+
+
 def _service_reachable(host, port, timeout=4.0):
     try:
         with socket.create_connection((str(host), int(port)),
@@ -243,7 +256,7 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
-                    "cmd": "touch " + _dynamic_marker(function),
+                    "cmd": _dynamic_marker_command(function, rootfs),
                     "check": _dynamic_marker(function),
                     "check_search": True,
                     **({"pre_requests": auth_pre} if auth_pre else {}),
@@ -341,7 +354,7 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
-                    "cmd": "touch " + _dynamic_marker(function),
+                    "cmd": _dynamic_marker_command(function, rootfs),
                     "check": _dynamic_marker(function),
                     "check_search": True,
                     **({"pre_requests": auth_pre} if auth_pre else {}),
@@ -420,7 +433,7 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
-                    "cmd": "touch " + _dynamic_marker(function),
+                    "cmd": _dynamic_marker_command(function, rootfs),
                     "check": _dynamic_marker(function),
                     "check_search": True,
                     **({"pre_requests": auth_pre} if auth_pre else {}),

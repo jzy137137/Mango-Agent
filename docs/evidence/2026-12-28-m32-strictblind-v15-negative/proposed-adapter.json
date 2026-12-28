@@ -1,0 +1,172 @@
+{
+  "name": "mango_httpd_bootstrap_auth",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "wait_path",
+      "args": {
+        "path": "/usr/bin/httpd",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_httpd_config",
+      "kind": "wait_path",
+      "args": {
+        "path": "/etc/whttpd.cnf",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_httpd_cert",
+      "kind": "wait_path",
+      "args": {
+        "path": "/etc/whttpd.pem",
+        "timeout": 5
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the runtime directories referenced by the firmware startup script.",
+      "preconditions": [],
+      "effect": "Ensures /tmp, /etc, and /var exist before starting the HTTP service.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc/init.d/rcS",
+        "/usr/etc/rcS"
+      ]
+    },
+    {
+      "name": "install_qemu_aarch64",
+      "description": "Copy the matching AArch64 static QEMU binary into the rootfs before executing target binaries.",
+      "preconditions": [
+        "Host provides qemu-aarch64-static."
+      ],
+      "effect": "Places /qemu-aarch64-static in the rootfs for chroot execution.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-aarch64-static",
+            "dst": "/qemu-aarch64-static"
+          }
+        }
+      ],
+      "evidence": [
+        "/usr/bin/httpd"
+      ]
+    },
+    {
+      "name": "start_httpd",
+      "description": "Start the main HTTP daemon using the observed launch command.",
+      "preconditions": [
+        "Runtime directories exist.",
+        "HTTP daemon binary and configuration are present."
+      ],
+      "effect": "Launches httpd in the background and creates its PID file.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/sh",
+              "-c",
+              "killall -9 httpd; httpd &"
+            ],
+            "env": {
+              "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "/usr/bin/commander",
+        "/etc/whttpd.cnf",
+        "/etc/whttpd.pem"
+      ]
+    },
+    {
+      "name": "verify_httpd_certificate",
+      "description": "Verify the HTTP daemon certificate using the observed commander command.",
+      "preconditions": [
+        "HTTP daemon certificate exists at /etc/whttpd.pem."
+      ],
+      "effect": "Confirms the certificate is valid before authenticated HTTP access.",
+      "steps": [
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/usr/bin/openssl",
+              "verify",
+              "/etc/whttpd.pem"
+            ],
+            "stdout_to": "/tmp/check_httpd_pem"
+          }
+        }
+      ],
+      "evidence": [
+        "/usr/bin/commander",
+        "/etc/whttpd.pem"
+      ]
+    },
+    {
+      "name": "reach_authenticated_http",
+      "description": "Send an authenticated HTTP request to the running HTTP service.",
+      "preconditions": [
+        "httpd is listening on port 80.",
+        "Certificate verification has completed."
+      ],
+      "effect": "Reaches an authenticated request against the main HTTP service.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {},
+            "body": "",
+            "auth": "admin"
+          }
+        }
+      ],
+      "evidence": [
+        "/usr/bin/commander",
+        "/etc/whttpd.cnf",
+        "/etc/whttpd.pem"
+      ]
+    }
+  ],
+  "other": {}
+}

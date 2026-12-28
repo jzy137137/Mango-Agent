@@ -1,5 +1,10 @@
 # M32 `sub_419930` 找回：相对 marker + rootfs 搜索（Round 14）
 
+> **Round 16 update**：相对 marker 策略保留，但 marker 命令改为 rootfs-aware：
+> 有 `touch` 用 `touch`，无 `touch`（如 DIR-825 busybox）才用 shell 内建
+> `echo x>marker`。受控 A/B 显示 M32 上 echo 的 `>` 不兼容 filename handler；
+> M32 v16 用 touch 恢复 2/2，v15 的 echo 运行保留为 1/2 负证据。
+
 日期：2026-12-28。
 
 ## 结论

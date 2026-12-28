@@ -1,0 +1,72 @@
+{
+  "schema": "mango-new-firmware-pipeline/1",
+  "stage": "runtime_repair_failed",
+  "status": "runtime_repair_failed",
+  "runtime_repair": {
+    "status": "duplicate_adapter",
+    "rounds": 3,
+    "elapsed_s": 40.7,
+    "repair_history": [
+      {
+        "round": 1,
+        "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"start_httpd\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+        "failed_action": "start_httpd",
+        "status": "step_failed",
+        "repeated": false,
+        "runtime_probe": {
+          "id": "probe-cc08a424b1",
+          "fault_types": [
+            "waiting_port"
+          ],
+          "step_count": 6,
+          "missing_critical": 2,
+          "evidence": [
+            "init/profile cp hint: /etc_ro",
+            "init/profile cp hint: /webroot_ro",
+            "LAN address evidence: 192.168.0.1"
+          ]
+        },
+        "repair_change": {
+          "changed_fields": [
+            "actions",
+            "probe"
+          ],
+          "changed_actions": [
+            "reach_authenticated_request",
+            "start_httpd"
+          ],
+          "single_point": false
+        }
+      },
+      {
+        "round": 2,
+        "failure_signature": "{\"detail\": \"TimeoutError: timed out\", \"failed_action\": \"reach_authenticated_request\", \"status\": \"step_failed\", \"step_kind\": \"http_request\"}",
+        "failed_action": "reach_authenticated_request",
+        "status": "step_failed",
+        "repeated": false,
+        "runtime_probe": {
+          "id": "probe-cc08a424b1",
+          "fault_types": [
+            "unclassified"
+          ],
+          "step_count": 6,
+          "missing_critical": 0,
+          "evidence": [
+            "init/profile cp hint: /etc_ro",
+            "init/profile cp hint: /webroot_ro",
+            "LAN address evidence: 192.168.0.1"
+          ]
+        },
+        "repair_change": {
+          "changed_fields": [],
+          "changed_actions": [],
+          "single_point": false
+        }
+      },
+      {
+        "round": 3,
+        "duplicate_adapter": true
+      }
+    ]
+  }
+}

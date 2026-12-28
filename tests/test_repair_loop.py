@@ -4,7 +4,8 @@ import unittest
 from pathlib import Path
 
 from mango.dynamic.repair_loop import (
-    AutoRepairLoop, build_repair_messages, failure_signature,
+    AutoRepairLoop, apply_acceptance_redirect_fallback,
+    apply_probe_critical_steps, build_repair_messages, failure_signature,
     probe_adoption_gaps,
 )
 
@@ -156,6 +157,155 @@ class TestAutoRepairLoop(unittest.TestCase):
                            ["runtime_probe"]["step_count"], 0)
         self.assertGreater(result["repair_history"][0]
                            ["runtime_probe"]["missing_critical"], 0)
+
+    def test_apply_probe_critical_steps_inserts_before_and_after_start(self):
+        adapter = {"name": "a", "actions": [
+            {"name": "prepare", "steps": [{"kind": "mkdir", "args": {}}]},
+            {"name": "start", "steps": [
+                {"kind": "start_process", "args": {"argv": ["/bin/httpd"]}}]},
+            {"name": "auth", "steps": [{"kind": "http_request", "args": {}}]},
+        ]}
+        steps = [
+            {"kind": "write_text", "args": {"path": "/dev/mtd3", "text": ""}},
+            {"kind": "start_process", "args": {"argv": ["/usr/sbin/csmanuds"]}},
+            {"kind": "wait_path", "args": {"path": "/tmp/csman/s"}},
+            {"kind": "ensure_dummy_interface",
+             "args": {"name": "br0", "cidr": "192.168.123.254/24"}},
+            {"kind": "wait_port", "args": {"port": 80,
+                                            "host": "192.168.123.254"}},
+        ]
+        new, meta = apply_probe_critical_steps(adapter, steps)
+        self.assertEqual(
+            [a["name"] for a in new["actions"]],
+            ["prepare", "probe_critical_steps", "start",
+             "probe_wait_for_http", "auth"])
+        self.assertEqual(meta["applied"], 5)
+        self.assertEqual(meta["before_main_start"], 4)
+        self.assertEqual(meta["after_main_start"], 1)
+        self.assertEqual(meta["main_action"], "start")
+        self.assertEqual([s["kind"] for s in new["actions"][1]["steps"]],
+                         ["write_text", "start_process", "wait_path",
+                          "ensure_dummy_interface"])
+        self.assertEqual(new["actions"][3]["steps"][0]["kind"], "wait_port")
+
+    def test_noop_repair_applies_deterministic_probe_critical_steps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = _probe_rootfs(tmp)
+            initial = {
+                "name": "bad", "goal": "g", "probe": [{"name": "p"}],
+                "actions": [{"name": "start", "steps": [
+                    {"kind": "start_process",
+                     "args": {"argv": ["/bin/httpd"]}}]}],
+            }
+            fail = {"status": "step_failed", "history": [
+                {"step": {"kind": "start_process",
+                          "args": {"argv": ["/bin/httpd"]}},
+                 "result": {"ok": False, "stderr": (
+                     "qemu-mips-static: /bin/httpd: Invalid ELF image for "
+                     "this architecture\n")}}]}
+            seen = []
+
+            def attempt(adapter):
+                seen.append(json.loads(json.dumps(adapter)))
+                if len(seen) == 1:
+                    return json.loads(json.dumps(fail))
+                return {"status": "accepted"}
+
+            loop = AutoRepairLoop(
+                Path(tmp) / "remote-rootfs",
+                {"facts": {}, "briefing": {},
+                 "service_script": "etc/init.d/rcS"},
+                initial, lambda *a, **k: json.dumps(initial),
+                max_rounds=3, attempt_fn=attempt, probe_rootfs=root)
+            result = loop.run()
+        self.assertEqual(result["status"], "accepted")
+        self.assertEqual(result["rounds"], 2)
+        self.assertEqual(len(seen), 2)
+        self.assertTrue(any(action.get("name") == "probe_critical_steps"
+                            for action in seen[1]["actions"]))
+        self.assertGreater(
+            result["repair_history"][0]["probe_fallback"]["applied"], 0)
+
+    def test_redirect_fallback_adds_observed_login_target(self):
+        adapter = {"name": "a", "actions": [
+            {"name": "start", "steps": [
+                {"kind": "start_process", "args": {"argv": ["/bin/httpd"]}}]},
+            {"name": "auth", "steps": [
+                {"kind": "http_request", "args": {
+                    "method": "POST", "path": "/login.cgi", "host": "192.168.0.1",
+                    "port": 80, "headers": {}, "body": "login_name=x"}},
+                {"kind": "http_request", "args": {
+                    "method": "GET", "path": "/", "host": "192.168.0.1",
+                    "port": 80, "headers": {}, "body": ""}},
+            ]},
+        ]}
+        result = {"status": "acceptance_failed", "history": [
+            {"action": "auth", "step": {"kind": "http_request", "args": {
+             "method": "POST", "path": "/login.cgi", "host": "192.168.0.1",
+             "port": 80}},
+             "result": {"body": "<script>document.location.href = "
+                                "'http://192.168.0.1/index.asp';</script>"}},
+            {"action": "auth", "step": {"kind": "http_request", "args": {
+             "method": "GET", "path": "/", "host": "192.168.0.1", "port": 80}},
+             "result": {"body": "<title>LOGIN</title>"}},
+        ]}
+        new, meta = apply_acceptance_redirect_fallback(adapter, result)
+        self.assertEqual(meta["applied"], 1)
+        self.assertEqual(meta["path"], "/index.asp")
+        self.assertEqual(new["actions"][-1]["steps"][0]["kind"], "http_request")
+        self.assertEqual(new["actions"][-1]["steps"][0]["args"]["path"],
+                         "/index.asp")
+        again, meta2 = apply_acceptance_redirect_fallback(new, result)
+        self.assertEqual(meta2["applied"], 0)
+        self.assertEqual(again["actions"], new["actions"])
+
+    def test_noop_repair_follows_observed_login_redirect(self):
+        initial = {
+            "name": "bad", "goal": "g", "probe": [{"name": "p"}],
+            "actions": [
+                {"name": "start", "steps": [
+                    {"kind": "start_process", "args": {"argv": ["/bin/httpd"]}}]},
+                {"name": "auth", "steps": [
+                    {"kind": "http_request", "args": {
+                        "method": "POST", "path": "/login.cgi",
+                        "host": "192.168.0.1", "port": 80, "headers": {},
+                        "body": "login_name=x"}},
+                    {"kind": "http_request", "args": {
+                        "method": "GET", "path": "/", "host": "192.168.0.1",
+                        "port": 80, "headers": {}, "body": ""}},
+                ]},
+            ],
+        }
+        fail = {"status": "acceptance_failed", "history": [
+            {"action": "auth", "step": {"kind": "http_request", "args": {
+             "method": "POST", "path": "/login.cgi", "host": "192.168.0.1",
+             "port": 80}},
+             "result": {"body": "<script>document.location.href = "
+                                "'http://192.168.0.1/index.asp';</script>"}},
+            {"action": "auth", "step": {"kind": "http_request", "args": {
+             "method": "GET", "path": "/", "host": "192.168.0.1", "port": 80}},
+             "result": {"body": "<title>LOGIN</title>"}},
+        ]}
+        seen = []
+
+        def attempt(adapter):
+            seen.append(json.loads(json.dumps(adapter)))
+            if len(seen) == 1:
+                return json.loads(json.dumps(fail))
+            return {"status": "accepted"}
+
+        loop = AutoRepairLoop(
+            Path("/tmp/not-created"), {"facts": {}, "briefing": {}},
+            initial, lambda *a, **k: json.dumps(initial), max_rounds=3,
+            attempt_fn=attempt)
+        result = loop.run()
+        self.assertEqual(result["status"], "accepted")
+        self.assertEqual(result["rounds"], 2)
+        self.assertEqual(seen[1]["actions"][-1]["name"],
+                         "probe_follow_login_redirect")
+        self.assertEqual(
+            result["repair_history"][0]["redirect_fallback"]["path"],
+            "/index.asp")
 
     def test_probe_adoption_gaps_list_missing_structural_steps(self):
         probe_steps = [

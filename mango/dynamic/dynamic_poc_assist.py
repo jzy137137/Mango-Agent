@@ -23,6 +23,7 @@ from pathlib import Path
 
 from mango.dynamic.request_oracle import classify_attempt, schema_hints
 from mango.dynamic import path_priority
+from mango.dynamic import poc_build
 from mango.dynamic.dynamic_coverage_feedback import input_dependency_signal
 
 SCHEMA = "mango-poc-assist/1"
@@ -164,7 +165,8 @@ def build_messages(folder, result: dict, report: dict, *, max_candidates: int = 
         "existing_attempts": _attempts(result),
         "reachability": _reach_summary(folder, result.get("chain_index")),
         "allowed_params": _allowed_params(result),
-        "probe_command": measurements.get("cmd") if category in ("ci", "cmd") else "",
+        "probe_command": measurements.get("cmd") if (
+            poc_build.is_command_category(category)) else "",
         "max_candidates": max_candidates,
         "max_value_len": max_value_len,
         "existing_verdict": result.get("verdict"),

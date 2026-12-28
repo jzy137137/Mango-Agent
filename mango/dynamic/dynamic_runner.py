@@ -954,6 +954,46 @@ def _queue_chains(report: dict, only: str | None) -> tuple[list[dict], list[dict
     return selected, skipped
 
 
+def _load_page_forms(rootfs: str | None) -> dict:
+    if not rootfs:
+        return {}
+    try:
+        from mango.analysis import page_endpoint_analysis
+        forms = page_endpoint_analysis.scan_forms(rootfs)
+    except Exception:                                      # noqa: BLE001
+        return {}
+    out = {}
+    for form in forms:
+        endpoint = str(form.get("endpoint") or "")
+        if endpoint:
+            out.setdefault(endpoint, []).append(form)
+    return out
+
+
+def _companion_fields_for(forms_by_endpoint: dict, endpoint_uri: str,
+                          tainted_param: str) -> dict:
+    if not forms_by_endpoint or not endpoint_uri or not tainted_param:
+        return {}
+    try:
+        from mango.analysis import page_endpoint_analysis
+        uri = page_endpoint_analysis.normalize_endpoint(endpoint_uri)
+    except Exception:                                      # noqa: BLE001
+        return {}
+    needle = str(tainted_param).lower()
+    for form in forms_by_endpoint.get(uri) or []:
+        params = {str(name).lower() for name in form.get("fields") or []}
+        if needle not in params:
+            continue
+        defaults = {
+            str(name): str(value)
+            for name, value in (form.get("hidden_defaults") or {}).items()
+            if str(name).lower() != needle and str(value)
+        }
+        if defaults:
+            return defaults
+    return {}
+
+
 def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
               port: int = 80, arch: str | None = None, cmd: str | None = None,
               check: str | None = None, check_search: bool = False,
@@ -1077,6 +1117,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                    if check and not check_search else None)
     effect_search = check if check_search else None
     effective_port = session.port if session is not None else port
+    page_forms = _load_page_forms(rootfs)
 
     if one_shot and session is not None:
         # 每个载荷各自起服务时，先释放对照组占用的端口，否则后面的
@@ -1094,7 +1135,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
             adapted = poc_build.adapt_chain(chain, function, address,
                                             page_params=(endpoint or {}).get("params"))
             category = str(adapted.get("sink_category") or "").lower()
-            can_exec = bool(cmd) and category in ("ci", "cmd")
+            can_exec = bool(cmd) and poc_build.is_command_category(category)
             recipe = (trigger_recipes.select_recipe_for_queue(recipes, item["queue"])
                       if trigger_recipes is not None else None)
             build_endpoint = endpoint
@@ -1138,9 +1179,13 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                 raw_requests[0]["sink_category"] = category
                 requests = [_with_auth(request, request_auth) for request in raw_requests]
             else:
+                companion_fields = _companion_fields_for(
+                    page_forms, (build_endpoint or {}).get("uri"),
+                    adapted.get("source_param"))
                 requests = [_with_auth(request, request_auth) for request in
                             poc_build.build_requests(adapted, build_endpoint,
-                                                     port=effective_port, host=host, cmd=cmd)]
+                                                     port=effective_port, host=host, cmd=cmd,
+                                                     companion_fields=companion_fields)]
             rows = []
             for request in requests[:max_payloads]:
                 if dry_run:

@@ -155,6 +155,27 @@ Round 15 回归：
 - 归档：`ac20-v11-validate.json`、`ac20-v11-truth.json`、
   `m32-v11-validate.json`、`m32-v11-truth.json`
 
+Round 16 的 DIR-825 strict profile-less v10（cmdi 别名 + companion fields +
+rootfs-aware marker）：
+
+- `validate`：`ok=true / blind_evidence=true / 4 records / 2 positive`
+- `truth`（`data/truth-dir825.json`）：`positive_truth=4, tested_truth=4, tp=2,
+  fn=2, recall=0.5, precision=null`；命中 `sub_413C60`、`sub_414134`
+- 归档：`dir825-v10-validate.json`、`dir825-v10-truth.json`
+
+Round 16 回归与负证据：
+
+- AC20 v15：`ok=true / blind_evidence=true / 11 records / 7 positive`；truth
+  `tested_truth=11, tp=7, recall=0.6364, precision=null`
+- M32 v16：`ok=true / blind_evidence=true / 2 records / 2 positive`；truth
+  `tested_truth=2, tp=2, recall=1.0, precision=null`
+- M32 v15（echo marker，负证据）：`ok=true / blind_evidence=true /
+  2 records / 1 positive`；truth `tested_truth=2, tp=1, recall=0.5,
+  precision=null`
+- 归档：`ac20-v15-validate.json`、`ac20-v15-truth.json`、
+  `m32-v16-validate.json`、`m32-v16-truth.json`、
+  `m32-v15-validate.json`、`m32-v15-truth.json`
+
 Round 8 的 DIR-825 strict profile-less v1/v2/v3 也通过 validator：
 
 - v3：`ok=true / blind_evidence=true / record_count=4 / positive_count=0`

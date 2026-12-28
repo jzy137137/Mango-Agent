@@ -193,6 +193,22 @@ class TestAdapterHostPort(unittest.TestCase):
         self.assertNotIn("\\", one)
         self.assertNotEqual(one, two)
 
+    def test_dynamic_marker_command_uses_shell_builtin(self):
+        command = new_firmware_runner._dynamic_marker_command("sub_413C60")
+        marker = new_firmware_runner._dynamic_marker("sub_413C60")
+        self.assertEqual(command, "echo x>" + marker)
+        self.assertNotIn("touch", command)
+
+    def test_dynamic_marker_command_prefers_existing_touch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "bin").mkdir()
+            (root / "bin/touch").write_bytes(b"x")
+            command = new_firmware_runner._dynamic_marker_command(
+                "sub_419930", root)
+        self.assertEqual(
+            command, "touch " + new_firmware_runner._dynamic_marker("sub_419930"))
+
     def test_auth_pre_requests_only_for_login_post_sequence(self):
         adapter = {"actions": [
             {"name": "request_login_page", "steps": [

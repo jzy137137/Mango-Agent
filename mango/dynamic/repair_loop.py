@@ -6,7 +6,9 @@ import time
 import copy
 import hashlib
 import os
+import re
 from pathlib import Path
+from urllib.parse import urljoin, urlsplit
 
 from mango.dynamic.adapter_composer import SYSTEM_PROMPT
 from mango.dynamic.analyst_roles import diagnose_fault
@@ -190,6 +192,145 @@ def probe_adoption_gaps(probe_steps, adapter: dict) -> list[dict]:
         seen.add(key)
         gaps.append(step)
     return gaps[:12]
+
+
+def _unique_action_name(actions: list[dict], base: str) -> str:
+    names = {str(a.get("name") or "") for a in actions if isinstance(a, dict)}
+    if base not in names:
+        return base
+    index = 2
+    while f"{base}_{index}" in names:
+        index += 1
+    return f"{base}_{index}"
+
+
+def apply_probe_critical_steps(adapter: dict, missing_steps) -> tuple[dict, dict]:
+    """Deterministically merge structural probe gaps after a no-op model repair."""
+    steps = [copy.deepcopy(step) for step in (missing_steps or [])
+             if isinstance(step, dict)]
+    if not steps:
+        return adapter, {"applied": 0, "reason": "no missing critical steps"}
+    actions = [copy.deepcopy(action) for action in
+               ((adapter or {}).get("actions") or [])]
+    start_indexes = [
+        index for index, action in enumerate(actions)
+        if any(step.get("kind") == "start_process"
+               for step in (action.get("steps") or []))
+    ]
+    if not start_indexes:
+        return adapter, {"applied": 0, "reason": "no existing start_process action"}
+    main_index = max(start_indexes)
+    main_action = actions[main_index].get("name")
+    before = [step for step in steps if step.get("kind") != "wait_port"]
+    after = [step for step in steps if step.get("kind") == "wait_port"]
+    new_actions = list(actions)
+    if before:
+        name = _unique_action_name(new_actions, "probe_critical_steps")
+        new_actions.insert(main_index, {
+            "name": name,
+            "description": "Apply deterministic runtime-probe structural steps "
+                           "before the main service starts.",
+            "preconditions": [],
+            "effect": "probe missing critical steps applied",
+            "steps": before,
+            "evidence": [],
+        })
+        main_index += 1
+    if after:
+        name = _unique_action_name(new_actions, "probe_wait_for_http")
+        new_actions.insert(main_index + 1, {
+            "name": name,
+            "description": "Wait for the HTTP service after its main start step.",
+            "preconditions": [],
+            "effect": "HTTP service reachability wait applied",
+            "steps": after,
+            "evidence": [],
+        })
+    new_adapter = dict(adapter or {})
+    new_adapter["actions"] = new_actions
+    meta = {
+        "applied": len(before) + len(after),
+        "before_main_start": len(before),
+        "after_main_start": len(after),
+        "main_action": main_action,
+        "kinds": [str(step.get("kind") or "") for step in steps],
+    }
+    return new_adapter, meta
+
+
+_JS_REDIRECT_RE = re.compile(
+    r'''(?:document\.)?location(?:\s*\.\s*href)?\s*=\s*['"]([^'"]+)['"]'''
+    r'''|location\s*\.\s*replace\s*\(\s*['"]([^'"]+)['"]''', re.I)
+
+
+def _last_js_redirect(result: dict) -> dict | None:
+    for item in reversed(result.get("history") or []):
+        if (item.get("step") or {}).get("kind") != "http_request":
+            continue
+        response = item.get("result") or {}
+        body = str(response.get("body") or "") if isinstance(response, dict) else ""
+        if not body:
+            continue
+        match = _JS_REDIRECT_RE.search(body)
+        if not match:
+            continue
+        target = match.group(1) or match.group(2) or ""
+        args = (item.get("step") or {}).get("args") or {}
+        host = str(args.get("host") or "127.0.0.1")
+        port = int(args.get("port") or 80)
+        parsed = urlsplit(urljoin(f"http://{host}:{port}/", target))
+        if parsed.scheme not in ("http", "https"):
+            continue
+        if parsed.hostname and parsed.hostname != host:
+            continue
+        path = parsed.path or "/"
+        if parsed.query:
+            path += "?" + parsed.query
+        if not path.startswith("/"):
+            path = "/" + path
+        return {"path": path, "host": host, "port": port,
+                "target": target, "source_action": item.get("action")}
+    return None
+
+
+def apply_acceptance_redirect_fallback(adapter: dict,
+                                        result: dict) -> tuple[dict, dict]:
+    if result.get("status") != "acceptance_failed":
+        return adapter, {"applied": 0, "reason": "not acceptance_failed"}
+    redirect = _last_js_redirect(result)
+    if not redirect:
+        return adapter, {"applied": 0, "reason": "no JS redirect target"}
+    actions = [copy.deepcopy(action) for action in
+               ((adapter or {}).get("actions") or [])]
+    last_http = None
+    for action in actions:
+        for step in action.get("steps") or []:
+            if step.get("kind") == "http_request":
+                last_http = step
+    if last_http:
+        args = last_http.get("args") or {}
+        if (str(args.get("method") or "GET").upper() == "GET"
+                and str(args.get("path") or "") == redirect["path"]):
+            return adapter, {"applied": 0, "reason": "redirect already requested"}
+    name = _unique_action_name(actions, "probe_follow_login_redirect")
+    actions.append({
+        "name": name,
+        "description": "Follow the JS login redirect observed in the last HTTP response.",
+        "preconditions": [],
+        "effect": "authenticated redirect target requested",
+        "steps": [{"kind": "http_request", "args": {
+            "method": "GET", "path": redirect["path"], "port": redirect["port"],
+            "host": redirect["host"], "headers": {}, "body": "", "auth": None,
+        }}],
+        "evidence": [],
+    })
+    new_adapter = dict(adapter or {})
+    new_adapter["actions"] = actions
+    return new_adapter, {
+        "applied": 1, "action": name, "path": redirect["path"],
+        "target": redirect["target"],
+        "source_action": redirect.get("source_action"),
+    }
 
 
 def adapter_fingerprint(adapter: dict) -> str:
@@ -466,6 +607,29 @@ class AutoRepairLoop:
             if not change["single_point"]:
                 self.log("[repair-loop] multi-point repair: " +
                          ", ".join(change["changed_fields"]))
+            if (adapter_fingerprint(repaired) == fingerprint
+                    and probe and probe.get("missing_critical_steps")):
+                fallback, fallback_meta = apply_probe_critical_steps(
+                    repaired, probe["missing_critical_steps"])
+                if adapter_fingerprint(fallback) != fingerprint:
+                    self.log(
+                        "[repair-loop] model returned no change; applying "
+                        f"{fallback_meta.get('applied', 0)} deterministic probe "
+                        "critical steps")
+                    self.repair_history[-1]["probe_fallback"] = fallback_meta
+                    self.trace[-1]["probe_fallback"] = fallback_meta
+                    repaired = fallback
+            if (adapter_fingerprint(repaired) == fingerprint
+                    and result.get("status") == "acceptance_failed"):
+                fallback, fallback_meta = apply_acceptance_redirect_fallback(
+                    repaired, result)
+                if adapter_fingerprint(fallback) != fingerprint:
+                    self.log(
+                        "[repair-loop] model returned no change; following "
+                        f"observed JS login redirect {fallback_meta.get('path')}")
+                    self.repair_history[-1]["redirect_fallback"] = fallback_meta
+                    self.trace[-1]["redirect_fallback"] = fallback_meta
+                    repaired = fallback
             adapter = repaired
         return {"status": "budget_exhausted", "rounds": len(self.trace),
                 "elapsed_s": round(time.time() - started, 1),

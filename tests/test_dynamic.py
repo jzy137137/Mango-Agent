@@ -7,6 +7,7 @@ import socket
 import sys
 import tempfile
 import unittest
+import urllib.parse
 from unittest.mock import Mock, patch
 
 from mango.dynamic import dynamic_rules
@@ -118,6 +119,32 @@ class TestPocBuild(unittest.TestCase):
     def test_command_payload_closes_quote(self):
         adapted = poc_build.adapt_chain(
             chain(sink="system", category="ci"), "formX")
+        requests = poc_build.build_requests(adapted, port=80, cmd="id")
+        self.assertTrue(any("'$(id)'" in request["value"] for request in requests))
+
+    def test_companion_fields_are_added_to_form_body(self):
+        adapted = poc_build.adapt_chain(
+            chain(sink="system", category="cmdi"), "formX")
+        requests = poc_build.build_requests(
+            adapted, {"uri": "/set_sta_enrollee_pin.cgi"}, port=80,
+            cmd="id", companion_fields={
+                "html_response_page": "index.asp",
+                "reboot_type": "none",
+                "list": "must-be-replaced",
+            })
+        parsed = urllib.parse.parse_qs(requests[0]["body"])
+        self.assertEqual(parsed["html_response_page"], ["index.asp"])
+        self.assertEqual(parsed["reboot_type"], ["none"])
+        self.assertEqual(len(parsed["list"]), 1)
+        self.assertNotEqual(parsed["list"], ["must-be-replaced"])
+        self.assertEqual(requests[0]["companion_fields"],
+                         ["html_response_page", "reboot_type"])
+
+    def test_cmdi_alias_uses_command_payloads(self):
+        self.assertTrue(poc_build.is_command_category("cmdi"))
+        self.assertIn(";id;", poc_build.payloads("cmdi"))
+        adapted = poc_build.adapt_chain(
+            chain(sink="system", category="cmdi"), "formX")
         requests = poc_build.build_requests(adapted, port=80, cmd="id")
         self.assertTrue(any("'$(id)'" in request["value"] for request in requests))
 
@@ -403,6 +430,52 @@ class TestRunner(unittest.TestCase):
         self.assertEqual(item["verdict"], "dynamic_confirmed")
         self.assertEqual(item["rows"][-1]["result"]["status"], "exec-confirmed")
         self.assertEqual(item["rows"][-1]["result"]["effect"], "pwned")
+
+    def test_cmdi_sink_category_is_executable(self):
+        effect = self.folder / "pwned_cmdi"
+        with patch.object(dynamic_runner, "find_runtime", return_value=self.runtime()), \
+                patch.object(dynamic_runner, "ServiceSession", FakeSession):
+            FakeSession.start_ok, FakeSession.control, FakeSession.effect = True, "no-crash", str(effect)
+            result = dynamic_runner.run_queue(
+                self.report(chain_value=chain(sink="system", category="cmdi")),
+                str(self.binary), cmd="id", check=str(effect), log=lambda *_: None)
+        item = result["results"][0]
+        self.assertEqual(item["verdict"], "dynamic_confirmed")
+        self.assertEqual(item["rows"][-1]["result"]["status"], "exec-confirmed")
+        self.assertEqual(item["rows"][-1]["result"]["effect"], "pwned")
+
+    def test_dynamic_request_merges_static_form_companions(self):
+        (self.folder / "www").mkdir()
+        (self.folder / "www/do_wps.asp").write_text(
+            '<form method="post" action="set_sta_enrollee_pin.cgi">'
+            '<input type="hidden" name="html_response_page" value="do_wps_save.asp">'
+            '<input type="hidden" name="reboot_type" value="none">'
+            '<input type="text" name="wps_sta_enrollee_pin">'
+            '</form>', encoding="utf-8")
+        report = self.report(chain_value=chain(
+            source_api="get_cgi", source_args=['"wps_sta_enrollee_pin"'],
+            sink="system", category="cmdi"))
+        report["endpoints"] = [{
+            "endpoint": "set_sta_enrollee_pin.cgi", "handler": "formX",
+            "handler_address": "0x1000", "mapping_status": "found",
+            "method": "registration",
+            "evidence": {"matching_parameters": ["wps_sta_enrollee_pin"]},
+        }]
+        report["dynamic_queue"][0].update({
+            "source": "get_cgi", "source_param": "wps_sta_enrollee_pin",
+            "sink": "system"})
+        with patch.object(dynamic_runner, "find_runtime",
+                          return_value=self.runtime()):
+            result = dynamic_runner.run_queue(
+                report, str(self.binary), rootfs=str(self.folder),
+                cmd="touch marker", dry_run=True, log=lambda *_: None)
+        request = result["results"][0]["rows"][0]["req"]
+        parsed = urllib.parse.parse_qs(request["body"])
+        self.assertEqual(parsed["html_response_page"], ["do_wps_save.asp"])
+        self.assertEqual(parsed["reboot_type"], ["none"])
+        self.assertIn("wps_sta_enrollee_pin", parsed)
+        self.assertEqual(request["companion_fields"],
+                         ["html_response_page", "reboot_type"])
 
     def test_check_search_finds_marker_in_unknown_cwd(self):
         effect = self.folder / "www" / "m1234567890"

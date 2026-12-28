@@ -19,6 +19,13 @@ _INPUT = re.compile(r'''<(?:input|select|textarea|button)\b[^>]*?name\s*=\s*["']
 _GOFORM = re.compile(r'''["']?(/?goform/[A-Za-z0-9_.\-]+)''', re.I)
 _CGI = re.compile(r'''["']([^"'\s]*?/(?:cgi-bin/)?[\w\-]+\.cgi)(?:\?([^"'\s]*))?["']''', re.I)
 _QUERY_KEY = re.compile(r'([A-Za-z_][\w\-]{0,40})=')
+_FORM_BLOCK = re.compile(r'<form\b([^>]*)>(.*?)</form>', re.I | re.S)
+_FORM_INPUT = re.compile(
+    r'<(?:input|select|textarea|button)\b[^>]*>', re.I)
+_FORM_ATTR = re.compile(
+    r'''([A-Za-z_:][-\w:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))''')
+_SENSITIVE_FIELD = re.compile(
+    r'(pass|pwd|token|csrf|session|auth|captcha|nonce|secret)', re.I)
 
 
 def normalize_endpoint(value: str) -> str:
@@ -106,6 +113,73 @@ def scan(rootfs: str | Path, max_files: int = MAX_FILES) -> list[dict]:
                 if key not in seen:
                     seen.add(key)
                     found.append({**item, 'file': path.relative_to(root).as_posix()})
+            count += 1
+            if count >= max_files:
+                return found
+    return found
+
+
+def _attrs(text: str) -> dict:
+    out = {}
+    for match in _FORM_ATTR.finditer(text):
+        value = match.group(2)
+        if value is None:
+            value = match.group(3)
+        if value is None:
+            value = match.group(4)
+        out[match.group(1).lower()] = value or ""
+    return out
+
+
+def scan_forms(rootfs: str | Path, max_files: int = MAX_FILES) -> list[dict]:
+    """Extract form parameters and static hidden-field defaults for companions."""
+    root = Path(rootfs).resolve()
+    found, seen, count = [], set(), 0
+    for base, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs if d not in {'proc', 'sys', 'dev', 'tmp'}]
+        for filename in files:
+            path = Path(base) / filename
+            if path.suffix.lower() not in PAGE_EXT:
+                continue
+            try:
+                if path.stat().st_size > MAX_FILE_BYTES:
+                    continue
+                text = path.read_text(encoding='utf-8', errors='replace')
+            except OSError:
+                continue
+            for form in _FORM_BLOCK.finditer(text):
+                form_attrs = _attrs(form.group(1))
+                action = normalize_endpoint(form_attrs.get('action') or '')
+                if not action:
+                    continue
+                params, defaults = [], {}
+                for tag in _FORM_INPUT.findall(form.group(2)):
+                    attrs = _attrs(tag)
+                    name = attrs.get('name') or attrs.get('id')
+                    if not name:
+                        continue
+                    if name not in params:
+                        params.append(name)
+                    if (attrs.get('type') or 'text').lower() != 'hidden':
+                        continue
+                    if _SENSITIVE_FIELD.search(name):
+                        continue
+                    value = attrs.get('value') or ''
+                    if (not value or any(marker in value
+                                         for marker in ('<%', '{{', '${'))):
+                        continue
+                    defaults[name] = value[:200]
+                key = (action, tuple(params))
+                if key in seen:
+                    continue
+                seen.add(key)
+                found.append({
+                    'endpoint': action,
+                    'method': (form_attrs.get('method') or 'get').upper(),
+                    'fields': params[:60],
+                    'hidden_defaults': defaults,
+                    'file': path.relative_to(root).as_posix(),
+                })
             count += 1
             if count >= max_files:
                 return found

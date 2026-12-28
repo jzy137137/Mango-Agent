@@ -5,6 +5,11 @@
 > 4 records / 1 positive，truth tested 4 / tp 1 / recall 0.25。详见
 > [proc 挂载与登录表单线索](2026-12-28-DIR825-Proc-Mount-And-Login-Hints.md)。
 
+> **Round 16 update**：DIR-825 strict profile-less v10 已达到 4 records /
+> 2 positive，truth tested 4 / tp 2 / recall 0.5；剩余 `sub_413868`（8B）和
+> `set_basic_api`（跨 report 服务死亡）。见
+> [Round 16 文档](2026-12-28-DIR825-Truth-Recall-2of4-And-Repair-Fallbacks.md)。
+
 日期：2026-12-28。
 
 ## 1. truth-dir825 落地

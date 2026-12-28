@@ -1,0 +1,1001 @@
+{
+  "staged": {
+    "service_script": "etc_ro/init.d/rcS",
+    "text_chars": 2005,
+    "text_truncated": false,
+    "facts": {
+      "service_binary": null,
+      "library_paths": [],
+      "sourced_files": [],
+      "config_files": [
+        "/etc/mdev.conf",
+        "/proc/sys/kernel/hotplug",
+        "/proc/km/wan_interface",
+        "/proc/watchdog_cmd",
+        "/proc/fast_l2/br_enable"
+      ],
+      "runtime_dirs": [
+        "/var/",
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/etc/udhcpc",
+        "/var/debug",
+        "/tmp",
+        "/dev",
+        "/dev/pts",
+        "/var/ppp"
+      ],
+      "syscfg_keys": [],
+      "admin_auth_related": [],
+      "missing_paths": [
+        "/var/",
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/etc/udhcpc",
+        "/var/debug",
+        "/dev/pts",
+        "/var/ppp"
+      ],
+      "service_entrypoints": [
+        "/etc/gpio_conf",
+        "logdebug &"
+      ],
+      "notes": [
+        "mount -t ramfs none /var/",
+        "cp -rf /etc_ro/* /etc/",
+        "cp -rf /webroot_ro/* /webroot/",
+        "umount -f /tmp",
+        "mount -t tmpfs none /tmp -o size=3M",
+        "mount -a",
+        "mount -t ramfs /dev",
+        "mount -t devpts devpts /dev/pts",
+        "mdev -s",
+        "echo '/sbin/mdev' > /proc/sys/kernel/hotplug",
+        "echo 'sd[a-z][0-9] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH' >> /etc/mdev.conf",
+        "echo '-sd[a-z] 0:0 0660 $/usr/sbin/usb_down.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+        "echo 'sd[a-z] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+        "echo '.* 0:0 0660 */usr/sbin/IppPrint.sh $ACTION $INTERFACE'>> /etc/mdev.conf",
+        "insmod /lib/modules/gpio.ko",
+        "insmod /lib/modules/phy_check.ko",
+        "insmod /lib/modules/fastnat.ko",
+        "insmod /lib/modules/kmbase.ko",
+        "echo \"add;Wire:eth1\" > /proc/km/wan_interface",
+        "insmod /lib/modules/fast_l2.ko",
+        "insmod /lib/modules/bm.ko",
+        "insmod /lib/modules/mac_filter.ko",
+        "insmod /lib/modules/privilege_ip.ko",
+        "insmod /lib/modules/nos.ko",
+        "insmod /lib/modules/mac_group.ko",
+        "insmod /lib/modules/url_filter.ko",
+        "insmod /lib/modules/dnsredirect.ko",
+        "insmod /lib/modules/autodiscover.ko",
+        "insmod /lib/modules/kmwdog.ko",
+        "echo \"enable 1 interval 30\" >/proc/watchdog_cmd",
+        "echo 1 > /proc/fast_l2/br_enable",
+        "chmod +x /etc/mdev.conf",
+        "Commented-out insmod lines: ai.ko, ip_mac_bind.ko, loadbalance.ko, app_filter.ko, port_filter.ko, arp_fence.ko, ddos_ip_fence.ko",
+        "Commented-out mdev.conf rules for autoUsb.sh, DelUsb.sh, IppPrint.sh, wds.sh"
+      ]
+    },
+    "other": {},
+    "status": "facts_extracted",
+    "elapsed_s": 6.3,
+    "briefing": {
+      "all_files_count": 644,
+      "init_scripts": [],
+      "dangling_symlinks": [],
+      "system_defaults_admin_lines": [],
+      "jnap_action_urls": [],
+      "rc_scripts": [],
+      "etc_ro_init_scripts": [
+        "etc_ro/init.d/rcS"
+      ],
+      "inittab_lines": [],
+      "inittab_sysinit_paths": [],
+      "startup_candidates": [
+        {
+          "path": "etc_ro/init.d/rcS",
+          "name": "rcS",
+          "sources": [
+            "alternate_init.d",
+            "etc_ro/init.d"
+          ],
+          "score": 4,
+          "reasons": [
+            "main-init-name",
+            "content:web"
+          ],
+          "exists": true
+        }
+      ],
+      "runtime_profiles": [],
+      "network_host_hints": [
+        {
+          "host": "10.10.10.10",
+          "source": "webroot_ro/default.cfg",
+          "key": "dns.ali.lanip",
+          "line": 473
+        },
+        {
+          "host": "192.168.10.1",
+          "source": "webroot_ro/default.cfg",
+          "key": "lan.gst.1.ip",
+          "line": 533
+        },
+        {
+          "host": "192.168.0.1",
+          "source": "webroot_ro/default.cfg",
+          "key": "lan.ip",
+          "line": 535
+        }
+      ],
+      "binary_http_hints": [
+        {
+          "path": "bin/business_proc",
+          "text": "killall -9 httpd"
+        },
+        {
+          "path": "bin/dhttpd",
+          "text": "killall -9 dhttpd"
+        },
+        {
+          "path": "bin/dhttpd",
+          "text": "httpd -> Term_Sig_entry [%d]..."
+        },
+        {
+          "path": "bin/dhttpd",
+          "text": "httpd -> Bad_Sig_entry [%d]..."
+        },
+        {
+          "path": "bin/httpd",
+          "text": "callback_dhttpd"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "httpd listen ip = %s port = %d"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "%s %d: httpd exception handle#######the socket is error, shutdown it, sock = %d###"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "[httpd][debug]----------------------------%s,%d"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "/etc/httpd.pid"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "httpd -> Term_Sig_entry [%d]..."
+        },
+        {
+          "path": "bin/httpd",
+          "text": "httpd -> Bad_Sig_entry [%d]..."
+        },
+        {
+          "path": "bin/httpd",
+          "text": "/home/work/workspace/AC23_TDE/prod/httpd/11ac/cgi/lan_dhcp_clients.c"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "/home/work/workspace/AC23_TDE/prod/httpd/11ac/cgi/system_log.c"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "/home/work/workspace/AC23_TDE/prod/httpd/11ac/cgi/upload.c"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "/home/work/workspace/AC23_TDE/prod/httpd/11ac/cgi/cgi_utils.c"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "[httpd] Device id is NULL!"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "/home/work/workspace/AC23_TDE/prod/httpd/11ac/cgi/cgi_ipv6.c"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "httpd.debug"
+        },
+        {
+          "path": "bin/netctrl",
+          "text": "before_fastseting_httpd_status_check"
+        },
+        {
+          "path": "bin/netctrl",
+          "text": "dhttpd_wan_startpage"
+        }
+      ],
+      "elf_arch_hints": [
+        {
+          "path": "bin/busybox",
+          "arch": "MIPS-32-little-endian"
+        },
+        {
+          "path": "bin/dhttpd",
+          "arch": "MIPS-32-little-endian"
+        },
+        {
+          "path": "bin/httpd",
+          "arch": "MIPS-32-little-endian"
+        },
+        {
+          "path": "lib/busybox",
+          "arch": "MIPS-32-little-endian"
+        }
+      ],
+      "nvram_defaults": [],
+      "nvram_admin_lines": [],
+      "nvram_network_lines": [],
+      "login_page_candidates": [
+        "webroot_ro/login.html",
+        "webroot_ro/loginerr.html",
+        "webroot_ro/js/login.js"
+      ],
+      "login_form_hints": []
+    },
+    "structured_context": {
+      "schema": "mango-structured-context/1",
+      "service_script": "etc_ro/init.d/rcS",
+      "architecture": [
+        {
+          "path": "bin/busybox",
+          "arch": "MIPS-32-little-endian"
+        },
+        {
+          "path": "bin/dhttpd",
+          "arch": "MIPS-32-little-endian"
+        },
+        {
+          "path": "bin/httpd",
+          "arch": "MIPS-32-little-endian"
+        },
+        {
+          "path": "lib/busybox",
+          "arch": "MIPS-32-little-endian"
+        }
+      ],
+      "service_binary": null,
+      "library_paths": [],
+      "config_files": [
+        "/etc/mdev.conf",
+        "/proc/sys/kernel/hotplug",
+        "/proc/km/wan_interface",
+        "/proc/watchdog_cmd",
+        "/proc/fast_l2/br_enable"
+      ],
+      "runtime_dirs": [
+        "/var/",
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/etc/udhcpc",
+        "/var/debug",
+        "/tmp",
+        "/dev",
+        "/dev/pts",
+        "/var/ppp"
+      ],
+      "service_entrypoints": [
+        "/etc/gpio_conf",
+        "logdebug &"
+      ],
+      "startup_classification": [
+        {
+          "line": "#! /bin/sh",
+          "class": "neutral"
+        },
+        {
+          "line": "PATH=/sbin:/bin:/usr/sbin:/usr/bin/",
+          "class": "neutral"
+        },
+        {
+          "line": "export PATH",
+          "class": "hardware"
+        },
+        {
+          "line": "mount -t ramfs none /var/",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/etc",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/media",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/webroot",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/etc/iproute",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/run",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /etc/udhcpc",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/debug",
+          "class": "neutral"
+        },
+        {
+          "line": "cp -rf /etc_ro/* /etc/",
+          "class": "neutral"
+        },
+        {
+          "line": "cp -rf /webroot_ro/* /webroot/",
+          "class": "neutral"
+        },
+        {
+          "line": "umount -f /tmp",
+          "class": "neutral"
+        },
+        {
+          "line": "mount -t tmpfs none /tmp -o size=3M",
+          "class": "neutral"
+        },
+        {
+          "line": "mount -a",
+          "class": "neutral"
+        },
+        {
+          "line": "mount -t ramfs /dev",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir /dev/pts",
+          "class": "neutral"
+        },
+        {
+          "line": "mount -t devpts devpts /dev/pts",
+          "class": "neutral"
+        },
+        {
+          "line": "mdev -s",
+          "class": "hardware"
+        },
+        {
+          "line": "mkdir /var/run",
+          "class": "neutral"
+        },
+        {
+          "line": "echo '/sbin/mdev' > /proc/sys/kernel/hotplug",
+          "class": "hardware"
+        },
+        {
+          "line": "#echo 'sd[a-z][0-9] 0:0 0660 @/usr/sbin/autoUsb.sh $MDEV' >> /etc/mdev.conf",
+          "class": "neutral"
+        },
+        {
+          "line": "#echo 'sd[a-z] 0:0 0660 $/usr/sbin/DelUsb.sh $MDEV' >> /etc/mdev.conf",
+          "class": "neutral"
+        },
+        {
+          "line": "#echo 'lp[0-9] 0:0 0660 */usr/sbin/IppPrint.sh'>> /etc/mdev.conf",
+          "class": "neutral"
+        },
+        {
+          "line": "#wds rule start",
+          "class": "neutral"
+        },
+        {
+          "line": "#echo 'wds*.* 0:0 0660 */etc/wds.sh $ACTION $INTERFACE' > /etc/mdev.conf",
+          "class": "neutral"
+        },
+        {
+          "line": "#wsd rule end",
+          "class": "neutral"
+        },
+        {
+          "line": "echo 'sd[a-z][0-9] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH' >> /etc/mdev.conf",
+          "class": "hardware"
+        },
+        {
+          "line": "echo '-sd[a-z] 0:0 0660 $/usr/sbin/usb_down.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+          "class": "hardware"
+        },
+        {
+          "line": "echo 'sd[a-z] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+          "class": "hardware"
+        },
+        {
+          "line": "echo '.* 0:0 0660 */usr/sbin/IppPrint.sh $ACTION $INTERFACE'>> /etc/mdev.conf",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/gpio.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "/etc/gpio_conf",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/phy_check.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "mkdir -p /var/ppp",
+          "class": "neutral"
+        },
+        {
+          "line": "insmod /lib/modules/fastnat.ko ",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/kmbase.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "echo \"add;Wire:eth1\" > /proc/km/wan_interface",
+          "class": "neutral"
+        },
+        {
+          "line": "insmod /lib/modules/fast_l2.ko ",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/bm.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "#insmod /lib/modules/ai.ko ",
+          "class": "neutral"
+        },
+        {
+          "line": "insmod /lib/modules/mac_filter.ko ",
+          "class": "hardware"
+        },
+        {
+          "line": "#insmod /lib/modules/ip_mac_bind.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "insmod /lib/modules/privilege_ip.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/nos.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/mac_group.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/url_filter.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "#insmod /lib/modules/loadbalance.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "#insmod /lib/modules/app_filter.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "#insmod /lib/modules/port_filter.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "#insmod /lib/modules/arp_fence.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "#insmod /lib/modules/ddos_ip_fence.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "insmod /lib/modules/dnsredirect.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/autodiscover.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/kmwdog.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "echo \"enable 1 interval 30\" >/proc/watchdog_cmd",
+          "class": "hardware"
+        },
+        {
+          "line": "echo 1 > /proc/fast_l2/br_enable",
+          "class": "neutral"
+        },
+        {
+          "line": "chmod +x /etc/mdev.conf",
+          "class": "hardware"
+        },
+        {
+          "line": "logdebug &",
+          "class": "neutral"
+        }
+      ],
+      "service_critical": [],
+      "suppression_manifest": [
+        {
+          "line": "export PATH",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "mdev -s",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo '/sbin/mdev' > /proc/sys/kernel/hotplug",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo 'sd[a-z][0-9] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH' >> /etc/mdev.conf",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo '-sd[a-z] 0:0 0660 $/usr/sbin/usb_down.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo 'sd[a-z] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo '.* 0:0 0660 */usr/sbin/IppPrint.sh $ACTION $INTERFACE'>> /etc/mdev.conf",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/gpio.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "/etc/gpio_conf",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/phy_check.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/fastnat.ko ",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/kmbase.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/fast_l2.ko ",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/bm.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/mac_filter.ko ",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/privilege_ip.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/nos.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/mac_group.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/url_filter.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/dnsredirect.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/autodiscover.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/kmwdog.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo \"enable 1 interval 30\" >/proc/watchdog_cmd",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "chmod +x /etc/mdev.conf",
+          "reason": "hardware-related keyword"
+        }
+      ],
+      "notes": "Deterministic classification; service_critical takes precedence over hardware.",
+      "minimal_startup_plan": {
+        "schema": "mango-startup-plan/1",
+        "service_script": "etc_ro/init.d/rcS",
+        "script": "#!/bin/sh\n# Mango minimal startup plan (heuristic, not executed directly)\n# source: etc_ro/init.d/rcS\nPATH=/sbin:/bin:/usr/sbin:/usr/bin/\nmount -t ramfs none /var/\nmkdir -p /var/etc\nmkdir -p /var/media\nmkdir -p /var/webroot\nmkdir -p /var/etc/iproute\nmkdir -p /var/run\nmkdir -p /etc/udhcpc\nmkdir -p /var/debug\ncp -rf /etc_ro/* /etc/\ncp -rf /webroot_ro/* /webroot/\numount -f /tmp\nmount -t tmpfs none /tmp -o size=3M\nmount -a\nmount -t ramfs /dev\nmkdir /dev/pts\nmount -t devpts devpts /dev/pts\nmkdir /var/run\nmkdir -p /var/ppp\necho \"add;Wire:eth1\" > /proc/km/wan_interface\necho 1 > /proc/fast_l2/br_enable\nlogdebug &\n",
+        "kept_lines": 22,
+        "suppressed_lines": 24,
+        "suppression_manifest": [
+          {
+            "line": "export PATH",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "mdev -s",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo '/sbin/mdev' > /proc/sys/kernel/hotplug",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo 'sd[a-z][0-9] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH' >> /etc/mdev.conf",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo '-sd[a-z] 0:0 0660 $/usr/sbin/usb_down.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo 'sd[a-z] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo '.* 0:0 0660 */usr/sbin/IppPrint.sh $ACTION $INTERFACE'>> /etc/mdev.conf",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/gpio.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "/etc/gpio_conf",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/phy_check.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/fastnat.ko ",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/kmbase.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/fast_l2.ko ",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/bm.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/mac_filter.ko ",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/privilege_ip.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/nos.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/mac_group.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/url_filter.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/dnsredirect.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/autodiscover.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/kmwdog.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo \"enable 1 interval 30\" >/proc/watchdog_cmd",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "chmod +x /etc/mdev.conf",
+            "reason": "hardware-related keyword"
+          }
+        ],
+        "execute": false,
+        "note": "Heuristic plan for AdapterComposer/AutoRepairLoop; hardware lines are suppressed and may be restored during repair."
+      },
+      "minimal_startup_script": "#!/bin/sh\n# Mango minimal startup plan (heuristic, not executed directly)\n# source: etc_ro/init.d/rcS\nPATH=/sbin:/bin:/usr/sbin:/usr/bin/\nmount -t ramfs none /var/\nmkdir -p /var/etc\nmkdir -p /var/media\nmkdir -p /var/webroot\nmkdir -p /var/etc/iproute\nmkdir -p /var/run\nmkdir -p /etc/udhcpc\nmkdir -p /var/debug\ncp -rf /etc_ro/* /etc/\ncp -rf /webroot_ro/* /webroot/\numount -f /tmp\nmount -t tmpfs none /tmp -o size=3M\nmount -a\nmount -t ramfs /dev\nmkdir /dev/pts\nmount -t devpts devpts /dev/pts\nmkdir /var/run\nmkdir -p /var/ppp\necho \"add;Wire:eth1\" > /proc/km/wan_interface\necho 1 > /proc/fast_l2/br_enable\nlogdebug &\n"
+    }
+  },
+  "status": "adapter_proposed",
+  "adapter": {
+    "name": "mango_http_bootstrap_auth",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_http_root",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "host": "127.0.0.1",
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      },
+      {
+        "name": "check_login_page",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/login.html",
+          "port": 80,
+          "host": "127.0.0.1",
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create the runtime directories required by the startup plan before launching the HTTP service.",
+        "preconditions": [],
+        "effect": "Runtime directories exist under /var, /etc, /tmp, /dev, and /var/ppp.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/media"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/etc/udhcpc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/debug"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/dev/pts"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/ppp"
+            }
+          }
+        ],
+        "evidence": [
+          "/var/",
+          "/var/etc",
+          "/var/media",
+          "/var/webroot",
+          "/var/etc/iproute",
+          "/var/run",
+          "/etc/udhcpc",
+          "/var/debug",
+          "/dev/pts",
+          "/var/ppp"
+        ]
+      },
+      {
+        "name": "populate_etc_and_webroot",
+        "description": "Copy the read-only etc and webroot trees into their runtime locations as specified by the startup plan.",
+        "preconditions": [
+          "prepare_runtime_dirs"
+        ],
+        "effect": "/etc and /webroot contain the firmware configuration and web assets.",
+        "steps": [
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc_ro",
+              "dst": "/etc"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/webroot_ro",
+              "dst": "/webroot"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc_ro",
+          "/webroot_ro"
+        ]
+      },
+      {
+        "name": "install_mips_qemu",
+        "description": "Install the matching static QEMU user-mode binary for the observed MIPS-32-little-endian target.",
+        "preconditions": [],
+        "effect": "/qemu-mipsel-static is available for chroot execution.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          }
+        ],
+        "evidence": [
+          "bin/busybox",
+          "bin/dhttpd",
+          "bin/httpd",
+          "lib/busybox"
+        ]
+      },
+      {
+        "name": "start_http_service",
+        "description": "Start the observed HTTP daemon and wait for its listening port.",
+        "preconditions": [
+          "prepare_runtime_dirs",
+          "populate_etc_and_webroot",
+          "install_mips_qemu"
+        ],
+        "effect": "The HTTP service is running and listening on port 80.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/httpd"
+              ],
+              "env": {
+                "PATH": "/sbin:/bin:/usr/sbin:/usr/bin/"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "bin/httpd",
+          "etc_ro/init.d/rcS"
+        ]
+      },
+      {
+        "name": "reach_authenticated_request",
+        "description": "Request the observed login page and then issue an authenticated request to the main HTTP service.",
+        "preconditions": [
+          "start_http_service"
+        ],
+        "effect": "An authenticated HTTP request is attempted against the running service.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.html",
+              "port": 80,
+              "host": "127.0.0.1",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "127.0.0.1",
+              "headers": {},
+              "body": "",
+              "auth": {
+                "type": "basic",
+                "username": "admin",
+                "password": "admin"
+              }
+            }
+          }
+        ],
+        "evidence": [
+          "webroot_ro/login.html",
+          "webroot_ro/loginerr.html",
+          "webroot_ro/js/login.js",
+          "bin/httpd"
+        ]
+      }
+    ],
+    "other": {}
+  },
+  "warnings": [
+    "prepare_runtime_dirs: evidence path does not exist: /var/media",
+    "prepare_runtime_dirs: evidence path does not exist: /var/etc/iproute",
+    "prepare_runtime_dirs: evidence path does not exist: /var/run",
+    "prepare_runtime_dirs: evidence path does not exist: /etc/udhcpc",
+    "prepare_runtime_dirs: evidence path does not exist: /var/debug",
+    "prepare_runtime_dirs: evidence path does not exist: /dev/pts",
+    "prepare_runtime_dirs: evidence path does not exist: /var/ppp"
+  ],
+  "accepted": false
+}

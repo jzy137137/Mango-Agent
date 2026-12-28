@@ -1,5 +1,10 @@
 # DIR-825 strict profile-less：proc 挂载与登录表单线索（Round 15）
 
+> **Round 16 update**：加入 `cmdi` 类别统一、静态表单 companion fields、
+> rootfs-aware marker 命令和 repair fallback 后，DIR-825 v10 truth 已提升到
+> tested 4 / tp 2 / recall 0.5。本文保留 Round 15 v5 的 proc/login 证据；
+> 新结果见 [DIR-825 truth 2/4](2026-12-28-DIR825-Truth-Recall-2of4-And-Repair-Fallbacks.md)。
+
 日期：2026-12-28。
 
 ## 结果

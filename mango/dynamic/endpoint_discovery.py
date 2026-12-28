@@ -174,7 +174,8 @@ def discover_for_folder(folder, candidates, *, binary=None, rootfs=None, arch=No
         requests = poc_build.build_requests(adapted, {"uri": path}, port=port,
                                              host=host,
                                              cmd=measurements.get("cmd") if
-                                             str(adapted.get("sink_category") or "").lower() in ("ci", "cmd") else None)
+                                             poc_build.is_command_category(
+                                                 adapted.get("sink_category")) else None)
         if not requests:
             continue
         request = requests[0]
