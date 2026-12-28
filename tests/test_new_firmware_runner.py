@@ -136,8 +136,77 @@ class TestLiveRunner(unittest.TestCase):
             self.assertEqual(result["stage"], "dynamic_precondition_failed")
             self.assertEqual(result["status"], "service_unreachable")
 
+    def test_live_runner_passes_accepted_auth_pre_requests(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root = tmp / "rootfs"
+            root.mkdir()
+            reports = tmp / "reports"
+            (reports / "f").mkdir(parents=True)
+            (reports / "f" / "report.json").write_text(json.dumps(
+                {"function": "f", "dynamic_queue": [{}]}), encoding="utf-8")
+            adapter = tmp / "adapter.json"
+            adapter.write_text(json.dumps({"actions": [
+                {"name": "request_login_page", "steps": [
+                    {"kind": "http_request",
+                     "args": {"method": "GET", "path": "/login.asp"}}]},
+                {"name": "reach_authenticated_request", "steps": [
+                    {"kind": "http_request",
+                     "args": {"method": "POST", "path": "/login.cgi",
+                              "headers": {
+                                  "Content-Type":
+                                      "application/x-www-form-urlencoded"},
+                              "body": "login_name=admin&login_pass="}}]},
+            ]}), encoding="utf-8")
+            captured = {}
+
+            def fake_run_for_folder(folder, **kw):
+                captured.update(kw)
+                return {"status": "no_positive", "dynamic_verdicts": {},
+                        "positive_chains": [], "dynamic_ran": True}
+
+            with patch.object(new_firmware_runner.auto_loop, "run_for_folder",
+                              fake_run_for_folder), \
+                    patch.object(new_firmware_runner, "_service_reachable",
+                                 return_value=True), \
+                    patch.object(new_firmware_runner,
+                                 "_cleanup_repaired_service"), \
+                    patch.object(new_firmware_runner, "_cleanup_rootfs_mounts"):
+                result = new_firmware_runner.run_new_firmware_live(
+                    str(root), str(reports), str(root / "httpd"), str(adapter),
+                    log=lambda *a: None)
+            self.assertEqual(result["stage"], "dynamic_done")
+            auth = captured["dynamic_kwargs"]["pre_requests"]
+            self.assertEqual([s["path"] for s in auth["steps"]],
+                             ["/login.asp", "/login.cgi"])
+            self.assertEqual(auth["steps"][1]["body"],
+                             "login_name=admin&login_pass=")
+
 
 class TestAdapterHostPort(unittest.TestCase):
+    def test_auth_pre_requests_only_for_login_post_sequence(self):
+        adapter = {"actions": [
+            {"name": "request_login_page", "steps": [
+                {"kind": "http_request",
+                 "args": {"method": "GET", "path": "/login.asp"}}]},
+            {"name": "reach_authenticated_request", "steps": [
+                {"kind": "http_request",
+                 "args": {"method": "POST", "path": "/login.cgi",
+                          "body": "login_name=admin&login_pass="}}]},
+        ]}
+        pre = new_firmware_runner._accepted_auth_pre_requests(adapter)
+        self.assertEqual([step["path"] for step in pre["steps"]],
+                         ["/login.asp", "/login.cgi"])
+        self.assertEqual(pre["steps"][1]["method"], "POST")
+        self.assertIsNone(new_firmware_runner._accepted_auth_pre_requests(
+            {"actions": [{"steps": [
+                {"kind": "http_request",
+                 "args": {"method": "GET", "path": "/login.html"}}]}]}))
+        self.assertIsNone(new_firmware_runner._accepted_auth_pre_requests(
+            {"actions": [{"name": "reach_authenticated_request", "steps": [
+                {"kind": "http_request",
+                 "args": {"method": "POST", "path": "/index.cgi"}}]}]}))
+
     def test_wait_port_wins(self):
         adapter = {"actions": [
             {"steps": [{"kind": "http_request",

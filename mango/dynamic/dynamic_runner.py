@@ -307,6 +307,7 @@ class ServiceSession:
         self.host = host
         self.bootstrap_path = bootstrap_path
         self.cookie = ""
+        self.cookie_jar = {}
         self.ready_timeout = ready_timeout
         self.log = log or (lambda *args: None)
         self.capture_log = Path(capture_log) if capture_log else None
@@ -498,22 +499,39 @@ class ServiceSession:
             return {"status": "no-listener", "detail": self.error,
                     "elapsed": round(time.time() - started, 1)}
 
-        if self.cookie:
+        jar = getattr(self, "cookie_jar", None) or {}
+        if self.cookie or jar:
             request = dict(request)
             headers = dict(request.get("headers") or {})
             cookie_key = next((key for key in headers
                                if str(key).lower() == "cookie"), None)
-            if cookie_key is None:
-                headers["Cookie"] = self.cookie
-            else:
-                current = str(headers[cookie_key])
-                if "<portal_session_uid>" in current:
-                    uid = (self.cookie.split("=", 1)[1]
-                           if "=" in self.cookie else self.cookie)
-                    headers[cookie_key] = current.replace(
-                        "<portal_session_uid>", uid)
+            if self.cookie:
+                if cookie_key is None:
+                    headers["Cookie"] = self.cookie
+                    cookie_key = "Cookie"
                 else:
-                    headers[cookie_key] = f"{current}; {self.cookie}"
+                    current = str(headers[cookie_key])
+                    if "<portal_session_uid>" in current:
+                        uid = (self.cookie.split("=", 1)[1]
+                               if "=" in self.cookie else self.cookie)
+                        headers[cookie_key] = current.replace(
+                            "<portal_session_uid>", uid)
+                    else:
+                        headers[cookie_key] = f"{current}; {self.cookie}"
+            if jar:
+                if cookie_key is None:
+                    headers["Cookie"] = "; ".join(
+                        f"{name}={value}" for name, value in jar.items())
+                else:
+                    current = str(headers[cookie_key])
+                    pairs = [part.strip() for part in current.split(";")
+                             if part.strip()]
+                    names = {part.split("=", 1)[0].strip()
+                             for part in pairs if "=" in part}
+                    for name, value in jar.items():
+                        if name not in names:
+                            pairs.append(f"{name}={value}")
+                    headers[cookie_key] = "; ".join(pairs)
             request["headers"] = headers
 
         if (getattr(self, "external_service", False)
@@ -558,6 +576,22 @@ class ServiceSession:
             sent = True
         except OSError:
             sent = True                                 # 发出去后对端没了，也算发过
+
+        if response:
+            jar = getattr(self, "cookie_jar", None)
+            if jar is None:
+                jar = {}
+                self.cookie_jar = jar
+            for line in response.split(b"\r\n"):
+                if not line.lower().startswith(b"set-cookie:"):
+                    continue
+                first = line.split(b":", 1)[1].strip().split(b";", 1)[0].strip()
+                if b"=" not in first:
+                    continue
+                name, value = first.split(b"=", 1)
+                name = name.decode("latin-1").strip()
+                if name:
+                    jar[name] = value.decode("latin-1").strip()
 
         # 目标常常是「响应写完/连接断掉」之后才退出。响应已经返回时也不能
         # 立刻 poll，否则会把延迟几十到几百毫秒的 SIGSEGV 误记成 no-crash。

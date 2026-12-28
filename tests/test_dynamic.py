@@ -729,6 +729,46 @@ class TestServiceResponseRead(unittest.TestCase):
                 timeout=1.0)
         self.assertEqual(seen[0]["headers"]["Cookie"], "uid=REAL_UID")
 
+    def test_set_cookie_is_stored_and_sent_on_next_request(self):
+        class CookieSocket:
+            def sendall(self, data):
+                return None
+
+            def settimeout(self, timeout):
+                return None
+
+            def recv(self, size):
+                return (b"HTTP/1.1 200 OK\r\n"
+                        b"Set-Cookie: sessionid=abc; Path=/\r\n"
+                        b"Content-Length: 2\r\n\r\nOK")
+
+            def close(self):
+                return None
+
+        session = dynamic_runner.ServiceSession.__new__(
+            dynamic_runner.ServiceSession)
+        session.ok = True
+        session.cookie = ""
+        session.host = "127.0.0.1"
+        session.port = 80
+        session.proc = None
+        session.label = "fake"
+        seen = []
+
+        def render(req):
+            seen.append(req)
+            return b"request"
+
+        with patch.object(dynamic_runner.socket, "create_connection",
+                          return_value=CookieSocket()), \
+                patch.object(poc_build, "render_http", side_effect=render):
+            session.request({"method": "GET", "path": "/", "port": 80},
+                            timeout=1.0)
+            session.request({"method": "GET", "path": "/next", "port": 80},
+                            timeout=1.0)
+        self.assertEqual(seen[1]["headers"].get("Cookie"),
+                         "sessionid=abc")
+
 
 class _DelayedCrashProc:
     def __init__(self):

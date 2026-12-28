@@ -82,8 +82,7 @@ def derive_acceptance(adapter):
         auth_like = any(token in path_low
                         for token in ("login", "logon", "signin", "auth"))
         auth_like = auth_like or any(token in action_name
-                                     for token in ("login", "logon", "signin",
-                                                   "auth"))
+                                     for token in ("login", "logon", "signin"))
         marker = first_path.lstrip("/")
         if auth_like and marker:
             acceptance.append({"kind": "http_last_body_not_contains",

@@ -14,6 +14,7 @@ then runs auto_loop with endpoint discovery.
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import socket
@@ -61,6 +62,74 @@ def adapter_host_port(adapter, default_host="127.0.0.1", default_port=80):
                 if cidr:
                     return cidr.split("/", 1)[0], default_port
     return default_host, default_port
+
+
+def _auth_header_value(auth):
+    if isinstance(auth, str) and auth:
+        return auth
+    if isinstance(auth, dict):
+        scheme = str(auth.get("type", "basic")).lower()
+        if scheme == "basic":
+            raw = f"{auth.get('username', '')}:{auth.get('password', '')}"
+            return "Basic " + base64.b64encode(
+                raw.encode("utf-8")).decode("ascii")
+        if scheme == "bearer" and auth.get("token"):
+            return "Bearer " + str(auth["token"])
+    return None
+
+
+def _accepted_auth_pre_requests(adapter):
+    """Turn an accepted adapter's login HTTP sequence into dynamic pre-requests.
+
+    Only adapters with a POST to a login/auth-looking path are considered an
+    authentication flow.  A service that merely GETs a login page (or a
+    firmware whose known crashes need no login) keeps the old behavior.
+    """
+    http_steps = []
+    last_login_post = -1
+    for action in adapter.get("actions") or []:
+        action_name = str(action.get("name") or "").lower()
+        for step in action.get("steps") or []:
+            if step.get("kind") != "http_request":
+                continue
+            args = step.get("args") or {}
+            method = str(args.get("method") or "GET").upper()
+            path = str(args.get("path") or "")
+            http_steps.append((action_name, method, path, args))
+            path_low = path.lower()
+            login_like = (any(token in path_low
+                              for token in ("login", "logon", "signin", "auth"))
+                          or any(token in action_name
+                                 for token in ("login", "logon", "signin")))
+            if method == "POST" and login_like:
+                last_login_post = len(http_steps) - 1
+    if last_login_post < 0:
+        return None
+    steps = []
+    for action_name, method, path, args in http_steps[:last_login_post + 1]:
+        headers = {str(k): str(v)
+                   for k, v in (args.get("headers") or {}).items()}
+        auth_header = _auth_header_value(args.get("auth"))
+        if auth_header:
+            headers.setdefault("Authorization", auth_header)
+        body = args.get("body")
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body)
+        item = {"method": method, "path": path, "headers": headers,
+                "note": "accepted-adapter auth: " + action_name}
+        if method == "POST" or body not in (None, ""):
+            item["body"] = str(body or "")
+        steps.append(item)
+    try:
+        from mango.dynamic import dynamic_pre_requests
+        return dynamic_pre_requests.validate({
+            "schema": dynamic_pre_requests.SCHEMA,
+            "name": "accepted-adapter-auth",
+            "description": "login/auth HTTP sequence from the accepted adapter",
+            "steps": steps,
+        })
+    except Exception:                                       # noqa: BLE001
+        return None
 
 
 def _service_reachable(host, port, timeout=4.0):
@@ -142,6 +211,7 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
         exe.cleanup_interfaces()
         return {"schema": "mango-new-firmware/1", "stage": "runtime_failed",
                 "status": exe_res.get("status"), "adapter_result": exe_res}
+    auth_pre = _accepted_auth_pre_requests(adapter)
     records = []
     try:
         for folder in _queued_folders(reports):
@@ -156,6 +226,7 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
+                    **({"pre_requests": auth_pre} if auth_pre else {}),
                 }, log=log)
             records.append({
                 "folder": folder.name, "function": function,
@@ -235,6 +306,7 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
     accepted_adapter = repaired.get("adapter") or adapter
     if host is None:
         host, _ = adapter_host_port(accepted_adapter, default_port=port)
+    auth_pre = _accepted_auth_pre_requests(accepted_adapter)
     records = []
     try:
         for folder in _queued_folders(Path(reports)):
@@ -249,6 +321,7 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
+                    **({"pre_requests": auth_pre} if auth_pre else {}),
                 }, log=log)
             records.append({
                 "folder": folder.name, "function": function,
@@ -309,6 +382,7 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
             "note": "do not count an unreachable service as dynamic_unverified",
         }
     started = time.monotonic()
+    auth_pre = _accepted_auth_pre_requests(adapter)
     records = []
     try:
         for folder in _queued_folders(reports):
@@ -323,6 +397,7 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
+                    **({"pre_requests": auth_pre} if auth_pre else {}),
                 }, log=log)
             records.append({
                 "folder": folder.name, "function": function,
