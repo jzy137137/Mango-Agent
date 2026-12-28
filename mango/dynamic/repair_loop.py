@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import time
 import copy
+import hashlib
 from pathlib import Path
 
 from mango.dynamic.adapter_composer import SYSTEM_PROMPT
@@ -67,6 +68,36 @@ def failure_signature(result: dict) -> str:
         "step_kind": step.get("kind"),
         "detail": detail[:300],
     }, ensure_ascii=False, sort_keys=True)
+
+
+def adapter_fingerprint(adapter: dict) -> str:
+    """Stable fingerprint excluding the evaluator-owned acceptance field."""
+    body = {k: v for k, v in (adapter or {}).items()
+            if k not in ("acceptance", "other")}
+    return hashlib.sha256(json.dumps(
+        body, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def summarize_adapter_change(previous: dict, current: dict) -> dict:
+    """Record whether a repair changed one targeted point or many."""
+    fields = sorted(k for k in set(previous) | set(current)
+                    if k not in ("acceptance", "other")
+                    and previous.get(k) != current.get(k))
+    changed_actions = []
+    if "actions" in fields:
+        def named(value):
+            return {str(a.get("name") or f"#{i}"): json.dumps(
+                a, ensure_ascii=False, sort_keys=True)
+                    for i, a in enumerate(value.get("actions") or [])
+                    if isinstance(a, dict)}
+        old, new = named(previous), named(current)
+        changed_actions = sorted(k for k in set(old) | set(new)
+                                 if old.get(k) != new.get(k))
+    return {
+        "changed_fields": fields,
+        "changed_actions": changed_actions,
+        "single_point": fields == ["actions"] and len(changed_actions) == 1,
+    }
 
 
 def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
@@ -191,12 +222,25 @@ class AutoRepairLoop:
         self.trace = []
         self.repair_history = []
         seen_signatures = set()
+        seen_adapters = set()
         last_signature = None
         adapter = self.adapter
         for round_no in range(1, self.max_rounds + 1):
             if self.acceptance is not None:
                 adapter = dict(adapter)
                 adapter["acceptance"] = copy.deepcopy(self.acceptance)
+            fingerprint = adapter_fingerprint(adapter)
+            if fingerprint in seen_adapters:
+                self.trace.append({"round": round_no, "adapter": adapter,
+                                   "duplicate_adapter": True})
+                self.repair_history.append({"round": round_no,
+                                             "duplicate_adapter": True})
+                self.log("[repair-loop] duplicate adapter; stopping")
+                return {"status": "duplicate_adapter", "rounds": round_no,
+                        "elapsed_s": round(time.time() - started, 1),
+                        "adapter": adapter, "trace": self.trace,
+                        "repair_history": self.repair_history}
+            seen_adapters.add(fingerprint)
             self.log(f"[repair-loop] attempt {round_no}: {adapter.get('name')}")
             result = self._attempt(adapter)
             if result.get("status") == "accepted":
@@ -243,6 +287,12 @@ class AutoRepairLoop:
                 self.trace.append({"round": round_no, "repair_error":
                                    f"{type(exc).__name__}: {exc}"})
                 break
+            change = summarize_adapter_change(adapter, repaired)
+            self.repair_history[-1]["repair_change"] = change
+            self.trace[-1]["repair_change"] = change
+            if not change["single_point"]:
+                self.log("[repair-loop] multi-point repair: " +
+                         ", ".join(change["changed_fields"]))
             adapter = repaired
         return {"status": "budget_exhausted", "rounds": len(self.trace),
                 "elapsed_s": round(time.time() - started, 1),

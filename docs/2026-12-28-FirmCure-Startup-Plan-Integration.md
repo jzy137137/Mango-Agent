@@ -36,3 +36,8 @@
 - minimal script 只是候选计划，不直接 execute；控制流内删除 hardware 行略显粗糙，仍可能需修复
 - 还没跑 Tenda after plan，6 case 尚未在本轮变更后重跑（full suite 646 pass）
 - 下一步可按 FirmCure/Greenhouse：把 suppression 行在被证明必需时从 manifest 恢复，并积累 repair history 去重。
+
+
+## 追加：repair dedup/change tracking（2026-12-28）
+
+见 `docs/2026-12-28-FirmCure-Repair-Dedup.md`：重复 adapter 提前停、每次改动的 changed_fields/actions/single_point 记入 repair_history。
