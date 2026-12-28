@@ -117,6 +117,16 @@ class AdapterComposer:
             },
             "goal": "propose a bootstrap/auth adapter for the main HTTP/JNAP service",
         }
+        context = staged_result.get("structured_context") or {}
+        plan = context.get("minimal_startup_plan") or {}
+        if plan:
+            payload["startup_plan"] = {
+                "service_script": context.get("service_script"),
+                "service_critical": context.get("service_critical") or [],
+                "minimal_startup_script": plan.get("script"),
+                "suppression_manifest": plan.get("suppression_manifest") or [],
+                "note": plan.get("note"),
+            }
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},

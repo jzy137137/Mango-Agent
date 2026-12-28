@@ -48,3 +48,8 @@ accepted adapter 用的是 br0 192.168.0.1，我们动态验证却用了默认 1
 `new_firmware_runner.run_new_firmware_live` 在 host 推导后先用 TCP 连接检查 host:port；
 不可达直接返回 `stage=dynamic_precondition_failed / status=service_unreachable`，不调用 auto_loop，
 也不再把它算成候选的 dynamic_unverified。测试：643 passed / 4 skipped。
+
+
+## FirmCure 三段式落地（2026-12-28 晚）
+
+见 `docs/2026-12-28-FirmCure-Startup-Plan-Integration.md`：structured_context 现在生成 minimal_startup_plan，并进入 AdapterComposer 与 AutoRepair 的 prompt；M32 v9 smoke 2/1。

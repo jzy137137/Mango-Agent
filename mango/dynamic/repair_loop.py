@@ -100,9 +100,14 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
         "REPAIR DISCIPLINE: propose exactly ONE targeted modification per iteration; "
         "do not bundle unrelated fixes. If the failure signature was already tried, "
         "do not repeat the same change.\n"
+        "STARTUP PLAN: if startup_plan is present, use its minimal_startup_script "
+        "as an ordered service-critical candidate plan; suppression_manifest "
+        "lists hardware lines temporarily hidden and may be restored when "
+        "needed. The plan is heuristic and never overrides acceptance.\n"
         "GREENHOUSE-DERIVED ROADBLOCK -> INTERVENTION DIGEST "
         "(roadblock|mode|step_kinds|support):\n" + prompt_digest(include_gaps=False)
     )
+    context = staged.get("structured_context") or {}
     user = {
         "facts": staged.get("facts", {}),
         "briefing": _briefing_compact(staged),
@@ -114,6 +119,13 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
         "diagnosis": diagnose_fault(result),
         "signature_knowledge": knowledge_stats or {},
     }
+    plan = context.get("minimal_startup_plan")
+    if plan:
+        user["startup_plan"] = {
+            **plan,
+            "minimal_startup_script": plan.get("script"),
+            "service_critical": context.get("service_critical") or [],
+        }
     return [
         {"role": "system", "content": system},
         {"role": "user", "content": json.dumps(user, ensure_ascii=False)},

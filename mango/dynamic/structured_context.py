@@ -27,6 +27,7 @@ HARDWARE_KEYWORDS = (
 
 _SERVICE_RE = re.compile("|".join(re.escape(x) for x in SERVICE_KEYWORDS), re.I)
 _HARDWARE_RE = re.compile("|".join(re.escape(x) for x in HARDWARE_KEYWORDS), re.I)
+_ENV_ASSIGN_RE = re.compile(r"^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*=")
 
 
 def classify_startup_line(line: str) -> str:
@@ -34,11 +35,44 @@ def classify_startup_line(line: str) -> str:
     text = (line or "").strip()
     if not text or text.startswith("#"):
         return "neutral"
+    if _ENV_ASSIGN_RE.match(text):
+        return "neutral"
     if _SERVICE_RE.search(text):
         return "service_critical"
     if _HARDWARE_RE.search(text):
         return "hardware"
     return "neutral"
+
+
+def build_minimal_startup_plan(classified, suppression_manifest, service_script):
+    """Build a heuristic minimal startup plan (FirmCure A.P.I-inspired).
+
+    It keeps service-critical and neutral (mount/copy/env) lines in order and
+    suppresses hardware lines into a manifest that can be brought back during
+    repair.  The result is a *plan for the LLM*; it is not executed directly.
+    """
+    kept = []
+    for item in classified:
+        line = str(item.get("line") or "")
+        stripped = line.strip()
+        if item.get("class") == "hardware" or not stripped or stripped.startswith("#"):
+            continue
+        kept.append(line)
+    head = "#!/bin/sh\n# Mango minimal startup plan (heuristic, not executed directly)\n"
+    if service_script:
+        head += f"# source: {service_script}\n"
+    script = head + "\n".join(kept) + "\n" if kept else None
+    return {
+        "schema": "mango-startup-plan/1",
+        "service_script": service_script,
+        "script": script,
+        "kept_lines": len(kept),
+        "suppressed_lines": len(suppression_manifest or []),
+        "suppression_manifest": list(suppression_manifest or []),
+        "execute": False,
+        "note": "Heuristic plan for AdapterComposer/AutoRepairLoop; "
+                "hardware lines are suppressed and may be restored during repair.",
+    }
 
 
 def build_structured_context(staged: dict, script_text: str | None = None) -> dict:
@@ -60,7 +94,7 @@ def build_structured_context(staged: dict, script_text: str | None = None) -> di
     suppression = [x for x in classified if x["class"] == "hardware"]
     service_critical = [x for x in classified if x["class"] == "service_critical"]
 
-    return {
+    context = {
         "schema": SCHEMA,
         "service_script": staged.get("service_script"),
         "architecture": briefing.get("elf_arch_hints") or [],
@@ -77,3 +111,7 @@ def build_structured_context(staged: dict, script_text: str | None = None) -> di
         ],
         "notes": "Deterministic classification; service_critical takes precedence over hardware.",
     }
+    context["minimal_startup_plan"] = build_minimal_startup_plan(
+        classified, context["suppression_manifest"], context["service_script"])
+    context["minimal_startup_script"] = context["minimal_startup_plan"]["script"]
+    return context
