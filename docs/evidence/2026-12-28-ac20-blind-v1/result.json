@@ -1,0 +1,65 @@
+{
+  "schema": "mango-new-firmware-pipeline/1",
+  "stage": "runtime_repair_failed",
+  "status": "runtime_repair_failed",
+  "runtime_repair": {
+    "status": "duplicate_adapter",
+    "rounds": 4,
+    "elapsed_s": 25.4,
+    "repair_history": [
+      {
+        "round": 1,
+        "failure_signature": "{\"detail\": \"action[1] bootstrap_nvram_conf step[0]: copy_file source does not exist: webroot_ro/nvram_default.cfg\", \"failed_action\": null, \"status\": \"preflight_failed\", \"step_kind\": null}",
+        "failed_action": null,
+        "status": "preflight_failed",
+        "repeated": false,
+        "repair_change": {
+          "changed_fields": [
+            "actions"
+          ],
+          "changed_actions": [
+            "bootstrap_nvram_conf",
+            "start_httpd_service"
+          ],
+          "single_point": false
+        }
+      },
+      {
+        "round": 2,
+        "failure_signature": "{\"detail\": \"action[1] start_httpd_service step[2]: host source outside allowlist: /home/vboxuser/ac15-rootfs/lib/libnvram_shim.so\", \"failed_action\": null, \"status\": \"preflight_failed\", \"step_kind\": null}",
+        "failed_action": null,
+        "status": "preflight_failed",
+        "repeated": false,
+        "repair_change": {
+          "changed_fields": [
+            "actions"
+          ],
+          "changed_actions": [
+            "start_httpd_service"
+          ],
+          "single_point": true
+        }
+      },
+      {
+        "round": 3,
+        "failure_signature": "{\"detail\": \"func:cfms_apmib_default, line:365, get mtd size is fail.\\n\", \"failed_action\": \"start_httpd_service\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+        "failed_action": "start_httpd_service",
+        "status": "step_failed",
+        "repeated": false,
+        "repair_change": {
+          "changed_fields": [
+            "actions"
+          ],
+          "changed_actions": [
+            "start_httpd_service"
+          ],
+          "single_point": true
+        }
+      },
+      {
+        "round": 4,
+        "duplicate_adapter": true
+      }
+    ]
+  }
+}

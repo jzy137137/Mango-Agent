@@ -1,0 +1,1435 @@
+{
+  "status": "duplicate_adapter",
+  "rounds": 4,
+  "elapsed_s": 25.4,
+  "adapter": {
+    "name": "httpd_bootstrap_auth_adapter",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin authentication, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_listening",
+        "kind": "wait_port",
+        "args": {
+          "port": 80,
+          "host": "192.168.0.1"
+        }
+      },
+      {
+        "name": "check_cfm_socket",
+        "kind": "wait_path",
+        "args": {
+          "path": "/var/cfm_socket",
+          "timeout": 20
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create runtime directories required by the HTTP service and its dependencies.",
+        "preconditions": [],
+        "effect": "Runtime directories exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/media"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/upan"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc_ro",
+              "dst": "/etc"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/webroot_ro",
+              "dst": "/webroot"
+            }
+          }
+        ],
+        "evidence": [
+          "/var/etc",
+          "/var/media",
+          "/var/webroot",
+          "/var/etc/iproute",
+          "/var/run",
+          "/var/etc/upan"
+        ]
+      },
+      {
+        "name": "start_httpd_service",
+        "description": "Start the main HTTP daemon using the observed binary and MIPS static qemu support.",
+        "preconditions": [
+          "Runtime directories exist."
+        ],
+        "effect": "The main HTTP service is started and listening.",
+        "steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.1/24"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+              "dst": "/lib/libnvram_shim.so"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/ab-parity/nvram-clean.bin",
+              "dst": "/dev/nvram"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/cfmd"
+              ],
+              "env": {
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+              }
+            }
+          },
+          {
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/cfm_socket",
+              "timeout": 20
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/httpd"
+              ],
+              "env": {
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "bin/httpd",
+          "bin/busybox",
+          "bin/dhttpd"
+        ]
+      },
+      {
+        "name": "reach_authenticated_request",
+        "description": "Inspect the login page and issue an authenticated HTTP request to the main service.",
+        "preconditions": [
+          "The main HTTP service is listening on port 80."
+        ],
+        "effect": "An authenticated HTTP request is attempted against the main service.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/main.html",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null,
+              "host": "192.168.0.1",
+              "follow_redirects": 0
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/main.html",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": {
+                "type": "basic",
+                "username": "admin",
+                "password": ""
+              },
+              "host": "192.168.0.1",
+              "follow_redirects": 0
+            }
+          }
+        ],
+        "evidence": [
+          "webroot_ro/login.html",
+          "webroot_ro/loginerr.html",
+          "webroot_ro/js/login.js"
+        ]
+      }
+    ],
+    "acceptance": [
+      {
+        "kind": "http_status",
+        "status": 200
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "httpd_bootstrap_auth_adapter",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin authentication, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_listening",
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          },
+          {
+            "name": "check_cfm_socket",
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/cfm_socket",
+              "timeout": 20
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create runtime directories required by the HTTP service and its dependencies.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/webroot"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/media"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/iproute"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/upan"
+                }
+              },
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/etc_ro",
+                  "dst": "/etc"
+                }
+              },
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/webroot_ro",
+                  "dst": "/webroot"
+                }
+              }
+            ],
+            "evidence": [
+              "/var/etc",
+              "/var/media",
+              "/var/webroot",
+              "/var/etc/iproute",
+              "/var/run",
+              "/var/etc/upan"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_conf",
+            "description": "Copy the stock nvram defaults into the runtime nvram configuration path.",
+            "preconditions": [
+              "Runtime directory /var/etc exists."
+            ],
+            "effect": "Runtime nvram configuration is populated from stock defaults.",
+            "steps": [
+              {
+                "kind": "copy_file",
+                "args": {
+                  "src": "webroot_ro/nvram_default.cfg",
+                  "dst": "/var/etc/nvram.conf"
+                }
+              }
+            ],
+            "evidence": [
+              "webroot_ro/nvram_default.cfg"
+            ]
+          },
+          {
+            "name": "start_httpd_service",
+            "description": "Start the main HTTP daemon using the observed binary and MIPS static qemu support.",
+            "preconditions": [
+              "Runtime directories exist.",
+              "Runtime nvram configuration is populated."
+            ],
+            "effect": "The main HTTP service is started and listening.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.0.1/24"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-mipsel-static",
+                  "dst": "/qemu-mipsel-static"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+                  "dst": "/lib/libnvram_shim.so"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/ab-parity/nvram-clean.bin",
+                  "dst": "/dev/nvram"
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/cfmd"
+                  ],
+                  "env": {
+                    "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                  }
+                }
+              },
+              {
+                "kind": "wait_path",
+                "args": {
+                  "path": "/var/cfm_socket",
+                  "timeout": 20
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/httpd"
+                  ],
+                  "env": {
+                    "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "bin/httpd",
+              "bin/busybox",
+              "bin/dhttpd"
+            ]
+          },
+          {
+            "name": "reach_authenticated_request",
+            "description": "Inspect the login page and issue an authenticated HTTP request to the main service.",
+            "preconditions": [
+              "The main HTTP service is listening on port 80."
+            ],
+            "effect": "An authenticated HTTP request is attempted against the main service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/main.html",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": null,
+                  "host": "192.168.0.1",
+                  "follow_redirects": 0
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/main.html",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": {
+                    "type": "basic",
+                    "username": "admin",
+                    "password": ""
+                  },
+                  "host": "192.168.0.1",
+                  "follow_redirects": 0
+                }
+              }
+            ],
+            "evidence": [
+              "webroot_ro/login.html",
+              "webroot_ro/loginerr.html",
+              "webroot_ro/js/login.js"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "preflight_failed",
+        "warnings": [
+          "action[1] bootstrap_nvram_conf step[0]: copy_file source does not exist: webroot_ro/nvram_default.cfg",
+          "action[2] start_httpd_service step[2]: host source outside allowlist: /home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+          "action[2] start_httpd_service step[3]: host source outside allowlist: /home/vboxuser/ab-parity/nvram-clean.bin"
+        ],
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"action[1] bootstrap_nvram_conf step[0]: copy_file source does not exist: webroot_ro/nvram_default.cfg\", \"failed_action\": null, \"status\": \"preflight_failed\", \"step_kind\": null}",
+      "repeated_signature": false,
+      "repair_change": {
+        "changed_fields": [
+          "actions"
+        ],
+        "changed_actions": [
+          "bootstrap_nvram_conf",
+          "start_httpd_service"
+        ],
+        "single_point": false
+      }
+    },
+    {
+      "round": 2,
+      "adapter": {
+        "name": "httpd_bootstrap_auth_adapter",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin authentication, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_listening",
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          },
+          {
+            "name": "check_cfm_socket",
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/cfm_socket",
+              "timeout": 20
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create runtime directories required by the HTTP service and its dependencies.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/webroot"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/media"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/iproute"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/upan"
+                }
+              },
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/etc_ro",
+                  "dst": "/etc"
+                }
+              },
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/webroot_ro",
+                  "dst": "/webroot"
+                }
+              }
+            ],
+            "evidence": [
+              "/var/etc",
+              "/var/media",
+              "/var/webroot",
+              "/var/etc/iproute",
+              "/var/run",
+              "/var/etc/upan"
+            ]
+          },
+          {
+            "name": "start_httpd_service",
+            "description": "Start the main HTTP daemon using the observed binary and MIPS static qemu support.",
+            "preconditions": [
+              "Runtime directories exist."
+            ],
+            "effect": "The main HTTP service is started and listening.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.0.1/24"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-mipsel-static",
+                  "dst": "/qemu-mipsel-static"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+                  "dst": "/lib/libnvram_shim.so"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/ab-parity/nvram-clean.bin",
+                  "dst": "/dev/nvram"
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/cfmd"
+                  ],
+                  "env": {
+                    "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                  }
+                }
+              },
+              {
+                "kind": "wait_path",
+                "args": {
+                  "path": "/var/cfm_socket",
+                  "timeout": 20
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/httpd"
+                  ],
+                  "env": {
+                    "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "bin/httpd",
+              "bin/busybox",
+              "bin/dhttpd"
+            ]
+          },
+          {
+            "name": "reach_authenticated_request",
+            "description": "Inspect the login page and issue an authenticated HTTP request to the main service.",
+            "preconditions": [
+              "The main HTTP service is listening on port 80."
+            ],
+            "effect": "An authenticated HTTP request is attempted against the main service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/main.html",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": null,
+                  "host": "192.168.0.1",
+                  "follow_redirects": 0
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/main.html",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": {
+                    "type": "basic",
+                    "username": "admin",
+                    "password": ""
+                  },
+                  "host": "192.168.0.1",
+                  "follow_redirects": 0
+                }
+              }
+            ],
+            "evidence": [
+              "webroot_ro/login.html",
+              "webroot_ro/loginerr.html",
+              "webroot_ro/js/login.js"
+            ]
+          }
+        ],
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "preflight_failed",
+        "warnings": [
+          "action[1] start_httpd_service step[2]: host source outside allowlist: /home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+          "action[1] start_httpd_service step[3]: host source outside allowlist: /home/vboxuser/ab-parity/nvram-clean.bin"
+        ],
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"action[1] start_httpd_service step[2]: host source outside allowlist: /home/vboxuser/ac15-rootfs/lib/libnvram_shim.so\", \"failed_action\": null, \"status\": \"preflight_failed\", \"step_kind\": null}",
+      "repeated_signature": false,
+      "repair_change": {
+        "changed_fields": [
+          "actions"
+        ],
+        "changed_actions": [
+          "start_httpd_service"
+        ],
+        "single_point": true
+      }
+    },
+    {
+      "round": 3,
+      "adapter": {
+        "name": "httpd_bootstrap_auth_adapter",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin authentication, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_listening",
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          },
+          {
+            "name": "check_cfm_socket",
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/cfm_socket",
+              "timeout": 20
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create runtime directories required by the HTTP service and its dependencies.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/webroot"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/media"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/iproute"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/upan"
+                }
+              },
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/etc_ro",
+                  "dst": "/etc"
+                }
+              },
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/webroot_ro",
+                  "dst": "/webroot"
+                }
+              }
+            ],
+            "evidence": [
+              "/var/etc",
+              "/var/media",
+              "/var/webroot",
+              "/var/etc/iproute",
+              "/var/run",
+              "/var/etc/upan"
+            ]
+          },
+          {
+            "name": "start_httpd_service",
+            "description": "Start the main HTTP daemon using the observed binary and MIPS static qemu support.",
+            "preconditions": [
+              "Runtime directories exist."
+            ],
+            "effect": "The main HTTP service is started and listening.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.0.1/24"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-mipsel-static",
+                  "dst": "/qemu-mipsel-static"
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/cfmd"
+                  ],
+                  "env": {
+                    "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                  }
+                }
+              },
+              {
+                "kind": "wait_path",
+                "args": {
+                  "path": "/var/cfm_socket",
+                  "timeout": 20
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/httpd"
+                  ],
+                  "env": {
+                    "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "bin/httpd",
+              "bin/busybox",
+              "bin/dhttpd"
+            ]
+          },
+          {
+            "name": "reach_authenticated_request",
+            "description": "Inspect the login page and issue an authenticated HTTP request to the main service.",
+            "preconditions": [
+              "The main HTTP service is listening on port 80."
+            ],
+            "effect": "An authenticated HTTP request is attempted against the main service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/main.html",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": null,
+                  "host": "192.168.0.1",
+                  "follow_redirects": 0
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/main.html",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": {
+                    "type": "basic",
+                    "username": "admin",
+                    "password": ""
+                  },
+                  "host": "192.168.0.1",
+                  "follow_redirects": 0
+                }
+              }
+            ],
+            "evidence": [
+              "webroot_ro/login.html",
+              "webroot_ro/loginerr.html",
+              "webroot_ro/js/login.js"
+            ]
+          }
+        ],
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.8,
+        "failed_action": "start_httpd_service",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/webroot"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/media"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/media"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 4,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/iproute"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 5,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/upan"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/upan"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 6,
+            "step": {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/etc_ro",
+                "dst": "/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/etc_ro",
+              "dst": "/etc",
+              "files_after": 29
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 7,
+            "step": {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/webroot_ro",
+                "dst": "/webroot"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/webroot_ro",
+              "dst": "/webroot",
+              "files_after": 469
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "start_httpd_service",
+            "step_index": 0,
+            "step": {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br0",
+                "cidr": "192.168.0.1/24"
+              }
+            },
+            "result": {
+              "ok": true,
+              "interface": "br0",
+              "cidr": "192.168.0.1/24",
+              "created": true
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "start_httpd_service",
+            "step_index": 1,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-mipsel-static",
+                "dst": "/qemu-mipsel-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "start_httpd_service",
+            "step_index": 2,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/bin/cfmd"
+                ],
+                "env": {
+                  "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                }
+              }
+            },
+            "result": {
+              "ok": false,
+              "pid": 171210,
+              "returncode": 255,
+              "daemonized": false,
+              "output": "func:cfms_apmib_default, line:365, get mtd size is fail.\n"
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 171210,
+            "returncode": 255,
+            "output": "func:cfms_apmib_default, line:365, get mtd size is fail.\n"
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"func:cfms_apmib_default, line:365, get mtd size is fail.\\n\", \"failed_action\": \"start_httpd_service\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "repeated_signature": false,
+      "repair_change": {
+        "changed_fields": [
+          "actions"
+        ],
+        "changed_actions": [
+          "start_httpd_service"
+        ],
+        "single_point": true
+      }
+    },
+    {
+      "round": 4,
+      "adapter": {
+        "name": "httpd_bootstrap_auth_adapter",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin authentication, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_listening",
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          },
+          {
+            "name": "check_cfm_socket",
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/cfm_socket",
+              "timeout": 20
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create runtime directories required by the HTTP service and its dependencies.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/webroot"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/media"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/iproute"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/upan"
+                }
+              },
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/etc_ro",
+                  "dst": "/etc"
+                }
+              },
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/webroot_ro",
+                  "dst": "/webroot"
+                }
+              }
+            ],
+            "evidence": [
+              "/var/etc",
+              "/var/media",
+              "/var/webroot",
+              "/var/etc/iproute",
+              "/var/run",
+              "/var/etc/upan"
+            ]
+          },
+          {
+            "name": "start_httpd_service",
+            "description": "Start the main HTTP daemon using the observed binary and MIPS static qemu support.",
+            "preconditions": [
+              "Runtime directories exist."
+            ],
+            "effect": "The main HTTP service is started and listening.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.0.1/24"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-mipsel-static",
+                  "dst": "/qemu-mipsel-static"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+                  "dst": "/lib/libnvram_shim.so"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/ab-parity/nvram-clean.bin",
+                  "dst": "/dev/nvram"
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/cfmd"
+                  ],
+                  "env": {
+                    "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                  }
+                }
+              },
+              {
+                "kind": "wait_path",
+                "args": {
+                  "path": "/var/cfm_socket",
+                  "timeout": 20
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/httpd"
+                  ],
+                  "env": {
+                    "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "bin/httpd",
+              "bin/busybox",
+              "bin/dhttpd"
+            ]
+          },
+          {
+            "name": "reach_authenticated_request",
+            "description": "Inspect the login page and issue an authenticated HTTP request to the main service.",
+            "preconditions": [
+              "The main HTTP service is listening on port 80."
+            ],
+            "effect": "An authenticated HTTP request is attempted against the main service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/main.html",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": null,
+                  "host": "192.168.0.1",
+                  "follow_redirects": 0
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/main.html",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": {
+                    "type": "basic",
+                    "username": "admin",
+                    "password": ""
+                  },
+                  "host": "192.168.0.1",
+                  "follow_redirects": 0
+                }
+              }
+            ],
+            "evidence": [
+              "webroot_ro/login.html",
+              "webroot_ro/loginerr.html",
+              "webroot_ro/js/login.js"
+            ]
+          }
+        ],
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "duplicate_adapter": true
+    }
+  ],
+  "repair_history": [
+    {
+      "round": 1,
+      "failure_signature": "{\"detail\": \"action[1] bootstrap_nvram_conf step[0]: copy_file source does not exist: webroot_ro/nvram_default.cfg\", \"failed_action\": null, \"status\": \"preflight_failed\", \"step_kind\": null}",
+      "failed_action": null,
+      "status": "preflight_failed",
+      "repeated": false,
+      "repair_change": {
+        "changed_fields": [
+          "actions"
+        ],
+        "changed_actions": [
+          "bootstrap_nvram_conf",
+          "start_httpd_service"
+        ],
+        "single_point": false
+      }
+    },
+    {
+      "round": 2,
+      "failure_signature": "{\"detail\": \"action[1] start_httpd_service step[2]: host source outside allowlist: /home/vboxuser/ac15-rootfs/lib/libnvram_shim.so\", \"failed_action\": null, \"status\": \"preflight_failed\", \"step_kind\": null}",
+      "failed_action": null,
+      "status": "preflight_failed",
+      "repeated": false,
+      "repair_change": {
+        "changed_fields": [
+          "actions"
+        ],
+        "changed_actions": [
+          "start_httpd_service"
+        ],
+        "single_point": true
+      }
+    },
+    {
+      "round": 3,
+      "failure_signature": "{\"detail\": \"func:cfms_apmib_default, line:365, get mtd size is fail.\\n\", \"failed_action\": \"start_httpd_service\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "failed_action": "start_httpd_service",
+      "status": "step_failed",
+      "repeated": false,
+      "repair_change": {
+        "changed_fields": [
+          "actions"
+        ],
+        "changed_actions": [
+          "start_httpd_service"
+        ],
+        "single_point": true
+      }
+    },
+    {
+      "round": 4,
+      "duplicate_adapter": true
+    }
+  ]
+}

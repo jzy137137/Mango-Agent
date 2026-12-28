@@ -1,0 +1,1377 @@
+{
+  "staged": {
+    "service_script": "etc_ro/init.d/rcS",
+    "text_chars": 2005,
+    "text_truncated": false,
+    "facts": {
+      "service_binary": null,
+      "library_paths": [],
+      "sourced_files": [],
+      "config_files": [
+        "/etc/mdev.conf",
+        "/proc/sys/kernel/hotplug",
+        "/proc/km/wan_interface",
+        "/proc/watchdog_cmd",
+        "/proc/fast_l2/br_enable"
+      ],
+      "runtime_dirs": [
+        "/var/",
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/etc/udhcpc",
+        "/var/debug",
+        "/dev/pts",
+        "/var/ppp"
+      ],
+      "syscfg_keys": [],
+      "admin_auth_related": [],
+      "missing_paths": [
+        "/var/",
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/etc/udhcpc",
+        "/var/debug",
+        "/dev/pts",
+        "/var/ppp"
+      ],
+      "service_entrypoints": [
+        "/etc/gpio_conf",
+        "logdebug &"
+      ],
+      "notes": [
+        "PATH is set to /sbin:/bin:/usr/sbin:/usr/bin/ and exported.",
+        "mount -t ramfs none /var/ is executed.",
+        "cp -rf /etc_ro/* /etc/ and cp -rf /webroot_ro/* /webroot/ are executed.",
+        "umount -f /tmp followed by mount -t tmpfs none /tmp -o size=3M and mount -a.",
+        "mount -t ramfs /dev, mount -t devpts devpts /dev/pts, and mdev -s are executed.",
+        "echo '/sbin/mdev' > /proc/sys/kernel/hotplug.",
+        "mdev.conf rules are appended for /usr/sbin/usb_up.sh, /usr/sbin/usb_down.sh, and /usr/sbin/IppPrint.sh.",
+        "Kernel modules insmod'ed: gpio.ko, phy_check.ko, fastnat.ko, kmbase.ko, fast_l2.ko, bm.ko, mac_filter.ko, privilege_ip.ko, nos.ko, mac_group.ko, url_filter.ko, dnsredirect.ko, autodiscover.ko, kmwdog.ko.",
+        "Commented-out insmod lines exist for ai.ko, ip_mac_bind.ko, loadbalance.ko, app_filter.ko, port_filter.ko, arp_fence.ko, ddos_ip_fence.ko.",
+        "echo \"add;Wire:eth1\" > /proc/km/wan_interface.",
+        "echo \"enable 1 interval 30\" >/proc/watchdog_cmd and echo 1 > /proc/fast_l2/br_enable.",
+        "chmod +x /etc/mdev.conf is executed.",
+        "logdebug is started in the background."
+      ]
+    },
+    "other": {},
+    "status": "facts_extracted",
+    "elapsed_s": 3.1,
+    "briefing": {
+      "all_files_count": 644,
+      "init_scripts": [],
+      "dangling_symlinks": [],
+      "system_defaults_admin_lines": [],
+      "jnap_action_urls": [],
+      "rc_scripts": [],
+      "etc_ro_init_scripts": [
+        "etc_ro/init.d/rcS"
+      ],
+      "inittab_lines": [],
+      "inittab_sysinit_paths": [],
+      "startup_candidates": [
+        {
+          "path": "etc_ro/init.d/rcS",
+          "name": "rcS",
+          "sources": [
+            "alternate_init.d",
+            "etc_ro/init.d"
+          ],
+          "score": 4,
+          "reasons": [
+            "main-init-name",
+            "content:web"
+          ],
+          "exists": true
+        }
+      ],
+      "runtime_profiles": [
+        {
+          "id": "tenda_cfmd_nvram",
+          "evidence": [
+            "bin/cfmd",
+            "etc_ro/init.d/rcS",
+            "webroot_ro"
+          ],
+          "host_assets": [
+            {
+              "src": "/home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+              "dst": "/lib/libnvram_shim.so"
+            },
+            {
+              "src": "/home/vboxuser/ab-parity/nvram-clean.bin",
+              "dst": "/dev/nvram"
+            }
+          ],
+          "required_steps": [
+            "copy_tree /etc_ro -> /etc",
+            "copy_tree /webroot_ro -> /webroot",
+            "ensure_dummy_interface br0 192.168.0.1/24",
+            "start_process /bin/cfmd with env QEMU_SET_ENV=LD_PRELOAD=/lib/libnvram_shim.so",
+            "wait_path /var/cfm_socket timeout 20",
+            "start_process /bin/httpd with env QEMU_SET_ENV=LD_PRELOAD=/lib/libnvram_shim.so",
+            "wait_port host=192.168.0.1 port=80",
+            "http_request host=192.168.0.1 path=/main.html; the first 302 sets password cookie and a later request returns 200"
+          ],
+          "notes": [
+            "httpd listens on 192.168.0.1, not 127.0.0.1.",
+            "QEMU_SET_ENV carries LD_PRELOAD into the guest; do not set host LD_PRELOAD."
+          ]
+        },
+        {
+          "id": "learned-275001474b",
+          "source": "learned_from_solved_adapter",
+          "signature": [
+            "bin/cfmd",
+            "bin/httpd",
+            "etc_ro",
+            "webroot_ro"
+          ],
+          "match_threshold": 0.8,
+          "required_steps": [
+            "copy_tree /etc_ro -> /etc",
+            "copy_tree /webroot_ro -> /webroot",
+            "{\"kind\": \"ensure_dummy_interface\", \"args\": {\"name\": \"br0\", \"cidr\": \"192.168.0.1/24\"}}",
+            "copy_host_file /home/vboxuser/ac15-rootfs/lib/libnvram_shim.so -> /lib/libnvram_shim.so",
+            "copy_host_file /home/vboxuser/ab-parity/nvram-clean.bin -> /dev/nvram",
+            "start_process /bin/cfmd",
+            "wait_path /var/cfm_socket",
+            "start_process /bin/httpd",
+            "wait_port host=192.168.0.1 port=80",
+            "{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/main.html\", \"port\": 80, \"headers\": {}, \"body\": \"\", \"auth\": null, \"host\": \"192.168.0.1\", \"follow_redirects\": 0}}",
+            "{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/main.html\", \"port\": 80, \"headers\": {}, \"body\": \"\", \"auth\": {\"type\": \"basic\", \"username\": \"admin\", \"password\": \"\"}, \"host\": \"192.168.0.1\", \"follow_redirects\": 0}}"
+          ],
+          "host_assets": [
+            {
+              "src": "/home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+              "dst": "/lib/libnvram_shim.so"
+            },
+            {
+              "src": "/home/vboxuser/ab-parity/nvram-clean.bin",
+              "dst": "/dev/nvram"
+            }
+          ],
+          "added_steps": [
+            {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/etc_ro",
+                "dst": "/etc"
+              }
+            },
+            {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/webroot_ro",
+                "dst": "/webroot"
+              }
+            },
+            {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br0",
+                "cidr": "192.168.0.1/24"
+              }
+            },
+            {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+                "dst": "/lib/libnvram_shim.so"
+              }
+            },
+            {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/ab-parity/nvram-clean.bin",
+                "dst": "/dev/nvram"
+              }
+            },
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/bin/cfmd"
+                ],
+                "env": {
+                  "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                }
+              }
+            },
+            {
+              "kind": "wait_path",
+              "args": {
+                "path": "/var/cfm_socket",
+                "timeout": 20
+              }
+            },
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/bin/httpd"
+                ],
+                "env": {
+                  "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                }
+              }
+            },
+            {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.0.1"
+              }
+            },
+            {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/main.html",
+                "port": 80,
+                "headers": {},
+                "body": "",
+                "auth": null,
+                "host": "192.168.0.1",
+                "follow_redirects": 0
+              }
+            },
+            {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/main.html",
+                "port": 80,
+                "headers": {},
+                "body": "",
+                "auth": {
+                  "type": "basic",
+                  "username": "admin",
+                  "password": ""
+                },
+                "host": "192.168.0.1",
+                "follow_redirects": 0
+              }
+            }
+          ],
+          "removed_steps": [
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/bin/httpd"
+                ],
+                "env": {}
+              }
+            },
+            {
+              "kind": "wait_port",
+              "args": {
+                "port": 80
+              }
+            },
+            {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/login.html",
+                "port": 80,
+                "headers": {},
+                "body": "",
+                "auth": null
+              }
+            },
+            {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "headers": {},
+                "body": "",
+                "auth": {
+                  "type": "basic",
+                  "username": "admin",
+                  "password": ""
+                }
+              }
+            }
+          ],
+          "template_actions": [
+            {
+              "name": "prepare_runtime_dirs",
+              "description": "Create runtime directories required by the HTTP service and its dependencies.",
+              "preconditions": [],
+              "effect": "Runtime directories exist.",
+              "steps": [
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/etc"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/run"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/webroot"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/media"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/etc/iproute"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/etc/upan"
+                  }
+                },
+                {
+                  "kind": "copy_tree",
+                  "args": {
+                    "src": "/etc_ro",
+                    "dst": "/etc"
+                  }
+                },
+                {
+                  "kind": "copy_tree",
+                  "args": {
+                    "src": "/webroot_ro",
+                    "dst": "/webroot"
+                  }
+                }
+              ],
+              "evidence": [
+                "/var/etc",
+                "/var/media",
+                "/var/webroot",
+                "/var/etc/iproute",
+                "/var/run",
+                "/var/etc/upan"
+              ]
+            },
+            {
+              "name": "bootstrap_nvram_conf",
+              "description": "Copy the stock nvram defaults into the runtime nvram configuration path.",
+              "preconditions": [
+                "Runtime directory /var/etc exists."
+              ],
+              "effect": "Runtime nvram configuration is populated from stock defaults.",
+              "steps": [
+                {
+                  "kind": "copy_file",
+                  "args": {
+                    "src": "webroot_ro/nvram_default.cfg",
+                    "dst": "/var/etc/nvram.conf"
+                  }
+                }
+              ],
+              "evidence": [
+                "webroot_ro/nvram_default.cfg"
+              ]
+            },
+            {
+              "name": "start_httpd_service",
+              "description": "Start the main HTTP daemon using the observed binary and ARM static qemu support.",
+              "preconditions": [
+                "Runtime directories exist.",
+                "Runtime nvram configuration is populated."
+              ],
+              "effect": "The main HTTP service is started and listening.",
+              "steps": [
+                {
+                  "kind": "ensure_dummy_interface",
+                  "args": {
+                    "name": "br0",
+                    "cidr": "192.168.0.1/24"
+                  }
+                },
+                {
+                  "kind": "copy_host_file",
+                  "args": {
+                    "src": "/usr/bin/qemu-arm-static",
+                    "dst": "/qemu-arm-static"
+                  }
+                },
+                {
+                  "kind": "copy_host_file",
+                  "args": {
+                    "src": "/home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+                    "dst": "/lib/libnvram_shim.so"
+                  }
+                },
+                {
+                  "kind": "copy_host_file",
+                  "args": {
+                    "src": "/home/vboxuser/ab-parity/nvram-clean.bin",
+                    "dst": "/dev/nvram"
+                  }
+                },
+                {
+                  "kind": "start_process",
+                  "args": {
+                    "argv": [
+                      "/bin/cfmd"
+                    ],
+                    "env": {
+                      "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                    }
+                  }
+                },
+                {
+                  "kind": "wait_path",
+                  "args": {
+                    "path": "/var/cfm_socket",
+                    "timeout": 20
+                  }
+                },
+                {
+                  "kind": "start_process",
+                  "args": {
+                    "argv": [
+                      "/bin/httpd"
+                    ],
+                    "env": {
+                      "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                    }
+                  }
+                },
+                {
+                  "kind": "wait_port",
+                  "args": {
+                    "port": 80,
+                    "host": "192.168.0.1"
+                  }
+                }
+              ],
+              "evidence": [
+                "bin/httpd",
+                "bin/busybox",
+                "bin/dhttpd"
+              ]
+            },
+            {
+              "name": "reach_authenticated_request",
+              "description": "Inspect the login page and issue an authenticated HTTP request to the main service.",
+              "preconditions": [
+                "The main HTTP service is listening on port 80."
+              ],
+              "effect": "An authenticated HTTP request is attempted against the main service.",
+              "steps": [
+                {
+                  "kind": "http_request",
+                  "args": {
+                    "method": "GET",
+                    "path": "/main.html",
+                    "port": 80,
+                    "headers": {},
+                    "body": "",
+                    "auth": null,
+                    "host": "192.168.0.1",
+                    "follow_redirects": 0
+                  }
+                },
+                {
+                  "kind": "http_request",
+                  "args": {
+                    "method": "GET",
+                    "path": "/main.html",
+                    "port": 80,
+                    "headers": {},
+                    "body": "",
+                    "auth": {
+                      "type": "basic",
+                      "username": "admin",
+                      "password": ""
+                    },
+                    "host": "192.168.0.1",
+                    "follow_redirects": 0
+                  }
+                }
+              ],
+              "evidence": [
+                "webroot_ro/login.html",
+                "webroot_ro/loginerr.html",
+                "webroot_ro/js/login.js"
+              ]
+            }
+          ],
+          "solved_adapter_name": "httpd_bootstrap_auth_adapter",
+          "notes": [
+            "Learned by diffing a failed adapter against a successful probe.",
+            "signature paths must match at >= match_threshold for reuse."
+          ]
+        }
+      ],
+      "binary_http_hints": [
+        {
+          "path": "bin/business_proc",
+          "text": "killall -9 httpd"
+        },
+        {
+          "path": "bin/dhttpd",
+          "text": "killall -9 dhttpd"
+        },
+        {
+          "path": "bin/dhttpd",
+          "text": "httpd -> Term_Sig_entry [%d]..."
+        },
+        {
+          "path": "bin/dhttpd",
+          "text": "httpd -> Bad_Sig_entry [%d]..."
+        },
+        {
+          "path": "bin/httpd",
+          "text": "callback_dhttpd"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "httpd listen ip = %s port = %d"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "%s %d: httpd exception handle#######the socket is error, shutdown it, sock = %d###"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "[httpd][debug]----------------------------%s,%d"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "/etc/httpd.pid"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "httpd -> Term_Sig_entry [%d]..."
+        },
+        {
+          "path": "bin/httpd",
+          "text": "httpd -> Bad_Sig_entry [%d]..."
+        },
+        {
+          "path": "bin/httpd",
+          "text": "/home/work/workspace/AC23_TDE/prod/httpd/11ac/cgi/lan_dhcp_clients.c"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "/home/work/workspace/AC23_TDE/prod/httpd/11ac/cgi/system_log.c"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "/home/work/workspace/AC23_TDE/prod/httpd/11ac/cgi/upload.c"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "/home/work/workspace/AC23_TDE/prod/httpd/11ac/cgi/cgi_utils.c"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "[httpd] Device id is NULL!"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "/home/work/workspace/AC23_TDE/prod/httpd/11ac/cgi/cgi_ipv6.c"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "httpd.debug"
+        },
+        {
+          "path": "bin/netctrl",
+          "text": "before_fastseting_httpd_status_check"
+        },
+        {
+          "path": "bin/netctrl",
+          "text": "dhttpd_wan_startpage"
+        }
+      ],
+      "elf_arch_hints": [
+        {
+          "path": "bin/busybox",
+          "arch": "MIPS-32-little-endian"
+        },
+        {
+          "path": "bin/dhttpd",
+          "arch": "MIPS-32-little-endian"
+        },
+        {
+          "path": "bin/httpd",
+          "arch": "MIPS-32-little-endian"
+        },
+        {
+          "path": "lib/busybox",
+          "arch": "MIPS-32-little-endian"
+        }
+      ],
+      "nvram_defaults": [],
+      "nvram_admin_lines": [],
+      "login_page_candidates": [
+        "webroot_ro/login.html",
+        "webroot_ro/loginerr.html",
+        "webroot_ro/js/login.js"
+      ]
+    },
+    "structured_context": {
+      "schema": "mango-structured-context/1",
+      "service_script": "etc_ro/init.d/rcS",
+      "architecture": [
+        {
+          "path": "bin/busybox",
+          "arch": "MIPS-32-little-endian"
+        },
+        {
+          "path": "bin/dhttpd",
+          "arch": "MIPS-32-little-endian"
+        },
+        {
+          "path": "bin/httpd",
+          "arch": "MIPS-32-little-endian"
+        },
+        {
+          "path": "lib/busybox",
+          "arch": "MIPS-32-little-endian"
+        }
+      ],
+      "service_binary": null,
+      "library_paths": [],
+      "config_files": [
+        "/etc/mdev.conf",
+        "/proc/sys/kernel/hotplug",
+        "/proc/km/wan_interface",
+        "/proc/watchdog_cmd",
+        "/proc/fast_l2/br_enable"
+      ],
+      "runtime_dirs": [
+        "/var/",
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/etc/udhcpc",
+        "/var/debug",
+        "/dev/pts",
+        "/var/ppp"
+      ],
+      "service_entrypoints": [
+        "/etc/gpio_conf",
+        "logdebug &"
+      ],
+      "startup_classification": [
+        {
+          "line": "#! /bin/sh",
+          "class": "neutral"
+        },
+        {
+          "line": "PATH=/sbin:/bin:/usr/sbin:/usr/bin/",
+          "class": "neutral"
+        },
+        {
+          "line": "export PATH",
+          "class": "hardware"
+        },
+        {
+          "line": "mount -t ramfs none /var/",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/etc",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/media",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/webroot",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/etc/iproute",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/run",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /etc/udhcpc",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/debug",
+          "class": "neutral"
+        },
+        {
+          "line": "cp -rf /etc_ro/* /etc/",
+          "class": "neutral"
+        },
+        {
+          "line": "cp -rf /webroot_ro/* /webroot/",
+          "class": "neutral"
+        },
+        {
+          "line": "umount -f /tmp",
+          "class": "neutral"
+        },
+        {
+          "line": "mount -t tmpfs none /tmp -o size=3M",
+          "class": "neutral"
+        },
+        {
+          "line": "mount -a",
+          "class": "neutral"
+        },
+        {
+          "line": "mount -t ramfs /dev",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir /dev/pts",
+          "class": "neutral"
+        },
+        {
+          "line": "mount -t devpts devpts /dev/pts",
+          "class": "neutral"
+        },
+        {
+          "line": "mdev -s",
+          "class": "hardware"
+        },
+        {
+          "line": "mkdir /var/run",
+          "class": "neutral"
+        },
+        {
+          "line": "echo '/sbin/mdev' > /proc/sys/kernel/hotplug",
+          "class": "hardware"
+        },
+        {
+          "line": "#echo 'sd[a-z][0-9] 0:0 0660 @/usr/sbin/autoUsb.sh $MDEV' >> /etc/mdev.conf",
+          "class": "neutral"
+        },
+        {
+          "line": "#echo 'sd[a-z] 0:0 0660 $/usr/sbin/DelUsb.sh $MDEV' >> /etc/mdev.conf",
+          "class": "neutral"
+        },
+        {
+          "line": "#echo 'lp[0-9] 0:0 0660 */usr/sbin/IppPrint.sh'>> /etc/mdev.conf",
+          "class": "neutral"
+        },
+        {
+          "line": "#wds rule start",
+          "class": "neutral"
+        },
+        {
+          "line": "#echo 'wds*.* 0:0 0660 */etc/wds.sh $ACTION $INTERFACE' > /etc/mdev.conf",
+          "class": "neutral"
+        },
+        {
+          "line": "#wsd rule end",
+          "class": "neutral"
+        },
+        {
+          "line": "echo 'sd[a-z][0-9] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH' >> /etc/mdev.conf",
+          "class": "hardware"
+        },
+        {
+          "line": "echo '-sd[a-z] 0:0 0660 $/usr/sbin/usb_down.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+          "class": "hardware"
+        },
+        {
+          "line": "echo 'sd[a-z] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+          "class": "hardware"
+        },
+        {
+          "line": "echo '.* 0:0 0660 */usr/sbin/IppPrint.sh $ACTION $INTERFACE'>> /etc/mdev.conf",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/gpio.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "/etc/gpio_conf",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/phy_check.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "mkdir -p /var/ppp",
+          "class": "neutral"
+        },
+        {
+          "line": "insmod /lib/modules/fastnat.ko ",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/kmbase.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "echo \"add;Wire:eth1\" > /proc/km/wan_interface",
+          "class": "neutral"
+        },
+        {
+          "line": "insmod /lib/modules/fast_l2.ko ",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/bm.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "#insmod /lib/modules/ai.ko ",
+          "class": "neutral"
+        },
+        {
+          "line": "insmod /lib/modules/mac_filter.ko ",
+          "class": "hardware"
+        },
+        {
+          "line": "#insmod /lib/modules/ip_mac_bind.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "insmod /lib/modules/privilege_ip.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/nos.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/mac_group.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/url_filter.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "#insmod /lib/modules/loadbalance.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "#insmod /lib/modules/app_filter.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "#insmod /lib/modules/port_filter.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "#insmod /lib/modules/arp_fence.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "#insmod /lib/modules/ddos_ip_fence.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "insmod /lib/modules/dnsredirect.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/autodiscover.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/kmwdog.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "echo \"enable 1 interval 30\" >/proc/watchdog_cmd",
+          "class": "hardware"
+        },
+        {
+          "line": "echo 1 > /proc/fast_l2/br_enable",
+          "class": "neutral"
+        },
+        {
+          "line": "chmod +x /etc/mdev.conf",
+          "class": "hardware"
+        },
+        {
+          "line": "logdebug &",
+          "class": "neutral"
+        }
+      ],
+      "service_critical": [],
+      "suppression_manifest": [
+        {
+          "line": "export PATH",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "mdev -s",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo '/sbin/mdev' > /proc/sys/kernel/hotplug",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo 'sd[a-z][0-9] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH' >> /etc/mdev.conf",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo '-sd[a-z] 0:0 0660 $/usr/sbin/usb_down.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo 'sd[a-z] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo '.* 0:0 0660 */usr/sbin/IppPrint.sh $ACTION $INTERFACE'>> /etc/mdev.conf",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/gpio.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "/etc/gpio_conf",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/phy_check.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/fastnat.ko ",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/kmbase.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/fast_l2.ko ",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/bm.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/mac_filter.ko ",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/privilege_ip.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/nos.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/mac_group.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/url_filter.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/dnsredirect.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/autodiscover.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/kmwdog.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo \"enable 1 interval 30\" >/proc/watchdog_cmd",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "chmod +x /etc/mdev.conf",
+          "reason": "hardware-related keyword"
+        }
+      ],
+      "notes": "Deterministic classification; service_critical takes precedence over hardware.",
+      "minimal_startup_plan": {
+        "schema": "mango-startup-plan/1",
+        "service_script": "etc_ro/init.d/rcS",
+        "script": "#!/bin/sh\n# Mango minimal startup plan (heuristic, not executed directly)\n# source: etc_ro/init.d/rcS\nPATH=/sbin:/bin:/usr/sbin:/usr/bin/\nmount -t ramfs none /var/\nmkdir -p /var/etc\nmkdir -p /var/media\nmkdir -p /var/webroot\nmkdir -p /var/etc/iproute\nmkdir -p /var/run\nmkdir -p /etc/udhcpc\nmkdir -p /var/debug\ncp -rf /etc_ro/* /etc/\ncp -rf /webroot_ro/* /webroot/\numount -f /tmp\nmount -t tmpfs none /tmp -o size=3M\nmount -a\nmount -t ramfs /dev\nmkdir /dev/pts\nmount -t devpts devpts /dev/pts\nmkdir /var/run\nmkdir -p /var/ppp\necho \"add;Wire:eth1\" > /proc/km/wan_interface\necho 1 > /proc/fast_l2/br_enable\nlogdebug &\n",
+        "kept_lines": 22,
+        "suppressed_lines": 24,
+        "suppression_manifest": [
+          {
+            "line": "export PATH",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "mdev -s",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo '/sbin/mdev' > /proc/sys/kernel/hotplug",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo 'sd[a-z][0-9] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH' >> /etc/mdev.conf",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo '-sd[a-z] 0:0 0660 $/usr/sbin/usb_down.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo 'sd[a-z] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo '.* 0:0 0660 */usr/sbin/IppPrint.sh $ACTION $INTERFACE'>> /etc/mdev.conf",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/gpio.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "/etc/gpio_conf",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/phy_check.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/fastnat.ko ",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/kmbase.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/fast_l2.ko ",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/bm.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/mac_filter.ko ",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/privilege_ip.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/nos.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/mac_group.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/url_filter.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/dnsredirect.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/autodiscover.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/kmwdog.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo \"enable 1 interval 30\" >/proc/watchdog_cmd",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "chmod +x /etc/mdev.conf",
+            "reason": "hardware-related keyword"
+          }
+        ],
+        "execute": false,
+        "note": "Heuristic plan for AdapterComposer/AutoRepairLoop; hardware lines are suppressed and may be restored during repair."
+      },
+      "minimal_startup_script": "#!/bin/sh\n# Mango minimal startup plan (heuristic, not executed directly)\n# source: etc_ro/init.d/rcS\nPATH=/sbin:/bin:/usr/sbin:/usr/bin/\nmount -t ramfs none /var/\nmkdir -p /var/etc\nmkdir -p /var/media\nmkdir -p /var/webroot\nmkdir -p /var/etc/iproute\nmkdir -p /var/run\nmkdir -p /etc/udhcpc\nmkdir -p /var/debug\ncp -rf /etc_ro/* /etc/\ncp -rf /webroot_ro/* /webroot/\numount -f /tmp\nmount -t tmpfs none /tmp -o size=3M\nmount -a\nmount -t ramfs /dev\nmkdir /dev/pts\nmount -t devpts devpts /dev/pts\nmkdir /var/run\nmkdir -p /var/ppp\necho \"add;Wire:eth1\" > /proc/km/wan_interface\necho 1 > /proc/fast_l2/br_enable\nlogdebug &\n"
+    }
+  },
+  "status": "adapter_proposed",
+  "adapter": {
+    "name": "httpd_bootstrap_auth_adapter",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin authentication, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_listening",
+        "kind": "wait_port",
+        "args": {
+          "port": 80,
+          "host": "192.168.0.1"
+        }
+      },
+      {
+        "name": "check_cfm_socket",
+        "kind": "wait_path",
+        "args": {
+          "path": "/var/cfm_socket",
+          "timeout": 20
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create runtime directories required by the HTTP service and its dependencies.",
+        "preconditions": [],
+        "effect": "Runtime directories exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/media"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/upan"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc_ro",
+              "dst": "/etc"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/webroot_ro",
+              "dst": "/webroot"
+            }
+          }
+        ],
+        "evidence": [
+          "/var/etc",
+          "/var/media",
+          "/var/webroot",
+          "/var/etc/iproute",
+          "/var/run",
+          "/var/etc/upan"
+        ]
+      },
+      {
+        "name": "bootstrap_nvram_conf",
+        "description": "Copy the stock nvram defaults into the runtime nvram configuration path.",
+        "preconditions": [
+          "Runtime directory /var/etc exists."
+        ],
+        "effect": "Runtime nvram configuration is populated from stock defaults.",
+        "steps": [
+          {
+            "kind": "copy_file",
+            "args": {
+              "src": "webroot_ro/nvram_default.cfg",
+              "dst": "/var/etc/nvram.conf"
+            }
+          }
+        ],
+        "evidence": [
+          "webroot_ro/nvram_default.cfg"
+        ]
+      },
+      {
+        "name": "start_httpd_service",
+        "description": "Start the main HTTP daemon using the observed binary and MIPS static qemu support.",
+        "preconditions": [
+          "Runtime directories exist.",
+          "Runtime nvram configuration is populated."
+        ],
+        "effect": "The main HTTP service is started and listening.",
+        "steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.1/24"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+              "dst": "/lib/libnvram_shim.so"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/ab-parity/nvram-clean.bin",
+              "dst": "/dev/nvram"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/cfmd"
+              ],
+              "env": {
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+              }
+            }
+          },
+          {
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/cfm_socket",
+              "timeout": 20
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/httpd"
+              ],
+              "env": {
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "bin/httpd",
+          "bin/busybox",
+          "bin/dhttpd"
+        ]
+      },
+      {
+        "name": "reach_authenticated_request",
+        "description": "Inspect the login page and issue an authenticated HTTP request to the main service.",
+        "preconditions": [
+          "The main HTTP service is listening on port 80."
+        ],
+        "effect": "An authenticated HTTP request is attempted against the main service.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/main.html",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null,
+              "host": "192.168.0.1",
+              "follow_redirects": 0
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/main.html",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": {
+                "type": "basic",
+                "username": "admin",
+                "password": ""
+              },
+              "host": "192.168.0.1",
+              "follow_redirects": 0
+            }
+          }
+        ],
+        "evidence": [
+          "webroot_ro/login.html",
+          "webroot_ro/loginerr.html",
+          "webroot_ro/js/login.js"
+        ]
+      }
+    ],
+    "other": {}
+  },
+  "warnings": [
+    "prepare_runtime_dirs: evidence path does not exist: /var/media",
+    "prepare_runtime_dirs: evidence path does not exist: /var/etc/iproute",
+    "prepare_runtime_dirs: evidence path does not exist: /var/run",
+    "prepare_runtime_dirs: evidence path does not exist: /var/etc/upan",
+    "bootstrap_nvram_conf: evidence path does not exist: webroot_ro/nvram_default.cfg"
+  ],
+  "accepted": false
+}
