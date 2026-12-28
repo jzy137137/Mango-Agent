@@ -60,6 +60,8 @@ class TestLiveRunner(unittest.TestCase):
 
             with patch.object(new_firmware_runner.auto_loop, "run_for_folder",
                               fake_run_for_folder), \
+                    patch.object(new_firmware_runner, "_service_reachable",
+                                 return_value=True), \
                     patch.object(new_firmware_runner,
                                  "_cleanup_repaired_service"), \
                     patch.object(new_firmware_runner, "_cleanup_rootfs_mounts"):
@@ -69,6 +71,26 @@ class TestLiveRunner(unittest.TestCase):
             self.assertEqual(result["stage"], "dynamic_done")
             self.assertIs(captured["dynamic_kwargs"]["one_shot"], False)
             self.assertIs(captured["dynamic_kwargs"]["external_service"], True)
+
+    def test_live_runner_unreachable_returns_precondition_failed(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root = tmp / "rootfs"
+            root.mkdir()
+            reports = tmp / "reports"
+            reports.mkdir()
+            adapter = tmp / "adapter.json"
+            adapter.write_text('{"actions": []}', encoding="utf-8")
+            with patch.object(new_firmware_runner, "_service_reachable",
+                              return_value=False), \
+                    patch.object(new_firmware_runner.auto_loop,
+                                 "run_for_folder",
+                                 side_effect=AssertionError("should not run")):
+                result = new_firmware_runner.run_new_firmware_live(
+                    str(root), str(reports), str(root / "httpd"), str(adapter),
+                    log=lambda *a: None)
+            self.assertEqual(result["stage"], "dynamic_precondition_failed")
+            self.assertEqual(result["status"], "service_unreachable")
 
 
 class TestAdapterHostPort(unittest.TestCase):

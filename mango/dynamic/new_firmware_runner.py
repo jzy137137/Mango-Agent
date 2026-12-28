@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import socket
 import subprocess
 import time
 from pathlib import Path
@@ -60,6 +61,15 @@ def adapter_host_port(adapter, default_host="127.0.0.1", default_port=80):
                 if cidr:
                     return cidr.split("/", 1)[0], default_port
     return default_host, default_port
+
+
+def _service_reachable(host, port, timeout=4.0):
+    try:
+        with socket.create_connection((str(host), int(port)),
+                                      timeout=max(0.2, min(float(timeout), 4.0))):
+            return True
+    except OSError:
+        return False
 
 
 def discover_runtime_adapter(rootfs, config_path, *, log=print) -> dict:
@@ -270,6 +280,15 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
     adapter = json.loads(Path(adapter_path).read_text(encoding="utf-8-sig"))
     if host is None:
         host, _ = adapter_host_port(adapter, default_port=port)
+    if not _service_reachable(host, port, timeout):
+        return {
+            "schema": "mango-new-firmware/1",
+            "stage": "dynamic_precondition_failed",
+            "status": "service_unreachable",
+            "host": host,
+            "port": port,
+            "note": "do not count an unreachable service as dynamic_unverified",
+        }
     started = time.monotonic()
     records = []
     try:
