@@ -22,3 +22,11 @@
 
 - FirmCure 改动已提交：fccd22b（minimal startup plan）、9030a22（dedup/change tracking）
 - 本轮无新的代码改动
+
+
+## 后续：已恢复并完成（2026-12-28）
+
+reset VM 后，R32/M32 的失败定位为 `/proc/sys/fs/binfmt_misc` 缺 qemu-aarch64 注册；
+`update-binfmts --enable qemu-aarch64` 后 R32 3/3、M32 2/2。DIR816L 与 Edimax 在 reset 后
+分别 5/6 (80.9s)、6/6 (554.3s)。最终 6 case = 21/22 = 95.5%，与旧 baseline 一致。
+见 `docs/2026-12-28-Six-Case-Regression-FirmCure.md`。
