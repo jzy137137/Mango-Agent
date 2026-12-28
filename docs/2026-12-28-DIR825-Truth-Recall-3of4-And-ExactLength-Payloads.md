@@ -1,5 +1,10 @@
 # DIR-825 truth 3/4 与精确长度 payload（Round 17）
 
+> **Round 18 update**：report 间自动重启已加入；accepted-adapter replay
+> 中 `set_basic_api` 从 `dynamic_unverified / no-listener` 变为真实
+> `dynamic_no_crash`，DIR-825 仍为 3/4。本文保留 Round 17 的 exact-length
+> payload 结果。
+
 日期：2026-12-28。
 
 ## 结果

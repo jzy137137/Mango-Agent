@@ -182,8 +182,85 @@ class TestLiveRunner(unittest.TestCase):
             self.assertEqual(auth["steps"][1]["body"],
                              "login_name=admin&login_pass=")
 
+    def test_live_runner_restarts_service_between_reports(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root = tmp / "rootfs"
+            root.mkdir()
+            reports = tmp / "reports"
+            for name in ("a", "b"):
+                (reports / name).mkdir(parents=True)
+                (reports / name / "report.json").write_text(json.dumps(
+                    {"function": name, "dynamic_queue": [{}]}), encoding="utf-8")
+            adapter = tmp / "adapter.json"
+            adapter.write_text(json.dumps({"actions": [
+                {"name": "start", "steps": [
+                    {"kind": "start_process",
+                     "args": {"argv": ["/bin/httpd"]}}]}]}), encoding="utf-8")
+            seen = []
+
+            def fake_run_for_folder(folder, **kw):
+                seen.append(folder.name)
+                return {"status": "no_positive", "dynamic_verdicts": {},
+                        "positive_chains": [], "dynamic_ran": True}
+
+            with patch.object(new_firmware_runner.auto_loop, "run_for_folder",
+                              fake_run_for_folder), \
+                    patch.object(new_firmware_runner, "_service_reachable",
+                                 side_effect=[True, False]), \
+                    patch.object(new_firmware_runner,
+                                 "_restart_accepted_service",
+                                 return_value={"ok": True, "status": "executed"}) as restart, \
+                    patch.object(new_firmware_runner,
+                                 "_cleanup_repaired_service"), \
+                    patch.object(new_firmware_runner, "_cleanup_rootfs_mounts"):
+                result = new_firmware_runner.run_new_firmware_live(
+                    str(root), str(reports), str(root / "httpd"), str(adapter),
+                    host="127.0.0.1", log=lambda *a: None)
+        self.assertEqual(result["record_count"], 2)
+        self.assertEqual(seen, ["a", "b"])
+        self.assertEqual(restart.call_count, 1)
+        self.assertEqual(result["service_restarts"][0]["before_folder"], "b")
+
 
 class TestAdapterHostPort(unittest.TestCase):
+    def test_restart_safe_adapter_uses_main_start_action(self):
+        adapter = {"actions": [
+            {"name": "deps", "steps": [
+                {"kind": "start_process",
+                 "args": {"argv": ["/usr/sbin/csmanuds"]}}]},
+            {"name": "start", "steps": [
+                {"kind": "write_text", "args": {"path": "/dev/mtd3", "text": ""}},
+                {"kind": "start_process",
+                 "args": {"argv": ["/usr/bin/httpd"]}},
+                {"kind": "wait_port",
+                 "args": {"port": 80, "host": "192.168.123.254"}}]},
+            {"name": "auth", "steps": [{"kind": "http_request", "args": {}}]},
+        ]}
+        restart = new_firmware_runner._restart_safe_adapter(adapter, 80)
+        steps = restart["actions"][0]["steps"]
+        self.assertEqual(restart["actions"][0]["name"], "restart_after_crash")
+        self.assertEqual([step["kind"] for step in steps],
+                         ["start_process", "wait_port"])
+        self.assertEqual(steps[0]["args"]["argv"], ["/usr/bin/httpd"])
+
+    def test_restart_accepted_service_runs_filtered_adapter(self):
+        adapter = {"actions": [{"name": "start", "steps": [
+            {"kind": "start_process", "args": {"argv": ["/bin/httpd"]}},
+            {"kind": "wait_port", "args": {"port": 80, "host": "127.0.0.1"}},
+        ]}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(new_firmware_runner, "AdapterExecutor") as executor:
+                executor.return_value.run.return_value = {"status": "executed"}
+                result = new_firmware_runner._restart_accepted_service(
+                    adapter, tmp, "127.0.0.1", 80, 4.0, log=lambda *a: None)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["status"], "executed")
+        passed = executor.return_value.run.call_args.args[0]
+        self.assertEqual(passed["actions"][0]["name"], "restart_after_crash")
+        self.assertEqual([step["kind"] for step in passed["actions"][0]["steps"]],
+                         ["start_process", "wait_port"])
+
     def test_dynamic_marker_is_short_path_free_and_unique(self):
         one = new_firmware_runner._dynamic_marker("sub_419930")
         two = new_firmware_runner._dynamic_marker("sub_417280")

@@ -190,6 +190,20 @@ Round 17 回归与负证据：
 - AC20 v16：模型 repair no-op，未到 dynamic；无 truth 可计算，保留为负证据
 - 归档：`m32-v17-validate.json`、`m32-v17-truth.json`
 
+Round 18 的 report 间服务重启 replay（非盲 accepted-adapter replay）：
+
+- DIR-825 v11 replay：`validate` 返回 `ok=true`，但警告
+  `pipeline metadata is missing; assisted/blind status cannot be verified`；
+  `checked` 为 4 records / 3 positive；truth（`data/truth-dir825.json`）
+  `tested_truth=4, tp=3, fn=1, recall=0.75, precision=null`
+- AC20 v15 replay：`validate` 同样带 metadata warning；`checked` 为
+  11 records / 8 positive；truth（`data/truth-ac20.json`）
+  `tested_truth=11, tp=8, fn=3, recall=0.7273, precision=null`，新增
+  `setSchedWifi`
+- 注意：replay 结果没有 pipeline blind metadata，不能作为 blind evidence；
+  归档：`dir825-v11-replay-{validate,truth}.json`、
+  `ac20-v15-replay-{validate,truth}.json`
+
 Round 8 的 DIR-825 strict profile-less v1/v2/v3 也通过 validator：
 
 - v3：`ok=true / blind_evidence=true / record_count=4 / positive_count=0`

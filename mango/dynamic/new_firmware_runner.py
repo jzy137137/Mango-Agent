@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import copy
 import hashlib
 import json
 import os
@@ -250,6 +251,61 @@ def _queued_folders(reports: Path) -> list[Path]:
     return folders
 
 
+def _restart_safe_adapter(adapter: dict, port: int = 80) -> dict:
+    """Select the main service action and retain only non-mutating start steps."""
+    candidates = []
+    for action in (adapter or {}).get("actions") or []:
+        steps = action.get("steps") or []
+        if not any(step.get("kind") == "start_process" for step in steps):
+            continue
+        waits_for_port = any(
+            step.get("kind") == "wait_port"
+            and (step.get("args") or {}).get("port") in (None, port, str(port))
+            for step in steps
+        )
+        candidates.append((waits_for_port, action))
+    if not candidates:
+        return {"actions": []}
+    preferred = [action for waits, action in candidates if waits]
+    action = (preferred or [item for _, item in candidates])[-1]
+    safe_kinds = {"start_process", "wait_port", "wait_path",
+                  "ensure_dummy_interface"}
+    steps = [copy.deepcopy(step) for step in action.get("steps") or []
+             if step.get("kind") in safe_kinds]
+    if not steps:
+        return {"actions": []}
+    return {"actions": [{"name": "restart_after_crash", "steps": steps}]}
+
+
+def _restart_accepted_service(adapter: dict, rootfs, host: str, port: int,
+                              timeout: float, log=print) -> dict:
+    restart_adapter = _restart_safe_adapter(adapter, port=port)
+    if not restart_adapter.get("actions"):
+        return {"ok": False, "status": "no_restart_steps"}
+    try:
+        from mango.dynamic import runtime_env
+        runtime_env.ensure_proc_mounts(rootfs, log=log)
+    except Exception:                                      # noqa: BLE001
+        pass
+    started = time.monotonic()
+    try:
+        exe = AdapterExecutor(
+            rootfs, timeout=timeout, http_host=host, http_port=port)
+        result = exe.run(restart_adapter)
+    except Exception as exc:                               # noqa: BLE001
+        return {"ok": False, "status": "restart_error",
+                "error": f"{type(exc).__name__}: {exc}",
+                "elapsed_s": round(time.monotonic() - started, 1)}
+    ok = result.get("status") in ("executed", "accepted")
+    return {
+        "ok": ok,
+        "status": result.get("status"),
+        "failed_action": result.get("failed_action"),
+        "steps": len(restart_adapter["actions"][0].get("steps") or []),
+        "elapsed_s": round(time.monotonic() - started, 1),
+    }
+
+
 def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                      port=80, arch="mips", timeout=4.0, max_payloads=6,
                      auto_endpoint=True, log=print) -> dict:
@@ -454,8 +510,19 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
     started = time.monotonic()
     auth_pre = _accepted_auth_pre_requests(adapter)
     records = []
+    service_restarts = []
     try:
         for folder in _queued_folders(reports):
+            if records and not _service_reachable(
+                    host, port, timeout=max(1.0, float(timeout))):
+                log(f"[new-firmware] service unreachable before {folder.name}; "
+                    "restarting accepted adapter")
+                restart = _restart_accepted_service(
+                    adapter, rootfs, host, port, timeout, log=log)
+                restart["before_folder"] = folder.name
+                service_restarts.append(restart)
+                log(f"[new-firmware] restart: {restart.get('status')} "
+                    f"{restart.get('failed_action') or ''}")
             report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
             function = report.get("function") or folder.name
             log(f"[new-firmware] {function}")
@@ -505,6 +572,7 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
         "positive_functions": positive,
         "record_count": len(records),
         "positive_count": len(positive),
+        "service_restarts": service_restarts,
         "elapsed_s": round(time.monotonic() - started, 1),
         "note": "No truth supplied: this is a discovery verdict, not recall.",
     }

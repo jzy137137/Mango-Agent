@@ -1,0 +1,177 @@
+{
+  "status": "accepted",
+  "elapsed_s": 0.7,
+  "actions": 5,
+  "history": [
+    {
+      "action_index": 0,
+      "action": "prepare_runtime_dirs",
+      "step_index": 0,
+      "step": {
+        "kind": "mkdir",
+        "args": {
+          "path": "/tmp"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/tmp"
+      }
+    },
+    {
+      "action_index": 1,
+      "action": "bootstrap_nvram_defaults",
+      "step_index": 0,
+      "step": {
+        "kind": "copy_file",
+        "args": {
+          "src": "etc/nvram.default",
+          "dst": "var/etc/nvram.conf"
+        }
+      },
+      "result": {
+        "ok": true,
+        "src": "etc/nvram.default",
+        "dst": "var/etc/nvram.conf"
+      }
+    },
+    {
+      "action_index": 2,
+      "action": "configure_lan_interface",
+      "step_index": 0,
+      "step": {
+        "kind": "ensure_dummy_interface",
+        "args": {
+          "name": "br0",
+          "cidr": "192.168.0.1/24"
+        }
+      },
+      "result": {
+        "ok": true,
+        "interface": "br0",
+        "cidr": "192.168.0.1/24",
+        "created": true
+      }
+    },
+    {
+      "action_index": 3,
+      "action": "start_http_service",
+      "step_index": 0,
+      "step": {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/sbin/httpd"
+          ],
+          "env": {
+            "PATH": "/bin:/sbin:/usr/bin:/usr/sbin:/etc/ath"
+          }
+        }
+      },
+      "result": {
+        "ok": true,
+        "pid": 533719,
+        "log": "/tmp/adapter-proc-dte3j93i.log"
+      }
+    },
+    {
+      "action_index": 3,
+      "action": "start_http_service",
+      "step_index": 1,
+      "step": {
+        "kind": "wait_port",
+        "args": {
+          "port": 80,
+          "host": "192.168.0.1"
+        }
+      },
+      "result": {
+        "ok": true,
+        "host": "192.168.0.1",
+        "port": 80
+      }
+    },
+    {
+      "action_index": 4,
+      "action": "reach_authenticated_request",
+      "step_index": 0,
+      "step": {
+        "kind": "http_request",
+        "args": {
+          "method": "POST",
+          "path": "/login.cgi",
+          "port": 80,
+          "host": "192.168.0.1",
+          "headers": {
+            "Content-Type": "application/x-www-form-urlencoded"
+          },
+          "body": "html_response_page=login.asp&login_name=YWRtaW4=&login_pass=&graph_id=&alert_id=0&login_n=admin&log_pass=&graph_code=&login=1",
+          "auth": null
+        }
+      },
+      "result": {
+        "ok": true,
+        "status": 200,
+        "body": "<html><head><script>function redirect(){\tdocument.location.href = 'http://192.168.0.1/index.asp';}</script></head><script>\tredirect();</script></html>",
+        "headers": {
+          "Server": "httpd",
+          "Date": "Mon, 28 Dec 2026 11:28:42 GMT",
+          "Cache-Control": "no-cache",
+          "Pragma": "no-cache",
+          "Expires": "0",
+          "Content-Type": "text/html",
+          "Connection": "close"
+        },
+        "redirects": []
+      }
+    },
+    {
+      "action_index": 4,
+      "action": "reach_authenticated_request",
+      "step_index": 1,
+      "step": {
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/index.asp",
+          "port": 80,
+          "host": "192.168.0.1",
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      },
+      "result": {
+        "ok": true,
+        "status": 200,
+        "body": "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD HTML 4.01 Transitional//EN\">\n<html>\n<head>\n<script type=\"text/javascript\" src=\"lang_en.js\"></script>\n<script language=\"JavaScript\" src=\"public.js\"></script>\n<script language=\"JavaScript\" src=\"public_msg.js\"></script>\n<script language=\"JavaScript\">\nfunction onPageLoad(){\nvar login_who= \"admin\";\nif(login_who== \"user\"){\nget_by_id(\"wizard\").disabled = true;\n} \n}\n</script>\n<link rel=\"STYLESHEET\" type=\"text/css\" href=\"css_router.css\">\n<title>D-LINK CORPORATION, INC | WIRELESS ROUTER | HOME</title>\n<meta http-equiv=Content-Type content=\"text/html; charset=UTF-8\">\n</head>\n<body topmargin=\"1\" leftmargin=\"0\" rightmargin=\"0\" bgcolor=\"#757575\">\n<table id=\"header_container\" border=\"0\" cellpadding=\"5\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td width=\"100%\">&nbsp;&nbsp;<script>show_words(TA2)</script>: <a href=\"http://support.dlink.com.tw/\">DIR-825</a></td>\n<td align=\"right\" nowrap><script>show_words(TA3)</script>: B1 &nbsp;</td>\n<td align=\"right\" nowrap><script>show_words(sd_FWV)</script>: 2.10WW</td>\n<td>&nbsp;</td>\n</tr>\n</table>\n<table id=\"topnav_container\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td align=\"center\" valign=\"middle\"><img src=\"wlan_masthead.gif\" width=\"836\" height=\"92\"></td>\n</tr>\n</table>\n<table border=\"0\" cellpadding=\"2\" cellspacing=\"1\" width=\"838\" align=\"center\" bgcolor=\"#FFFFFF\">\n<tr id=\"topnav_container\">\n<td><img src=\"short_modnum.gif\" width=\"125\" height=\"25\"></td>\n<td id=\"topnavon\"><a href=\"index.asp\" onclick=\"return jump_if();\"><script>show_words(_setup)</script></a></td>\n<td id=\"topnavoff\"><a href=\"adv_virtual.asp\" onclick=\"return jump_if();\"><script>show_words(_advanced)</script></a></td>\n<td id=\"topnavoff\"><a href=\"tools_admin.asp\" onclick=\"return jump_if();\"><script>show_words(_tools)</script></a></td>\n<td id=\"topnavoff\"><a href=\"st_device.asp\" onclick=\"return jump_if();\"><script>show_words(_status)</script></a></td>\n<td id=\"topnavoff\"><a href=\"support_men.asp\" onclick=\"return jump_if();\"><script>show_words(_support)</script></a></td>\n</tr>\n</table>\n<table border=\"1\" cellpadding=\"2\" cellspacing=\"0\" width=\"838\" align=\"center\" bgcolor=\"#FFFFFF\" bordercolordark=\"#FFFFFF\">\n<tr>\n<td id=\"sidenav_container\" valign=\"top\" width=\"125\" align=\"right\">\n<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\">\n<tr>\n<td id=\"sidenav_container\">\n<div id=\"sidenav\">\n<ul>\n<li><div id=\"sidenavoff\"><script>show_words(sa_Internet)</script></div></li>\n<li><div id=\"sidenavon\"><a href=\"wizard_wireless.asp\" onclick=\"return jump_if();\"><script>show_words(_wirelesst)</script></a></div></li>\n<li><div id=\"sidenavon\"><a href=\"lan.asp\" onclick=\"return jump_if();\"><script>show_words(bln_title_NetSt)</script></a></div></li>\n<li><div id=\"sidenavon\"><a href=\"usb_setting.asp\" onclick=\"return jump_if();\"><script>show_words(bln_title_usb)</script></a></div></li>\n<LI><div id=\"sidenavon\" style=\" text-transform:none\"><a href=\"ipv6.asp\" onclick=\"return jump_if();\">IPv6</a></div></LI>\n</ul>\n</div>\n<form name=\"lang_form\" id=\"lang_form\" action=\"switch_language.cgi\" method=post>\n<input type=\"hidden\" id=\"html_response_lang\" name=\"html_response_lang\" value=\"index.asp\">\n<input type=\"hidden\" id=\"language\" name=\"language\" value= \"en\">\n<select name=\"site\" id=\"site\" style=\"vertical-align:top; height:20px; font-size:8pt;\" onChange=\"set_lang();\">\n<!--option value=\"de\"><script>show_words(DE)</script></option-->\n<option value=\"en\"><script>show_words(EN)</script></option>\n<option value=\"es\"><script>show_words(ES)</script></option>\n<!--option value=\"fr\"><script>show_words(FR)</script></option-->\n<!--option value=\"it\"><script>show_words(IT)</script></option-->\n</select>\n</form>\n</td>\t\n</tr>\n</table>\t\n</td>\n<td valign=\"top\" id=\"maincontent_container\">\n<div id=maincontent>\t\n<div id=box_header>\n<h1><script>show_words(_internetc)</script></h1>\n<p><script>show_words(int_intro)</script></p>\n</div>\n<div class=box>\n<h2><script>show_words(int_ConWz)</script></h2>\n<P><script>show_words(LW27)</script></P>\n<P class=centered><input name=\"wizard\" id=\"wizard\" type=\"button\" class=button_submit value=\"\" onclick=window.location.href=\"wizard_wan.asp\">\n<script>get_by_id(\"wizard\").value = int_ConWz;</script>\n<p><strong><script>show_words(_note)</script> :</strong> \n<script>show_words(bwz_note_ConWz)</script>\n</p>\n</div>\n<div class=box>\n<h2><script>show_words(LW28)</script></h2>\n<P><script>show_words(LW29)</script></P>\n<P class=centered>\n<input name=\"button2\" id=\"button2\" type=\"button\" class=button_submit value=\"\" onclick=window.location.href=\"sel_wan.asp\">\n<script>get_by_id(\"button2\").value = LW30;</script>\n</p>\n</div> \n</div></td>\n<td valign=\"top\" width=\"150\" id=\"sidehelp_container\" align=\"left\">\n<table cellSpacing=0 cellPadding=2 bgColor=#ffffff border=0>\n<tr>\n<td id=help_text><strong> \n<script>show_words(_hints)</script>&hellip;</strong> <p>\n<script>show_words(LW33)</script>\n</p>\n<p><script>show_words(LW34)</script></p>\n<p class=\"more\"><a href=\"support_internet.asp#Internet\"><script>show_words(_more)</script>&hellip;</a></p>\n</td>\n</tr>\n</table></td>\n</tr>\n</table>\n<table id=\"footer_container\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td width=\"125\" align=\"center\">&nbsp;&nbsp;<img src=\"wireless_tail.gif\" width=\"114\" height=\"35\"></td>\n<td width=\"10\">&nbsp;</td><td>&nbsp;</td>\n</tr>\n</table>\n<br>\n<div id=\"copyright\">Copyright &copy; 2004-2010 D-Link Corporation, Inc.</div>\n<br>\n</body>\n<script>\nget_lang();\t\nonPageLoad();\n</script>\n</html>",
+        "headers": {
+          "Server": "httpd",
+          "Date": "Mon, 28 Dec 2026 11:28:42 GMT",
+          "Cache-Control": "no-cache",
+          "Pragma": "no-cache",
+          "Expires": "0",
+          "Content-Type": "text/html",
+          "Connection": "close"
+        },
+        "redirects": []
+      }
+    }
+  ],
+  "acceptance": {
+    "present": true,
+    "passed": true,
+    "checks": [
+      {
+        "kind": "http_last_status",
+        "ok": true,
+        "detail": ""
+      },
+      {
+        "kind": "http_last_body_not_contains",
+        "ok": true,
+        "detail": ""
+      }
+    ]
+  }
+}
