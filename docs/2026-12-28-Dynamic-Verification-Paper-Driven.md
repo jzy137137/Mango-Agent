@@ -41,3 +41,10 @@ accepted adapter 用的是 br0 192.168.0.1，我们动态验证却用了默认 1
 - 扩大 blind 样本和 truth 标注，才能报 precision/recall。
 
 注意：本文仅记录论文带来的设计依据与已做改动，未声称复现论文全部方法或指标。
+
+
+## 追加：显式 reachability precondition（2dd3e9c）
+
+`new_firmware_runner.run_new_firmware_live` 在 host 推导后先用 TCP 连接检查 host:port；
+不可达直接返回 `stage=dynamic_precondition_failed / status=service_unreachable`，不调用 auto_loop，
+也不再把它算成候选的 dynamic_unverified。测试：643 passed / 4 skipped。
