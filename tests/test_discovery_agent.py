@@ -7,6 +7,7 @@ from mango.dynamic.discovery_agent import (
     build_rootfs_briefing, extract_login_form_hints, validate_adapter,
 )
 from mango.dynamic.staged_discovery import choose_service_script
+from mango.analysis.login_request_hints import extract_login_request_hints
 
 
 class TestDiscoveryWorkspace(unittest.TestCase):
@@ -97,6 +98,45 @@ class TestDiscoveryWorkspace(unittest.TestCase):
         briefing = build_rootfs_briefing(self.ws)
         self.assertEqual(briefing["login_form_hints"][0]["path"],
                          "www/login.asp")
+
+    def test_login_request_hints_extract_ajax_fields_and_defaults(self):
+        (self.root / "www/js").mkdir(parents=True)
+        (self.root / "www/login.html").write_text(
+            "<form class='form-login'>"
+            "<input type='hidden' id='username' value='admin'>"
+            "<input type='hidden' id='password' value='admin'>"
+            "<input id='login-password' type='password'>"
+            "</form><script src='js/login.js'></script>",
+            encoding="utf-8")
+        (self.root / "www/js/login.js").write_text(
+            "function PageService(url){"
+            "this.login=function(data){$.ajax({url:url,type:'POST',data:data});};"
+            "}\n"
+            "function PageView(){"
+            "this.getUsername=function(){return $('#username').val();};\n"
+            "this.getPassword=function(){return $('#login-password').val();};\n"
+            "this.getSubmitData=function(){var ret={username:this.getUsername(),"
+            "password:hex_md5(this.getPassword())};return ret;};}\n"
+            "$(function(){var serviceUrl='/login/Auth',"
+            "authService=new PageService(serviceUrl);});",
+            encoding="utf-8")
+        hints = extract_login_request_hints(self.root)
+        self.assertEqual(len(hints), 1)
+        hint = hints[0]
+        self.assertEqual(hint["endpoint"], "/login/Auth")
+        self.assertEqual(hint["method"], "POST")
+        self.assertEqual(hint["credentials"],
+                         {"username": "admin", "password": "admin"})
+        fields = {item["name"]: item for item in hint["fields"]}
+        self.assertEqual(fields["username"]["selector"], "#username")
+        self.assertEqual(fields["password"]["selector"], "#login-password")
+        self.assertEqual(fields["password"]["transform"], "md5")
+        self.assertEqual(fields["password"]["default"], "admin")
+        self.assertIn("password=21232f297a57a5a743894a0e4a801fc3",
+                      hint["suggested_body"])
+        briefing = build_rootfs_briefing(self.ws)
+        self.assertEqual(briefing["login_request_hints"][0]["endpoint"],
+                         "/login/Auth")
 
 
 class TestDiscoveryAgent(unittest.TestCase):

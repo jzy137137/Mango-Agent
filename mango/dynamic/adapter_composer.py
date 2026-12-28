@@ -53,7 +53,11 @@ SYSTEM_PROMPT = (
     "authenticated acceptance by itself. login_form_hints are deterministic "
     "form field and page-JS encoding observations: use the observed action, "
     "method, fields, hidden fields and base64_fields instead of assuming "
-    "plaintext credentials are accepted. If nvram_network_lines show "
+    "plaintext credentials are accepted. login_request_hints are deterministic "
+    "JS/HTML observations of a login submission: use their endpoint, method, "
+    "fields and transforms (for example md5) and page-declared defaults; do "
+    "not POST an empty body to a login page when a submit endpoint is observed. "
+    "If nvram_network_lines show "
     "lan_ipaddr/lan_netmask and br0 is referenced, use ensure_dummy_interface "
     "with that CIDR before starting the HTTP server."
 )
@@ -121,6 +125,8 @@ class AdapterComposer:
                     "login_page_candidates", []),
                 "login_form_hints": staged_result.get("briefing", {}).get(
                     "login_form_hints", []),
+                "login_request_hints": staged_result.get("briefing", {}).get(
+                    "login_request_hints", []),
             },
             "goal": "propose a bootstrap/auth adapter for the main HTTP/JNAP service",
         }
@@ -144,7 +150,7 @@ class AdapterComposer:
         try:
             reply = self.chat(self.config, messages,
                               max_tokens=int(self.config.get(
-                                  "adapter_composer_max_tokens", 1200)))
+                                  "adapter_composer_max_tokens", 2000)))
             raw = extract_json_object(reply)
             adapter = validate_adapter(raw)
         except Exception as exc:

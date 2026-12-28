@@ -65,6 +65,37 @@ class TestAdapterComposer(unittest.TestCase):
             seen[0]["briefing"]["login_form_hints"][0]["path"],
             "www/login.asp")
 
+    def test_login_request_hints_reach_composer_payload(self):
+        seen = []
+        staged = self._staged()
+        staged["briefing"]["login_request_hints"] = [{
+            "path": "www/js/login.js", "endpoint": "/login/Auth",
+            "method": "POST",
+            "fields": [{"name": "username"}, {"name": "password",
+                                               "transform": "md5"}],
+        }]
+
+        def chat(config, messages, max_tokens=None):
+            seen.append(json.loads(messages[1]["content"]))
+            return '{"name":"only"}'
+
+        AdapterComposer({}, self.ws, chat=chat).compose(staged)
+        self.assertEqual(
+            seen[0]["briefing"]["login_request_hints"][0]["endpoint"],
+            "/login/Auth")
+
+    def test_composer_uses_configured_or_raised_token_budget(self):
+        seen = []
+
+        def chat(config, messages, max_tokens=None):
+            seen.append(max_tokens)
+            return '{"name":"only"}'
+
+        AdapterComposer({"adapter_composer_max_tokens": 2400}, self.ws,
+                        chat=chat).compose(self._staged())
+        AdapterComposer({}, self.ws, chat=chat).compose(self._staged())
+        self.assertEqual(seen, [2400, 2000])
+
 
 if __name__ == "__main__":
     unittest.main()

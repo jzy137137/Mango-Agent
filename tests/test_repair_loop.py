@@ -5,7 +5,8 @@ from pathlib import Path
 
 from mango.dynamic.repair_loop import (
     AutoRepairLoop, apply_acceptance_redirect_fallback,
-    apply_probe_critical_steps, build_repair_messages, failure_signature,
+    apply_login_request_fallback, apply_probe_critical_steps,
+    build_repair_messages, failure_signature, login_request_issue,
     probe_adoption_gaps,
 )
 
@@ -307,6 +308,121 @@ class TestAutoRepairLoop(unittest.TestCase):
             result["repair_history"][0]["redirect_fallback"]["path"],
             "/index.asp")
 
+    def test_empty_login_post_uses_observed_js_request(self):
+        hint = {
+            "path": "www/js/login.js", "endpoint": "/login/Auth",
+            "method": "POST",
+            "fields": [
+                {"name": "username", "selector": "#username",
+                 "transform": "", "default": "admin"},
+                {"name": "password", "selector": "#login-password",
+                 "transform": "md5", "default": "admin"},
+            ],
+            "credentials": {"username": "admin", "password": "admin"},
+        }
+        staged = {"briefing": {"login_request_hints": [hint]}}
+        adapter = {"name": "bad", "actions": [{
+            "name": "reach_authenticated_request", "steps": [
+                {"kind": "http_request", "args": {
+                    "method": "GET", "path": "/login.html",
+                    "host": "192.168.0.1", "port": 80,
+                    "headers": {}, "body": ""}},
+                {"kind": "http_request", "args": {
+                    "method": "POST", "path": "/login.html",
+                    "host": "192.168.0.1", "port": 80,
+                    "headers": {"Content-Type": "application/x-www-form-urlencoded"},
+                    "body": ""}},
+            ],
+        }]}
+        issue = login_request_issue(adapter, staged)
+        self.assertIn("POST /login/Auth", issue)
+        new, meta = apply_login_request_fallback(
+            adapter, {"status": "preflight_failed"}, staged)
+        self.assertEqual(meta["strategy"], "js_request")
+        steps = new["actions"][0]["steps"]
+        self.assertEqual(steps[1]["args"]["path"], "/login/Auth")
+        self.assertEqual(steps[1]["args"]["method"], "POST")
+        self.assertIn("password=21232f297a57a5a743894a0e4a801fc3",
+                      steps[1]["args"]["body"])
+        self.assertEqual(steps[2]["args"]["method"], "GET")
+        self.assertEqual(steps[2]["args"]["path"], "/")
+        again, meta2 = apply_login_request_fallback(
+            new, {"status": "preflight_failed"}, staged)
+        self.assertEqual(meta2["applied"], 0)
+        self.assertEqual(again["actions"], new["actions"])
+
+    def test_basic_auth_fallback_uses_page_defaults_when_no_form_values(self):
+        hint = {
+            "path": "www/js/login.js", "endpoint": "/login/Auth",
+            "method": "POST", "fields": [],
+            "credentials": {"username": "admin", "password": "admin"},
+        }
+        staged = {"briefing": {"login_request_hints": [hint]}}
+        adapter = {"name": "bad", "actions": [{
+            "name": "reach_authenticated_request", "steps": [
+                {"kind": "http_request", "args": {
+                    "method": "POST", "path": "/login.html",
+                    "host": "192.168.0.1", "port": 80,
+                    "headers": {}, "body": ""}},
+            ],
+        }]}
+        new, meta = apply_login_request_fallback(
+            adapter, {"status": "step_failed"}, staged)
+        self.assertEqual(meta["strategy"], "basic_auth")
+        args = new["actions"][0]["steps"][0]["args"]
+        self.assertEqual(args["method"], "GET")
+        self.assertEqual(args["path"], "/")
+        self.assertEqual(args["auth"], {
+            "type": "basic", "username": "admin", "password": "admin",
+        })
+
+    def test_noop_repair_applies_js_login_fallback_after_guard(self):
+        hint = {
+            "path": "www/js/login.js", "endpoint": "/login/Auth",
+            "method": "POST",
+            "fields": [
+                {"name": "username", "selector": "#username",
+                 "transform": "", "default": "admin"},
+                {"name": "password", "selector": "#login-password",
+                 "transform": "md5", "default": "admin"},
+            ],
+            "credentials": {"username": "admin", "password": "admin"},
+        }
+        staged = {"facts": {}, "briefing": {
+            "login_request_hints": [hint]}}
+        initial = {"name": "bad", "goal": "g", "probe": [{"name": "p"}],
+                   "actions": [{"name": "reach_authenticated_request",
+                                "steps": [
+                                    {"kind": "http_request", "args": {
+                                        "method": "GET", "path": "/login.html",
+                                        "host": "192.168.0.1", "port": 80,
+                                        "headers": {}, "body": ""}},
+                                    {"kind": "http_request", "args": {
+                                        "method": "POST", "path": "/login.html",
+                                        "host": "192.168.0.1", "port": 80,
+                                        "headers": {},
+                                        "body": ""}},
+                                ]}]}
+        seen = []
+
+        def attempt(adapter):
+            seen.append(json.loads(json.dumps(adapter)))
+            return {"status": "accepted"}
+
+        loop = AutoRepairLoop(
+            Path("/tmp/not-created"), staged, initial,
+            lambda *a, **k: json.dumps(initial), max_rounds=3,
+            attempt_fn=attempt)
+        result = loop.run()
+        self.assertEqual(result["status"], "accepted")
+        self.assertEqual(result["rounds"], 2)
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0]["actions"][0]["steps"][1]["args"]["path"],
+                         "/login/Auth")
+        self.assertEqual(
+            result["repair_history"][0]["login_fallback"]["strategy"],
+            "js_request")
+
     def test_probe_adoption_gaps_list_missing_structural_steps(self):
         probe_steps = [
             {"kind": "ensure_dummy_interface",
@@ -358,13 +474,19 @@ class TestAutoRepairLoop(unittest.TestCase):
     def test_repair_prompt_includes_login_form_hints(self):
         staged = {"facts": {}, "briefing": {
             "login_form_hints": [{"path": "www/login.asp",
-                                  "base64_fields": ["login_name"]}]}}
+                                  "base64_fields": ["login_name"]}],
+            "login_request_hints": [{"path": "www/js/login.js",
+                                     "endpoint": "/login/Auth"}]}}
         msgs = build_repair_messages(
             staged, {"actions": []}, {"status": "step_failed", "history": []})
         user = json.loads(msgs[1]["content"])
         self.assertEqual(
             user["briefing"]["login_form_hints"][0]["path"],
             "www/login.asp")
+        self.assertEqual(
+            user["briefing"]["login_request_hints"][0]["endpoint"],
+            "/login/Auth")
+        self.assertIn("LOGIN REQUEST", msgs[0]["content"])
 
 
 if __name__ == "__main__":

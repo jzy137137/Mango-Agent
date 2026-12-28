@@ -61,6 +61,7 @@ class TestStagedDiscovery(unittest.TestCase):
                          "etc/init.d/service_httpd.sh")
         self.assertEqual(result["briefing"]["login_form_hints"][0]["path"],
                          "www/login.asp")
+        self.assertIn("login_request_hints", result["briefing"])
         self.assertTrue(any("lan_ipaddr" in line
                             for line in result["briefing"]["nvram_network_lines"]))
 

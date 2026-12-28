@@ -5,9 +5,10 @@
 
 ## 0. 当前基线（必须保持，不许回退）
 
-- 全量测试：728 passed / 4 skipped（Round 20）
-- 6 case 回归：21/22 = 95.5%（只漏 sub_40f700；Round 20 完整重跑，见
-  `docs/2026-12-28-Six-Case-Regression-Round12.md`）
+- 全量测试：734 passed / 4 skipped（Round 21）
+- 6 case 回归：按最新单 case 结果合并 21/22 = 95.5%（Round 21 完整首跑
+  因 M60 随机链波动为 20/22；M60 即时重跑 3/3；见
+  `docs/2026-12-28-Six-Case-Regression-Round13.md`）
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
   - M32：2 records / 1 positive（使用旧自动 hints）
@@ -24,6 +25,12 @@
     11 records / **8 positive**；truth tested 11 / tp 8 / recall 0.7273 /
     precision null，新增 `setSchedWifi`。这是非盲 replay，不能当 new blind
     discovery。
+  - AC20 strict profile-less v19（Round 21，JS 登录请求线索 + 空 POST
+    login guard + composer 输出预算）：accepted→dynamic_done，11 records /
+    **7 positive**；truth tested 11 / tp 7 / recall 0.6364 / precision null；
+    metadata 全 blind，validate `blind_evidence=true / warnings=[]`。
+    accepted adapter 使用 `/login/Auth` + `username=admin&password=md5(admin)`。
+    v17/v18 在 discovery 阶段因模型输出截断失败，保留为负证据。
   - DIR-825 Rev.B 2.10WWB01 strict profile-less v1/v2/v3：旧弱 acceptance 下到了
     dynamic_done，4 records / 0 positive；但 **Round 9 truth 评测 recall=0/4**
     （`data/truth-dir825.json`，4 个已知正例），且 v3 的 login POST 返回跳回
@@ -144,7 +151,7 @@
 - result/文档明确标出 assisted 还是 profile-less；不伪造 recall/precision。
 - 新代码不得按固件名特判；任何经验必须进入可审计的 evidence profile/干预目录，并能在 blind 模式禁用。
 
-## 5. 进度与下一步（Round 20 后）
+## 5. 进度与下一步（Round 21 后）
 
 - **M1**：完成。盲测开关、metadata、qemu ELF 选择、child signal monitor 均有测试。
 - **M2**：部分完成。`network_host_hints` 已从 default cfg 通用提取 host；AC20
@@ -152,8 +159,10 @@
   dynamic verdict。DIR-825 自动发现 host，且在 proc 挂载、登录表单编码线索、
   `cmdi` 类别统一、静态表单 companion fields、exact-length payload + 短 marker
   后 truth recall 从 0/4 提升到 3/4；Round 20 又通过 route-caller endpoint
-  推导、guard 多字段提取与 queue 去重修复达到 strict-blind 4/4。
-  JS 驱动登录（AJAX endpoint/哈希）与更多架构的 caller 扫描仍需继续。
+  推导、guard 多字段提取与 queue 去重修复达到 strict-blind 4/4。Round 21
+  加入 AJAX 登录 endpoint/字段/哈希/页面默认值提取、空 POST login guard 与
+  JS/Basic 确定性 fallback；AC20 strict-blind v19 恢复 accepted→dynamic
+  （truth 仍 7/11）。更复杂的 JS token/签名与更多架构 caller 扫描仍需继续。
 - **M3**：显著推进。FirmCure minimal plan、失败驱动 repair、qemu auto-install
   （包括 rootfs 无 qemu 时按 ELF 从 host 安装）、child-process crash 监控、
   failure-driven runtime probe（qemu/mtd/nvram/cfmd blocker 分类 → rootfs
@@ -168,19 +177,22 @@
   structural probe/acceptance redirect fallback、exact-length command payload
   + 2 字符短 marker 搜索、report 间崩溃服务自动重启、旧 queue 的有界目标
   重排、MIPS route-handler→目标函数 GOT 调用扫描、按表单数量排序的
-  endpoint fallback、guard 多字段参数提取已具备；
-  DIR-825 strict-blind v13 truth 4/4，AC20 replay truth 8/11；
-  JS 驱动登录提取和更多架构的 caller 扫描仍未完成；
+  endpoint fallback、guard 多字段参数提取、JS 登录请求线索提取（AJAX
+  endpoint/method/字段/selector/md5/base64/页面默认值）、空 POST 登录 guard、
+  JS/Basic 确定性 fallback、composer 输出预算 1200→2000 已具备；
+  DIR-825 strict-blind v13 truth 4/4，AC20 replay truth 8/11，AC20 v19
+  strict-blind truth 7/11；更多架构的 caller 扫描与复杂 JS token/签名仍未完成；
   probe 仍由模型选择性采用，host asset donor 与自动执行/验证还未完成。
 - **M4**：`mango.dynamic.evidence_validator` 校验 dynamic verdict、pipeline
   metadata/blind 标记与 truth recall/precision；Round 9 落地 DIR-825 truth 并发现
   0/4 recall；同时加固自动 acceptance（last HTTP + login guard），必须区分
   “acceptance 通过”和“真正认证/状态正确”。文档见 M4 / Round 9 文档。
-- **M5**：持续中。6 case 21/22、全量 728 pass；严格 profile-less 的有效
-  accepted→dynamic 成功：AC20 v15（truth 7/11 tested）、M32 v17（truth 2/2
-  tested，recall 1.0、precision null）和 DIR-825 v13（truth 4/4 tested，
-  recall 1.0、precision null）。模型输出波动会导致部分运行停在 repair；
-  AC20 v12/v14/v16、M32 v13、DIR-825 v9 作为负证据保留；
+- **M5**：持续中。6 case 21/22、全量 734 pass；严格 profile-less 的有效
+  accepted→dynamic 成功：AC20 v15/v19（truth 7/11 tested）、M32 v17（truth
+  2/2 tested，recall 1.0、precision null）和 DIR-825 v13（truth 4/4 tested，
+  recall 1.0、precision null）。模型输出波动会导致部分运行停在
+  discovery/repair；AC20 v12/v14/v16、v17/v18（discovery 截断）、M32 v13、
+  DIR-825 v9 作为负证据保留；
   replay 结果（AC20 8/11、DIR-825 4/4）与 strict blind 结果分开记录。
   后续继续做未见固件尝试，
   并把失败阶段/token 用时入表。
@@ -192,6 +204,10 @@ Round 20 修复了 `set_basic_api` 此前被 `dynamic_queue` 去重吞掉 1024B 
 的问题，并加入 route-caller endpoint 推导与 guard 字段提取；DIR-825
 strict-blind v13 达到 4/4。6 case 回归结果见 Round 12 文档。
 
-下一步优先继续 M2/M3/M4：JS 驱动登录 endpoint/哈希提取与空 POST 登录校验，
-把 MIPS route-caller 推理扩展到更多架构，完善 runtime probing 与干预目录，
-并继续寻找 profile-less 的新固件。
+Round 21 加入 JS 登录请求线索、空 POST login guard、确定性 login fallback，
+并修正 composer 输出预算；AC20 strict-blind v19 恢复 11 records / 7 positive，
+但 truth recall 仍为 7/11。6 case 回归结果见 Round 13 文档。
+
+下一步优先继续 M2/M3/M4：分析 AC20 仍缺的四个 handler，把 MIPS route-caller
+推理扩展到更多架构，完善 JS token/签名认证与 runtime probing/干预目录，并继续
+寻找 profile-less 的新固件。

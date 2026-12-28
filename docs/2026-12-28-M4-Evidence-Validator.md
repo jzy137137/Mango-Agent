@@ -227,6 +227,19 @@ Round 20 的非盲 DIR-825 accepted-adapter replay：
   `dir825-round20-replay-validate.json`、
   `dir825-round20-replay-truth.json`
 
+Round 21 的 AC20 strict profile-less v19（JS 登录线索 + 空 POST guard）：
+
+- `validate`：`ok=true / blind_evidence=true / warnings=[] /
+  11 records / 7 positive`；metadata 为
+  `profile_assisted=false / support_profile_used=false /
+  runtime_profiles_used=0 / auto_hints_used=false / hints_count=0`
+- `truth`（`data/truth-ac20.json`）：
+  `positive_truth=19, tested_truth=11, tp=7, fn=4, recall=0.6364,
+  precision=null`
+- v17/v18：discovery 阶段 `adapter_invalid`（模型输出截断），未到
+  repair/dynamic；保留为负证据
+- 归档：`ac20-v19-validate.json`、`ac20-v19-truth.json`
+
 Round 8 的 DIR-825 strict profile-less v1/v2/v3 也通过 validator：
 
 - v3：`ok=true / blind_evidence=true / record_count=4 / positive_count=0`

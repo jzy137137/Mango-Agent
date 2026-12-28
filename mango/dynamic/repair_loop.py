@@ -23,6 +23,7 @@ from mango.dynamic.runtime_blockers import extract_runtime_blockers
 from mango.dynamic.runtime_interventions import prompt_digest
 from mango.dynamic.runtime_probe_agent import probe_runtime_profile
 from mango.dynamic.repair_knowledge import RepairKnowledge
+from mango.analysis import login_request_hints as login_hints
 
 
 def _briefing_compact(staged: dict) -> dict:
@@ -52,6 +53,7 @@ def _briefing_compact(staged: dict) -> dict:
         "credential_hints": credential_hints,
         "login_page_candidates": b.get("login_page_candidates", []),
         "login_form_hints": b.get("login_form_hints", []),
+        "login_request_hints": b.get("login_request_hints", []),
     }
 
 
@@ -333,6 +335,138 @@ def apply_acceptance_redirect_fallback(adapter: dict,
     }
 
 
+_LOGIN_PATH_RE = re.compile(r"login|logon|signin|auth", re.I)
+
+
+def _staged_login_hints(staged: dict) -> list[dict]:
+    briefing = (staged or {}).get("briefing") or {}
+    return [item for item in (briefing.get("login_request_hints") or [])
+            if isinstance(item, dict)]
+
+
+def _find_empty_login_post(adapter: dict):
+    """Return (action index, step index, action, step) for an empty POST."""
+    for ai, action in enumerate((adapter or {}).get("actions") or []):
+        action_name = str(action.get("name") or "")
+        for si, step in enumerate(action.get("steps") or []):
+            if step.get("kind") != "http_request":
+                continue
+            args = step.get("args") or {}
+            method = str(args.get("method") or "GET").upper()
+            path = str(args.get("path") or "")
+            if (method == "POST" and not str(args.get("body") or "").strip()
+                    and (_LOGIN_PATH_RE.search(path)
+                         or _LOGIN_PATH_RE.search(action_name))):
+                return ai, si, action, step
+    return None
+
+
+def login_request_issue(adapter: dict, staged: dict) -> str | None:
+    """Flag an empty login POST that ignores an observed submit request."""
+    hints = _staged_login_hints(staged)
+    if not hints:
+        return None
+    observed = next((hint for hint in hints if hint.get("endpoint")), None)
+    if not observed:
+        return None
+    located = _find_empty_login_post(adapter)
+    if not located:
+        return None
+    _, _, _, step = located
+    args = step.get("args") or {}
+    fields = ", ".join(str(item.get("name") or "?")
+                       for item in observed.get("fields") or []) or "(none observed)"
+    return (
+        f"empty POST {args.get('path')} ignores observed login submission "
+        f"{str(observed.get('method') or 'POST').upper()} "
+        f"{observed.get('endpoint')} with fields {fields}"
+    )
+
+
+def apply_login_request_fallback(adapter: dict, result: dict,
+                                 staged: dict) -> tuple[dict, dict]:
+    """Replace an empty login POST with observed JS login or Basic defaults.
+
+    The replacement is only a candidate: AdapterExecutor still has to execute
+    it and pass the evaluator-owned acceptance checks.
+    """
+    hints = _staged_login_hints(staged)
+    if not hints:
+        return adapter, {"applied": 0, "reason": "no login request hints"}
+    located = _find_empty_login_post(adapter)
+    if not located:
+        return adapter, {"applied": 0, "reason": "no empty login POST"}
+    ai, si, action, old_step = located
+    old_args = old_step.get("args") or {}
+    host = str(old_args.get("host") or "127.0.0.1")
+    port = int(old_args.get("port") or 80)
+    actions = copy.deepcopy((adapter or {}).get("actions") or [])
+    steps = actions[ai].setdefault("steps", [])
+
+    for hint in hints:
+        endpoint = str(hint.get("endpoint") or "")
+        if not endpoint:
+            continue
+        body = login_hints.build_login_body(hint)
+        method = str(hint.get("method") or "POST").upper()
+        if body and method == "POST":
+            headers = {str(k): str(v) for k, v in
+                       (old_args.get("headers") or {}).items()}
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+            new_args = {
+                "method": "POST", "path": endpoint, "port": port,
+                "host": host, "headers": headers, "body": body,
+                "auth": None,
+            }
+            new_step = copy.deepcopy(old_step)
+            new_step["args"] = new_args
+            steps[si] = new_step
+            has_followup = any(
+                step.get("kind") == "http_request"
+                and str((step.get("args") or {}).get("path") or "") == "/"
+                for step in steps[si + 1:])
+            if not has_followup:
+                steps.insert(si + 1, {"kind": "http_request", "args": {
+                    "method": "GET", "path": "/", "port": port, "host": host,
+                    "headers": {}, "body": "", "auth": None,
+                }})
+            new_adapter = dict(adapter or {})
+            new_adapter["actions"] = actions
+            return new_adapter, {
+                "applied": 1, "strategy": "js_request",
+                "endpoint": endpoint, "method": "POST",
+                "fields": [item.get("name") for item in hint.get("fields") or []],
+                "source": hint.get("path"),
+                "replaced_path": str(old_args.get("path") or ""),
+                "followup": "GET /",
+                "note": "page defaults/transforms used as a candidate; acceptance decides",
+            }
+
+    for hint in hints:
+        credentials = hint.get("credentials") or {}
+        username = str(credentials.get("username") or "")
+        if not username or "password" not in credentials:
+            continue
+        new_step = copy.deepcopy(old_step)
+        new_step["args"] = {
+            "method": "GET", "path": "/", "port": port, "host": host,
+            "headers": {}, "body": "",
+            "auth": {"type": "basic", "username": username,
+                     "password": str(credentials.get("password") or "")},
+        }
+        steps[si] = new_step
+        new_adapter = dict(adapter or {})
+        new_adapter["actions"] = actions
+        return new_adapter, {
+            "applied": 1, "strategy": "basic_auth",
+            "endpoint": "/", "method": "GET",
+            "replaced_path": str(old_args.get("path") or ""),
+            "source": hint.get("path"),
+            "note": "page hidden-input defaults used as a candidate; acceptance decides",
+        }
+    return adapter, {"applied": 0, "reason": "hints have no buildable fields or credentials"}
+
+
 def adapter_fingerprint(adapter: dict) -> str:
     """Stable fingerprint excluding the evaluator-owned acceptance field."""
     body = {k: v for k, v in (adapter or {}).items()
@@ -395,6 +529,12 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
         "LOGIN FORM: if login_form_hints is present, use its observed form "
         "action/method, field names, hidden fields and base64_fields; do not "
         "replace page-declared encodings with plaintext credentials.\n"
+        "LOGIN REQUEST: if login_request_hints is present, use the observed "
+        "submit endpoint/method/fields and apply their transforms (for example "
+        "md5) to page-declared default values. A POST to a login page with an "
+        "empty body is not an observed login submission when a different "
+        "endpoint is listed. Treat page-default credentials as candidates, "
+        "not guaranteed success; formal acceptance still decides.\n"
         "REPAIR DISCIPLINE: propose exactly ONE targeted modification per iteration; "
         "do not bundle unrelated fixes. If the failure signature was already tried, "
         "do not repeat the same change.\n"
@@ -535,7 +675,18 @@ class AutoRepairLoop:
                         "repair_history": self.repair_history}
             seen_adapters.add(fingerprint)
             self.log(f"[repair-loop] attempt {round_no}: {adapter.get('name')}")
-            result = self._attempt(adapter)
+            login_issue = login_request_issue(adapter, self.staged)
+            if login_issue:
+                located = _find_empty_login_post(adapter) or (0, 0, {}, {})
+                self.log(f"[repair-loop] login guard: {login_issue}")
+                result = {
+                    "status": "preflight_failed",
+                    "warnings": [login_issue],
+                    "failed_action": located[2].get("name"),
+                    "history": [],
+                }
+            else:
+                result = self._attempt(adapter)
             if result.get("status") == "accepted":
                 self.trace.append({"round": round_no, "adapter": adapter,
                                    "result": result})
@@ -629,6 +780,18 @@ class AutoRepairLoop:
                         f"observed JS login redirect {fallback_meta.get('path')}")
                     self.repair_history[-1]["redirect_fallback"] = fallback_meta
                     self.trace[-1]["redirect_fallback"] = fallback_meta
+                    repaired = fallback
+            if adapter_fingerprint(repaired) == fingerprint:
+                fallback, fallback_meta = apply_login_request_fallback(
+                    repaired, result, self.staged)
+                if adapter_fingerprint(fallback) != fingerprint:
+                    self.log(
+                        "[repair-loop] model returned no change; applying "
+                        "deterministic login fallback: "
+                        f"{fallback_meta.get('strategy')} "
+                        f"{fallback_meta.get('endpoint')}")
+                    self.repair_history[-1]["login_fallback"] = fallback_meta
+                    self.trace[-1]["login_fallback"] = fallback_meta
                     repaired = fallback
             adapter = repaired
         return {"status": "budget_exhausted", "rounds": len(self.trace),

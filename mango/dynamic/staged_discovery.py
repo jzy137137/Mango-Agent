@@ -145,7 +145,7 @@ class StagedDiscoveryAgent:
                            "runtime_profiles", "network_host_hints", "binary_http_hints",
                            "elf_arch_hints", "nvram_defaults", "nvram_admin_lines",
                            "nvram_network_lines", "login_page_candidates",
-                           "login_form_hints")}})
+                           "login_form_hints", "login_request_hints")}})
         script_text = ""
         try:
             text_result = self.workspace.read_text(

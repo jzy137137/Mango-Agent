@@ -811,6 +811,14 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
     runtime_profiles = detect_runtime_profiles(root)
     network_host_hints = extract_network_host_hints(root, all_files)
     login_form_hints = extract_login_form_hints(root, login_page_candidates)
+    try:
+        from mango.analysis.login_request_hints import (
+            extract_login_request_hints,
+        )
+        login_request_hints = extract_login_request_hints(
+            root, login_page_candidates)
+    except Exception:                                      # noqa: BLE001
+        login_request_hints = []
     return {
         "all_files_count": len(all_files),
         "keyword_files": keyword_files[:80],
@@ -832,6 +840,7 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
         "nvram_network_lines": nvram_network_lines,
         "login_page_candidates": login_page_candidates,
         "login_form_hints": login_form_hints,
+        "login_request_hints": login_request_hints,
         "dangling_symlinks": dangling[:50],
         "system_defaults_admin_lines": defaults_snippet,
         "jnap_action_urls": jnap_actions,
