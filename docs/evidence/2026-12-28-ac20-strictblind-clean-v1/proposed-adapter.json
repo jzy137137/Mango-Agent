@@ -1,0 +1,251 @@
+{
+  "name": "mango-http-bootstrap",
+  "goal": "Start the main HTTP service after satisfying observed runtime directories and dependencies, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check-http-root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    },
+    {
+      "name": "check-login-page",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/login.html",
+        "port": 80,
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare-runtime-dirs",
+      "description": "Create the observed runtime directories required by the firmware startup plan.",
+      "preconditions": [],
+      "effect": "Runtime directories exist under /var, /etc, /tmp, and /dev.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/media"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/webroot"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/iproute"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/etc/udhcpc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/debug"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/dev"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/dev/pts"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ppp"
+          }
+        }
+      ],
+      "evidence": [
+        "/var/",
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/etc/udhcpc",
+        "/var/debug",
+        "/tmp",
+        "/dev",
+        "/dev/pts",
+        "/var/ppp"
+      ]
+    },
+    {
+      "name": "populate-readonly-trees",
+      "description": "Copy observed read-only configuration and webroot trees into their runtime locations.",
+      "preconditions": [
+        "prepare-runtime-dirs"
+      ],
+      "effect": "/etc and /webroot contain the firmware configuration and web assets.",
+      "steps": [
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/etc_ro",
+            "dst": "/etc"
+          }
+        },
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/webroot_ro",
+            "dst": "/webroot"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc_ro",
+        "/webroot_ro",
+        "/etc",
+        "/webroot"
+      ]
+    },
+    {
+      "name": "install-mips-qemu",
+      "description": "Install the matching static QEMU user-mode binary for the observed MIPS-32-little-endian target.",
+      "preconditions": [],
+      "effect": "/qemu-mipsel-static is available for chroot execution.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-mipsel-static",
+            "dst": "/qemu-mipsel-static"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/busybox",
+        "bin/httpd",
+        "bin/dhttpd"
+      ]
+    },
+    {
+      "name": "start-http-service",
+      "description": "Start the observed main HTTP daemon and wait for its listening port.",
+      "preconditions": [
+        "prepare-runtime-dirs",
+        "populate-readonly-trees",
+        "install-mips-qemu"
+      ],
+      "effect": "The main HTTP service is running and listening on port 80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/httpd"
+            ],
+            "env": {
+              "PATH": "/sbin:/bin:/usr/sbin:/usr/bin"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/httpd",
+        "etc_ro/init.d/rcS"
+      ]
+    },
+    {
+      "name": "reach-authenticated-request",
+      "description": "Inspect the observed login page and submit an authenticated request using the login form fields.",
+      "preconditions": [
+        "start-http-service"
+      ],
+      "effect": "An authenticated HTTP request is attempted against the main HTTP service.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.html",
+            "port": 80,
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login.html",
+            "port": 80,
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "webroot_ro/login.html",
+        "webroot_ro/loginerr.html",
+        "webroot_ro/js/login.js",
+        "bin/httpd"
+      ]
+    }
+  ],
+  "other": {}
+}

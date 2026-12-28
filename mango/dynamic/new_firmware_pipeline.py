@@ -232,13 +232,25 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
                        auto_endpoint=True, max_rounds=4, max_calls=8,
                        max_total_tokens=60000, repair_max_tokens=3000,
                        chat=None, evidence_dir=None, auto_hints_enabled=True,
-                       log=print):
+                       log=print, use_support_profile=True,
+                       use_runtime_profiles=True):
     """Run the whole fresh loop in-process on the machine owning rootfs."""
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     config = json.loads(Path(config_path).read_text(encoding="utf-8-sig"))
     _load_api_key(config)
-    discovery = runner.discover_runtime_adapter(rootfs, config_path, log=log)
+    discovery = runner.discover_runtime_adapter(
+        rootfs, config_path, log=log,
+        use_support_profile=use_support_profile,
+        use_runtime_profiles=use_runtime_profiles)
+    staged_used = discovery.get("staged") or {}
+    profile_meta = {
+        "support_profile_used": bool(staged_used.get("support_profile")),
+        "runtime_profiles_used": len(
+            (staged_used.get("briefing") or {}).get("runtime_profiles") or []),
+        "profile_assisted": bool(staged_used.get("support_profile")) or bool(
+            (staged_used.get("briefing") or {}).get("runtime_profiles")),
+    }
     _discovery_artifacts(outdir, discovery)
     if discovery.get("status") != "adapter_proposed" or not discovery.get("adapter"):
         result = {"schema": "mango-new-firmware-pipeline/1",
@@ -288,6 +300,8 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
         "hints": len(hints or []),
         "hints_source": hints_source,
         "budget": _budget_summary(chat),
+        **profile_meta,
+        "auto_hints_used": bool(hints_source),
     }
     if result.get("accepted_adapter"):
         _write_json(outdir / "accepted-adapter.json", result["accepted_adapter"])
@@ -479,7 +493,8 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
                      max_calls=8, max_total_tokens=60000,
                      repair_max_tokens=3000, attempt_timeout=240,
                      dynamic_timeout=300, chat=None, evidence_dir=None,
-                     auto_hints_enabled=True, log=print):
+                     auto_hints_enabled=True, log=print,
+                     use_support_profile=True, use_runtime_profiles=True):
     """DeepSeek/discovery on the host; AdapterExecutor + dynamic on the VM."""
     from mango.dynamic.repair_loop import AutoRepairLoop
 
@@ -487,7 +502,18 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
     outdir.mkdir(parents=True, exist_ok=True)
     config = json.loads(Path(config_path).read_text(encoding="utf-8-sig"))
     _load_api_key(config)
-    discovery = runner.discover_runtime_adapter(rootfs, config_path, log=log)
+    discovery = runner.discover_runtime_adapter(
+        rootfs, config_path, log=log,
+        use_support_profile=use_support_profile,
+        use_runtime_profiles=use_runtime_profiles)
+    staged_used = discovery.get("staged") or {}
+    profile_meta = {
+        "support_profile_used": bool(staged_used.get("support_profile")),
+        "runtime_profiles_used": len(
+            (staged_used.get("briefing") or {}).get("runtime_profiles") or []),
+        "profile_assisted": bool(staged_used.get("support_profile")) or bool(
+            (staged_used.get("briefing") or {}).get("runtime_profiles")),
+    }
     _discovery_artifacts(outdir, discovery)
     if discovery.get("status") != "adapter_proposed" or not discovery.get("adapter"):
         result = {"schema": "mango-new-firmware-pipeline/1",
@@ -567,6 +593,8 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
         "proposed_actions": len(proposed.get("actions") or []),
         "hints": len(hints or []), "hints_source": hints_source,
         "budget": _budget_summary(chat),
+        **profile_meta,
+        "auto_hints_used": bool(hints_source),
     }
     _write_json(outdir / "result.json", result)
     return result
@@ -586,6 +614,10 @@ def main(argv=None):
     p.add_argument("--hints-file", help="JSON array of strings injected into staged facts")
     p.add_argument("--no-auto-hints", action="store_true",
                    help="disable automatic evidence-backed environment hints")
+    p.add_argument("--no-support-profile", action="store_true",
+                   help="do not load SHA-verified support profiles")
+    p.add_argument("--no-runtime-profiles", action="store_true",
+                   help="strip runtime_profiles from staged briefing")
     p.add_argument("--evidence-dir",
                    default=str(_DEFAULT_EVIDENCE_DIR),
                    help="evidence root used by automatic hint matching")
@@ -619,7 +651,9 @@ def main(argv=None):
         max_calls=args.max_calls, max_total_tokens=args.max_total_tokens,
         repair_max_tokens=args.repair_max_tokens,
         evidence_dir=args.evidence_dir,
-        auto_hints_enabled=not args.no_auto_hints)
+        auto_hints_enabled=not args.no_auto_hints,
+        use_support_profile=not args.no_support_profile,
+        use_runtime_profiles=not args.no_runtime_profiles)
     if args.ssh_target:
         result = run_ssh_pipeline(
             args.rootfs, args.remote_rootfs or args.rootfs, args.reports,

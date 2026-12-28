@@ -55,6 +55,31 @@ class TestNewFirmwareRunner(unittest.TestCase):
                     tmp, cfg, log=lambda *a: None)
         self.assertEqual(out["staged"]["support_profile"]["name"], "p")
 
+    def test_discover_runtime_adapter_can_disable_profiles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "config.json"
+            cfg.write_text("{}", encoding="utf-8")
+            captured = {}
+
+            def compose(staged):
+                captured["staged"] = staged
+                return {"status": "adapter_proposed", "adapter": {"actions": []}}
+
+            with patch("mango.dynamic.staged_discovery.StagedDiscoveryAgent") as staged_cls, \
+                    patch("mango.dynamic.adapter_composer.AdapterComposer") as comp_cls, \
+                    patch("mango.dynamic.discovery_agent.DiscoveryWorkspace"), \
+                    patch("mango.observation.support_profiles.match_profile") as match:
+                staged_cls.return_value.run.return_value = {
+                    "status": "facts_extracted", "service_script": "rcS",
+                    "briefing": {"runtime_profiles": [{"id": "tenda"}]}}
+                comp_cls.return_value.compose.side_effect = compose
+                new_firmware_runner.discover_runtime_adapter(
+                    tmp, cfg, log=lambda *a: None,
+                    use_support_profile=False, use_runtime_profiles=False)
+            self.assertNotIn("support_profile", captured["staged"])
+            self.assertEqual(captured["staged"]["briefing"]["runtime_profiles"], [])
+            match.assert_not_called()
+
 
 class TestLiveRunner(unittest.TestCase):
     def test_live_runner_sets_one_shot_false_for_external_service(self):

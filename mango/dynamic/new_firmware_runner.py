@@ -72,7 +72,9 @@ def _service_reachable(host, port, timeout=4.0):
         return False
 
 
-def discover_runtime_adapter(rootfs, config_path, *, log=print) -> dict:
+def discover_runtime_adapter(rootfs, config_path, *, log=print,
+                             use_support_profile=True,
+                             use_runtime_profiles=True) -> dict:
     """Run the existing staged-discovery + adapter-composer steps.
 
     This is the upstream half of the new-firmware loop.  It returns the
@@ -88,15 +90,21 @@ def discover_runtime_adapter(rootfs, config_path, *, log=print) -> dict:
     staged = StagedDiscoveryAgent(config, workspace, log=log).run()
     if staged.get("status") != "facts_extracted":
         return {"status": "fact_stage_failed", "staged": staged}
-    try:
-        from mango.observation import support_profiles
-        profile, _reason = support_profiles.match_profile(rootfs)
-        if profile:
-            staged = dict(staged)
-            staged["support_profile"] = {
-                k: v for k, v in profile.items() if not str(k).startswith("_")}
-    except Exception:
-        pass
+    if not use_runtime_profiles:
+        staged = dict(staged)
+        briefing = dict(staged.get("briefing") or {})
+        briefing["runtime_profiles"] = []
+        staged["briefing"] = briefing
+    if use_support_profile:
+        try:
+            from mango.observation import support_profiles
+            profile, _reason = support_profiles.match_profile(rootfs)
+            if profile:
+                staged = dict(staged)
+                staged["support_profile"] = {
+                    k: v for k, v in profile.items() if not str(k).startswith("_")}
+        except Exception:
+            pass
     composed = AdapterComposer(config, workspace, log=log).compose(staged)
     return {"staged": staged, **composed}
 

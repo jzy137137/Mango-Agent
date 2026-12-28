@@ -1,0 +1,1023 @@
+{
+  "status": "duplicate_adapter",
+  "rounds": 2,
+  "elapsed_s": 17.5,
+  "adapter": {
+    "name": "mango_http_bootstrap_adapter",
+    "goal": "Start the main HTTP service after satisfying observed runtime directories and dependencies, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_http_root",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      },
+      {
+        "name": "check_login_page",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/login.html",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create observed runtime directories required by the startup plan.",
+        "preconditions": [],
+        "effect": "Runtime directories exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/media"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/etc/udhcpc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/debug"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/dev/pts"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/ppp"
+            }
+          }
+        ],
+        "evidence": [
+          "/var/",
+          "/var/etc",
+          "/var/media",
+          "/var/webroot",
+          "/var/etc/iproute",
+          "/var/run",
+          "/etc/udhcpc",
+          "/var/debug",
+          "/dev/pts",
+          "/var/ppp"
+        ]
+      },
+      {
+        "name": "copy_ro_config_and_webroot",
+        "description": "Copy read-only configuration and webroot trees into runtime locations as observed in the startup plan.",
+        "preconditions": [
+          "prepare_runtime_dirs"
+        ],
+        "effect": "/etc and /webroot contain firmware defaults.",
+        "steps": [
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc_ro",
+              "dst": "/etc"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/webroot_ro",
+              "dst": "/webroot"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc_ro/init.d/rcS",
+          "/webroot_ro/login.html",
+          "/webroot_ro/loginerr.html",
+          "/webroot_ro/js/login.js"
+        ]
+      },
+      {
+        "name": "install_qemu_for_mips",
+        "description": "Install matching static QEMU binary for MIPS-32-little-endian target execution.",
+        "preconditions": [],
+        "effect": "/qemu-mipsel-static is available.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          }
+        ],
+        "evidence": [
+          "bin/busybox",
+          "bin/httpd",
+          "bin/dhttpd"
+        ]
+      },
+      {
+        "name": "start_http_service",
+        "description": "Start the observed main HTTP daemon after runtime preparation.",
+        "preconditions": [
+          "prepare_runtime_dirs",
+          "copy_ro_config_and_webroot",
+          "install_qemu_for_mips"
+        ],
+        "effect": "HTTP daemon is running and listening.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/httpd"
+              ],
+              "env": {
+                "PATH": "/sbin:/bin:/usr/sbin:/usr/bin/"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "bin/httpd",
+          "etc_ro/init.d/rcS"
+        ]
+      },
+      {
+        "name": "reach_authenticated_request",
+        "description": "Probe the login page and submit an authenticated request using observed login form fields.",
+        "preconditions": [
+          "start_http_service"
+        ],
+        "effect": "Authenticated HTTP request is attempted.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.html",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/login.cgi",
+              "port": 80,
+              "headers": {
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              "body": "username=admin&password=admin",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "webroot_ro/login.html",
+          "webroot_ro/js/login.js",
+          "bin/httpd"
+        ]
+      }
+    ],
+    "other": {},
+    "acceptance": [
+      {
+        "kind": "http_status",
+        "status": 200
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "mango_http_bootstrap_adapter",
+        "goal": "Start the main HTTP service after satisfying observed runtime directories and dependencies, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_http_root",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          },
+          {
+            "name": "check_login_page",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.html",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create observed runtime directories required by the startup plan.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/media"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/webroot"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/iproute"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/etc/udhcpc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/debug"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/dev/pts"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/ppp"
+                }
+              }
+            ],
+            "evidence": [
+              "/var/",
+              "/var/etc",
+              "/var/media",
+              "/var/webroot",
+              "/var/etc/iproute",
+              "/var/run",
+              "/etc/udhcpc",
+              "/var/debug",
+              "/dev/pts",
+              "/var/ppp"
+            ]
+          },
+          {
+            "name": "copy_ro_config_and_webroot",
+            "description": "Copy read-only configuration and webroot trees into runtime locations as observed in the startup plan.",
+            "preconditions": [
+              "prepare_runtime_dirs"
+            ],
+            "effect": "/etc and /webroot contain firmware defaults.",
+            "steps": [
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/etc_ro",
+                  "dst": "/etc"
+                }
+              },
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/webroot_ro",
+                  "dst": "/webroot"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc_ro/init.d/rcS",
+              "/webroot_ro/login.html",
+              "/webroot_ro/loginerr.html",
+              "/webroot_ro/js/login.js"
+            ]
+          },
+          {
+            "name": "install_qemu_for_mips",
+            "description": "Install matching static QEMU binary for MIPS-32-little-endian target execution.",
+            "preconditions": [],
+            "effect": "/qemu-mipsel-static is available.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "qemu-mipsel-static",
+                  "dst": "/qemu-mipsel-static"
+                }
+              }
+            ],
+            "evidence": [
+              "bin/busybox",
+              "bin/httpd",
+              "bin/dhttpd"
+            ]
+          },
+          {
+            "name": "start_http_service",
+            "description": "Start the observed main HTTP daemon after runtime preparation.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "copy_ro_config_and_webroot",
+              "install_qemu_for_mips"
+            ],
+            "effect": "HTTP daemon is running and listening.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/httpd"
+                  ],
+                  "env": {
+                    "PATH": "/sbin:/bin:/usr/sbin:/usr/bin/"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "bin/httpd",
+              "etc_ro/init.d/rcS"
+            ]
+          },
+          {
+            "name": "reach_authenticated_request",
+            "description": "Probe the login page and submit an authenticated request using observed login form fields.",
+            "preconditions": [
+              "start_http_service"
+            ],
+            "effect": "Authenticated HTTP request is attempted.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/login.html",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/login.cgi",
+                  "port": 80,
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "username=admin&password=admin",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "webroot_ro/login.html",
+              "webroot_ro/js/login.js",
+              "bin/httpd"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 10.7,
+        "failed_action": "start_http_service",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/media"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/media"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/webroot"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 4,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/iproute"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 5,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 6,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/etc/udhcpc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/etc/udhcpc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 7,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/debug"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/debug"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 8,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/dev/pts"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/dev/pts"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 9,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/ppp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/ppp"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "copy_ro_config_and_webroot",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/etc_ro",
+                "dst": "/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/etc_ro",
+              "dst": "/etc",
+              "files_after": 27
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "copy_ro_config_and_webroot",
+            "step_index": 1,
+            "step": {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/webroot_ro",
+                "dst": "/webroot"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/webroot_ro",
+              "dst": "/webroot",
+              "files_after": 469
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "install_qemu_for_mips",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "qemu-mipsel-static",
+                "dst": "/qemu-mipsel-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_http_service",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/bin/httpd"
+                ],
+                "env": {
+                  "PATH": "/sbin:/bin:/usr/sbin:/usr/bin/"
+                }
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 235597,
+              "log": "/tmp/adapter-proc-8s86h4lz.log"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_http_service",
+            "step_index": 1,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "127.0.0.1"
+              }
+            },
+            "result": {
+              "ok": false,
+              "port": 80,
+              "error": "port timed out"
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 235597,
+            "returncode": -9,
+            "output": "/bin/sh: can't create /proc/sys/kernel/core_pattern: nonexistent directory\n"
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+      "repeated_signature": false,
+      "repair_change": {
+        "changed_fields": [],
+        "changed_actions": [],
+        "single_point": false
+      }
+    },
+    {
+      "round": 2,
+      "adapter": {
+        "name": "mango_http_bootstrap_adapter",
+        "goal": "Start the main HTTP service after satisfying observed runtime directories and dependencies, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_http_root",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          },
+          {
+            "name": "check_login_page",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.html",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create observed runtime directories required by the startup plan.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/media"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/webroot"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/iproute"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/etc/udhcpc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/debug"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/dev/pts"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/ppp"
+                }
+              }
+            ],
+            "evidence": [
+              "/var/",
+              "/var/etc",
+              "/var/media",
+              "/var/webroot",
+              "/var/etc/iproute",
+              "/var/run",
+              "/etc/udhcpc",
+              "/var/debug",
+              "/dev/pts",
+              "/var/ppp"
+            ]
+          },
+          {
+            "name": "copy_ro_config_and_webroot",
+            "description": "Copy read-only configuration and webroot trees into runtime locations as observed in the startup plan.",
+            "preconditions": [
+              "prepare_runtime_dirs"
+            ],
+            "effect": "/etc and /webroot contain firmware defaults.",
+            "steps": [
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/etc_ro",
+                  "dst": "/etc"
+                }
+              },
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/webroot_ro",
+                  "dst": "/webroot"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc_ro/init.d/rcS",
+              "/webroot_ro/login.html",
+              "/webroot_ro/loginerr.html",
+              "/webroot_ro/js/login.js"
+            ]
+          },
+          {
+            "name": "install_qemu_for_mips",
+            "description": "Install matching static QEMU binary for MIPS-32-little-endian target execution.",
+            "preconditions": [],
+            "effect": "/qemu-mipsel-static is available.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "qemu-mipsel-static",
+                  "dst": "/qemu-mipsel-static"
+                }
+              }
+            ],
+            "evidence": [
+              "bin/busybox",
+              "bin/httpd",
+              "bin/dhttpd"
+            ]
+          },
+          {
+            "name": "start_http_service",
+            "description": "Start the observed main HTTP daemon after runtime preparation.",
+            "preconditions": [
+              "prepare_runtime_dirs",
+              "copy_ro_config_and_webroot",
+              "install_qemu_for_mips"
+            ],
+            "effect": "HTTP daemon is running and listening.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/httpd"
+                  ],
+                  "env": {
+                    "PATH": "/sbin:/bin:/usr/sbin:/usr/bin/"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "bin/httpd",
+              "etc_ro/init.d/rcS"
+            ]
+          },
+          {
+            "name": "reach_authenticated_request",
+            "description": "Probe the login page and submit an authenticated request using observed login form fields.",
+            "preconditions": [
+              "start_http_service"
+            ],
+            "effect": "Authenticated HTTP request is attempted.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/login.html",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/login.cgi",
+                  "port": 80,
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "username=admin&password=admin",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "webroot_ro/login.html",
+              "webroot_ro/js/login.js",
+              "bin/httpd"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_status",
+            "status": 200
+          }
+        ]
+      },
+      "duplicate_adapter": true
+    }
+  ],
+  "repair_history": [
+    {
+      "round": 1,
+      "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+      "failed_action": "start_http_service",
+      "status": "step_failed",
+      "repeated": false,
+      "repair_change": {
+        "changed_fields": [],
+        "changed_actions": [],
+        "single_point": false
+      }
+    },
+    {
+      "round": 2,
+      "duplicate_adapter": true
+    }
+  ]
+}

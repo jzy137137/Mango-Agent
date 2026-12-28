@@ -15,7 +15,7 @@ class TestLocalPipeline(unittest.TestCase):
             cfg.write_text("{}", encoding="utf-8")
             captured = {}
 
-            def fake_disc(rootfs, config_path, log=print):
+            def fake_disc(rootfs, config_path, log=print, **kw):
                 captured["discover"] = (rootfs, config_path)
                 return {"status": "adapter_proposed",
                         "staged": {"facts": {"notes": []}},

@@ -16,6 +16,7 @@ import re
 import signal
 import shutil
 import socket
+import struct
 import subprocess
 import tempfile
 import time
@@ -431,6 +432,31 @@ class AdapterExecutor:
         if not candidates:
             raise AdapterStepError("qemu-*-static missing in rootfs")
         qemu = candidates[0]
+        try:
+            target = resolve_in_rootfs(self.root, str(argv[0]))
+            header = target.read_bytes()[:20]
+            if len(header) >= 20 and header[:4] == b"\x7fELF":
+                endian = "<" if header[5] == 1 else ">" if header[5] == 2 else None
+                if endian:
+                    machine = struct.unpack_from(endian + "H", header, 18)[0]
+                    bits = 64 if header[4] == 2 else 32
+                    table = {(3, 32): "i386", (62, 64): "x86_64",
+                             (40, 32): "arm" if header[5] == 1 else "armeb",
+                             (183, 64): "aarch64",
+                             (8, 32): "mipsel" if header[5] == 1 else "mips",
+                             (8, 64): "mips64el" if header[5] == 1 else "mips64"}
+                    want = "qemu-" + table.get((machine, bits), "") + "-static"
+                    for candidate in candidates:
+                        if candidate.name == want:
+                            qemu = candidate
+                            break
+                    if qemu.name != want:
+                        host_qemu = _resolve_host_source(want)
+                        if host_qemu is not None:
+                            shutil.copy2(host_qemu, self.root / want)
+                            qemu = self.root / want
+        except Exception:
+            pass
         return ["chroot", str(self.root), "/" + qemu.name, *argv]
 
     def step_chroot_exec(self, args):
