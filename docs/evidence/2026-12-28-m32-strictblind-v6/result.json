@@ -1,0 +1,74 @@
+{
+  "schema": "mango-new-firmware-pipeline/1",
+  "stage": "runtime_repair_failed",
+  "status": "runtime_repair_failed",
+  "runtime_repair": {
+    "status": "duplicate_adapter",
+    "rounds": 3,
+    "elapsed_s": 28.1,
+    "repair_history": [
+      {
+        "round": 1,
+        "failure_signature": "{\"detail\": \"path timed out\", \"failed_action\": \"start_httpd_service\", \"status\": \"step_failed\", \"step_kind\": \"wait_path\"}",
+        "failed_action": "start_httpd_service",
+        "status": "step_failed",
+        "repeated": false,
+        "runtime_probe": {
+          "id": "probe-9883ec29bd",
+          "fault_types": [
+            "unclassified"
+          ],
+          "step_count": 13,
+          "evidence": [
+            "init/profile cp hint: /etc",
+            "init/profile cp hint: /var",
+            "httpd requires csmanuds daemon (start csmanuds + wait /tmp/csman/s)",
+            "LAN address evidence: 192.168.123.254",
+            "M32 WirelessRouter mode patch + DHMAPI Login(request)"
+          ]
+        },
+        "repair_change": {
+          "changed_fields": [
+            "actions"
+          ],
+          "changed_actions": [
+            "prepare_runtime_dirs",
+            "start_csmanuds_dependency",
+            "start_httpd_service"
+          ],
+          "single_point": false
+        }
+      },
+      {
+        "round": 2,
+        "failure_signature": "{\"detail\": \"{'ok': False, 'status': 501, 'body': '<BODY><HEAD><TITLE>501 Not Implemented</TITLE></HEAD>\\\\n<H1>501 Not Implemented</H1>\\\\nThe requested method is not recognized by this server.\\\\n</BODY>\\\\n', 'headers': {'Content-Type': 'text/html', 'Content-Length': '18446744073709551615', 'Keep-Alive': 'timeout=10,\", \"failed_action\": \"request_authenticated_root\", \"status\": \"step_failed\", \"step_kind\": \"http_request\"}",
+        "failed_action": "request_authenticated_root",
+        "status": "step_failed",
+        "repeated": false,
+        "runtime_probe": {
+          "id": "probe-9883ec29bd",
+          "fault_types": [
+            "unclassified"
+          ],
+          "step_count": 13,
+          "evidence": [
+            "init/profile cp hint: /etc",
+            "init/profile cp hint: /var",
+            "httpd requires csmanuds daemon (start csmanuds + wait /tmp/csman/s)",
+            "LAN address evidence: 192.168.123.254",
+            "M32 WirelessRouter mode patch + DHMAPI Login(request)"
+          ]
+        },
+        "repair_change": {
+          "changed_fields": [],
+          "changed_actions": [],
+          "single_point": false
+        }
+      },
+      {
+        "round": 3,
+        "duplicate_adapter": true
+      }
+    ]
+  }
+}

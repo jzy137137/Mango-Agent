@@ -5,7 +5,7 @@
 
 ## 0. 当前基线（必须保持，不许回退）
 
-- 全量测试：693 passed / 4 skipped（Round 10）
+- 全量测试：694 passed / 4 skipped（Round 11）
 - 6 case 回归：21/22 = 95.5%（只漏 sub_40f700；Round 10 完整重跑）
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
@@ -22,6 +22,11 @@
     （`data/truth-dir825.json`，4 个已知正例），且 v3 的 login POST 返回跳回
     login.asp 的 200，是假接受，**不计入 valid accepted→dynamic 成功**。
     v4 在加固 gate 后 `runtime_repair_failed`，未到 dynamic。
+  - M32 strict profile-less v6：有效失败，stage `runtime_repair_failed`（3 rounds
+    duplicate adapter），证据在 `docs/evidence/2026-12-28-m32-strictblind-v6/`。
+    失败后的 runtime probe 已触发，模型采纳了 csmanuds/mtd3/目录等部分候选，
+    但漏了 host `192.168.123.254`、mode patch、DHMAPI 登录；无 dynamic，不计算
+    M32 truth recall。
 - 没有 truth 的 run 只能报 discovery；不得报 recall/precision。
 
 ## 1. 两个必须分开的评测口径
@@ -93,15 +98,17 @@
   （包括 rootfs 无 qemu 时按 ELF 从 host 安装）、child-process crash 监控、
   failure-driven runtime probe（qemu/mtd/nvram/cfmd blocker 分类 → rootfs
   probe → repair prompt/trace，支持 `/sbin/httpd`）、accepted-adapter auth
-  pre-requests + ServiceSession cookie jar 已具备；真实 DIR-825 登录仍失败，
-  probe 仍由模型选择性采用，host asset donor 与自动执行/验证还未完成。
+  pre-requests + ServiceSession cookie jar、空 output step failure 的 blocker
+  fallback（让 probe 不再静默跳过）已具备；真实 DIR-825 登录仍失败，M32
+  probe 已触发但模型只采纳部分必需候选；probe 仍由模型选择性采用，host
+  asset donor 与自动执行/验证还未完成。
 - **M4**：`mango.dynamic.evidence_validator` 校验 dynamic verdict、pipeline
   metadata/blind 标记与 truth recall/precision；Round 9 落地 DIR-825 truth 并发现
   0/4 recall；同时加固自动 acceptance（last HTTP + login guard），必须区分
   “acceptance 通过”和“真正认证/状态正确”。文档见 M4 / Round 9 文档。
-- **M5**：持续中。6 case 21/22、全量 693 pass；AC20 v9 仍是唯一严格
+- **M5**：持续中。6 case 21/22、全量 694 pass；AC20 v9 仍是唯一严格
   profile-less 的 valid accepted→dynamic 成功；DIR-825 是 0/4 truth 与
-  acceptance 失败靶子。后续继续做未见固件尝试，
+  acceptance 失败靶子，M32 strict blind 仍停在 repair。后续继续做未见固件尝试，
   并把失败阶段/token 用时入表。
 
 下一步优先继续 M2/M3：补 bootstrap/auth 的通用 staged 提取、认证会话/动态

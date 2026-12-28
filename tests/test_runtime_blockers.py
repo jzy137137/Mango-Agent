@@ -83,6 +83,14 @@ class TestRuntimeBlockers(unittest.TestCase):
         self.assertIn(("missing_nvram_device", "/dev/nvram"), kinds)
         self.assertIn(("missing_cfmd_socket", "/var/cfm_socket"), kinds)
 
+    def test_empty_output_step_failure_still_produces_blocker(self):
+        r = {"status": "step_failed", "history": [
+            {"step": {"kind": "start_process",
+                      "args": {"argv": ["/usr/bin/httpd"]}},
+             "result": {"ok": False, "returncode": 255, "output": ""}}]}
+        kinds = _kinds(extract_runtime_blockers(r))
+        self.assertIn(("unclassified", "start_process"), kinds)
+
     def test_compact_result_contains_blockers(self):
         r = {"status": "step_failed", "history": [
             {"step": {"kind": "wait_port", "args": {"port": 80}},

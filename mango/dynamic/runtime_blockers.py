@@ -126,6 +126,15 @@ def extract_runtime_blockers(result: dict, *, limit: int = 12) -> list[dict]:
     if not out and (result.get("status") in ("step_failed", "preflight_failed")):
         # Fallback: preserve evidence even when it does not match a known kind.
         detail = (last.get("error") or (result.get("warnings") or [""])[0] or "")
+        last_result = last.get("result")
+        if not detail and isinstance(last_result, dict):
+            detail = str(last_result.get("stderr") or last_result.get("output")
+                         or last_result.get("error") or "")
+            if not detail and last_result.get("returncode") is not None:
+                detail = (f"step failed: returncode="
+                          f"{last_result.get('returncode')}")
+        if not detail:
+            detail = "step failed with no output"
         if detail:
             add("unclassified", step.get("kind") or "unknown", detail)
     return out
