@@ -6,7 +6,8 @@
 ## 0. 当前基线（必须保持，不许回退）
 
 - 全量测试：723 passed / 4 skipped（Round 18）
-- 6 case 回归：21/22 = 95.5%（只漏 sub_40f700；Round 10 完整重跑）
+- 6 case 回归：21/22 = 95.5%（只漏 sub_40f700；Round 19 完整重跑，见
+  `docs/2026-12-28-Six-Case-Regression-Round11.md`）
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
   - M32：2 records / 1 positive（使用旧自动 hints）
@@ -135,7 +136,7 @@
 - result/文档明确标出 assisted 还是 profile-less；不伪造 recall/precision。
 - 新代码不得按固件名特判；任何经验必须进入可审计的 evidence profile/干预目录，并能在 blind 模式禁用。
 
-## 5. 进度与下一步（Round 18 后）
+## 5. 进度与下一步（Round 19 后）
 
 - **M1**：完成。盲测开关、metadata、qemu ELF 选择、child signal monitor 均有测试。
 - **M2**：部分完成。`network_host_hints` 已从 default cfg 通用提取 host；AC20
@@ -172,6 +173,9 @@
   replay 结果（AC20 8/11、DIR-825 3/4）与 strict blind 结果分开记录。
   后续继续做未见固件尝试，
   并把失败阶段/token 用时入表。
+
+Round 19 对 Round 10 之后累计改动做了完整 6 case 回归：21/22，全部
+case_runner rc=0，结束后无残留 80 监听；本轮未新增功能代码。
 
 下一步优先继续 M2/M3/M4：补 `set_basic_api`/callback 表的 endpoint 映射、
 JS 驱动登录 endpoint/哈希提取与空 POST 登录校验，完善 runtime probing 与
