@@ -5,6 +5,7 @@ from pathlib import Path
 
 from mango.dynamic.repair_loop import (
     AutoRepairLoop, build_repair_messages, failure_signature,
+    probe_adoption_gaps,
 )
 
 
@@ -150,8 +151,59 @@ class TestAutoRepairLoop(unittest.TestCase):
         self.assertEqual(result["status"], "budget_exhausted")
         probe = result["trace"][0]["runtime_probe"]
         self.assertEqual(probe["status"], "profile_proposed")
+        self.assertTrue(probe["missing_critical_steps"])
         self.assertGreater(result["repair_history"][0]
                            ["runtime_probe"]["step_count"], 0)
+        self.assertGreater(result["repair_history"][0]
+                           ["runtime_probe"]["missing_critical"], 0)
+
+    def test_probe_adoption_gaps_list_missing_structural_steps(self):
+        probe_steps = [
+            {"kind": "ensure_dummy_interface",
+             "args": {"name": "br0", "cidr": "192.168.123.254/24"}},
+            {"kind": "write_text", "args": {"path": "/dev/mtd3", "text": ""}},
+            {"kind": "start_process",
+             "args": {"argv": ["/usr/sbin/csmanuds", "-p",
+                               "/var/run/csman.pid"]}},
+            {"kind": "wait_path", "args": {"path": "/tmp/csman/s",
+                                            "timeout": 20}},
+            {"kind": "patch_file",
+             "args": {"path": "/usr/bin/httpd", "offset": 141952,
+                      "hex": "00088052c0035fd6"}},
+            {"kind": "wait_port", "args": {"port": 80,
+                                            "host": "192.168.123.254"}},
+        ]
+        adapter = {"actions": [{"steps": [
+            {"kind": "write_text",
+             "args": {"path": "/dev/mtd3", "text": ""}},
+            {"kind": "start_process",
+             "args": {"argv": ["/usr/sbin/csmanuds", "-p",
+                               "/var/run/csman.pid"]}},
+            {"kind": "wait_path",
+             "args": {"path": "/tmp/csman/s", "timeout": 20}},
+            {"kind": "wait_port",
+             "args": {"port": 80, "host": "127.0.0.1"}},
+        ]}]}
+        gaps = probe_adoption_gaps(probe_steps, adapter)
+        self.assertEqual(
+            [(g["kind"], g["args"]) for g in gaps],
+            [("ensure_dummy_interface",
+              {"name": "br0", "cidr": "192.168.123.254/24"}),
+             ("patch_file",
+              {"path": "/usr/bin/httpd", "offset": 141952,
+               "hex": "00088052c0035fd6"}),
+             ("wait_port", {"port": 80, "host": "192.168.123.254"})])
+
+    def test_repair_message_marks_missing_critical_probe_steps(self):
+        probe = {"status": "profile_proposed", "probe_steps": [
+            {"kind": "ensure_dummy_interface",
+             "args": {"name": "br0", "cidr": "192.168.0.1/24"}}]}
+        msgs = build_repair_messages(
+            {"facts": {}, "briefing": {}}, {"actions": []},
+            {"status": "step_failed", "history": []},
+            runtime_probe=probe)
+        user = json.loads(msgs[1]["content"])
+        self.assertTrue(user["runtime_probe"]["missing_critical_steps"])
 
 
 if __name__ == "__main__":

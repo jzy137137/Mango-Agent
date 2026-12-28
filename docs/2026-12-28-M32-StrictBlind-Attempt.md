@@ -2,6 +2,11 @@
 
 日期：2026-12-28。
 
+> **Round 12 update**：在加入 probe adoption missing-step feedback 后，M32 v7
+> 已 strict profile-less **accepted→dynamic_done**（2 records / 1 positive；
+> truth 1/2 tested）。本文保留 Round 11 的 v6 failure 作为迭代证据；新结果见
+> [M32 profile-less success](2026-12-28-M32-ProfileLess-Success.md)。
+
 ## 目标
 
 在保持 AC20 strict-blind 成功的同时，用另一台有 truth 的新固件 M32 检验：

@@ -109,6 +109,13 @@ Round 10 的 AC20 v9（加入 accepted-adapter auth pre-requests/cookie jar 后�
 - `truth`：`tested_truth=11, tp=7, recall=0.6364, precision=null`
 - 归档：`ac20-v9-validate.json`、`ac20-v9-truth.json`
 
+Round 12 的 M32 strict profile-less v7（probe adoption feedback 后）：
+
+- `validate`：`ok=true / blind_evidence=true / 2 records / 1 positive`
+- `truth`（`data/truth-m32.json`）：`positive_truth=3, tested_truth=2, tp=1,
+  recall=0.5, precision=null`；scenario-only sub_423160 未测试
+- 归档：`m32-v7-validate.json`、`m32-v7-truth.json`
+
 Round 8 的 DIR-825 strict profile-less v1/v2/v3 也通过 validator：
 
 - v3：`ok=true / blind_evidence=true / record_count=4 / positive_count=0`

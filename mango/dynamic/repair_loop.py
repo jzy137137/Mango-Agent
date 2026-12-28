@@ -123,6 +123,73 @@ def runtime_probe_for_failure(rootfs, staged: dict, result: dict, *,
     }
 
 
+def _norm_hex(value) -> str:
+    return str(value or "").replace(" ", "").replace(":", "").lower()
+
+
+def _norm_offset(value):
+    try:
+        return str(int(str(value), 0))
+    except (TypeError, ValueError):
+        return str(value or "")
+
+
+def _probe_step_key(step: dict):
+    kind = str(step.get("kind") or "")
+    args = step.get("args") or {}
+    if kind == "ensure_dummy_interface":
+        return kind, str(args.get("name") or ""), str(args.get("cidr") or "")
+    if kind == "patch_file":
+        return (kind, str(args.get("path") or ""),
+                _norm_offset(args.get("offset")), _norm_hex(args.get("hex")))
+    if kind == "write_text":
+        return kind, str(args.get("path") or ""), str(args.get("text") or "")
+    if kind == "start_process":
+        return kind, tuple(str(x) for x in (args.get("argv") or []))
+    if kind == "wait_port":
+        return (kind, str(args.get("host") or ""),
+                str(args.get("port") or ""))
+    if kind == "wait_path":
+        return kind, str(args.get("path") or "")
+    return None
+
+
+def probe_adoption_gaps(probe_steps, adapter: dict) -> list[dict]:
+    """Critical deterministic probe steps absent from the current adapter.
+
+    copy_tree/copy_file/http_request candidates are intentionally not treated
+    as mandatory; the model may choose equivalent requests. Dependency
+    startup, interface, device files, binary patches and service waits are
+    structural and should not silently disappear.
+    """
+    present = set()
+    for action in (adapter or {}).get("actions") or []:
+        for step in action.get("steps") or []:
+            if step.get("kind") == "http_request":
+                continue
+            key = _probe_step_key(step)
+            if key:
+                present.add(key)
+    critical_kinds = {"ensure_dummy_interface", "patch_file", "write_text",
+                      "start_process", "wait_port", "wait_path"}
+    gaps = []
+    seen = set()
+    for step in probe_steps or []:
+        kind = str(step.get("kind") or "")
+        if kind not in critical_kinds:
+            continue
+        args = step.get("args") or {}
+        if kind == "write_text" and not str(
+                args.get("path") or "").startswith("/dev/"):
+            continue
+        key = _probe_step_key(step)
+        if key is None or key in present or key in seen:
+            continue
+        seen.add(key)
+        gaps.append(step)
+    return gaps[:12]
+
+
 def adapter_fingerprint(adapter: dict) -> str:
     """Stable fingerprint excluding the evaluator-owned acceptance field."""
     body = {k: v for k, v in (adapter or {}).items()
@@ -198,7 +265,11 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
         "candidate list derived from rootfs/init/daemon evidence and the last "
         "failure. Treat its steps as unverified candidates, not ground truth; "
         "use only the smallest step that addresses the reported blockers and "
-        "never let it override acceptance.\n"
+        "never let it override acceptance. If runtime_probe."
+        "missing_critical_steps is present, incorporate those exact structural "
+        "steps (host/interface, dependency startup, device files, binary "
+        "patch, wait_port/wait_path) unless you have concrete contrary "
+        "evidence; do not silently replace the probe host with loopback.\n"
     )
     context = staged.get("structured_context") or {}
     diagnosis = diagnose_fault(result)
@@ -225,6 +296,11 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
     if runtime_probe is None and rootfs:
         runtime_probe = runtime_probe_for_failure(rootfs, staged, result)
     if runtime_probe:
+        if ("probe_steps" in runtime_probe
+                and "missing_critical_steps" not in runtime_probe):
+            runtime_probe = dict(runtime_probe)
+            runtime_probe["missing_critical_steps"] = probe_adoption_gaps(
+                runtime_probe.get("probe_steps") or [], adapter)
         user["runtime_probe"] = runtime_probe
     return [
         {"role": "system", "content": system},
@@ -330,6 +406,10 @@ class AutoRepairLoop:
             seen_signatures.add(signature)
             probe = runtime_probe_for_failure(
                 self.probe_rootfs, self.staged, result)
+            if probe:
+                probe = dict(probe)
+                probe["missing_critical_steps"] = probe_adoption_gaps(
+                    probe.get("probe_steps") or [], adapter)
             trace_entry = {"round": round_no, "adapter": adapter,
                            "result": result,
                            "failure_signature": signature,
@@ -346,6 +426,8 @@ class AutoRepairLoop:
                     "id": probe.get("id"),
                     "fault_types": probe["trigger"]["fault_types"],
                     "step_count": len(probe.get("probe_steps") or []),
+                    "missing_critical": len(
+                        probe.get("missing_critical_steps") or []),
                     "evidence": probe.get("evidence", [])[:5],
                 }
             self.repair_history.append(history_entry)
