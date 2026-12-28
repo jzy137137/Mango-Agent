@@ -1,0 +1,234 @@
+{
+  "name": "mango-http-bootstrap",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "wait_path",
+      "args": {
+        "path": "/bin/httpd",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_webroot",
+      "kind": "wait_path",
+      "args": {
+        "path": "/webroot/login.html",
+        "timeout": 5
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the runtime directories required by the HTTP service and startup script",
+      "preconditions": [],
+      "effect": "Runtime directories exist under /var, /etc, /tmp, /dev",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/media"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/webroot"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/iproute"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/etc/udhcpc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/debug"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/dev/pts"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ppp"
+          }
+        }
+      ],
+      "evidence": [
+        "/var/",
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/etc/udhcpc",
+        "/var/debug",
+        "/dev/pts",
+        "/var/ppp"
+      ]
+    },
+    {
+      "name": "populate_etc_and_webroot",
+      "description": "Copy read-only etc and webroot trees into their runtime locations as done by rcS",
+      "preconditions": [
+        "Runtime directories exist"
+      ],
+      "effect": "/etc and /webroot contain firmware configuration and web assets",
+      "steps": [
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/etc_ro",
+            "dst": "/etc"
+          }
+        },
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/webroot_ro",
+            "dst": "/webroot"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc_ro",
+        "/webroot_ro",
+        "/etc",
+        "/webroot"
+      ]
+    },
+    {
+      "name": "install_qemu_mips_static",
+      "description": "Install the matching MIPS static QEMU binary for chroot execution",
+      "preconditions": [
+        "Host provides qemu-mipsel-static"
+      ],
+      "effect": "/qemu-mipsel-static exists in the rootfs",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-mipsel-static",
+            "dst": "/qemu-mipsel-static"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/httpd",
+        "bin/busybox"
+      ]
+    },
+    {
+      "name": "start_httpd_service",
+      "description": "Start the main HTTP daemon using the observed httpd binary",
+      "preconditions": [
+        "Runtime directories exist",
+        "/etc and /webroot are populated",
+        "/qemu-mipsel-static is installed"
+      ],
+      "effect": "httpd process is running and listening for HTTP requests",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/httpd"
+            ],
+            "env": {
+              "PATH": "/sbin:/bin:/usr/sbin:/usr/bin"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/httpd",
+        "/etc/httpd.pid",
+        "etc_ro/init.d/rcS"
+      ]
+    },
+    {
+      "name": "reach_authenticated_request",
+      "description": "Request the login page and submit the observed login form to reach an authenticated session",
+      "preconditions": [
+        "httpd is listening on port 80",
+        "/webroot/login.html exists"
+      ],
+      "effect": "An authenticated HTTP request is issued against the main HTTP service",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.html",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login.cgi",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "username=admin&password=admin",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "webroot_ro/login.html",
+        "webroot_ro/loginerr.html",
+        "webroot_ro/js/login.js",
+        "bin/httpd"
+      ]
+    }
+  ],
+  "other": {}
+}

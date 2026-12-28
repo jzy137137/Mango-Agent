@@ -18,3 +18,19 @@
   会拒绝。
 - 也需确认 v5 的 payload 是否包含 1024B（如果 max_payloads6 时实际只跑了小尺寸，也是原因）。
 - 不能直接声称 one_shot 是根因；需重跑确认。
+
+
+## 结论（v6 已解决）
+
+根因不是 payload 长度（v5 确认已经发送了 1024B 和 2048B），而是 external_service 模式
+没有启用 child signal monitor：qemu 父进程仍在时，httpd 子进程崩溃不会通过
+`ServiceSession.proc.poll()` 被发现，1024B 后 `resp_len=0` 被误记成 no-crash。
+
+修复：`new_firmware_runner` 三个 external_service 入口都传入
+`child_signal_monitor=True`，让 `ServiceSession` 通过 strace 监视子进程致命信号。
+
+v6 验证（clean profile-less blind，2026-12-28）：
+- `GetParentControlInfo` 两条链均 dynamic_crash
+- 1024B 结果 `status=crash, signal=SIGSEGV, child_crash=true, resp_len=0`
+- 总结果 11 records / 7 positive / 121.2s
+- 证据：docs/evidence/2026-12-28-ac20-strictblind-clean-v6/

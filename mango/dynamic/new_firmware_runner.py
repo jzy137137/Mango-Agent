@@ -153,7 +153,8 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                 run_dynamic=True, auto_endpoint=auto_endpoint,
                 dynamic_kwargs={
                     "binary": str(Path(binary).resolve()), "arch": arch,
-                    "external_service": True, "one_shot": False, "timeout": timeout,
+                    "external_service": True, "one_shot": False,
+                    "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
                 }, log=log)
             records.append({
@@ -245,7 +246,8 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                 run_dynamic=True, auto_endpoint=auto_endpoint,
                 dynamic_kwargs={
                     "binary": str(Path(binary).resolve()), "arch": arch,
-                    "external_service": True, "one_shot": False, "timeout": timeout,
+                    "external_service": True, "one_shot": False,
+                    "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
                 }, log=log)
             records.append({
@@ -318,7 +320,8 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                 run_dynamic=True, auto_endpoint=auto_endpoint,
                 dynamic_kwargs={
                     "binary": str(Path(binary).resolve()), "arch": arch,
-                    "external_service": True, "one_shot": False, "timeout": timeout,
+                    "external_service": True, "one_shot": False,
+                    "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
                 }, log=log)
             records.append({

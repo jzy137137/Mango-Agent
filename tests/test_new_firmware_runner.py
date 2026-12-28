@@ -113,6 +113,8 @@ class TestLiveRunner(unittest.TestCase):
             self.assertEqual(result["stage"], "dynamic_done")
             self.assertIs(captured["dynamic_kwargs"]["one_shot"], False)
             self.assertIs(captured["dynamic_kwargs"]["external_service"], True)
+            self.assertIs(
+                captured["dynamic_kwargs"]["child_signal_monitor"], True)
 
     def test_live_runner_unreachable_returns_precondition_failed(self):
         with tempfile.TemporaryDirectory() as td:

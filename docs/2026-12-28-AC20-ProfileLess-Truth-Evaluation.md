@@ -39,3 +39,14 @@
 
 所以后续查全提升目标应锁定：GetParentControlInfo 的 dynamic_crash（其余 6 个已与旧一致）。
 旧的“9/11”应标注为 status-positive 口径，混合了 crash 与 no-crash。
+
+
+## v6 更新（child-signal monitor 修复后）
+
+用 `child_signal_monitor=True` 重跑 clean profile-less AC20（v6）：
+- 11 records / 7 positive / 121.2s
+- `GetParentControlInfo` 两条链 dynamic_crash（1024B SIGSEGV, child_crash=true）
+- 此时 11 个 tested truth 中 **TP=7 / 11 = 63.6%（严格 dynamic_crash 口径）**
+- 与旧 baseline 的严格 crash 口径 **7/11** 一致；在旧 crash-positive 的 7 个函数中恢复为 **7/7**
+- 仍是 v5 里的另外 2 个非 crash 链（formSetPPTPServer、setSchedWifi）保持 dynamic_unverified
+- 仍无负例 truth，precision 不能计算；运行时未传 truth，以上为离线评测。
