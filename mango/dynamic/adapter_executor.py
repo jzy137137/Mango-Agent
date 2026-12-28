@@ -24,6 +24,22 @@ from urllib.parse import urljoin, urlsplit
 
 from mango.dynamic.runtime_agent import DirectorySnapshot
 
+HOST_BIN_DIR = Path("/usr/bin")
+
+
+def _resolve_host_source(src):
+    """Allow a bare qemu-*-static name to resolve to /usr/bin/<name>."""
+    if not src:
+        return None
+    path = Path(str(src))
+    if path.is_file():
+        return path
+    if not path.is_absolute():
+        candidate = HOST_BIN_DIR / path.name
+        if candidate.is_file():
+            return candidate
+    return None
+
 
 def _expand_process_env(values: dict, base: dict) -> dict:
     """Expand $PATH/${PATH} in adapter process env instead of literal values."""
@@ -245,10 +261,11 @@ class AdapterExecutor:
                             f"{where}: copy_tree source does not exist: {args.get('src')}")
                 elif kind == "copy_host_file":
                     src = args.get("src")
-                    if not src or not Path(src).is_file():
+                    resolved = _resolve_host_source(src)
+                    if resolved is None:
                         warnings.append(f"{where}: host copy source does not exist: {src}")
                     elif (self.allowed_host_source_prefixes is not None and
-                          not str(src).startswith(self.allowed_host_source_prefixes)):
+                          not str(resolved).startswith(self.allowed_host_source_prefixes)):
                         warnings.append(
                             f"{where}: host source outside allowlist: {src}")
                 elif kind in ("chroot_exec", "start_process"):
@@ -390,9 +407,10 @@ class AdapterExecutor:
                 "before_hex": before.hex(), "hex": patch.hex()}
 
     def step_copy_host_file(self, args):
-        src = Path(args["src"]).resolve()
-        if not src.is_file():
+        src = _resolve_host_source(args["src"])
+        if src is None:
             raise AdapterStepError(f"host source not a file: {args['src']}")
+        src = src.resolve()
         dst = resolve_in_rootfs(self.root, args["dst"])
         dst.parent.mkdir(parents=True, exist_ok=True)
         if dst.exists() and not dst.is_file():

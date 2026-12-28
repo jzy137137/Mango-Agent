@@ -14,6 +14,9 @@ class TestRuntimeProfiles(unittest.TestCase):
             (root / "etc_ro/init.d").mkdir(parents=True)
             (root / "bin/cfmd").write_text("x", encoding="utf-8")
             (root / "etc_ro/init.d/rcS").write_text("x", encoding="utf-8")
+            (root / "webroot_ro").mkdir()
+            (root / "webroot_ro/nvram_default.cfg").write_text(
+                "quiet=1", encoding="utf-8")
             p = detect_runtime_profiles(root)
             self.assertEqual([x["id"] for x in p], ["tenda_cfmd_nvram"])
             self.assertTrue(p[0]["host_assets"])

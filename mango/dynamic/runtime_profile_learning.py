@@ -116,6 +116,9 @@ def learn_runtime_profile(before_adapter: dict, solved_adapter: dict, rootfs, *,
 
 def profile_matches(profile: dict, rootfs) -> bool:
     root = Path(rootfs)
+    for rel in profile.get("required_files") or []:
+        if not (root / rel).exists():
+            return False
     sig = profile.get("signature") or []
     if not sig:
         return False

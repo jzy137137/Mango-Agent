@@ -13,7 +13,8 @@ def detect_runtime_profiles(root) -> list[dict]:
     root = Path(root)
     profiles = []
     if ((root / "bin/cfmd").is_file()
-            and (root / "etc_ro/init.d/rcS").is_file()):
+            and (root / "etc_ro/init.d/rcS").is_file()
+            and (root / "webroot_ro/nvram_default.cfg").is_file()):
         profiles.append({
             "id": "tenda_cfmd_nvram",
             "evidence": ["bin/cfmd", "etc_ro/init.d/rcS", "webroot_ro"],

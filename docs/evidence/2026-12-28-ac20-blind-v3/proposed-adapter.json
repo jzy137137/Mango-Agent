@@ -1,0 +1,204 @@
+{
+  "name": "mango_http_bootstrap_adapter",
+  "goal": "Start the main HTTP service after satisfying observed runtime directories and webroot layout, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_http_root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    },
+    {
+      "name": "check_login_page",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/login.html",
+        "port": 80,
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the runtime directories observed as missing in the firmware facts.",
+      "preconditions": [],
+      "effect": "Runtime directory layout exists for /var, /var/etc, /var/media, /var/webroot, /var/etc/iproute, /var/run, /etc/udhcpc, /var/debug, /dev/pts, and /var/ppp.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/media"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/webroot"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/iproute"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/etc/udhcpc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/debug"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/dev/pts"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ppp"
+          }
+        }
+      ],
+      "evidence": [
+        "/var/",
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/etc/udhcpc",
+        "/var/debug",
+        "/dev/pts",
+        "/var/ppp"
+      ]
+    },
+    {
+      "name": "populate_webroot",
+      "description": "Copy the read-only webroot tree into the runtime webroot location referenced by the startup plan.",
+      "preconditions": [
+        "prepare_runtime_dirs"
+      ],
+      "effect": "/var/webroot contains the firmware webroot files, including login.html.",
+      "steps": [
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/webroot_ro",
+            "dst": "/var/webroot"
+          }
+        }
+      ],
+      "evidence": [
+        "/webroot_ro/login.html",
+        "/webroot_ro/loginerr.html",
+        "/webroot_ro/js/login.js"
+      ]
+    },
+    {
+      "name": "start_http_service",
+      "description": "Start the observed MIPS HTTP daemon after runtime directories and webroot are prepared.",
+      "preconditions": [
+        "prepare_runtime_dirs",
+        "populate_webroot"
+      ],
+      "effect": "The HTTP daemon process is started and listens on port 80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/httpd"
+            ],
+            "env": {}
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "/bin/httpd",
+        "/etc/httpd.pid"
+      ]
+    },
+    {
+      "name": "reach_authenticated_request",
+      "description": "Inspect the login page and issue an authenticated HTTP request using the observed login form path.",
+      "preconditions": [
+        "start_http_service"
+      ],
+      "effect": "An authenticated request is attempted against the HTTP service.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.html",
+            "port": 80,
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login.html",
+            "port": 80,
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "/webroot_ro/login.html",
+        "/webroot_ro/js/login.js"
+      ]
+    }
+  ],
+  "other": {}
+}
