@@ -891,6 +891,41 @@ def _wait_effect(path: str, timeout: float = 3.0) -> bool:
         time.sleep(0.1)
 
 
+def _iter_named_effects(rootfs: str, name: str):
+    """Yield regular files named ``name`` anywhere below a rootfs."""
+    root = os.path.abspath(rootfs)
+    for current, dirs, files in os.walk(root):
+        dirs[:] = [d for d in dirs
+                   if d not in ("proc", "sys")
+                   and not os.path.islink(os.path.join(current, d))]
+        if name in files:
+            path = os.path.join(current, name)
+            if os.path.isfile(path):
+                yield path
+
+
+def _remove_named_effects(rootfs: str, name: str) -> int:
+    removed = 0
+    for path in list(_iter_named_effects(rootfs, name)):
+        try:
+            os.remove(path)
+            removed += 1
+        except OSError:
+            pass
+    return removed
+
+
+def _wait_named_effect(rootfs: str, name: str, timeout: float = 3.0):
+    """Wait for a handler-created marker whose cwd is not known in advance."""
+    deadline = time.time() + max(0.0, float(timeout))
+    while True:
+        for path in _iter_named_effects(rootfs, name):
+            return path
+        if time.time() >= deadline:
+            return None
+        time.sleep(0.1)
+
+
 def _queue_chains(report: dict, only: str | None) -> tuple[list[dict], list[dict]]:
     """从 dynamic_queue / keep 里取待验证的链；配置源无法用 HTTP 控制，跳过。"""
     chains = (report.get("flow") or {}).get("chains") or []
@@ -921,7 +956,8 @@ def _queue_chains(report: dict, only: str | None) -> tuple[list[dict], list[dict
 
 def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
               port: int = 80, arch: str | None = None, cmd: str | None = None,
-              check: str | None = None, auth: str | None = None,
+              check: str | None = None, check_search: bool = False,
+              auth: str | None = None,
               max_payloads: int = 6, timeout: float = 8.0, dry_run: bool = False,
               one_shot: bool = False, retry_on_error: bool = True,
               allow_stale: bool = False,
@@ -939,6 +975,11 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
         raise ValueError("port 必须在 1..65535")
     if not isinstance(timeout, (int, float)) or timeout <= 0:
         raise ValueError("timeout 必须大于 0")
+    if check_search:
+        if not check or not rootfs:
+            raise ValueError("check_search requires check and rootfs")
+        if "/" in check or "\\" in check or check in (".", ".."):
+            raise ValueError("check_search requires a bare marker filename")
     base_pre_steps = list((pre_requests or {}).get("steps") or []) if pre_requests else []
     if base_pre_steps and one_shot:
         raise ValueError("pre-request sequence 需要共享服务会话，不能和 --one-shot 同用")
@@ -978,7 +1019,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
     measurements = {"arch": arch, "runtime": label, "binary": binary,
                     "binary_sha256": actual, "port": port, "dry_run": dry_run,
                     "max_payloads": max_payloads, "timeout": timeout, "cmd": cmd,
-                    "check": check, "one_shot": one_shot, "retry_on_error": retry_on_error,
+                    "check": check, "check_search": bool(check_search),
+                    "one_shot": one_shot, "retry_on_error": retry_on_error,
                     "rootfs": rootfs,
                     "host": host, "bootstrap_path": bootstrap_path,
                     "use_recipes": bool(use_recipes),
@@ -1031,7 +1073,9 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
             measurements["auth_flow_error"] = str(exc)
             log(f"[!] 认证流失败，不把后续请求当 no-crash：{exc}")
 
-    effect_path = _effect_path(rootfs, check) if check else None
+    effect_path = (_effect_path(rootfs, check)
+                   if check and not check_search else None)
+    effect_search = check if check_search else None
     effective_port = session.port if session is not None else port
 
     if one_shot and session is not None:
@@ -1074,6 +1118,9 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                     # what command side effect to confirm; some GENA chains are
                     # statically labelled bof even though the recipe proves cmd.
                     can_exec = True
+            item_search_name = (effect_search
+                                if effect_search and not item_effect_path
+                                else None)
             raw_requests = []
             if recipe and trigger_recipes is not None:
                 raw_requests = trigger_recipes.raw_http_requests(
@@ -1144,11 +1191,14 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                             break
                     if setup_failed:
                         break
-                if can_exec and item_effect_path:
-                    try:
-                        os.remove(item_effect_path)     # 每条请求前清掉上一轮残留
-                    except OSError:
-                        pass
+                if can_exec:
+                    if item_search_name:
+                        _remove_named_effects(rootfs, item_search_name)
+                    elif item_effect_path:
+                        try:
+                            os.remove(item_effect_path)     # 每条请求前清掉上一轮残留
+                        except OSError:
+                            pass
                 log(f"      {function} · {request['param']}={len(request['value'])}B … ")
                 if request.get("protocol") == "dhmapi":
                     if session is None:
@@ -1179,9 +1229,14 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                     result = run_request(request, runtime, timeout=timeout, host=host,
                                          bootstrap_path=bootstrap_path)
                 # 命令注入不一定崩，真正的证据是命令的副作用出现了。
-                if can_exec and item_effect_path and _wait_effect(item_effect_path):
-                    result["status"] = "exec-confirmed"
-                    result["effect"] = _read_effect(item_effect_path)
+                if can_exec:
+                    hit = (_wait_named_effect(rootfs, item_search_name)
+                           if item_search_name else None)
+                    if not hit and item_effect_path and _wait_effect(item_effect_path):
+                        hit = item_effect_path
+                    if hit:
+                        result["status"] = "exec-confirmed"
+                        result["effect"] = _read_effect(hit)
                 if recipe and result.get("status") == "no-crash" and not check:
                     evidence = recipe.get("evidence") or {}
                     if evidence.get("type") == "response_contains":
@@ -1245,7 +1300,9 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                             "value": first["req"].get("value") or "",
                             "function": function,
                         }
-                        if item_effect_path:
+                        if item_search_name:
+                            _remove_named_effects(rootfs, item_search_name)
+                        elif item_effect_path:
                             try:
                                 os.remove(item_effect_path)
                             except OSError:
@@ -1263,9 +1320,14 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                             result = run_isolated_request(
                                 req2, runtime, timeout=timeout, host=host,
                                 bootstrap_path=bootstrap_path)
-                        if can_exec and item_effect_path and _wait_effect(item_effect_path):
-                            result["status"] = "exec-confirmed"
-                            result["effect"] = _read_effect(item_effect_path)
+                        if can_exec:
+                            hit = (_wait_named_effect(rootfs, item_search_name)
+                                   if item_search_name else None)
+                            if not hit and item_effect_path and _wait_effect(item_effect_path):
+                                hit = item_effect_path
+                            if hit:
+                                result["status"] = "exec-confirmed"
+                                result["effect"] = _read_effect(hit)
                         head = (result.get("resp") or "").split("\r\n")[0][:40]
                         log(f"      重打结果：{result['status']} "
                             f"{result.get('resp_len')}B {head!r}（body {len(body)}B）")

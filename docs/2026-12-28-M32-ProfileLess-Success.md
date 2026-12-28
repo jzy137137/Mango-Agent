@@ -1,5 +1,10 @@
 # M32 strict profile-less 成功（Round 12）
 
+> **Round 14 update**：加入相对 marker + rootfs marker 搜索后，M32 v10
+> strict profile-less 已达到 2/2 positive、truth tested 2/2（recall 1.0）。
+> 本文保留 Round 12 v7 的 accepted→dynamic 证据；最新结果见
+> [M32 truth recall 与 marker search](2026-12-28-M32-Truth-Recall-And-Marker-Search.md)。
+
 日期：2026-12-28。
 
 > **Round 13 update**：已在当前 repo 代码（显式 DHMAPI Login detection +

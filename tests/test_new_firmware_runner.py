@@ -184,6 +184,15 @@ class TestLiveRunner(unittest.TestCase):
 
 
 class TestAdapterHostPort(unittest.TestCase):
+    def test_dynamic_marker_is_short_path_free_and_unique(self):
+        one = new_firmware_runner._dynamic_marker("sub_419930")
+        two = new_firmware_runner._dynamic_marker("sub_417280")
+        self.assertEqual(len(one), 11)
+        self.assertTrue(one.startswith("m"))
+        self.assertNotIn("/", one)
+        self.assertNotIn("\\", one)
+        self.assertNotEqual(one, two)
+
     def test_auth_pre_requests_only_for_login_post_sequence(self):
         adapter = {"actions": [
             {"name": "request_login_page", "steps": [

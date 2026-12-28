@@ -1,0 +1,252 @@
+{
+  "name": "mango_http_bootstrap_adapter",
+  "goal": "Start the main HTTP service after satisfying observed runtime directories and webroot dependencies, then issue an unauthenticated request to the login page to confirm the service is reachable.",
+  "probe": [
+    {
+      "name": "check_http_root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    },
+    {
+      "name": "check_login_page",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/login.html",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the observed runtime directories required by the firmware startup plan.",
+      "preconditions": [],
+      "effect": "Runtime directories exist under /var, /etc, /tmp, /dev, and /var/ppp.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/media"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/webroot"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/iproute"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/etc/udhcpc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/debug"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/dev/pts"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ppp"
+          }
+        }
+      ],
+      "evidence": [
+        "/var/",
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/etc/udhcpc",
+        "/var/debug",
+        "/dev/pts",
+        "/var/ppp"
+      ]
+    },
+    {
+      "name": "populate_etc_and_webroot",
+      "description": "Copy the observed read-only etc and webroot trees into their runtime locations.",
+      "preconditions": [
+        "prepare_runtime_dirs"
+      ],
+      "effect": "/etc and /webroot contain the firmware configuration and web assets.",
+      "steps": [
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/etc_ro",
+            "dst": "/etc"
+          }
+        },
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/webroot_ro",
+            "dst": "/webroot"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc_ro",
+        "/webroot_ro",
+        "/etc",
+        "/webroot"
+      ]
+    },
+    {
+      "name": "install_mips_qemu",
+      "description": "Install the matching MIPS static QEMU binary into the rootfs before executing target binaries.",
+      "preconditions": [],
+      "effect": "/qemu-mipsel-static is available for chroot execution.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-mipsel-static",
+            "dst": "/qemu-mipsel-static"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/busybox",
+        "bin/httpd",
+        "bin/dhttpd"
+      ]
+    },
+    {
+      "name": "configure_lan_interface",
+      "description": "Create the observed LAN dummy interface at the firmware LAN address before starting the HTTP service.",
+      "preconditions": [],
+      "effect": "br0 exists with address 192.168.0.1/24.",
+      "steps": [
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.0.1/24"
+          }
+        }
+      ],
+      "evidence": [
+        "webroot_ro/default.cfg"
+      ]
+    },
+    {
+      "name": "start_http_service",
+      "description": "Start the observed main HTTP daemon from the firmware binary and wait for its LAN listener.",
+      "preconditions": [
+        "prepare_runtime_dirs",
+        "populate_etc_and_webroot",
+        "install_mips_qemu",
+        "configure_lan_interface"
+      ],
+      "effect": "The HTTP daemon is running and listening on port 80 at 192.168.0.1.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/httpd"
+            ],
+            "env": {
+              "PATH": "/sbin:/bin:/usr/sbin:/usr/bin"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/httpd",
+        "etc_ro/init.d/rcS",
+        "webroot_ro/default.cfg"
+      ]
+    },
+    {
+      "name": "request_login_page",
+      "description": "Request the observed login page to confirm the HTTP service is reachable; this does not assert authenticated acceptance.",
+      "preconditions": [
+        "start_http_service"
+      ],
+      "effect": "An HTTP response is obtained for /login.html.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.html",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "webroot_ro/login.html",
+        "webroot_ro/loginerr.html",
+        "webroot_ro/js/login.js"
+      ]
+    }
+  ],
+  "other": {},
+  "acceptance": [
+    {
+      "kind": "http_last_status",
+      "status": 200
+    }
+  ]
+}

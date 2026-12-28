@@ -1,5 +1,9 @@
 # M32 strict-blind v8 复现与 DHMAPI pre-request 修复（Round 13）
 
+> **Round 14 update**：v8 的 `sub_419930` 漏报已由通用相对 marker +
+> rootfs marker 搜索修复；M32 v10 strict profile-less 为 2 records / 2 positive，
+> truth tested 2/2（recall 1.0）。本文保留 v8 的可复现性与 DHMAPI 修复证据。
+
 日期：2026-12-28。
 
 ## 复现结果

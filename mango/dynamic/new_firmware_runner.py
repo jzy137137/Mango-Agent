@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import os
 import socket
@@ -142,6 +143,12 @@ def _accepted_auth_pre_requests(adapter):
         return None
 
 
+def _dynamic_marker(function: str) -> str:
+    """Short path-free marker: some upload handlers reject '/' in filenames."""
+    digest = hashlib.sha1(str(function or "f").encode("utf-8")).hexdigest()[:10]
+    return "m" + digest
+
+
 def _service_reachable(host, port, timeout=4.0):
     try:
         with socket.create_connection((str(host), int(port)),
@@ -236,6 +243,9 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
+                    "cmd": "touch " + _dynamic_marker(function),
+                    "check": _dynamic_marker(function),
+                    "check_search": True,
                     **({"pre_requests": auth_pre} if auth_pre else {}),
                 }, log=log)
             records.append({
@@ -331,6 +341,9 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
+                    "cmd": "touch " + _dynamic_marker(function),
+                    "check": _dynamic_marker(function),
+                    "check_search": True,
                     **({"pre_requests": auth_pre} if auth_pre else {}),
                 }, log=log)
             records.append({
@@ -407,6 +420,9 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
+                    "cmd": "touch " + _dynamic_marker(function),
+                    "check": _dynamic_marker(function),
+                    "check_search": True,
                     **({"pre_requests": auth_pre} if auth_pre else {}),
                 }, log=log)
             records.append({

@@ -404,6 +404,29 @@ class TestRunner(unittest.TestCase):
         self.assertEqual(item["rows"][-1]["result"]["status"], "exec-confirmed")
         self.assertEqual(item["rows"][-1]["result"]["effect"], "pwned")
 
+    def test_check_search_finds_marker_in_unknown_cwd(self):
+        effect = self.folder / "www" / "m1234567890"
+        effect.parent.mkdir()
+        with patch.object(dynamic_runner, "find_runtime", return_value=self.runtime()), \
+                patch.object(dynamic_runner, "ServiceSession", FakeSession):
+            FakeSession.start_ok, FakeSession.control, FakeSession.effect = True, "no-crash", str(effect)
+            result = dynamic_runner.run_queue(
+                self.report(chain_value=chain(sink="system", category="ci")),
+                str(self.binary), rootfs=str(self.folder),
+                cmd="touch m1234567890", check="m1234567890",
+                check_search=True, log=lambda *_: None)
+        item = result["results"][0]
+        self.assertEqual(item["verdict"], "dynamic_confirmed")
+        self.assertEqual(item["rows"][-1]["result"]["status"], "exec-confirmed")
+        self.assertEqual(item["rows"][-1]["result"]["effect"], "pwned")
+        self.assertTrue(result["measurements"]["check_search"])
+
+    def test_check_search_rejects_path_marker(self):
+        with self.assertRaises(ValueError):
+            dynamic_runner.run_queue(
+                self.report(), str(self.binary), cmd="id",
+                check="/tmp/m123", check_search=True, log=lambda *_: None)
+
     def test_retry_on_error_sends_page_field_request(self):
         effect = self.folder / "pwned"
         plan = {"uri": "/goform/Set", "fields": {"a": "1", "payload": "x"},
