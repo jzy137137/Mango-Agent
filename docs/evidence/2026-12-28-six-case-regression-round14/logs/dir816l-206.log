@@ -1,0 +1,75 @@
+[run_case] D-Link DIR-816L 2.06.B01
+[run_case] starting DIR-816L rcS: dir816l_rcs_boot.sh
+[auto-batch] ssdpcgi_main: run (2 queued chains)
+[runtime-env] multicast route 224.0.0.0/4 -> br0
+    [child-signal] strace attached to listener pid 39555
+    对照组（无害 GET /）… 
+      no-crash
+      ssdpcgi_main · REMOTE_ADDR=47B … 
+      exec-confirmed
+      ssdpcgi_main · REMOTE_PORT=47B … 
+      exec-confirmed
+[auto-batch] genacgi_main: run (2 queued chains)
+[runtime-env] multicast route 224.0.0.0/4 -> br0
+    [child-signal] strace attached to listener pid 39555
+    对照组（无害 GET /）… 
+      no-crash
+      genacgi_main · REQUEST_URI=28B … 
+      exec-confirmed
+      genacgi_main · REQUEST_URI=618B … 
+      crash (SIGSEGV)
+[auto-batch] soapcgi_main: run (2 queued chains)
+[runtime-env] multicast route 224.0.0.0/4 -> br0
+    [child-signal] strace attached to listener pid 39555
+    对照组（无害 GET /）… 
+      no-crash
+      soapcgi_main · REQUEST_URI=197B … 
+      exec-confirmed
+      soapcgi_main · REQUEST_URI=197B … 
+      crash (SIGSEGV)
+[auto-batch] scandir_main: run (2 queued chains)
+[runtime-env] multicast route 224.0.0.0/4 -> br0
+    [child-signal] strace attached to listener pid 39555
+    对照组（无害 GET /）… 
+      no-crash
+    auth flow dlink-webaccess: uid acquired, login ok
+      pre-request POST /session.cgi … 
+        pre-request no-crash
+      scandir_main · raw_http=577B … 
+      crash (SIGSEGV)
+      pre-request POST /session.cgi … 
+        pre-request crash
+[auto-batch] authenticationcgi_main: run (1 queued chains)
+[runtime-env] multicast route 224.0.0.0/4 -> br0
+    [child-signal] strace attached to listener pid 39555
+    对照组（无害 GET /）… 
+      no-crash
+      authenticationcgi_main · raw_http=1238B … 
+      crash (SIGSEGV)
+[auto-batch] sub_40F700: run (1 queued chains)
+[runtime-env] multicast route 224.0.0.0/4 -> br0
+    [child-signal] strace attached to listener pid 39555
+    对照组（无害 GET /）… 
+      no-crash
+      sub_40F700 · Cookie=4B … 
+      no-crash
+      sub_40F700 · Cookie=4B … 
+      no-crash
+      sub_40F700 · Cookie=5B … 
+      no-crash
+      sub_40F700 · Cookie=3B … 
+      no-crash
+      sub_40F700 · Cookie=6B … 
+      no-crash
+      sub_40F700 · Cookie=4B … 
+      no-crash
+[run_case] stopped DIR-816L rcS processes
+================================================================
+固件: D-Link DIR-816L 2.06.B01
+旧正例: 6  实测正例: 5  已测 truth: 6
+已测口径召回率: 83.3%
+漏报: sub_40f700
+未测 truth: 无
+耗时: 144.5s
+结果: /home/vboxuser/mango-agent/runs/case-runs/dir816l-206/case-result.json
+================================================================

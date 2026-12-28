@@ -55,6 +55,10 @@ def validate(document):
         raise PreRequestError("pre-request document must be a JSON object")
     if document.get("schema") not in (None, SCHEMA):
         raise PreRequestError(f"unsupported pre-request schema: {document.get('schema')!r}")
+    scope = str(document.get("scope") or "per_request").lower()
+    if scope not in ("per_request", "chain"):
+        raise PreRequestError(
+            f"unsupported pre-request scope: {document.get('scope')!r}")
     steps = document.get("steps")
     if not isinstance(steps, list) or not steps or len(steps) > MAX_STEPS:
         raise PreRequestError(f"pre-request steps must be a non-empty list (max {MAX_STEPS})")
@@ -91,6 +95,7 @@ def validate(document):
     return {"schema": SCHEMA,
             "name": str(document.get("name") or "pre-request-sequence"),
             "description": str(document.get("description") or ""),
+            "scope": scope,
             "steps": normalized}
 
 

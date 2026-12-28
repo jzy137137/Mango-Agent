@@ -314,6 +314,39 @@ class TestRunner(unittest.TestCase):
         self.assertEqual(result["measurements"]["pre_requests"]["steps"][0]["path"],
                          "/goform/setcfm")
 
+    def test_chain_scoped_pre_request_runs_once_per_chain(self):
+        seq = {"schema": "mango-dynamic-pre-request/1", "scope": "chain",
+               "steps": [{"method": "POST", "path": "/login/Auth",
+                          "body": "username=admin&password=x"}]}
+        with patch.object(dynamic_runner, "find_runtime", return_value=self.runtime()), \
+                patch.object(dynamic_runner, "ServiceSession", FakeSession):
+            FakeSession.start_ok, FakeSession.control, FakeSession.effect = True, "no-crash", None
+            result = dynamic_runner.run_queue(
+                self.report(), str(self.binary), pre_requests=seq,
+                max_payloads=3, log=lambda *_: None)
+        rows = result["results"][0]["rows"]
+        self.assertEqual([len(row.get("pre_requests") or []) for row in rows],
+                         [1, 0, 0])
+        self.assertEqual(sum(1 for request in FakeSession.last.seen
+                             if request.get("path") == "/login/Auth"), 1)
+        self.assertEqual(result["measurements"]["pre_request_scope"], "chain")
+
+    def test_default_pre_request_scope_runs_before_each_payload(self):
+        seq = {"schema": "mango-dynamic-pre-request/1",
+               "steps": [{"method": "POST", "path": "/precondition",
+                          "body": "value={{value}}"}]}
+        with patch.object(dynamic_runner, "find_runtime", return_value=self.runtime()), \
+                patch.object(dynamic_runner, "ServiceSession", FakeSession):
+            FakeSession.start_ok, FakeSession.control, FakeSession.effect = True, "no-crash", None
+            result = dynamic_runner.run_queue(
+                self.report(), str(self.binary), pre_requests=seq,
+                max_payloads=2, log=lambda *_: None)
+        rows = result["results"][0]["rows"]
+        self.assertEqual([len(row.get("pre_requests") or []) for row in rows],
+                         [1, 1])
+        self.assertEqual(sum(1 for request in FakeSession.last.seen
+                             if request.get("path") == "/precondition"), 2)
+
     def test_executable_recipe_overrides_request_and_runs_own_pre_request(self):
         report = self.report()
         report["dynamic_queue"][0]["source_param"] = "list"

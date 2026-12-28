@@ -62,6 +62,16 @@ class TestPreRequestValidation(unittest.TestCase):
             self.assertEqual(doc["schema"], pre.SCHEMA)
             self.assertEqual(doc["steps"][0]["path"], "/x")
 
+    def test_scope_defaults_to_per_request_and_accepts_chain(self):
+        default = pre.validate({"steps": [{"path": "/x"}]})
+        self.assertEqual(default["scope"], "per_request")
+        chained = pre.validate({"scope": "chain",
+                                "steps": [{"path": "/login/Auth"}]})
+        self.assertEqual(chained["scope"], "chain")
+        with self.assertRaises(pre.PreRequestError):
+            pre.validate({"scope": "everything",
+                          "steps": [{"path": "/x"}]})
+
 
 if __name__ == "__main__":
     unittest.main()

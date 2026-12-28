@@ -310,6 +310,7 @@ class TestAdapterHostPort(unittest.TestCase):
         pre = new_firmware_runner._accepted_auth_pre_requests(adapter)
         self.assertEqual([step["path"] for step in pre["steps"]],
                          ["/login.asp", "/login.cgi"])
+        self.assertEqual(pre["scope"], "chain")
         self.assertEqual(pre["steps"][1]["method"], "POST")
         self.assertIsNone(new_firmware_runner._accepted_auth_pre_requests(
             {"actions": [{"steps": [
@@ -330,6 +331,7 @@ class TestAdapterHostPort(unittest.TestCase):
                 "dhmapi_without_login": "Login"}}]}]}
         pre = new_firmware_runner._accepted_auth_pre_requests(adapter)
         self.assertIsNotNone(pre)
+        self.assertEqual(pre["scope"], "chain")
         self.assertEqual(pre["steps"][0]["path"], "/DHMAPI/")
         self.assertEqual(pre["steps"][0]["dhmapi_without_login"], "Login")
 

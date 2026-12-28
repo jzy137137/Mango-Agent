@@ -1068,6 +1068,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,8}", str(short_check)):
             raise ValueError("short_check must be a short bare marker filename")
     base_pre_steps = list((pre_requests or {}).get("steps") or []) if pre_requests else []
+    base_pre_scope = str((pre_requests or {}).get("scope")
+                         or "per_request").lower()
     if base_pre_steps and one_shot:
         raise ValueError("pre-request sequence 需要共享服务会话，不能和 --one-shot 同用")
     if external_service and one_shot:
@@ -1112,9 +1114,10 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                     "rootfs": rootfs,
                     "host": host, "bootstrap_path": bootstrap_path,
                     "use_recipes": bool(use_recipes),
-                    "external_service": bool(external_service),
-                    "multicast_interface": multicast_interface,
-                    "child_signal_monitor": bool(child_signal_monitor)}
+                     "external_service": bool(external_service),
+                     "multicast_interface": multicast_interface,
+                     "child_signal_monitor": bool(child_signal_monitor),
+                     "pre_request_scope": base_pre_scope}
     if pre_requests:
         measurements["pre_requests"] = pre_requests
 
@@ -1208,14 +1211,14 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                       if trigger_recipes is not None else None)
             build_endpoint = endpoint
             request_auth = auth
-            item_pre_steps = list(base_pre_steps)
+            recipe_pre_steps = []
             if recipe:
                 spec = recipe.get("request") or {}
                 build_endpoint = dict(endpoint or {})
                 build_endpoint["uri"] = str(spec.get("target") or "")
                 if not request_auth:
                     request_auth = spec.get("auth") or auth
-                item_pre_steps.extend(spec.get("pre_requests") or [])
+                recipe_pre_steps.extend(spec.get("pre_requests") or [])
             item_effect_path = effect_path
             if recipe and not check:
                 evidence = recipe.get("evidence") or {}
@@ -1261,7 +1264,12 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                             for req in requests)):
                 item_search_names.append(short_search)
             rows = []
-            for request in requests[:max_payloads]:
+            for request_index, request in enumerate(requests[:max_payloads]):
+                chain_auth_steps = (
+                    list(base_pre_steps)
+                    if base_pre_scope != "chain" or request_index == 0
+                    else [])
+                item_pre_steps = chain_auth_steps + recipe_pre_steps
                 if dry_run:
                     row = {"req": request, "result": {"status": "not-run"}}
                     if item_pre_steps:

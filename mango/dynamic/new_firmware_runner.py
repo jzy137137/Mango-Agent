@@ -138,6 +138,7 @@ def _accepted_auth_pre_requests(adapter):
             "schema": dynamic_pre_requests.SCHEMA,
             "name": "accepted-adapter-auth",
             "description": "login/auth HTTP sequence from the accepted adapter",
+            "scope": "chain",
             "steps": steps,
         })
     except Exception:                                       # noqa: BLE001
