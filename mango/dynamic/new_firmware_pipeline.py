@@ -212,10 +212,11 @@ class SSHRemote:
             args += ["-o", f"UserKnownHostsFile={self.known_hosts}"]
         args += [self.target, "bash -s"]
         proc = subprocess.run(
-            args, input=script.replace("\r\n", "\n"), text=True,
-            encoding="utf-8", errors="replace", capture_output=True,
-            timeout=timeout)
-        return proc.returncode, proc.stdout, proc.stderr
+            args, input=script.replace("\r\n", "\n").encode("utf-8"),
+            capture_output=True, timeout=timeout)
+        return (proc.returncode,
+                proc.stdout.decode("utf-8", "replace"),
+                proc.stderr.decode("utf-8", "replace"))
 
 
 def _sudo_script(password, command):
@@ -253,8 +254,8 @@ def _cleanup_remote(remote, remote_rootfs, port, interfaces, wait_paths,
             commands.append("rm -f " +
                             shlex.quote(posixpath.join(remote_rootfs, stripped)) +
                             " 2>/dev/null || true")
-    script = "sleep 1\n".join(
-        _sudo_script(password, cmd) for cmd in commands) + "\nsleep 1\n"
+    script = "\n".join(
+        _sudo_script(password, cmd) for cmd in commands) + "\nsleep 3\n"
     rc, out, err = remote.run(script, timeout=120)
     if rc != 0:
         log(f"[pipeline] remote cleanup rc={rc}: {err.strip()[-300:]}")
@@ -316,6 +317,7 @@ def _remote_dynamic(remote, *, remote_rootfs, reports, binary, accepted_adapter,
         " --reports " + shlex.quote(str(reports)) +
         " --binary " + shlex.quote(str(binary)) +
         " --adapter " + shlex.quote(accepted_path) +
+        " --assume-live" +
         " --host " + shlex.quote(str(host)) +
         " --port " + str(int(port)) +
         " --arch " + shlex.quote(str(arch)) +
@@ -422,10 +424,9 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
 
     accepted = repaired.get("accepted_adapter") or repaired.get("adapter")
     _write_json(outdir / "accepted-adapter.json", accepted)
-    interfaces |= set(_adapter_interface_names(accepted))
-    wait_paths |= set(_adapter_wait_paths(accepted))
-    _cleanup_remote(remote, remote_rootfs, port, interfaces, wait_paths,
-                    sudo_password, log=log)
+    # The accepted attempt left the service live; run dynamic against it now.
+    # (Do not re-execute the accepted adapter: copy_host_file would hit a busy
+    # running qemu image and it would also waste the startup work.)
     result = _remote_dynamic(
         remote, remote_rootfs=remote_rootfs, reports=reports, binary=binary,
         accepted_adapter=accepted, remote_repo=remote_repo,

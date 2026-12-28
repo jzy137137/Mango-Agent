@@ -226,6 +226,66 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
     }
 
 
+def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
+                          host="127.0.0.1", port=80, arch="mips",
+                          timeout=4.0, max_payloads=6, auto_endpoint=True,
+                          log=print) -> dict:
+    """Run dynamic validation against the service an accepted adapter left live."""
+    rootfs = str(Path(rootfs).resolve())
+    reports = Path(reports)
+    adapter = json.loads(Path(adapter_path).read_text(encoding="utf-8-sig"))
+    started = time.monotonic()
+    records = []
+    try:
+        for folder in _queued_folders(reports):
+            report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+            function = report.get("function") or folder.name
+            log(f"[new-firmware] {function}")
+            result = auto_loop.run_for_folder(
+                folder, rootfs=rootfs, host=host, port=port,
+                run_dynamic=True, auto_endpoint=auto_endpoint,
+                dynamic_kwargs={
+                    "binary": str(Path(binary).resolve()), "arch": arch,
+                    "external_service": True, "timeout": timeout,
+                    "max_payloads": max_payloads,
+                }, log=log)
+            records.append({
+                "folder": folder.name, "function": function,
+                "status": result.get("status"),
+                "dynamic_verdicts": result.get("dynamic_verdicts"),
+                "positive_chains": result.get("positive_chains"),
+                "dynamic_ran": result.get("dynamic_ran"),
+            })
+    finally:
+        _cleanup_repaired_service(port, log=log)
+        for action in adapter.get("actions") or []:
+            for step in action.get("steps") or []:
+                if step.get("kind") == "ensure_dummy_interface":
+                    name = (step.get("args") or {}).get("name")
+                    if name:
+                        subprocess.run(["ip", "link", "del", str(name)],
+                                       stdout=subprocess.DEVNULL,
+                                       stderr=subprocess.DEVNULL)
+        _cleanup_rootfs_mounts(rootfs)
+    positive = [r["function"] for r in records if r.get("status") == "positive"]
+    return {
+        "schema": "mango-new-firmware/1",
+        "stage": "dynamic_done",
+        "status": "dynamic_done",
+        "rootfs": rootfs,
+        "reports": str(reports),
+        "adapter": str(Path(adapter_path)),
+        "adapter_status": "assumed_live",
+        "auto_endpoint": bool(auto_endpoint),
+        "records": records,
+        "positive_functions": positive,
+        "record_count": len(records),
+        "positive_count": len(positive),
+        "elapsed_s": round(time.monotonic() - started, 1),
+        "note": "No truth supplied: this is a discovery verdict, not recall.",
+    }
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--rootfs", required=True)
@@ -235,6 +295,8 @@ def main(argv=None) -> int:
                    help="accepted runtime adapter JSON from AdapterComposer/AutoRepairLoop")
     p.add_argument("--staged",
                    help="staged facts JSON: use AutoRepairLoop first (initial adapter may be proposed)")
+    p.add_argument("--assume-live", action="store_true",
+                   help="accepted adapter already started the service; only run auto_loop")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=80)
     p.add_argument("--arch", default="mips")
@@ -243,7 +305,13 @@ def main(argv=None) -> int:
     p.add_argument("--no-auto-endpoint", action="store_true")
     p.add_argument("--out", default="runs/new-firmware-result.json")
     args = p.parse_args(argv)
-    if args.staged:
+    if args.assume_live:
+        result = run_new_firmware_live(
+            args.rootfs, args.reports, args.binary, args.adapter,
+            host=args.host, port=args.port, arch=args.arch, timeout=args.timeout,
+            max_payloads=args.max_payloads,
+            auto_endpoint=not args.no_auto_endpoint)
+    elif args.staged:
         result = run_new_firmware_with_repair(
             args.rootfs, args.reports, args.binary, args.staged, args.adapter,
             host=args.host, port=args.port, arch=args.arch, timeout=args.timeout,

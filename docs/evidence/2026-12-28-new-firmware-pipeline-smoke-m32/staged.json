@@ -1,0 +1,848 @@
+{
+  "service_script": "usr/etc/rcS",
+  "text_chars": 444,
+  "text_truncated": false,
+  "facts": {
+    "service_binary": null,
+    "library_paths": [],
+    "sourced_files": [],
+    "config_files": [],
+    "runtime_dirs": [
+      "/tmp",
+      "/etc",
+      "/var"
+    ],
+    "syscfg_keys": [],
+    "admin_auth_related": [],
+    "missing_paths": [],
+    "service_entrypoints": [
+      "/etc/init.d/rcS"
+    ],
+    "notes": [
+      "Script mounts ramfs on /tmp, copies /etc to /tmp/etc, mounts ramfs on /etc, copies back, removes /tmp/etc.",
+      "Script copies /var to /tmp/var, mounts ramfs on /var, copies back, removes /tmp/var.",
+      "Script unmounts /tmp before running /etc/init.d/rcS.",
+      "Echo message references /usr/etc/rcS (project/etc.rcS) but the executed command is /etc/init.d/rcS."
+    ],
+    "environment_hints": [
+      "Verified M32 startup requirements (from prior successful adapter on same firmware):",
+      "1) mkdir /tmp, /var/run, /tmp/usb, /tmp/csman; write empty text to /dev/mtd3; copy_host_file /usr/bin/qemu-aarch64-static to /qemu-aarch64-static.",
+      "2) start_process ['/usr/sbin/csmanuds','-p','/var/run/csman.pid'] then wait_path '/tmp/csman/s' timeout 20.",
+      "3) ensure_dummy_interface br0 192.168.123.254/24.",
+      "4) patch_file /usr/bin/httpd at byte offset 141952 with hex 00088052c0035fd6 to enable headless httpd.",
+      "5) start_process ['/usr/bin/httpd']; wait_port port 80 host 192.168.123.254.",
+      "6) acceptance is http_status 200 (server reachable).",
+      "M32 authenticated request uses POST /DHMAPI/ (not GET / and not auth=admin). Host 192.168.123.254 port 80.",
+      "Headers: API-ACTION=Login, API-CONTENT=null, Cookie=uid=, Content-Type='text/xml; charset=UTF-8', User-Agent=Mozilla/5.0, X-Requested-With=XMLHttpRequest.",
+      "Body: <?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><Login><Action>request</Action><Username>Admin</Username><LoginPassword></LoginPassword><Captcha></Captcha></Login></soap:Body></soap:Envelope>",
+      "GET / with auth=admin currently returns 501 Not Implemented; replacing that last action with this DHMAPI POST should pass acceptance http_status 200."
+    ]
+  },
+  "other": {},
+  "status": "facts_extracted",
+  "elapsed_s": 2.1,
+  "briefing": {
+    "all_files_count": 3490,
+    "init_scripts": [
+      "banner.sh",
+      "bootlogd",
+      "bootmisc.sh",
+      "checkroot.sh",
+      "commander.sh",
+      "conntrack-failover",
+      "conntrackd",
+      "create-perst-part.sh",
+      "csman_server.sh",
+      "devpts.sh",
+      "dhcp-server",
+      "dmesg.sh",
+      "ebtables",
+      "functions",
+      "fuse",
+      "getty.sh",
+      "gpio_covr3260.sh",
+      "gpio_empty.sh",
+      "halt",
+      "hostname.sh",
+      "hwclock.sh",
+      "jffs2-boot.sh",
+      "keepalived",
+      "miniupnpd",
+      "modutils.sh",
+      "mountall.sh",
+      "mountnfs.sh",
+      "networking",
+      "ntpd",
+      "openl2tpd",
+      "populate-volatile.sh",
+      "ppp",
+      "radvd",
+      "rc",
+      "rcS",
+      "read-only-rootfs-hook.sh",
+      "reboot",
+      "rmnologin.sh",
+      "run-postinsts",
+      "save-rtc.sh",
+      "sendsigs",
+      "single",
+      "sshd",
+      "sysfs.sh",
+      "syslog",
+      "udev",
+      "uitar.sh",
+      "umountfs",
+      "umountnfs.sh",
+      "urandom",
+      "warmstart.sh",
+      "xl2tpd"
+    ],
+    "dangling_symlinks": [],
+    "system_defaults_admin_lines": [],
+    "jnap_action_urls": [],
+    "rc_scripts": [],
+    "etc_ro_init_scripts": [],
+    "inittab_lines": [
+      "# /etc/inittab: init(8) configuration.",
+      "# $Id: inittab,v 1.91 2002/01/25 13:35:21 miquels Exp $",
+      "# The default runlevel.",
+      "id:5:initdefault:",
+      "# Boot-time system configuration/initialization script.",
+      "# This is run first except when booting in emergency (-b) mode.",
+      "si::sysinit:/usr/etc/rcS",
+      "# What to do in single-user mode.",
+      "~~:S:wait:/sbin/sulogin",
+      "# /etc/init.d executes the S and K scripts upon change",
+      "# of runlevel.",
+      "#",
+      "# Runlevel 0 is halt.",
+      "# Runlevel 1 is single-user.",
+      "# Runlevels 2-5 are multi-user.",
+      "# Runlevel 6 is reboot.",
+      "l0:0:wait:/etc/init.d/rc 0",
+      "l1:1:wait:/etc/init.d/rc 1",
+      "l2:2:wait:/etc/init.d/rc 2",
+      "l3:3:wait:/etc/init.d/rc 3",
+      "l4:4:wait:/etc/init.d/rc 4",
+      "l5:5:wait:/etc/init.d/rc 5",
+      "l6:6:wait:/etc/init.d/rc 6",
+      "# Normally not reached, but fallthrough in case of emergency.",
+      "z6:6:respawn:/sbin/sulogin",
+      "S0:12345:respawn:/bin/start_getty 115200 ttyS0 vt102",
+      "# /sbin/getty invocations for the runlevels.",
+      "#",
+      "# The \"id\" field MUST be the same as the last",
+      "# characters of the device (after \"tty\").",
+      "#",
+      "# Format:",
+      "#  <id>:<runlevels>:<action>:<process>",
+      "#",
+      "1:12345:respawn:/sbin/getty 38400 tty1"
+    ],
+    "inittab_sysinit_paths": [
+      "usr/etc/rcS"
+    ],
+    "startup_candidates": [
+      {
+        "path": "usr/etc/rcS",
+        "name": "rcS",
+        "sources": [
+          "inittab:sysinit"
+        ],
+        "score": 3,
+        "reasons": [
+          "main-init-name"
+        ],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/rcS",
+        "name": "rcS",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 3,
+        "reasons": [
+          "main-init-name"
+        ],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/rc",
+        "name": "rc",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 1,
+        "reasons": [
+          "content:server"
+        ],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/sshd",
+        "name": "sshd",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 1,
+        "reasons": [
+          "content:server"
+        ],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/uitar.sh",
+        "name": "uitar.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 1,
+        "reasons": [
+          "content:web"
+        ],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/networking",
+        "name": "networking",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 1,
+        "reasons": [
+          "content:http"
+        ],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/dhcp-server",
+        "name": "dhcp-server",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 1,
+        "reasons": [
+          "content:server"
+        ],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/ppp",
+        "name": "ppp",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/fuse",
+        "name": "fuse",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/halt",
+        "name": "halt",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/ntpd",
+        "name": "ntpd",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/udev",
+        "name": "udev",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/radvd",
+        "name": "radvd",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/reboot",
+        "name": "reboot",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/single",
+        "name": "single",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/syslog",
+        "name": "syslog",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/xl2tpd",
+        "name": "xl2tpd",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/urandom",
+        "name": "urandom",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/bootlogd",
+        "name": "bootlogd",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/dmesg.sh",
+        "name": "dmesg.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/ebtables",
+        "name": "ebtables",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/getty.sh",
+        "name": "getty.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/sendsigs",
+        "name": "sendsigs",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/sysfs.sh",
+        "name": "sysfs.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/umountfs",
+        "name": "umountfs",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/banner.sh",
+        "name": "banner.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/devpts.sh",
+        "name": "devpts.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/functions",
+        "name": "functions",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/miniupnpd",
+        "name": "miniupnpd",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/openl2tpd",
+        "name": "openl2tpd",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/conntrackd",
+        "name": "conntrackd",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/hwclock.sh",
+        "name": "hwclock.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/keepalived",
+        "name": "keepalived",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/bootmisc.sh",
+        "name": "bootmisc.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/hostname.sh",
+        "name": "hostname.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/modutils.sh",
+        "name": "modutils.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/mountall.sh",
+        "name": "mountall.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/mountnfs.sh",
+        "name": "mountnfs.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/save-rtc.sh",
+        "name": "save-rtc.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/checkroot.sh",
+        "name": "checkroot.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/commander.sh",
+        "name": "commander.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/rmnologin.sh",
+        "name": "rmnologin.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/umountnfs.sh",
+        "name": "umountnfs.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/warmstart.sh",
+        "name": "warmstart.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/gpio_empty.sh",
+        "name": "gpio_empty.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/jffs2-boot.sh",
+        "name": "jffs2-boot.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/run-postinsts",
+        "name": "run-postinsts",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/csman_server.sh",
+        "name": "csman_server.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/gpio_covr3260.sh",
+        "name": "gpio_covr3260.sh",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      },
+      {
+        "path": "etc/init.d/conntrack-failover",
+        "name": "conntrack-failover",
+        "sources": [
+          "etc/init.d"
+        ],
+        "score": 0,
+        "reasons": [],
+        "exists": true
+      }
+    ],
+    "runtime_profiles": [],
+    "binary_http_hints": [
+      {
+        "path": "etc/whttpd.cnf",
+        "text": "RANDFILE = whttpd.rnd"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "httpd"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "killall -9 httpd;httpd &"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "/var/run/httpd.pid"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "{ sleep 1;killall -9 httpd; } &"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "chk_new_httpd_pem_correct"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "check_httpd_certificate_correct"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "generate_new_httpd_certificate"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "create_new_httpd_pem"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "system_init_httpd_pem"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "Check httpd certificate file..."
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "Check httpd certificate file..."
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "openssl verify /etc/whttpd.pem > /tmp/check_httpd_pem"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "/tmp/check_httpd_pem"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "/etc/whttpd.pem: OK"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "httpd certificate file correct"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "httpd certificate file correct"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "httpd certificate file error"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "httpd certificate file error"
+      },
+      {
+        "path": "usr/bin/commander",
+        "text": "/etc/whttpd.pem"
+      }
+    ],
+    "elf_arch_hints": [
+      {
+        "path": "usr/bin/httpd",
+        "arch": "AArch64-64-little-endian"
+      }
+    ],
+    "nvram_defaults": [],
+    "nvram_admin_lines": [],
+    "login_page_candidates": []
+  },
+  "structured_context": {
+    "schema": "mango-structured-context/1",
+    "service_script": "usr/etc/rcS",
+    "architecture": [
+      {
+        "path": "usr/bin/httpd",
+        "arch": "AArch64-64-little-endian"
+      }
+    ],
+    "service_binary": null,
+    "library_paths": [],
+    "config_files": [],
+    "runtime_dirs": [
+      "/tmp",
+      "/etc",
+      "/var"
+    ],
+    "service_entrypoints": [
+      "/etc/init.d/rcS"
+    ],
+    "startup_classification": [
+      {
+        "line": "#!/bin/sh",
+        "class": "neutral"
+      },
+      {
+        "line": "/bin/mount -t ramfs tmpfs /tmp",
+        "class": "neutral"
+      },
+      {
+        "line": "### simple read-only solution on /etc",
+        "class": "neutral"
+      },
+      {
+        "line": "echo \"create r/w /etc folder\"",
+        "class": "neutral"
+      },
+      {
+        "line": "cp -ar /etc /tmp/etc",
+        "class": "neutral"
+      },
+      {
+        "line": "/bin/mount -t ramfs etcramfs /etc",
+        "class": "neutral"
+      },
+      {
+        "line": "cp -ar /tmp/etc/* /etc",
+        "class": "neutral"
+      },
+      {
+        "line": "rm -rf  /tmp/etc",
+        "class": "neutral"
+      },
+      {
+        "line": "### simple read-only solution on /var",
+        "class": "neutral"
+      },
+      {
+        "line": "echo \"create r/w /var folder\"",
+        "class": "neutral"
+      },
+      {
+        "line": "cp -ar /var /tmp/var",
+        "class": "neutral"
+      },
+      {
+        "line": "/bin/mount -t ramfs tmpfs /var",
+        "class": "neutral"
+      },
+      {
+        "line": "cp -ar /tmp/var/* /var",
+        "class": "neutral"
+      },
+      {
+        "line": "rm -rf  /tmp/var",
+        "class": "neutral"
+      },
+      {
+        "line": "/bin/umount /tmp",
+        "class": "neutral"
+      },
+      {
+        "line": "echo \"run /usr/etc/rcS (project/etc.rcS)\"",
+        "class": "neutral"
+      },
+      {
+        "line": "/etc/init.d/rcS",
+        "class": "neutral"
+      }
+    ],
+    "service_critical": [],
+    "suppression_manifest": [],
+    "notes": "Deterministic classification; service_critical takes precedence over hardware."
+  }
+}

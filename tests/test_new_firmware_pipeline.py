@@ -134,7 +134,8 @@ class TestSSHPipeline(unittest.TestCase):
             self.assertTrue(callable(captured["loop_kw"]["attempt_fn"]))
             self.assertTrue(any(
                 "mango.dynamic.new_firmware_runner" in s and
-                "/remote/rootfs" in s for s in fake_remote.calls))
+                "/remote/rootfs" in s and "--assume-live" in s
+                for s in fake_remote.calls))
             self.assertTrue((tmp / "out" / "accepted-adapter.json").is_file())
             self.assertTrue((tmp / "out" / "result.json").is_file())
 
