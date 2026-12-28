@@ -1,0 +1,200 @@
+{
+  "name": "mango-http-bootstrap",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "wait_path",
+      "args": {
+        "path": "/sbin/httpd",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_httpd_pid_path",
+      "kind": "wait_path",
+      "args": {
+        "path": "/var/run/httpd.pid",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_login_page",
+      "kind": "wait_path",
+      "args": {
+        "path": "/usr/www/login.asp",
+        "timeout": 5
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create runtime directories required by the HTTP service and NVRAM-backed configuration.",
+      "preconditions": [],
+      "effect": "Runtime directories exist.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/proc/bus/usb"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/rc.d/rcS",
+        "sbin/httpd",
+        "lib/libnvram.so"
+      ]
+    },
+    {
+      "name": "bootstrap_nvram_defaults",
+      "description": "Copy the stock NVRAM defaults into the runtime configuration location so admin and network defaults are available.",
+      "preconditions": [
+        "Runtime directories exist."
+      ],
+      "effect": "Runtime NVRAM configuration contains stock defaults including admin_username=admin and lan_ipaddr=192.168.0.1.",
+      "steps": [
+        {
+          "kind": "copy_file",
+          "args": {
+            "src": "/etc/nvram.default",
+            "dst": "/var/etc/nvram.conf"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/nvram.default",
+        "bin/nvram"
+      ]
+    },
+    {
+      "name": "prepare_network_interface",
+      "description": "Create the LAN dummy interface using the stock LAN address and netmask before starting the HTTP service.",
+      "preconditions": [
+        "NVRAM defaults are available."
+      ],
+      "effect": "A dummy LAN interface exists for the HTTP service to bind or advertise.",
+      "steps": [
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.0.1/24"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/nvram.default",
+        "etc/rc.d/rc.network",
+        "etc/rc.d/rc.bridge"
+      ]
+    },
+    {
+      "name": "start_http_service",
+      "description": "Install the matching MIPS static QEMU helper, then start the main HTTP daemon with the observed web root and runtime environment.",
+      "preconditions": [
+        "Runtime directories exist.",
+        "NVRAM defaults are available.",
+        "LAN interface is prepared."
+      ],
+      "effect": "The HTTP service is running and listening on its configured port.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-mips-static",
+            "dst": "/qemu-mips-static"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/sbin/httpd",
+              "-h",
+              "/usr/www/"
+            ],
+            "env": {
+              "PATH": "/bin:/sbin:/usr/bin:/usr/sbin:/etc/ath"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/rc.d/rcS",
+        "sbin/httpd",
+        "lib/libnvram.so",
+        "bin/busybox"
+      ]
+    },
+    {
+      "name": "reach_authenticated_request",
+      "description": "Request the login page and submit the observed login.cgi form using the stock admin username and empty default password, with base64-encoded login_name and login_pass fields.",
+      "preconditions": [
+        "HTTP service is running.",
+        "Login page is available."
+      ],
+      "effect": "An authenticated HTTP request is attempted using the stock admin credentials.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.asp",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login.cgi",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "html_response_page=login.asp&login_name=YWRtaW4=&login_pass=&graph_id=5dbdd&alert_id=0&login_n=admin&log_pass=",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "www/login.asp",
+        "etc/nvram.default",
+        "sbin/httpd"
+      ]
+    }
+  ],
+  "other": {},
+  "acceptance": [
+    {
+      "kind": "http_status",
+      "status": 200
+    }
+  ]
+}

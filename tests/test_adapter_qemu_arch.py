@@ -54,6 +54,20 @@ class TestQemuArchSelection(unittest.TestCase):
             self.assertEqual(
                 (root / "qemu-mipsel-static").read_bytes(), b"correct")
 
+    def test_missing_all_qemu_is_installed_from_host_bin_by_elf(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "rootfs"
+            (root / "bin").mkdir(parents=True)
+            (root / "bin/httpd").write_bytes(_elf(8, little=True))
+            hostbin = Path(td) / "hostbin"
+            hostbin.mkdir()
+            (hostbin / "qemu-mipsel-static").write_bytes(b"correct")
+            with patch("mango.dynamic.adapter_executor.HOST_BIN_DIR", hostbin):
+                out = AdapterExecutor(root)._qemu_args(["/bin/httpd"])
+            self.assertEqual(out[2], "/qemu-mipsel-static")
+            self.assertEqual(
+                (root / "qemu-mipsel-static").read_bytes(), b"correct")
+
 
 if __name__ == "__main__":
     unittest.main()

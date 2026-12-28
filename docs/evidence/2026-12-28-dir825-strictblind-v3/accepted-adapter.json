@@ -1,0 +1,192 @@
+{
+  "name": "mango-http-bootstrap",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "wait_path",
+      "args": {
+        "path": "/sbin/httpd",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_httpd_pid_path",
+      "kind": "wait_path",
+      "args": {
+        "path": "/var/run/httpd.pid",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_login_page",
+      "kind": "wait_path",
+      "args": {
+        "path": "/usr/www/login.asp",
+        "timeout": 5
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create runtime directories required by the HTTP service and its PID file.",
+      "preconditions": [],
+      "effect": "Runtime directories exist.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/proc/bus/usb"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/rc.d/rcS",
+        "sbin/httpd",
+        "lib/libnvram.so"
+      ]
+    },
+    {
+      "name": "bootstrap_nvram_defaults",
+      "description": "Copy stock NVRAM defaults into the runtime NVRAM configuration path so admin and network defaults are available.",
+      "preconditions": [
+        "etc/nvram.default exists"
+      ],
+      "effect": "Runtime NVRAM configuration contains stock defaults including admin_username=admin.",
+      "steps": [
+        {
+          "kind": "copy_file",
+          "args": {
+            "src": "/etc/nvram.default",
+            "dst": "/var/etc/nvram.conf"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/nvram.default",
+        "bin/nvram"
+      ]
+    },
+    {
+      "name": "ensure_lan_interface",
+      "description": "Create the LAN dummy interface using the stock LAN address from NVRAM defaults.",
+      "preconditions": [
+        "etc/nvram.default contains lan_ipaddr=192.168.0.1"
+      ],
+      "effect": "A dummy LAN interface exists for the HTTP service.",
+      "steps": [
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.0.1/24"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/nvram.default",
+        "etc/rc.d/rc.bridge",
+        "etc/rc.d/rc.network"
+      ]
+    },
+    {
+      "name": "start_http_service",
+      "description": "Start the main HTTP daemon with the observed web root and wait for its listening port.",
+      "preconditions": [
+        "/sbin/httpd exists",
+        "/usr/www exists",
+        "/var/run exists"
+      ],
+      "effect": "The HTTP service is running and listening on port 80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/sbin/httpd",
+              "-h",
+              "/usr/www/"
+            ],
+            "env": {
+              "PATH": "/bin:/sbin:/usr/bin:/usr/sbin:/etc/ath"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/rc.d/rcS",
+        "sbin/httpd",
+        "lib/libnvram.so"
+      ]
+    },
+    {
+      "name": "reach_authenticated_request",
+      "description": "Request the login page and submit the stock admin username with an empty password to reach an authenticated request.",
+      "preconditions": [
+        "HTTP service is listening on port 80",
+        "etc/nvram.default contains admin_username=admin and admin_password="
+      ],
+      "effect": "An authenticated HTTP request is attempted using the stock admin credentials.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.asp",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login.cgi",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "html_response_page=login.asp&login_name=admin&login_pass=&graph_id=eab99&alert_id=0&login=1",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "www/login.asp",
+        "etc/nvram.default",
+        "sbin/httpd"
+      ]
+    }
+  ],
+  "other": {},
+  "acceptance": [
+    {
+      "kind": "http_status",
+      "status": 200
+    }
+  ]
+}

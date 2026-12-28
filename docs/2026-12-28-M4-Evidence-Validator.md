@@ -102,3 +102,9 @@ AC20）再次校验：
   `ok=true / blind_evidence=true / 11 records / 7 positive`
 - `truth`：`tested_truth=11, tp=7, recall=0.6364, precision=null`
 - 归档：`v8-validate.json`、`v8-truth.json`
+
+Round 8 的 DIR-825 strict profile-less v1/v2/v3 也通过 validator：
+
+- v3：`ok=true / blind_evidence=true / record_count=4 / positive_count=0`
+- 仓库没有 DIR-825 truth 文件，因此不计算 recall/precision；
+- 归档：`dir825-v{1,2,3}-validate.json`

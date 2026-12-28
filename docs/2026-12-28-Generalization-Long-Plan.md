@@ -5,8 +5,8 @@
 
 ## 0. 当前基线（必须保持，不许回退）
 
-- 全量测试：686 passed / 4 skipped（Round 7）
-- 6 case 回归：21/22 = 95.5%（只漏 sub_40f700，Round 7 一次性重跑）
+- 全量测试：688 passed / 4 skipped（Round 8）
+- 6 case 回归：21/22 = 95.5%（只漏 sub_40f700；最近一次完整重跑在 Round 7）
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
   - M32：2 records / 1 positive（使用旧自动 hints）
@@ -17,6 +17,9 @@
     auto_hints_used=false`。这里没有传 truth；离线严格 dynamic_crash truth 为
     7/11 tested，precision 因无负例 truth 不计算。v8 在失败轮留下
     runtime_probe（waiting_port → 192.168.0.1 / br0 / /main.html）。
+  - DIR-825 Rev.B 2.10WWB01 strict profile-less v3：accepted→dynamic_done，
+    4 records / 0 positive（无 truth；只报 discovery）；失败轮记录 runtime_probe，
+    并修了 `/sbin/httpd` 识别和 rootfs 无 qemu 时的 ELF 自动安装。
 - 没有 truth 的 run 只能报 discovery；不得报 recall/precision。
 
 ## 1. 两个必须分开的评测口径
@@ -81,16 +84,19 @@
 
 - **M1**：完成。盲测开关、metadata、qemu ELF 选择、child signal monitor 均有测试。
 - **M2**：部分完成。`network_host_hints` 已从 default cfg 通用提取 host；AC20
-  在无 support profile / runtime profile / auto hints 下能自动发现 host 并跑通。
-  bootstrap / auth 线索的通用提取仍需继续从 staged 文件扩展。
-- **M3**：显著推进。FirmCure minimal plan、失败驱动 repair、qemu auto-install、
-  child-process crash 监控、failure-driven runtime probe（qemu/mtd/nvram/cfmd
-  blocker 分类 → rootfs probe → repair prompt/trace）已具备；probe 仍由模型
+  与 DIR-825 在无 support profile / runtime profile / auto hints 下都自动发现
+  host 并跑到 dynamic verdict。bootstrap / auth 线索的通用提取仍需继续从
+  staged 文件扩展。
+- **M3**：显著推进。FirmCure minimal plan、失败驱动 repair、qemu auto-install
+  （包括 rootfs 无 qemu 时按 ELF 从 host 安装）、child-process crash 监控、
+  failure-driven runtime probe（qemu/mtd/nvram/cfmd blocker 分类 → rootfs
+  probe → repair prompt/trace，支持 `/sbin/httpd`）已具备；probe 仍由模型
   选择性采用，host asset donor 与自动执行/验证还未完成。
 - **M4**：本轮完成第一版。`mango.dynamic.evidence_validator` 校验 dynamic verdict、
   pipeline metadata/blind 标记与 truth recall/precision；文档见
   `docs/2026-12-28-M4-Evidence-Validator.md`。
-- **M5**：持续中。6 case 21/22、全量 686 pass；后续继续做未见固件尝试，
+- **M5**：持续中。6 case 21/22、全量 688 pass、DIR-825 strict blind 第二台
+  accepted→dynamic；后续继续做未见固件尝试，
   并把失败阶段/token 用时入表。
 
 下一步优先继续 M2/M3：补 bootstrap/auth 的通用 staged 提取、完整 runtime probing

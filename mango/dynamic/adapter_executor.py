@@ -429,9 +429,7 @@ class AdapterExecutor:
 
     def _qemu_args(self, argv):
         candidates = sorted(self.root.glob("qemu-*-static"))
-        if not candidates:
-            raise AdapterStepError("qemu-*-static missing in rootfs")
-        qemu = candidates[0]
+        qemu = candidates[0] if candidates else None
         try:
             target = resolve_in_rootfs(self.root, str(argv[0]))
             header = target.read_bytes()[:20]
@@ -450,13 +448,15 @@ class AdapterExecutor:
                         if candidate.name == want:
                             qemu = candidate
                             break
-                    if qemu.name != want:
+                    if qemu is None or qemu.name != want:
                         host_qemu = _resolve_host_source(want)
                         if host_qemu is not None:
                             shutil.copy2(host_qemu, self.root / want)
                             qemu = self.root / want
         except Exception:
             pass
+        if qemu is None:
+            raise AdapterStepError("qemu-*-static missing in rootfs")
         return ["chroot", str(self.root), "/" + qemu.name, *argv]
 
     def step_chroot_exec(self, args):

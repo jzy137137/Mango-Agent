@@ -126,6 +126,18 @@ class TestRuntimeProbeAgent(unittest.TestCase):
                 and s["args"].get("dst") == "/lib/libnvram_shim.so"
                 for s in steps))
 
+    def test_probe_recognizes_sbin_httpd_server(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "sbin").mkdir()
+            (root / "sbin/httpd").write_bytes(b"httpd")
+            out = probe_runtime_profile(root, {}, {})
+            self.assertEqual(out["status"], "profile_proposed")
+            starts = [s for s in out["profile"]["probe_steps"]
+                      if s.get("kind") == "start_process"]
+            self.assertTrue(any(s["args"].get("argv") == ["/sbin/httpd"]
+                                for s in starts))
+
     def test_m32_mode_patch_offset_matches_shared_code(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -1,0 +1,60 @@
+{
+  "status": "profile_proposed",
+  "id": "probe-2f15ab6c0e",
+  "source": "runtime_probe_agent_v0",
+  "trigger": {
+    "fault_types": [
+      "executable_missing"
+    ],
+    "specialist": "EnvironmentExpert",
+    "blockers": [
+      {
+        "kind": "executable_missing",
+        "resource": "/usr/sbin/httpd",
+        "evidence": "executable does not exist: /usr/sbin/httpd"
+      }
+    ]
+  },
+  "evidence": [
+    "LAN address evidence: 192.168.0.1"
+  ],
+  "probe_steps": [
+    {
+      "kind": "ensure_dummy_interface",
+      "args": {
+        "name": "br0",
+        "cidr": "192.168.0.1/24"
+      }
+    },
+    {
+      "kind": "start_process",
+      "args": {
+        "argv": [
+          "/sbin/httpd"
+        ]
+      }
+    },
+    {
+      "kind": "wait_port",
+      "args": {
+        "port": 80,
+        "host": "192.168.0.1"
+      }
+    },
+    {
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "host": "192.168.0.1"
+      }
+    }
+  ],
+  "notes": [
+    "LAN address evidence: 192.168.0.1",
+    "HTTP server listens on 192.168.0.1; wait_port/http_request need host=192.168.0.1."
+  ],
+  "host_assets": [],
+  "caveat": "deterministic rootfs-derived candidates; not verified ground truth"
+}

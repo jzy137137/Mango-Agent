@@ -359,7 +359,8 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
     if webs.is_file() and b"Boa" in _read(webs, 2_000_000):
         server_rel = "bin/webs"
     else:
-        for rel in ("bin/httpd", "usr/sbin/httpd", "usr/bin/httpd",
+        for rel in ("bin/httpd", "sbin/httpd", "usr/sbin/httpd",
+                    "usr/bin/httpd", "usr/local/sbin/httpd",
                     "usr/sbin/lighttpd", "usr/sbin/nginx"):
             if (root / rel).is_file():
                 server_rel = rel
