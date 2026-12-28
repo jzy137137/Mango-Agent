@@ -3,28 +3,36 @@
 这里只放纯函数，不启动进程、不发请求，方便单测。规则回答三个问题：
 
 1. 崩溃归因：退出码 / 信号 / 模拟器日志 -> SIGSEGV / SIGABRT / SIGBUS；
-2. 单条结果状态：crash / no-crash / no-listener / not-run / env-broken / exec-confirmed；
+2. 单条结果状态：crash / no-crash / auth-required / no-listener / not-run /
+   env-broken / exec-confirmed；
 3. 链级结论：把一轮载荷折叠成
    dynamic_confirmed / dynamic_crash / dynamic_unverified / dynamic_no_crash。
 
 三条硬规则，和 fwmap 保持一致：
 
 - **no-listener 不等于 no-crash。** 服务没起来是"未验证"，不是"没有漏洞"。
+- **auth-required 不等于 no-crash。** 登录页重定向 / 401 / 403 说明请求
+  没进入业务 handler，不能算"这一发没打出崩溃"。
 - **对照组崩了，全部结果降级为 env-broken。** 缺 NVRAM / 缺设备导致的必崩
   不是我们打出来的漏洞。
 - **只有 crash 和 exec-confirmed 算正向证据。** no-crash 只表示"这一发没打出崩溃"。
 """
 from __future__ import annotations
 
+import re
+import urllib.parse
+
+
 CRASH_HINTS = ("uncaught target signal", "Segmentation fault", "Illegal instruction",
                "Bus error", "Aborted", "core dumped", "invalid memory access")
 
-STATUSES = ("crash", "no-crash", "no-listener", "not-run", "env-broken",
-            "exec-confirmed", "observation-confirmed")
+STATUSES = ("crash", "no-crash", "auth-required", "no-listener", "not-run",
+            "env-broken", "exec-confirmed", "observation-confirmed")
 
 STATUS_LABELS = {
     "crash": "崩溃",
     "no-crash": "未崩溃",
+    "auth-required": "未验证（需登录/拒绝访问）",
     "no-listener": "未验证（服务没起来）",
     "not-run": "未执行（只生成了 PoC）",
     "env-broken": "环境崩溃·未验证",
@@ -55,6 +63,36 @@ def is_crash_code(code) -> bool:
 def crash_text(text: str) -> bool:
     low = str(text or "").lower()
     return any(hint.lower() in low for hint in CRASH_HINTS)
+
+
+def auth_challenge(resp: str) -> dict | None:
+    """识别 HTTP 认证门槛；只认 3xx 登录页重定向和 401/403。
+
+    返回 None 表示响应不是可确认的认证门槛。普通 200 页面即使带登录表单
+    也不在这里猜测——那可能是业务页面自己渲染了登录框。
+    """
+    text = str(resp or "")
+    head = text.split("\r\n\r\n", 1)[0].replace("\r\n", "\n")
+    if not head:
+        return None
+    lines = head.split("\n")
+    match = re.match(r"HTTP/\d(?:\.\d)?\s+(\d{3})\b", lines[0].strip(), re.I)
+    if not match:
+        return None
+    status = int(match.group(1))
+    location = ""
+    for line in lines[1:]:
+        if line.lower().startswith("location:"):
+            location = line.split(":", 1)[1].strip()
+            break
+    if status in (401, 403):
+        return {"http_status": status, "location": location, "kind": "access-denied"}
+    if 300 <= status < 400 and location:
+        path = urllib.parse.unquote(location).lower()
+        if any(hint in path for hint in ("login", "logon", "signin", "sign-in")):
+            return {"http_status": status, "location": location,
+                    "kind": "login-redirect"}
+    return None
 
 
 def signal_of(text: str, code) -> str:
@@ -136,6 +174,10 @@ def summarize(results: list[dict], control: dict | None, env_broken: bool) -> di
         verdict = item.get("verdict") or "dynamic_unverified"
         verdicts[verdict] = verdicts.get(verdict, 0) + 1
     positive = verdicts["dynamic_confirmed"] + verdicts["dynamic_crash"]
+    note = ("对照组崩溃，全部结果只算「未验证」" if env_broken else
+            "no-listener 与 no-crash 分开统计；no-crash 不等于没有漏洞")
+    if counts.get("auth-required"):
+        note += "；auth-required 是登录重定向/401/403，请求未进入业务 handler"
     return {
         "counts": counts,
         "verdicts": verdicts,
@@ -143,6 +185,5 @@ def summarize(results: list[dict], control: dict | None, env_broken: bool) -> di
         "positive": positive,
         "control": (control or {}).get("status") if control else None,
         "env_broken": bool(env_broken),
-        "note": ("对照组崩溃，全部结果只算「未验证」" if env_broken else
-                 "no-listener 与 no-crash 分开统计；no-crash 不等于没有漏洞"),
+        "note": note,
     }

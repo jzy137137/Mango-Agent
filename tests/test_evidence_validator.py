@@ -77,6 +77,12 @@ class TestDynamicEvidenceValidator(unittest.TestCase):
         report = validate_dynamic(result)
         self.assertFalse(report["ok"])
 
+    def test_auth_required_control_is_non_crashing(self):
+        result = _dynamic([[{"result": {"status": "no-crash"}}]],
+                          control="auth-required")
+        report = validate_dynamic(result)
+        self.assertTrue(report["ok"], report["errors"])
+
     def test_positive_without_crash_verdict_is_rejected(self):
         result = _dynamic([[{"result": {"status": "no-crash"}}]])
         result["results"][0]["verdict"] = "dynamic_crash"

@@ -621,16 +621,26 @@ class ServiceSession:
                 min(2.0, max(0.5, timeout)))
             if child_signal:
                 crashed = True
+        response_text = response[:65536].decode("latin-1", "replace")
         status = dynamic_rules.result_status(crashed=crashed, sent=sent,
                                              text=text, exit_code=code)
+        auth = (dynamic_rules.auth_challenge(response_text)
+                if status == "no-crash" else None)
+        if auth:
+            status = "auth-required"
         signal_name = (child_signal or
                        (dynamic_rules.signal_of(text, code) if crashed else ""))
         out = {"status": status, "exit": code, "signal": signal_name,
                 "elapsed": round(time.time() - started, 1),
                 "resp": response[:300].decode("latin-1", "replace"),
-                "resp_full": response[:65536].decode("latin-1", "replace"),
+                "resp_full": response_text,
                 "resp_len": len(response), "runtime": self.label,
                 "stderr": text[:400]}
+        if auth:
+            out["auth_challenge"] = auth
+            target = auth.get("location") or f"HTTP {auth.get('http_status')}"
+            out["note"] = ("认证挑战（登录重定向/401/403 -> "
+                           f"{target}）：请求未进入业务 handler，不能算未崩溃")
         if child_signal:
             out["child_crash"] = True
             out["child_signal"] = child_signal
@@ -1532,7 +1542,8 @@ def _markdown(result: dict) -> str:
              f"- 对照组：{(result.get('control') or {}).get('status', '未执行')}",
              "",
              "> `no-listener` 表示服务没起来，**不是**「没有漏洞」；",
-             "> `no-crash` 只表示这一发没打出崩溃，也不等于安全。", ""]
+             "> `no-crash` 只表示这一发没打出崩溃，也不等于安全；",
+             "> `auth-required` 表示被登录页/401/403 挡住，请求没进入业务 handler。", ""]
     runtime_hooks = result.get("runtime_hooks") or {}
     if runtime_hooks:
         names = ", ".join(h.get("name", "?") for h in runtime_hooks.get("hooks") or [])

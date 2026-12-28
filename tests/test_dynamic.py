@@ -54,6 +54,31 @@ class TestDynamicRules(unittest.TestCase):
         self.assertEqual(dynamic_rules.result_status(crashed=False, sent=True),
                          "no-crash")
 
+    def test_auth_challenge_only_matches_login_redirect_or_denied(self):
+        login = ("HTTP/1.0 302 Redirect\r\n"
+                 "Location: http://192.168.0.1/login.html\r\n\r\n").encode()
+        main = ("HTTP/1.0 302 Redirect\r\n"
+                "Location: http://192.168.0.1/main.html\r\n\r\n").encode()
+        self.assertEqual(
+            dynamic_rules.auth_challenge(login.decode("latin-1"))["kind"],
+            "login-redirect")
+        self.assertIsNone(dynamic_rules.auth_challenge(main.decode("latin-1")))
+        self.assertEqual(
+            dynamic_rules.auth_challenge("HTTP/1.1 401 Unauthorized\r\n\r\n")
+            ["kind"], "access-denied")
+        self.assertIsNone(dynamic_rules.auth_challenge(
+            "HTTP/1.1 200 OK\r\n\r\n<form action=\"login\">"))
+
+    def test_auth_required_is_not_no_crash(self):
+        rows = [{"result": {"status": "auth-required"}}]
+        self.assertEqual(dynamic_rules.chain_verdict(rows),
+                         "dynamic_unverified")
+        summary = dynamic_rules.summarize(
+            [{"verdict": "dynamic_unverified", "rows": rows}], None, False)
+        self.assertEqual(summary["counts"]["auth-required"], 1)
+        self.assertEqual(summary["counts"]["no-crash"], 0)
+        self.assertIn("auth-required", summary["note"])
+
     def test_error_page_note(self):
         rows = [{"result": {"status": "no-crash", "resp": "<html><!--ERR_MSG-->"}}]
         dynamic_rules.annotate_error_page(rows)
@@ -965,6 +990,30 @@ class TestServiceResponseRead(unittest.TestCase):
                 {"method": "GET", "path": "/", "port": 80}, timeout=1.0)
         self.assertEqual(result["resp_len"], len(header) + len(body))
         self.assertIn("<pin>00000000</pin>", result["resp_full"])
+
+    def test_login_redirect_is_recorded_as_auth_required(self):
+        response = (b"HTTP/1.0 302 Redirect\r\n"
+                    b"Location: http://192.168.0.1/login.html\r\n"
+                    b"Content-Length: 0\r\n\r\n")
+        fake = _ChunkedResponseSocket([response])
+        session = dynamic_runner.ServiceSession.__new__(dynamic_runner.ServiceSession)
+        session.ok = True
+        session.cookie = ""
+        session.host = "192.168.0.1"
+        session.port = 80
+        session.proc = None
+        session.label = "fake"
+        with patch.object(dynamic_runner.socket, "create_connection",
+                          return_value=fake), \
+                patch.object(poc_build, "render_http", return_value=b"request"):
+            result = session.request(
+                {"method": "POST", "path": "/goform/protected", "port": 80},
+                timeout=1.0)
+        self.assertEqual(result["status"], "auth-required")
+        self.assertEqual(result["auth_challenge"]["http_status"], 302)
+        self.assertEqual(result["auth_challenge"]["location"],
+                         "http://192.168.0.1/login.html")
+        self.assertIn("不能算未崩溃", result["note"])
 
     def test_portal_session_cookie_placeholder_is_replaced(self):
         session = dynamic_runner.ServiceSession.__new__(

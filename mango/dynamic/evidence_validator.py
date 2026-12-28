@@ -107,7 +107,7 @@ def validate_dynamic(result: dict) -> dict:
                 _warning(report, f"chain {index} crash row has no signal/"
                                  "child_crash/exit detail")
         if verdict == "dynamic_no_crash":
-            if control_status != "no-crash":
+            if control_status not in ("no-crash", "auth-required"):
                 _error(report, f"chain {index} claims dynamic_no_crash but "
                                f"control status is {control_status!r}")
             notes = [row for row in rows
@@ -146,7 +146,8 @@ def validate_dynamic(result: dict) -> dict:
             and not measurements.get("child_signal_monitor")):
         _warning(report, "external service without child_signal_monitor can "
                          "under-report child-process crashes")
-    if measurements.get("one_shot") and control_status != "no-crash":
+    if (measurements.get("one_shot")
+            and control_status not in ("no-crash", "auth-required")):
         _warning(report, "one_shot run has an unusual control status")
 
     report["checked"] = {
