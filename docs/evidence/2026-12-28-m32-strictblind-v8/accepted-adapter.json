@@ -1,0 +1,229 @@
+{
+  "name": "mango-httpd-bootstrap",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "wait_path",
+      "args": {
+        "path": "/usr/bin/httpd",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_httpd_config",
+      "kind": "wait_path",
+      "args": {
+        "path": "/etc/whttpd.cnf",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_httpd_cert",
+      "kind": "wait_path",
+      "args": {
+        "path": "/etc/whttpd.pem",
+        "timeout": 5
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create writable runtime directories required by the HTTP service and its dependencies.",
+      "preconditions": [],
+      "effect": "Ensures /tmp, /etc, /var, /var/run, /tmp/usb, and /tmp/csman exist for runtime state.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/usb"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/csman"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc/init.d/rcS",
+        "/usr/etc/rcS"
+      ]
+    },
+    {
+      "name": "install_qemu_aarch64",
+      "description": "Copy the matching AArch64 static QEMU binary into the rootfs for chroot execution.",
+      "preconditions": [],
+      "effect": "Provides /qemu-aarch64-static for running AArch64 binaries.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-aarch64-static",
+            "dst": "/qemu-aarch64-static"
+          }
+        }
+      ],
+      "evidence": [
+        "/usr/bin/httpd"
+      ]
+    },
+    {
+      "name": "prepare_httpd_dependencies",
+      "description": "Create the mtd3 device placeholder, start csmanuds, wait for its socket, and configure the LAN interface.",
+      "preconditions": [
+        "prepare_runtime_dirs",
+        "install_qemu_aarch64"
+      ],
+      "effect": "Satisfies httpd runtime dependencies and binds the expected LAN address.",
+      "steps": [
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "/dev/mtd3",
+            "text": ""
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/csmanuds",
+              "-p",
+              "/var/run/csman.pid"
+            ]
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/tmp/csman/s",
+            "timeout": 20
+          }
+        },
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.123.254/24"
+          }
+        }
+      ],
+      "evidence": [
+        "/usr/bin/commander",
+        "/usr/bin/httpd",
+        "/etc/whttpd.cnf",
+        "/etc/whttpd.pem"
+      ]
+    },
+    {
+      "name": "start_httpd_service",
+      "description": "Patch the observed WirelessRouter mode check, launch the main HTTP daemon, and wait for its LAN listener.",
+      "preconditions": [
+        "prepare_httpd_dependencies"
+      ],
+      "effect": "Starts httpd and makes port 80 reachable on 192.168.123.254.",
+      "steps": [
+        {
+          "kind": "patch_file",
+          "args": {
+            "path": "/usr/bin/httpd",
+            "offset": 141952,
+            "hex": "00088052c0035fd6"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/bin/httpd"
+            ],
+            "env": {
+              "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.123.254"
+          }
+        }
+      ],
+      "evidence": [
+        "/usr/bin/commander",
+        "/usr/bin/httpd",
+        "/etc/whttpd.cnf",
+        "/etc/whttpd.pem"
+      ]
+    },
+    {
+      "name": "reach_authenticated_request",
+      "description": "Send the observed DHMAPI Login request to the running service.",
+      "preconditions": [
+        "start_httpd_service"
+      ],
+      "effect": "Reaches the authenticated DHMAPI endpoint with an empty password.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/DHMAPI/",
+            "port": 80,
+            "host": "192.168.123.254",
+            "headers": {
+              "API-ACTION": "Login",
+              "API-CONTENT": "null",
+              "Cookie": "uid=",
+              "Content-Type": "text/xml; charset=UTF-8",
+              "User-Agent": "Mozilla/5.0",
+              "X-Requested-With": "XMLHttpRequest"
+            },
+            "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><Login><Action>request</Action><Username>Admin</Username><LoginPassword></LoginPassword><Captcha></Captcha></Login></soap:Body></soap:Envelope>",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "/usr/bin/commander",
+        "/usr/bin/httpd",
+        "/etc/whttpd.cnf",
+        "/etc/whttpd.pem"
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "http_last_status",
+      "status": 200
+    }
+  ]
+}

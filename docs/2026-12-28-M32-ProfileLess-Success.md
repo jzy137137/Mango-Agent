@@ -2,6 +2,11 @@
 
 日期：2026-12-28。
 
+> **Round 13 update**：已在当前 repo 代码（显式 DHMAPI Login detection +
+> dhmapi_without_login/API-AUTH 支持）上用 clean rootfs 复现 v8，同样
+> strict profile-less accepted→dynamic_done（2 records / 1 positive / 47.0s）。
+> 见 [v8 reproducibility](2026-12-28-M32-Reproducibility-And-DHMAPI-PreRequests.md)。
+
 ## 结果
 
 - 固件：D-Link M32 A1 1.11B02，`usr/bin/httpd` SHA256

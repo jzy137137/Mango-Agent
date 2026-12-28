@@ -97,10 +97,17 @@ def _accepted_auth_pre_requests(adapter):
             path = str(args.get("path") or "")
             http_steps.append((action_name, method, path, args))
             path_low = path.lower()
+            headers_low = {str(k).lower(): str(v).lower()
+                           for k, v in (args.get("headers") or {}).items()}
+            body_low = str(args.get("body") or "").lower()
+            protocol_login = (
+                headers_low.get("api-action") in ("login", "logon", "signin")
+                or "<login>" in body_low or "loginpassword" in body_low)
             login_like = (any(token in path_low
                               for token in ("login", "logon", "signin", "auth"))
                           or any(token in action_name
-                                 for token in ("login", "logon", "signin")))
+                                 for token in ("login", "logon", "signin"))
+                          or (method == "POST" and protocol_login))
             if method == "POST" and login_like:
                 last_login_post = len(http_steps) - 1
     if last_login_post < 0:
@@ -117,6 +124,9 @@ def _accepted_auth_pre_requests(adapter):
             body = json.dumps(body)
         item = {"method": method, "path": path, "headers": headers,
                 "note": "accepted-adapter auth: " + action_name}
+        if args.get("dhmapi_without_login"):
+            item["dhmapi_without_login"] = str(
+                args["dhmapi_without_login"])
         if method == "POST" or body not in (None, ""):
             item["body"] = str(body or "")
         steps.append(item)

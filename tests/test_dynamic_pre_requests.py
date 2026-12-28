@@ -33,6 +33,20 @@ class TestPreRequestValidation(unittest.TestCase):
                                  host="h", port=80)
         self.assertTrue(got[0]["body"].startswith("v=A%26B"))
 
+    def test_dhmapi_without_login_adds_fresh_api_auth(self):
+        seq = pre.validate({"steps": [{
+            "method": "POST", "path": "/DHMAPI/",
+            "body": "<Login/>",
+            "headers": {"API-ACTION": "Login"},
+            "dhmapi_without_login": "Login",
+        }]})
+        got = pre.build_requests(
+            seq, {"function": "f", "param": "filename", "value": "x"},
+            host="192.168.0.1", port=80)
+        auth = got[0]["headers"].get("API-AUTH", "")
+        self.assertTrue(auth)
+        self.assertIn(" ", auth)
+
     def test_invalid_document_is_rejected(self):
         for bad in ({"steps": []}, {"steps": [{"path": "relative"}]},
                     {"steps": [{"path": "/x", "body": "a", "fields": {"a": "b"}}]}):

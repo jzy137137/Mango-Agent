@@ -207,6 +207,19 @@ class TestAdapterHostPort(unittest.TestCase):
                 {"kind": "http_request",
                  "args": {"method": "POST", "path": "/index.cgi"}}]}]}))
 
+    def test_auth_pre_requests_recognizes_dhmapi_login(self):
+        adapter = {"actions": [{"name": "reach_authenticated_request", "steps": [
+            {"kind": "http_request", "args": {
+                "method": "POST", "path": "/DHMAPI/",
+                "headers": {"API-ACTION": "Login",
+                            "Content-Type": "text/xml; charset=UTF-8"},
+                "body": "<Envelope><Login><Username>Admin</Username></Login></Envelope>",
+                "dhmapi_without_login": "Login"}}]}]}
+        pre = new_firmware_runner._accepted_auth_pre_requests(adapter)
+        self.assertIsNotNone(pre)
+        self.assertEqual(pre["steps"][0]["path"], "/DHMAPI/")
+        self.assertEqual(pre["steps"][0]["dhmapi_without_login"], "Login")
+
     def test_wait_port_wins(self):
         adapter = {"actions": [
             {"steps": [{"kind": "http_request",

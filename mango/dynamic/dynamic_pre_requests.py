@@ -84,6 +84,8 @@ def validate(document):
         normalized.append({
             "method": method, "path": path, "fields": fields, "body": body,
             "headers": _headers(step.get("headers")),
+            "dhmapi_without_login": str(
+                step.get("dhmapi_without_login") or ""),
             "note": str(step.get("note") or ""),
         })
     return {"schema": SCHEMA,
@@ -137,6 +139,13 @@ def build_requests(sequence, request, *, host, port):
             body = _substitute(body, context)
         headers = {key: _substitute(value, context)
                    for key, value in (step.get("headers") or {}).items()}
+        if step.get("dhmapi_without_login"):
+            try:
+                from mango.dynamic.m60_dhmapi import without_login_auth
+                headers["API-AUTH"] = without_login_auth(
+                    str(step["dhmapi_without_login"]))
+            except Exception:                                # noqa: BLE001
+                pass
         if body is not None:
             if not any(k.lower() == "content-type" for k in headers):
                 headers["Content-Type"] = "application/x-www-form-urlencoded"

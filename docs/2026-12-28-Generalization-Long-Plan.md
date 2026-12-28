@@ -5,7 +5,7 @@
 
 ## 0. 当前基线（必须保持，不许回退）
 
-- 全量测试：696 passed / 4 skipped（Round 12）
+- 全量测试：698 passed / 4 skipped（Round 13）
 - 6 case 回归：21/22 = 95.5%（只漏 sub_40f700；Round 10 完整重跑）
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
@@ -32,6 +32,9 @@
     失败轮 runtime_probe 缺失 critical steps 被模型补齐（csmanuds、mtd3、br0、
     mode patch、wait_port）。离线 truth：tested 2 / tp 1 / recall 0.5，
     precision null（无负例）。
+  - M32 strict profile-less v8（Round 13，当前 repo 复现 + DHMAPI pre-request
+    协议级识别）：同样 accepted→dynamic_done，2 records / 1 positive / 47.0s；
+    metadata 全 blind；truth 仍 1/2 tested。
 - 没有 truth 的 run 只能报 discovery；不得报 recall/precision。
 
 ## 1. 两个必须分开的评测口径
@@ -111,8 +114,8 @@
   metadata/blind 标记与 truth recall/precision；Round 9 落地 DIR-825 truth 并发现
   0/4 recall；同时加固自动 acceptance（last HTTP + login guard），必须区分
   “acceptance 通过”和“真正认证/状态正确”。文档见 M4 / Round 9 文档。
-- **M5**：持续中。6 case 21/22、全量 696 pass；严格 profile-less 的有效
-  accepted→dynamic 成功：AC20 v9（truth 7/11 tested）和 M32 v7（truth 1/2
+- **M5**：持续中。6 case 21/22、全量 698 pass；严格 profile-less 的有效
+  accepted→dynamic 成功：AC20 v9（truth 7/11 tested）和 M32 v7/v8（truth 1/2
   tested）；DIR-825 是 0/4 truth / false-accept 失败靶子。后续继续做未见固件尝试，
   并把失败阶段/token 用时入表。
 
