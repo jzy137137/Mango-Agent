@@ -537,12 +537,21 @@ class ServiceSession:
         if (getattr(self, "external_service", False)
                 and getattr(self, "child_signal_monitor", False)):
             self._arm_child_signal_window()
-        response, sent = b"", False
+        response, connected, sent = b"", False, False
+        stage = "connect"
+        http_status = None
+        declared_length = None
+        header_end = -1
+        truncated = False
         try:
             connection = socket.create_connection(
                 (self.host, request.get("port", self.port)), max(3.0, timeout / 2))
+            connected = True
+            stage = "send"
             try:
                 connection.sendall(poc_build.render_http(request))
+                sent = True
+                stage = "read"
                 connection.settimeout(timeout)
                 # A single recv() can stop between headers and body.  Legacy
                 # D-Link XML responses (e.g. router_info.xml) can otherwise
@@ -562,20 +571,30 @@ class ServiceSession:
                     header_end = response.find(b"\r\n\r\n")
                     if header_end < 0:
                         continue
-                    length = None
                     for line in response[:header_end].split(b"\r\n"):
                         if line.lower().startswith(b"content-length:"):
                             try:
-                                length = int(line.split(b":", 1)[1].strip())
+                                declared_length = int(
+                                    line.split(b":", 1)[1].strip())
                             except (IndexError, ValueError):
-                                length = None
-                    if length is not None and len(response) >= header_end + 4 + length:
+                                declared_length = None
+                    if (declared_length is not None
+                            and len(response) >= header_end + 4 + declared_length):
                         break
             finally:
                 connection.close()
-            sent = True
         except OSError:
-            sent = True                                 # 发出去后对端没了，也算发过
+            pass
+
+        if response:
+            if header_end < 0:
+                header_end = response.find(b"\r\n\r\n")
+            first_line = response.split(b"\r\n", 1)[0].split()
+            if len(first_line) >= 2 and first_line[1].isdigit():
+                http_status = int(first_line[1])
+            truncated = (len(response) >= 1024 * 1024
+                         or (declared_length is not None and header_end >= 0
+                             and len(response) < header_end + 4 + declared_length))
 
         if response:
             jar = getattr(self, "cookie_jar", None)
@@ -635,6 +654,15 @@ class ServiceSession:
                 "resp": response[:300].decode("latin-1", "replace"),
                 "resp_full": response_text,
                 "resp_len": len(response), "runtime": self.label,
+                "connected": connected, "sent": sent,
+                "http_status": http_status,
+                "transport": {
+                    "connected": connected, "sent": sent, "stage": stage,
+                    "http_status": http_status, "bytes": len(response),
+                    "content_length": declared_length,
+                    "truncated": bool(truncated),
+                    "elapsed_ms": round((time.time() - started) * 1000),
+                },
                 "stderr": text[:400]}
         if auth:
             out["auth_challenge"] = auth

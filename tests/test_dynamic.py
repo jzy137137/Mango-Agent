@@ -1110,6 +1110,47 @@ class TestServiceResponseRead(unittest.TestCase):
                 {"method": "GET", "path": "/", "port": 80}, timeout=1.0)
         self.assertEqual(result["resp_len"], len(header) + len(body))
         self.assertIn("<pin>00000000</pin>", result["resp_full"])
+        self.assertEqual(result["http_status"], 200)
+        self.assertTrue(result["transport"]["connected"])
+        self.assertTrue(result["transport"]["sent"])
+        self.assertFalse(result["transport"]["truncated"])
+
+    def test_connect_failure_is_not_marked_sent(self):
+        session = dynamic_runner.ServiceSession.__new__(dynamic_runner.ServiceSession)
+        session.ok = True
+        session.cookie = ""
+        session.host = "127.0.0.1"
+        session.port = 80
+        session.proc = None
+        session.label = "fake"
+        with patch.object(dynamic_runner.socket, "create_connection",
+                          side_effect=OSError("connection refused")):
+            result = session.request(
+                {"method": "GET", "path": "/", "port": 80}, timeout=1.0)
+        self.assertEqual(result["status"], "no-listener")
+        self.assertFalse(result["connected"])
+        self.assertFalse(result["sent"])
+        self.assertEqual(result["transport"]["stage"], "connect")
+
+    def test_incomplete_body_is_recorded_as_truncated(self):
+        fake = _ChunkedResponseSocket([
+            b"HTTP/1.0 200 OK\r\nContent-Length: 10\r\n\r\n{}"])
+        session = dynamic_runner.ServiceSession.__new__(dynamic_runner.ServiceSession)
+        session.ok = True
+        session.cookie = ""
+        session.host = "127.0.0.1"
+        session.port = 80
+        session.proc = None
+        session.label = "fake"
+        with patch.object(dynamic_runner.socket, "create_connection",
+                          return_value=fake), \
+                patch.object(poc_build, "render_http", return_value=b"request"):
+            result = session.request(
+                {"method": "GET", "path": "/", "port": 80}, timeout=1.0)
+        self.assertEqual(result["http_status"], 200)
+        self.assertEqual(result["transport"]["content_length"], 10)
+        self.assertTrue(result["transport"]["truncated"])
+        self.assertTrue(result["transport"]["sent"])
 
     def test_login_redirect_is_recorded_as_auth_required(self):
         response = (b"HTTP/1.0 302 Redirect\r\n"

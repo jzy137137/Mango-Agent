@@ -5,7 +5,7 @@
 
 ## 0. 当前基线（必须保持，不许回退）
 
-- 全量测试：`Ran 766 tests / OK (skipped=4)`（Round 38；设置
+- 全量测试：`Ran 768 tests / OK (skipped=4)`（fwmap 借鉴后；设置
   `MANGO_AC20_BINARY` 运行 MIPS harvester 检查；未设置时 skipped=5）
 - 6 case 回归：21/22 = 95.5%（Round 34 最终代码完整重跑通过，见 Round 22；
   Round 29 对应 Round 21，Round 28 对应 Round 20，Round 27 对应 Round 19；
@@ -329,7 +329,7 @@
   字段采集与 sscanf 控制字符分隔确认 `sub_48E628` 为 `dynamic_crash`，
   tested_truth 仍为 14，tp 13 / fn 1，precision 仍为 null。文档见 M4 /
   Round 9 文档。
-- **M5**：持续中。Round 22 6 case 21/22、`Ran 766 tests / OK (skipped=4)`；
+- **M5**：持续中。Round 22 6 case 21/22、`Ran 768 tests / OK (skipped=4)`；
   严格 profile-less 的有效
   accepted→dynamic 成功：AC20 v15/v19（truth 7/11 tested）、AC20 v20
   （truth 8/11 tested，recall 0.7273、precision null）、AC20 v21
@@ -440,7 +440,7 @@ tp 13 / fn 1（`fromSetWirelessRepeat`）/ recall 0.9286 / precision null；
 新增命中 `sub_48E628`（C0017，经 `/goform/SetIpMacBind`，`bindnum=1` 与
 CR 分隔 `list` 在 chain 0 第二个载荷触发 `strcpy` SIGSEGV）。12 次重启全部
 executed/ok，validator `ok=true / warnings=[] / blind_evidence=true`；
-全量测试 `Ran 766 tests / OK (skipped=4)`（设置 `MANGO_AC20_BINARY`；
+全量测试 `Ran 768 tests / OK (skipped=4)`（设置 `MANGO_AC20_BINARY`；
 未设置时 skipped=5）。Round 29 最终代码的 Round 21 完整重跑仍为 6 case
 21/22（6 个 `case_runner` 全部 rc=0），与 Round 20 一致。结果见 Round 29 /
 Round 21 文档。
