@@ -53,7 +53,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | 当前代码（strict 审计和动态修复后） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`；Edimax 26 个 truth 外 tool-only positive。2026-12-29 foundation 轮未重跑这条路径，改动不进入 `case_runner` |
-| 全量测试（target wait 后） | `Ran 820 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 109 个 init-runtime / repair / pipeline / blocker / adapter 定向测试全部通过） |
+| 全量测试（结构化 blocker 后） | `Ran 825 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 114 个 init-runtime / repair / pipeline / blocker / adapter 定向测试全部通过） |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`。M32 case 初次失败是
 rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从审核过的
@@ -151,6 +151,23 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 - 本轮仍未产生新的固件 dynamic 结果，未重跑 6 case。
 
 详见 `docs/2026-12-29-Firmwell-Target-Wait.md`。
+
+## 2026-12-29 init probe 结构化 blockers 与运行层边界
+
+- 新增 `init_runtime_blockers`：从 wait、Z/D/T 进程和 init 日志提取
+  `kind/resource/evidence/layer/tier_hint/roadblock`，并汇总 tier B 数量；
+- user-space blocker 映射到 Greenhouse/FirmCurE 干预目录候选；kernel/driver
+  tier B blocker 只输出 `escalate_tier_b`，不允许编造 adapter 修复；
+- InitRuntimeRunner 输出 `blockers`、`blocker_summary`、
+  `intervention_candidates`，并进入 compact probe 与 repair prompt；
+- init probe 的日志捕获从 800 扩到 8000 字符；repair prompt 明确 tier B 是
+  运行层边界；
+- M32 30 秒副本探针得到 14 条 blocker：8 条 kernel/driver tier B、5 条
+  device_or_kernel A_or_B、1 条 wait timeout；生成 GH-13/GH-08 候选和
+  `escalate_tier_b`，仍没有新的固件 dynamic 结果；
+- 6 case 未重跑；改动未进入 `case_runner` / `auto_loop` 路径。
+
+详见 `docs/2026-12-29-Firmwell-Structured-Blockers.md`。
 
 ## 仍未完成
 

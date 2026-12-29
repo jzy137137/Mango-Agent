@@ -261,7 +261,7 @@ class TestInitRuntimeRunner(unittest.TestCase):
                     "result": {"ok": True, "pid": 101,
                                "log": "/tmp/fake.log"}}]}
 
-            def process_tails(self):
+            def process_tails(self, limit=800):
                 return [{"pid": 101, "returncode": None,
                          "output": "boot log"}]
 
@@ -354,6 +354,25 @@ class TestInitRuntimeRunner(unittest.TestCase):
         self.assertEqual(len(compact["steps"][0]["direct_process"]["log_tail"]),
                          600)
         self.assertNotIn("snapshot", compact["steps"][0])
+
+    def test_compact_result_carries_structured_blockers_and_candidates(self):
+        compact = init_runtime.compact_result({
+            "schema": init_runtime.SCHEMA, "status": "observed",
+            "steps": [],
+            "blockers": [{"kind": "generic_netlink_unavailable",
+                          "resource": "generic_netlink",
+                          "layer": "kernel_or_driver",
+                          "tier_hint": "B", "requires_tier_b": True}],
+            "blocker_summary": {"total": 1, "requires_tier_b": 1},
+            "intervention_candidates": [{
+                "action": "escalate_tier_b",
+                "blockers": [{"kind": "generic_netlink_unavailable"}],
+            }],
+        })
+        self.assertEqual(compact["blockers"][0]["tier_hint"], "B")
+        self.assertEqual(compact["blocker_summary"]["total"], 1)
+        self.assertEqual(compact["intervention_candidates"][0]["action"],
+                         "escalate_tier_b")
 
 
 class TestWaitForRuntime(unittest.TestCase):

@@ -114,9 +114,10 @@ init_runtime --rootfs <copy> --settle 2 --max-commands 8 \
    的全部 `wait_port/wait_path/http_request` 约束，也没有做多目标联合等待。
 2. **监听身份还没有成为等待门槛**：port 条件按 listener 列表匹配，尚未强制
    校验“这个 listener 的 PID/二进制 SHA 就是本次启动的那一个”。
-3. **wait 之后还没有根因分类**：超时只返回 `satisfied=false`，还没有把
-   hnat / netlink / VLAN / 缺失设备等日志与 runtime_probe 候选步骤连接成
-   FirmCure 式干预。
+3. **第 3 轮结束时 wait 之后还没有根因分类**：第 4 轮已新增结构化
+   blockers（layer/tier/roadblock）和 intervention candidates；还没有把
+   blocker 自动应用到 repair loop，详见
+   `docs/2026-12-29-Firmwell-Structured-Blockers.md`。
 4. **没有 PID1 / PID namespace**：procd、respawn 和 BusyBox init 仍可能在
    非 PID1 下表现不同。
 5. **网络接口/sysctl/内核状态未清理**：文件、进程、挂载可恢复，但这些系统

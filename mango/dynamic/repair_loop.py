@@ -630,7 +630,12 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
         "and listeners describe the probe, not a still-running service. When "
         "init_runtime.wait is present, use its conditions, polls, elapsed and "
         "satisfied fields; satisfied=false only means the target did not appear "
-        "in that probe window, not a firmware safety or failure verdict.\n"
+        "in that probe window, not a firmware safety or failure verdict. Use "
+        "init_runtime.blockers (kind/resource/layer/tier_hint/roadblock) and "
+        "intervention_candidates. A kernel_or_driver blocker with tier B is a "
+        "runtime boundary, not a user-space adapter bug; do not pretend to fix "
+        "it with an invented adapter step. user_space candidates may guide one "
+        "targeted repair.\n"
     )
     context = staged.get("structured_context") or {}
     diagnosis = diagnose_fault(result)

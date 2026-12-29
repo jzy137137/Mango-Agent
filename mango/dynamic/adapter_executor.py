@@ -591,12 +591,13 @@ class AdapterExecutor:
                 except OSError:
                     pass
 
-    def process_tails(self) -> list[dict]:
+    def process_tails(self, *, limit: int = 800) -> list[dict]:
         tails = []
         for item in self._processes:
             proc = item["proc"]
             try:
-                text = Path(item["log"]).read_text(errors="replace")[-800:]
+                text = Path(item["log"]).read_text(
+                    errors="replace")[-max(1, int(limit)):]
             except OSError:
                 text = ""
             tails.append({"pid": proc.pid, "returncode": proc.poll(),

@@ -876,7 +876,7 @@ class InitRuntimeRunner:
                 tail = {}
                 pid = direct.get("pid")
                 if pid is not None:
-                    for item in exe.process_tails():
+                    for item in exe.process_tails(limit=8000):
                         if item.get("pid") == pid:
                             tail = item
                             break
@@ -931,6 +931,15 @@ class InitRuntimeRunner:
             whole_pids, whole_listeners = _snapshot_diff(baseline, final)
             result["new_pids_overall"] = whole_pids
             result["new_listeners_overall"] = whole_listeners
+            from mango.dynamic.init_runtime_blockers import (
+                extract_init_runtime_blockers, summarize_init_blockers,
+                suggest_init_interventions,
+            )
+            blockers = extract_init_runtime_blockers(result)
+            result["blockers"] = blockers
+            result["blocker_summary"] = summarize_init_blockers(blockers)
+            result["intervention_candidates"] = suggest_init_interventions(
+                blockers)
         except Exception as exc:                       # noqa: BLE001
             result["status"] = "error"
             result["error"] = f"{type(exc).__name__}: {exc}"
@@ -1041,7 +1050,11 @@ def compact_result(result: dict | None, *, max_processes: int = 30,
             compact_listener(item)
             for item in (final.get("listeners") or [])[:max_listeners]
         ],
-        "blockers": (final.get("blockers") or [])[:12],
+        "blockers": (result.get("blockers")
+                     or final.get("blockers") or [])[:20],
+        "blocker_summary": result.get("blocker_summary") or {},
+        "intervention_candidates": (
+            result.get("intervention_candidates") or [])[:12],
         "mounts": [
             {"mountpoint": item.get("mountpoint"),
              "fstype": item.get("fstype")}
