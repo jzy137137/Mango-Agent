@@ -10,6 +10,9 @@
 - 6 case 回归：21/22 = 95.5%（Round 34 最终代码完整重跑通过，见 Round 22；
   Round 29 对应 Round 21，Round 28 对应 Round 20，Round 27 对应 Round 19；
   Round 21 的 M60 随机链波动见 Round 13）
+- 跨固件 strict profile-less 成功：AC20 v33（13 positive / 14 tested）、
+  DIR-825 v14（4/4）、DIR-615 v3（2/2）、M32 v1（2/2）；汇总见
+  `docs/2026-12-29-Cross-Firmware-Benchmark-v1.md`
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
   - M32：2 records / 1 positive（使用旧自动 hints）
