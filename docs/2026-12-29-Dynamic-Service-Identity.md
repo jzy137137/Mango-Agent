@@ -89,7 +89,9 @@ init probe 中。
    conditions。
 6. 仍无 PID1/PID namespace；网络接口/sysctl/kernel 状态未清理。
 7. tier B 仍没有 reference board/qemu-system 执行层。
-8. FirmAgent 覆盖引导 fuzzing + LLM taint/PoC 仍未开始。
+8. 第 8 轮结束时 FirmAgent 尚未开始；第 9 轮已新增 coverage-guided request
+   corpus fuzzer，LLM taint/PoC 仍未开始，详见
+   `docs/2026-12-29-FirmAgent-Corpus-Fuzzer.md`。
 
 证据：
 

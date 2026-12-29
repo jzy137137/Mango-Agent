@@ -53,7 +53,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | 当前代码（strict 审计和动态修复后） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`；Edimax 26 个 truth 外 tool-only positive。2026-12-29 foundation 轮未重跑这条路径，改动不进入 `case_runner` |
-| 全量测试（动态 service identity 后） | `Ran 837 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 126 个 init-runtime / repair / pipeline / blocker / adapter 定向测试全部通过） |
+| 全量测试（FirmAgent corpus fuzzer 后） | `Ran 843 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 141 个 init-runtime / repair / pipeline / blocker / adapter / fuzzer 定向测试全部通过） |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`。M32 case 初次失败是
 rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从审核过的
@@ -222,6 +222,21 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
   结果，6 case 未重跑。
 
 详见 `docs/2026-12-29-Dynamic-Service-Identity.md`。
+
+## 2026-12-29 FirmAgent coverage-guided request corpus
+
+- 新增 `request_fuzzer.py`：bounded 多 generation corpus，只有带来新 guest
+  PC 的候选进入下一代；全局 tried value 去重，crash 立即停止并标记 positive；
+- `dynamic_coverage_feedback` 增加 opt-in `firmagent_candidates` 等参数，
+  fuzzer 结果写入 `coverage-feedback.json` 的 `chains[*].firmagent`；
+- 新固件 coverage pass 默认给很小的预算（4 candidates / 2 generations /
+  6 corpus），旧 auto_loop 默认不变；
+- unit tests 覆盖 mutation、generation 2、crash stop、initial_seen 和
+  feedback 合并；真实 DIR-615 fixture 的 base coverage 已先 crash，corpus
+  阶段被跳过，因此真实 qemu 的多 generation 正例仍未取得；
+- 没有 LLM taint/PoC；没有新的固件结果；6 case 未重跑。
+
+详见 `docs/2026-12-29-FirmAgent-Corpus-Fuzzer.md`。
 
 ## 仍未完成
 

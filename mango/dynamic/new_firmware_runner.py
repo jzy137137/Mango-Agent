@@ -578,7 +578,10 @@ def _cleanup_repaired_service(port: int, log=print) -> None:
 
 
 def _run_coverage_pass(rootfs, reports, records, binary, *,
-                       port: int = 80, log=print) -> dict:
+                       port: int = 80, firmagent_candidates: int = 4,
+                       firmagent_generations: int = 2,
+                       firmagent_max_corpus: int = 6,
+                       log=print) -> dict:
     """Run bounded coverage feedback after the live-service initial pass.
 
     The accepted adapter has prepared /etc, /webroot and cfmd.  Coverage uses
@@ -597,6 +600,8 @@ def _run_coverage_pass(rootfs, reports, records, binary, *,
         "folders_attempted": 0,
         "positive_functions": [],
         "errors": [],
+        "firmagent_candidates": firmagent_candidates,
+        "firmagent_generations": firmagent_generations,
     }
     if not targets:
         return summary
@@ -630,7 +635,10 @@ def _run_coverage_pass(rootfs, reports, records, binary, *,
                 coverage = dynamic_coverage_feedback.run_for_folder(
                     folder, dfilter=dfilter, max_rounds=4,
                     include_known_positive=True,
-                    sink_categories=("bof",), prioritize=True, log=log)
+                    sink_categories=("bof",), prioritize=True,
+                    firmagent_candidates=firmagent_candidates,
+                    firmagent_generations=firmagent_generations,
+                    firmagent_max_corpus=firmagent_max_corpus, log=log)
             except Exception as exc:                       # noqa: BLE001
                 record["coverage_error"] = f"{type(exc).__name__}: {exc}"
                 summary["errors"].append({

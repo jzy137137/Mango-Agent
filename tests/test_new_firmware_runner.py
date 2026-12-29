@@ -378,6 +378,7 @@ class TestLiveRunner(unittest.TestCase):
             self.assertEqual(record["coverage_positive_chains"][0]["verdict"],
                              "coverage_crash")
             self.assertEqual(coverage_calls[0][1]["sink_categories"], ("bof",))
+            self.assertEqual(coverage_calls[0][1]["firmagent_candidates"], 4)
 
 
 class TestAdapterHostPort(unittest.TestCase):

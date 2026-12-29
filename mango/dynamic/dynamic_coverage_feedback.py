@@ -18,6 +18,7 @@ from mango.dynamic import dynamic_coverage
 from mango.dynamic import dynamic_rules
 from mango.dynamic import path_priority
 from mango.dynamic import mutation_knowledge
+from mango.dynamic import request_fuzzer
 from mango.dynamic.request_oracle import schema_hints, typed_variants
 
 SCHEMA = "mango-coverage-feedback/1"
@@ -71,7 +72,8 @@ def input_dependency_signal(chain: dict) -> dict:
     """
     steps = list(chain.get("steps") or [])[1:]
     items = steps + list(chain.get("field_mutations") or []) \
-        + list(chain.get("schema_mutations") or [])
+        + list(chain.get("schema_mutations") or []) \
+        + list((chain.get("firmagent") or {}).get("attempts") or [])
     new_pcs = [int(item.get("new_pcs") or 0) for item in items
                if item.get("status") != "error"]
     total = sum(new_pcs)
@@ -108,6 +110,9 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                    verdicts=("dynamic_no_crash", "dynamic_unverified"),
                    write: bool = True, include_known_positive: bool = False,
                    sink_categories=("bof",), prioritize: bool = False,
+                   firmagent_candidates: int = 0,
+                   firmagent_generations: int = 2,
+                   firmagent_max_corpus: int = 8,
                    knowledge=None,
                    log=print) -> dict:
     folder = Path(folder)
@@ -332,6 +337,31 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                 _try_schema_stage()
             elif strategy == "length":
                 _try_length_stage()
+        if firmagent_candidates > 0 and not doc.get("positive"):
+            tried = {value}
+            tried.update(
+                "A" * int(step.get("length") or 0)
+                for step in doc.get("steps") or []
+                if step.get("length"))
+            tried.update(
+                str(item.get("value"))
+                for item in doc.get("schema_mutations") or []
+                if item.get("value") is not None)
+            try:
+                fuzz = request_fuzzer.fuzz_request(
+                    request, arch=arch, rootfs=rootfs, binary=binary,
+                    host=host, port=port, bootstrap_path=bootstrap_path,
+                    timeout=timeout, dfilter=dfilter,
+                    pre_requests=pre_requests,
+                    max_candidates=int(firmagent_candidates),
+                    max_generations=int(firmagent_generations),
+                    max_corpus=int(firmagent_max_corpus),
+                    initial_seen=seen, tried_values=tried, log=log)
+                doc["firmagent"] = fuzz
+                if fuzz.get("positive"):
+                    doc["positive"] = True
+            except Exception as exc:                      # noqa: BLE001
+                doc["firmagent_error"] = f"{type(exc).__name__}: {exc}"
         document["chains"].append(doc)
     for chain in document["chains"]:
         chain["input_dependency"] = input_dependency_signal(chain)

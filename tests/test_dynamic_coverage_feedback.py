@@ -23,6 +23,59 @@ class TestCoverageFeedback(unittest.TestCase):
         self.assertEqual(out["headers"]["Content-Length"], str(len(out["body"])))
         self.assertEqual(req["value"], "old")
 
+    def test_firmagent_corpus_hook_is_opt_in_and_merges_positive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            req = {"param": "x", "value": "seed",
+                   "body": "x=seed", "method": "POST",
+                   "headers": {"Content-Type":
+                               "application/x-www-form-urlencoded"}}
+            dynamic = {
+                "measurements": {"rootfs": tmp, "binary": "httpd",
+                                 "arch": "armel", "host": "127.0.0.1",
+                                 "port": 80},
+                "results": [{"function": "formTest", "chain_index": 0,
+                             "verdict": "dynamic_no_crash",
+                             "sink_category": "bof", "source_param": "x",
+                             "rows": [{"req": req}]}],
+            }
+            (folder / "dynamic.json").write_text(
+                json.dumps(dynamic), encoding="utf-8")
+            base = {"ok": True, "pcs": {1}, "exit": 0}
+            fake_fuzz = mock.Mock(return_value={
+                "positive": True,
+                "attempts": [{"status": "crash", "new_pcs": 1}],
+                "corpus": [], "new_coverage": 1,
+            })
+            with mock.patch.object(cf.dynamic_coverage,
+                                   "collect_for_request",
+                                   return_value=base), \
+                    mock.patch.object(cf.request_fuzzer,
+                                      "fuzz_request", fake_fuzz):
+                doc = cf.run_for_folder(
+                    folder, max_rounds=0, write=False,
+                    firmagent_candidates=2, firmagent_generations=1,
+                    log=lambda *a: None)
+                self.assertTrue(doc["chains"][0]["positive"])
+                self.assertIn("firmagent", doc["chains"][0])
+            fake_fuzz.assert_called_once()
+            kwargs = fake_fuzz.call_args.kwargs
+            self.assertEqual(kwargs["max_candidates"], 2)
+            self.assertEqual(kwargs["initial_seen"], {1})
+            self.assertIn("seed", kwargs["tried_values"])
+
+            fake_off = mock.Mock()
+            with mock.patch.object(cf.dynamic_coverage,
+                                   "collect_for_request",
+                                   return_value=base), \
+                    mock.patch.object(cf.request_fuzzer,
+                                      "fuzz_request", fake_off):
+                doc_off = cf.run_for_folder(
+                    folder, max_rounds=0, write=False,
+                    log=lambda *a: None)
+            fake_off.assert_not_called()
+            self.assertNotIn("firmagent", doc_off["chains"][0])
+
     def test_positive_length_extension_is_recorded(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
