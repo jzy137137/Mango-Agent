@@ -1,4 +1,6 @@
+import base64
 import json
+import shlex
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,6 +8,88 @@ from unittest.mock import patch
 
 from mango.dynamic import run_conditions
 from mango.dynamic import new_firmware_pipeline as pipeline
+
+
+def write_assist_folder(parent, name="sub_1"):
+    folder = Path(parent) / name
+    folder.mkdir(parents=True, exist_ok=True)
+    report = {
+        "schema": "firmware-study/1", "function": "form_test",
+        "binary": "/tmp/httpd",
+        "flow": {"chains": [{
+            "source": {"api": "sub_100", "source_param": "ssid"},
+            "sink": {"api": "strcpy", "sink_category": "bof",
+                     "arguments": ["%s", "v1"],
+                     "guard": "if (check(a1)) strcpy(v1, a1);"},
+            "guard": "if (check(a1)) strcpy(v1, a1);",
+        }]},
+    }
+    dynamic = {
+        "schema": "mango-dynamic-validation/1",
+        "measurements": {
+            "binary": "/tmp/httpd", "rootfs": "/tmp/rootfs", "arch": "mipsel",
+            "host": "127.0.0.1", "port": 80, "timeout": 3.0,
+            "bootstrap_path": "/main.html", "cmd": "touch /tmp/effect",
+            "check": "/tmp/effect", "max_payloads": 3,
+        },
+        "results": [{
+            "chain_index": 0, "function": "form_test",
+            "verdict": "dynamic_no_crash", "endpoint": "/goform/test",
+            "source_param": "ssid", "sink": "strcpy",
+            "sink_category": "bof",
+            "rows": [{
+                "req": {"channel": "form", "param": "ssid", "value": "A" * 8,
+                        "method": "POST", "path": "/goform/test",
+                        "host": "127.0.0.1", "port": 80,
+                        "headers": {"Content-Type":
+                                    "application/x-www-form-urlencoded"},
+                        "body": "ssid=AAAAAAAA"},
+                "result": {"status": "no-crash",
+                           "resp": "HTTP/1.1 200 OK\n\nok", "resp_len": 22},
+            }],
+        }],
+    }
+    coverage = {
+        "schema": "mango-coverage-feedback/1",
+        "chains": [{
+            "chain_index": 0, "function": "form_test", "positive": False,
+            "input_dependency": {"input_dependent": True, "new_pcs": 4},
+            "firmagent": {
+                "positive": False, "new_coverage": 4, "coverage_total": 9,
+                "max_generations": 2, "max_corpus": 3,
+                "corpus": [{}, {}],
+                "attempts": [
+                    {"generation": 1, "operator": "type:integer",
+                     "new_pcs": 2, "pcs": 5, "status": "no-crash"},
+                    {"generation": 2, "operator": "length:A",
+                     "new_pcs": 2, "pcs": 7, "status": "no-crash"},
+                ],
+            },
+        }],
+    }
+    (folder / "report.json").write_text(
+        json.dumps(report, ensure_ascii=False), encoding="utf-8")
+    (folder / "dynamic.json").write_text(
+        json.dumps(dynamic, ensure_ascii=False), encoding="utf-8")
+    (folder / "coverage-feedback.json").write_text(
+        json.dumps(coverage, ensure_ascii=False), encoding="utf-8")
+    return folder
+
+
+def assist_chat():
+    replies = [
+        json.dumps({"candidates": [{
+            "param": "ssid", "value": "B" * 32, "reason": "coverage-guided seed"}]}),
+        json.dumps({"taint": "tainted", "confidence": 0.7,
+                    "reason": "propagation reaches strcpy", "candidates": []}),
+    ]
+    calls = []
+
+    def chat(messages, **options):
+        calls.append((messages, options))
+        return replies.pop(0)
+
+    return chat, calls
 
 
 class TestLocalPipeline(unittest.TestCase):
@@ -200,6 +284,114 @@ class TestAutoDerivation(unittest.TestCase):
             other = tmp / "dlink-z999" / "rootfs"
             other.mkdir(parents=True)
             self.assertEqual(pipeline.auto_hints(str(other), evidence), ([], None))
+
+
+class TestFirmagentAssist(unittest.TestCase):
+    def test_local_assist_uses_corpus_evidence_and_leaves_dynamic_alone(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            reports = tmp / "reports"
+            folder = write_assist_folder(reports)
+            original = (folder / "dynamic.json").read_text(encoding="utf-8")
+            chat, calls = assist_chat()
+            document = pipeline._run_firmagent_assist_local(
+                reports, {"records": [{"folder": "sub_1",
+                                       "status": "negative"}]},
+                chat, tmp / "out", max_folders=1, max_candidates=1,
+                include_taint=True, model_name="fake-model",
+                log=lambda *args: None)
+            self.assertEqual(document["mode"], "local")
+            self.assertFalse(document["verified"])
+            self.assertEqual(document["counts"]["candidates_valid"], 1)
+            entry = document["folders"][0]
+            self.assertEqual(entry["status"], "suggested")
+            self.assertEqual(entry["chains"][0]["taint"]["taint"], "tainted")
+            self.assertEqual(len(calls), 2)
+            packet = json.loads(calls[0][0][1]["content"].split("\n", 1)[1])
+            self.assertEqual(packet["firmagent"]["attempt_count"], 2)
+            self.assertEqual(packet["firmagent"]["corpus_size"], 2)
+            self.assertIn("type:integer", packet["firmagent"]["operators"])
+            self.assertEqual((folder / "dynamic.json").read_text(
+                encoding="utf-8"), original)
+            self.assertTrue((folder / "poc-assist.json").is_file())
+            self.assertTrue((tmp / "out" / "firmagent-assist.json").is_file())
+
+    def test_remote_assist_copies_evidence_read_only_on_host(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            folder = write_assist_folder(tmp / "source")
+            remote_root = "/remote/reports"
+
+            class FileRemote:
+                def __init__(self, prefix):
+                    self.prefix = prefix
+                    self.calls = []
+
+                def run(self, script, timeout=420):
+                    self.calls.append(script)
+                    for name in ("dynamic.json", "report.json",
+                                 "coverage-feedback.json"):
+                        path = self.prefix + "/sub_1/" + name
+                        if script == "base64 -w0 " + shlex.quote(path):
+                            return 0, base64.b64encode(
+                                (folder / name).read_bytes()).decode("ascii"), ""
+                    return 0, "", ""
+
+            remote = FileRemote(remote_root)
+            chat, calls = assist_chat()
+            document = pipeline._run_firmagent_assist_remote(
+                remote, remote_root,
+                {"records": [{"folder": "sub_1", "status": "negative"}]},
+                chat, tmp / "out", max_folders=1, max_candidates=1,
+                include_taint=True, log=lambda *args: None)
+            self.assertEqual(document["mode"], "ssh-host-copy")
+            self.assertFalse(document["verified"])
+            self.assertEqual(document["counts"]["candidates_valid"], 1)
+            self.assertEqual(len(calls), 2)
+            self.assertTrue(all(call.startswith("base64 -w0 ")
+                                for call in remote.calls))
+            copied = tmp / "out" / "firmagent-assist" / "sub_1"
+            self.assertTrue((copied / "dynamic.json").is_file())
+            self.assertTrue((copied / "report.json").is_file())
+            self.assertTrue((copied / "poc-assist.json").is_file())
+
+    def test_local_pipeline_can_run_post_dynamic_assist(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            cfg = tmp / "config.json"
+            cfg.write_text("{}", encoding="utf-8")
+            reports = tmp / "reports"
+            write_assist_folder(reports)
+            chat, calls = assist_chat()
+            with patch.object(
+                    pipeline.runner, "discover_runtime_adapter",
+                    return_value={"status": "adapter_proposed",
+                                  "staged": {"facts": {}},
+                                  "adapter": {"actions": []}}), \
+                    patch.object(
+                        pipeline.runner, "run_new_firmware_with_repair",
+                        return_value={
+                            "stage": "dynamic_done",
+                            "accepted_adapter": {"actions": []},
+                            "records": [{"folder": "sub_1",
+                                         "status": "negative"}],
+                            "record_count": 1, "positive_count": 0,
+                        }):
+                result = pipeline.run_local_pipeline(
+                    str(tmp / "rootfs"), str(reports),
+                    str(tmp / "rootfs/httpd"), str(cfg),
+                    outdir=str(tmp / "out"),
+                    acceptance=[{"kind": "http_status", "status": 200}],
+                    hints=[], chat=chat, evidence_dir=str(tmp / "none"),
+                    firmagent_assist=True,
+                    firmagent_assist_max_folders=1,
+                    firmagent_assist_max_candidates=1)
+            self.assertEqual(result["stage"], "dynamic_done")
+            self.assertEqual(result["firmagent_assist"]["counts"]
+                             ["candidates_valid"], 1)
+            self.assertEqual(len(calls), 2)
+            self.assertTrue((tmp / "out" / "firmagent-assist.json").is_file())
+            self.assertTrue((reports / "sub_1" / "poc-assist.json").is_file())
 
 
 class FakeRemote:

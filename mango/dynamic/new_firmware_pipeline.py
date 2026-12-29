@@ -288,6 +288,211 @@ def _record_rootfs_preflight(outdir, rootfs, log):
     return report
 
 
+def _firmagent_targets(result, max_folders):
+    records = [record for record in (result.get("records") or [])
+               if isinstance(record, dict)]
+    targets = [record for record in records
+               if record.get("status") != "positive"
+               and isinstance(record.get("folder"), str)
+               and record.get("folder")]
+    return targets[:max(0, int(max_folders))]
+
+
+def _firmagent_folder_name(value):
+    if not isinstance(value, str) or not value:
+        return None
+    path = Path(value)
+    if path.is_absolute() or ".." in path.parts:
+        return None
+    return value
+
+
+def _firmagent_dest_name(value):
+    name = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(value)).strip("._")
+    return name or "folder"
+
+
+def _firmagent_assist_folder(folder, chat, *, max_candidates, include_taint,
+                             model_name, log=print):
+    """Run the existing LLM PoC/taint helper on one local report folder."""
+    from mango.dynamic import dynamic_poc_assist
+    folder = Path(folder)
+    try:
+        document = dynamic_poc_assist.suggest_for_folder(
+            folder, chat, max_chains=1,
+            max_candidates=max(1, int(max_candidates)),
+            include_taint=bool(include_taint), model_name=model_name,
+            log=log)
+    except ValueError as exc:
+        return {"status": "skipped", "reason": str(exc)}
+    except Exception as exc:                               # noqa: BLE001
+        return {"status": "error",
+                "error": f"{type(exc).__name__}: {exc}"}
+    chains = []
+    for chain in document.get("chains") or []:
+        if not isinstance(chain, dict):
+            continue
+        analysis = chain.get("taint_analysis") or {}
+        chains.append({
+            "chain_index": chain.get("chain_index"),
+            "function": chain.get("function"),
+            "verdict": chain.get("verdict"),
+            "candidate_count": len(chain.get("candidates") or []),
+            "model_error": chain.get("model_error") or "",
+            "taint": {
+                "taint": analysis.get("taint"),
+                "confidence": analysis.get("confidence"),
+                "reason": analysis.get("reason"),
+            } if analysis else None,
+            "taint_error": chain.get("taint_error") or "",
+        })
+    return {
+        "status": "suggested",
+        "mode": "llm-proposals-only",
+        "verified": False,
+        "counts": document.get("counts") or {},
+        "chains": chains,
+        "poc_assist": str(folder / "poc-assist.json"),
+    }
+
+
+def _firmagent_assemble(outdir, entries, *, mode, max_folders,
+                        max_candidates, include_taint, model_name):
+    counts = {
+        "folders_considered": len(entries),
+        "candidates_valid": 0, "candidates_rejected": 0,
+        "candidates_verified": 0, "candidates_positive": 0,
+    }
+    for entry in entries:
+        for key in ("candidates_valid", "candidates_rejected",
+                    "candidates_verified", "candidates_positive"):
+            counts[key] += int((entry.get("counts") or {}).get(key) or 0)
+    limitations = [
+        "Model suggestions are untrusted candidates, not vulnerability evidence; "
+        "only deterministic verification that observes a crash or effect counts.",
+        "This stage does not modify dynamic.json, coverage-feedback.json, or "
+        "run_conditions, and it does not run verify_for_folder.",
+    ]
+    if mode == "ssh-host-copy":
+        limitations.append(
+            "Host-side LLM proposals for SSH runs are generated from copied "
+            "evidence; the remote service is not re-executed by this stage.")
+    document = {
+        "schema": "mango-firmagent-assist/1",
+        "enabled": True,
+        "mode": mode,
+        "verified": False,
+        "include_taint": bool(include_taint),
+        "model": model_name or "",
+        "max_folders": max_folders,
+        "max_candidates": max_candidates,
+        "counts": counts,
+        "folders": entries,
+        "limitations": limitations,
+    }
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    _write_json(outdir / "firmagent-assist.json", document)
+    return document
+
+
+def _run_firmagent_assist_local(reports, result, chat, outdir, *,
+                                max_folders=2, max_candidates=2,
+                                include_taint=True, model_name=None,
+                                log=print):
+    entries = []
+    for record in _firmagent_targets(result, max_folders):
+        name = _firmagent_folder_name(record.get("folder"))
+        if not name:
+            entries.append({"status": "skipped", "folder": record.get("folder"),
+                            "reason": "invalid folder name"})
+            continue
+        folder = Path(reports) / name
+        if not (folder / "dynamic.json").is_file():
+            entries.append({"status": "skipped", "folder": name,
+                            "reason": "no dynamic.json"})
+            continue
+        entry = _firmagent_assist_folder(
+            folder, chat, max_candidates=max_candidates,
+            include_taint=include_taint, model_name=model_name, log=log)
+        entry["folder"] = name
+        entries.append(entry)
+    return _firmagent_assemble(
+        outdir, entries, mode="local", max_folders=max_folders,
+        max_candidates=max_candidates, include_taint=include_taint,
+        model_name=model_name)
+
+
+def _fetch_remote_assist_bytes(remote, remote_path, timeout=60):
+    rc, out, _err = remote.run(
+        "base64 -w0 " + shlex.quote(remote_path), timeout=timeout)
+    if rc != 0 or not out.strip():
+        return None
+    try:
+        return base64.b64decode(out.strip())
+    except Exception:                                      # noqa: BLE001
+        return None
+
+
+def _fetch_remote_assist_folder(remote, reports, folder_name, destination):
+    destination = Path(destination)
+    base = posixpath.join(str(reports), folder_name)
+    fetched = []
+    for name in ("dynamic.json", "report.json", "coverage-feedback.json",
+                 "reachability.json"):
+        data = _fetch_remote_assist_bytes(
+            remote, posixpath.join(base, name))
+        if data is None:
+            continue
+        destination.mkdir(parents=True, exist_ok=True)
+        (destination / name).write_bytes(data)
+        fetched.append(name)
+    return fetched
+
+
+def _run_firmagent_assist_remote(remote, reports, result, chat, outdir, *,
+                                 max_folders=2, max_candidates=2,
+                                 include_taint=True, model_name=None,
+                                 log=print):
+    outdir = Path(outdir)
+    entries = []
+    for record in _firmagent_targets(result, max_folders):
+        name = _firmagent_folder_name(record.get("folder"))
+        if not name:
+            entries.append({"status": "skipped", "folder": record.get("folder"),
+                            "reason": "invalid folder name"})
+            continue
+        destination = (outdir / "firmagent-assist" /
+                       _firmagent_dest_name(name))
+        fetched = _fetch_remote_assist_folder(
+            remote, reports, name, destination)
+        if "dynamic.json" not in fetched or "report.json" not in fetched:
+            entries.append({
+                "status": "skipped", "folder": name,
+                "remote_folder": posixpath.join(str(reports), name),
+                "reason": "remote dynamic.json/report.json unavailable",
+                "fetched": fetched,
+            })
+            continue
+        entry = _firmagent_assist_folder(
+            destination, chat, max_candidates=max_candidates,
+            include_taint=include_taint, model_name=model_name, log=log)
+        entry.update({
+            "folder": name,
+            "remote_folder": posixpath.join(str(reports), name),
+            "fetched": fetched,
+            "host_copy": str(destination),
+        })
+        entries.append(entry)
+    document = _firmagent_assemble(
+        outdir, entries, mode="ssh-host-copy", max_folders=max_folders,
+        max_candidates=max_candidates, include_taint=include_taint,
+        model_name=model_name)
+    document["source_reports"] = str(reports)
+    _write_json(outdir / "firmagent-assist.json", document)
+    return document
+
+
 def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
                        acceptance=None, hints=None, host=None, port=80,
                        arch="mips", timeout=4.0, max_payloads=6,
@@ -296,7 +501,10 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
                        chat=None, evidence_dir=None, auto_hints_enabled=True,
                        log=print, use_support_profile=True,
                        use_runtime_profiles=True, coverage_feedback=True,
-                       init_runtime_probe=True):
+                       init_runtime_probe=True, firmagent_assist=False,
+                       firmagent_assist_max_folders=2,
+                       firmagent_assist_max_candidates=2,
+                       firmagent_assist_include_taint=True):
     """Run the whole fresh loop in-process on the machine owning rootfs."""
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -361,6 +569,21 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
         init_runtime_probe=init_runtime_probe, log=log)
     profile_meta = _with_dynamic_audit(
         profile_meta, result, coverage_feedback)
+    if firmagent_assist and result.get("stage") == "dynamic_done":
+        try:
+            result["firmagent_assist"] = _run_firmagent_assist_local(
+                reports, result, chat, outdir,
+                max_folders=firmagent_assist_max_folders,
+                max_candidates=firmagent_assist_max_candidates,
+                include_taint=firmagent_assist_include_taint,
+                model_name=config.get("llm_model") or None, log=log)
+        except Exception as exc:                           # noqa: BLE001
+            result["firmagent_assist"] = {
+                "schema": "mango-firmagent-assist/1", "enabled": True,
+                "mode": "local", "verified": False,
+                "error": f"{type(exc).__name__}: {exc}", "folders": []}
+            log(f"[pipeline] firmagent assist failed: "
+                f"{result['firmagent_assist']['error']}")
     result["pipeline"] = {
         "schema": "mango-new-firmware-pipeline/1",
         "mode": "local",
@@ -651,7 +874,10 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
                      auto_hints_enabled=True, log=print,
                      use_support_profile=True, use_runtime_profiles=True,
                      coverage_feedback=True, init_runtime_probe=True,
-                     init_probe_timeout=180):
+                     init_probe_timeout=180, firmagent_assist=False,
+                     firmagent_assist_max_folders=2,
+                     firmagent_assist_max_candidates=2,
+                     firmagent_assist_include_taint=True):
     """DeepSeek/discovery on the host; AdapterExecutor + dynamic on the VM."""
     from mango.dynamic.repair_loop import AutoRepairLoop
 
@@ -753,6 +979,21 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
         use_support_profile=use_support_profile,
         coverage_feedback=coverage_feedback, log=log)
     result["init_runtime_probe"] = runner._latest_init_probe(repaired)
+    if firmagent_assist and result.get("stage") == "dynamic_done":
+        try:
+            result["firmagent_assist"] = _run_firmagent_assist_remote(
+                remote, reports, result, chat, outdir,
+                max_folders=firmagent_assist_max_folders,
+                max_candidates=firmagent_assist_max_candidates,
+                include_taint=firmagent_assist_include_taint,
+                model_name=config.get("llm_model") or None, log=log)
+        except Exception as exc:                           # noqa: BLE001
+            result["firmagent_assist"] = {
+                "schema": "mango-firmagent-assist/1", "enabled": True,
+                "mode": "ssh-host-copy", "verified": False,
+                "error": f"{type(exc).__name__}: {exc}", "folders": []}
+            log(f"[pipeline] firmagent assist failed: "
+                f"{result['firmagent_assist']['error']}")
     profile_meta = _with_dynamic_audit(
         profile_meta, result, coverage_feedback)
     result["runtime_repair"] = {
@@ -805,6 +1046,12 @@ def main(argv=None):
     p.add_argument("--no-auto-endpoint", action="store_true")
     p.add_argument("--no-coverage-feedback", action="store_true",
                    help="skip the post-dynamic coverage-feedback pass")
+    p.add_argument("--no-firmagent-assist", action="store_true",
+                   help="skip the post-dynamic LLM taint/PoC proposal stage")
+    p.add_argument("--firmagent-assist-max-folders", type=int, default=2)
+    p.add_argument("--firmagent-assist-max-candidates", type=int, default=2)
+    p.add_argument("--no-firmagent-taint", action="store_true",
+                   help="only ask for PoC candidates, not the LLM taint analysis")
     p.add_argument("--no-init-runtime-probe", action="store_true",
                    help="disable the Firmwell-style init probe after adapter failures")
     p.add_argument("--max-rounds", type=int, default=4)
@@ -833,7 +1080,11 @@ def main(argv=None):
         use_support_profile=not args.no_support_profile,
         use_runtime_profiles=not args.no_runtime_profiles,
         coverage_feedback=not args.no_coverage_feedback,
-        init_runtime_probe=not args.no_init_runtime_probe)
+        init_runtime_probe=not args.no_init_runtime_probe,
+        firmagent_assist=not args.no_firmagent_assist,
+        firmagent_assist_max_folders=args.firmagent_assist_max_folders,
+        firmagent_assist_max_candidates=args.firmagent_assist_max_candidates,
+        firmagent_assist_include_taint=not args.no_firmagent_taint)
     if args.ssh_target:
         result = run_ssh_pipeline(
             args.rootfs, args.remote_rootfs or args.rootfs, args.reports,

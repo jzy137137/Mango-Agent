@@ -137,6 +137,8 @@ python -X utf8 agent.py coverage-feedback runs\study-xxx --dfilter 0x8000..0xefc
 
 # 可选 LLM PoC 候选：模型只提议；候选值与拒绝原因写入 poc-assist.json/md
 python -X utf8 agent.py poc-assist runs\study-xxx --only form_test --max-candidates 3
+# 可选：再让 LLM 基于 propagation/reachability/coverage 证据给出 taint 判断
+python -X utf8 agent.py poc-assist runs\study-xxx --only form_test --include-taint
 # 可选：在 Linux+qemu 侧用隔离服务实际验证候选（不改 dynamic.json 判定）
 python -X utf8 agent.py poc-assist runs\study-xxx --no-model --verify
 
@@ -221,7 +223,10 @@ python -X utf8 agent.py offline auto runs\study-xxx --profile ac15-httpd `
   字段白名单内，长度受限，拒绝项记录原因。`--verify` 才实际执行，结果写到
   `poc-assist.json`（`crash` / `exec-confirmed` / `no-crash`），**不改写**
   `dynamic.json` 的链级 verdict，也不把模型建议当漏洞结论。模型连接失败时只记录
-  `model_error`，不影响现有动态判定。验证记录与汇总见
+  `model_error`，不影响现有动态判定。`--include-taint` 复用同一证据包执行上下文
+  taint 判断；`new_firmware_pipeline` 动态阶段后的默认 LLM 阶段也读取
+  `chains[*].firmagent` 的 corpus 摘要，并写 `firmagent-assist.json`，但同样
+  只提案、不改判定。验证记录与汇总见
   [FirmAgent 借鉴验证](docs/2026-12-18-FirmAgent借鉴验证.md) 和
   [动态准确率首测与差距](docs/2026-12-19-动态准确率评测与FirmAgent差距.md)。
 - `envdiff` 对两次动态观察给出三种结论：`same_verified`、`conditions_differ`、

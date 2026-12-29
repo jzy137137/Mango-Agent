@@ -53,7 +53,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | 当前代码（strict 审计和动态修复后） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`；Edimax 26 个 truth 外 tool-only positive。2026-12-29 foundation 轮未重跑这条路径，改动不进入 `case_runner` |
-| 全量测试（FirmAgent corpus fuzzer 后） | `Ran 843 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 141 个 init-runtime / repair / pipeline / blocker / adapter / fuzzer 定向测试全部通过） |
+| 全量测试（FirmAgent LLM taint/PoC 接入后） | `Ran 847 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 155 个 init-runtime / repair / pipeline / blocker / adapter / fuzzer / PoC / taint 定向测试全部通过） |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`。M32 case 初次失败是
 rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从审核过的
@@ -234,9 +234,32 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 - unit tests 覆盖 mutation、generation 2、crash stop、initial_seen 和
   feedback 合并；真实 DIR-615 fixture 的 base coverage 已先 crash，corpus
   阶段被跳过，因此真实 qemu 的多 generation 正例仍未取得；
-- 没有 LLM taint/PoC；没有新的固件结果；6 case 未重跑。
+- 第 9 轮没有接入 LLM taint/PoC；第 10 轮已接入（见下节）。没有新的
+  固件结果；6 case 未重跑。
 
 详见 `docs/2026-12-29-FirmAgent-Corpus-Fuzzer.md`。
+
+## 2026-12-29 FirmAgent LLM taint/PoC 接入
+
+- `dynamic_poc_assist` 现在把 `chains[*].firmagent` 的紧凑摘要放入模型
+  packet：attempt/corpus 大小、new coverage、operators，以及只在新 PC 或
+  crash 时的 attempts；prompt 明确 coverage 只是 reachability proxy；
+- CLI `poc-assist` 新增 `--include-taint`，调用现有
+  `taint_assist` 做上下文 taint 判断；
+- 新固件 pipeline 增加 post-dynamic LLM 阶段：本地直接处理非 positive
+  folder；SSH 模式只读复制 `dynamic.json` / `report.json` /
+  `coverage-feedback.json` 到 host 后调用模型，不向远端写入或重启服务；
+- 结果写 `outdir/firmagent-assist.json` 和每个 folder 的
+  `poc-assist.json/md`；`verified` 恒为 `false`，不改 dynamic /
+  coverage / run_conditions，也不调用 `verify_for_folder`；
+- pipeline CLI 默认启用该阶段，可用 `--no-firmagent-assist` 关闭；默认最多
+  2 个 folder × 2 个候选，且共享 repair chat ledger；
+- 新单测覆盖 corpus 证据进入 packet、本地 fake-chat 生成+taint、SSH 只读
+  复制、以及本地 pipeline 串接。没有真实模型 smoke test（环境缺少
+  `MANGO_AGENT_API_KEY`），也没有新的固件 dynamic / strict 结果；
+- 6 case 未重跑。
+
+详见 `docs/2026-12-29-FirmAgent-LLM-Taint-PoC.md`。
 
 ## 仍未完成
 

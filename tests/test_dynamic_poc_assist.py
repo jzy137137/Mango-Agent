@@ -184,6 +184,37 @@ class TestDynamicPocAssist(unittest.TestCase):
         self.assertEqual(attempts[0]["schema_hint"]["kind"], "type_mismatch")
         self.assertIn("integer", attempts[0]["schema_hint"]["suggested_types"])
 
+    def test_build_messages_includes_compact_firmagent_corpus_context(self):
+        coverage = {
+            "chains": [{
+                "chain_index": 0, "input_dependency":
+                    {"input_dependent": True, "new_pcs": 3},
+                "firmagent": {
+                    "positive": False, "new_coverage": 3,
+                    "coverage_total": 8, "max_generations": 2,
+                    "max_corpus": 3, "corpus": [{}, {}],
+                    "attempts": [
+                        {"generation": 1, "operator": "type:integer",
+                         "new_pcs": 2, "pcs": 4, "status": "no-crash"},
+                        {"generation": 2, "operator": "length:A",
+                         "new_pcs": 1, "pcs": 5, "status": "no-crash"},
+                    ],
+                },
+            }],
+        }
+        write(self.folder / "coverage-feedback.json", coverage)
+        report = json.loads((self.folder / "report.json").read_text(
+            encoding="utf-8"))
+        _messages, packet = dynamic_poc_assist.build_messages(
+            self.folder, self.dynamic["results"][0], report, max_candidates=2)
+        firmagent = packet["firmagent"]
+        self.assertEqual(firmagent["attempt_count"], 2)
+        self.assertEqual(firmagent["corpus_size"], 2)
+        self.assertEqual(firmagent["new_coverage"], 3)
+        self.assertIn("type:integer", firmagent["operators"])
+        self.assertEqual(len(firmagent["evidence"]), 2)
+        self.assertTrue(packet["input_dependency"]["input_dependent"])
+
 
 if __name__ == "__main__":
     unittest.main()

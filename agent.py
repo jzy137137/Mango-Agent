@@ -768,6 +768,8 @@ def main():
                                 help='调用目标服务验证候选（需 Linux+qemu；不改 dynamic 判定）')
     poc_assist_cli.add_argument('--no-model', action='store_true',
                                 help='不调用模型；与 --verify 合用可验证已有 poc-assist.json')
+    poc_assist_cli.add_argument('--include-taint', action='store_true',
+                                help='run the context-aware LLM taint analyst after PoC candidates')
     endpoint_cli = sub.add_parser(
         'endpoint-discover', help='候选 endpoint + gdb handler 命中确认（隐藏路由发现）')
     endpoint_cli.add_argument('run_dir', help='Study 运行目录')
@@ -1271,6 +1273,7 @@ def main():
                 folder, _assist_chat, only=args.only, max_chains=args.max_chains,
                 max_candidates=args.max_candidates,
                 max_value_len=args.max_value_len,
+                include_taint=args.include_taint,
                 model_name=config.get('llm_model') or None)
         if args.verify:
             document = dynamic_poc_assist.verify_for_folder(

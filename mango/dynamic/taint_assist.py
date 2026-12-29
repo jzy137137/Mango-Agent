@@ -18,7 +18,8 @@ SYSTEM_PROMPT = (
     "Use ONLY the JSON evidence packet: propagation_evidence, guard_excerpt, "
     "sink_api, reachability, input_dependency, path_priority. Decide whether "
     "the source value can reach the sink. invalid_input/not_reached are not "
-    "no_crash. Return strict JSON, no Markdown:\n"
+    "no_crash. firmagent corpus coverage is a reachability proxy, not a taint "
+    "proof. Return strict JSON, no Markdown:\n"
     '{"taint":"tainted|blocked|unknown","confidence":0.0,'
     '"reason":"short evidence-based reason","required_fields":["..."],'
     '"candidates":[{"param":"field","value":"string",'

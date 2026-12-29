@@ -52,7 +52,8 @@ SYSTEM_PROMPT += (
     "\nUse propagation_evidence and input_dependency as taint-like context: "
     "judge whether the source value can reach the sink. invalid_input and "
     "not_reached are not no_crash evidence. Cite the relevant evidence in "
-    "each candidate's reason."
+    "each candidate's reason. firmagent corpus attempts are coverage-guided "
+    "reachability evidence only; they are not a taint proof."
 )
 
 
@@ -77,8 +78,43 @@ def _coverage_context(folder, chain_index) -> dict:
         if not dependency:
             dependency = input_dependency_signal(chain)
         return {"input_dependency": dependency,
-                "path_priority": chain.get("priority")}
-    return {"input_dependency": None, "path_priority": None}
+                "path_priority": chain.get("priority"),
+                "firmagent": _firmagent_context(chain)}
+    return {"input_dependency": None, "path_priority": None,
+            "firmagent": None}
+
+
+def _firmagent_context(chain: dict) -> dict | None:
+    """Compact corpus-fuzzer evidence for the model.
+
+    Coverage deltas are a reachability proxy, not a taint proof.  Only the
+    bounded attempt records that actually added PCs (or crashed) are exposed;
+    raw firmware responses and full candidate values stay out of the packet.
+    """
+    fuzz = chain.get("firmagent")
+    if not isinstance(fuzz, dict):
+        return None
+    attempts = [item for item in (fuzz.get("attempts") or [])
+                if isinstance(item, dict)]
+    evidence = [
+        {key: item.get(key) for key in
+         ("generation", "operator", "new_pcs", "pcs", "status")}
+        for item in attempts
+        if item.get("new_pcs") or item.get("status") == "crash"
+    ][:12]
+    return {
+        "positive": bool(fuzz.get("positive")),
+        "attempt_count": len(attempts),
+        "corpus_size": len(fuzz.get("corpus") or []),
+        "new_coverage": fuzz.get("new_coverage"),
+        "coverage_total": fuzz.get("coverage_total"),
+        "max_generations": fuzz.get("max_generations"),
+        "max_corpus": fuzz.get("max_corpus"),
+        "operators": sorted({
+            str(item.get("operator")) for item in attempts
+            if item.get("operator")})[:24],
+        "evidence": evidence,
+    }
 
 
 def _write_json(path: Path, data: dict) -> None:
@@ -183,6 +219,7 @@ def build_messages(folder, result: dict, report: dict, *, max_candidates: int = 
     packet["propagation_evidence"] = propagation
     coverage_context = _coverage_context(folder, result.get("chain_index"))
     packet["input_dependency"] = coverage_context.get("input_dependency")
+    packet["firmagent"] = coverage_context.get("firmagent")
     packet["path_priority"] = (path_priority.score_chain(chain, report)
                                if chain else None)
     messages = [

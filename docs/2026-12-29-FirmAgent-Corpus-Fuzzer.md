@@ -111,17 +111,19 @@ corpus fuzzer 之前，base coverage collection 已经返回 crash，因此 chai
 
 ## 仍然缺什么
 
-1. **没有 LLM taint**：当前没有用 LLM 判断字段到 sink 的传播，也没有
-   LLM 生成的 PoC 精修 Agent；coverage delta 只是可达路径 proxy。
+1. **第 9 轮结束时没有把 LLM taint/PoC 接入新固件流程**：底层
+   `dynamic_poc_assist` / `taint_assist` 已存在，但没有读取 corpus 证据或在
+   pipeline 后处理；第 10 轮已补上，见
+   `docs/2026-12-29-FirmAgent-LLM-Taint-PoC.md`。真实模型 smoke test 仍未做。
 2. **协议覆盖窄**：mutation 只操作 URL-encoded 单一源字段，不支持 JSON
    嵌套对象、REST 路径参数、multipart、XML、graphql 等。
 3. **没有真实 qemu 正例**：如上面所述，真实 DIR-615 fixture 的 base 已经
    crash，corpus 阶段没有执行。
 4. **没有跨 chain 的语料共享**：corpus 是单个 chain/request 内部循环，
    不同函数/endpoint 不共享种子。
-5. **没有把结果反馈回静态/LLM 修复循环**：fuzzer 结果只进入
-   `coverage-feedback.json` 和 positive_chains，尚未生成新的 taint 任务或
-   prompt 反馈。
+5. **没有把结果反馈回静态/LLM 修复循环**：fuzzer 结果进入
+   `coverage-feedback.json` 和 positive_chains；第 10 轮已把紧凑 corpus 摘要
+   送入 LLM taint/PoC 数据包，但尚未反馈到静态修复循环。
 6. **仍然没有真正的 coverage edge 级新信号**：当前使用 QEMU basic-block
    PC 集合，不是完整 edge/branch coverage。
 7. service identity 仍是 session 级；init/wait 配置仍未进入 conditions
@@ -134,5 +136,6 @@ corpus fuzzer 之前，base coverage collection 已经返回 crash，因此 chai
 - `docs/evidence/2026-12-29-firmagent-corpus-fuzzer/firmagent-fuzzer-real2-summary.json`
   （真实 DIR-615 fixture 的 base coverage 已 positive、corpus 阶段被跳过的记录）
 
-下一轮应找一个 base 不立即 crash 的真实 qemu 结果完成多 generation corpus
-正例，然后开始 LLM taint/PoC 精修闭环；同时补 JSON 协议变异。
+第 10 轮已开始 LLM taint/PoC 接入。下一轮仍应找一个 base 不立即 crash 的
+真实 qemu 结果完成多 generation corpus 正例，并补 JSON 协议变异与真实模型
+smoke test。
