@@ -118,6 +118,12 @@
     `blind_evidence=true / warnings=[]`。说明 review 候选、caller endpoint、
     MIPS caller 字段采集与 sscanf 修复没有破坏 DIR-825，也不是 AC20 专用
     逻辑。详见 `docs/2026-12-29-DIR825-Strict-Blind-v14-Cross-Firmware.md`。
+  - Tenda AC15 strict profile-less v1（Round 32，当前代码的第三台固件
+    尝试）：**在 runtime repair 阶段失败**，stage
+    `runtime_repair_failed` / `duplicate_adapter`；两次
+    `start_http_service` 的 `wait_port` 超时，runtime probe 表明服务依赖
+    `cfmd`。未到 dynamic。说明通用 cfmd/nvram 依赖干预仍未完成，不能算
+    跨固件成功；详见 `docs/2026-12-29-AC15-Strict-Blind-v1-Negative.md`。
   - DIR-825 Round 20 accepted-adapter replay：4 records / 4 positive；
     truth 4/4；replay `validate` 带 metadata warning，**非 blind evidence**。
   - M32 strict profile-less v6：有效失败，stage `runtime_repair_failed`（3 rounds
