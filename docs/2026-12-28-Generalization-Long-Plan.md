@@ -5,7 +5,7 @@
 
 ## 0. 当前基线（必须保持，不许回退）
 
-- 全量测试：747 passed / 4 skipped（Round 26）
+- 全量测试：753 passed / 4 skipped（Round 27）
 - 6 case 回归：21/22 = 95.5%（Round 26 完整重跑通过；Round 21 的 M60
   随机链波动见 Round 13；Round 26 回归见
   `docs/2026-12-29-Six-Case-Regression-Round18.md`）
@@ -62,6 +62,12 @@
     truth tested 11 / tp 11 / fn 0 / recall 1.0 / precision null；metadata
     全 blind，validate `blind_evidence=true / warnings=[]`。新增
     `form_fast_setting_wifi_set`，C0003 chain 1 首个载荷 SIGSEGV。
+  - AC20 strict profile-less v28（Round 27，review 候选动态验证 + format
+    payload）：accepted→dynamic_done，12 records / **11 positive**；truth
+    tested 12 / tp 11 / fn 1 / recall 0.9167 / precision null；metadata 全
+    blind，validate `blind_evidence=true / warnings=[]`。新增动态测试
+    `fromSetWirelessRepeat`，但它为 `dynamic_no_crash`；原有 11 个命中全部
+    保持。
   - DIR-825 Rev.B 2.10WWB01 strict profile-less v1/v2/v3：旧弱 acceptance 下到了
     dynamic_done，4 records / 0 positive；但 **Round 9 truth 评测 recall=0/4**
     （`data/truth-dir825.json`，4 个已知正例），且 v3 的 login POST 返回跳回
@@ -182,7 +188,7 @@
 - result/文档明确标出 assisted 还是 profile-less；不伪造 recall/precision。
 - 新代码不得按固件名特判；任何经验必须进入可审计的 evidence profile/干预目录，并能在 blind 模式禁用。
 
-## 5. 进度与下一步（Round 25 后）
+## 5. 进度与下一步（Round 27 后）
 
 - **M1**：完成。盲测开关、metadata、qemu ELF 选择、child signal monitor 均有测试。
 - **M2**：部分完成。`network_host_hints` 已从 default cfg 通用提取 host；AC20
@@ -201,8 +207,11 @@
   重定向/401/403 不再算 no-crash；AC20 v23 仍为 10/11，C0003 链结论修正为
   `dynamic_unverified`。Round 26 增加直接 `$.post` 页面字段提取、跨链
   `sscanf` 形状/前缀与非敏感页面字段补齐，AC20 v24 达到 **11/11**；同时
-  更正 C0003 的 302 来自 handler 的 `ssid` 守卫而不是认证。更复杂的
-  JS token/签名与更多架构 caller 扫描仍需继续。
+  更正 C0003 的 302 来自 handler 的 `ssid` 守卫而不是认证。Round 27 增加
+  review 候选动态验证（需 keep 链、可被请求控制的源、明确 found endpoint）
+  与 format-string 参数位置载荷；AC20 v28 把 `fromSetWirelessRepeat` 纳入
+  动态测试，truth tested 11→12，新增项为 `dynamic_no_crash`，原有 11 个
+  命中保持。更复杂的 JS token/签名与更多架构 caller 扫描仍需继续。
 - **M3**：显著推进。FirmCure minimal plan、失败驱动 repair、qemu auto-install
   （包括 rootfs 无 qemu 时按 ELF 从 host 安装）、child-process crash 监控、
   failure-driven runtime probe（qemu/mtd/nvram/cfmd blocker 分类 → rootfs
@@ -225,10 +234,13 @@
   自动补齐、JS page schema（setUrl + submit object fields）、helper-token
   缺失前置字段补齐、HTTP 登录重定向/401/403 的 `auth-required` 通用分类与
   validator 兼容、直接 `$.post` 数据对象字段提取、同函数 `sscanf` 跨链
-  形状/前缀、非敏感页面字段补齐已具备；
+  形状/前缀、非敏感页面字段补齐、review 候选入队与明确 endpoint 门槛、
+  printf 族 format 参数位置的 `%s`/`%08x` 载荷、`adapt_chain` 保留
+  `argument_index` 已具备；
   DIR-825 strict-blind v13 truth 4/4，AC20 replay truth 8/11，AC20 v19
   strict-blind truth 7/11、v20 truth 8/11、v21 truth 9/11、v22 truth
-  10/11、v23 truth 10/11、v24 truth 11/11；更多架构的 caller 扫描与复杂
+  10/11、v23 truth 10/11、v24 truth 11/11、v28 truth 11/12（新增
+  `fromSetWirelessRepeat` 为 no-crash）；更多架构的 caller 扫描与复杂
   JS token/签名仍未完成；Round 26 已证明 AC20 C0003 的 302 是 handler
   自身的 `ssid` 空值守卫（R7 在 `g_User` 为空时放行），cfmd/MTD 配置服务
   缺失仍是独立的 runtime intervention 问题；
@@ -239,8 +251,10 @@
   “acceptance 通过”和“真正认证/状态正确”。Round 25 增加 `auth-required`
   行状态，validator 允许对照组为 `auth-required`，但不会把它算成正向证据。
   Round 26 复核发现 handler 自身也会返回登录跳转，已将状态文案改为“未
-  证实请求到达目标 sink”。文档见 M4 / Round 9 文档。
-- **M5**：持续中。6 case 21/22、全量 747 pass；严格 profile-less 的有效
+  证实请求到达目标 sink”。Round 27 的 truth 评测把 review 候选纳入后
+  tested_truth 从 11 增至 12，`fn=1` 如实记为 `fromsetwirelessrepeat`，
+  precision 仍为 null。文档见 M4 / Round 9 文档。
+- **M5**：持续中。Round 18 6 case 21/22、全量 753 pass；严格 profile-less 的有效
   accepted→dynamic 成功：AC20 v15/v19（truth 7/11 tested）、AC20 v20
   （truth 8/11 tested，recall 0.7273、precision null）、AC20 v21
   （truth 9/11 tested，recall 0.8182、precision null）、M32 v17（truth
@@ -248,7 +262,9 @@
   recall 1.0、precision null）；Round 24 AC20 v22 达到 truth 10/11 tested，
   recall 0.9091、precision null；Round 25 AC20 v23 仍为 10/11，C0003 由
   `dynamic_no_crash` 修正为 `auth-required`/`dynamic_unverified`；Round 26
-  AC20 v24 达到 truth 11/11、recall 1.0、precision null。模型输出波动
+  AC20 v24 达到 truth 11/11、recall 1.0、precision null；Round 27 AC20 v28
+  测试 12 个 truth，tp 11 / fn 1（`fromSetWirelessRepeat`），recall 0.9167、
+  precision null。模型输出波动
   会导致部分运行停在
   discovery/repair；AC20 v12/v14/v16、v17/v18（discovery 截断）、M32 v13、
   DIR-825 v9 作为负证据保留；
@@ -303,9 +319,23 @@ precision null，新增 `form_fast_setting_wifi_set`；C0003 chain 1 首个载�
 SIGSEGV。validator `ok=true / blind_evidence=true`。6 case 回归 21/22，全量
 测试 747 passed / 4 skipped，结果见 Round 18 文档。
 
-下一步优先继续 M2/M3/M4：round 26 的 v24 已追平当前 11 个已入队 truth，
-但 truth19 中仍有 8 个函数 `dynamic_queue=0`（`fromSetWirelessRepeat` 是
-`review` 且 endpoint 已 found，helper 型函数则缺少直接 endpoint）。应先做
-通用的 review 候选动态验证（不按固件名硬编码），扩大 truth 覆盖；cfmd/MTD
-仍是独立的 runtime intervention 方向，同时继续把 MIPS route-caller 推理
-扩展到更多架构，完善复杂 JS token/签名，并寻找新的 profile-less 固件。
+Round 27 让函数级 decision 为 `review`、但有 kept 链、可被请求控制的源与
+明确 `found` endpoint 的候选进入动态验证（`auto_batch.review_candidate`、
+`function_keep.dynamic_queue(include_review=True)`、`review_queue` 参数、
+`_queued_folders` 同步），并为 printf 族 format 参数位置追加
+`%s`×32 / `%08x.`×32 载荷（`adapt_chain` 保留 `argument_index`）。AC20
+strict-blind v28 达到 **12 records / 11 positive**，truth tested 12 / tp 11 /
+fn 1（`fromSetWirelessRepeat`）/ recall 0.9167 / precision null；原有 11 个
+命中全部保持，validator `ok=true / warnings=[] / blind_evidence=true`，
+10 次重启 executed/ok。6 个 case 的 report 集中 review 候选为 0、queued
+format 参数链为 0，因此 Round 18 的 6 case 21/22 不受本轮新路径影响；全量
+测试 753 passed / 4 skipped。结果见 Round 27 文档。
+
+下一步优先继续 M2/M3/M4：Round 27 已在 AC20 上把 truth tested 从 11 扩到
+12，但 `fromSetWirelessRepeat` 当前为 `dynamic_no_crash`，truth19 仍有 7 个
+函数未测试。helper 型 truth（`save_virtualser_data`、`sub_48E628`）缺少直接
+endpoint，下一步应做通用的 caller→handler endpoint 传播；demoted/config
+源函数（`formSetRebootTimer`、`sub_46A2AC`、`set_qosMib_list`、`TendaTelnet`、
+`fromAdvSetMacMtuWan`）需要更扎实的静态链或受控配置源干预。同时继续 cfmd/MTD
+等 runtime intervention、把 MIPS route-caller 推理扩展到更多架构、完善复杂
+JS token/签名，并寻找新的 profile-less 固件；继续如实区分 no-crash 与安全。

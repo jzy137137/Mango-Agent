@@ -35,6 +35,18 @@ PAYLOADS: dict[str, list[str]] = {
 DEFAULT_PAYLOAD = ["A" * 512, ";id;"]
 COMMAND_CATEGORIES = {"ci", "cmd", "cmdi"}
 
+_FORMAT_ARG_INDEX = {
+    "printf": 0, "vprintf": 0,
+    "sprintf": 1, "vsprintf": 1,
+    "snprintf": 2, "vsnprintf": 2,
+    "fprintf": 1, "syslog": 1,
+}
+# Stack-overflow payloads never contain format conversions, so a sprintf
+# whose *format argument* is request-controlled would be tested with plain
+# 'A' bytes and always look like no-crash.  The first payload deliberately
+# supplies more %s conversions than the call has real variadic arguments.
+FORMAT_STRING_PAYLOADS = ["%s" * 32, "%08x." * 32]
+
 
 def is_command_category(category) -> bool:
     return str(category or "").strip().lower() in COMMAND_CATEGORIES
@@ -83,6 +95,20 @@ def payloads(sink_category: str) -> list[str]:
     if key == "cmdi":
         key = "ci"
     return PAYLOADS.get(key, DEFAULT_PAYLOAD)
+
+
+def source_is_format_argument(chain: dict) -> bool:
+    """True when the tainted source feeds a printf-family format position."""
+    sink = chain.get("sink")
+    if isinstance(sink, dict):
+        api = str(sink.get("api") or "")
+        index = sink.get("argument_index")
+    else:
+        # adapt_chain flattens the sink API to a string.
+        api = str(sink or "")
+        index = chain.get("argument_index")
+    fmt_index = _FORMAT_ARG_INDEX.get(api.strip().lower())
+    return fmt_index is not None and index == fmt_index
 
 
 def function_request_fields(chains) -> list[str]:
@@ -507,6 +533,7 @@ def adapt_chain(chain: dict, function: str, address: str = "", page_params=None,
         "sink": str(sink.get("api") or ""),
         "sink_category": str(sink.get("sink_category") or "bof"),
         "sink_args": " ".join(str(item) for item in (sink.get("arguments") or [])),
+        "argument_index": sink.get("argument_index"),
         "page_params": list(page_params or []),
         "chain_index": chain.get("chain_index"),
         "guard_bypass": chain.get("guard_bypass") or {},
@@ -631,6 +658,12 @@ def build_requests(chain: dict, endpoint: dict | None = None,
                 prefix=required_prefix)
         else:
             values = payloads(category)
+    if (not is_command_category(category)
+            and channel not in ("action_param", "multipart")
+            and source_is_format_argument(chain)):
+        # Append so the existing BOF payload order (and the first request that
+        # already confirms those crashes) stays unchanged.
+        values = list(values) + list(FORMAT_STRING_PAYLOADS)
 
     if channel == "header":
         param = header

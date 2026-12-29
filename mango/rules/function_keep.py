@@ -234,7 +234,7 @@ def _chain_priority(chain):
     return score, reasons
 
 
-def dynamic_queue(results, chains=None, limit=2):
+def dynamic_queue(results, chains=None, limit=2, include_review=False):
     """Chain-level dynamic queue: a few best chains per kept function.
 
     A function-level keep alone cannot be turned into a PoC; the queue carries
@@ -243,8 +243,9 @@ def dynamic_queue(results, chains=None, limit=2):
     """
     queue = []
     limit = max(1, int(limit or 1))
+    allowed = ("keep", "review") if include_review else ("keep",)
     for result in results:
-        if result["decision"] != "keep":
+        if result.get("decision") not in allowed:
             continue
         ranked = []
         if chains:

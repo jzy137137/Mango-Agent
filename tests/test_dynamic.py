@@ -250,6 +250,34 @@ class TestPocBuild(unittest.TestCase):
             'sprintf(v6, "%s.%s.%s.%s", v10, v11, v12, "0");')
         self.assertIsNone(poc_build.guard_hints(chain)["delimited"])
 
+    def test_format_controlled_sprintf_appends_format_string_payloads(self):
+        fmt_chain = chain(source_args=["a1", '"wifi_chkHz"', '"0"'],
+                          sink="sprintf")
+        fmt_chain["sink"].update({
+            "arguments": ["v7", "Var", "v16", "v17"], "argument_index": 1})
+        adapted = poc_build.adapt_chain(
+            fmt_chain, "fromSetWirelessRepeat", "0x45d628")
+        self.assertTrue(poc_build.source_is_format_argument(adapted))
+        requests = poc_build.build_requests(
+            adapted, {"uri": "WifiExtraSet", "params": []}, port=80)
+        values = [request["value"] for request in requests]
+        self.assertEqual(values[:5], ["A" * 64, "A" * 200, "A" * 512,
+                                      "A" * 1024, "A" * 2048])
+        self.assertIn("%s" * 32, values)
+        self.assertIn("%08x." * 32, values)
+
+    def test_sprintf_value_argument_does_not_add_format_payloads(self):
+        value_chain = chain(source_args=["a1", '"wl_mode"', '"0"'],
+                            sink="sprintf")
+        value_chain["sink"].update({
+            "arguments": ["a1", "v7", "Var"], "argument_index": 2})
+        adapted = poc_build.adapt_chain(
+            value_chain, "fromSetWirelessRepeat", "0x45d628")
+        self.assertFalse(poc_build.source_is_format_argument(adapted))
+        requests = poc_build.build_requests(
+            adapted, {"uri": "WifiExtraSet", "params": []}, port=80)
+        self.assertNotIn("%s" * 32, [request["value"] for request in requests])
+
     def test_helper_tokens_and_page_fields_add_time_precondition(self):
         guarded = chain("websGetVar", source_args=[], sink="strcpy")
         guarded["source"]["source_param"] = "deviceId"
@@ -1243,6 +1271,47 @@ class TestQueueRefresh(unittest.TestCase):
         selected, skipped = dynamic_runner._queue_chains(report, None)
         self.assertEqual([item["queue"]["chain_index"] for item in selected], [1, 0])
         self.assertEqual(skipped, [])
+
+    def test_review_candidate_with_found_endpoint_selects_ranked_chains(self):
+        source = {"api": "websGetVar", "kind": "external_direct",
+                  "source_param": "wifi_chkHz"}
+        fmt = {
+            "source": source,
+            "sink": {"api": "sprintf", "arguments": ["v7", "Var"],
+                     "via": "Var", "argument_index": 1,
+                     "sink_category": "bof"},
+            "guard": "", "memory_write": {"destination": {"name": "v7"}},
+        }
+        copy_chain = {
+            "source": source,
+            "sink": {"api": "strcpy", "arguments": ["g", "v"],
+                     "via": "v", "argument_index": 1,
+                     "sink_category": "bof"},
+            "guard": "", "memory_write": {"destination": {"name": "g"}},
+        }
+        report = {
+            "function": "fromSetWirelessRepeat", "address": "0x45d628",
+            "flow": {"chains": [fmt, copy_chain]},
+            "dynamic_queue": [],
+            "keep": {"function": "fromSetWirelessRepeat",
+                     "address": "0x45d628", "decision": "review",
+                     "keep_count": 2, "chains": [
+                         {"chain_index": 0, "decision": "keep"},
+                         {"chain_index": 1, "decision": "keep"}]},
+            "endpoints": [{
+                "endpoint": "WifiExtraSet",
+                "handler": "fromSetWirelessRepeat",
+                "handler_address": "0x45d628",
+                "method": "registration",
+                "mapping_status": "found"}],
+        }
+        selected, skipped = dynamic_runner._queue_chains(
+            report, None, allow_review=True)
+        self.assertEqual([item["queue"]["chain_index"] for item in selected],
+                         [1, 0])
+        self.assertEqual(skipped, [])
+        report["endpoints"][0]["mapping_status"] = "candidate"
+        self.assertFalse(dynamic_runner._review_endpoint(report))
 
 
 if __name__ == "__main__":

@@ -11,6 +11,43 @@ from mango.dynamic import auto_loop
 SCHEMA = "mango-auto-batch/1"
 
 
+def review_candidate(report: dict) -> bool:
+    """空 dynamic_queue 的 review 函数是否是一个可动态验证的候选。
+
+    Study 会把 wrapper 介导、静态尚未确认溢出的链保留在函数级 ``review``，
+    而不是 ``keep``。动态验证正是确认这类候选的手段，但前提是有明确映射
+    到该 handler 的 HTTP endpoint，且至少一条 kept 链的源可被请求控制。
+    """
+    keep = report.get("keep") or {}
+    if keep.get("decision") != "review" or not keep.get("keep_count"):
+        return False
+    chains = (report.get("flow") or {}).get("chains") or []
+    controllable = False
+    for item in keep.get("chains") or []:
+        if item.get("decision") != "keep":
+            continue
+        index = item.get("chain_index")
+        if not isinstance(index, int) or not 0 <= index < len(chains):
+            continue
+        source = chains[index].get("source") or {}
+        if str(source.get("kind") or "") not in ("", "configuration_unverified"):
+            controllable = True
+            break
+    if not controllable:
+        return False
+    try:
+        from mango.dynamic import poc_build
+        endpoint = poc_build.endpoint_for(
+            report.get("endpoints") or [],
+            str(report.get("function") or ""),
+            str(report.get("address") or ""))
+    except Exception:                                       # noqa: BLE001
+        return False
+    mapping = endpoint.get("mapping") or {}
+    return bool(endpoint.get("uri")
+                and mapping.get("mapping_status") == "found")
+
+
 def _truth_metrics(records: list[dict], truth_path) -> dict:
     truth = json.loads(Path(truth_path).read_text(encoding="utf-8"))
     names = {str(name).lower() for name in (truth.get("functions") or {})}
@@ -80,6 +117,20 @@ def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
         if limit is not None and len(records) >= limit:
             break
         queue = report.get("dynamic_queue") or []
+        run_review = False
+        if not queue and review_candidate(report):
+            try:
+                from mango.rules import function_keep
+                queue = function_keep.dynamic_queue(
+                    [report.get("keep") or {}],
+                    (report.get("flow") or {}).get("chains") or [], 2,
+                    include_review=True)
+            except Exception:                               # noqa: BLE001
+                queue = []
+            run_review = bool(queue)
+            if run_review:
+                log(f"[auto-batch] {function}: review candidate with mapped "
+                    f"endpoint; testing {len(queue)} kept chains")
         if not queue:
             records.append({"folder": folder.name, "function": function,
                             "status": "skipped_no_queue"})
@@ -107,10 +158,13 @@ def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
         t0 = time.monotonic()
         log(f"[auto-batch] {function}: run ({len(queue)} queued chains)")
         try:
+            dynamic_kwargs = {"binary": binary} if binary else {}
+            if run_review:
+                dynamic_kwargs["review_queue"] = True
             result = auto_loop.run_for_folder(
                 folder, rootfs=rootfs, run_dynamic=run_dynamic, log=log,
                 auto_endpoint=auto_endpoint,
-                dynamic_kwargs=({"binary": binary} if binary else None),
+                dynamic_kwargs=dynamic_kwargs,
                 knowledge_path=knowledge_path)
             rec = {"folder": folder.name, "function": function,
                    "status": result.get("status"),
@@ -126,6 +180,8 @@ def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
                    "error": f"{type(exc).__name__}: {exc}"}
             log(f"[auto-batch] {function}: ERROR {rec['error']}")
         rec["queue_chains"] = len(queue)
+        if run_review:
+            rec["queue_source"] = "review-candidate"
         records.append(rec)
         checkpoint()
 

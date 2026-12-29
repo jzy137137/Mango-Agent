@@ -243,11 +243,15 @@ def discover_runtime_adapter(rootfs, config_path, *, log=print,
 
 
 def _queued_folders(reports: Path) -> list[Path]:
+    from mango.dynamic import auto_batch
     folders = []
     for folder in sorted(p for p in reports.iterdir()
                          if p.is_dir() and (p / "report.json").is_file()):
         report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
-        if report.get("dynamic_queue"):
+        # Review candidates with an explicit mapped endpoint have no queue in
+        # older Study reports, but dynamic validation is how they get
+        # confirmed.  Helpers without an endpoint stay excluded.
+        if report.get("dynamic_queue") or auto_batch.review_candidate(report):
             folders.append(folder)
     return folders
 
@@ -342,6 +346,7 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                 run_dynamic=True, auto_endpoint=auto_endpoint,
                 dynamic_kwargs={
                     "binary": str(Path(binary).resolve()), "arch": arch,
+                    "review_queue": True,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
@@ -441,6 +446,7 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                 run_dynamic=True, auto_endpoint=auto_endpoint,
                 dynamic_kwargs={
                     "binary": str(Path(binary).resolve()), "arch": arch,
+                    "review_queue": True,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
@@ -532,6 +538,7 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                 run_dynamic=True, auto_endpoint=auto_endpoint,
                 dynamic_kwargs={
                     "binary": str(Path(binary).resolve()), "arch": arch,
+                    "review_queue": True,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,

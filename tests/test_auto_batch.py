@@ -79,6 +79,77 @@ class TestAutoBatch(unittest.TestCase):
             self.assertIn("truth_error", summary)
             self.assertTrue((root / "auto-batch-summary.json").is_file())
 
+    def _review_report(self, mapping_status="found"):
+        return {
+            "function": "fromSetWirelessRepeat",
+            "address": "0x45d628",
+            "flow": {"chains": [{
+                "source": {"api": "websGetVar", "kind": "external_direct",
+                           "source_param": "wifi_chkHz"},
+                "sink": {"api": "sprintf", "wrapper": "sub_45C134",
+                         "sink_category": "bof", "via": "Var"},
+                "guard": "v7 = websGetVar(a1, \"wl_mode\", \"ap\");",
+                "memory_write": {"destination": {"name": "v7"}}}]},
+            "keep": {"function": "fromSetWirelessRepeat",
+                     "address": "0x45d628", "decision": "review",
+                     "keep_count": 1, "confirmed": False,
+                     "chains": [{"chain_index": 0, "decision": "keep"}]},
+            "endpoints": [{
+                "endpoint": "WifiExtraSet",
+                "handler": "fromSetWirelessRepeat",
+                "handler_address": "0x45d628",
+                "method": "registration",
+                "mapping_status": mapping_status}],
+            "dynamic_queue": [],
+        }
+
+    def test_review_candidate_requires_found_endpoint(self):
+        self.assertTrue(auto_batch.review_candidate(self._review_report()))
+        self.assertFalse(auto_batch.review_candidate(
+            self._review_report(mapping_status="candidate")))
+        report = self._review_report()
+        report["keep"]["decision"] = "keep"
+        self.assertFalse(auto_batch.review_candidate(report))
+
+    def test_review_candidate_without_endpoint_does_not_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "reports"
+            folder = root / "C0004"
+            folder.mkdir(parents=True)
+            report = self._review_report()
+            report["endpoints"] = []
+            (folder / "report.json").write_text(json.dumps(report))
+            with mock.patch.object(auto_batch.auto_loop, "run_for_folder") as run:
+                summary = auto_batch.run_batch(
+                    root, rootfs=tmp, log=lambda *a: None)
+            run.assert_not_called()
+            self.assertEqual(summary["records"][0]["status"],
+                             "skipped_no_queue")
+
+    def test_review_candidate_with_endpoint_runs_with_review_queue(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "reports"
+            folder = root / "C0004"
+            folder.mkdir(parents=True)
+            (folder / "report.json").write_text(
+                json.dumps(self._review_report()))
+            with mock.patch.object(auto_batch.auto_loop, "run_for_folder",
+                                   return_value={
+                                       "status": "no_positive",
+                                       "dynamic_verdicts": {
+                                           "dynamic_no_crash": 1},
+                                       "positive_chains": [],
+                                       "dynamic_ran": True,
+                                       "environment": {}}) as run:
+                summary = auto_batch.run_batch(
+                    root, rootfs=tmp, log=lambda *a: None)
+            self.assertTrue(run.call_args.kwargs["dynamic_kwargs"]
+                            .get("review_queue"))
+            record = summary["records"][0]
+            self.assertEqual(record["status"], "no_positive")
+            self.assertEqual(record["queue_source"], "review-candidate")
+            self.assertEqual(record["queue_chains"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

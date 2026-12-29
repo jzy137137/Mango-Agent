@@ -948,7 +948,23 @@ def _wait_any_named_effect(rootfs: str, names, timeout: float = 3.0):
         time.sleep(0.1)
 
 
-def _queue_chains(report: dict, only: str | None) -> tuple[list[dict], list[dict]]:
+def _review_endpoint(report: dict) -> bool:
+    """review 函数只有在明确映射到 HTTP handler 时才值得动态验证。"""
+    try:
+        from mango.dynamic import poc_build
+        endpoint = poc_build.endpoint_for(
+            report.get("endpoints") or [],
+            str(report.get("function") or ""),
+            str(report.get("address") or ""))
+    except Exception:                                       # noqa: BLE001
+        return False
+    mapping = endpoint.get("mapping") or {}
+    return bool(endpoint.get("uri")
+                and mapping.get("mapping_status") == "found")
+
+
+def _queue_chains(report: dict, only: str | None,
+                  allow_review: bool = False) -> tuple[list[dict], list[dict]]:
     """从 dynamic_queue / keep 里取待验证的链；配置源无法用 HTTP 控制，跳过。"""
     chains = (report.get("flow") or {}).get("chains") or []
     queue = report.get("dynamic_queue")
@@ -982,6 +998,20 @@ def _queue_chains(report: dict, only: str | None) -> tuple[list[dict], list[dict
                 refreshed = []
             if refreshed:
                 queue = refreshed
+    if (not queue and allow_review
+            and keep.get("decision") == "review"
+            and keep.get("keep_count") and _review_endpoint(report)):
+        # Study keeps wrapper-mediated chains at function-level "review" when
+        # the overflow is not confirmed statically; dynamic validation is how
+        # such a candidate gets confirmed.  Require an explicit mapped
+        # endpoint so helpers without an HTTP entry point stay untouched.
+        try:
+            from mango.rules import function_keep
+            queue = function_keep.dynamic_queue(
+                [keep], chains, max(1, min(2, len(chains))),
+                include_review=True)
+        except Exception:                                   # noqa: BLE001
+            queue = []
     if not queue:
         decisions = (report.get("keep") or {}).get("chains") or []
         queue = [{"chain_index": item.get("chain_index"),
@@ -1071,6 +1101,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
               external_service: bool = False,
               multicast_interface: str | None = None,
               child_signal_monitor: bool = False,
+              review_queue: bool = False,
               log=print) -> dict:
     """跑一轮动态验证，返回结果（不写文件）。"""
     if type(max_payloads) is not int or max_payloads < 1:
@@ -1110,7 +1141,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
     if expected and expected != actual and not allow_stale:
         raise ValueError("二进制哈希与报告不一致：把 A 版本的链打给 B 版本，"
                          "「没崩」会变成最坏的结论。确认后加 --allow-stale")
-    selected, skipped = _queue_chains(report, only)
+    selected, skipped = _queue_chains(report, only, allow_review=review_queue)
     if not selected:
         if skipped:
             raise ValueError(f"没有可验证的外部输入链；跳过了 {len(skipped)} 条配置源链"
