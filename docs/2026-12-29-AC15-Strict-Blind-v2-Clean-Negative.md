@@ -2,6 +2,13 @@
 
 日期：2026-12-29。
 
+> **Round 39 更正**：本 v2 “缺 nvram shim/seed 导致 httpd/cfmd rc=1”的结论
+> 无效。Windows staging 打包丢失了可执行位和 `libz.so.1` soname；恢复
+> `chmod +x` 与 `lib/libz.so.1` 后，cfmd 能启动并产生 `/var/cfm_socket`，
+> httpd 日志显示监听 192.168.0.1，但 `wait_port 80 @ 192.168.0.1` 仍超时，
+> cfmd 日志反复出现 segv/reboot。见
+> `docs/2026-12-29-AC15-Strict-Blind-v4-Clean-Partial.md`。
+
 在释放 VM 磁盘并修复远端临时文件残留后，用一份**未注入 nvram shim/数据的
 干净 AC15 rootfs** 重跑 strict profile-less：
 

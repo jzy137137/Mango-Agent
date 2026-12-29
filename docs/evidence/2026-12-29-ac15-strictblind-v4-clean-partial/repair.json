@@ -1,0 +1,1742 @@
+{
+  "status": "duplicate_adapter",
+  "rounds": 3,
+  "elapsed_s": 35.2,
+  "adapter": {
+    "name": "tenda_http_bootstrap_auth",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_http_root",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "host": "192.168.0.1",
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create the runtime directories required by the startup script and HTTP service.",
+        "preconditions": [],
+        "effect": "Runtime directories exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/media"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/upan"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/dev/pts"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/ppp"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/mdev.conf",
+          "/etc/nginx/conf/nginx_init.sh"
+        ]
+      },
+      {
+        "name": "copy_runtime_files",
+        "description": "Copy read-only etc and webroot trees into their runtime locations.",
+        "preconditions": [
+          "Runtime directories exist."
+        ],
+        "effect": "Runtime /etc and /webroot contain firmware files.",
+        "steps": [
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc_ro",
+              "dst": "/etc"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/webroot_ro",
+              "dst": "/webroot"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/mdev.conf",
+          "/etc/nginx/conf/nginx_init.sh"
+        ]
+      },
+      {
+        "name": "install_qemu",
+        "description": "Install the matching ARM static QEMU binary for chroot execution.",
+        "preconditions": [],
+        "effect": "/qemu-arm-static is available.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          }
+        ],
+        "evidence": [
+          "bin/busybox",
+          "bin/httpd",
+          "bin/dhttpd"
+        ]
+      },
+      {
+        "name": "start_http_service",
+        "description": "Create the LAN interface, start the cfmd dependency, then start the main HTTP service and wait for its port.",
+        "preconditions": [
+          "Runtime directories exist.",
+          "Runtime /etc and /webroot are populated.",
+          "/qemu-arm-static is installed."
+        ],
+        "effect": "The HTTP service is started and listening on 192.168.0.1:80.",
+        "steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.1/24"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/cfmd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/cfm_socket",
+              "timeout": 20
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/httpd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/nginx/conf/nginx_init.sh",
+          "etc_ro/init.d/rcS",
+          "bin/httpd",
+          "bin/cfmd"
+        ]
+      },
+      {
+        "name": "authenticate_http",
+        "description": "Submit the observed login form using the page-declared default credentials and MD5 password transform.",
+        "preconditions": [
+          "The HTTP service is listening on 192.168.0.1:80."
+        ],
+        "effect": "An authenticated HTTP request is attempted.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/login/Auth",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "webroot_ro/js/login.js",
+          "webroot_ro/login.html",
+          "webroot_ro/loginerr.html"
+        ]
+      }
+    ],
+    "other": {},
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "tenda_http_bootstrap_auth",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_http_root",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create the runtime directories required by the startup script and HTTP service.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/media"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/webroot"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/iproute"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/upan"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/dev/pts"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/ppp"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/mdev.conf",
+              "/etc/nginx/conf/nginx_init.sh"
+            ]
+          },
+          {
+            "name": "copy_runtime_files",
+            "description": "Copy read-only etc and webroot trees into their runtime locations.",
+            "preconditions": [
+              "Runtime directories exist."
+            ],
+            "effect": "Runtime /etc and /webroot contain firmware files.",
+            "steps": [
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/etc_ro",
+                  "dst": "/etc"
+                }
+              },
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/webroot_ro",
+                  "dst": "/webroot"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/mdev.conf",
+              "/etc/nginx/conf/nginx_init.sh"
+            ]
+          },
+          {
+            "name": "install_qemu",
+            "description": "Install the matching ARM static QEMU binary for chroot execution.",
+            "preconditions": [],
+            "effect": "/qemu-arm-static is available.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              }
+            ],
+            "evidence": [
+              "bin/busybox",
+              "bin/httpd",
+              "bin/dhttpd"
+            ]
+          },
+          {
+            "name": "start_http_service",
+            "description": "Run the observed nginx initialization script to start the main HTTP service.",
+            "preconditions": [
+              "Runtime directories exist.",
+              "Runtime /etc and /webroot are populated.",
+              "/qemu-arm-static is installed."
+            ],
+            "effect": "The HTTP service is started.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "sh",
+                    "/etc/nginx/conf/nginx_init.sh"
+                  ],
+                  "env": {
+                    "PATH": "/sbin:/bin:/usr/sbin:/usr/bin/"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/nginx/conf/nginx_init.sh",
+              "etc_ro/init.d/rcS",
+              "bin/httpd"
+            ]
+          },
+          {
+            "name": "authenticate_http",
+            "description": "Submit the observed login form using the page-declared default credentials and MD5 password transform.",
+            "preconditions": [
+              "The HTTP service is listening on port 80."
+            ],
+            "effect": "An authenticated HTTP request is attempted.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/login/Auth",
+                  "port": 80,
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "webroot_ro/js/login.js",
+              "webroot_ro/login.html",
+              "webroot_ro/loginerr.html"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.7,
+        "failed_action": "start_http_service",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/media"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/media"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/webroot"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 4,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/iproute"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 5,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 6,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/upan"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/upan"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 7,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/dev/pts"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/dev/pts"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 8,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/ppp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/ppp"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "copy_runtime_files",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/etc_ro",
+                "dst": "/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/etc_ro",
+              "dst": "/etc",
+              "files_after": 36
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "copy_runtime_files",
+            "step_index": 1,
+            "step": {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/webroot_ro",
+                "dst": "/webroot"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/webroot_ro",
+              "dst": "/webroot",
+              "files_after": 419
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "install_qemu",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_http_service",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "sh",
+                  "/etc/nginx/conf/nginx_init.sh"
+                ],
+                "env": {
+                  "PATH": "/sbin:/bin:/usr/sbin:/usr/bin/"
+                }
+              }
+            },
+            "result": {
+              "ok": false,
+              "pid": 119849,
+              "returncode": 1,
+              "daemonized": false,
+              "output": ""
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 119849,
+            "returncode": 1,
+            "output": ""
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"{'ok': False, 'pid': 119849, 'returncode': 1, 'daemonized': False, 'output': ''}\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "repeated_signature": false,
+      "runtime_probe": {
+        "status": "profile_proposed",
+        "id": "probe-275001474b",
+        "source": "runtime_probe_agent_v0",
+        "trigger": {
+          "fault_types": [
+            "unclassified"
+          ],
+          "specialist": "GenericExpert",
+          "blockers": [
+            {
+              "kind": "unclassified",
+              "resource": "start_process",
+              "evidence": "step failed: returncode=1"
+            }
+          ]
+        },
+        "evidence": [
+          "init/profile cp hint: /etc_ro",
+          "init/profile cp hint: /webroot_ro",
+          "daemons referenced by server: cfmd",
+          "LAN address evidence: 192.168.0.1"
+        ],
+        "probe_steps": [
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc_ro",
+              "dst": "/etc"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/webroot_ro",
+              "dst": "/webroot"
+            }
+          },
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.1/24"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/cfmd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/cfm_socket",
+              "timeout": 20
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/httpd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/main.html",
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          }
+        ],
+        "notes": [
+          "init/profile cp hint: /etc_ro",
+          "init/profile cp hint: /webroot_ro",
+          "daemons referenced by server: cfmd",
+          "LAN address evidence: 192.168.0.1",
+          "Start these daemons before the HTTP server: cfmd; use QEMU_SET_ENV=LD_PRELOAD=/lib/libnvram_shim.so when the shim exists.",
+          "HTTP server listens on 192.168.0.1; wait_port/http_request need host=192.168.0.1."
+        ],
+        "host_assets": [],
+        "caveat": "deterministic rootfs-derived candidates; not verified ground truth",
+        "missing_critical_steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.1/24"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/cfmd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/cfm_socket",
+              "timeout": 20
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/httpd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          }
+        ]
+      },
+      "repair_change": {
+        "changed_fields": [
+          "actions",
+          "probe"
+        ],
+        "changed_actions": [
+          "authenticate_http",
+          "start_http_service"
+        ],
+        "single_point": false
+      }
+    },
+    {
+      "round": 2,
+      "adapter": {
+        "name": "tenda_http_bootstrap_auth",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_http_root",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create the runtime directories required by the startup script and HTTP service.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/media"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/webroot"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/iproute"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/upan"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/dev/pts"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/ppp"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/mdev.conf",
+              "/etc/nginx/conf/nginx_init.sh"
+            ]
+          },
+          {
+            "name": "copy_runtime_files",
+            "description": "Copy read-only etc and webroot trees into their runtime locations.",
+            "preconditions": [
+              "Runtime directories exist."
+            ],
+            "effect": "Runtime /etc and /webroot contain firmware files.",
+            "steps": [
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/etc_ro",
+                  "dst": "/etc"
+                }
+              },
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/webroot_ro",
+                  "dst": "/webroot"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/mdev.conf",
+              "/etc/nginx/conf/nginx_init.sh"
+            ]
+          },
+          {
+            "name": "install_qemu",
+            "description": "Install the matching ARM static QEMU binary for chroot execution.",
+            "preconditions": [],
+            "effect": "/qemu-arm-static is available.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              }
+            ],
+            "evidence": [
+              "bin/busybox",
+              "bin/httpd",
+              "bin/dhttpd"
+            ]
+          },
+          {
+            "name": "start_http_service",
+            "description": "Create the LAN interface, start the cfmd dependency, then start the main HTTP service and wait for its port.",
+            "preconditions": [
+              "Runtime directories exist.",
+              "Runtime /etc and /webroot are populated.",
+              "/qemu-arm-static is installed."
+            ],
+            "effect": "The HTTP service is started and listening on 192.168.0.1:80.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.0.1/24"
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/cfmd"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_path",
+                "args": {
+                  "path": "/var/cfm_socket",
+                  "timeout": 20
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/httpd"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/nginx/conf/nginx_init.sh",
+              "etc_ro/init.d/rcS",
+              "bin/httpd",
+              "bin/cfmd"
+            ]
+          },
+          {
+            "name": "authenticate_http",
+            "description": "Submit the observed login form using the page-declared default credentials and MD5 password transform.",
+            "preconditions": [
+              "The HTTP service is listening on 192.168.0.1:80."
+            ],
+            "effect": "An authenticated HTTP request is attempted.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/login/Auth",
+                  "port": 80,
+                  "host": "192.168.0.1",
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "webroot_ro/js/login.js",
+              "webroot_ro/login.html",
+              "webroot_ro/loginerr.html"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 11.7,
+        "failed_action": "start_http_service",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/media"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/media"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/webroot"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 4,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/iproute"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 5,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 6,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/upan"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/upan"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 7,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/dev/pts"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/dev/pts"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 8,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/ppp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/ppp"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "copy_runtime_files",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/etc_ro",
+                "dst": "/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/etc_ro",
+              "dst": "/etc",
+              "files_after": 36
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "copy_runtime_files",
+            "step_index": 1,
+            "step": {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/webroot_ro",
+                "dst": "/webroot"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/webroot_ro",
+              "dst": "/webroot",
+              "files_after": 419
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "install_qemu",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_http_service",
+            "step_index": 0,
+            "step": {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br0",
+                "cidr": "192.168.0.1/24"
+              }
+            },
+            "result": {
+              "ok": true,
+              "interface": "br0",
+              "cidr": "192.168.0.1/24",
+              "created": false
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_http_service",
+            "step_index": 1,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/bin/cfmd"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 119979,
+              "log": "/tmp/adapter-proc-l0vb_ft3.log"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_http_service",
+            "step_index": 2,
+            "step": {
+              "kind": "wait_path",
+              "args": {
+                "path": "/var/cfm_socket",
+                "timeout": 20
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/cfm_socket"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_http_service",
+            "step_index": 3,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/bin/httpd"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 120068,
+              "log": "/tmp/adapter-proc-stp6grm1.log"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_http_service",
+            "step_index": 4,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.0.1"
+              }
+            },
+            "result": {
+              "ok": false,
+              "port": 80,
+              "error": "port timed out"
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 119979,
+            "returncode": 0,
+            "output": "****************************\n\n************************************************\n**cfmd recv segv signals and reboot the system**\n************************************************\n\n************************************************\n**cfmd recv segv signals and reboot the system**\n************************************************\n\n************************************************\n**cfmd recv segv signals and reboot the system**\n************************************************\n\n************************************************\n**cfmd recv segv signals and reboot the system**\n************************************************\n\n************************************************\n**cfmd recv segv signals and reboot the system**\n************************************************\ncfmd -> Term_Sig_entry [15]...\n"
+          },
+          {
+            "pid": 120068,
+            "returncode": -9,
+            "output": "connect: Connection refused\nconnect: Connection refused\nconnect: Connection refused\nconnect: Connection refused\nconnect: Connection refused\nconnect: Connection refused\nwebs: Listening for HTTP requests at address 192.168.0.1\n"
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+      "repeated_signature": false,
+      "runtime_probe": {
+        "status": "profile_proposed",
+        "id": "probe-275001474b",
+        "source": "runtime_probe_agent_v0",
+        "trigger": {
+          "fault_types": [
+            "waiting_port"
+          ],
+          "specialist": "NetworkExpert",
+          "blockers": [
+            {
+              "kind": "waiting_port",
+              "resource": "tcp:192.168.0.1:80",
+              "evidence": "port timed out"
+            }
+          ]
+        },
+        "evidence": [
+          "init/profile cp hint: /etc_ro",
+          "init/profile cp hint: /webroot_ro",
+          "daemons referenced by server: cfmd",
+          "LAN address evidence: 192.168.0.1"
+        ],
+        "probe_steps": [
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc_ro",
+              "dst": "/etc"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/webroot_ro",
+              "dst": "/webroot"
+            }
+          },
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.1/24"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/cfmd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/cfm_socket",
+              "timeout": 20
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/httpd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/main.html",
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          }
+        ],
+        "notes": [
+          "init/profile cp hint: /etc_ro",
+          "init/profile cp hint: /webroot_ro",
+          "daemons referenced by server: cfmd",
+          "LAN address evidence: 192.168.0.1",
+          "Start these daemons before the HTTP server: cfmd; use QEMU_SET_ENV=LD_PRELOAD=/lib/libnvram_shim.so when the shim exists.",
+          "HTTP server listens on 192.168.0.1; wait_port/http_request need host=192.168.0.1."
+        ],
+        "host_assets": [],
+        "caveat": "deterministic rootfs-derived candidates; not verified ground truth",
+        "missing_critical_steps": []
+      },
+      "repair_change": {
+        "changed_fields": [],
+        "changed_actions": [],
+        "single_point": false
+      }
+    },
+    {
+      "round": 3,
+      "adapter": {
+        "name": "tenda_http_bootstrap_auth",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_http_root",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create the runtime directories required by the startup script and HTTP service.",
+            "preconditions": [],
+            "effect": "Runtime directories exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/media"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/webroot"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/iproute"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc/upan"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/dev/pts"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/ppp"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/mdev.conf",
+              "/etc/nginx/conf/nginx_init.sh"
+            ]
+          },
+          {
+            "name": "copy_runtime_files",
+            "description": "Copy read-only etc and webroot trees into their runtime locations.",
+            "preconditions": [
+              "Runtime directories exist."
+            ],
+            "effect": "Runtime /etc and /webroot contain firmware files.",
+            "steps": [
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/etc_ro",
+                  "dst": "/etc"
+                }
+              },
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/webroot_ro",
+                  "dst": "/webroot"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/mdev.conf",
+              "/etc/nginx/conf/nginx_init.sh"
+            ]
+          },
+          {
+            "name": "install_qemu",
+            "description": "Install the matching ARM static QEMU binary for chroot execution.",
+            "preconditions": [],
+            "effect": "/qemu-arm-static is available.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              }
+            ],
+            "evidence": [
+              "bin/busybox",
+              "bin/httpd",
+              "bin/dhttpd"
+            ]
+          },
+          {
+            "name": "start_http_service",
+            "description": "Create the LAN interface, start the cfmd dependency, then start the main HTTP service and wait for its port.",
+            "preconditions": [
+              "Runtime directories exist.",
+              "Runtime /etc and /webroot are populated.",
+              "/qemu-arm-static is installed."
+            ],
+            "effect": "The HTTP service is started and listening on 192.168.0.1:80.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.0.1/24"
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/cfmd"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_path",
+                "args": {
+                  "path": "/var/cfm_socket",
+                  "timeout": 20
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/httpd"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/nginx/conf/nginx_init.sh",
+              "etc_ro/init.d/rcS",
+              "bin/httpd",
+              "bin/cfmd"
+            ]
+          },
+          {
+            "name": "authenticate_http",
+            "description": "Submit the observed login form using the page-declared default credentials and MD5 password transform.",
+            "preconditions": [
+              "The HTTP service is listening on 192.168.0.1:80."
+            ],
+            "effect": "An authenticated HTTP request is attempted.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/login/Auth",
+                  "port": 80,
+                  "host": "192.168.0.1",
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "webroot_ro/js/login.js",
+              "webroot_ro/login.html",
+              "webroot_ro/loginerr.html"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          }
+        ]
+      },
+      "duplicate_adapter": true
+    }
+  ],
+  "repair_history": [
+    {
+      "round": 1,
+      "failure_signature": "{\"detail\": \"{'ok': False, 'pid': 119849, 'returncode': 1, 'daemonized': False, 'output': ''}\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "failed_action": "start_http_service",
+      "status": "step_failed",
+      "repeated": false,
+      "runtime_probe": {
+        "id": "probe-275001474b",
+        "fault_types": [
+          "unclassified"
+        ],
+        "step_count": 8,
+        "missing_critical": 5,
+        "evidence": [
+          "init/profile cp hint: /etc_ro",
+          "init/profile cp hint: /webroot_ro",
+          "daemons referenced by server: cfmd",
+          "LAN address evidence: 192.168.0.1"
+        ]
+      },
+      "repair_change": {
+        "changed_fields": [
+          "actions",
+          "probe"
+        ],
+        "changed_actions": [
+          "authenticate_http",
+          "start_http_service"
+        ],
+        "single_point": false
+      }
+    },
+    {
+      "round": 2,
+      "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+      "failed_action": "start_http_service",
+      "status": "step_failed",
+      "repeated": false,
+      "runtime_probe": {
+        "id": "probe-275001474b",
+        "fault_types": [
+          "waiting_port"
+        ],
+        "step_count": 8,
+        "missing_critical": 0,
+        "evidence": [
+          "init/profile cp hint: /etc_ro",
+          "init/profile cp hint: /webroot_ro",
+          "daemons referenced by server: cfmd",
+          "LAN address evidence: 192.168.0.1"
+        ]
+      },
+      "repair_change": {
+        "changed_fields": [],
+        "changed_actions": [],
+        "single_point": false
+      }
+    },
+    {
+      "round": 3,
+      "duplicate_adapter": true
+    }
+  ]
+}

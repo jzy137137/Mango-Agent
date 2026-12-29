@@ -1,0 +1,951 @@
+{
+  "staged": {
+    "service_script": "etc_ro/init.d/rcS",
+    "text_chars": 1975,
+    "text_truncated": false,
+    "facts": {
+      "service_binary": null,
+      "library_paths": [],
+      "sourced_files": [],
+      "config_files": [
+        "/etc/mdev.conf",
+        "/etc/nginx/conf/nginx_init.sh"
+      ],
+      "runtime_dirs": [
+        "/var/",
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/var/etc/upan",
+        "/dev/pts",
+        "/var/ppp"
+      ],
+      "syscfg_keys": [],
+      "admin_auth_related": [],
+      "missing_paths": [
+        "/dev/pts",
+        "/var/run"
+      ],
+      "service_entrypoints": [
+        "cfmd &",
+        "udevd &",
+        "logserver &",
+        "tendaupload &",
+        "sh /etc/nginx/conf/nginx_init.sh",
+        "moniter &",
+        "telnetd &"
+      ],
+      "notes": [
+        "PATH is set to /sbin:/bin:/usr/sbin:/usr/bin/ and exported.",
+        "mount -t ramfs none /var/ is executed.",
+        "cp -rf /etc_ro/* /etc/ and cp -rf /webroot_ro/* /webroot/ are executed.",
+        "mount -a is executed.",
+        "mount -t ramfs /dev is executed; mkdir /dev/pts and mount -t devpts devpts /dev/pts follow.",
+        "mount -t tmpfs none /var/etc/upan -o size=2M is executed.",
+        "mdev -s is executed; /sbin/mdev is written to /proc/sys/kernel/hotplug.",
+        "mdev.conf rules are written for wds*, sd[a-z][0-9], -sd[a-z], sd[a-z], and .* invoking /etc/wds.sh, /usr/sbin/usb_up.sh, /usr/sbin/usb_down.sh, and /usr/sbin/IppPrint.sh.",
+        "Kernel modules insmod'ed: fastnat.ko, bm.ko, mac_filter.ko, privilege_ip.ko, qos.ko, url_filter.ko, loadbalance.ko, jnl.ko, ufsd.ko, fastnat_configure.ko (from /lib/modules/).",
+        "echo \"0 0 0 0\" > /proc/sys/kernel/printk is executed.",
+        "chmod +x /etc/mdev.conf is executed.",
+        "echo '' > /proc/sys/kernel/hotplug is executed after cfmd &.",
+        "nginx_init.sh is run only if /etc/nginx/conf/nginx_init.sh exists.",
+        "Commented-out lines reference /cfg, /usr/sbin/autoUsb.sh, /usr/sbin/DelUsb.sh, and /etc/hosts entry for cloud.tenda.com.cn."
+      ]
+    },
+    "other": {},
+    "status": "facts_extracted",
+    "elapsed_s": 4.8,
+    "briefing": {
+      "all_files_count": 679,
+      "init_scripts": [],
+      "dangling_symlinks": [],
+      "system_defaults_admin_lines": [],
+      "jnap_action_urls": [],
+      "rc_scripts": [],
+      "etc_ro_init_scripts": [
+        "etc_ro/init.d/rcS"
+      ],
+      "inittab_lines": [],
+      "inittab_sysinit_paths": [],
+      "startup_candidates": [
+        {
+          "path": "etc_ro/init.d/rcS",
+          "name": "rcS",
+          "sources": [
+            "alternate_init.d",
+            "etc_ro/init.d"
+          ],
+          "score": 11,
+          "reasons": [
+            "main-init-name",
+            "content:nginx",
+            "content:server",
+            "content:web"
+          ],
+          "exists": true
+        }
+      ],
+      "runtime_profiles": [],
+      "network_host_hints": [
+        {
+          "host": "10.10.10.10",
+          "source": "webroot_ro/default.cfg",
+          "key": "dns.ali.lanip",
+          "line": 134
+        },
+        {
+          "host": "192.168.10.1",
+          "source": "webroot_ro/default.cfg",
+          "key": "lan.gst.1.ip",
+          "line": 200
+        },
+        {
+          "host": "192.168.0.1",
+          "source": "webroot_ro/default.cfg",
+          "key": "lan.ip",
+          "line": 202
+        }
+      ],
+      "binary_http_hints": [
+        {
+          "path": "bin/alibaba_update",
+          "text": "killall -9 httpd"
+        },
+        {
+          "path": "bin/business_proc",
+          "text": "killall -9 httpd"
+        },
+        {
+          "path": "bin/cfmd",
+          "text": "httpd"
+        },
+        {
+          "path": "bin/cfmd",
+          "text": "%s %d: httpd boot failed, ret = %d"
+        },
+        {
+          "path": "bin/cfmd",
+          "text": "httpd"
+        },
+        {
+          "path": "bin/cfmd",
+          "text": "%s %d: httpd register success, register_pid = %d"
+        },
+        {
+          "path": "bin/cfmd",
+          "text": "_start_httpd"
+        },
+        {
+          "path": "bin/dhttpd",
+          "text": "killall -9 dhttpd"
+        },
+        {
+          "path": "bin/dhttpd",
+          "text": "httpd -> Term_Sig_entry [%d]..."
+        },
+        {
+          "path": "bin/dhttpd",
+          "text": "httpd -> Bad_Sig_entry [%d]..."
+        },
+        {
+          "path": "bin/httpd",
+          "text": "lan_wan_conflict_restart_dhttpd"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "httpd listen ip = %s port = %d"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "%s %d: httpd exception handle#######the socket is error, shutdown it, sock = %d###"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "[httpd][debug]----------------------------%s,%d"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "/etc/httpd.pid"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "httpd -> Term_Sig_entry [%d]..."
+        },
+        {
+          "path": "bin/httpd",
+          "text": "httpd -> Bad_Sig_entry [%d]..."
+        },
+        {
+          "path": "bin/httpd",
+          "text": "killall -9 httpd"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "/home/suse/Project/5.0_UGW/ac15_new/develop_svn2383/prod/httpd/11ac/cgi/upload.c"
+        },
+        {
+          "path": "bin/httpd",
+          "text": "[httpd] Device id is NULL!"
+        }
+      ],
+      "elf_arch_hints": [
+        {
+          "path": "bin/busybox",
+          "arch": "ARM-32-little-endian"
+        },
+        {
+          "path": "bin/dhttpd",
+          "arch": "ARM-32-little-endian"
+        },
+        {
+          "path": "bin/httpd",
+          "arch": "ARM-32-little-endian"
+        }
+      ],
+      "nvram_defaults": [
+        "bin/nvram",
+        "webroot_ro/nvram_default.cfg"
+      ],
+      "nvram_admin_lines": [],
+      "nvram_network_lines": [],
+      "login_page_candidates": [
+        "webroot_ro/login.html",
+        "webroot_ro/loginerr.html",
+        "webroot_ro/js/login.js"
+      ],
+      "login_form_hints": [],
+      "login_request_hints": [
+        {
+          "path": "webroot_ro/js/login.js",
+          "endpoint": "/login/Auth",
+          "method": "POST",
+          "fields": [
+            {
+              "name": "username",
+              "selector": "#username",
+              "transform": "",
+              "default": "admin"
+            },
+            {
+              "name": "password",
+              "selector": "#login-password",
+              "transform": "md5",
+              "default": "admin"
+            }
+          ],
+          "credentials": {
+            "username": "admin",
+            "password": "admin"
+          },
+          "evidence": [
+            "webroot_ro/js/login.js:186: var serviceUrl = '/login/Auth',",
+            "username: this.getUsername(),",
+            "password: hex_md5(this.getPassword())",
+            "webroot_ro/login.html: hidden username='admin'",
+            "webroot_ro/login.html: hidden password='admin'"
+          ],
+          "source_files": [
+            "webroot_ro/js/login.js",
+            "webroot_ro/login.html",
+            "webroot_ro/loginerr.html"
+          ],
+          "note": "static JS/HTML login-request observation; page defaults are candidates, not guaranteed credentials",
+          "suggested_body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3"
+        }
+      ]
+    },
+    "structured_context": {
+      "schema": "mango-structured-context/1",
+      "service_script": "etc_ro/init.d/rcS",
+      "architecture": [
+        {
+          "path": "bin/busybox",
+          "arch": "ARM-32-little-endian"
+        },
+        {
+          "path": "bin/dhttpd",
+          "arch": "ARM-32-little-endian"
+        },
+        {
+          "path": "bin/httpd",
+          "arch": "ARM-32-little-endian"
+        }
+      ],
+      "service_binary": null,
+      "library_paths": [],
+      "config_files": [
+        "/etc/mdev.conf",
+        "/etc/nginx/conf/nginx_init.sh"
+      ],
+      "runtime_dirs": [
+        "/var/",
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/var/etc/upan",
+        "/dev/pts",
+        "/var/ppp"
+      ],
+      "service_entrypoints": [
+        "cfmd &",
+        "udevd &",
+        "logserver &",
+        "tendaupload &",
+        "sh /etc/nginx/conf/nginx_init.sh",
+        "moniter &",
+        "telnetd &"
+      ],
+      "startup_classification": [
+        {
+          "line": "#! /bin/sh",
+          "class": "neutral"
+        },
+        {
+          "line": "PATH=/sbin:/bin:/usr/sbin:/usr/bin/",
+          "class": "neutral"
+        },
+        {
+          "line": "export PATH",
+          "class": "hardware"
+        },
+        {
+          "line": "mount -t ramfs none /var/",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/etc",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/media",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/webroot",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/etc/iproute",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/run",
+          "class": "neutral"
+        },
+        {
+          "line": "cp -rf /etc_ro/* /etc/",
+          "class": "neutral"
+        },
+        {
+          "line": "cp -rf /webroot_ro/* /webroot/",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/etc/upan",
+          "class": "neutral"
+        },
+        {
+          "line": "mount -a",
+          "class": "neutral"
+        },
+        {
+          "line": "mount -t ramfs /dev",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir /dev/pts",
+          "class": "neutral"
+        },
+        {
+          "line": "mount -t devpts devpts /dev/pts",
+          "class": "neutral"
+        },
+        {
+          "line": "mount -t tmpfs none /var/etc/upan -o size=2M",
+          "class": "neutral"
+        },
+        {
+          "line": "mdev -s",
+          "class": "hardware"
+        },
+        {
+          "line": "mkdir /var/run",
+          "class": "neutral"
+        },
+        {
+          "line": "#mount -t jffs2 /dev/mtdblock7 /cfg",
+          "class": "neutral"
+        },
+        {
+          "line": "echo '/sbin/mdev' > /proc/sys/kernel/hotplug",
+          "class": "hardware"
+        },
+        {
+          "line": "#echo 'sd[a-z][0-9] 0:0 0660 @/usr/sbin/autoUsb.sh $MDEV' >> /etc/mdev.conf",
+          "class": "neutral"
+        },
+        {
+          "line": "#echo 'sd[a-z] 0:0 0660 $/usr/sbin/DelUsb.sh $MDEV' >> /etc/mdev.conf",
+          "class": "neutral"
+        },
+        {
+          "line": "#echo 'lp[0-9] 0:0 0660 */usr/sbin/IppPrint.sh'>> /etc/mdev.conf",
+          "class": "neutral"
+        },
+        {
+          "line": "#wds rule start",
+          "class": "neutral"
+        },
+        {
+          "line": "echo 'wds*.* 0:0 0660 */etc/wds.sh $ACTION $INTERFACE' > /etc/mdev.conf",
+          "class": "hardware"
+        },
+        {
+          "line": "#wsd rule end",
+          "class": "neutral"
+        },
+        {
+          "line": "echo 'sd[a-z][0-9] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH' >> /etc/mdev.conf",
+          "class": "hardware"
+        },
+        {
+          "line": "echo '-sd[a-z] 0:0 0660 $/usr/sbin/usb_down.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+          "class": "hardware"
+        },
+        {
+          "line": "echo 'sd[a-z] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+          "class": "hardware"
+        },
+        {
+          "line": "echo '.* 0:0 0660 */usr/sbin/IppPrint.sh $ACTION $INTERFACE'>> /etc/mdev.conf",
+          "class": "hardware"
+        },
+        {
+          "line": "#echo '115.159.183.96 cloud.tenda.com.cn' >> /etc/hosts",
+          "class": "neutral"
+        },
+        {
+          "line": "mkdir -p /var/ppp",
+          "class": "neutral"
+        },
+        {
+          "line": "insmod /lib/modules/fastnat.ko ",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/bm.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "#insmod /lib/modules/ai.ko ",
+          "class": "neutral"
+        },
+        {
+          "line": "insmod /lib/modules/mac_filter.ko ",
+          "class": "hardware"
+        },
+        {
+          "line": "#insmod /lib/modules/ip_mac_bind.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "insmod /lib/modules/privilege_ip.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/qos.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/url_filter.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/loadbalance.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "echo \"0 0 0 0\">/proc/sys/kernel/printk",
+          "class": "neutral"
+        },
+        {
+          "line": "#insmod /lib/modules/app_filter.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "#insmod /lib/modules/port_filter.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "#insmod /lib/modules/arp_fence.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "#insmod /lib/modules/ddos_ip_fence.ko",
+          "class": "neutral"
+        },
+        {
+          "line": "insmod /lib/modules/jnl.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/ufsd.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "insmod /lib/modules/fastnat_configure.ko",
+          "class": "hardware"
+        },
+        {
+          "line": "chmod +x /etc/mdev.conf",
+          "class": "hardware"
+        },
+        {
+          "line": "cfmd &",
+          "class": "service_critical"
+        },
+        {
+          "line": "echo '' > /proc/sys/kernel/hotplug",
+          "class": "hardware"
+        },
+        {
+          "line": "udevd &",
+          "class": "neutral"
+        },
+        {
+          "line": "logserver &",
+          "class": "neutral"
+        },
+        {
+          "line": "tendaupload &",
+          "class": "neutral"
+        },
+        {
+          "line": "if [ -e /etc/nginx/conf/nginx_init.sh ]; then",
+          "class": "service_critical"
+        },
+        {
+          "line": "\tsh /etc/nginx/conf/nginx_init.sh",
+          "class": "service_critical"
+        },
+        {
+          "line": "fi",
+          "class": "neutral"
+        },
+        {
+          "line": "moniter &",
+          "class": "neutral"
+        },
+        {
+          "line": "telnetd &",
+          "class": "service_critical"
+        }
+      ],
+      "service_critical": [
+        {
+          "line": "cfmd &",
+          "class": "service_critical"
+        },
+        {
+          "line": "if [ -e /etc/nginx/conf/nginx_init.sh ]; then",
+          "class": "service_critical"
+        },
+        {
+          "line": "\tsh /etc/nginx/conf/nginx_init.sh",
+          "class": "service_critical"
+        },
+        {
+          "line": "telnetd &",
+          "class": "service_critical"
+        }
+      ],
+      "suppression_manifest": [
+        {
+          "line": "export PATH",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "mdev -s",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo '/sbin/mdev' > /proc/sys/kernel/hotplug",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo 'wds*.* 0:0 0660 */etc/wds.sh $ACTION $INTERFACE' > /etc/mdev.conf",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo 'sd[a-z][0-9] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH' >> /etc/mdev.conf",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo '-sd[a-z] 0:0 0660 $/usr/sbin/usb_down.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo 'sd[a-z] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo '.* 0:0 0660 */usr/sbin/IppPrint.sh $ACTION $INTERFACE'>> /etc/mdev.conf",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/fastnat.ko ",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/bm.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/mac_filter.ko ",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/privilege_ip.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/qos.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/url_filter.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/loadbalance.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/jnl.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/ufsd.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "insmod /lib/modules/fastnat_configure.ko",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "chmod +x /etc/mdev.conf",
+          "reason": "hardware-related keyword"
+        },
+        {
+          "line": "echo '' > /proc/sys/kernel/hotplug",
+          "reason": "hardware-related keyword"
+        }
+      ],
+      "notes": "Deterministic classification; service_critical takes precedence over hardware.",
+      "minimal_startup_plan": {
+        "schema": "mango-startup-plan/1",
+        "service_script": "etc_ro/init.d/rcS",
+        "script": "#!/bin/sh\n# Mango minimal startup plan (heuristic, not executed directly)\n# source: etc_ro/init.d/rcS\nPATH=/sbin:/bin:/usr/sbin:/usr/bin/\nmount -t ramfs none /var/\nmkdir -p /var/etc\nmkdir -p /var/media\nmkdir -p /var/webroot\nmkdir -p /var/etc/iproute\nmkdir -p /var/run\ncp -rf /etc_ro/* /etc/\ncp -rf /webroot_ro/* /webroot/\nmkdir -p /var/etc/upan\nmount -a\nmount -t ramfs /dev\nmkdir /dev/pts\nmount -t devpts devpts /dev/pts\nmount -t tmpfs none /var/etc/upan -o size=2M\nmkdir /var/run\nmkdir -p /var/ppp\necho \"0 0 0 0\">/proc/sys/kernel/printk\ncfmd &\nudevd &\nlogserver &\ntendaupload &\nif [ -e /etc/nginx/conf/nginx_init.sh ]; then\n\tsh /etc/nginx/conf/nginx_init.sh\nfi\nmoniter &\ntelnetd &\n",
+        "kept_lines": 27,
+        "suppressed_lines": 20,
+        "suppression_manifest": [
+          {
+            "line": "export PATH",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "mdev -s",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo '/sbin/mdev' > /proc/sys/kernel/hotplug",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo 'wds*.* 0:0 0660 */etc/wds.sh $ACTION $INTERFACE' > /etc/mdev.conf",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo 'sd[a-z][0-9] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH' >> /etc/mdev.conf",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo '-sd[a-z] 0:0 0660 $/usr/sbin/usb_down.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo 'sd[a-z] 0:0 0660 @/usr/sbin/usb_up.sh $MDEV $DEVPATH'>> /etc/mdev.conf",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo '.* 0:0 0660 */usr/sbin/IppPrint.sh $ACTION $INTERFACE'>> /etc/mdev.conf",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/fastnat.ko ",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/bm.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/mac_filter.ko ",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/privilege_ip.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/qos.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/url_filter.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/loadbalance.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/jnl.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/ufsd.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "insmod /lib/modules/fastnat_configure.ko",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "chmod +x /etc/mdev.conf",
+            "reason": "hardware-related keyword"
+          },
+          {
+            "line": "echo '' > /proc/sys/kernel/hotplug",
+            "reason": "hardware-related keyword"
+          }
+        ],
+        "execute": false,
+        "note": "Heuristic plan for AdapterComposer/AutoRepairLoop; hardware lines are suppressed and may be restored during repair."
+      },
+      "minimal_startup_script": "#!/bin/sh\n# Mango minimal startup plan (heuristic, not executed directly)\n# source: etc_ro/init.d/rcS\nPATH=/sbin:/bin:/usr/sbin:/usr/bin/\nmount -t ramfs none /var/\nmkdir -p /var/etc\nmkdir -p /var/media\nmkdir -p /var/webroot\nmkdir -p /var/etc/iproute\nmkdir -p /var/run\ncp -rf /etc_ro/* /etc/\ncp -rf /webroot_ro/* /webroot/\nmkdir -p /var/etc/upan\nmount -a\nmount -t ramfs /dev\nmkdir /dev/pts\nmount -t devpts devpts /dev/pts\nmount -t tmpfs none /var/etc/upan -o size=2M\nmkdir /var/run\nmkdir -p /var/ppp\necho \"0 0 0 0\">/proc/sys/kernel/printk\ncfmd &\nudevd &\nlogserver &\ntendaupload &\nif [ -e /etc/nginx/conf/nginx_init.sh ]; then\n\tsh /etc/nginx/conf/nginx_init.sh\nfi\nmoniter &\ntelnetd &\n"
+    }
+  },
+  "status": "adapter_proposed",
+  "adapter": {
+    "name": "tenda_http_bootstrap_auth",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_http_root",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create the runtime directories required by the startup script and HTTP service.",
+        "preconditions": [],
+        "effect": "Runtime directories exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/media"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/upan"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/dev/pts"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/ppp"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/mdev.conf",
+          "/etc/nginx/conf/nginx_init.sh"
+        ]
+      },
+      {
+        "name": "copy_runtime_files",
+        "description": "Copy read-only etc and webroot trees into their runtime locations.",
+        "preconditions": [
+          "Runtime directories exist."
+        ],
+        "effect": "Runtime /etc and /webroot contain firmware files.",
+        "steps": [
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc_ro",
+              "dst": "/etc"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/webroot_ro",
+              "dst": "/webroot"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/mdev.conf",
+          "/etc/nginx/conf/nginx_init.sh"
+        ]
+      },
+      {
+        "name": "install_qemu",
+        "description": "Install the matching ARM static QEMU binary for chroot execution.",
+        "preconditions": [],
+        "effect": "/qemu-arm-static is available.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          }
+        ],
+        "evidence": [
+          "bin/busybox",
+          "bin/httpd",
+          "bin/dhttpd"
+        ]
+      },
+      {
+        "name": "start_http_service",
+        "description": "Run the observed nginx initialization script to start the main HTTP service.",
+        "preconditions": [
+          "Runtime directories exist.",
+          "Runtime /etc and /webroot are populated.",
+          "/qemu-arm-static is installed."
+        ],
+        "effect": "The HTTP service is started.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "sh",
+                "/etc/nginx/conf/nginx_init.sh"
+              ],
+              "env": {
+                "PATH": "/sbin:/bin:/usr/sbin:/usr/bin/"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/nginx/conf/nginx_init.sh",
+          "etc_ro/init.d/rcS",
+          "bin/httpd"
+        ]
+      },
+      {
+        "name": "authenticate_http",
+        "description": "Submit the observed login form using the page-declared default credentials and MD5 password transform.",
+        "preconditions": [
+          "The HTTP service is listening on port 80."
+        ],
+        "effect": "An authenticated HTTP request is attempted.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/login/Auth",
+              "port": 80,
+              "headers": {
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "webroot_ro/js/login.js",
+          "webroot_ro/login.html",
+          "webroot_ro/loginerr.html"
+        ]
+      }
+    ],
+    "other": {}
+  },
+  "warnings": [
+    "prepare_runtime_dirs: evidence path does not exist: /etc/mdev.conf",
+    "prepare_runtime_dirs: evidence path does not exist: /etc/nginx/conf/nginx_init.sh",
+    "copy_runtime_files: evidence path does not exist: /etc/mdev.conf",
+    "copy_runtime_files: evidence path does not exist: /etc/nginx/conf/nginx_init.sh",
+    "start_http_service: evidence path does not exist: /etc/nginx/conf/nginx_init.sh"
+  ],
+  "accepted": false
+}

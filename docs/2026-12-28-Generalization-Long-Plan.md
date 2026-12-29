@@ -132,6 +132,11 @@
     `/var/cfm_socket`，最终 `runtime_repair_failed` / `duplicate_adapter`。
     说明缺少通用 Tenda cfmd/nvram shim/seed 干预；详见
     `docs/2026-12-29-AC15-Strict-Blind-v2-Clean-Negative.md`。
+    **Round 39 更正**：v2 的 rc=1 来自 Windows staging 丢失可执行位/
+    `libz.so.1` soname，不是 nvram 缺失；该负证据作废。恢复后在 v4 中
+    cfmd 可启动并产生 cfm_socket，httpd 声明监听 192.168.0.1，但 wait_port
+    仍超时，cfmd 日志含 segv/reboot；仍未到 dynamic。详见
+    `docs/2026-12-29-AC15-Strict-Blind-v4-Clean-Partial.md`。
   - D-Link DIR-615 C2 strict profile-less v1（Round 33）：同样受 VM 磁盘满、
     0 字节 adapter 写入和旧 root-owned result 残留影响，**不是有效负证据**。
     清理磁盘并修复远端临时文件清理后，v3 在 attempt 1 直接 accepted。

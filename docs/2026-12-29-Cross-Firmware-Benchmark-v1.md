@@ -34,10 +34,11 @@ truth 的 recall。
 
 ## 有效负证据 / 待继续
 
-- **Tenda AC15 strict v2（干净 rootfs，Round 36）**：有效负证据。
-  `/bin/httpd` 立即 rc=1；加入 `/bin/cfmd` 后 cfmd 也 rc=1，未产生
-  `/var/cfm_socket`。缺少通用 Tenda cfmd/nvram shim/seed 干预。
-  见 `docs/2026-12-29-AC15-Strict-Blind-v2-Clean-Negative.md`。
+- **Tenda AC15 strict v2（Round 36）**：原“缺 nvram”结论已作废；
+  Windows staging 丢失可执行位和 `libz.so.1` soname。Round 39 恢复后
+  cfmd 可启动并产生 `/var/cfm_socket`，httpd 日志声明监听 192.168.0.1，
+  但 wait_port 仍超时且 cfmd 日志含 segv/reboot；仍未到 dynamic。见
+  `docs/2026-12-29-AC15-Strict-Blind-v4-Clean-Partial.md`。
 - **DIR-615 strict v1 与 AC15 strict v1**：因 VM 磁盘 100% 满、0 字节
   adapter 写入和旧 root-owned result 残留而无效，已更正；
   DIR-615 v3 已成功 2/2。

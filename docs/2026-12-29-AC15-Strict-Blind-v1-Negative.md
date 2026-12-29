@@ -10,6 +10,10 @@
 > Round 36 已在干净 rootfs 上重跑 strict v2：`/bin/httpd` 与
 > `/bin/cfmd` 都在 shim/nvram 缺失时 rc=1 退出，未到 dynamic；这是有效的
 > 干净负证据，见 `docs/2026-12-29-AC15-Strict-Blind-v2-Clean-Negative.md`。
+> **Round 39 再更正**：该 v2 rc=1 实际由 Windows staging 丢失可执行位和
+> `libz.so.1` soname 造成；恢复后 cfmd 可启动、cfm_socket 出现、httpd 声明
+> 监听，但 wait_port 仍超时（cfmd 有 segv/reboot 日志）。见
+> `docs/2026-12-29-AC15-Strict-Blind-v4-Clean-Partial.md`。
 
 为验证当前通用 pipeline 在第三台固件上也能走到 accepted→dynamic，本轮对
 Tenda AC15 运行了严格 profile-less：
