@@ -235,6 +235,13 @@ python -X utf8 agent.py offline auto runs\study-xxx --profile ac15-httpd `
   `service-identity-failed`。两者都默认关闭；gate/record 开关已进入
   `run_conditions`，不同开关不会被判为 `same_verified`。实现和证据见
   [service identity 请求级门槛](docs/2026-12-29-Service-Identity-Request-Gate.md)。
+- `mango.dynamic.reference_board` 提供固定 TinyEMU RV64 参考板的整机观察：
+  `python -m mango.dynamic.reference_board --temu /path/temu --assets
+  /path/diskimage-linux-riscv-2018-09-23 --out runs/reference-board.json`。
+  它校验三个启动镜像的 SHA256，记录 emulator SHA、kernel/userspace/http
+  三阶段、串口摘要和 conditions digest；这是 tier B 控制组，不是目标固件
+  漏洞或 recall/precision 结论。TinyEMU 与镜像资产不随仓库提交；实现和证据见
+  [TinyEMU RV64 参考板](docs/2026-12-29-Reference-Board-TinyEMU.md)。
 - `envdiff` 对两次动态观察给出三种结论：`same_verified`、`conditions_differ`、
   `unknown_conditions`；它核对程序摘要、档案摘要、运行时、rootfs 准备动作和观察
   结果。`observation share` 生成脱敏 ZIP（README、manifest、health.* 和日志证据），

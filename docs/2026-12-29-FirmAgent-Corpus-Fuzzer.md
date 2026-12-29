@@ -128,7 +128,8 @@ corpus fuzzer 之前，base coverage collection 已经返回 crash，因此 chai
    PC 集合，不是完整 edge/branch coverage。
 7. 第 9 轮结束时 service identity 仍是 session 级；第 11 轮已加入请求级
    gate，见 `docs/2026-12-29-Service-Identity-Request-Gate.md`。init/wait
-   配置仍未完整进入 conditions digest；tier B 仍无 reference board/qemu-system。
+   配置仍未完整进入 conditions digest。第 13 轮已加入 TinyEMU RV64 参考板
+   runner，但尚无目标固件 qemu-system tier。
 
 证据：
 

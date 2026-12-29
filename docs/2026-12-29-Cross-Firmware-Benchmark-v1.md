@@ -53,7 +53,8 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | 当前代码（Round 12 重跑） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`。该 6 case 路径不是 strict：DIR-615、DIR-816L、Edimax 的记录仍有 support profile |
-| 全量测试（service identity 请求级 gate 后） | `Ran 853 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 156 个 init-runtime / repair / pipeline / blocker / adapter / fuzzer / PoC / taint / conditions 定向测试全部通过） |
+| 全量测试（reference board 后） | `Ran 859 tests / OK (skipped=8)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 162 个 init-runtime / repair / pipeline / blocker / adapter / fuzzer / PoC / taint / conditions / reference-board 定向测试全部通过） |
+| tier B 参考板控制 | TinyEMU RV64 真实启动 2/2，三阶段均 verified；两次运行 conditions digest 相同，execution_id 不同 |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Round12.md`（当前重跑）和
 `docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`（上次基线）。M32 case 初次失败是
@@ -302,6 +303,27 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 详见 `docs/2026-12-29-Service-Identity-Request-Gate.md` 和
 `docs/2026-12-29-Six-Case-Regression-Round12.md`。
 
+## 2026-12-29 tier B：TinyEMU RV64 参考板
+
+- 下载并校验 TinyEMU 2019-12-21 源码和 RISC-V diskimage 资产，在 VM 用
+  gcc 11.4 编译；自编译 emulator SHA 为
+  `1e7cb769a5136fe035c220a8098aab79657abca65a6c238de24b9f6078a52c0d`；
+- 注意：fwmap 记录的已知 prebuilt SHA 是 `0834b0af…`，本次自编译二进制与
+  它不同；receipt 明确记录 `matches_fwmap_known_sha256=false`；
+- 新增 `mango/dynamic/reference_board.py`：校验资产 SHA、检查 emulator
+  版本、串口驱动 guest、记录 kernel/userspace/http 三阶段、serial 摘要和
+  `conditions_sha256`；
+- 真实两轮：
+  - `a1b2c3d4e5f60718`：verified，probe_finished，3/3；
+  - `b1b2c3d4e5f60718`：verified，probe_finished，3/3；
+  - conditions digest 均为
+    `d9d18a3475c22f78b3e2f6e462467e1089107781bd771f2446ed494cc34e9fa5`；
+- 这是固定上游参考板控制组，不是目标固件，也不是漏洞/recall/precision 结果；
+- 尚未接入 `new_firmware_pipeline` / `agent.py`，也不是目标固件的
+  qemu-system 层；6 case 本轮未重跑。
+
+详见 `docs/2026-12-29-Reference-Board-TinyEMU.md`。
+
 ## 仍未完成
 
 - 用当前严格代码重新验证 AC20、DIR-615、DIR-825、M32，恢复或撤回其 strict
@@ -311,4 +333,5 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 - 负例 truth 集 → 实际 precision；
 - 通用 cfmd/nvram/mtd runtime 干预（AC15 仍是缺口）；
 - M60 等需要专门认证/服务 harness 的固件通用化；
+- 把 TinyEMU 参考板接入产品入口，并扩展到目标固件的 tier B 内核/设备层；
 - 更多架构的 caller/字段采集和更多完全未分析的固件。

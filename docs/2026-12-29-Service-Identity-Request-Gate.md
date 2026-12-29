@@ -153,7 +153,8 @@ strict profile-less 或漏洞结果**。
    21/22（6 个 rc=0），见
    `docs/2026-12-29-Six-Case-Regression-Round12.md`。该 6 case 路径本身不是
    strict。
-6. tier B / reference board 仍未实现；最终新固件只读验收未做。
+6. 第 11 轮结束时 tier B / reference board 仍未实现；第 13 轮已加入
+   TinyEMU RV64 参考板 runner；最终新固件只读验收未做。
 
 ## 证据
 

@@ -108,7 +108,8 @@ python -X utf8 agent.py poc-assist RUN_DIR --include-taint
 4. coverage-guided corpus 的真实 qemu 多代正例仍未取得。
 5. 第 10 轮结束时 service identity 仍不是逐请求 gate；第 11 轮已加入，
    见 `docs/2026-12-29-Service-Identity-Request-Gate.md`。init/wait 配置仍未
-   完整进入 `run_conditions`；tier B / reference board 仍未实现。
+   完整进入 `run_conditions`。第 13 轮已加入 TinyEMU RV64 参考板 runner，
+   但尚未接入产品入口或目标固件 tier B。
 
 ## 下一条可验证的路径
 
@@ -116,7 +117,8 @@ python -X utf8 agent.py poc-assist RUN_DIR --include-taint
    `poc-assist --include-taint`，保存真实模型输出与验证结果；
 2. 在服务仍存活时把 LLM 候选验证接入 coverage pass，或明确设计成两阶段
    （先提案、再重启服务验证）；
-3. 完成 tier B 的参考板/整机执行层，再安排未见固件的只读验收。
+3. 第 13 轮已加入 TinyEMU RV64 固定参考板；下一步把它接入产品入口并扩展到
+   目标固件 tier B，再安排未见固件的只读验收。
 
 证据：
 

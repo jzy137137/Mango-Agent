@@ -1,0 +1,107 @@
+{
+  "schema": "mango-reference-board/1",
+  "kind": "reference-board-observation",
+  "tier": "tinyemu-rv64-reference",
+  "board": "TinyEMU RV64 (upstream Linux image 2018-09-23)",
+  "execution_id": "b1b2c3d4e5f60718",
+  "generated_at": "2026-12-29T16:00:36+00:00",
+  "status": "verified",
+  "stages": [
+    {
+      "id": "kernel",
+      "label": "kernel mounted root filesystem",
+      "observed": true,
+      "line": "[    0.379022] VFS: Mounted root (ext2 filesystem) on device 254:0."
+    },
+    {
+      "id": "userspace",
+      "label": "userspace PID 1 ready",
+      "observed": true,
+      "line": "PID1=init"
+    },
+    {
+      "id": "http",
+      "label": "guest-local HTTP read",
+      "observed": true,
+      "line": "MANGO-RV64-b1b2c3d4e5f60718"
+    }
+  ],
+  "selected_lines": [
+    "[    0.379022] VFS: Mounted root (ext2 filesystem) on device 254:0.",
+    "PID1=init",
+    "MANGO-RV64-b1b2c3d4e5f60718"
+  ],
+  "reason": "probe_finished",
+  "elapsed_s": 0.87,
+  "conditions": {
+    "tier": "tinyemu-rv64-reference",
+    "board": "TinyEMU RV64 (upstream Linux image 2018-09-23)",
+    "config": {
+      "version": 1,
+      "machine": "riscv64",
+      "memory_size": 128,
+      "bios": "bbl64.bin",
+      "kernel": "kernel-riscv64.bin",
+      "cmdline": "console=hvc0 root=/dev/vda rw",
+      "drive0": {
+        "file": "root-riscv64.bin"
+      }
+    },
+    "observation": {
+      "prompt": "~ # ",
+      "http_url": "http://127.0.0.1:8080/health.txt",
+      "finished_marker": "PROBE_FINISHED",
+      "timeout": 60.0,
+      "output_limit": 1048576
+    },
+    "emulator": {
+      "version": "TinyEMU 2019-12-21",
+      "sha256": "1e7cb769a5136fe035c220a8098aab79657abca65a6c238de24b9f6078a52c0d"
+    },
+    "assets": {
+      "bbl64.bin": "293610cea7af6c75e4a8337e16c0d62834becbf31ffd9cca35e0c211602349db",
+      "kernel-riscv64.bin": "293aef345c8e996320de4ca7fc87ff48155a183b3dde00d2f269c8e461b067c5",
+      "root-riscv64.bin": "04c4e67351934c3b81602698adf56f39961f53fe630f2920ad15bc9c12da971b"
+    }
+  },
+  "conditions_sha256": "d9d18a3475c22f78b3e2f6e462467e1089107781bd771f2446ed494cc34e9fa5",
+  "emulator": {
+    "path": "/home/vboxuser/tinyemu-study/tinyemu-2019-12-21/temu",
+    "version": "TinyEMU 2019-12-21",
+    "sha256": "1e7cb769a5136fe035c220a8098aab79657abca65a6c238de24b9f6078a52c0d",
+    "version_output": "temu version 2019-12-21, Copyright (c) 2016-2018 Fabrice Bellard",
+    "fwmap_known_sha256": "0834b0af80937c22f7979920ce7f9c12ad7b68c2f419dfcbbcfde17a9eb93146",
+    "matches_fwmap_known_sha256": false
+  },
+  "assets": {
+    "bbl64.bin": "293610cea7af6c75e4a8337e16c0d62834becbf31ffd9cca35e0c211602349db",
+    "kernel-riscv64.bin": "293aef345c8e996320de4ca7fc87ff48155a183b3dde00d2f269c8e461b067c5",
+    "root-riscv64.bin": "04c4e67351934c3b81602698adf56f39961f53fe630f2920ad15bc9c12da971b"
+  },
+  "config": {
+    "version": 1,
+    "machine": "riscv64",
+    "memory_size": 128,
+    "bios": "bbl64.bin",
+    "kernel": "kernel-riscv64.bin",
+    "cmdline": "console=hvc0 root=/dev/vda rw",
+    "drive0": {
+      "file": "root-riscv64.bin"
+    }
+  },
+  "probe": {
+    "prompt": "~ # ",
+    "http_url": "http://127.0.0.1:8080/health.txt",
+    "guest_pid1": "PID1=init",
+    "marker": "MANGO-RV64-b1b2c3d4e5f60718",
+    "finished_marker": "PROBE_FINISHED",
+    "commands_sent": true
+  },
+  "serial_bytes": 831,
+  "serial_sha256": "df4ce5ec3d1edaf266ace85adf83936aaaec8cf17dcf2df5efc39f7f0c252009",
+  "limitations": [
+    "This is a fixed upstream RISC-V reference board, not target firmware.",
+    "It is execution-pipeline and observation evidence, not a vulnerability or recall/precision result.",
+    "The guest uses the upstream Linux image and loopback HTTP; it does not validate a firmware-specific network stack."
+  ]
+}
