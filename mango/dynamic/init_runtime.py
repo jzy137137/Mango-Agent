@@ -722,6 +722,7 @@ def _snapshot_diff(before: dict, after: dict) -> tuple[list[int], list[dict]]:
 
 
 WAIT_SCHEMA = "mango-init-wait/1"
+IDENTITY_SCHEMA = "mango-service-identity/1"
 
 
 def _listener_key(listener: dict) -> tuple:
@@ -842,6 +843,46 @@ def prepare_wait_conditions(rootfs, conditions) -> list[dict]:
                 item["expected_binary_sha256"] = sorted(set(hashes))
         out.append(item)
     return out
+
+
+def verify_listener_identity(rootfs, *, port, host="",
+                             expected_binaries=None,
+                             expected_binary_sha256=None,
+                             fresh_listener: bool = False, baseline=None,
+                             snapshot=None, scan=None) -> dict:
+    """Verify the current listener on a port against expected binary identity."""
+    condition = {
+        "kind": "port", "port": int(port), "host": str(host or ""),
+        "fresh_listener": bool(fresh_listener),
+    }
+    expected_paths = [str(path) for path in (expected_binaries or []) if path]
+    if expected_paths:
+        condition["expected_binaries"] = expected_paths
+    expected_sha = [str(value).lower() for value in
+                    (expected_binary_sha256 or []) if value]
+    if expected_sha:
+        condition["expected_binary_sha256"] = expected_sha
+    prepared = prepare_wait_conditions(Path(rootfs), [condition])[0]
+    snap = (snapshot if isinstance(snapshot, dict)
+            else (scan or scan_process_tree)(rootfs))
+    matched = _matching_listeners(snap, prepared, baseline)
+    expected = bool(prepared.get("expected_binaries")
+                    or prepared.get("expected_binary_sha256"))
+    if not snap.get("supported") or not expected:
+        verified = None
+    else:
+        verified = bool(matched)
+    return {
+        "schema": IDENTITY_SCHEMA,
+        "host": str(host or ""),
+        "port": int(port),
+        "verified": verified,
+        "expected_binaries": prepared.get("expected_binaries") or [],
+        "expected_binary_sha256":
+            prepared.get("expected_binary_sha256") or [],
+        "matched": matched[:4],
+        "snapshot_summary": snap.get("summary") or {},
+    }
 
 
 def wait_for_runtime(rootfs, conditions, *, timeout: float = 20.0,

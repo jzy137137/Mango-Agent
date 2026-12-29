@@ -517,6 +517,37 @@ class TestWaitForRuntime(unittest.TestCase):
             condition["expected_binary_sha256"],
             [hashlib.sha256(b"httpd").hexdigest()])
 
+    def test_verify_listener_identity_checks_path_and_sha(self):
+        binary = self.root / "bin" / "httpd"
+        binary.parent.mkdir(parents=True)
+        binary.write_bytes(b"httpd")
+        digest = hashlib.sha256(b"httpd").hexdigest()
+        snapshot = {
+            "supported": True,
+            "listeners": [{
+                "protocol": "tcp", "address": "0.0.0.0",
+                "port": 80, "inode": "1",
+                "owners": [{"target_binary": "/bin/httpd",
+                            "binary_sha256": digest}],
+            }],
+            "summary": {"listener_count": 1},
+        }
+        result = init_runtime.verify_listener_identity(
+            self.root, port=80, expected_binaries=["/bin/httpd"],
+            snapshot=snapshot)
+        self.assertTrue(result["verified"])
+        self.assertEqual(result["matched"][0]["port"], 80)
+        mismatch = {
+            **snapshot,
+            "listeners": [{**snapshot["listeners"][0], "owners": [{
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "0" * 64}]}],
+        }
+        result = init_runtime.verify_listener_identity(
+            self.root, port=80, expected_binaries=["/bin/httpd"],
+            snapshot=mismatch)
+        self.assertFalse(result["verified"])
+
 
 if __name__ == "__main__":
     unittest.main()

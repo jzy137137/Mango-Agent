@@ -53,7 +53,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | 当前代码（strict 审计和动态修复后） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`；Edimax 26 个 truth 外 tool-only positive。2026-12-29 foundation 轮未重跑这条路径，改动不进入 `case_runner` |
-| 全量测试（expected service identity 后） | `Ran 835 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 124 个 init-runtime / repair / pipeline / blocker / adapter 定向测试全部通过） |
+| 全量测试（动态 service identity 后） | `Ran 837 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 126 个 init-runtime / repair / pipeline / blocker / adapter 定向测试全部通过） |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`。M32 case 初次失败是
 rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从审核过的
@@ -210,6 +210,18 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 - 仍无新的固件结果，6 case 未重跑。
 
 详见 `docs/2026-12-29-Expected-Service-Identity.md`。
+
+## 2026-12-29 动态 session 的 service identity 收据
+
+- `verify_listener_identity` 可用 expected binary path/SHA 检查当前 listener；
+- new_firmware 的三个动态入口都在结果中写入 `service_identity`，
+  service restart 也记录各自身份观察；
+- expected binaries 同时来自 pipeline target binary 与 adapter 的
+  `start_process` 绝对 argv；
+- 仍然是 session 级证据，不是逐请求/逐 verdict 的强制 gate；没有新的固件
+  结果，6 case 未重跑。
+
+详见 `docs/2026-12-29-Dynamic-Service-Identity.md`。
 
 ## 仍未完成
 

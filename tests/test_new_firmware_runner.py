@@ -18,6 +18,17 @@ class TestNewFirmwareRunner(unittest.TestCase):
             new_firmware_runner.service_binary_paths(
                 "/tmp/rootfs", "/usr/sbin/httpd"), [])
 
+    def test_expected_service_binaries_include_adapter_start_commands(self):
+        adapter = {"actions": [{"name": "start", "steps": [
+            {"kind": "start_process", "args": {"argv": ["/bin/httpd"]}},
+            {"kind": "start_process",
+             "args": {"argv": ["/usr/sbin/cfmd"]}},
+        ]}]}
+        expected = new_firmware_runner.expected_service_binaries(
+            "/tmp/rootfs", "/tmp/rootfs/usr/sbin/httpd", adapter)
+        self.assertEqual(
+            expected, ["/bin/httpd", "/usr/sbin/cfmd", "/usr/sbin/httpd"])
+
     def test_queued_folders_skips_reports_without_queue(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

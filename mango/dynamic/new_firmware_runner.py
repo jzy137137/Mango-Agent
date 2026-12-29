@@ -110,6 +110,36 @@ def service_binary_paths(rootfs, binary) -> list[str]:
     return []
 
 
+def expected_service_binaries(rootfs, binary, adapter=None) -> list[str]:
+    """Expected listener binaries from the pipeline target and adapter."""
+    paths = set(service_binary_paths(rootfs, binary))
+    for action in (adapter or {}).get("actions") or []:
+        for step in action.get("steps") or []:
+            if step.get("kind") != "start_process":
+                continue
+            argv = (step.get("args") or {}).get("argv") or []
+            if argv and str(argv[0]).startswith("/"):
+                paths.add(str(argv[0]))
+    return sorted(paths)
+
+
+def _service_identity_for(rootfs, host, port, binary, adapter,
+                          snapshot=None) -> dict:
+    from mango.dynamic import init_runtime
+
+    expected = expected_service_binaries(rootfs, binary, adapter)
+    try:
+        return init_runtime.verify_listener_identity(
+            rootfs, host=host, port=port,
+            expected_binaries=expected, snapshot=snapshot)
+    except Exception as exc:                           # noqa: BLE001
+        return {"schema": "mango-service-identity/1",
+                "host": str(host or ""), "port": int(port),
+                "verified": None, "expected_binaries": expected,
+                "matched": [],
+                "error": f"{type(exc).__name__}: {exc}"}
+
+
 def adapter_host_port(adapter, default_host="127.0.0.1", default_port=80):
     """Infer the runtime host/port from the accepted adapter's own steps.
 
@@ -440,6 +470,9 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
         exe.cleanup_interfaces()
         return {"schema": "mango-new-firmware/1", "stage": "runtime_failed",
                 "status": exe_res.get("status"), "adapter_result": exe_res}
+    service_identity = _service_identity_for(
+        rootfs, host, port, binary, adapter,
+        snapshot=exe_res.get("runtime"))
     auth_pre = _accepted_auth_pre_requests(adapter)
     firmware_endpoints = auto_batch.firmware_endpoints(
         auto_batch.load_reports(Path(reports)))
@@ -503,6 +536,7 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
             str(r.get("dynamic_profile")) for r in records
             if r.get("dynamic_profile")}),
         "coverage_feedback": coverage_summary,
+        "service_identity": service_identity,
         "elapsed_s": round(time.monotonic() - started, 1),
         "note": "No truth supplied: this is a discovery verdict, not recall.",
     }
@@ -675,6 +709,8 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
     accepted_adapter = repaired.get("adapter") or adapter
     if host is None:
         host, _ = adapter_host_port(accepted_adapter, default_port=port)
+    service_identity = _service_identity_for(
+        rootfs, host, port, binary, accepted_adapter)
     auth_pre = _accepted_auth_pre_requests(accepted_adapter)
     firmware_endpoints = auto_batch.firmware_endpoints(
         auto_batch.load_reports(Path(reports)))
@@ -748,6 +784,7 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
             if r.get("dynamic_profile")}),
         "coverage_feedback": coverage_summary,
         "init_runtime_probe": _latest_init_probe(repaired),
+        "service_identity": service_identity,
         "elapsed_s": round(time.monotonic() - started, 1),
         "note": "No truth supplied: this is a discovery verdict, not recall.",
     }
@@ -780,6 +817,8 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
             "port": port,
             "note": "do not count an unreachable service as dynamic_unverified",
         }
+    service_identity = _service_identity_for(
+        rootfs, host, port, binary, adapter)
     started = time.monotonic()
     auth_pre = _accepted_auth_pre_requests(adapter)
     firmware_endpoints = auto_batch.firmware_endpoints(
@@ -803,6 +842,8 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                 restart = _restart_accepted_service(
                     adapter, rootfs, host, port, timeout, log=log)
                 restart["before_folder"] = folder.name
+                restart["service_identity"] = _service_identity_for(
+                    rootfs, host, port, binary, adapter)
                 service_restarts.append(restart)
                 log(f"[new-firmware] restart: {restart.get('status')} "
                     f"{restart.get('failed_action') or ''}")
@@ -872,6 +913,7 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
             str(r.get("dynamic_profile")) for r in records
             if r.get("dynamic_profile")}),
         "coverage_feedback": coverage_summary,
+        "service_identity": service_identity,
         "service_restarts": service_restarts,
         "elapsed_s": round(time.monotonic() - started, 1),
         "note": "No truth supplied: this is a discovery verdict, not recall.",
