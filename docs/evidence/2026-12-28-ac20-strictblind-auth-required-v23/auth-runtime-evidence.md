@@ -1,10 +1,16 @@
-# AC20 认证阻塞 · 运行时与反汇编证据（Round 25）
+# AC20 登录跳转调查 · 运行时与反汇编证据（Round 25；Round 26 更正）
 
 日期：2026-12-28。
 
-本文件归档 `form_fast_setting_wifi_set` 在 Round 25 仍无法进入 handler 的调查证据。
-结论只用于解释为什么该 truth 未被动态证实，不作为漏洞判断，也不把登录重定向
-当成 `no-crash`。
+> **Round 26 更正（2026-12-29）**：本文件记录的 302 登录跳转不是 R7
+> 认证阻塞，而是 `form_fast_setting_wifi_set` 在 `ssid` 为空时自己调用的
+> `websRedirect("login.html")`。`g_User`/`g_Pass` 为空时 R7 反而放行。
+> Round 26 补上 `ssid` 与 `timeZone=-x:<长串>` 后，AC20 v24 达到 11/11。
+> cfmd 的 MTD 阻塞是真实存在的独立问题，但不是该 truth 的阻塞原因。
+
+本文件归档 `form_fast_setting_wifi_set` 在 Round 25 的登录跳转调查过程。
+原始的 HTTP/内存观察仍然有效，关于“该跳转来自认证层”的推断已被 Round 26
+推翻；本文件保留原始证据并在下方标注更正。
 
 ## 目标与运行环境
 
@@ -61,15 +67,19 @@
   `cfmd` 依赖 `/dev/mtd*`、`/cfg/mib.cfg` 与 `/webroot/default.cfg`，缺少
   MTD 时无法初始化 MIB，也未能建立 `/var/cfm_socket`。
 - `R7WebsSecurityHandler` 在 `0x435a84`–`0x435a98` 还有 `g_User[0] == 0`
-  的提前分支；`g_User` 为空与受保护请求被登录页挡回一致，但本轮没有继续
-  证明该分支的全部调用语义。
+  的提前分支。Round 26 证明该分支在无管理员密码配置时放行请求；
+  `form_fast_setting_wifi_set` 的 302 来自它自己的 `ssid` 空值守卫
+  （`0x4422bc` 调用 `websRedirect("login.html")`）。
 
 ## 结论与边界
 
 当前 adapter 只启动 `httpd`，而 AC20 的 `g_User` / `g_Pass` 依赖 `cfmd`
-配置服务初始化；`cfmd` 在无 MTD 的测试 rootfs 中启动失败，因此
-`form_fast_setting_wifi_set` 的受保护请求持续得到登录页重定向。
+配置服务初始化；`cfmd` 在无 MTD 的测试 rootfs 中启动失败。这会使
+`g_User`/`g_Pass` 为空，但 R7 的 `g_User` 空分支因此放行请求。
+`form_fast_setting_wifi_set` 当时持续得到登录页重定向的原因已被 Round 26
+确认：`ssid` 为空触发 handler 自身跳转，与认证层无关。
 
 本轮没有修改进程内存、没有注入凭据、没有按固件名硬编码认证路径。该
-handler 的 truth 仍未被证实；从 Round 25 起，动态结果把它记为
+handler 的 truth 在 Round 25 时仍未被证实；v23 把它保守记为
 `auth-required` / `dynamic_unverified`，而不是 `dynamic_no_crash`。
+Round 26 已通过补 `ssid` 与 `timeZone` 守卫形状在 v24 中动态确认该 truth。

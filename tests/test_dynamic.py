@@ -272,6 +272,47 @@ class TestPocBuild(unittest.TestCase):
         self.assertNotIn("enable", parsed)
         self.assertEqual(requests[0]["companion_fields"], ["time"])
 
+    def test_sscanf_sibling_hint_and_safe_page_fields_shape_payload(self):
+        parser = chain(source_args=["a1", '"timeZone"', '"0"'],
+                       sink="sscanf")
+        parser["source"]["location"] = {"function_address": "0x441f30"}
+        parser["sink"].update({
+            "arguments": ["Var + 1", '"%[^:]:%s"', "v8", "v9"],
+            "function": "sub_441F30",
+            "function_address": "0x441f30",
+        })
+        sink = chain(source_args=["a1", '"timeZone"', '"0"'],
+                     sink="strcpy", via="v9")
+        sink["source"]["location"] = {"function_address": "0x441f30"}
+        sink["sink"].update({
+            "arguments": ["(char *)&v7", "v9"],
+            "function": "sub_441F30",
+            "function_address": "0x441f30",
+        })
+        sink["guard"] = (
+            "if ( *Var )\nif ( Var != (const char *)-1 )\n"
+            "if ( v2 == 2 )\nif ( *Var == 45 )\nelse")
+        hints = poc_build.sscanf_hints_by_function([parser, sink])
+        self.assertEqual(hints["0x441f30"]["separator"], ":")
+        self.assertEqual(hints["0x441f30"]["segments"], 2)
+        adapted = poc_build.adapt_chain(
+            sink, "form_fast_setting_wifi_set", "0x442148",
+            function_fields=["timeZone"],
+            page_fields=["ssid", "wrlPassword", "power", "timeZone",
+                         "loginPwd"],
+            sscanf_hint=hints["0x441f30"])
+        requests = poc_build.build_requests(
+            adapted, {"uri": "fast_setting_wifi_set", "params": []},
+            port=80, host="192.168.0.1")
+        self.assertGreaterEqual(len(requests), 2)
+        fields = urllib.parse.parse_qs(requests[0]["body"])
+        self.assertTrue(fields["ssid"][0])
+        self.assertNotIn("wrlPassword", fields)
+        self.assertNotIn("loginPwd", fields)
+        value = fields["timeZone"][0]
+        self.assertTrue(value.startswith("-"))
+        self.assertIn(":", value)
+
     def test_page_params_take_precedence_over_guard_candidates(self):
         guarded = chain("get_cgi", source_args=[], sink="strcpy")
         guarded["guard"] = (

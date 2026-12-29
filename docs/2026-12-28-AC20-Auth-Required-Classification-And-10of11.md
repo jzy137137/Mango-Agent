@@ -2,6 +2,12 @@
 
 日期：2026-12-28。
 
+> **Round 26 更正（2026-12-29）**：C0003 的 `302 -> login.html` 是
+> `form_fast_setting_wifi_set` 在 `ssid` 为空时自己调用的 `websRedirect`，
+> 不是 R7 认证层拒绝；`g_User`/`g_Pass` 为空时 R7 反而放行。真正缺口是
+> 外层 `ssid` 字段与 `timeZone` 的 guard 形状。v24 已修到 11/11，详见
+> `docs/2026-12-29-AC20-Direct-Page-Fields-And-Sscanf-Shape-11of11.md`。
+
 ## 结果
 
 AC20 在严格盲测参数
@@ -24,10 +30,10 @@ pipeline v23：
   `tested_truth=11 / tp=10 / fn=1 / recall=0.9091 / precision=null`
 - 唯一剩余漏报仍是 **`form_fast_setting_wifi_set`**
 
-与 v22 相比，truth 命中数不变；变化在于 C0003 的失败原因被如实记录：
-v22 把 5 条登录重定向载荷记为 `no-crash` / `dynamic_no_crash`，v23 全部
-记为 `auth-required` / `dynamic_unverified`。这不是新增命中，也不能被
-当成“没有漏洞”。
+与 v22 相比，truth 命中数不变；v22 把 5 条登录重定向载荷记为 `no-crash` /
+`dynamic_no_crash`，v23 保守地记为 `auth-required` / `dynamic_unverified`。
+Round 26 进一步确认：该重定向由 handler 的 `ssid` 空值守卫产生，而不是
+认证层拒绝。这不是新增命中，也不能被当成“没有漏洞”。
 
 ## 通用修复：`auth-required` 行状态
 
@@ -75,8 +81,10 @@ v22 把 5 条登录重定向载荷记为 `no-crash` / `dynamic_no_crash`，v23 �
 - 受保护请求持续得到 `302 -> /login.html`，而 `/login/Auth` 的不同密码输入
   都没有产生可用的认证结论。
 
-因此 C0003 的请求没有进入业务 handler。本轮没有通过注入内存、伪造凭据或
-按固件名跳过认证来制造命中；该 truth 继续保留为未证实。
+Round 25 当时据此判断 C0003 没有进入业务 handler；Round 26 复核证明这一
+判断错误：handler 已被调用，只是在 `ssid` 为空时自己跳转到 `login.html`。
+本轮没有通过注入内存、伪造凭据或按固件名跳过认证来制造命中；当时该 truth
+仍保留为未证实。
 
 ## 验证
 
@@ -92,8 +100,9 @@ v22 把 5 条登录重定向载荷记为 `no-crash` / `dynamic_no_crash`，v23 �
 
 - `auth-required` 只覆盖可确认的登录页重定向和 401/403；若固件用 `200`
   页面承载登录挑战，当前仍无法识别，不能把 `dynamic_no_crash` 当安全。
-- AC20 的真实认证/会话语义仍未解决；cfmd 配置服务与 MTD 依赖需要后续做
-  通用的 runtime probe/干预，不能在本轮用固件特判绕过。
+- `auth-required` 仍然只表示“未证实到达目标 sink”；Round 26 已确认 C0003
+  的跳转是 handler 自身守卫，不是认证层。cfmd 的配置服务与 MTD 依赖仍然
+  存在，但不再是该 truth 的阻塞原因。
 - 无负例 truth，precision 仍为 `null`；严格盲测 metadata 通过只说明没有
   使用 profile/hints，不等于外部独立复现。
 

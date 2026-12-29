@@ -47,6 +47,25 @@ class TestPageForms(unittest.TestCase):
         self.assertEqual(schemas["/goform/saveParentControlInfo"],
                          ["deviceId", "deviceName", "enable", "time"])
 
+    def test_scan_js_request_schemas_extracts_direct_post_object_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "www/js").mkdir(parents=True)
+            (root / "www/js/index.js").write_text(
+                'var subObj = {"ssid": $("#ssid").val(), '
+                '"wrlPassword": pwd, "power": power, '
+                '"timeZone": timezone, "loginPwd": login};\n'
+                'data = objTostring(subObj);\n'
+                '// $.post("goform/fast_setting_pppoe_set", data, cb);\n'
+                '$.getJSON("goform/getWanConnectStatus?" + Math.random(), '
+                'function (obj) {\n'
+                '  $.post("goform/fast_setting_wifi_set", data, cb);\n'
+                '});\n', encoding="utf-8")
+            schemas = pages.scan_js_request_schemas(root)
+        self.assertEqual(schemas["/goform/fast_setting_wifi_set"],
+                         ["ssid", "wrlPassword", "power", "timeZone", "loginPwd"])
+        self.assertNotIn("/goform/fast_setting_pppoe_set", schemas)
+
 
 if __name__ == "__main__":
     unittest.main()

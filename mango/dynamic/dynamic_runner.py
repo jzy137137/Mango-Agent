@@ -639,8 +639,9 @@ class ServiceSession:
         if auth:
             out["auth_challenge"] = auth
             target = auth.get("location") or f"HTTP {auth.get('http_status')}"
-            out["note"] = ("认证挑战（登录重定向/401/403 -> "
-                           f"{target}）：请求未进入业务 handler，不能算未崩溃")
+            out["note"] = ("认证/登录重定向（登录页/401/403 -> "
+                           f"{target}）：请求未证实到达目标 sink，不能算未崩溃；"
+                           "可能来自认证层或 handler 自身守卫")
         if child_signal:
             out["child_crash"] = True
             out["child_signal"] = child_signal
@@ -1220,6 +1221,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
     results = []
     report_chains = (report.get("flow") or {}).get("chains") or []
     report_fields = poc_build.function_request_fields(report_chains)
+    sscanf_hints = poc_build.sscanf_hints_by_function(report_chains)
     try:
         for item in selected:
             chain = item["chain"]
@@ -1238,10 +1240,16 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                     if candidate in page_js_fields:
                         page_fields = page_js_fields[candidate]
                         break
-            adapted = poc_build.adapt_chain(chain, function, address,
-                                            page_params=(endpoint or {}).get("params"),
-                                            function_fields=report_fields,
-                                            page_fields=page_fields)
+            chain_address = str(
+                ((chain.get("sink") or {}).get("function_address")
+                 or ((chain.get("source") or {}).get("location") or {}
+                     ).get("function_address") or "")).lower()
+            adapted = poc_build.adapt_chain(
+                chain, function, address,
+                page_params=(endpoint or {}).get("params"),
+                function_fields=report_fields,
+                page_fields=page_fields,
+                sscanf_hint=sscanf_hints.get(chain_address))
             category = str(adapted.get("sink_category") or "").lower()
             can_exec = bool(cmd) and poc_build.is_command_category(category)
             recipe = (trigger_recipes.select_recipe_for_queue(recipes, item["queue"])

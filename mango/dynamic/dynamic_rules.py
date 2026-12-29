@@ -11,8 +11,9 @@
 三条硬规则，和 fwmap 保持一致：
 
 - **no-listener 不等于 no-crash。** 服务没起来是"未验证"，不是"没有漏洞"。
-- **auth-required 不等于 no-crash。** 登录页重定向 / 401 / 403 说明请求
-  没进入业务 handler，不能算"这一发没打出崩溃"。
+- **auth-required 不等于 no-crash。** 登录页重定向 / 401 / 403 可能来自
+  认证层，也可能来自 handler 自身守卫；请求未证实到达目标 sink，不能算
+  "这一发没打出崩溃"。
 - **对照组崩了，全部结果降级为 env-broken。** 缺 NVRAM / 缺设备导致的必崩
   不是我们打出来的漏洞。
 - **只有 crash 和 exec-confirmed 算正向证据。** no-crash 只表示"这一发没打出崩溃"。
@@ -177,7 +178,8 @@ def summarize(results: list[dict], control: dict | None, env_broken: bool) -> di
     note = ("对照组崩溃，全部结果只算「未验证」" if env_broken else
             "no-listener 与 no-crash 分开统计；no-crash 不等于没有漏洞")
     if counts.get("auth-required"):
-        note += "；auth-required 是登录重定向/401/403，请求未进入业务 handler"
+        note += ("；auth-required 是登录重定向/401/403，"
+                 "未证实请求到达目标 sink")
     return {
         "counts": counts,
         "verdicts": verdicts,

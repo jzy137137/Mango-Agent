@@ -37,6 +37,11 @@ _JS_OBJECT_RESERVED = {
     "success", "error", "url", "type", "function", "var", "return", "if",
     "else", "new", "this",
 }
+_JS_POST_CALL = re.compile(
+    r'''\$\.post\s*\(\s*["']([^"']+)["']\s*,\s*([A-Za-z_$][\w$]*)''',
+    re.I)
+_JS_OBJ_TOSTRING = re.compile(
+    r'''objTostring\s*\(\s*([A-Za-z_$][\w$]*)''', re.I)
 
 
 def normalize_endpoint(value: str) -> str:
@@ -47,6 +52,109 @@ def normalize_endpoint(value: str) -> str:
     if not value or value == '/':
         return ''
     return value if value.startswith('/') else '/' + value
+
+
+def _js_in_comment(text: str, index: int) -> bool:
+    """Best-effort check for // or /* */ around an AJAX call."""
+    line_start = text.rfind('\n', 0, index) + 1
+    if text[line_start:index].lstrip().startswith('//'):
+        return True
+    return text.rfind('/*', 0, index) > text.rfind('*/', 0, index)
+
+
+def _balanced_end(text: str, start: int, opener: str, closer: str) -> int:
+    depth, quote, escaped = 0, None, False
+    for index in range(start, len(text)):
+        char = text[index]
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == '\\':
+                escaped = True
+            elif char == quote:
+                quote = None
+            continue
+        if char in ('"', "'", '`'):
+            quote = char
+        elif char == opener:
+            depth += 1
+        elif char == closer:
+            depth -= 1
+            if depth == 0:
+                return index
+    return -1
+
+
+def _object_keys(text: str) -> list[str]:
+    fields = []
+    for key in _JS_OBJECT_KEY.findall(text):
+        if (key in _JS_OBJECT_RESERVED
+                or not re.fullmatch(r'[A-Za-z_$][\w$]{0,40}', key)
+                or key in fields):
+            continue
+        fields.append(key)
+    return fields
+
+
+def _js_last_assignment(text: str, variable: str, before: int):
+    pattern = re.compile(
+        r'''(?:\bvar\s+)?\b''' + re.escape(variable) + r'''\s*=\s*''')
+    found = None
+    for match in pattern.finditer(text, 0, before):
+        found = match
+    return found
+
+
+def _js_fields_from_rhs(text: str, start: int, before: int,
+                        depth: int = 0) -> list[str]:
+    index = start
+    while index < before and text[index].isspace():
+        index += 1
+    if index >= before:
+        return []
+    if text[index] in '{[':
+        closer = '}' if text[index] == '{' else ']'
+        end = _balanced_end(text, index, text[index], closer)
+        if end < 0 or end >= before:
+            return []
+        return _object_keys(text[index:end + 1])
+    match = _JS_OBJ_TOSTRING.match(text, index, min(before, index + 200))
+    if match and depth < 2:
+        assigned = _js_last_assignment(text, match.group(1), index)
+        if assigned is not None:
+            return _js_fields_from_rhs(
+                text, assigned.end(), index, depth + 1)
+    return []
+
+
+def _direct_post_schemas(text: str) -> dict[str, list[str]]:
+    """Find fields sent by direct ``$.post("goform/...", data)`` calls.
+
+    Page models that use ``setUrl`` are handled by the submit-object scan.
+    Tenda's quick-setup page instead builds a ``subObj`` and passes its
+    serialized ``data`` variable directly to ``$.post``.  Resolve the data
+    variable back to its object literal so companion fields such as ``ssid``
+    are visible to the dynamic request builder.
+    """
+    schemas: dict[str, list[str]] = {}
+    for match in _JS_POST_CALL.finditer(text):
+        if _js_in_comment(text, match.start()):
+            continue
+        endpoint = normalize_endpoint(match.group(1))
+        if not endpoint.lower().startswith('/goform/'):
+            continue
+        assignment = _js_last_assignment(text, match.group(2), match.start())
+        if assignment is None or match.start() - assignment.end() > 8000:
+            continue
+        fields = _js_fields_from_rhs(
+            text, assignment.end(), match.start())
+        if not fields:
+            continue
+        bucket = schemas.setdefault(endpoint, [])
+        for field in fields:
+            if field not in bucket:
+                bucket.append(field)
+    return schemas
 
 
 def _params(text: str) -> list[str]:
@@ -239,6 +347,11 @@ def scan_js_request_schemas(rootfs: str | Path,
                     for field in fields:
                         if field not in bucket:
                             bucket.append(field)
+            for endpoint, fields in _direct_post_schemas(text).items():
+                bucket = schemas.setdefault(endpoint, [])
+                for field in fields:
+                    if field not in bucket:
+                        bucket.append(field)
             count += 1
             if count >= max_files:
                 return schemas

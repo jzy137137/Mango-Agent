@@ -5,10 +5,10 @@
 
 ## 0. 当前基线（必须保持，不许回退）
 
-- 全量测试：745 passed / 4 skipped（Round 25）
-- 6 case 回归：21/22 = 95.5%（Round 25 完整重跑通过；Round 21 的 M60
-  随机链波动见 Round 13；Round 25 回归见
-  `docs/2026-12-28-Six-Case-Regression-Round17.md`）
+- 全量测试：747 passed / 4 skipped（Round 26）
+- 6 case 回归：21/22 = 95.5%（Round 26 完整重跑通过；Round 21 的 M60
+  随机链波动见 Round 13；Round 26 回归见
+  `docs/2026-12-29-Six-Case-Regression-Round18.md`）
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
   - M32：2 records / 1 positive（使用旧自动 hints）
@@ -48,13 +48,20 @@
     tp 10 / fn 1 / recall 0.9091 / precision null，新增
     `saveParentControlInfo`；metadata 全 blind，validate
     `blind_evidence=true / warnings=[]`。仅剩
-    `form_fast_setting_wifi_set`（受认证保护）。
+    `form_fast_setting_wifi_set`（Round 25 曾按认证门槛处理；Round 26 更正为
+    handler 自身的 `ssid` 守卫）。
   - AC20 strict profile-less v23（Round 25，`auth-required` 分类）：
     accepted→dynamic_done，11 records / **10 positive**；truth tested 11 /
     tp 10 / fn 1 / recall 0.9091 / precision null；metadata 全 blind，
     validate `blind_evidence=true / warnings=[]`。C0003 的 5 条登录重定向
     载荷全部记为 `auth-required`，链结论从 v22 的 `dynamic_no_crash` 修正为
-    `dynamic_unverified`；仅剩 `form_fast_setting_wifi_set` 未证实。
+    `dynamic_unverified`；Round 26 复核确认该 302 是 handler 的 `ssid`
+    空值守卫，不是 R7 认证阻塞，cfmd/MTD 是独立问题。
+  - AC20 strict profile-less v24（Round 26，直接 `$.post` 页面字段 + 跨链
+    `sscanf` 形状/前缀）：accepted→dynamic_done，11 records / **11 positive**；
+    truth tested 11 / tp 11 / fn 0 / recall 1.0 / precision null；metadata
+    全 blind，validate `blind_evidence=true / warnings=[]`。新增
+    `form_fast_setting_wifi_set`，C0003 chain 1 首个载荷 SIGSEGV。
   - DIR-825 Rev.B 2.10WWB01 strict profile-less v1/v2/v3：旧弱 acceptance 下到了
     dynamic_done，4 records / 0 positive；但 **Round 9 truth 评测 recall=0/4**
     （`data/truth-dir825.json`，4 个已知正例），且 v3 的 login POST 返回跳回
@@ -192,8 +199,10 @@
   Round 24 通过 JS page schema 与 helper 前置字段补齐达到 10/11，新增
   `saveParentControlInfo`。Round 25 增加 `auth-required` 通用分类：登录页
   重定向/401/403 不再算 no-crash；AC20 v23 仍为 10/11，C0003 链结论修正为
-  `dynamic_unverified`。更复杂的 JS token/签名、受保护 handler 的真实认证
-  语义与更多架构 caller 扫描仍需继续。
+  `dynamic_unverified`。Round 26 增加直接 `$.post` 页面字段提取、跨链
+  `sscanf` 形状/前缀与非敏感页面字段补齐，AC20 v24 达到 **11/11**；同时
+  更正 C0003 的 302 来自 handler 的 `ssid` 守卫而不是认证。更复杂的
+  JS token/签名与更多架构 caller 扫描仍需继续。
 - **M3**：显著推进。FirmCure minimal plan、失败驱动 repair、qemu auto-install
   （包括 rootfs 无 qemu 时按 ELF 从 host 安装）、child-process crash 监控、
   failure-driven runtime probe（qemu/mtd/nvram/cfmd blocker 分类 → rootfs
@@ -215,28 +224,32 @@
   payload）、guard-shaped 点分 payload（长段轮换）与同函数 sibling 字段
   自动补齐、JS page schema（setUrl + submit object fields）、helper-token
   缺失前置字段补齐、HTTP 登录重定向/401/403 的 `auth-required` 通用分类与
-  validator 兼容已具备；
+  validator 兼容、直接 `$.post` 数据对象字段提取、同函数 `sscanf` 跨链
+  形状/前缀、非敏感页面字段补齐已具备；
   DIR-825 strict-blind v13 truth 4/4，AC20 replay truth 8/11，AC20 v19
   strict-blind truth 7/11、v20 truth 8/11、v21 truth 9/11、v22 truth
-  10/11；更多架构的 caller 扫描与复杂 JS token/签名仍未完成；AC20 受保护
-  handler 的真实认证尚未验证（Round 25 已将阻塞定位到 cfmd 配置服务缺失/
-  MTD 初始化失败，见 v23 认证运行时证据）；
+  10/11、v23 truth 10/11、v24 truth 11/11；更多架构的 caller 扫描与复杂
+  JS token/签名仍未完成；Round 26 已证明 AC20 C0003 的 302 是 handler
+  自身的 `ssid` 空值守卫（R7 在 `g_User` 为空时放行），cfmd/MTD 配置服务
+  缺失仍是独立的 runtime intervention 问题；
   probe 仍由模型选择性采用，host asset donor 与自动执行/验证还未完成。
 - **M4**：`mango.dynamic.evidence_validator` 校验 dynamic verdict、pipeline
   metadata/blind 标记与 truth recall/precision；Round 9 落地 DIR-825 truth 并发现
   0/4 recall；同时加固自动 acceptance（last HTTP + login guard），必须区分
   “acceptance 通过”和“真正认证/状态正确”。Round 25 增加 `auth-required`
   行状态，validator 允许对照组为 `auth-required`，但不会把它算成正向证据。
-  文档见 M4 / Round 9 文档。
-- **M5**：持续中。6 case 21/22、全量 745 pass；严格 profile-less 的有效
+  Round 26 复核发现 handler 自身也会返回登录跳转，已将状态文案改为“未
+  证实请求到达目标 sink”。文档见 M4 / Round 9 文档。
+- **M5**：持续中。6 case 21/22、全量 747 pass；严格 profile-less 的有效
   accepted→dynamic 成功：AC20 v15/v19（truth 7/11 tested）、AC20 v20
   （truth 8/11 tested，recall 0.7273、precision null）、AC20 v21
   （truth 9/11 tested，recall 0.8182、precision null）、M32 v17（truth
   2/2 tested，recall 1.0、precision null）和 DIR-825 v13（truth 4/4 tested，
   recall 1.0、precision null）；Round 24 AC20 v22 达到 truth 10/11 tested，
   recall 0.9091、precision null；Round 25 AC20 v23 仍为 10/11，C0003 由
-  `dynamic_no_crash` 修正为 `auth-required`/`dynamic_unverified`。模型输出
-  波动会导致部分运行停在
+  `dynamic_no_crash` 修正为 `auth-required`/`dynamic_unverified`；Round 26
+  AC20 v24 达到 truth 11/11、recall 1.0、precision null。模型输出波动
+  会导致部分运行停在
   discovery/repair；AC20 v12/v14/v16、v17/v18（discovery 截断）、M32 v13、
   DIR-825 v9 作为负证据保留；
   replay 结果（AC20 8/11、DIR-825 4/4）与 strict blind 结果分开记录。
@@ -268,8 +281,8 @@ Round 23 从 guard 提取 delimited sscanf 格式，生成 4 段点分长组件 
 
 Round 24 从 `setUrl` + `subObj` 提取 JS page 请求字段，并从 helper 名 token
 识别缺失前置字段；C0013 自动补 `time=00:00-00:01` 后进入漏洞块，AC20 v22
-达到 10/11，仅剩受认证保护的 `form_fast_setting_wifi_set`。6 case 回归结果见
-Round 16 文档。
+达到 10/11，仅剩 `form_fast_setting_wifi_set`（Round 25 曾按认证门槛处理；
+Round 26 更正为 handler 自身的 `ssid` 守卫）。6 case 回归结果见 Round 16 文档。
 
 Round 25 把登录页重定向/401/403 统一记为 `auth-required`，链级结论落为
 `dynamic_unverified`，避免把认证门槛误记为 no-crash；AC20 v23 仍为 10/11，
@@ -278,7 +291,21 @@ Round 25 把登录页重定向/401/403 统一记为 `auth-required`，链级结�
 未初始化而为空，cfmd 在无 MTD 的测试 rootfs 中启动失败。6 case 回归 21/22，
 全量测试 745 passed / 4 skipped，结果见 Round 17 文档。
 
-下一步优先继续 M2/M3/M4：Round 25 已将 AC20 受保护 handler 定位到 cfmd
-配置服务未初始化（缺 MTD）与 g_User/g_Pass 为空；下一步应做通用的配置服务
-缺失探测/启动或存储仿真干预，而不是固件特判；同时把 MIPS route-caller 推理
-扩展到更多架构，完善复杂 JS token/签名，并继续寻找 profile-less 的新固件。
+Round 26 更正了 Round 25 的认证判断：C0003 的 `302 -> login.html` 来自
+`form_fast_setting_wifi_set` 在 `ssid` 为空时自己调用的 `websRedirect`
+（gdb 命中 `0x4422bc`），不是 R7 认证阻塞；`g_User`/`g_Pass` 为空时 R7
+反而放行。cfmd/MTD 仍是独立问题，但不是该 truth 的阻塞原因。Round 26 从
+直接 `$.post("goform/...", data)` 数据对象提取页面字段，从同函数 sibling
+`sscanf` 与 `*Var == 45` 提取冒号分隔/`-` 前缀形状，并只为 helper token
+匹配的字段补非敏感页面值（跳过 pass/pwd/token 等字段）。AC20 strict-blind
+v24 达到 **11 records / 11 positive**、truth tested 11 / tp 11 / recall 1.0 /
+precision null，新增 `form_fast_setting_wifi_set`；C0003 chain 1 首个载荷即
+SIGSEGV。validator `ok=true / blind_evidence=true`。6 case 回归 21/22，全量
+测试 747 passed / 4 skipped，结果见 Round 18 文档。
+
+下一步优先继续 M2/M3/M4：round 26 的 v24 已追平当前 11 个已入队 truth，
+但 truth19 中仍有 8 个函数 `dynamic_queue=0`（`fromSetWirelessRepeat` 是
+`review` 且 endpoint 已 found，helper 型函数则缺少直接 endpoint）。应先做
+通用的 review 候选动态验证（不按固件名硬编码），扩大 truth 覆盖；cfmd/MTD
+仍是独立的 runtime intervention 方向，同时继续把 MIPS route-caller 推理
+扩展到更多架构，完善复杂 JS token/签名，并寻找新的 profile-less 固件。
