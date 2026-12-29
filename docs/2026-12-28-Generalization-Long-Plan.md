@@ -7,8 +7,8 @@
 
 - 全量测试：`Ran 765 tests / OK (skipped=4)`（Round 34；设置
   `MANGO_AC20_BINARY` 运行 MIPS harvester 检查；未设置时 skipped=5）
-- 6 case 回归：21/22 = 95.5%（Round 29 最终代码完整重跑通过，见 Round 21；
-  Round 28 对应 Round 20，Round 27 对应 Round 19，Round 26 对应 Round 18；
+- 6 case 回归：21/22 = 95.5%（Round 34 最终代码完整重跑通过，见 Round 22；
+  Round 29 对应 Round 21，Round 28 对应 Round 20，Round 27 对应 Round 19；
   Round 21 的 M60 随机链波动见 Round 13）
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
@@ -310,7 +310,7 @@
   字段采集与 sscanf 控制字符分隔确认 `sub_48E628` 为 `dynamic_crash`，
   tested_truth 仍为 14，tp 13 / fn 1，precision 仍为 null。文档见 M4 /
   Round 9 文档。
-- **M5**：持续中。Round 21 6 case 21/22、`Ran 765 tests / OK (skipped=4)`；
+- **M5**：持续中。Round 22 6 case 21/22、`Ran 765 tests / OK (skipped=4)`；
   严格 profile-less 的有效
   accepted→dynamic 成功：AC20 v15/v19（truth 7/11 tested）、AC20 v20
   （truth 8/11 tested，recall 0.7273、precision null）、AC20 v21

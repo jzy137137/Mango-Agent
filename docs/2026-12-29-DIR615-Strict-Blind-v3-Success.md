@@ -79,9 +79,9 @@ hints 下 accepted→dynamic 并产出 positive。
 
 ## 6 case 与全量测试
 
-- Round 21（Round 29 代码）6 case 21/22；本轮改动仅涉及
-  `new_firmware_pipeline` 远端临时文件与 `repair_loop` 的失败回退，
-  `case_runner/auto_batch` 路径不变；Round 22 回归结果单独归档；
+- Round 22（本轮代码）6 case **21/22**，6 个 `case_runner` 全部 `rc=0`；
+  DIR-816L 仍只漏 `sub_40f700`；见
+  `docs/2026-12-29-Six-Case-Regression-Round22.md`；
 - 全量测试：`Ran 765 tests / OK (skipped=4)`（设置
   `MANGO_AC20_BINARY` 运行 MIPS harvester 检查；不设置时 skipped=5）。
 
