@@ -122,7 +122,10 @@ def function_request_fields(chains) -> list[str]:
         if (api not in WEB_GETTERS and "getvar" not in api
                 and "web_get" not in api):
             continue
-        for argument in source.get("arguments") or []:
+        arguments = (source.get("arguments")
+                     or (source.get("location") or {}).get("arguments")
+                     or [])
+        for argument in arguments:
             literal = _literal(argument)
             if (literal and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.\-]{0,63}",
                                          literal)
@@ -475,6 +478,11 @@ def infer_source_param(chain: dict, page_params=None) -> str:
     api = str(source.get("api") or "")
     low = api.lower()
     args = [str(item) for item in (source.get("arguments") or [])]
+    if not args:
+        # Helper chains keep the caller's websGetVar arguments in the source
+        # location; `source.arguments` is only filled for direct sources.
+        args = [str(item) for item in
+                ((source.get("location") or {}).get("arguments") or [])]
 
     if "getenv" in low:
         for argument in args:
@@ -569,6 +577,52 @@ def endpoint_for(mappings: list[dict], function: str, address: str = "") -> dict
     params = evidence.get("matching_parameters") or []
     return {"uri": str(best.get("endpoint") or ""), "params": list(params),
             "mapping": best}
+
+
+def caller_endpoint_for(mappings: list[dict], chain: dict) -> dict:
+    """Resolve the registered endpoint of the handler that supplied a helper's source.
+
+    A filtered helper report often keeps zero endpoints.  The chain still
+    records ``source.location.function`` (the caller).  A candidate registration
+    mapping is usable only when the caller's symbol name matches exactly; a
+    generic/unverified candidate is never guessed into a URL.
+    """
+    location = ((chain or {}).get("source") or {}).get("location") or {}
+    caller = str(location.get("function") or "")
+    caller_address = str(location.get("function_address") or "")
+    if not caller and not caller_address:
+        return {}
+    best, best_score = None, None
+    for mapping in mappings or []:
+        if not isinstance(mapping, dict):
+            continue
+        same_name = bool(caller) and str(
+            mapping.get("handler") or mapping.get("handler_name") or "") == caller
+        same_address = (bool(caller_address)
+                        and str(mapping.get("handler_address") or "").lower()
+                        == caller_address.lower())
+        if not (same_name or same_address):
+            continue
+        uri = str(mapping.get("endpoint") or "")
+        if not uri or "(" in uri or ")" in uri or any(ch.isspace() for ch in uri):
+            continue
+        status = mapping.get("mapping_status")
+        if status == "found":
+            score = (2, mapping.get("method") == "registration")
+        elif (status == "candidate" and mapping.get("method") == "registration"
+              and same_name):
+            score = (1, True)
+        else:
+            continue
+        if best_score is None or score > best_score:
+            best, best_score = mapping, score
+    if best is None:
+        return {}
+    evidence = best.get("evidence") or {}
+    return {"uri": str(best.get("endpoint") or ""),
+            "params": list(evidence.get("matching_parameters") or []),
+            "mapping": best, "caller": caller,
+            "caller_address": caller_address, "resolved_via": "caller_handler"}
 
 
 def build_requests(chain: dict, endpoint: dict | None = None,

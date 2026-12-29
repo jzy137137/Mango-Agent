@@ -278,6 +278,35 @@ class TestPocBuild(unittest.TestCase):
             adapted, {"uri": "WifiExtraSet", "params": []}, port=80)
         self.assertNotIn("%s" * 32, [request["value"] for request in requests])
 
+    def test_caller_endpoint_requires_exact_registration_candidate(self):
+        helper = chain(source_args=["(int)a1", '"list"', "(int)&unk"],
+                       sink="strcpy")
+        helper["source"]["location"] = {
+            "function": "fromSetIpMacBind", "function_address": "0x48ea68"}
+        mappings = [{
+            "endpoint": "SetIpMacBind", "handler": "fromSetIpMacBind",
+            "handler_address": None, "method": "registration",
+            "mapping_status": "candidate"}]
+        endpoint = poc_build.caller_endpoint_for(mappings, helper)
+        self.assertEqual(endpoint["uri"], "SetIpMacBind")
+        self.assertEqual(endpoint["caller"], "fromSetIpMacBind")
+        mappings[0]["mapping_status"] = "guessed"
+        self.assertEqual(poc_build.caller_endpoint_for(mappings, helper), {})
+        mappings[0]["mapping_status"] = "candidate"
+        mappings[0]["handler"] = "otherHandler"
+        self.assertEqual(poc_build.caller_endpoint_for(mappings, helper), {})
+
+    def test_helper_source_param_reads_caller_location_arguments(self):
+        helper = chain(source_args=[], sink="strcpy")
+        helper["source"]["kind"] = "external_input_candidate"
+        helper["source"]["arguments"] = None
+        helper["source"]["location"] = {
+            "function": "fromSetIpMacBind",
+            "function_address": "0x48ea68",
+            "arguments": ["(int)a1", '"list"', "(int)&unk_4DC3AC"]}
+        self.assertEqual(poc_build.infer_source_param(helper), "list")
+        self.assertIn("list", poc_build.function_request_fields([helper]))
+
     def test_helper_tokens_and_page_fields_add_time_precondition(self):
         guarded = chain("websGetVar", source_args=[], sink="strcpy")
         guarded["source"]["source_param"] = "deviceId"
@@ -1312,6 +1341,52 @@ class TestQueueRefresh(unittest.TestCase):
         self.assertEqual(skipped, [])
         report["endpoints"][0]["mapping_status"] = "candidate"
         self.assertFalse(dynamic_runner._review_endpoint(report))
+
+    def test_filtered_helper_with_caller_endpoint_selects_ranked_chains(self):
+        source = {
+            "api": "websGetVar", "kind": "external_input_candidate",
+            "source_param": None,
+            "arguments": ["(int)a1", '"list"', "(int)&unk_4DC3AC"],
+            "location": {"function": "fromSetIpMacBind",
+                         "function_address": "0x48ea68"},
+        }
+        fmt = {
+            "source": source,
+            "sink": {"api": "sprintf",
+                     "arguments": ["v6", '"%s;%s;0"', "v8", "v7"],
+                     "via": "v8", "argument_index": 2,
+                     "sink_category": "bof"},
+            "guard": "", "memory_write": {"destination": {
+                "name": "v6", "capacity_bytes": 128}},
+        }
+        copy_chain = {
+            "source": source,
+            "sink": {"api": "strcpy", "arguments": ["v4", "*a2"],
+                     "via": "a2", "argument_index": 1,
+                     "sink_category": "bof"},
+            "guard": "", "memory_write": {"destination": {
+                "name": "v4", "capacity_bytes": 128}},
+        }
+        report = {
+            "function": "sub_48E628", "address": "0x48e628",
+            "flow": {"chains": [fmt, copy_chain]},
+            "dynamic_queue": [], "endpoints": [],
+            "keep": {"function": "sub_48E628", "address": "0x48e628",
+                     "decision": "filtered",
+                     "filter_reason": "not-form/from-handler-and-no-endpoint",
+                     "keep_count": 2, "chains": [
+                         {"chain_index": 0, "decision": "keep"},
+                         {"chain_index": 1, "decision": "keep"}]},
+        }
+        endpoints = [{
+            "endpoint": "SetIpMacBind", "handler": "fromSetIpMacBind",
+            "handler_address": None, "method": "registration",
+            "mapping_status": "candidate"}]
+        selected, skipped = dynamic_runner._queue_chains(
+            report, None, allow_caller=True, firmware_endpoints=endpoints)
+        self.assertEqual([item["queue"]["chain_index"] for item in selected],
+                         [1, 0])
+        self.assertEqual(skipped, [])
 
 
 if __name__ == "__main__":

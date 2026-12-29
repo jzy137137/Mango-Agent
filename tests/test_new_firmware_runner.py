@@ -222,6 +222,48 @@ class TestLiveRunner(unittest.TestCase):
         self.assertEqual(restart.call_count, 1)
         self.assertEqual(result["service_restarts"][0]["before_folder"], "b")
 
+    def test_live_runner_restarts_after_crash_even_if_probe_is_up(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root = tmp / "rootfs"
+            root.mkdir()
+            reports = tmp / "reports"
+            for name in ("a", "b"):
+                (reports / name).mkdir(parents=True)
+                (reports / name / "report.json").write_text(json.dumps(
+                    {"function": name, "dynamic_queue": [{}]}), encoding="utf-8")
+            adapter = tmp / "adapter.json"
+            adapter.write_text(json.dumps({"actions": [
+                {"name": "start", "steps": [
+                    {"kind": "start_process",
+                     "args": {"argv": ["/bin/httpd"]}}]}]}), encoding="utf-8")
+
+            def fake_run_for_folder(folder, **kw):
+                if folder.name == "a":
+                    return {"status": "positive",
+                            "dynamic_verdicts": {"dynamic_crash": 1},
+                            "positive_chains": [], "dynamic_ran": True}
+                return {"status": "no_positive", "dynamic_verdicts": {},
+                        "positive_chains": [], "dynamic_ran": True}
+
+            with patch.object(new_firmware_runner.auto_loop, "run_for_folder",
+                              fake_run_for_folder), \
+                    patch.object(new_firmware_runner, "_service_reachable",
+                                 return_value=True), \
+                    patch.object(new_firmware_runner,
+                                 "_restart_accepted_service",
+                                 return_value={"ok": True,
+                                               "status": "executed"}) as restart, \
+                    patch.object(new_firmware_runner,
+                                 "_cleanup_repaired_service"), \
+                    patch.object(new_firmware_runner, "_cleanup_rootfs_mounts"):
+                result = new_firmware_runner.run_new_firmware_live(
+                    str(root), str(reports), str(root / "httpd"), str(adapter),
+                    host="127.0.0.1", log=lambda *a: None)
+        self.assertEqual(result["record_count"], 2)
+        self.assertEqual(restart.call_count, 1)
+        self.assertEqual(result["service_restarts"][0]["before_folder"], "b")
+
 
 class TestAdapterHostPort(unittest.TestCase):
     def test_restart_safe_adapter_uses_main_start_action(self):

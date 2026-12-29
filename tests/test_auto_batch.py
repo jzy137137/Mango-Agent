@@ -150,6 +150,99 @@ class TestAutoBatch(unittest.TestCase):
             self.assertEqual(record["queue_source"], "review-candidate")
             self.assertEqual(record["queue_chains"], 1)
 
+    def _helper_report(self):
+        source = {
+            "api": "websGetVar", "kind": "external_input_candidate",
+            "arguments": ["(int)a1", '"list"', "(int)&unk_4DC3AC"],
+            "location": {"function": "fromSetIpMacBind",
+                         "function_address": "0x48ea68"},
+        }
+        return {
+            "function": "sub_48E628", "address": "0x48e628",
+            "flow": {"chains": [
+                {"source": source,
+                 "sink": {"api": "strcpy", "arguments": ["v4", "*a2"],
+                          "argument_index": 1, "via": "a2",
+                          "sink_category": "bof"},
+                 "guard": "", "memory_write": {
+                     "destination": {"name": "v4", "capacity_bytes": 128}}},
+                {"source": source,
+                 "sink": {"api": "sprintf", "arguments": [
+                     "v6", '"%s;%s;0"', "(const char *)v8",
+                     "(const char *)v7"], "argument_index": 2,
+                     "via": "v8", "sink_category": "bof"},
+                 "guard": "", "memory_write": {
+                     "destination": {"name": "v6", "capacity_bytes": 128}}},
+            ]},
+            "keep": {"function": "sub_48E628", "address": "0x48e628",
+                     "decision": "filtered",
+                     "filter_reason": "not-form/from-handler-and-no-endpoint",
+                     "keep_count": 2,
+                     "chains": [{"chain_index": 0, "decision": "keep"},
+                                {"chain_index": 1, "decision": "keep"}]},
+            "endpoints": [], "dynamic_queue": [],
+        }
+
+    def _caller_endpoints(self):
+        return [{
+            "endpoint": "SetIpMacBind", "handler": "fromSetIpMacBind",
+            "handler_address": None, "method": "registration",
+            "mapping_status": "candidate",
+            "evidence": {"code": (
+                'websFormDefine((int)"SetIpMacBind", '
+                "(int)fromSetIpMacBind)")},
+        }]
+
+    def test_helper_candidate_requires_caller_registration_and_filter_reason(self):
+        report = self._helper_report()
+        self.assertTrue(auto_batch.helper_candidate(
+            report, self._caller_endpoints()))
+        self.assertFalse(auto_batch.helper_candidate(report, []))
+        other = self._caller_endpoints()
+        other[0]["handler"] = "otherHandler"
+        self.assertFalse(auto_batch.helper_candidate(report, other))
+        guessed = self._caller_endpoints()
+        guessed[0]["mapping_status"] = "guessed"
+        self.assertFalse(auto_batch.helper_candidate(report, guessed))
+        report["keep"]["filter_reason"] = "read-only-getter"
+        self.assertFalse(auto_batch.helper_candidate(
+            report, self._caller_endpoints()))
+
+    def test_filtered_helper_reaches_auto_loop_with_firmware_endpoints(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "reports"
+            helper = root / "C0017"
+            donor = root / "C0001"
+            helper.mkdir(parents=True)
+            donor.mkdir(parents=True)
+            (helper / "report.json").write_text(
+                json.dumps(self._helper_report()))
+            (donor / "report.json").write_text(json.dumps({
+                "function": "formSetPPTPServer",
+                "dynamic_queue": [], "keep": {},
+                "endpoints": self._caller_endpoints()}))
+            with mock.patch.object(auto_batch.auto_loop, "run_for_folder",
+                                   return_value={
+                                       "status": "positive",
+                                       "dynamic_verdicts": {
+                                           "dynamic_crash": 1},
+                                       "positive_chains": [],
+                                       "dynamic_ran": True,
+                                       "environment": {}}) as run:
+                summary = auto_batch.run_batch(
+                    root, rootfs=tmp, log=lambda *a: None)
+            self.assertEqual(run.call_count, 1)
+            kwargs = run.call_args.kwargs["dynamic_kwargs"]
+            self.assertTrue(kwargs["caller_queue"])
+            self.assertEqual(len(kwargs["firmware_endpoints"]), 1)
+            by = {r["function"]: r for r in summary["records"]}
+            self.assertEqual(by["sub_48E628"]["status"], "positive")
+            self.assertEqual(by["sub_48E628"]["queue_source"],
+                             "caller-endpoint-helper")
+            self.assertEqual(by["sub_48E628"]["queue_chains"], 2)
+            self.assertEqual(by["formSetPPTPServer"]["status"],
+                             "skipped_no_queue")
+
 
 if __name__ == "__main__":
     unittest.main()

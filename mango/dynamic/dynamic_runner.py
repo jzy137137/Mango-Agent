@@ -964,7 +964,9 @@ def _review_endpoint(report: dict) -> bool:
 
 
 def _queue_chains(report: dict, only: str | None,
-                  allow_review: bool = False) -> tuple[list[dict], list[dict]]:
+                  allow_review: bool = False,
+                  allow_caller: bool = False,
+                  firmware_endpoints=None) -> tuple[list[dict], list[dict]]:
     """从 dynamic_queue / keep 里取待验证的链；配置源无法用 HTTP 控制，跳过。"""
     chains = (report.get("flow") or {}).get("chains") or []
     queue = report.get("dynamic_queue")
@@ -1010,6 +1012,21 @@ def _queue_chains(report: dict, only: str | None,
             queue = function_keep.dynamic_queue(
                 [keep], chains, max(1, min(2, len(chains))),
                 include_review=True)
+        except Exception:                                   # noqa: BLE001
+            queue = []
+    if (not queue and allow_caller
+            and keep.get("decision") == "filtered"
+            and keep.get("keep_count")):
+        # A helper filtered only for lacking its own endpoint is reachable via
+        # the handler recorded in the chain's source location.  The caller
+        # mapping is validated by auto_batch.helper_candidate.
+        try:
+            from mango.dynamic import auto_batch
+            if auto_batch.helper_candidate(report, firmware_endpoints or []):
+                from mango.rules import function_keep
+                queue = function_keep.dynamic_queue(
+                    [keep], chains, max(1, min(2, len(chains))),
+                    include_filtered=True)
         except Exception:                                   # noqa: BLE001
             queue = []
     if not queue:
@@ -1102,6 +1119,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
               multicast_interface: str | None = None,
               child_signal_monitor: bool = False,
               review_queue: bool = False,
+              caller_queue: bool = False,
+              firmware_endpoints=None,
               log=print) -> dict:
     """跑一轮动态验证，返回结果（不写文件）。"""
     if type(max_payloads) is not int or max_payloads < 1:
@@ -1141,7 +1160,9 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
     if expected and expected != actual and not allow_stale:
         raise ValueError("二进制哈希与报告不一致：把 A 版本的链打给 B 版本，"
                          "「没崩」会变成最坏的结论。确认后加 --allow-stale")
-    selected, skipped = _queue_chains(report, only, allow_review=review_queue)
+    selected, skipped = _queue_chains(
+        report, only, allow_review=review_queue,
+        allow_caller=caller_queue, firmware_endpoints=firmware_endpoints)
     if not selected:
         if skipped:
             raise ValueError(f"没有可验证的外部输入链；跳过了 {len(skipped)} 条配置源链"
@@ -1170,7 +1191,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                      "external_service": bool(external_service),
                      "multicast_interface": multicast_interface,
                      "child_signal_monitor": bool(child_signal_monitor),
-                     "pre_request_scope": base_pre_scope}
+                     "pre_request_scope": base_pre_scope,
+                     "caller_queue": bool(caller_queue)}
     if pre_requests:
         measurements["pre_requests"] = pre_requests
 
@@ -1225,6 +1247,22 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
     page_forms = _load_page_forms(rootfs)
     page_js_fields = _load_page_js_fields(rootfs)
     endpoints = list(report.get("endpoints") or [])
+    if firmware_endpoints:
+        seen = {(item.get("endpoint"),
+                 item.get("handler") or item.get("handler_name"),
+                 item.get("handler_address"),
+                 item.get("mapping_status"))
+                for item in endpoints if isinstance(item, dict)}
+        for item in firmware_endpoints:
+            if not isinstance(item, dict):
+                continue
+            key = (item.get("endpoint"),
+                   item.get("handler") or item.get("handler_name"),
+                   item.get("handler_address"),
+                   item.get("mapping_status"))
+            if key not in seen:
+                seen.add(key)
+                endpoints.append(item)
     report_function = str(report.get("function") or "")
     report_address = str(report.get("address") or "")
     if not poc_build.endpoint_for(endpoints, report_function, report_address):
@@ -1260,6 +1298,11 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
             address = str(item["queue"].get("address") or report.get("address") or "")
             endpoint = poc_build.endpoint_for(endpoints,
                                               function, address)
+            if not endpoint and caller_queue:
+                endpoint = poc_build.caller_endpoint_for(endpoints, chain)
+                if endpoint:
+                    log(f"    caller endpoint {endpoint.get('uri')} "
+                        f"({endpoint.get('caller')})")
             page_fields = []
             if endpoint and endpoint.get("uri"):
                 from mango.analysis import page_endpoint_analysis

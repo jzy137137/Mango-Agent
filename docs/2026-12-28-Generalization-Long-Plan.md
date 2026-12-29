@@ -5,9 +5,10 @@
 
 ## 0. 当前基线（必须保持，不许回退）
 
-- 全量测试：753 passed / 4 skipped（Round 27）
-- 6 case 回归：21/22 = 95.5%（Round 27 最终代码完整重跑通过，见 Round 19；
-  Round 26 回归见 Round 18；Round 21 的 M60 随机链波动见 Round 13）
+- 全量测试：759 passed / 4 skipped（Round 28）
+- 6 case 回归：21/22 = 95.5%（Round 28 最终代码完整重跑通过，见 Round 20；
+  Round 27 对应 Round 19，Round 26 对应 Round 18；Round 21 的 M60 随机链
+  波动见 Round 13）
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
   - M32：2 records / 1 positive（使用旧自动 hints）
@@ -67,6 +68,13 @@
     blind，validate `blind_evidence=true / warnings=[]`。新增动态测试
     `fromSetWirelessRepeat`，但它为 `dynamic_no_crash`；原有 11 个命中全部
     保持。
+  - AC20 strict profile-less v31（Round 28，helper caller endpoint 传播 +
+    崩溃后重启）：accepted→dynamic_done，14 records / **12 positive**；
+    truth tested 14 / tp 12 / fn 2 / recall 0.8571 / precision null；
+    metadata 全 blind，validate `blind_evidence=true / warnings=[]`。新增命中
+    `save_virtualser_data`（C0016，经 `/goform/SetVirtualServerCfg` 的 `list`
+    参数 SIGSEGV）；新增测试 `sub_48E628`（C0017）为 `dynamic_no_crash`；
+    C0004 `fromSetWirelessRepeat` 仍为 `dynamic_no_crash`。
   - DIR-825 Rev.B 2.10WWB01 strict profile-less v1/v2/v3：旧弱 acceptance 下到了
     dynamic_done，4 records / 0 positive；但 **Round 9 truth 评测 recall=0/4**
     （`data/truth-dir825.json`，4 个已知正例），且 v3 的 login POST 返回跳回
@@ -210,7 +218,11 @@
   review 候选动态验证（需 keep 链、可被请求控制的源、明确 found endpoint）
   与 format-string 参数位置载荷；AC20 v28 把 `fromSetWirelessRepeat` 纳入
   动态测试，truth tested 11→12，新增项为 `dynamic_no_crash`，原有 11 个
-  命中保持。更复杂的 JS token/签名与更多架构 caller 扫描仍需继续。
+  命中保持。Round 28 增加 firmware-wide endpoint 聚合、helper 的
+  `source.location` caller→handler 传播与 `include_filtered` 动态队列，
+  AC20 v31 新增命中 `save_virtualser_data`，truth tested 12→14、tp 12、
+  fn 2（`fromSetWirelessRepeat`、`sub_48E628`），原有命中保持。更复杂的
+  JS token/签名与更多架构 caller 扫描仍需继续。
 - **M3**：显著推进。FirmCure minimal plan、失败驱动 repair、qemu auto-install
   （包括 rootfs 无 qemu 时按 ELF 从 host 安装）、child-process crash 监控、
   failure-driven runtime probe（qemu/mtd/nvram/cfmd blocker 分类 → rootfs
@@ -235,11 +247,16 @@
   validator 兼容、直接 `$.post` 数据对象字段提取、同函数 `sscanf` 跨链
   形状/前缀、非敏感页面字段补齐、review 候选入队与明确 endpoint 门槛、
   printf 族 format 参数位置的 `%s`/`%08x` 载荷、`adapt_chain` 保留
-  `argument_index` 已具备；
+  `argument_index`、firmware-wide endpoint 去重聚合、helper
+  `source.location` caller→handler 注册候选解析、
+  `include_filtered` 动态队列、source.location 参数名回退、崩溃结果后强制
+  重启下一服务已具备；
   DIR-825 strict-blind v13 truth 4/4，AC20 replay truth 8/11，AC20 v19
   strict-blind truth 7/11、v20 truth 8/11、v21 truth 9/11、v22 truth
   10/11、v23 truth 10/11、v24 truth 11/11、v28 truth 11/12（新增
-  `fromSetWirelessRepeat` 为 no-crash）；更多架构的 caller 扫描与复杂
+  `fromSetWirelessRepeat` 为 no-crash）、v31 truth 12/14（新增命中
+  `save_virtualser_data`，`sub_48E628` 为 no-crash）；更多架构的 caller
+  扫描与复杂
   JS token/签名仍未完成；Round 26 已证明 AC20 C0003 的 302 是 handler
   自身的 `ssid` 空值守卫（R7 在 `g_User` 为空时放行），cfmd/MTD 配置服务
   缺失仍是独立的 runtime intervention 问题；
@@ -252,8 +269,10 @@
   Round 26 复核发现 handler 自身也会返回登录跳转，已将状态文案改为“未
   证实请求到达目标 sink”。Round 27 的 truth 评测把 review 候选纳入后
   tested_truth 从 11 增至 12，`fn=1` 如实记为 `fromsetwirelessrepeat`，
-  precision 仍为 null。文档见 M4 / Round 9 文档。
-- **M5**：持续中。Round 19 6 case 21/22、全量 753 pass；严格 profile-less 的有效
+  precision 仍为 null。Round 28 纳入 helper caller endpoint 后 tested_truth
+  增至 14，tp 12 / fn 2（新增 `save_virtualser_data` 命中，C0017
+  `sub_48E628` 仍未证实），precision 仍为 null。文档见 M4 / Round 9 文档。
+- **M5**：持续中。Round 20 6 case 21/22、全量 759 pass；严格 profile-less 的有效
   accepted→dynamic 成功：AC20 v15/v19（truth 7/11 tested）、AC20 v20
   （truth 8/11 tested，recall 0.7273、precision null）、AC20 v21
   （truth 9/11 tested，recall 0.8182、precision null）、M32 v17（truth
@@ -263,7 +282,9 @@
   `dynamic_no_crash` 修正为 `auth-required`/`dynamic_unverified`；Round 26
   AC20 v24 达到 truth 11/11、recall 1.0、precision null；Round 27 AC20 v28
   测试 12 个 truth，tp 11 / fn 1（`fromSetWirelessRepeat`），recall 0.9167、
-  precision null。模型输出波动
+  precision null；Round 28 AC20 v31 测试 14 个 truth，tp 12 / fn 2
+  （`fromSetWirelessRepeat`、`sub_48E628`），recall 0.8571、precision null。
+  模型输出波动
   会导致部分运行停在
   discovery/repair；AC20 v12/v14/v16、v17/v18（discovery 截断）、M32 v13、
   DIR-825 v9 作为负证据保留；
@@ -331,11 +352,30 @@ fn 1（`fromSetWirelessRepeat`）/ recall 0.9167 / precision null；原有 11 �
 为 0、queued format 参数链为 0，与 Round 18 的 21/22 一致；全量测试
 753 passed / 4 skipped。结果见 Round 27 / Round 19 文档。
 
-下一步优先继续 M2/M3/M4：Round 27 已在 AC20 上把 truth tested 从 11 扩到
-12，但 `fromSetWirelessRepeat` 当前为 `dynamic_no_crash`，truth19 仍有 7 个
-函数未测试。helper 型 truth（`save_virtualser_data`、`sub_48E628`）缺少直接
-endpoint，下一步应做通用的 caller→handler endpoint 传播；demoted/config
-源函数（`formSetRebootTimer`、`sub_46A2AC`、`set_qosMib_list`、`TendaTelnet`、
-`fromAdvSetMacMtuWan`）需要更扎实的静态链或受控配置源干预。同时继续 cfmd/MTD
-等 runtime intervention、把 MIPS route-caller 推理扩展到更多架构、完善复杂
-JS token/签名，并寻找新的 profile-less 固件；继续如实区分 no-crash 与安全。
+Round 28 把 firmware-wide endpoint 聚合与 helper caller 传播接入动态入口：
+`auto_batch.load_reports` / `firmware_endpoints`、`poc_build.caller_endpoint_for`
+（found，或 candidate+registration+精确 handler 名）、
+`auto_batch.helper_candidate`（只针对
+`filtered/not-form/from-handler-and-no-endpoint`）、
+`function_keep.dynamic_queue(include_filtered=True)` 与
+`source.location` 参数名回退；另在 new-firmware 主循环中记录上一条
+`dynamic_crash` 并在下一个 report 前强制重启服务，避免探针竞态产生
+`no-listener`。AC20 strict-blind v31 达到 **14 records / 12 positive**，
+truth tested 14 / tp 12 / fn 2 / recall 0.8571 / precision null；新增命中
+`save_virtualser_data`（`/goform/SetVirtualServerCfg` 的 `list` 参数，
+chain 1 首个 64B 载荷 SIGSEGV）。C0017 `sub_48E628` 经
+`/goform/SetIpMacBind` 测试为 `dynamic_no_crash`；C0004
+`fromSetWirelessRepeat` 仍为 `dynamic_no_crash`。12 次重启全部 executed/ok，
+validator `ok=true / warnings=[] / blind_evidence=true`，全量测试
+759 passed / 4 skipped。Round 28 最终代码的 Round 20 完整重跑仍为 6 case
+21/22（6 个 `case_runner` 全部 rc=0），与 Round 19 一致。结果见 Round 28 /
+Round 20 文档。
+
+下一步优先继续 M2/M3/M4：truth19 中已测试 14 个，剩余 5 个未测试
+（`formSetRebootTimer`、`sub_46A2AC`、`set_qosMib_list`、`TendaTelnet`、
+`fromAdvSetMacMtuWan`）。`sub_48E628` 与 `fromSetWirelessRepeat` 已测试但
+未证实，下一步应审查它们的调用约定/载荷形状（尤其是 C0017 的 `list` 解析
+与 C0004 的 wrapper 数据流），并继续 demoted/config 源函数的静态链增强或
+受控配置源干预；同时继续 cfmd/MTD 等 runtime intervention、把 MIPS
+route-caller 推理扩展到更多架构、完善复杂 JS token/签名，并寻找新的
+profile-less 固件；继续如实区分 no-crash 与安全。

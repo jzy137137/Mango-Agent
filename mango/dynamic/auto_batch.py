@@ -48,6 +48,79 @@ def review_candidate(report: dict) -> bool:
                 and mapping.get("mapping_status") == "found")
 
 
+def load_reports(reports_dir) -> list[tuple[Path, dict]]:
+    """Load every study report once, in stable folder order."""
+    root = Path(reports_dir)
+    loaded = []
+    for folder in sorted(p for p in root.iterdir()
+                         if p.is_dir() and (p / "report.json").is_file()):
+        try:
+            report = json.loads((folder / "report.json").read_text(
+                encoding="utf-8"))
+        except Exception:                                   # noqa: BLE001
+            continue
+        loaded.append((folder, report))
+    return loaded
+
+
+def firmware_endpoints(loaded: list[tuple[Path, dict]]) -> list[dict]:
+    """Union endpoint mappings discovered in any report of one firmware."""
+    seen, result = set(), []
+    for _folder, report in loaded:
+        for mapping in report.get("endpoints") or []:
+            if not isinstance(mapping, dict):
+                continue
+            key = (mapping.get("endpoint"),
+                   mapping.get("handler") or mapping.get("handler_name"),
+                   mapping.get("handler_address"),
+                   mapping.get("mapping_status"))
+            if key in seen:
+                continue
+            seen.add(key)
+            result.append(mapping)
+    return result
+
+
+def helper_candidate(report: dict, endpoints: list[dict]) -> bool:
+    """A helper filtered only for lacking an endpoint, reachable via its caller.
+
+    The kept chain's source location names the calling handler.  If that caller
+    has a usable firmware-wide endpoint mapping, the helper is testable through
+    it even though the helper itself is not registered.
+    """
+    keep = report.get("keep") or {}
+    if keep.get("decision") != "filtered" or not keep.get("keep_count"):
+        return False
+    if keep.get("filter_reason") != "not-form/from-handler-and-no-endpoint":
+        return False
+    if report.get("dynamic_queue"):
+        return False
+    try:
+        from mango.dynamic import poc_build
+        direct = poc_build.endpoint_for(
+            report.get("endpoints") or [],
+            str(report.get("function") or ""),
+            str(report.get("address") or ""))
+    except Exception:                                       # noqa: BLE001
+        direct = {}
+    if (direct.get("mapping") or {}).get("mapping_status") == "found":
+        return False
+    chains = (report.get("flow") or {}).get("chains") or []
+    for item in keep.get("chains") or []:
+        if item.get("decision") != "keep":
+            continue
+        index = item.get("chain_index")
+        if not isinstance(index, int) or not 0 <= index < len(chains):
+            continue
+        chain = chains[index]
+        source = chain.get("source") or {}
+        if str(source.get("kind") or "") in ("", "configuration_unverified"):
+            continue
+        if poc_build.caller_endpoint_for(endpoints or [], chain):
+            return True
+    return False
+
+
 def _truth_metrics(records: list[dict], truth_path) -> dict:
     truth = json.loads(Path(truth_path).read_text(encoding="utf-8"))
     names = {str(name).lower() for name in (truth.get("functions") or {})}
@@ -77,8 +150,8 @@ def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
               knowledge_path: str | None = None,
               log=print) -> dict:
     reports_dir = Path(reports_dir)
-    folders = sorted(p for p in reports_dir.iterdir()
-                     if p.is_dir() and (p / "report.json").is_file())
+    loaded = load_reports(reports_dir)
+    all_endpoints = firmware_endpoints(loaded)
     records: list[dict] = []
     summary = {
         "schema": SCHEMA,
@@ -109,8 +182,7 @@ def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
         tmp.replace(target)
 
     started = time.monotonic()
-    for folder in folders:
-        report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+    for folder, report in loaded:
         function = str(report.get("function") or folder.name)
         if only and only.lower() not in function.lower():
             continue
@@ -118,6 +190,7 @@ def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
             break
         queue = report.get("dynamic_queue") or []
         run_review = False
+        run_helper = False
         if not queue and review_candidate(report):
             try:
                 from mango.rules import function_keep
@@ -131,6 +204,19 @@ def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
             if run_review:
                 log(f"[auto-batch] {function}: review candidate with mapped "
                     f"endpoint; testing {len(queue)} kept chains")
+        if not queue and helper_candidate(report, all_endpoints):
+            try:
+                from mango.rules import function_keep
+                queue = function_keep.dynamic_queue(
+                    [report.get("keep") or {}],
+                    (report.get("flow") or {}).get("chains") or [], 2,
+                    include_filtered=True)
+            except Exception:                               # noqa: BLE001
+                queue = []
+            run_helper = bool(queue)
+            if run_helper:
+                log(f"[auto-batch] {function}: helper via caller endpoint; "
+                    f"testing {len(queue)} kept chains")
         if not queue:
             records.append({"folder": folder.name, "function": function,
                             "status": "skipped_no_queue"})
@@ -161,6 +247,9 @@ def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
             dynamic_kwargs = {"binary": binary} if binary else {}
             if run_review:
                 dynamic_kwargs["review_queue"] = True
+            if run_helper:
+                dynamic_kwargs["caller_queue"] = True
+                dynamic_kwargs["firmware_endpoints"] = all_endpoints
             result = auto_loop.run_for_folder(
                 folder, rootfs=rootfs, run_dynamic=run_dynamic, log=log,
                 auto_endpoint=auto_endpoint,
@@ -182,6 +271,8 @@ def run_batch(reports_dir, *, rootfs: str, truth_path=None, out_path=None,
         rec["queue_chains"] = len(queue)
         if run_review:
             rec["queue_source"] = "review-candidate"
+        if run_helper:
+            rec["queue_source"] = "caller-endpoint-helper"
         records.append(rec)
         checkpoint()
 

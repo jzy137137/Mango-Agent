@@ -24,7 +24,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from mango.dynamic import auto_loop
+from mango.dynamic import auto_batch, auto_loop
 from mango.dynamic.adapter_executor import AdapterExecutor
 
 
@@ -244,14 +244,17 @@ def discover_runtime_adapter(rootfs, config_path, *, log=print,
 
 def _queued_folders(reports: Path) -> list[Path]:
     from mango.dynamic import auto_batch
+    loaded = auto_batch.load_reports(reports)
+    endpoints = auto_batch.firmware_endpoints(loaded)
     folders = []
-    for folder in sorted(p for p in reports.iterdir()
-                         if p.is_dir() and (p / "report.json").is_file()):
-        report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+    for folder, report in loaded:
         # Review candidates with an explicit mapped endpoint have no queue in
         # older Study reports, but dynamic validation is how they get
-        # confirmed.  Helpers without an endpoint stay excluded.
-        if report.get("dynamic_queue") or auto_batch.review_candidate(report):
+        # confirmed.  A filtered helper is testable only through an endpoint
+        # mapped to the handler named in its chain's source location.
+        if (report.get("dynamic_queue")
+                or auto_batch.review_candidate(report)
+                or auto_batch.helper_candidate(report, endpoints)):
             folders.append(folder)
     return folders
 
@@ -335,6 +338,8 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
         return {"schema": "mango-new-firmware/1", "stage": "runtime_failed",
                 "status": exe_res.get("status"), "adapter_result": exe_res}
     auth_pre = _accepted_auth_pre_requests(adapter)
+    firmware_endpoints = auto_batch.firmware_endpoints(
+        auto_batch.load_reports(Path(reports)))
     records = []
     try:
         for folder in _queued_folders(reports):
@@ -347,6 +352,8 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                 dynamic_kwargs={
                     "binary": str(Path(binary).resolve()), "arch": arch,
                     "review_queue": True,
+                    "caller_queue": True,
+                    "firmware_endpoints": firmware_endpoints,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
@@ -435,6 +442,8 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
     if host is None:
         host, _ = adapter_host_port(accepted_adapter, default_port=port)
     auth_pre = _accepted_auth_pre_requests(accepted_adapter)
+    firmware_endpoints = auto_batch.firmware_endpoints(
+        auto_batch.load_reports(Path(reports)))
     records = []
     try:
         for folder in _queued_folders(Path(reports)):
@@ -447,6 +456,8 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                 dynamic_kwargs={
                     "binary": str(Path(binary).resolve()), "arch": arch,
                     "review_queue": True,
+                    "caller_queue": True,
+                    "firmware_endpoints": firmware_endpoints,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
@@ -516,13 +527,22 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
         }
     started = time.monotonic()
     auth_pre = _accepted_auth_pre_requests(adapter)
+    firmware_endpoints = auto_batch.firmware_endpoints(
+        auto_batch.load_reports(Path(reports)))
     records = []
     service_restarts = []
+    previous_crash = False
     try:
         for folder in _queued_folders(reports):
-            if records and not _service_reachable(
-                    host, port, timeout=max(1.0, float(timeout))):
-                log(f"[new-firmware] service unreachable before {folder.name}; "
+            # A crashing payload can take the worker down a moment after the
+            # port check succeeded.  Always restart after a crash result, not
+            # only after a failed reachability probe, so the next folder never
+            # runs against a dying service.
+            if records and (previous_crash or not _service_reachable(
+                    host, port, timeout=max(1.0, float(timeout)))):
+                reason = ("previous result crashed" if previous_crash
+                          else "service unreachable")
+                log(f"[new-firmware] {reason} before {folder.name}; "
                     "restarting accepted adapter")
                 restart = _restart_accepted_service(
                     adapter, rootfs, host, port, timeout, log=log)
@@ -539,6 +559,8 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                 dynamic_kwargs={
                     "binary": str(Path(binary).resolve()), "arch": arch,
                     "review_queue": True,
+                    "caller_queue": True,
+                    "firmware_endpoints": firmware_endpoints,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
@@ -548,13 +570,16 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                     "short_check": _short_dynamic_marker(function, rootfs),
                     **({"pre_requests": auth_pre} if auth_pre else {}),
                 }, log=log)
-            records.append({
+            record = {
                 "folder": folder.name, "function": function,
                 "status": result.get("status"),
                 "dynamic_verdicts": result.get("dynamic_verdicts"),
                 "positive_chains": result.get("positive_chains"),
                 "dynamic_ran": result.get("dynamic_ran"),
-            })
+            }
+            records.append(record)
+            previous_crash = bool(
+                (record.get("dynamic_verdicts") or {}).get("dynamic_crash"))
     finally:
         _cleanup_repaired_service(port, log=log)
         for action in adapter.get("actions") or []:
