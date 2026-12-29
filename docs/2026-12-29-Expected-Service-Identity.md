@@ -75,8 +75,8 @@ binary 身份过滤。这个 fallback 是显式的，避免因为路径无法推
 
 1. **第 7 轮结束时 expected identity 还没有进入动态 HTTP 请求裁决**：第 8 轮
    已把 `service_identity` 记录到三个 new_firmware 动态入口和 restart 记录，
-   但尚不是请求级 gate；详见
-   `docs/2026-12-29-Dynamic-Service-Identity.md`。
+   但当时尚不是请求级 gate；第 11 轮已加入请求级 gate，详见
+   `docs/2026-12-29-Service-Identity-Request-Gate.md`。
 2. **期望 binary 列表可能不完整**：pipeline 只给一个 target binary，adapter
    若通过 shell、symlink、多进程 wrapper 启动，listener owner 的 target argv
    可能不同；当前从 adapter 的 `start_process` argv 收集候选，但不保证覆盖

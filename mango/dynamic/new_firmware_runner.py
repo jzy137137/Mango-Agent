@@ -76,7 +76,9 @@ def _record_from_loop(folder, function, result, *, use_support_profile):
 
 def _with_run_conditions(result, *, rootfs, binary, arch, host, port, adapter,
                          use_support_profile, coverage_feedback, auto_endpoint,
-                         timeout, max_payloads, auth_pre, records):
+                         timeout, max_payloads, auth_pre, records,
+                         service_identity_gate=False,
+                         service_identity_record=False):
     from mango.dynamic import run_conditions
 
     result["run_conditions"] = run_conditions.build_conditions(
@@ -88,7 +90,9 @@ def _with_run_conditions(result, *, rootfs, binary, arch, host, port, adapter,
             if record.get("dynamic_profile")}),
         coverage_feedback=coverage_feedback, auto_endpoint=auto_endpoint,
         auth_pre_requests=auth_pre, timeout=timeout,
-        max_payloads=max_payloads)
+        max_payloads=max_payloads,
+        service_identity_gate=service_identity_gate,
+        service_identity_record=service_identity_record)
     return result
 
 
@@ -121,6 +125,17 @@ def expected_service_binaries(rootfs, binary, adapter=None) -> list[str]:
             if argv and str(argv[0]).startswith("/"):
                 paths.add(str(argv[0]))
     return sorted(paths)
+
+
+def _identity_dynamic_kwargs(rootfs, binary, adapter, *, gate, record) -> dict:
+    if not (gate or record):
+        return {}
+    return {
+        "service_identity_expected": expected_service_binaries(
+            rootfs, binary, adapter),
+        "service_identity_gate": bool(gate),
+        "service_identity_record": bool(record),
+    }
 
 
 def _service_identity_for(rootfs, host, port, binary, adapter,
@@ -449,7 +464,9 @@ def _restart_accepted_service(adapter: dict, rootfs, host: str, port: int,
 def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                      port=80, arch="mips", timeout=4.0, max_payloads=6,
                      auto_endpoint=True, use_support_profile=True,
-                     coverage_feedback=False, log=print) -> dict:
+                     coverage_feedback=False,
+                     service_identity_gate=False,
+                     service_identity_record=False, log=print) -> dict:
     rootfs = str(Path(rootfs).resolve())
     reports = Path(reports)
     adapter = json.loads(Path(adapter_path).read_text(encoding="utf-8-sig"))
@@ -500,6 +517,10 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                     "check_search": True,
                     "short_check": _short_dynamic_marker(function, rootfs),
                     **({"pre_requests": auth_pre} if auth_pre else {}),
+                    **_identity_dynamic_kwargs(
+                        rootfs, binary, adapter,
+                        gate=service_identity_gate,
+                        record=service_identity_record),
                 }, log=log)
             records.append(_record_from_loop(
                 folder, function, result,
@@ -537,6 +558,8 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
             if r.get("dynamic_profile")}),
         "coverage_feedback": coverage_summary,
         "service_identity": service_identity,
+        "service_identity_gate": bool(service_identity_gate),
+        "service_identity_record": bool(service_identity_record),
         "elapsed_s": round(time.monotonic() - started, 1),
         "note": "No truth supplied: this is a discovery verdict, not recall.",
     }
@@ -545,7 +568,8 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
         adapter=adapter, use_support_profile=use_support_profile,
         coverage_feedback=coverage_feedback, auto_endpoint=auto_endpoint,
         timeout=timeout, max_payloads=max_payloads, auth_pre=auth_pre,
-        records=records)
+        records=records, service_identity_gate=service_identity_gate,
+        service_identity_record=service_identity_record)
 
 
 def _stop_port_listeners(port: int, *, timeout: float = 4.0) -> list[int]:
@@ -681,7 +705,10 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                                  acceptance=None, repair_max_tokens=3000,
                                  use_support_profile=True,
                                  coverage_feedback=False,
-                                 init_runtime_probe=True, log=print) -> dict:
+                                 init_runtime_probe=True,
+                                 service_identity_gate=False,
+                                 service_identity_record=False,
+                                 log=print) -> dict:
     """Run AutoRepairLoop on the initial adapter, then the dynamic loop.
 
     For an accepted adapter the first attempt succeeds without any LLM call.
@@ -746,6 +773,10 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                     "check_search": True,
                     "short_check": _short_dynamic_marker(function, rootfs),
                     **({"pre_requests": auth_pre} if auth_pre else {}),
+                    **_identity_dynamic_kwargs(
+                        rootfs, binary, accepted_adapter,
+                        gate=service_identity_gate,
+                        record=service_identity_record),
                 }, log=log)
             records.append(_record_from_loop(
                 folder, function, result,
@@ -793,6 +824,8 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
         "coverage_feedback": coverage_summary,
         "init_runtime_probe": _latest_init_probe(repaired),
         "service_identity": service_identity,
+        "service_identity_gate": bool(service_identity_gate),
+        "service_identity_record": bool(service_identity_record),
         "elapsed_s": round(time.monotonic() - started, 1),
         "note": "No truth supplied: this is a discovery verdict, not recall.",
     }
@@ -802,14 +835,16 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
         use_support_profile=use_support_profile,
         coverage_feedback=coverage_feedback, auto_endpoint=auto_endpoint,
         timeout=timeout, max_payloads=max_payloads, auth_pre=auth_pre,
-        records=records)
+        records=records, service_identity_gate=service_identity_gate,
+        service_identity_record=service_identity_record)
 
 
 def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                           host=None, port=80, arch="mips",
                           timeout=4.0, max_payloads=6, auto_endpoint=True,
                           use_support_profile=True, coverage_feedback=False,
-                          log=print) -> dict:
+                          service_identity_gate=False,
+                          service_identity_record=False, log=print) -> dict:
     """Run dynamic validation against the service an accepted adapter left live."""
     rootfs = str(Path(rootfs).resolve())
     reports = Path(reports)
@@ -875,6 +910,10 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                     "check_search": True,
                     "short_check": _short_dynamic_marker(function, rootfs),
                     **({"pre_requests": auth_pre} if auth_pre else {}),
+                    **_identity_dynamic_kwargs(
+                        rootfs, binary, adapter,
+                        gate=service_identity_gate,
+                        record=service_identity_record),
                 }, log=log)
             record = _record_from_loop(
                 folder, function, result,
@@ -922,6 +961,8 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
             if r.get("dynamic_profile")}),
         "coverage_feedback": coverage_summary,
         "service_identity": service_identity,
+        "service_identity_gate": bool(service_identity_gate),
+        "service_identity_record": bool(service_identity_record),
         "service_restarts": service_restarts,
         "elapsed_s": round(time.monotonic() - started, 1),
         "note": "No truth supplied: this is a discovery verdict, not recall.",
@@ -931,7 +972,8 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
         adapter=adapter, use_support_profile=use_support_profile,
         coverage_feedback=coverage_feedback, auto_endpoint=auto_endpoint,
         timeout=timeout, max_payloads=max_payloads, auth_pre=auth_pre,
-        records=records)
+        records=records, service_identity_gate=service_identity_gate,
+        service_identity_record=service_identity_record)
 
 
 def main(argv=None) -> int:
@@ -958,6 +1000,10 @@ def main(argv=None) -> int:
                    help="run bounded coverage feedback after the live pass")
     p.add_argument("--no-init-runtime-probe", action="store_true",
                    help="disable the Firmwell-style init probe after an adapter failure")
+    p.add_argument("--service-identity-gate", action="store_true",
+                   help="block each dynamic request unless the live listener matches expected services")
+    p.add_argument("--service-identity-record", action="store_true",
+                   help="record per-request listener identity without blocking")
     p.add_argument("--out", default="runs/new-firmware-result.json")
     args = p.parse_args(argv)
     use_support_profile = not args.no_support_profile
@@ -968,7 +1014,9 @@ def main(argv=None) -> int:
             max_payloads=args.max_payloads,
             auto_endpoint=not args.no_auto_endpoint,
             use_support_profile=use_support_profile,
-            coverage_feedback=args.coverage_feedback)
+            coverage_feedback=args.coverage_feedback,
+            service_identity_gate=args.service_identity_gate,
+            service_identity_record=args.service_identity_record)
     elif args.staged:
         result = run_new_firmware_with_repair(
             args.rootfs, args.reports, args.binary, args.staged, args.adapter,
@@ -977,7 +1025,9 @@ def main(argv=None) -> int:
             auto_endpoint=not args.no_auto_endpoint,
             use_support_profile=use_support_profile,
             coverage_feedback=args.coverage_feedback,
-            init_runtime_probe=not args.no_init_runtime_probe)
+            init_runtime_probe=not args.no_init_runtime_probe,
+            service_identity_gate=args.service_identity_gate,
+            service_identity_record=args.service_identity_record)
     else:
         result = run_new_firmware(
             args.rootfs, args.reports, args.binary, args.adapter,
@@ -985,7 +1035,9 @@ def main(argv=None) -> int:
             max_payloads=args.max_payloads,
             auto_endpoint=not args.no_auto_endpoint,
             use_support_profile=use_support_profile,
-            coverage_feedback=args.coverage_feedback)
+            coverage_feedback=args.coverage_feedback,
+            service_identity_gate=args.service_identity_gate,
+            service_identity_record=args.service_identity_record)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n",

@@ -129,12 +129,24 @@ class TestLiveRunner(unittest.TestCase):
                     patch.object(new_firmware_runner, "_cleanup_rootfs_mounts"):
                 result = new_firmware_runner.run_new_firmware_live(
                     str(root), str(reports), str(root / "httpd"), str(adapter),
+                    service_identity_gate=True,
+                    service_identity_record=True,
                     log=lambda *a: None)
             self.assertEqual(result["stage"], "dynamic_done")
             self.assertIs(captured["dynamic_kwargs"]["one_shot"], False)
             self.assertIs(captured["dynamic_kwargs"]["external_service"], True)
             self.assertIs(
                 captured["dynamic_kwargs"]["child_signal_monitor"], True)
+            self.assertIs(
+                captured["dynamic_kwargs"]["service_identity_gate"], True)
+            self.assertIs(
+                captured["dynamic_kwargs"]["service_identity_record"], True)
+            self.assertEqual(
+                captured["dynamic_kwargs"]["service_identity_expected"],
+                ["/httpd"])
+            self.assertTrue(result["service_identity_gate"])
+            self.assertTrue(result["run_conditions"]["canonical"]
+                            ["dynamic"]["service_identity_gate"])
 
     def test_live_runner_unreachable_returns_precondition_failed(self):
         with tempfile.TemporaryDirectory() as td:

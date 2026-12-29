@@ -96,7 +96,8 @@ def _missing_fields(canonical: dict) -> list[str]:
         missing.append("service.port")
     dynamic = canonical.get("dynamic") or {}
     for key in ("support_profile_enabled", "profiles_used",
-                "coverage_feedback_enabled", "auto_endpoint"):
+                "coverage_feedback_enabled", "auto_endpoint",
+                "service_identity_gate", "service_identity_record"):
         if dynamic.get(key) is None:
             missing.append(f"dynamic.{key}")
     auth = canonical.get("auth") or {}
@@ -135,6 +136,8 @@ def build_conditions(*, tier=TIER_QEMU_USER, rootfs="", binary="", arch="",
                      dynamic_profiles_used=(), coverage_feedback=False,
                      auto_endpoint=True, auth_pre_requests=(),
                      timeout=4.0, max_payloads=6,
+                     service_identity_gate=False,
+                     service_identity_record=False,
                      qemu_versions=None) -> dict:
     """Capture the conditions known to the runner before pipeline metadata."""
     if qemu_versions is None:
@@ -154,6 +157,8 @@ def build_conditions(*, tier=TIER_QEMU_USER, rootfs="", binary="", arch="",
                                      (dynamic_profiles_used or []) if item}),
             "coverage_feedback_enabled": bool(coverage_feedback),
             "auto_endpoint": bool(auto_endpoint),
+            "service_identity_gate": bool(service_identity_gate),
+            "service_identity_record": bool(service_identity_record),
         },
         "auth": {
             "pre_requests_count": len(pre),
@@ -221,6 +226,8 @@ def from_result(result: dict) -> dict:
                               if "dynamic_profiles_used" in result else None),
             "coverage_feedback_enabled": coverage.get("enabled"),
             "auto_endpoint": result.get("auto_endpoint"),
+            "service_identity_gate": result.get("service_identity_gate"),
+            "service_identity_record": result.get("service_identity_record"),
         },
         "auth": {"pre_requests_count": None, "pre_requests_sha256": ""},
         "runtime": {"qemu_versions": [], "timeout": None,

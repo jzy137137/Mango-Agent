@@ -126,8 +126,9 @@ corpus fuzzer 之前，base coverage collection 已经返回 crash，因此 chai
    送入 LLM taint/PoC 数据包，但尚未反馈到静态修复循环。
 6. **仍然没有真正的 coverage edge 级新信号**：当前使用 QEMU basic-block
    PC 集合，不是完整 edge/branch coverage。
-7. service identity 仍是 session 级；init/wait 配置仍未进入 conditions
-   digest；tier B 仍无 reference board/qemu-system。
+7. 第 9 轮结束时 service identity 仍是 session 级；第 11 轮已加入请求级
+   gate，见 `docs/2026-12-29-Service-Identity-Request-Gate.md`。init/wait
+   配置仍未完整进入 conditions digest；tier B 仍无 reference board/qemu-system。
 
 证据：
 

@@ -117,6 +117,19 @@ class TestRunConditions(unittest.TestCase):
                          run_conditions.UNKNOWN_CONDITIONS)
         self.assertIn("binary_sha256", compared["missing_fields"])
 
+    def test_service_identity_gate_changes_conditions_digest(self):
+        base = self.build()
+        gated = self.build(service_identity_gate=True,
+                           service_identity_record=True)
+        self.assertNotEqual(base["digest"], gated["digest"])
+        compared = run_conditions.compare_conditions(base, gated)
+        self.assertEqual(compared["status"],
+                         run_conditions.CONDITIONS_DIFFER)
+        self.assertIn("dynamic.service_identity_gate",
+                      compared["differences"])
+        self.assertIn("dynamic.service_identity_record",
+                      compared["differences"])
+
 
 if __name__ == "__main__":
     unittest.main()

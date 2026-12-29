@@ -229,6 +229,12 @@ python -X utf8 agent.py offline auto runs\study-xxx --profile ac15-httpd `
   只提案、不改判定。验证记录与汇总见
   [FirmAgent 借鉴验证](docs/2026-12-18-FirmAgent借鉴验证.md) 和
   [动态准确率首测与差距](docs/2026-12-19-动态准确率评测与FirmAgent差距.md)。
+- `new_firmware_runner` / `new_firmware_pipeline` 支持
+  `--service-identity-record` 与 `--service-identity-gate`：前者在每次动态请求
+  前记录 listener binary/SHA 收据，后者在身份不匹配或无法确认时阻断请求并返回
+  `service-identity-failed`。两者都默认关闭；gate/record 开关已进入
+  `run_conditions`，不同开关不会被判为 `same_verified`。实现和证据见
+  [service identity 请求级门槛](docs/2026-12-29-Service-Identity-Request-Gate.md)。
 - `envdiff` 对两次动态观察给出三种结论：`same_verified`、`conditions_differ`、
   `unknown_conditions`；它核对程序摘要、档案摘要、运行时、rootfs 准备动作和观察
   结果。`observation share` 生成脱敏 ZIP（README、manifest、health.* 和日志证据），

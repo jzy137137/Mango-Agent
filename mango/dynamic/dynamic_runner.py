@@ -51,6 +51,75 @@ WWW_DIRS = ("/www", "/webs/www", "/web", "/htdocs", "/var/www")
 ELF_MACHINE = {3: "x86", 8: "MIPS", 20: "PPC", 40: "ARM", 62: "x86_64", 183: "aarch64", 243: "MIPS"}
 
 
+def _rootfs_binary_path(rootfs, binary) -> list[str]:
+    """Return the rootfs-absolute target path for a host binary, if possible."""
+    if not rootfs or not binary:
+        return []
+    try:
+        root = Path(str(rootfs)).resolve()
+        target = Path(str(binary)).resolve()
+        relative = target.relative_to(root)
+    except (OSError, ValueError):
+        return []
+    if not relative.parts:
+        return []
+    return ["/" + relative.as_posix()]
+
+
+def _compact_service_identity(identity) -> dict:
+    """Keep enough listener identity for a per-request receipt, without mounts."""
+    if not isinstance(identity, dict):
+        return {"schema": "mango-service-identity/1", "verified": None,
+                "error": "identity verifier returned a non-object"}
+    matched = []
+    for listener in identity.get("matched") or []:
+        if not isinstance(listener, dict):
+            continue
+        owners = []
+        for owner in (listener.get("owners") or [])[:4]:
+            if not isinstance(owner, dict):
+                continue
+            owners.append({
+                key: owner.get(key) for key in
+                ("pid", "ppid", "state", "start_time", "target_binary",
+                 "binary_sha256")
+            })
+        matched.append({
+            "protocol": listener.get("protocol"),
+            "address": listener.get("address"),
+            "port": listener.get("port"),
+            "state": listener.get("state"),
+            "inode": listener.get("inode"),
+            "owner_pids": list(listener.get("owner_pids") or [])[:4],
+            "owners": owners,
+        })
+    receipt = {
+        "schema": identity.get("schema") or "mango-service-identity/1",
+        "host": str(identity.get("host") or ""),
+        "port": identity.get("port"),
+        "verified": identity.get("verified"),
+        "expected_binaries": list(identity.get("expected_binaries") or []),
+        "expected_binary_sha256": list(
+            identity.get("expected_binary_sha256") or []),
+        "matched": matched[:4],
+    }
+    if identity.get("error"):
+        receipt["error"] = str(identity.get("error"))
+    return receipt
+
+
+def _uncovered_service_identity(protocol, expected) -> dict:
+    return {
+        "schema": "mango-service-identity/1",
+        "verified": None,
+        "expected_binaries": list(expected or []),
+        "expected_binary_sha256": [],
+        "matched": [],
+        "error": (f"{protocol} protocol is not covered by the "
+                  "session listener-identity gate"),
+    }
+
+
 def sha256_file(path) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as stream:
@@ -301,7 +370,8 @@ class ServiceSession:
                  bootstrap_path: str | None = None,
                  capture_log: str | Path | None = None,
                  external_service: bool = False,
-                 child_signal_monitor: bool = False):
+                 child_signal_monitor: bool = False,
+                 identity_verifier=None, identity_gate: bool = False):
         self.runtime = runtime
         self.port = port
         self.host = host
@@ -321,6 +391,9 @@ class ServiceSession:
         self._child_trace_path = None
         self._child_trace_offset = 0
         self.child_trace_detail = ""
+        self.identity_verifier = identity_verifier
+        self.identity_gate = bool(identity_gate)
+        self.identity_checks = []
 
     def __enter__(self):
         self.start()
@@ -499,6 +572,10 @@ class ServiceSession:
             return {"status": "no-listener", "detail": self.error,
                     "elapsed": round(time.time() - started, 1)}
 
+        identity, blocked = self.identity_check_result()
+        if blocked is not None:
+            return blocked
+
         jar = getattr(self, "cookie_jar", None) or {}
         if self.cookie or jar:
             request = dict(request)
@@ -673,7 +750,56 @@ class ServiceSession:
         if child_signal:
             out["child_crash"] = True
             out["child_signal"] = child_signal
+        if identity is not None:
+            out["service_identity"] = identity
         return out
+
+    def _identity_check(self):
+        verifier = getattr(self, "identity_verifier", None)
+        if not callable(verifier):
+            return None
+        try:
+            identity = verifier()
+        except Exception as exc:                           # noqa: BLE001
+            identity = {"schema": "mango-service-identity/1",
+                        "verified": None,
+                        "error": f"{type(exc).__name__}: {exc}"}
+        if not isinstance(identity, dict):
+            identity = {"schema": "mango-service-identity/1",
+                        "verified": None,
+                        "error": "identity verifier returned a non-object"}
+        checks = getattr(self, "identity_checks", None)
+        if checks is None:
+            checks = []
+            self.identity_checks = checks
+        checks.append(identity)
+        return identity
+
+    def identity_check_result(self):
+        """Return ``(receipt, blocked_result)`` for one request gate check."""
+        started = time.time()
+        identity = self._identity_check()
+        if not getattr(self, "identity_gate", False):
+            return identity, None
+        if identity is not None and identity.get("verified") is True:
+            return identity, None
+        if identity is None:
+            identity = {"schema": "mango-service-identity/1",
+                        "verified": None,
+                        "error": "no identity verifier configured"}
+        reason = ("listener binary identity mismatch"
+                  if identity.get("verified") is False
+                  else "listener identity could not be verified")
+        return identity, {
+            "status": "service-identity-failed",
+            "detail": reason,
+            "elapsed": round(time.time() - started, 1),
+            "runtime": getattr(self, "label", "?"),
+            "resp": "", "resp_len": 0,
+            "signal": "", "exit": None,
+            "service_identity": identity,
+            "identity_gate": "strict",
+        }
 
 
 def run_request(request: dict, runtime: dict, timeout: float = 8.0,
@@ -1149,6 +1275,10 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
               review_queue: bool = False,
               caller_queue: bool = False,
               firmware_endpoints=None,
+              service_identity_expected=None,
+              service_identity_gate: bool = False,
+              service_identity_record: bool = False,
+              service_identity_verifier=None,
               log=print) -> dict:
     """跑一轮动态验证，返回结果（不写文件）。"""
     if type(max_payloads) is not int or max_payloads < 1:
@@ -1174,6 +1304,41 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
         raise ValueError("pre-request sequence 需要共享服务会话，不能和 --one-shot 同用")
     if external_service and one_shot:
         raise ValueError("external_service cannot be combined with one_shot")
+    if (service_identity_gate or service_identity_record) and one_shot:
+        raise ValueError(
+            "service identity receipts/gate require a shared service session; "
+            "do not combine them with one_shot")
+    expected_identity = [str(item) for item in
+                         (service_identity_expected or []) if item]
+    if (service_identity_record or service_identity_gate) and not expected_identity:
+        expected_identity = _rootfs_binary_path(rootfs, binary)
+    if (service_identity_gate and not dry_run
+            and service_identity_verifier is None
+            and not expected_identity):
+        raise ValueError(
+            "service_identity_gate requires service_identity_expected "
+            "(or a binary inside rootfs)")
+    identity_checks = []
+    raw_identity_verifier = service_identity_verifier
+    if (raw_identity_verifier is None and expected_identity
+            and (service_identity_record or service_identity_gate)):
+        def raw_identity_verifier():
+            from mango.dynamic import init_runtime
+            return init_runtime.verify_listener_identity(
+                rootfs, host=host, port=port,
+                expected_binaries=expected_identity)
+    identity_verifier = None
+    if raw_identity_verifier is not None:
+        def identity_verifier():
+            try:
+                identity = raw_identity_verifier()
+            except Exception as exc:                   # noqa: BLE001
+                identity = {"schema": "mango-service-identity/1",
+                            "verified": None,
+                            "error": f"{type(exc).__name__}: {exc}"}
+            receipt = _compact_service_identity(identity)
+            identity_checks.append(receipt)
+            return receipt
     if use_recipes and recipes is None:
         from mango.dynamic import trigger_recipes
         recipes = trigger_recipes.load_recipes()
@@ -1221,6 +1386,13 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                      "child_signal_monitor": bool(child_signal_monitor),
                      "pre_request_scope": base_pre_scope,
                      "caller_queue": bool(caller_queue)}
+    if (service_identity_record or service_identity_gate
+            or service_identity_verifier is not None):
+        measurements.update({
+            "service_identity_record": bool(service_identity_record),
+            "service_identity_gate": bool(service_identity_gate),
+            "service_identity_expected": expected_identity,
+        })
     if pre_requests:
         measurements["pre_requests"] = pre_requests
 
@@ -1238,6 +1410,9 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                 session_kwargs["external_service"] = True
             if external_service and child_signal_monitor:
                 session_kwargs["child_signal_monitor"] = True
+            if identity_verifier is not None:
+                session_kwargs["identity_verifier"] = identity_verifier
+                session_kwargs["identity_gate"] = bool(service_identity_gate)
             session = ServiceSession(runtime, **session_kwargs)
             if not session.start():
                 log(f"    [!] 服务没起来：{session.error}")
@@ -1506,20 +1681,56 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                         result = {"status": "no-listener",
                                   "detail": "DHMAPI action needs an external session"}
                     else:
-                        result = run_dhmapi_request(
-                            session, request, timeout=timeout, log=log)
+                        identity, blocked = session.identity_check_result()
+                        if blocked is not None:
+                            result = blocked
+                        else:
+                            result = run_dhmapi_request(
+                                session, request, timeout=timeout, log=log)
+                            if identity is not None:
+                                result["service_identity"] = identity
                 elif request.get("protocol") == "lua":
-                    from mango.dynamic import lua_runner
-                    try:
-                        result = lua_runner.run_lua_recipe(
-                            recipe, rootfs or "", cmd=cmd, timeout=timeout)
-                    except Exception as exc:               # noqa: BLE001
-                        result = {"status": "no-listener", "detail": str(exc)}
+                    uncovered = None
+                    if service_identity_gate or service_identity_record:
+                        uncovered = _uncovered_service_identity(
+                            "lua", expected_identity)
+                    if service_identity_gate:
+                        result = {
+                            "status": "service-identity-failed",
+                            "detail": uncovered["error"],
+                            "service_identity": uncovered,
+                            "identity_gate": "strict",
+                            "resp": "", "resp_len": 0,
+                        }
+                    else:
+                        from mango.dynamic import lua_runner
+                        try:
+                            result = lua_runner.run_lua_recipe(
+                                recipe, rootfs or "", cmd=cmd, timeout=timeout)
+                        except Exception as exc:           # noqa: BLE001
+                            result = {"status": "no-listener", "detail": str(exc)}
+                        if uncovered is not None:
+                            result["service_identity"] = uncovered
                 elif request.get("protocol") == "udp":
-                    result = run_udp_request(
-                        request, timeout=timeout,
-                        multicast_interface=multicast_interface)
-                    time.sleep(0.5)
+                    uncovered = None
+                    if service_identity_gate or service_identity_record:
+                        uncovered = _uncovered_service_identity(
+                            "udp", expected_identity)
+                    if service_identity_gate:
+                        result = {
+                            "status": "service-identity-failed",
+                            "detail": uncovered["error"],
+                            "service_identity": uncovered,
+                            "identity_gate": "strict",
+                            "resp": "", "resp_len": 0,
+                        }
+                    else:
+                        result = run_udp_request(
+                            request, timeout=timeout,
+                            multicast_interface=multicast_interface)
+                        time.sleep(0.5)
+                        if uncovered is not None:
+                            result["service_identity"] = uncovered
                 elif one_shot:
                     result = run_isolated_request(
                         request, runtime, timeout=timeout, host=host,
@@ -1527,8 +1738,25 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                 elif session is not None:
                     result = session.request(request, timeout=timeout)
                 else:
-                    result = run_request(request, runtime, timeout=timeout, host=host,
-                                         bootstrap_path=bootstrap_path)
+                    if service_identity_gate:
+                        identity = _uncovered_service_identity(
+                            "service-session", expected_identity)
+                        result = {
+                            "status": "service-identity-failed",
+                            "detail": ("no shared service session for the "
+                                       "listener-identity gate"),
+                            "service_identity": identity,
+                            "identity_gate": "strict",
+                            "resp": "", "resp_len": 0,
+                        }
+                    else:
+                        result = run_request(
+                            request, runtime, timeout=timeout, host=host,
+                            bootstrap_path=bootstrap_path)
+                        if service_identity_record:
+                            result["service_identity"] = (
+                                _uncovered_service_identity(
+                                    "service-session", expected_identity))
                 # 命令注入不一定崩，真正的证据是命令的副作用出现了。
                 if can_exec:
                     hit = (_wait_any_named_effect(rootfs, item_search_names)
@@ -1664,9 +1892,13 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                 pass
 
     summary = dynamic_rules.summarize(results, control, env_broken)
-    return dict(summary, schema="mango-dynamic/1", results=results, skipped=skipped,
-                control=control, measurements=measurements,
-                generated_at=time.time(), binary=binary)
+    result = dict(summary, schema="mango-dynamic/1", results=results,
+                  skipped=skipped, control=control,
+                  measurements=measurements,
+                  generated_at=time.time(), binary=binary)
+    if identity_checks:
+        result["service_identity_checks"] = identity_checks
+    return result
 
 
 def _markdown(result: dict) -> str:

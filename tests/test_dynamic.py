@@ -108,6 +108,16 @@ class TestDynamicRules(unittest.TestCase):
         self.assertEqual(summary["counts"]["no-listener"], 1)
         self.assertEqual(summary["counts"]["no-crash"], 0)
 
+    def test_service_identity_failure_is_not_no_crash(self):
+        rows = [{"result": {"status": "service-identity-failed"}}]
+        self.assertEqual(dynamic_rules.chain_verdict(rows),
+                         "dynamic_unverified")
+        summary = dynamic_rules.summarize(
+            [{"verdict": "dynamic_unverified", "rows": rows}], None, False)
+        self.assertEqual(summary["counts"]["service-identity-failed"], 1)
+        self.assertEqual(summary["counts"]["no-crash"], 0)
+        self.assertIn("service-identity-failed", summary["note"])
+
 
 class TestPocBuild(unittest.TestCase):
     def test_webs_get_var_param_and_goform_path(self):
@@ -1069,6 +1079,80 @@ class TestRealHttpSession(unittest.TestCase):
         self.assertTrue(result["env_broken"])
         self.assertTrue(all(row["result"]["status"] == "env-broken"
                             for row in result["results"][0]["rows"]))
+
+    def test_service_identity_gate_blocks_before_request(self):
+        calls = []
+
+        def verify():
+            calls.append(True)
+            return {"verified": False,
+                    "expected_binaries": ["/httpd"]}
+
+        with patch.object(dynamic_runner, "find_runtime",
+                          return_value=self.runtime("")):
+            result = dynamic_runner.run_queue(
+                self.report(), str(self.binary), port=self.port,
+                max_payloads=1, timeout=3, log=lambda *_: None,
+                service_identity_gate=True,
+                service_identity_verifier=verify)
+        self.assertEqual(result["control"]["status"],
+                         "service-identity-failed")
+        row = result["results"][0]["rows"][0]
+        self.assertEqual(row["result"]["status"], "service-identity-failed")
+        self.assertEqual(result["results"][0]["verdict"],
+                         "dynamic_unverified")
+        self.assertGreaterEqual(len(calls), 2)
+        self.assertEqual(len(result["service_identity_checks"]), len(calls))
+        self.assertTrue(result["measurements"]["service_identity_gate"])
+
+    def test_service_identity_receipt_is_attached_to_requests(self):
+        def verify():
+            return {"verified": True,
+                    "expected_binaries": ["/httpd"],
+                    "matched": [{"port": self.port, "owners": [
+                        {"pid": 1, "target_binary": "/httpd"}]}]}
+
+        with patch.object(dynamic_runner, "find_runtime",
+                          return_value=self.runtime("")):
+            result = dynamic_runner.run_queue(
+                self.report(), str(self.binary), port=self.port,
+                max_payloads=1, timeout=3, log=lambda *_: None,
+                service_identity_gate=True,
+                service_identity_verifier=verify)
+        self.assertEqual(result["control"]["status"], "no-crash")
+        self.assertTrue(result["control"]["service_identity"]["verified"])
+        row = result["results"][0]["rows"][0]
+        self.assertTrue(row["result"]["service_identity"]["verified"])
+        self.assertEqual(row["result"]["service_identity"]["expected_binaries"],
+                         ["/httpd"])
+
+    def test_service_identity_record_mode_does_not_block(self):
+        def verify():
+            return {"verified": False,
+                    "expected_binaries": ["/httpd"]}
+
+        with patch.object(dynamic_runner, "find_runtime",
+                          return_value=self.runtime("")):
+            result = dynamic_runner.run_queue(
+                self.report(), str(self.binary), port=self.port,
+                max_payloads=1, timeout=3, log=lambda *_: None,
+                service_identity_record=True,
+                service_identity_verifier=verify)
+        self.assertEqual(result["control"]["status"], "no-crash")
+        self.assertFalse(
+            result["control"]["service_identity"]["verified"])
+        row = result["results"][0]["rows"][0]
+        self.assertNotEqual(row["result"]["status"],
+                            "service-identity-failed")
+        self.assertFalse(row["result"]["service_identity"]["verified"])
+
+    def test_service_identity_gate_rejects_one_shot(self):
+        with self.assertRaises(ValueError):
+            dynamic_runner.run_queue(
+                self.report(), str(self.binary), dry_run=True,
+                one_shot=True, service_identity_gate=True,
+                service_identity_verifier=lambda: {"verified": True},
+                log=lambda *_: None)
 
 
 class TestBatchHook(unittest.TestCase):

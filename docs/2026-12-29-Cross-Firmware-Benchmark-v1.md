@@ -53,7 +53,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | 当前代码（strict 审计和动态修复后） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`；Edimax 26 个 truth 外 tool-only positive。2026-12-29 foundation 轮未重跑这条路径，改动不进入 `case_runner` |
-| 全量测试（FirmAgent LLM taint/PoC 接入后） | `Ran 847 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 155 个 init-runtime / repair / pipeline / blocker / adapter / fuzzer / PoC / taint 定向测试全部通过） |
+| 全量测试（service identity 请求级 gate 后） | `Ran 853 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 156 个 init-runtime / repair / pipeline / blocker / adapter / fuzzer / PoC / taint / conditions 定向测试全部通过） |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`。M32 case 初次失败是
 rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从审核过的
@@ -260,6 +260,24 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 - 6 case 未重跑。
 
 详见 `docs/2026-12-29-FirmAgent-LLM-Taint-PoC.md`。
+
+## 2026-12-29 service identity 请求级 gate
+
+- `ServiceSession` 在每次请求发送前调用 identity verifier；严格模式下只有
+  `verified == true` 才允许 socket 请求；
+- listener 不匹配或无法确认时返回 `service-identity-failed`，不会变成
+  `no-crash`；control/pre-request/retry/DHMAPI 都接入，one-shot/Lua/UDP 在
+  严格模式下不会绕过；
+- `run_queue` 写每请求 receipt、`service_identity_checks` summary 和
+  measurements；new_firmware runner/pipeline 新增 `--service-identity-record`
+  与 `--service-identity-gate`；
+- `run_conditions` 现在记录 gate/record 开关，开关不同时判定
+  `conditions_differ`；
+- 真实 `/proc` 对照（Python HTTP 服务，非固件）验证：正确 expected 通过、
+  错误 expected 阻断；仍没有真实固件 listener 正例；
+- 没有新的固件 dynamic / strict 结果；6 case 未重跑。
+
+详见 `docs/2026-12-29-Service-Identity-Request-Gate.md`。
 
 ## 仍未完成
 

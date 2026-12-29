@@ -504,7 +504,9 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
                        init_runtime_probe=True, firmagent_assist=False,
                        firmagent_assist_max_folders=2,
                        firmagent_assist_max_candidates=2,
-                       firmagent_assist_include_taint=True):
+                       firmagent_assist_include_taint=True,
+                       service_identity_gate=False,
+                       service_identity_record=False):
     """Run the whole fresh loop in-process on the machine owning rootfs."""
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -566,7 +568,9 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
         acceptance=acceptance, repair_max_tokens=repair_max_tokens,
         use_support_profile=use_support_profile,
         coverage_feedback=coverage_feedback,
-        init_runtime_probe=init_runtime_probe, log=log)
+        init_runtime_probe=init_runtime_probe,
+        service_identity_gate=service_identity_gate,
+        service_identity_record=service_identity_record, log=log)
     profile_meta = _with_dynamic_audit(
         profile_meta, result, coverage_feedback)
     if firmagent_assist and result.get("stage") == "dynamic_done":
@@ -786,7 +790,9 @@ def _make_remote_init_probe(remote, *, remote_rootfs, remote_repo, password,
 def _remote_dynamic(remote, *, remote_rootfs, reports, binary, accepted_adapter,
                     remote_repo, password, host, port, arch, timeout,
                     max_payloads, auto_endpoint, dynamic_timeout,
-                    use_support_profile=True, coverage_feedback=False, log=print):
+                    use_support_profile=True, coverage_feedback=False,
+                    service_identity_gate=False,
+                    service_identity_record=False, log=print):
     if host is None:
         host, _ = runner.adapter_host_port(accepted_adapter, default_port=port)
         log(f"[pipeline] effective dynamic host: {host}")
@@ -810,6 +816,8 @@ def _remote_dynamic(remote, *, remote_rootfs, reports, binary, accepted_adapter,
         (" --no-auto-endpoint" if not auto_endpoint else "") +
         (" --no-support-profile" if not use_support_profile else "") +
         (" --coverage-feedback" if coverage_feedback else "") +
+        (" --service-identity-gate" if service_identity_gate else "") +
+        (" --service-identity-record" if service_identity_record else "") +
         " --out " + shlex.quote(_REMOTE_DYNAMIC) +
         " > " + shlex.quote(_REMOTE_DYNAMIC_LOG) + " 2>&1")
     remote_paths = [accepted_path, _REMOTE_DYNAMIC, _REMOTE_DYNAMIC_LOG]
@@ -877,7 +885,9 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
                      init_probe_timeout=180, firmagent_assist=False,
                      firmagent_assist_max_folders=2,
                      firmagent_assist_max_candidates=2,
-                     firmagent_assist_include_taint=True):
+                     firmagent_assist_include_taint=True,
+                     service_identity_gate=False,
+                     service_identity_record=False):
     """DeepSeek/discovery on the host; AdapterExecutor + dynamic on the VM."""
     from mango.dynamic.repair_loop import AutoRepairLoop
 
@@ -977,7 +987,9 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
         timeout=timeout, max_payloads=max_payloads,
         auto_endpoint=auto_endpoint, dynamic_timeout=dynamic_timeout,
         use_support_profile=use_support_profile,
-        coverage_feedback=coverage_feedback, log=log)
+        coverage_feedback=coverage_feedback,
+        service_identity_gate=service_identity_gate,
+        service_identity_record=service_identity_record, log=log)
     result["init_runtime_probe"] = runner._latest_init_probe(repaired)
     if firmagent_assist and result.get("stage") == "dynamic_done":
         try:
@@ -1054,6 +1066,10 @@ def main(argv=None):
                    help="only ask for PoC candidates, not the LLM taint analysis")
     p.add_argument("--no-init-runtime-probe", action="store_true",
                    help="disable the Firmwell-style init probe after adapter failures")
+    p.add_argument("--service-identity-gate", action="store_true",
+                   help="block each dynamic request unless the listener matches expected services")
+    p.add_argument("--service-identity-record", action="store_true",
+                   help="record per-request listener identity without blocking")
     p.add_argument("--max-rounds", type=int, default=4)
     p.add_argument("--max-calls", type=int, default=8)
     p.add_argument("--max-total-tokens", type=int, default=60000)
@@ -1084,7 +1100,9 @@ def main(argv=None):
         firmagent_assist=not args.no_firmagent_assist,
         firmagent_assist_max_folders=args.firmagent_assist_max_folders,
         firmagent_assist_max_candidates=args.firmagent_assist_max_candidates,
-        firmagent_assist_include_taint=not args.no_firmagent_taint)
+        firmagent_assist_include_taint=not args.no_firmagent_taint,
+        service_identity_gate=args.service_identity_gate,
+        service_identity_record=args.service_identity_record)
     if args.ssh_target:
         result = run_ssh_pipeline(
             args.rootfs, args.remote_rootfs or args.rootfs, args.reports,

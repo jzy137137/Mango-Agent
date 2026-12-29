@@ -3,6 +3,10 @@
 日期：2026-12-29。第七轮把 expected binary path/SHA 放进了 init probe wait；
 这一轮把它接入真实动态流水线的 session 边界，作为服务身份收据。
 
+> 后续更新：第 11 轮已加入请求级 gate 与 per-request receipt，见
+> `docs/2026-12-29-Service-Identity-Request-Gate.md`。下面保留第 8 轮当时的
+> 边界记录。
+
 ## 这轮实现了什么
 
 ### 1. verify_listener_identity
@@ -77,10 +81,10 @@ init probe 中。
 
 ## 仍然缺什么
 
-1. **不是 gate**：service identity 目前是证据字段，不是动态请求的强制门槛；
-   需要在后续把 verified 身份绑定到请求/record/verdict。
-2. **不是 per-request**：一次 session 级检查无法覆盖服务中途 crash/restart
-   后新进程的每条请求；虽然 restart 有单独记录，但请求之间仍缺少逐次校验。
+1. **第 8 轮结束时不是 gate**：当时 service identity 是证据字段，不是动态
+   请求的强制门槛；第 11 轮已加入 opt-in gate。
+2. **第 8 轮结束时不是 per-request**：一次 session 级检查无法覆盖服务中途
+   crash/restart 后新进程的每条请求；第 11 轮已加入 per-request gate。
 3. **proxy/反代身份**：nginx、代理、FastCGI 等情况下，listener owner 可能
    不是后端业务二进制；需要把“前端 listener”与“后端处理进程”区分定义。
 4. **真实 listener 正例**：还缺一个真正启动目标服务并命中 expected SHA 的固件

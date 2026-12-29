@@ -106,8 +106,9 @@ python -X utf8 agent.py poc-assist RUN_DIR --include-taint
    验证。
 3. **没有新的固件 dynamic / strict benchmark 结果**；6 case 未重跑。
 4. coverage-guided corpus 的真实 qemu 多代正例仍未取得。
-5. service identity 仍不是逐请求 gate；init/wait 配置仍未完整进入
-   `run_conditions`；tier B / reference board 仍未实现。
+5. 第 10 轮结束时 service identity 仍不是逐请求 gate；第 11 轮已加入，
+   见 `docs/2026-12-29-Service-Identity-Request-Gate.md`。init/wait 配置仍未
+   完整进入 `run_conditions`；tier B / reference board 仍未实现。
 
 ## 下一条可验证的路径
 

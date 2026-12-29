@@ -1,0 +1,110 @@
+{
+  "schema": "mango-identity-gate-real-smoke/1",
+  "server_pid": 203600,
+  "port": 40417,
+  "expected_candidates": [
+    "/usr/bin/python3"
+  ],
+  "scan_summary": {
+    "process_count": 5,
+    "listener_count": 1,
+    "zombie_count": 0,
+    "blocker_count": 0,
+    "mount_count": 63
+  },
+  "scan_listener_target_binaries": [
+    "/usr/bin/python3"
+  ],
+  "direct_verify": {
+    "verified": true,
+    "expected_binaries": [
+      "/usr/bin/python3",
+      "/usr/bin/python3.10"
+    ],
+    "matched": 1
+  },
+  "wrong_expected_verify": {
+    "verified": false,
+    "expected_binaries": [
+      "/bin/false",
+      "/usr/bin/false"
+    ]
+  },
+  "gate_request": {
+    "status": "no-crash",
+    "http_status": 200,
+    "service_identity": {
+      "schema": "mango-service-identity/1",
+      "host": "127.0.0.1",
+      "port": 40417,
+      "verified": true,
+      "expected_binaries": [
+        "/usr/bin/python3",
+        "/usr/bin/python3.10"
+      ],
+      "expected_binary_sha256": [
+        "a2f33a6e006989270f4340528eb61f8f97366e00a5d1b602ac8672ea44fc56ae"
+      ],
+      "matched": [
+        {
+          "protocol": "tcp",
+          "address": "127.0.0.1",
+          "port": 40417,
+          "state": "0A",
+          "inode": "1016880",
+          "owner_pids": [
+            203600
+          ],
+          "owners": [
+            {
+              "pid": 203600,
+              "ppid": 203599,
+              "state": "S",
+              "start_time": 1798557790.01,
+              "cmdline": [
+                "/usr/bin/python3",
+                "-u",
+                "/tmp/identity_gate_server.py",
+                "40417"
+              ],
+              "target_binary": "/usr/bin/python3",
+              "binary_sha256": "a2f33a6e006989270f4340528eb61f8f97366e00a5d1b602ac8672ea44fc56ae"
+            }
+          ]
+        }
+      ],
+      "snapshot_summary": {
+        "process_count": 5,
+        "listener_count": 1,
+        "zombie_count": 0,
+        "blocker_count": 0,
+        "mount_count": 63
+      }
+    }
+  },
+  "gate_mismatch_request": {
+    "status": "service-identity-failed",
+    "detail": "listener binary identity mismatch",
+    "service_identity": {
+      "schema": "mango-service-identity/1",
+      "host": "127.0.0.1",
+      "port": 40417,
+      "verified": false,
+      "expected_binaries": [
+        "/bin/false",
+        "/usr/bin/false"
+      ],
+      "expected_binary_sha256": [
+        "b7523e57e94085407f50ef6de609304a83527c580cb866e5e49a109f6f2d17df"
+      ],
+      "matched": [],
+      "snapshot_summary": {
+        "process_count": 5,
+        "listener_count": 1,
+        "zombie_count": 0,
+        "blocker_count": 0,
+        "mount_count": 63
+      }
+    }
+  }
+}

@@ -28,7 +28,8 @@ CRASH_HINTS = ("uncaught target signal", "Segmentation fault", "Illegal instruct
                "Bus error", "Aborted", "core dumped", "invalid memory access")
 
 STATUSES = ("crash", "no-crash", "auth-required", "no-listener", "not-run",
-            "env-broken", "exec-confirmed", "observation-confirmed")
+            "env-broken", "exec-confirmed", "observation-confirmed",
+            "service-identity-failed")
 
 STATUS_LABELS = {
     "crash": "崩溃",
@@ -39,6 +40,7 @@ STATUS_LABELS = {
     "env-broken": "环境崩溃·未验证",
     "exec-confirmed": "命令已执行",
     "observation-confirmed": "受控状态观测确认",
+    "service-identity-failed": "未验证（服务身份不匹配）",
 }
 
 # 链级结论：只有前两个是正向证据。
@@ -155,7 +157,10 @@ def chain_verdict(rows: list[dict], *, env_broken: bool = False,
         return "dynamic_confirmed"
     if "crash" in statuses:
         return "dynamic_crash"
-    if env_broken or control_status in {"crash", "no-listener"}:
+    if "service-identity-failed" in statuses:
+        return "dynamic_unverified"
+    if env_broken or control_status in {
+            "crash", "no-listener", "service-identity-failed"}:
         return "dynamic_unverified"
     if statuses and all(status == "no-crash" for status in statuses):
         # 错误页的 no-crash 不等于"打到了、没崩"。
@@ -180,6 +185,9 @@ def summarize(results: list[dict], control: dict | None, env_broken: bool) -> di
     if counts.get("auth-required"):
         note += ("；auth-required 是登录重定向/401/403，"
                  "未证实请求到达目标 sink")
+    if counts.get("service-identity-failed"):
+        note += ("；service-identity-failed 表示 listener 身份不匹配"
+                 "或无法确认")
     return {
         "counts": counts,
         "verdicts": verdicts,

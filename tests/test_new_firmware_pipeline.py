@@ -126,12 +126,16 @@ class TestLocalPipeline(unittest.TestCase):
                     outdir=str(tmp / "out"), acceptance=acceptance,
                     hints=["ensure br0"], max_rounds=3,
                     max_calls=5, max_total_tokens=9000,
-                    repair_max_tokens=500, chat=object())
+                    repair_max_tokens=500, chat=object(),
+                    service_identity_gate=True,
+                    service_identity_record=True)
 
             self.assertEqual(result["stage"], "dynamic_done")
             self.assertEqual(captured["repair"]["acceptance"], acceptance)
             self.assertEqual(captured["repair"]["max_rounds"], 3)
             self.assertEqual(captured["repair"]["repair_max_tokens"], 500)
+            self.assertTrue(captured["repair"]["service_identity_gate"])
+            self.assertTrue(captured["repair"]["service_identity_record"])
             self.assertEqual(
                 captured["staged"]["facts"]["environment_hints"], ["ensure br0"])
             for name in ("discovery.json", "staged.json",
@@ -472,11 +476,14 @@ class TestSSHPipeline(unittest.TestCase):
             password="pw", host="127.0.0.1", port=80, arch="arm",
             timeout=4.0, max_payloads=6, auto_endpoint=True,
             dynamic_timeout=300, use_support_profile=False,
-            coverage_feedback=True, log=lambda *a: None)
+            coverage_feedback=True, service_identity_gate=True,
+            service_identity_record=True, log=lambda *a: None)
         self.assertTrue(any(
             "mango.dynamic.new_firmware_runner" in s
             and "--no-support-profile" in s
             and "--coverage-feedback" in s
+            and "--service-identity-gate" in s
+            and "--service-identity-record" in s
             for s in fake_remote.calls))
 
     def test_remote_init_probe_forwards_snapshot_and_reads_result(self):
