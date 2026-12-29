@@ -272,3 +272,43 @@ def suggest_init_interventions(blockers: list[dict]) -> list[dict]:
             "blockers": tier_b[:12],
         })
     return candidates
+
+
+def deterministic_init_steps(blockers: list[dict], adapter=None,
+                             *, limit: int = 1) -> list[dict]:
+    """Return one safe, reversible user-space step for an init blocker.
+
+    Only device placeholders under ``/dev/mtd*`` and ``/dev/mf_*`` are
+    generated automatically.  They are the categories where a zero-byte file
+    is an established rehosting shim and not a guessed credential/config
+    fix.  Everything else stays a prompt candidate.
+    """
+    existing = set()
+    for action in (adapter or {}).get("actions") or []:
+        if not isinstance(action, dict):
+            continue
+        for step in action.get("steps") or []:
+            if not isinstance(step, dict):
+                continue
+            if step.get("kind") not in ("write_text", "copy_file",
+                                         "copy_host_file"):
+                continue
+            path = (step.get("args") or {}).get("path")
+            if path:
+                existing.add(str(path))
+    out = []
+    for item in blockers or []:
+        if item.get("kind") != "missing_path":
+            continue
+        path = str(item.get("resource") or "")
+        if not path.startswith(("/dev/mtd", "/dev/mf_")):
+            continue
+        if ".." in path.split("/") or path in existing:
+            continue
+        out.append({
+            "kind": "write_text",
+            "args": {"path": path, "text": ""},
+        })
+        if len(out) >= limit:
+            break
+    return out

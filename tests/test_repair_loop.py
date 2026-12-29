@@ -610,6 +610,125 @@ class TestAutoRepairLoop(unittest.TestCase):
         self.assertEqual(result["status"], "accepted")
         self.assertEqual(probe_calls, [])
 
+    def test_safe_init_blocker_step_is_attempted_before_llm(self):
+        initial = {
+            "name": "bad", "goal": "g", "probe": [{"name": "p"}],
+            "actions": [{"name": "start", "steps": [
+                {"kind": "start_process",
+                 "args": {"argv": ["/bin/httpd"]}}]}],
+        }
+        failure = {"status": "step_failed", "failed_action": "start",
+                   "history": [{"step": {"kind": "start_process",
+                                         "args": {"argv": ["/bin/httpd"]}},
+                                "result": {"ok": False,
+                                           "returncode": 1,
+                                           "output": "Cannot open /dev/mtd3"}}]}
+        seen_adapters = []
+        chat_calls = []
+
+        def attempt(adapter):
+            seen_adapters.append(json.loads(json.dumps(adapter)))
+            paths = [
+                (step.get("args") or {}).get("path")
+                for action in adapter.get("actions") or []
+                for step in action.get("steps") or []
+                if step.get("kind") == "write_text"
+            ]
+            if "/dev/mtd3" in paths:
+                return {"status": "accepted"}
+            return failure
+
+        def chat(*args, **kwargs):
+            chat_calls.append(1)
+            return "{}"
+
+        def probe(**kwargs):
+            return {
+                "schema": "mango-init-runtime/1",
+                "status": "observed",
+                "plan": {"mode": "inittab", "warnings": []},
+                "steps": [],
+                "blockers": [{
+                    "kind": "missing_path", "resource": "/dev/mtd3",
+                    "layer": "device_or_kernel", "tier_hint": "A_or_B",
+                    "roadblock": "device_file_missing",
+                    "evidence": "/dev/mtd3: No such file or directory",
+                }],
+                "final_runtime": {"processes": [], "listeners": [],
+                                  "blockers": []},
+            }
+
+        loop = AutoRepairLoop(
+            Path("/tmp/not-created"), {"facts": {}, "briefing": {}},
+            initial, chat, max_rounds=4, attempt_fn=attempt,
+            init_runtime_probe=True, init_probe_fn=probe)
+        result = loop.run()
+        self.assertEqual(result["status"], "accepted")
+        self.assertEqual(len(seen_adapters), 2)
+        self.assertEqual(chat_calls, [])
+        second_paths = [
+            (step.get("args") or {}).get("path")
+            for action in seen_adapters[1].get("actions") or []
+            for step in action.get("steps") or []
+            if step.get("kind") == "write_text"
+        ]
+        self.assertEqual(second_paths, ["/dev/mtd3"])
+        self.assertEqual(
+            result["repair_history"][0]["init_intervention"]["applied"], 1)
+        self.assertEqual(
+            result["repair_history"][0]["init_intervention"]["source"],
+            "init_runtime.blockers")
+
+    def test_init_probe_cache_reaches_later_llm_rounds(self):
+        failure = {"status": "step_failed", "failed_action": "wait",
+                   "history": [{"step": {"kind": "wait_port"},
+                                "result": {"ok": False,
+                                           "error": "port timed out"}}]}
+        initial = {"name": "bad", "goal": "g", "probe": [{"name": "p"}],
+                   "actions": [{"name": "a", "steps": []}]}
+        seen = []
+        calls = [0]
+
+        def chat(config, messages, max_tokens=None):
+            calls[0] += 1
+            seen.append(messages)
+            return json.dumps({
+                "name": f"fixed-{calls[0]}", "goal": "g",
+                "probe": [{"name": "p"}],
+                "actions": [{"name": "a", "steps": []}],
+            })
+
+        probe_calls = []
+
+        def probe(**kwargs):
+            probe_calls.append(1)
+            return {
+                "schema": "mango-init-runtime/1", "status": "observed",
+                "plan": {"mode": "inittab", "warnings": []},
+                "steps": [], "blockers": [{
+                    "kind": "wait_timeout", "resource": "tcp:127.0.0.1:80",
+                    "layer": "runtime", "tier_hint": "A",
+                    "requires_tier_b": False,
+                }],
+                "final_runtime": {"processes": [], "listeners": [],
+                                  "blockers": []},
+            }
+
+        loop = AutoRepairLoop(
+            Path("/tmp/not-created"), {"facts": {}, "briefing": {}},
+            initial, chat, max_rounds=4,
+            attempt_fn=lambda adapter: failure,
+            init_runtime_probe=True, init_probe_fn=probe)
+        result = loop.run()
+        self.assertEqual(probe_calls, [1])
+        self.assertGreaterEqual(len(seen), 2)
+        for messages in seen:
+            user = json.loads(messages[1]["content"])
+            self.assertEqual(user["init_runtime"]["mode"], "inittab")
+            self.assertEqual(user["init_runtime"]["blockers"][0]["kind"],
+                             "wait_timeout")
+        self.assertEqual(result["status"], "budget_exhausted")
+
 
 if __name__ == "__main__":
     unittest.main()

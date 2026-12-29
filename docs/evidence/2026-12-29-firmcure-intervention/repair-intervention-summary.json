@@ -1,0 +1,112 @@
+{
+  "status": "accepted",
+  "rounds": 2,
+  "chat_calls": 0,
+  "init_interventions": [
+    {
+      "applied": 1,
+      "before_main_start": 1,
+      "after_main_start": 0,
+      "main_action": "start",
+      "kinds": [
+        "write_text"
+      ],
+      "source": "init_runtime.blockers",
+      "steps": [
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "/dev/mf_dev",
+            "text": ""
+          }
+        }
+      ],
+      "note": "deterministic device placeholder attempted before the next LLM repair"
+    }
+  ],
+  "repair_history": [
+    {
+      "round": 1,
+      "failure_signature": "{\"detail\": \"{'ok': True, 'pid': 197206, 'returncode': 0, 'daemonized': True, 'output': ''}\", \"failed_action\": null, \"status\": \"acceptance_failed\", \"step_kind\": \"start_process\"}",
+      "failed_action": null,
+      "status": "acceptance_failed",
+      "repeated": false,
+      "init_runtime": {
+        "status": "observed",
+        "mode": "inittab",
+        "started_steps": null,
+        "failed_steps": null,
+        "listeners": 0,
+        "blockers": 1
+      },
+      "init_intervention": {
+        "applied": 1,
+        "before_main_start": 1,
+        "after_main_start": 0,
+        "main_action": "start",
+        "kinds": [
+          "write_text"
+        ],
+        "source": "init_runtime.blockers",
+        "steps": [
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "/dev/mf_dev",
+              "text": ""
+            }
+          }
+        ],
+        "note": "deterministic device placeholder attempted before the next LLM repair"
+      }
+    }
+  ],
+  "adapter": {
+    "name": "missing-mf-dev",
+    "goal": "create /dev/mf_dev and pass acceptance",
+    "probe": [
+      {
+        "name": "p"
+      }
+    ],
+    "actions": [
+      {
+        "name": "probe_critical_steps",
+        "description": "Apply deterministic runtime-probe structural steps before the main service starts.",
+        "preconditions": [],
+        "effect": "probe missing critical steps applied",
+        "steps": [
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "/dev/mf_dev",
+              "text": ""
+            }
+          }
+        ],
+        "evidence": []
+      },
+      {
+        "name": "start",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/sh",
+                "-c",
+                "true"
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "acceptance": [
+      {
+        "kind": "file_exists",
+        "path": "/dev/mf_dev"
+      }
+    ]
+  }
+}

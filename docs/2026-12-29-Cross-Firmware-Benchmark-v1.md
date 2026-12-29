@@ -53,7 +53,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | 当前代码（strict 审计和动态修复后） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`；Edimax 26 个 truth 外 tool-only positive。2026-12-29 foundation 轮未重跑这条路径，改动不进入 `case_runner` |
-| 全量测试（结构化 blocker 后） | `Ran 825 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 114 个 init-runtime / repair / pipeline / blocker / adapter 定向测试全部通过） |
+| 全量测试（确定性干预后） | `Ran 828 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 117 个 init-runtime / repair / pipeline / blocker / adapter 定向测试全部通过） |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`。M32 case 初次失败是
 rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从审核过的
@@ -168,6 +168,21 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 - 6 case 未重跑；改动未进入 `case_runner` / `auto_loop` 路径。
 
 详见 `docs/2026-12-29-Firmwell-Structured-Blockers.md`。
+
+## 2026-12-29 FirmCurE 式安全设备占位干预
+
+- 新增保守的 `deterministic_init_steps`：只对 `missing_path` 且路径为
+  `/dev/mtd*` / `/dev/mf_*` 的 blocker 生成单个 `write_text` 零字节占位，
+  跳过已有步骤和 `..` 路径；
+- AutoRepairLoop 在首次 init probe 之后、且还留有足够轮次时，先自动尝试这
+  一个确定性步骤，不调用 LLM；失败后才允许 LLM 继续修复；
+- init probe 会缓存，后续 LLM 轮次仍能看到原 blockers；
+- M32 临时副本上的受控 AutoRepairLoop 验证：第 1 轮 acceptance 失败、自动
+  插入 `/dev/mf_dev` 占位、第 2 轮复验 accepted，chat 调用为 0；
+- 该测试用受控最小 adapter 与重放的真实 blocker，不是完整新固件验收，
+  也没有重跑 6 case。
+
+详见 `docs/2026-12-29-FirmCure-Deterministic-Intervention.md`。
 
 ## 仍未完成
 

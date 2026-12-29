@@ -1,8 +1,8 @@
 import unittest
 
 from mango.dynamic.init_runtime_blockers import (
-    extract_init_runtime_blockers, suggest_init_interventions,
-    summarize_init_blockers,
+    deterministic_init_steps, extract_init_runtime_blockers,
+    suggest_init_interventions, summarize_init_blockers,
 )
 
 
@@ -106,6 +106,30 @@ class TestInitRuntimeBlockers(unittest.TestCase):
         self.assertEqual(len(blockers), 1)
         self.assertEqual(blockers[0]["source"], "process")
         self.assertEqual(blockers[0]["layer"], "runtime")
+
+    def test_deterministic_steps_only_cover_safe_device_placeholders(self):
+        blockers = [
+            {"kind": "missing_path", "resource": "/var/run/foo",
+             "roadblock": "missing_file"},
+            {"kind": "missing_path", "resource": "/dev/mtd3",
+             "roadblock": "device_file_missing"},
+            {"kind": "missing_path", "resource": "/dev/mf_dev",
+             "roadblock": "device_file_missing"},
+            {"kind": "missing_path", "resource": "/dev/null",
+             "roadblock": "device_file_missing"},
+        ]
+        steps = deterministic_init_steps(
+            blockers, {"actions": [{"name": "start", "steps": []}]})
+        self.assertEqual(steps, [{
+            "kind": "write_text",
+            "args": {"path": "/dev/mtd3", "text": ""},
+        }])
+        existing = {"actions": [{"name": "start", "steps": [
+            {"kind": "write_text",
+             "args": {"path": "/dev/mtd3", "text": ""}}]}]}
+        self.assertEqual(deterministic_init_steps(blockers, existing), [
+            {"kind": "write_text",
+             "args": {"path": "/dev/mf_dev", "text": ""}}])
 
 
 if __name__ == "__main__":

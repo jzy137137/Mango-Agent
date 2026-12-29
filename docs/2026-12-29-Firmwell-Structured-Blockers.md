@@ -123,8 +123,9 @@ qemu-system/参考板或专门设备层。
 1. **分类是模式启发式，不是真正的依赖图根因**：`generic_netlink_unavailable`
    与 `missing_kernel_module` 等只是日志事实；不能保证它们就是目标服务未
    监听的唯一原因。
-2. **候选干预不会自动应用**：LLM 仍然可能选择错误候选，当前只是提供证据和
-   约束，还没有单点执行的自动闭环。
+2. **第 4 轮结束时候选干预不会自动应用**：第 5 轮对 `/dev/mtd*` 和
+   `/dev/mf_*` 缺失增加了单个确定性 `write_text` 尝试，其他候选仍由 LLM
+   判断；详见 `docs/2026-12-29-FirmCure-Deterministic-Intervention.md`。
 3. **A_or_B 可能误判**：例如 `eth0.1` 的 GH-08 候选需要 VLAN/kernel 支持，
    不能仅靠 `ensure_dummy_interface` 保证；这也是为什么候选带 caveat。
 4. **没有接入 runtime_probe 的确定性步骤生成**：`init_runtime.blockers`

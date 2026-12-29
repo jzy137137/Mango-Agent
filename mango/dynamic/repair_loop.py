@@ -19,6 +19,7 @@ from mango.dynamic.discovery_agent import validate_adapter
 from mango.dynamic.init_runtime import (
     compact_result as compact_init_runtime, run_with_snapshot,
 )
+from mango.dynamic.init_runtime_blockers import deterministic_init_steps
 from mango.dynamic.runtime_agent import (
     DirectorySnapshot, extract_json_object,
 )
@@ -704,6 +705,8 @@ class AutoRepairLoop:
         self.init_probe_max_commands = init_probe_max_commands
         self.init_probe_wait_timeout = init_probe_wait_timeout
         self._init_probe_done = False
+        self._init_probe_cache = None
+        self._init_intervention_applied = False
 
     @staticmethod
     def _init_wait_conditions(adapter: dict) -> list[dict]:
@@ -795,6 +798,8 @@ class AutoRepairLoop:
         started = time.time()
         self.trace = []
         self.repair_history = []
+        self._init_probe_cache = None
+        self._init_intervention_applied = False
         seen_signatures = set()
         seen_adapters = set()
         last_signature = None
@@ -852,6 +857,8 @@ class AutoRepairLoop:
             if round_no < self.max_rounds:
                 init_probe = self._run_init_probe(
                     wait_for=self._init_wait_conditions(adapter))
+                if init_probe:
+                    self._init_probe_cache = init_probe
             trace_entry = {"round": round_no, "adapter": adapter,
                            "result": result,
                            "failure_signature": signature,
@@ -890,6 +897,28 @@ class AutoRepairLoop:
                 self.knowledge.record_attempt(signature, adapter.get("name"))
                 self.knowledge.save()
             last_signature = signature
+            if (init_probe and not self._init_intervention_applied
+                    and round_no + 1 < self.max_rounds):
+                steps = deterministic_init_steps(
+                    init_probe.get("blockers") or [], adapter)
+                if steps:
+                    fallback, meta = apply_probe_critical_steps(adapter, steps)
+                    if meta.get("applied"):
+                        self._init_intervention_applied = True
+                        intervention = {
+                            **meta,
+                            "source": "init_runtime.blockers",
+                            "steps": steps,
+                            "note": ("deterministic device placeholder "
+                                     "attempted before the next LLM repair"),
+                        }
+                        self.log(
+                            "[repair-loop] deterministic init intervention: "
+                            + json.dumps(steps, ensure_ascii=False))
+                        self.repair_history[-1]["init_intervention"] = intervention
+                        self.trace[-1]["init_intervention"] = intervention
+                        adapter = fallback
+                        continue
             if round_no >= self.max_rounds:
                 break
             try:
@@ -900,7 +929,8 @@ class AutoRepairLoop:
                         signature_repeated=repeated,
                         knowledge_stats=knowledge_stats,
                         rootfs=str(self.probe_rootfs),
-                        runtime_probe=probe, init_runtime=init_probe),
+                        runtime_probe=probe,
+                        init_runtime=init_probe or self._init_probe_cache),
                     max_tokens=self.max_tokens)
                 repaired = extract_json_object(reply)
                 validate_adapter(repaired)
