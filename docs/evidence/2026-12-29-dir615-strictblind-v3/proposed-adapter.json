@@ -1,0 +1,228 @@
+{
+  "name": "mango-httpd-bootstrap-auth",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "wait_path",
+      "args": {
+        "path": "/sbin/httpd",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_httpd_pid_path",
+      "kind": "wait_path",
+      "args": {
+        "path": "/var/run/httpd.pid",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_login_page",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/login.asp",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the runtime directories referenced by the firmware startup and HTTP service.",
+      "preconditions": [],
+      "effect": "Ensures /tmp and /var/run exist before starting the HTTP daemon.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/rc.d/rcS",
+        "sbin/httpd"
+      ]
+    },
+    {
+      "name": "bootstrap_nvram_defaults",
+      "description": "Copy the stock NVRAM defaults into the runtime configuration location used by the firmware.",
+      "preconditions": [
+        "prepare_runtime_dirs"
+      ],
+      "effect": "Provides default LAN and admin configuration values, including lan_ipaddr=192.168.0.1 and admin_username=admin.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "copy_file",
+          "args": {
+            "src": "/etc/nvram.default",
+            "dst": "/var/etc/nvram.conf"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/nvram.default",
+        "bin/nvram"
+      ]
+    },
+    {
+      "name": "configure_lan_interface",
+      "description": "Create the dummy LAN interface matching the stock NVRAM LAN address and netmask.",
+      "preconditions": [
+        "bootstrap_nvram_defaults"
+      ],
+      "effect": "Provides the 192.168.0.1/24 interface expected by the HTTP service.",
+      "steps": [
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.0.1/24"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/nvram.default",
+        "etc/rc.d/rc.bridge",
+        "etc/rc.d/rc.network"
+      ]
+    },
+    {
+      "name": "install_qemu_loader",
+      "description": "Install the matching MIPS static QEMU loader for the target rootfs.",
+      "preconditions": [],
+      "effect": "Allows the MIPS-32-big-endian firmware binaries to execute under the adapter runtime.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-mips-static",
+            "dst": "/qemu-mips-static"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/busybox",
+        "sbin/httpd"
+      ]
+    },
+    {
+      "name": "start_httpd",
+      "description": "Start the main HTTP daemon after runtime directories, NVRAM defaults, and the LAN interface are prepared.",
+      "preconditions": [
+        "prepare_runtime_dirs",
+        "bootstrap_nvram_defaults",
+        "configure_lan_interface",
+        "install_qemu_loader"
+      ],
+      "effect": "Starts /sbin/httpd and creates /var/run/httpd.pid.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/sbin/httpd"
+            ],
+            "env": {
+              "PATH": "/sbin:/bin:/usr/sbin:/usr/bin:/etc/ath"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.0.1"
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/var/run/httpd.pid",
+            "timeout": 10
+          }
+        }
+      ],
+      "evidence": [
+        "sbin/httpd",
+        "sbin/rc",
+        "etc/rc.d/rcS"
+      ]
+    },
+    {
+      "name": "reach_login_page",
+      "description": "Request the observed login page to confirm the HTTP service is reachable before attempting authentication.",
+      "preconditions": [
+        "start_httpd"
+      ],
+      "effect": "Reaches the login page at /login.asp on the configured LAN address.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.asp",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "www/login.asp",
+        "sbin/httpd"
+      ]
+    },
+    {
+      "name": "submit_login_form",
+      "description": "Submit the observed login form to login.cgi using the page-declared base64-encoded fields and stock admin username.",
+      "preconditions": [
+        "reach_login_page"
+      ],
+      "effect": "Attempts an authenticated login request using the observed form action, method, hidden fields, and base64 field encoding.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login.cgi",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "html_response_page=&login_name=YWRtaW4=&login_pass=&graph_id=&alert_id=&login_n=admin&log_pass=&graph_code=&Login=Login",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "www/login.asp",
+        "etc/nvram.default",
+        "sbin/httpd"
+      ]
+    }
+  ],
+  "other": {}
+}

@@ -5,7 +5,8 @@ from pathlib import Path
 
 from mango.dynamic.repair_loop import (
     AutoRepairLoop, apply_acceptance_redirect_fallback,
-    apply_login_request_fallback, apply_probe_critical_steps,
+    apply_httpd_start_args_fallback, apply_login_request_fallback,
+    apply_probe_critical_steps,
     build_repair_messages, failure_signature, login_request_issue,
     probe_adoption_gaps,
 )
@@ -487,6 +488,49 @@ class TestAutoRepairLoop(unittest.TestCase):
             user["briefing"]["login_request_hints"][0]["endpoint"],
             "/login/Auth")
         self.assertIn("LOGIN REQUEST", msgs[0]["content"])
+
+    def test_httpd_start_args_fallback_adds_www_and_port(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root"
+            (root / "www").mkdir(parents=True)
+            adapter = {"actions": [{"name": "start", "steps": [
+                {"kind": "start_process", "args": {"argv": ["/sbin/httpd"]}},
+                {"kind": "wait_port",
+                 "args": {"port": 80, "host": "192.168.0.50"}}]}]}
+            result = {"status": "step_failed",
+                      "failed_action": "start",
+                      "history": [{"step": {"kind": "wait_port"},
+                                   "result": {"ok": False,
+                                              "error": "port timed out"}}]}
+            updated, meta = apply_httpd_start_args_fallback(
+                adapter, root, result)
+        self.assertEqual(meta["applied"], 1)
+        self.assertEqual(meta["strategy"], "httpd_start_args")
+        self.assertEqual(
+            updated["actions"][0]["steps"][0]["args"]["argv"],
+            ["/sbin/httpd", "-h", "/www", "-p", "80"])
+        self.assertEqual(
+            adapter["actions"][0]["steps"][0]["args"]["argv"],
+            ["/sbin/httpd"])
+
+    def test_httpd_start_args_fallback_skips_unneeded_cases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root"
+            (root / "www").mkdir(parents=True)
+            adapter = {"actions": [{"name": "start", "steps": [
+                {"kind": "start_process",
+                 "args": {"argv": ["/sbin/httpd", "-h", "/www", "-p", "80"]}},
+                {"kind": "wait_port", "args": {"port": 80}}]}]}
+            result = {"status": "step_failed",
+                      "history": [{"step": {"kind": "wait_port"},
+                                   "result": {"ok": False}}]}
+            updated, meta = apply_httpd_start_args_fallback(
+                adapter, root, result)
+            self.assertEqual(meta["applied"], 0)
+            self.assertEqual(updated, adapter)
+            updated, meta = apply_httpd_start_args_fallback(
+                adapter, root, {"status": "accepted", "history": []})
+            self.assertEqual(meta["applied"], 0)
 
 
 if __name__ == "__main__":

@@ -253,6 +253,29 @@ class TestRemoteDynamicFailure(unittest.TestCase):
         self.assertEqual(result["remote_rc"], 1)
         self.assertIn("one_shot", result["remote_log_tail"])
 
+    def test_remote_attempt_missing_result_is_remote_error(self):
+        class MissingRemote:
+            def __init__(self):
+                self.calls = []
+
+            def run(self, script, timeout=420):
+                self.calls.append(script)
+                if "cat /tmp/mango-new-firmware-adapter-result.json" in script:
+                    return 1, "", "No such file"
+                return 0, "ADAPTER_WRITE_FAILED\n", ""
+
+        fake = MissingRemote()
+        attempt = pipeline._make_remote_attempt(
+            fake, remote_rootfs="/remote/rootfs",
+            remote_repo="/remote/repo", password="pw",
+            attempt_timeout=10, log=lambda *a: None)
+        result = attempt({"actions": []})
+        self.assertEqual(result["status"], "remote_error")
+        self.assertTrue(any("ADAPTER_WRITE_FAILED" in s
+                            for s in fake.calls))
+        self.assertTrue(any("rm -f" in s and "mango-new-firmware-adapter.json" in s
+                            for s in fake.calls))
+
 
 if __name__ == "__main__":
     unittest.main()

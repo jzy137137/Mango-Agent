@@ -2,6 +2,14 @@
 
 日期：2026-12-29。
 
+> **Round 34 更正**：v1 的“runtime repair 失败”已确认由 VM 磁盘 100% 满
+> 引起：远端 adapter.json 写成 0 字节，且旧的 root-owned result.json 未清除，
+> pipeline 读回了旧 AC15 结果。该 v1 结果**不是有效的固件负证据**；清理磁盘并
+> 修复临时文件清理后，DIR-615 strict profile-less v3 在 attempt 1 accepted，
+> 2 records / 2 positive，truth tested 2/2、recall 1.0。见
+> `docs/2026-12-29-DIR615-Strict-Blind-v3-Success.md`。本文件只保留为故障
+> 诊断历史。
+
 为继续验证当前通用 pipeline 在第三台固件上的 strict profile-less 路径，本轮
 对 D-Link DIR-615 C2 3.03RUB21beta06 运行：
 

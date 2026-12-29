@@ -5,7 +5,7 @@
 
 ## 0. 当前基线（必须保持，不许回退）
 
-- 全量测试：`Ran 762 tests / OK (skipped=4)`（Round 29；设置
+- 全量测试：`Ran 765 tests / OK (skipped=4)`（Round 34；设置
   `MANGO_AC20_BINARY` 运行 MIPS harvester 检查；未设置时 skipped=5）
 - 6 case 回归：21/22 = 95.5%（Round 29 最终代码完整重跑通过，见 Round 21；
   Round 28 对应 Round 20，Round 27 对应 Round 19，Round 26 对应 Round 18；
@@ -118,20 +118,22 @@
     `blind_evidence=true / warnings=[]`。说明 review 候选、caller endpoint、
     MIPS caller 字段采集与 sscanf 修复没有破坏 DIR-825，也不是 AC20 专用
     逻辑。详见 `docs/2026-12-29-DIR825-Strict-Blind-v14-Cross-Firmware.md`。
-  - Tenda AC15 strict profile-less v1（Round 32，当前代码的第三台固件
-    尝试）：**在 runtime repair 阶段失败**，stage
-    `runtime_repair_failed` / `duplicate_adapter`；两次
-    `start_http_service` 的 `wait_port` 超时，runtime probe 表明服务依赖
-    `cfmd`。未到 dynamic。说明通用 cfmd/nvram 依赖干预仍未完成，不能算
-    跨固件成功；且所用 VM rootfs 已含历史 profile 遗留的 nvram/shim 资产，
-    这条只能作为带污染的负证据，干净 strict 复测前需清理 rootfs。详见
+  - Tenda AC15 strict profile-less v1（Round 32）：**结果无效**。运行时 VM
+    磁盘 100% 满，远端 adapter 写成 0 字节且旧 root-owned result 未清除，
+    读回了旧结果；rootfs 还带有历史 profile 遗留的 nvram/shim 资产。只能
+    作为环境故障记录，不能作为 AC15 不能 strict 的结论；干净复测前需释放
+    磁盘并准备未注入资产的 rootfs。详见
     `docs/2026-12-29-AC15-Strict-Blind-v1-Negative.md`。
-  - D-Link DIR-615 C2 strict profile-less v1（Round 33，第四台固件尝试）：
-    同样在 runtime repair 阶段失败（`runtime_repair_failed` /
-    `duplicate_adapter`），`start_http_service` 的 `wait_port` 超时；runtime
-    probe 只有 LAN 地址 192.168.0.50，未能补齐 /sbin/httpd 的启动参数或
-    依赖。未到 dynamic；6 case auto_batch 的 2/2 与本次 strict 失败分开
-    记录。详见 `docs/2026-12-29-DIR615-Strict-Blind-v1-Negative.md`。
+  - D-Link DIR-615 C2 strict profile-less v1（Round 33）：同样受 VM 磁盘满、
+    0 字节 adapter 写入和旧 root-owned result 残留影响，**不是有效负证据**。
+    清理磁盘并修复远端临时文件清理后，v3 在 attempt 1 直接 accepted。
+    详见 `docs/2026-12-29-DIR615-Strict-Blind-v1-Negative.md`。
+  - D-Link DIR-615 C2 strict profile-less v3（Round 34，当前通用代码）：
+    accepted→dynamic_done，2 records / **2 positive**；truth tested 2 / tp 2 /
+    recall 1.0 / precision null；0 次模型调用、总耗时 53.3s；validator
+    `blind_evidence=true / warnings=[]`。新增 `httpd` 参数 fallback 与远端
+    adapter/result 的 sudo 清理、空写入快速失败；详见
+    `docs/2026-12-29-DIR615-Strict-Blind-v3-Success.md`。
   - DIR-825 Round 20 accepted-adapter replay：4 records / 4 positive；
     truth 4/4；replay `validate` 带 metadata warning，**非 blind evidence**。
   - M32 strict profile-less v6：有效失败，stage `runtime_repair_failed`（3 rounds
@@ -308,7 +310,7 @@
   字段采集与 sscanf 控制字符分隔确认 `sub_48E628` 为 `dynamic_crash`，
   tested_truth 仍为 14，tp 13 / fn 1，precision 仍为 null。文档见 M4 /
   Round 9 文档。
-- **M5**：持续中。Round 21 6 case 21/22、`Ran 762 tests / OK (skipped=4)`；
+- **M5**：持续中。Round 21 6 case 21/22、`Ran 765 tests / OK (skipped=4)`；
   严格 profile-less 的有效
   accepted→dynamic 成功：AC20 v15/v19（truth 7/11 tested）、AC20 v20
   （truth 8/11 tested，recall 0.7273、precision null）、AC20 v21
@@ -419,7 +421,7 @@ tp 13 / fn 1（`fromSetWirelessRepeat`）/ recall 0.9286 / precision null；
 新增命中 `sub_48E628`（C0017，经 `/goform/SetIpMacBind`，`bindnum=1` 与
 CR 分隔 `list` 在 chain 0 第二个载荷触发 `strcpy` SIGSEGV）。12 次重启全部
 executed/ok，validator `ok=true / warnings=[] / blind_evidence=true`；
-全量测试 `Ran 762 tests / OK (skipped=4)`（设置 `MANGO_AC20_BINARY`；
+全量测试 `Ran 765 tests / OK (skipped=4)`（设置 `MANGO_AC20_BINARY`；
 未设置时 skipped=5）。Round 29 最终代码的 Round 21 完整重跑仍为 6 case
 21/22（6 个 `case_runner` 全部 rc=0），与 Round 20 一致。结果见 Round 29 /
 Round 21 文档。

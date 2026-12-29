@@ -2,6 +2,12 @@
 
 日期：2026-12-29。
 
+> **Round 34 更正**：本 v1 运行时 VM 磁盘也已 100% 满，远端 adapter/result
+> 存在 0 字节写入和旧 root-owned 结果残留；且所用 rootfs 带有历史 profile
+> 遗留的 nvram/shim 资产。因此本文件只能作为环境故障与污染记录，**不能**作为
+> AC15 不能 strict profile-less 运行的结论。见
+> `docs/2026-12-29-DIR615-Strict-Blind-v3-Success.md` 对根因与修复的说明。
+
 为验证当前通用 pipeline 在第三台固件上也能走到 accepted→dynamic，本轮对
 Tenda AC15 运行了严格 profile-less：
 

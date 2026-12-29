@@ -467,6 +467,66 @@ def apply_login_request_fallback(adapter: dict, result: dict,
     return adapter, {"applied": 0, "reason": "hints have no buildable fields or credentials"}
 
 
+def _wait_port_failed(result) -> bool:
+    for entry in (result or {}).get("history") or []:
+        step = entry.get("step") or {}
+        if (step.get("kind") == "wait_port"
+                and (entry.get("result") or {}).get("ok") is False):
+            return True
+    signature = failure_signature(result or {})
+    return "port timed out" in signature or "wait_port" in signature
+
+
+def apply_httpd_start_args_fallback(adapter, rootfs, result):
+    """Deterministically add ``-h <www> -p <port>`` to a bare httpd launch.
+
+    Some D-Link-style daemons do not listen when started as a bare
+    ``/sbin/httpd``.  The existing dynamic ServiceSession already knows the
+    generic WWW-dir heuristic; reuse it during adapter repair, but only for a
+    bare ``httpd`` argv after an observed wait_port timeout.
+    """
+    if not _wait_port_failed(result) or not rootfs:
+        return adapter, {"applied": 0, "reason": "no wait_port failure"}
+    try:
+        from mango.dynamic.dynamic_runner import _guess_server_args
+    except Exception:                                       # noqa: BLE001
+        return adapter, {"applied": 0, "reason": "server args helper unavailable"}
+    port = None
+    for action in (adapter or {}).get("actions") or []:
+        for step in action.get("steps") or []:
+            if step.get("kind") == "wait_port":
+                port = (step.get("args") or {}).get("port")
+                break
+        if port is not None:
+            break
+    port = port or 80
+    updated = copy.deepcopy(adapter or {})
+    changes = []
+    for action in updated.get("actions") or []:
+        for step in action.get("steps") or []:
+            if step.get("kind") != "start_process":
+                continue
+            args = step.get("args") or {}
+            argv = list(args.get("argv") or [])
+            if (len(argv) != 1
+                    or os.path.basename(str(argv[0])).lower() != "httpd"):
+                continue
+            extra = _guess_server_args(str(argv[0]), str(rootfs))
+            if not extra:
+                continue
+            extra = [str(port) if item == "{port}" else item for item in extra]
+            args["argv"] = argv + extra
+            step["args"] = args
+            changes.append({"action": action.get("name"),
+                            "argv": args["argv"]})
+    if not changes:
+        return adapter, {"applied": 0,
+                         "reason": "no bare httpd start_process with www dir"}
+    return updated, {"applied": len(changes),
+                     "strategy": "httpd_start_args",
+                     "changes": changes}
+
+
 def adapter_fingerprint(adapter: dict) -> str:
     """Stable fingerprint excluding the evaluator-owned acceptance field."""
     body = {k: v for k, v in (adapter or {}).items()
@@ -793,6 +853,15 @@ class AutoRepairLoop:
                     self.repair_history[-1]["login_fallback"] = fallback_meta
                     self.trace[-1]["login_fallback"] = fallback_meta
                     repaired = fallback
+            fallback, fallback_meta = apply_httpd_start_args_fallback(
+                repaired, self.probe_rootfs, result)
+            if fallback_meta.get("applied"):
+                self.log("[repair-loop] deterministic httpd start args: "
+                         + json.dumps(fallback_meta.get("changes") or [],
+                                      ensure_ascii=False))
+                self.repair_history[-1]["httpd_args_fallback"] = fallback_meta
+                self.trace[-1]["httpd_args_fallback"] = fallback_meta
+                repaired = fallback
             adapter = repaired
         return {"status": "budget_exhausted", "rounds": len(self.trace),
                 "elapsed_s": round(time.time() - started, 1),

@@ -413,10 +413,18 @@ def _make_remote_attempt(remote, *, remote_rootfs, remote_repo, password,
             " --adapter " + shlex.quote(_REMOTE_ADAPTER) +
             " --snapshot --result " + shlex.quote(_REMOTE_RESULT) +
             " > " + shlex.quote(_REMOTE_RESULT_LOG) + " 2>&1")
+        remote_paths = [
+            _REMOTE_ADAPTER, _REMOTE_RESULT, _REMOTE_RESULT_LOG]
+        cleanup = _sudo_script(
+            password, "rm -f " + " ".join(shlex.quote(p)
+                                           for p in remote_paths))
         script = (
+            cleanup + "\n" +
             "printf '%s' " + shlex.quote(payload) +
             " | base64 -d > " + shlex.quote(_REMOTE_ADAPTER) + "\n" +
-            "rm -f " + shlex.quote(_REMOTE_RESULT) + "\n" +
+            "if [ ! -s " + shlex.quote(_REMOTE_ADAPTER) + " ]; then\n" +
+            "  echo ADAPTER_WRITE_FAILED; exit 2\n" +
+            "fi\n" +
             _sudo_script(password, command) + "\n" +
             "echo RC=$?\n")
         rc, out, err = remote.run(script, timeout=attempt_timeout + 30)
@@ -460,11 +468,17 @@ def _remote_dynamic(remote, *, remote_rootfs, reports, binary, accepted_adapter,
         (" --no-auto-endpoint" if not auto_endpoint else "") +
         " --out " + shlex.quote(_REMOTE_DYNAMIC) +
         " > " + shlex.quote(_REMOTE_DYNAMIC_LOG) + " 2>&1")
+    remote_paths = [accepted_path, _REMOTE_DYNAMIC, _REMOTE_DYNAMIC_LOG]
+    cleanup = _sudo_script(
+        password, "rm -f " + " ".join(shlex.quote(p)
+                                       for p in remote_paths))
     script = (
+        cleanup + "\n" +
         "printf '%s' " + shlex.quote(payload) +
         " | base64 -d > " + shlex.quote(accepted_path) + "\n" +
-        _sudo_script(password,
-                     "rm -f " + shlex.quote(_REMOTE_DYNAMIC)) + "\n" +
+        "if [ ! -s " + shlex.quote(accepted_path) + " ]; then\n" +
+        "  echo ACCEPTED_WRITE_FAILED; exit 2\n" +
+        "fi\n" +
         _sudo_script(password, command) + "\n" +
         "echo RC=$?\n")
     rc, out, err = remote.run(script, timeout=dynamic_timeout + 30)
