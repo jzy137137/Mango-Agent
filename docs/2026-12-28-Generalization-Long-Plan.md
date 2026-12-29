@@ -134,6 +134,12 @@
     `blind_evidence=true / warnings=[]`。新增 `httpd` 参数 fallback 与远端
     adapter/result 的 sudo 清理、空写入快速失败；详见
     `docs/2026-12-29-DIR615-Strict-Blind-v3-Success.md`。
+  - D-Link M32 A1 1.11B02 strict profile-less v1（Round 35，当前通用代码）：
+    accepted→dynamic_done，2 records / **2 positive**（均
+    `dynamic_confirmed`）；truth tested 2 / tp 2 / recall 1.0 / precision
+    null；repair 2 rounds，3 次模型调用、28965 tokens、总耗时 18.8s；
+    validator `blind_evidence=true / warnings=[]`。详见
+    `docs/2026-12-29-M32-Strict-Blind-v1-Cross-Firmware.md`。
   - DIR-825 Round 20 accepted-adapter replay：4 records / 4 positive；
     truth 4/4；replay `validate` 带 metadata warning，**非 blind evidence**。
   - M32 strict profile-less v6：有效失败，stage `runtime_repair_failed`（3 rounds
