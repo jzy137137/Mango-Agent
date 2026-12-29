@@ -260,6 +260,8 @@ class TestSSHPipeline(unittest.TestCase):
             self.assertEqual(captured["loop_kw"]["probe_rootfs"],
                              str(tmp / "rootfs"))
             self.assertTrue(callable(captured["loop_kw"]["attempt_fn"]))
+            self.assertTrue(captured["loop_kw"]["init_runtime_probe"])
+            self.assertTrue(callable(captured["loop_kw"]["init_probe_fn"]))
             self.assertTrue(any(
                 "mango.dynamic.new_firmware_runner" in s and
                 "/remote/rootfs" in s and "--assume-live" in s
@@ -282,6 +284,35 @@ class TestSSHPipeline(unittest.TestCase):
             and "--no-support-profile" in s
             and "--coverage-feedback" in s
             for s in fake_remote.calls))
+
+    def test_remote_init_probe_forwards_snapshot_and_reads_result(self):
+        class InitRemote:
+            def __init__(self):
+                self.calls = []
+
+            def run(self, script, timeout=420):
+                self.calls.append(script)
+                if "cat /tmp/mango-new-firmware-init-probe.json" in script:
+                    return 0, json.dumps({
+                        "schema": "mango-init-runtime/1",
+                        "status": "observed",
+                        "plan": {"mode": "inittab"},
+                        "steps": [],
+                        "final_runtime": {"processes": [], "listeners": []},
+                    }), ""
+                return 0, "", ""
+
+        remote = InitRemote()
+        probe = pipeline._make_remote_init_probe(
+            remote, remote_rootfs="/remote/rootfs",
+            remote_repo="/remote/repo", password="pw",
+            log=lambda *a: None)
+        result = probe()
+        self.assertEqual(result["status"], "observed")
+        joined = "\n".join(remote.calls)
+        self.assertIn("mango.dynamic.init_runtime", joined)
+        self.assertIn("--snapshot", joined)
+        self.assertIn("/remote/rootfs.snapshot", joined)
 
     def test_remote_attempt_runs_adapter_executor_with_snapshot(self):
         fake_remote = FakeRemote()

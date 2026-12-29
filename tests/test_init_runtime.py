@@ -298,6 +298,63 @@ class TestInitRuntimeRunner(unittest.TestCase):
         self.assertEqual(created[0].calls[0]["actions"][0]["steps"][0]["kind"],
                          "start_process")
 
+    def test_compact_result_keeps_identity_and_drops_large_snapshots(self):
+        raw = {
+            "schema": init_runtime.SCHEMA,
+            "status": "observed",
+            "plan": {"mode": "inittab", "source": "inittab:sysinit",
+                     "warnings": ["w"]},
+            "steps": [{
+                "index": 0, "kind": "init_command",
+                "source": "inittab:sysinit",
+                "argv": ["/bin/sh", "/etc/init.d/rcS"],
+                "direct_process": {"pid": 42, "alive": False,
+                                   "returncode": 1,
+                                   "log_tail": "x" * 1000},
+                "new_pids": [43],
+                "new_listeners": [{
+                    "protocol": "tcp", "address": "0.0.0.0", "port": 80,
+                    "owner_pids": [43],
+                    "owners": [{"pid": 43, "target_binary": "/bin/httpd",
+                                "binary_sha256": "a" * 64,
+                                "start_time": 1.0}],
+                }],
+                "snapshot": {"large": "drop-me"},
+            }],
+            "started_steps": 1, "failed_steps": 0,
+            "cleanup": "terminated", "elapsed_s": 1.2,
+            "final_runtime": {
+                "processes": [{
+                    "pid": 43, "ppid": 1, "state": "S",
+                    "name": "qemu-aarch64-static",
+                    "target_argv": ["/bin/httpd"],
+                    "target_binary": "/bin/httpd",
+                    "binary_sha256": "a" * 64,
+                    "start_time": 1.0, "wchan": "0",
+                }],
+                "listeners": [{
+                    "protocol": "tcp", "address": "0.0.0.0", "port": 80,
+                    "owner_pids": [43],
+                    "owners": [{"pid": 43, "target_binary": "/bin/httpd",
+                                "binary_sha256": "a" * 64,
+                                "start_time": 1.0}],
+                }],
+                "blockers": [{"kind": "io_wait", "resource": "pid:43"}],
+                "summary": {"process_count": 1, "listener_count": 1},
+                "mounts": [{"mountpoint": "/tmp/rootfs/tmp",
+                            "fstype": "tmpfs"}],
+            },
+        }
+        compact = init_runtime.compact_result(raw)
+        self.assertEqual(compact["mode"], "inittab")
+        self.assertEqual(compact["listeners"][0]["port"], 80)
+        self.assertEqual(compact["processes"][0]["target_binary"],
+                         "/bin/httpd")
+        self.assertEqual(compact["blockers"][0]["kind"], "io_wait")
+        self.assertEqual(len(compact["steps"][0]["direct_process"]["log_tail"]),
+                         600)
+        self.assertNotIn("snapshot", compact["steps"][0])
+
 
 if __name__ == "__main__":
     unittest.main()

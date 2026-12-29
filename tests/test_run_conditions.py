@@ -25,6 +25,7 @@ class TestRunConditions(unittest.TestCase):
             "hints": 0, "hints_source": None,
             "support_profile_used": False, "runtime_profiles_used": 0,
             "profile_assisted": False, "auto_hints_used": False,
+            "init_runtime_probe_enabled": False,
         }
         self.qemu = ["QEMU emulator version 8.2.0"]
 
@@ -84,6 +85,7 @@ class TestRunConditions(unittest.TestCase):
             **self.pipeline, "hints": 2, "hints_source": "evidence.json",
             "support_profile_used": True, "runtime_profiles_used": 1,
             "profile_assisted": True,
+            "init_runtime_probe_enabled": False,
         })
         self.assertEqual(hinted["canonical"]["inputs"]["hints_used"], True)
         self.assertEqual(hinted["canonical"]["inputs"]["hints_source"],
@@ -106,6 +108,7 @@ class TestRunConditions(unittest.TestCase):
                 "hints": 0, "hints_source": None,
                 "support_profile_used": False, "runtime_profiles_used": 0,
                 "profile_assisted": False,
+                "init_runtime_probe_enabled": False,
             },
         })
         self.assertIn("runtime.qemu_versions", legacy["missing"])

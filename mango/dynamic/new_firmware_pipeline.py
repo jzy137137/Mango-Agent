@@ -295,7 +295,8 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
                        max_total_tokens=60000, repair_max_tokens=3000,
                        chat=None, evidence_dir=None, auto_hints_enabled=True,
                        log=print, use_support_profile=True,
-                       use_runtime_profiles=True, coverage_feedback=True):
+                       use_runtime_profiles=True, coverage_feedback=True,
+                       init_runtime_probe=True):
     """Run the whole fresh loop in-process on the machine owning rootfs."""
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -356,7 +357,8 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
         auto_endpoint=auto_endpoint, chat=chat, max_rounds=max_rounds,
         acceptance=acceptance, repair_max_tokens=repair_max_tokens,
         use_support_profile=use_support_profile,
-        coverage_feedback=coverage_feedback, log=log)
+        coverage_feedback=coverage_feedback,
+        init_runtime_probe=init_runtime_probe, log=log)
     profile_meta = _with_dynamic_audit(
         profile_meta, result, coverage_feedback)
     result["pipeline"] = {
@@ -369,6 +371,7 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
         "budget": _budget_summary(chat),
         **profile_meta,
         "auto_hints_used": bool(hints_source),
+        "init_runtime_probe_enabled": bool(init_runtime_probe),
     }
     _finalize_conditions(result)
     result["rootfs_preflight"] = preflight
@@ -447,6 +450,8 @@ _REMOTE_RESULT = "/tmp/mango-new-firmware-adapter-result.json"
 _REMOTE_RESULT_LOG = "/tmp/mango-new-firmware-adapter.log"
 _REMOTE_DYNAMIC = "/tmp/mango-new-firmware-dynamic.json"
 _REMOTE_DYNAMIC_LOG = "/tmp/mango-new-firmware-dynamic.log"
+_REMOTE_INIT_PROBE = "/tmp/mango-new-firmware-init-probe.json"
+_REMOTE_INIT_PROBE_LOG = "/tmp/mango-new-firmware-init-probe.log"
 
 
 def _make_remote_attempt(remote, *, remote_rootfs, remote_repo, password,
@@ -490,6 +495,48 @@ def _make_remote_attempt(remote, *, remote_rootfs, remote_repo, password,
             f"{result.get('failed_action') or ''}")
         return result
     return attempt
+
+
+def _make_remote_init_probe(remote, *, remote_rootfs, remote_repo, password,
+                            timeout=180, settle=2.0, max_commands=8,
+                            log=print):
+    """Return an AutoRepairLoop probe callback that runs on the VM."""
+    def probe():
+        command = (
+            "env PYTHONPATH=" + shlex.quote(remote_repo) +
+            " timeout " + str(int(timeout)) +
+            " python3 -B -m mango.dynamic.init_runtime" +
+            " --rootfs " + shlex.quote(remote_rootfs) +
+            " --settle " + str(float(settle)) +
+            " --max-commands " + str(int(max_commands)) +
+            " --snapshot --json-out " + shlex.quote(_REMOTE_INIT_PROBE) +
+            " > " + shlex.quote(_REMOTE_INIT_PROBE_LOG) + " 2>&1")
+        remote_paths = [_REMOTE_INIT_PROBE, _REMOTE_INIT_PROBE_LOG]
+        cleanup_paths = remote_paths + [remote_rootfs + ".snapshot"]
+        cleanup = _sudo_script(
+            password, "rm -rf " + " ".join(
+                shlex.quote(path) for path in cleanup_paths))
+        script = (
+            cleanup + "\n" +
+            _sudo_script(password, command) + "\n" +
+            "echo RC=$?\n")
+        rc, out, err = remote.run(script, timeout=timeout + 30)
+        rc2, raw, err2 = remote.run(
+            "cat " + shlex.quote(_REMOTE_INIT_PROBE), timeout=30)
+        try:
+            result = json.loads(raw)
+        except Exception:
+            _, tail, _ = remote.run(
+                "tail -80 " + shlex.quote(_REMOTE_INIT_PROBE_LOG),
+                timeout=30)
+            result = {
+                "schema": "mango-init-runtime/1", "status": "remote_error",
+                "error": (tail or err or out)[-2000:],
+            }
+        remote.run(cleanup, timeout=30)
+        log(f"[pipeline] init runtime probe: {result.get('status')}")
+        return result
+    return probe
 
 
 def _remote_dynamic(remote, *, remote_rootfs, reports, binary, accepted_adapter,
@@ -582,7 +629,8 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
                      dynamic_timeout=300, chat=None, evidence_dir=None,
                      auto_hints_enabled=True, log=print,
                      use_support_profile=True, use_runtime_profiles=True,
-                     coverage_feedback=True):
+                     coverage_feedback=True, init_runtime_probe=True,
+                     init_probe_timeout=180):
     """DeepSeek/discovery on the host; AdapterExecutor + dynamic on the VM."""
     from mango.dynamic.repair_loop import AutoRepairLoop
 
@@ -646,16 +694,23 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
     prepared = _make_remote_attempt(
         remote, remote_rootfs=remote_rootfs, remote_repo=remote_repo,
         password=sudo_password, attempt_timeout=attempt_timeout, log=log)
+    init_probe_fn = None
+    if init_runtime_probe:
+        init_probe_fn = _make_remote_init_probe(
+            remote, remote_rootfs=remote_rootfs, remote_repo=remote_repo,
+            password=sudo_password, timeout=init_probe_timeout, log=log)
     loop = AutoRepairLoop(
         remote_rootfs, staged, proposed, chat, max_rounds=max_rounds,
         max_tokens=repair_max_tokens, log=log, attempt_fn=prepared,
-        acceptance=acceptance, probe_rootfs=rootfs)
+        acceptance=acceptance, probe_rootfs=rootfs,
+        init_runtime_probe=init_runtime_probe, init_probe_fn=init_probe_fn)
     repaired = loop.run()
     _write_json(outdir / "repair.json", repaired)
     if repaired.get("status") != "accepted":
         result = {"schema": "mango-new-firmware-pipeline/1",
                   "stage": "runtime_repair_failed",
                   "status": "runtime_repair_failed",
+                  "init_runtime_probe": runner._latest_init_probe(repaired),
                   "runtime_repair": {k: repaired.get(k) for k in
                                      ("status", "rounds", "elapsed_s",
                                       "repair_history")}}
@@ -675,6 +730,7 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
         auto_endpoint=auto_endpoint, dynamic_timeout=dynamic_timeout,
         use_support_profile=use_support_profile,
         coverage_feedback=coverage_feedback, log=log)
+    result["init_runtime_probe"] = runner._latest_init_probe(repaired)
     profile_meta = _with_dynamic_audit(
         profile_meta, result, coverage_feedback)
     result["runtime_repair"] = {
@@ -688,6 +744,7 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
         "budget": _budget_summary(chat),
         **profile_meta,
         "auto_hints_used": bool(hints_source),
+        "init_runtime_probe_enabled": bool(init_runtime_probe),
     }
     _finalize_conditions(result)
     result["rootfs_preflight"] = preflight
@@ -726,6 +783,8 @@ def main(argv=None):
     p.add_argument("--no-auto-endpoint", action="store_true")
     p.add_argument("--no-coverage-feedback", action="store_true",
                    help="skip the post-dynamic coverage-feedback pass")
+    p.add_argument("--no-init-runtime-probe", action="store_true",
+                   help="disable the Firmwell-style init probe after adapter failures")
     p.add_argument("--max-rounds", type=int, default=4)
     p.add_argument("--max-calls", type=int, default=8)
     p.add_argument("--max-total-tokens", type=int, default=60000)
@@ -751,7 +810,8 @@ def main(argv=None):
         auto_hints_enabled=not args.no_auto_hints,
         use_support_profile=not args.no_support_profile,
         use_runtime_profiles=not args.no_runtime_profiles,
-        coverage_feedback=not args.no_coverage_feedback)
+        coverage_feedback=not args.no_coverage_feedback,
+        init_runtime_probe=not args.no_init_runtime_probe)
     if args.ssh_target:
         result = run_ssh_pipeline(
             args.rootfs, args.remote_rootfs or args.rootfs, args.reports,

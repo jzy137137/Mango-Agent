@@ -16,6 +16,9 @@ from mango.dynamic.adapter_executor import (
     AdapterExecutor, cleanup_new_sysv_shm, sysv_shm_ids,
 )
 from mango.dynamic.discovery_agent import validate_adapter
+from mango.dynamic.init_runtime import (
+    compact_result as compact_init_runtime, run_with_snapshot,
+)
 from mango.dynamic.runtime_agent import (
     DirectorySnapshot, extract_json_object,
 )
@@ -561,7 +564,8 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
                           previous_repairs: list[dict] | None = None,
                           signature_repeated: bool = False,
                           knowledge_stats: dict | None = None,
-                          rootfs=None, runtime_probe: dict | None = None) -> list[dict]:
+                          rootfs=None, runtime_probe: dict | None = None,
+                          init_runtime: dict | None = None) -> list[dict]:
     """Build compact repair context from evidence + last execution failure."""
     failed = {
         "status": result.get("status"),
@@ -616,6 +620,14 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
         "steps (host/interface, dependency startup, device files, binary "
         "patch, wait_port/wait_path) unless you have concrete contrary "
         "evidence; do not silently replace the probe host with loopback.\n"
+        "INIT RUNTIME: if init_runtime is present, it is a bounded real execution "
+        "of the firmware's own init chain with per-step process/listener/mount "
+        "snapshots. Use its started/exited processes, current listeners, blockers "
+        "and warnings as evidence. A snapshot without a target listener is a "
+        "runtime observation, not a vulnerability verdict; do not claim the "
+        "service is up without a listener and acceptance evidence. The probe "
+        "uses a temporary snapshot and is restored after the probe, so its PIDs "
+        "and listeners describe the probe, not a still-running service.\n"
     )
     context = staged.get("structured_context") or {}
     diagnosis = diagnose_fault(result)
@@ -648,6 +660,8 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
             runtime_probe["missing_critical_steps"] = probe_adoption_gaps(
                 runtime_probe.get("probe_steps") or [], adapter)
         user["runtime_probe"] = runtime_probe
+    if init_runtime:
+        user["init_runtime"] = init_runtime
     return [
         {"role": "system", "content": system},
         {"role": "user", "content": json.dumps(user, ensure_ascii=False)},
@@ -657,7 +671,10 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
 class AutoRepairLoop:
     def __init__(self, rootfs, staged: dict, initial_adapter: dict, chat, *,
                  max_rounds=2, max_tokens=3000, log=None, attempt_fn=None,
-                 acceptance=None, knowledge_path=None, probe_rootfs=None):
+                 acceptance=None, knowledge_path=None, probe_rootfs=None,
+                 init_runtime_probe=False, init_probe_fn=None,
+                 init_probe_timeout=8.0, init_probe_settle=2.0,
+                 init_probe_max_commands=8):
         self.rootfs = Path(rootfs).resolve()
         self.probe_rootfs = (Path(probe_rootfs).resolve()
                              if probe_rootfs else self.rootfs)
@@ -672,6 +689,34 @@ class AutoRepairLoop:
         self.knowledge = (RepairKnowledge(knowledge_path)
                           if knowledge_path else None)
         self.trace: list[dict] = []
+        self.init_runtime_probe = bool(init_runtime_probe)
+        self.init_probe_fn = init_probe_fn
+        self.init_probe_timeout = init_probe_timeout
+        self.init_probe_settle = init_probe_settle
+        self.init_probe_max_commands = init_probe_max_commands
+        self._init_probe_done = False
+
+    def _run_init_probe(self):
+        """Run one init-chain probe, with filesystem/process cleanup."""
+        if not self.init_runtime_probe or self._init_probe_done:
+            return None
+        self._init_probe_done = True
+        try:
+            if self.init_probe_fn is not None:
+                raw = self.init_probe_fn()
+            else:
+                raw = run_with_snapshot(
+                    self.rootfs, timeout=self.init_probe_timeout,
+                    settle=self.init_probe_settle,
+                    max_commands=self.init_probe_max_commands,
+                    log=self.log)
+            return compact_init_runtime(raw)
+        except Exception as exc:                       # noqa: BLE001
+            return compact_init_runtime({
+                "schema": "mango-init-runtime/1", "status": "error",
+                "steps": [],
+                "error": f"{type(exc).__name__}: {exc}",
+            })
 
     def _attempt(self, adapter: dict) -> dict:
         if self.attempt_fn is not None:
@@ -767,12 +812,17 @@ class AutoRepairLoop:
                 probe = dict(probe)
                 probe["missing_critical_steps"] = probe_adoption_gaps(
                     probe.get("probe_steps") or [], adapter)
+            init_probe = None
+            if round_no < self.max_rounds:
+                init_probe = self._run_init_probe()
             trace_entry = {"round": round_no, "adapter": adapter,
                            "result": result,
                            "failure_signature": signature,
                            "repeated_signature": repeated}
             if probe:
                 trace_entry["runtime_probe"] = probe
+            if init_probe:
+                trace_entry["init_runtime"] = init_probe
             self.trace.append(trace_entry)
             history_entry = {
                 "round": round_no, "failure_signature": signature,
@@ -786,6 +836,15 @@ class AutoRepairLoop:
                     "missing_critical": len(
                         probe.get("missing_critical_steps") or []),
                     "evidence": probe.get("evidence", [])[:5],
+                }
+            if init_probe:
+                history_entry["init_runtime"] = {
+                    "status": init_probe.get("status"),
+                    "mode": init_probe.get("mode"),
+                    "started_steps": init_probe.get("started_steps"),
+                    "failed_steps": init_probe.get("failed_steps"),
+                    "listeners": len(init_probe.get("listeners") or []),
+                    "blockers": len(init_probe.get("blockers") or []),
                 }
             self.repair_history.append(history_entry)
             knowledge_stats = None
@@ -804,7 +863,7 @@ class AutoRepairLoop:
                         signature_repeated=repeated,
                         knowledge_stats=knowledge_stats,
                         rootfs=str(self.probe_rootfs),
-                        runtime_probe=probe),
+                        runtime_probe=probe, init_runtime=init_probe),
                     max_tokens=self.max_tokens)
                 repaired = extract_json_object(reply)
                 validate_adapter(repaired)

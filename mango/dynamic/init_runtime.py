@@ -22,8 +22,10 @@ import json
 import os
 import re
 import shlex
+import shutil
 import socket
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -854,18 +856,165 @@ class InitRuntimeRunner:
         return result
 
 
+def compact_result(result: dict | None, *, max_processes: int = 30,
+                   max_listeners: int = 10,
+                   log_tail_chars: int = 600) -> dict:
+    """Small JSON view for repair prompts and summary evidence."""
+    result = result if isinstance(result, dict) else {}
+    plan = result.get("plan") if isinstance(result.get("plan"), dict) else {}
+    final = (result.get("final_runtime")
+             if isinstance(result.get("final_runtime"), dict) else {})
+
+    def compact_process(item: dict) -> dict:
+        return {
+            "pid": item.get("pid"),
+            "ppid": item.get("ppid"),
+            "state": item.get("state"),
+            "name": item.get("name"),
+            "target_argv": item.get("target_argv"),
+            "target_binary": item.get("target_binary"),
+            "binary_sha256": item.get("binary_sha256"),
+            "start_time": item.get("start_time"),
+            "wchan": item.get("wchan"),
+        }
+
+    def compact_listener(item: dict) -> dict:
+        return {
+            "protocol": item.get("protocol"),
+            "address": item.get("address"),
+            "port": item.get("port"),
+            "state": item.get("state"),
+            "owner_pids": item.get("owner_pids"),
+            "owners": [
+                {
+                    "pid": owner.get("pid"),
+                    "start_time": owner.get("start_time"),
+                    "target_binary": owner.get("target_binary"),
+                    "binary_sha256": owner.get("binary_sha256"),
+                }
+                for owner in (item.get("owners") or [])[:4]
+            ],
+        }
+
+    steps = []
+    for step in (result.get("steps") or [])[:32]:
+        direct = step.get("direct_process") or {}
+        steps.append({
+            "index": step.get("index"),
+            "kind": step.get("kind"),
+            "source": step.get("source"),
+            "argv": step.get("argv"),
+            "command": step.get("command"),
+            "script": step.get("script"),
+            "executor_status": step.get("executor_status"),
+            "executor_error": step.get("executor_error"),
+            "direct_process": {
+                "pid": direct.get("pid"),
+                "alive": direct.get("alive"),
+                "returncode": direct.get("returncode"),
+                "log_tail": str(direct.get("log_tail") or "")[-log_tail_chars:],
+            },
+            "new_pids": step.get("new_pids") or [],
+            "new_listeners": [
+                compact_listener(item)
+                for item in (step.get("new_listeners") or [])[:max_listeners]
+            ],
+        })
+    return {
+        "schema": result.get("schema"),
+        "status": result.get("status"),
+        "mode": plan.get("mode"),
+        "source": plan.get("source"),
+        "warnings": (plan.get("warnings") or [])[:12],
+        "started_steps": result.get("started_steps"),
+        "failed_steps": result.get("failed_steps"),
+        "cleanup": result.get("cleanup"),
+        "elapsed_s": result.get("elapsed_s"),
+        "steps": steps,
+        "processes": [
+            compact_process(item)
+            for item in (final.get("processes") or [])[:max_processes]
+        ],
+        "listeners": [
+            compact_listener(item)
+            for item in (final.get("listeners") or [])[:max_listeners]
+        ],
+        "blockers": (final.get("blockers") or [])[:12],
+        "mounts": [
+            {"mountpoint": item.get("mountpoint"),
+             "fstype": item.get("fstype")}
+            for item in (final.get("mounts") or [])[:20]
+        ],
+        "summary": final.get("summary") or {},
+        "mount_cleanup": [
+            {"mountpoint": item.get("mountpoint"),
+             "released": item.get("released")}
+            for item in (result.get("mount_cleanup") or [])
+        ],
+        "snapshot": result.get("snapshot"),
+        "error": result.get("error"),
+    }
+
+
+def run_with_snapshot(rootfs, *, timeout: float = 8.0, settle: float = 2.0,
+                      max_commands: int = 8, log=print) -> dict:
+    """Run an init attempt and restore the rootfs before returning.
+
+    This is intended for diagnostic probes and the standalone CLI.  It
+    restores process/mount state through InitRuntimeRunner and filesystem
+    state through DirectorySnapshot.  It does not restore network interfaces
+    or kernel settings created by init scripts.
+    """
+    from mango.dynamic import runtime_env
+    from mango.dynamic.runtime_agent import DirectorySnapshot
+
+    plan = discover_init_plan(rootfs, max_commands=max_commands)
+    if not plan.get("steps"):
+        return InitRuntimeRunner(
+            rootfs, timeout=timeout, settle=settle, log=log).run(
+                plan=plan, keep_running=False, max_commands=max_commands)
+    temp = Path(tempfile.mkdtemp(prefix="mango-init-snapshot-"))
+    snapshot_path = temp / "rootfs.snapshot"
+    snap = DirectorySnapshot(rootfs, snapshot_path=snapshot_path)
+    result = None
+    try:
+        runtime_env.release_proc_mounts(rootfs, log=log)
+        snap.create()
+        result = InitRuntimeRunner(
+            rootfs, timeout=timeout, settle=settle, log=log).run(
+                plan=plan, keep_running=False, max_commands=max_commands)
+    finally:
+        try:
+            if snap.created:
+                snap.restore()
+        finally:
+            shutil.rmtree(temp, ignore_errors=True)
+    if result is not None:
+        result["snapshot"] = {
+            "created": True, "restored": True,
+            "path": str(snapshot_path),
+        }
+    return result
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description="Observe or execute a Firmwell-style init chain")
     parser.add_argument("--rootfs", required=True)
     parser.add_argument("--plan-only", action="store_true")
     parser.add_argument("--keep-running", action="store_true")
+    parser.add_argument("--snapshot", action="store_true",
+                        help="restore rootfs files after the probe")
     parser.add_argument("--timeout", type=float, default=8.0)
     parser.add_argument("--settle", type=float, default=1.0)
     parser.add_argument("--max-commands", type=int, default=16)
     parser.add_argument("--no-manage-mounts", action="store_true")
     parser.add_argument("--json-out")
     args = parser.parse_args(argv)
+    if args.keep_running and args.snapshot:
+        parser.error("--keep-running and --snapshot are mutually exclusive")
+    if args.snapshot and args.no_manage_mounts:
+        parser.error("--snapshot requires mount management")
     plan = discover_init_plan(args.rootfs, max_commands=args.max_commands)
     if args.plan_only:
         result = plan
@@ -878,11 +1027,16 @@ def main(argv=None) -> int:
                      "error": "requires POSIX host", "plan": plan},
                     ensure_ascii=False, indent=2), encoding="utf-8")
             return 2
-        result = InitRuntimeRunner(
-            args.rootfs, timeout=args.timeout, settle=args.settle,
-            manage_mounts=not args.no_manage_mounts,
-        ).run(plan=plan, keep_running=args.keep_running,
-              max_commands=args.max_commands)
+        if args.snapshot:
+            result = run_with_snapshot(
+                args.rootfs, timeout=args.timeout, settle=args.settle,
+                max_commands=args.max_commands)
+        else:
+            result = InitRuntimeRunner(
+                args.rootfs, timeout=args.timeout, settle=args.settle,
+                manage_mounts=not args.no_manage_mounts,
+            ).run(plan=plan, keep_running=args.keep_running,
+                  max_commands=args.max_commands)
     text = json.dumps(result, ensure_ascii=False, indent=2)
     print(text)
     if args.json_out:

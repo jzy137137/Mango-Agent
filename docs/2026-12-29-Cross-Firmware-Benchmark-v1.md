@@ -53,7 +53,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | 当前代码（strict 审计和动态修复后） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`；Edimax 26 个 truth 外 tool-only positive。2026-12-29 foundation 轮未重跑这条路径，改动不进入 `case_runner` |
-| 全量测试（Firmwell slice 后） | `Ran 812 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 42 个 init-runtime / blocker / adapter 定向测试全部通过） |
+| 全量测试（init probe 接入后） | `Ran 816 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 105 个 init-runtime / repair / pipeline / blocker / adapter 定向测试全部通过） |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`。M32 case 初次失败是
 rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从审核过的
@@ -117,9 +117,26 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 - M32 副本在 30 秒窗口内跑出了多进程 init 链但没有目标监听，日志显示 hnat /
   generic netlink / VLAN / 内核能力错误。这是 runtime 环境观测，不是固件
   结论，也不是 strict benchmark 的新结果；
-- 尚未把 init runtime 自动接进 AutoRepairLoop / new_firmware_pipeline，也还
-  没有文件系统回滚或根因修复。详见
+- 第一轮结束时尚未自动接入 AutoRepairLoop；第二轮已补上本地/远程 init
+  probe、文件系统快照回滚和 repair prompt 注入，仍没有根因自动修复。详见
   `docs/2026-12-29-Firmwell-Runtime-Engine-Slice1.md`。
+
+## 2026-12-29 init probe 接入 repair loop（仍不是新的固件结果）
+
+- AutoRepairLoop 在 adapter 失败且仍有 repair 轮次时运行一次 Firmwell init
+  probe；成功结果压缩进入 repair prompt 与 repair history；
+- 本地 probe 用 `run_with_snapshot` 恢复 rootfs，远程 probe 用同一 CLI 的
+  `--snapshot` 在 VM 执行；pipeline 结果保留 `init_runtime_probe`；
+- `run_conditions` 新增 `init_runtime_probe_enabled`，probe 开关进入条件
+  digest；
+- M32 副本上验证了 `--snapshot` 路径：12 个挂载释放、rootfs 恢复、无残留
+  进程/挂载/临时快照；2 秒 probe 窗口内 2 个进程、0 个监听，仍是环境观测；
+- host 通过真实 SSH 调用远程 probe wrapper 成功，远程 JSON 回传与临时文件
+  清理均通过；还没有让完整 AutoRepairLoop 在真实失败 adapter 上走完 LLM 修复；
+- 6 case 仍来自上一轮证据；本轮改动没有进入 `case_runner` / `auto_loop` 的
+  执行路径，因此未重跑。
+
+详见 `docs/2026-12-29-Firmwell-Repair-Probe-Integration.md`。
 
 ## 仍未完成
 

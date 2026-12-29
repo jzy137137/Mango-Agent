@@ -532,6 +532,76 @@ class TestAutoRepairLoop(unittest.TestCase):
                 adapter, root, {"status": "accepted", "history": []})
             self.assertEqual(meta["applied"], 0)
 
+    def test_init_runtime_probe_enters_repair_prompt_once(self):
+        failure = {"status": "step_failed", "failed_action": "start",
+                   "history": [{"step": {"kind": "wait_port"},
+                                "result": {"ok": False,
+                                           "error": "port timed out"}}]}
+        fixed = {"name": "fixed", "goal": "g", "probe": [{"name": "p"}],
+                 "actions": [{"name": "a", "steps": []}]}
+        initial = {"name": "bad", "goal": "g", "probe": [{"name": "p"}],
+                   "actions": [{"name": "a", "steps": []}]}
+        seen = []
+        probe_calls = []
+
+        def chat(config, messages, max_tokens=None):
+            seen.append(messages)
+            return json.dumps(fixed)
+
+        def probe():
+            probe_calls.append(1)
+            return {
+                "schema": "mango-init-runtime/1", "status": "observed",
+                "plan": {"mode": "inittab", "source": "inittab:sysinit",
+                         "warnings": []},
+                "steps": [], "started_steps": 1, "failed_steps": 0,
+                "cleanup": "terminated",
+                "final_runtime": {
+                    "processes": [{
+                        "pid": 123, "ppid": 1, "state": "S",
+                        "target_binary": "/bin/httpd",
+                        "binary_sha256": "a" * 64,
+                    }],
+                    "listeners": [{
+                        "protocol": "tcp", "address": "0.0.0.0",
+                        "port": 80, "owner_pids": [123],
+                        "owners": [{"pid": 123,
+                                    "target_binary": "/bin/httpd"}],
+                    }],
+                    "blockers": [],
+                },
+            }
+
+        loop = AutoRepairLoop(
+            Path("/tmp/not-created"), {"facts": {}, "briefing": {}},
+            initial, chat, max_rounds=2, attempt_fn=lambda adapter: failure,
+            init_runtime_probe=True, init_probe_fn=probe)
+        result = loop.run()
+        self.assertEqual(result["status"], "budget_exhausted")
+        self.assertEqual(probe_calls, [1])
+        self.assertEqual(len(seen), 1)
+        user = json.loads(seen[0][1]["content"])
+        self.assertEqual(user["init_runtime"]["mode"], "inittab")
+        self.assertEqual(user["init_runtime"]["listeners"][0]["port"], 80)
+        self.assertIn("INIT RUNTIME", seen[0][0]["content"])
+        self.assertEqual(
+            result["repair_history"][0]["init_runtime"]["listeners"], 1)
+        self.assertEqual(
+            result["trace"][0]["init_runtime"]["processes"][0]["pid"], 123)
+
+    def test_init_runtime_probe_is_not_run_after_immediate_acceptance(self):
+        probe_calls = []
+        loop = AutoRepairLoop(
+            Path("/tmp/not-created"), {"facts": {}, "briefing": {}},
+            {"name": "bad", "actions": []},
+            lambda *a, **k: "{}", max_rounds=2,
+            attempt_fn=lambda adapter: {"status": "accepted"},
+            init_runtime_probe=True,
+            init_probe_fn=lambda: probe_calls.append(1))
+        result = loop.run()
+        self.assertEqual(result["status"], "accepted")
+        self.assertEqual(probe_calls, [])
+
 
 if __name__ == "__main__":
     unittest.main()

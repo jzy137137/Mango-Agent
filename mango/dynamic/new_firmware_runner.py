@@ -92,6 +92,13 @@ def _with_run_conditions(result, *, rootfs, binary, arch, host, port, adapter,
     return result
 
 
+def _latest_init_probe(repaired: dict) -> dict | None:
+    for entry in reversed(repaired.get("trace") or []):
+        if entry.get("init_runtime"):
+            return entry["init_runtime"]
+    return None
+
+
 def adapter_host_port(adapter, default_host="127.0.0.1", default_port=80):
     """Infer the runtime host/port from the accepted adapter's own steps.
 
@@ -620,7 +627,8 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                                  auto_endpoint=True, chat=None, max_rounds=1,
                                  acceptance=None, repair_max_tokens=3000,
                                  use_support_profile=True,
-                                 coverage_feedback=False, log=print) -> dict:
+                                 coverage_feedback=False,
+                                 init_runtime_probe=True, log=print) -> dict:
     """Run AutoRepairLoop on the initial adapter, then the dynamic loop.
 
     For an accepted adapter the first attempt succeeds without any LLM call.
@@ -640,13 +648,15 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
     loop = AutoRepairLoop(
         rootfs, staged, adapter, chat or unavailable_chat,
         max_rounds=max_rounds, max_tokens=repair_max_tokens, log=log,
-        acceptance=acceptance or adapter.get("acceptance"))
+        acceptance=acceptance or adapter.get("acceptance"),
+        init_runtime_probe=init_runtime_probe)
     repaired = loop.run()
     log(f"[new-firmware] AutoRepairLoop: {repaired.get('status')}")
     if repaired.get("status") != "accepted":
         return {
             "schema": "mango-new-firmware/1", "stage": "runtime_repair_failed",
             "status": "runtime_repair_failed",
+            "init_runtime_probe": _latest_init_probe(repaired),
             "runtime_repair": {k: repaired.get(k) for k in
                                ("status", "rounds", "elapsed_s", "repair_history")},
         }
@@ -725,6 +735,7 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
             str(r.get("dynamic_profile")) for r in records
             if r.get("dynamic_profile")}),
         "coverage_feedback": coverage_summary,
+        "init_runtime_probe": _latest_init_probe(repaired),
         "elapsed_s": round(time.monotonic() - started, 1),
         "note": "No truth supplied: this is a discovery verdict, not recall.",
     }
@@ -883,6 +894,8 @@ def main(argv=None) -> int:
                    help="disable support-profile defaults in dynamic/auto_loop")
     p.add_argument("--coverage-feedback", action="store_true",
                    help="run bounded coverage feedback after the live pass")
+    p.add_argument("--no-init-runtime-probe", action="store_true",
+                   help="disable the Firmwell-style init probe after an adapter failure")
     p.add_argument("--out", default="runs/new-firmware-result.json")
     args = p.parse_args(argv)
     use_support_profile = not args.no_support_profile
@@ -901,7 +914,8 @@ def main(argv=None) -> int:
             max_payloads=args.max_payloads,
             auto_endpoint=not args.no_auto_endpoint,
             use_support_profile=use_support_profile,
-            coverage_feedback=args.coverage_feedback)
+            coverage_feedback=args.coverage_feedback,
+            init_runtime_probe=not args.no_init_runtime_probe)
     else:
         result = run_new_firmware(
             args.rootfs, args.reports, args.binary, args.adapter,
