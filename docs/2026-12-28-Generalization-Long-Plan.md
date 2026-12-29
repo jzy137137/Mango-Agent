@@ -112,6 +112,12 @@
     tp 4 / recall 1.0 / precision null；validator `blind_evidence=true /
     warnings=[]`。`set_basic_api` 命中 chain 16（1024B 栈目标），
     `/send_log_email.cgi` + `dmz_ipaddr` 2048B → SIGSEGV。
+  - DIR-825 strict profile-less v14（Round 32，当前 AC20 v33 同一套代码的
+    跨固件复验）：accepted→dynamic_done，4 records / **4 positive**；
+    truth tested 4 / tp 4 / recall 1.0 / precision null；validator
+    `blind_evidence=true / warnings=[]`。说明 review 候选、caller endpoint、
+    MIPS caller 字段采集与 sscanf 修复没有破坏 DIR-825，也不是 AC20 专用
+    逻辑。详见 `docs/2026-12-29-DIR825-Strict-Blind-v14-Cross-Firmware.md`。
   - DIR-825 Round 20 accepted-adapter replay：4 records / 4 positive；
     truth 4/4；replay `validate` 带 metadata warning，**非 blind evidence**。
   - M32 strict profile-less v6：有效失败，stage `runtime_repair_failed`（3 rounds

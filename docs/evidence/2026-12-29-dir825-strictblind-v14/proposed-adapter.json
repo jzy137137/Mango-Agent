@@ -1,0 +1,207 @@
+{
+  "name": "mango-http-bootstrap",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_http_root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    },
+    {
+      "name": "check_login_page",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/login.asp",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create runtime directories required by the HTTP service and NVRAM runtime state.",
+      "preconditions": [],
+      "effect": "Runtime directories exist.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/proc/bus/usb"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/rc.d/rcS",
+        "sbin/httpd",
+        "lib/libnvram.so"
+      ]
+    },
+    {
+      "name": "bootstrap_nvram_defaults",
+      "description": "Copy stock NVRAM defaults into the runtime NVRAM configuration path.",
+      "preconditions": [
+        "etc/nvram.default exists"
+      ],
+      "effect": "Runtime NVRAM configuration is seeded with stock defaults.",
+      "steps": [
+        {
+          "kind": "copy_file",
+          "args": {
+            "src": "etc/nvram.default",
+            "dst": "var/etc/nvram.conf"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/nvram.default",
+        "bin/nvram"
+      ]
+    },
+    {
+      "name": "configure_lan_interface",
+      "description": "Create the dummy LAN interface matching the stock LAN address and netmask.",
+      "preconditions": [],
+      "effect": "br0 exists with 192.168.0.1/24.",
+      "steps": [
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.0.1/24"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/nvram.default",
+        "etc/rc.d/rc.bridge"
+      ]
+    },
+    {
+      "name": "install_qemu_runtime",
+      "description": "Install the matching MIPS static QEMU binary into the rootfs for chroot execution.",
+      "preconditions": [
+        "Host qemu-mips-static is available"
+      ],
+      "effect": "/qemu-mips-static exists in the rootfs.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-mips-static",
+            "dst": "/qemu-mips-static"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/busybox",
+        "sbin/httpd"
+      ]
+    },
+    {
+      "name": "start_http_service",
+      "description": "Start the main HTTP daemon with the observed web root and runtime environment.",
+      "preconditions": [
+        "Runtime directories exist",
+        "NVRAM defaults are seeded",
+        "br0 is configured",
+        "QEMU runtime is installed"
+      ],
+      "effect": "The HTTP service is running and listening on port 80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/sbin/httpd",
+              "-h",
+              "/usr/www/"
+            ],
+            "env": {
+              "PATH": "/bin:/sbin:/usr/bin:/usr/sbin:/etc/ath"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/rc.d/rcS",
+        "sbin/httpd",
+        "lib/libnvram.so"
+      ]
+    },
+    {
+      "name": "reach_authenticated_request",
+      "description": "Submit the observed login form using the page-declared base64 encoding and then request the authenticated root page.",
+      "preconditions": [
+        "HTTP service is listening on port 80",
+        "Login page is reachable"
+      ],
+      "effect": "An authenticated HTTP request is attempted using the observed login endpoint and form encoding.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login.cgi",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "html_response_page=&login_name=YWRtaW4=&login_pass=&graph_id=&alert_id=&login_n=admin&log_pass=&graph_code=&login=Login",
+            "auth": null
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "www/login.asp",
+        "etc/nvram.default",
+        "sbin/httpd"
+      ]
+    }
+  ],
+  "other": {}
+}
