@@ -683,7 +683,8 @@ class AutoRepairLoop:
                  acceptance=None, knowledge_path=None, probe_rootfs=None,
                  init_runtime_probe=False, init_probe_fn=None,
                  init_probe_timeout=8.0, init_probe_settle=2.0,
-                 init_probe_max_commands=8, init_probe_wait_timeout=20.0):
+                 init_probe_max_commands=8, init_probe_wait_timeout=20.0,
+                 service_binaries=None):
         self.rootfs = Path(rootfs).resolve()
         self.probe_rootfs = (Path(probe_rootfs).resolve()
                              if probe_rootfs else self.rootfs)
@@ -707,11 +708,22 @@ class AutoRepairLoop:
         self._init_probe_done = False
         self._init_probe_cache = None
         self._init_intervention_applied = False
+        self.service_binaries = [
+            str(path) for path in (service_binaries or []) if path]
 
     @staticmethod
-    def _init_wait_conditions(adapter: dict) -> list[dict]:
+    def _init_wait_conditions(adapter: dict,
+                              service_binaries=None) -> list[dict]:
         """Use the adapter's own readiness target as the init-probe wait."""
         actions = (adapter or {}).get("actions") or []
+        expected = [str(path) for path in (service_binaries or []) if path]
+        for action in actions:
+            for step in action.get("steps") or []:
+                if step.get("kind") != "start_process":
+                    continue
+                argv = (step.get("args") or {}).get("argv") or []
+                if argv and str(argv[0]).startswith("/"):
+                    expected.append(str(argv[0]))
         for kind in ("wait_port", "wait_path", "http_request"):
             for action in actions:
                 for step in action.get("steps") or []:
@@ -727,8 +739,13 @@ class AutoRepairLoop:
                             port = int(args.get("port") or 80)
                         except (TypeError, ValueError):
                             port = 80
-                        return [{"kind": "port", "port": port,
-                                 "host": str(args.get("host") or "")}]
+                        condition = {
+                            "kind": "port", "port": port,
+                            "host": str(args.get("host") or ""),
+                        }
+                        if expected:
+                            condition["expected_binaries"] = sorted(set(expected))
+                        return [condition]
         return []
 
     def _run_init_probe(self, wait_for=None):
@@ -856,7 +873,8 @@ class AutoRepairLoop:
             init_probe = None
             if round_no < self.max_rounds:
                 init_probe = self._run_init_probe(
-                    wait_for=self._init_wait_conditions(adapter))
+                    wait_for=self._init_wait_conditions(
+                        adapter, self.service_binaries))
                 if init_probe:
                     self._init_probe_cache = init_probe
             trace_entry = {"round": round_no, "adapter": adapter,

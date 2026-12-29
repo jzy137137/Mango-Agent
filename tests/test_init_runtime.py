@@ -458,6 +458,65 @@ class TestWaitForRuntime(unittest.TestCase):
         self.assertEqual(matched["owners"][0]["pid"], 20)
         self.assertEqual(matched["owners"][0]["target_binary"], "/bin/httpd")
 
+    def test_expected_listener_binary_filters_wrong_service(self):
+        listener = {
+            "protocol": "tcp", "address": "0.0.0.0", "port": 80,
+            "inode": "2", "owner_pids": [20],
+            "owners": [{"pid": 20, "target_binary": "/bin/other",
+                        "binary_sha256": "a" * 64}],
+        }
+        result = init_runtime.wait_for_runtime(
+            self.root, [{
+                "kind": "port", "port": 80,
+                "expected_binaries": ["/usr/sbin/httpd"],
+            }], timeout=0.01,
+            scan=lambda _root: {"listeners": [listener]}, poll=0,
+            log=None)
+        self.assertFalse(result["satisfied"])
+
+    def test_expected_binary_and_sha_must_both_match(self):
+        good = {
+            "protocol": "tcp", "address": "0.0.0.0", "port": 80,
+            "inode": "2", "owner_pids": [20],
+            "owners": [{"pid": 20, "target_binary": "/usr/sbin/httpd",
+                        "binary_sha256": "b" * 64}],
+        }
+        result = init_runtime.wait_for_runtime(
+            self.root, [{
+                "kind": "port", "port": 80,
+                "expected_binaries": ["/usr/sbin/httpd"],
+                "expected_binary_sha256": ["b" * 64],
+            }], timeout=0.01,
+            scan=lambda _root: {"listeners": [good]}, poll=0, log=None)
+        self.assertTrue(result["satisfied"])
+        mismatch = dict(good)
+        mismatch["owners"] = [dict(good["owners"][0],
+                                   binary_sha256="c" * 64)]
+        result = init_runtime.wait_for_runtime(
+            self.root, [{
+                "kind": "port", "port": 80,
+                "expected_binaries": ["/usr/sbin/httpd"],
+                "expected_binary_sha256": ["b" * 64],
+            }], timeout=0.01,
+            scan=lambda _root: {"listeners": [mismatch]}, poll=0,
+            log=None)
+        self.assertFalse(result["satisfied"])
+
+    def test_prepare_wait_conditions_hashes_expected_binary(self):
+        binary = self.root / "bin" / "httpd"
+        binary.parent.mkdir(parents=True)
+        binary.write_bytes(b"httpd")
+        prepared = init_runtime.prepare_wait_conditions(
+            self.root,
+            [{"kind": "port", "port": 80,
+              "expected_binaries": ["/bin/httpd"]}])
+        condition = prepared[0]
+        self.assertTrue(condition["fresh_listener"])
+        self.assertEqual(condition["expected_binaries"], ["/bin/httpd"])
+        self.assertEqual(
+            condition["expected_binary_sha256"],
+            [hashlib.sha256(b"httpd").hexdigest()])
+
 
 if __name__ == "__main__":
     unittest.main()

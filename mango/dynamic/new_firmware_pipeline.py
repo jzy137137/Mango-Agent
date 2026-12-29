@@ -512,6 +512,8 @@ def _make_remote_init_probe(remote, *, remote_rootfs, remote_repo, password,
             host = str(first.get("host") or "")
             if host:
                 wait_flags += ["--wait-host", shlex.quote(host)]
+            for binary in first.get("expected_binaries") or []:
+                wait_flags += ["--wait-binary", shlex.quote(str(binary))]
         for item in conditions:
             if item.get("kind") == "path" and item.get("path"):
                 wait_flags += ["--wait-path", shlex.quote(str(item["path"]))]
@@ -722,7 +724,8 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
         remote_rootfs, staged, proposed, chat, max_rounds=max_rounds,
         max_tokens=repair_max_tokens, log=log, attempt_fn=prepared,
         acceptance=acceptance, probe_rootfs=rootfs,
-        init_runtime_probe=init_runtime_probe, init_probe_fn=init_probe_fn)
+        init_runtime_probe=init_runtime_probe, init_probe_fn=init_probe_fn,
+        service_binaries=runner.service_binary_paths(remote_rootfs, binary))
     repaired = loop.run()
     _write_json(outdir / "repair.json", repaired)
     if repaired.get("status") != "accepted":

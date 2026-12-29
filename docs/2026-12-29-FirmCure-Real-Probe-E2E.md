@@ -69,9 +69,9 @@ snapshot-protected attempt → formal acceptance 的链路。
 
 ## 仍然缺什么
 
-1. **完整 service identity 未完成**：fresh listener 只能证明 listener 在本次
-   probe 中新出现，不能证明它就是期望的服务二进制；还需要 expected
-   path/SHA/argv 匹配，并把身份纳入动态请求和验收裁决。
+1. **第 6 轮结束时完整 service identity 未完成**：第 7 轮已加入 expected
+   path/SHA 匹配；仍未把身份纳入动态 HTTP 请求与最终验收裁决，详见
+   `docs/2026-12-29-Expected-Service-Identity.md`。
 2. **LLM 后续修复未在真实失败 adapter 上闭环**：确定性设备占位成功路径已跑
    通；如果 deterministic 步骤失败，LLM 使用缓存 init probe 的后续修复仍需
    真实验证。

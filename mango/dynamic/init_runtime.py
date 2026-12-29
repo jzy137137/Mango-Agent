@@ -737,6 +737,15 @@ def _matching_listeners(snapshot: dict, condition: dict,
         return []
     host = str(condition.get("host") or "")
     protocols = condition.get("protocols")
+    expected_binaries = {
+        str(item) for item in (condition.get("expected_binaries") or [])
+        if item
+    }
+    expected_sha = {
+        str(item).lower()
+        for item in (condition.get("expected_binary_sha256") or [])
+        if item
+    }
     baseline_keys = {
         _listener_key(item) for item in
         ((baseline or {}).get("listeners") or [])
@@ -753,6 +762,19 @@ def _matching_listeners(snapshot: dict, condition: dict,
         if condition.get("fresh_listener") and \
                 _listener_key(listener) in baseline_keys:
             continue
+        if expected_binaries or expected_sha:
+            owner_match = False
+            for owner in listener.get("owners") or []:
+                if expected_binaries and \
+                        owner.get("target_binary") not in expected_binaries:
+                    continue
+                if expected_sha and str(owner.get("binary_sha256") or "").lower() \
+                        not in expected_sha:
+                    continue
+                owner_match = True
+                break
+            if not owner_match:
+                continue
         address = str(listener.get("address") or "")
         if host and address not in ("0.0.0.0", "::", "*") and \
                 address != host and not (
@@ -775,6 +797,51 @@ def _condition_satisfied(root: Path, snapshot: dict, condition: dict,
     if kind != "port":
         return False
     return bool(_matching_listeners(snapshot, condition, baseline))
+
+
+def _expected_binary_identity(root: Path, paths) -> tuple[list[str], list[str]]:
+    from mango.dynamic.adapter_executor import resolve_in_rootfs
+
+    resolved_paths = set()
+    hashes = set()
+    for path in paths or []:
+        if not path:
+            continue
+        try:
+            target = resolve_in_rootfs(root, str(path))
+        except Exception:                              # noqa: BLE001
+            continue
+        if not target.is_file():
+            continue
+        try:
+            resolved_paths.add(
+                "/" + target.relative_to(root.resolve()).as_posix())
+            hashes.add(_sha256_file(target))
+        except (OSError, ValueError):
+            continue
+    return sorted(resolved_paths), sorted(hashes)
+
+
+def prepare_wait_conditions(rootfs, conditions) -> list[dict]:
+    """Enrich port conditions with fresh-listener and binary identity."""
+    root = Path(rootfs)
+    out = []
+    for condition in conditions or []:
+        if not isinstance(condition, dict):
+            continue
+        item = dict(condition)
+        if item.get("kind") == "port":
+            if "fresh_listener" not in item:
+                item["fresh_listener"] = True
+            paths = [str(path) for path in
+                     (item.get("expected_binaries") or []) if path]
+            resolved, hashes = _expected_binary_identity(root, paths)
+            if resolved:
+                item["expected_binaries"] = sorted(set(paths + resolved))
+            if hashes:
+                item["expected_binary_sha256"] = sorted(set(hashes))
+        out.append(item)
+    return out
 
 
 def wait_for_runtime(rootfs, conditions, *, timeout: float = 20.0,
@@ -952,13 +1019,8 @@ class InitRuntimeRunner:
                 previous = snapshot
             final = None
             if wait_for:
-                wait_conditions = []
-                for condition in wait_for:
-                    item = dict(condition)
-                    if item.get("kind") == "port" and \
-                            "fresh_listener" not in item:
-                        item["fresh_listener"] = True
-                    wait_conditions.append(item)
+                wait_conditions = prepare_wait_conditions(
+                    self.root, wait_for)
                 wait_result = wait_for_runtime(
                     self.root, wait_conditions, timeout=wait_timeout,
                     match=wait_match, baseline=baseline, log=self.log)
@@ -1177,6 +1239,8 @@ def main(argv=None) -> int:
     parser.add_argument("--max-commands", type=int, default=16)
     parser.add_argument("--wait-port", type=int)
     parser.add_argument("--wait-host", default="")
+    parser.add_argument("--wait-binary", action="append", default=[],
+                        help="rootfs-absolute expected listener binary path")
     parser.add_argument("--wait-path", action="append", default=[])
     parser.add_argument("--wait-timeout", type=float, default=20.0)
     parser.add_argument("--wait-match", choices=("any", "all"), default="any")
@@ -1190,8 +1254,11 @@ def main(argv=None) -> int:
     plan = discover_init_plan(args.rootfs, max_commands=args.max_commands)
     wait_for = []
     if args.wait_port is not None:
-        wait_for.append({"kind": "port", "port": args.wait_port,
-                         "host": args.wait_host})
+        port_condition = {"kind": "port", "port": args.wait_port,
+                          "host": args.wait_host}
+        if args.wait_binary:
+            port_condition["expected_binaries"] = list(args.wait_binary)
+        wait_for.append(port_condition)
     for path in args.wait_path:
         wait_for.append({"kind": "path", "path": path})
     if args.plan_only:

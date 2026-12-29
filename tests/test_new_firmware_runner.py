@@ -9,6 +9,15 @@ from mango.dynamic import new_firmware_runner
 
 
 class TestNewFirmwareRunner(unittest.TestCase):
+    def test_service_binary_paths_are_rootfs_relative(self):
+        self.assertEqual(
+            new_firmware_runner.service_binary_paths(
+                "/tmp/rootfs", "/tmp/rootfs/usr/sbin/httpd"),
+            ["/usr/sbin/httpd"])
+        self.assertEqual(
+            new_firmware_runner.service_binary_paths(
+                "/tmp/rootfs", "/usr/sbin/httpd"), [])
+
     def test_queued_folders_skips_reports_without_queue(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

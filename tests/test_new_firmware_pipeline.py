@@ -262,6 +262,8 @@ class TestSSHPipeline(unittest.TestCase):
             self.assertTrue(callable(captured["loop_kw"]["attempt_fn"]))
             self.assertTrue(captured["loop_kw"]["init_runtime_probe"])
             self.assertTrue(callable(captured["loop_kw"]["init_probe_fn"]))
+            self.assertEqual(captured["loop_kw"]["service_binaries"],
+                             ["/httpd"])
             self.assertTrue(any(
                 "mango.dynamic.new_firmware_runner" in s and
                 "/remote/rootfs" in s and "--assume-live" in s
@@ -309,7 +311,8 @@ class TestSSHPipeline(unittest.TestCase):
             log=lambda *a: None)
         result = probe(
             wait_for=[{"kind": "port", "port": 8080,
-                       "host": "192.168.0.1"}],
+                       "host": "192.168.0.1",
+                       "expected_binaries": ["/usr/sbin/httpd"]}],
             wait_timeout=7.5)
         self.assertEqual(result["status"], "observed")
         joined = "\n".join(remote.calls)
@@ -319,6 +322,7 @@ class TestSSHPipeline(unittest.TestCase):
         self.assertIn("--wait-port 8080", joined)
         self.assertIn("--wait-host 192.168.0.1", joined)
         self.assertIn("--wait-timeout 7.5", joined)
+        self.assertIn("--wait-binary /usr/sbin/httpd", joined)
 
     def test_remote_attempt_runs_adapter_executor_with_snapshot(self):
         fake_remote = FakeRemote()

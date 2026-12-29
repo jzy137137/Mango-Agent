@@ -729,6 +729,21 @@ class TestAutoRepairLoop(unittest.TestCase):
                              "wait_timeout")
         self.assertEqual(result["status"], "budget_exhausted")
 
+    def test_init_wait_conditions_include_expected_service_binary(self):
+        adapter = {"actions": [
+            {"name": "start", "steps": [
+                {"kind": "start_process",
+                 "args": {"argv": ["/usr/sbin/httpd"]}}]},
+            {"name": "ready", "steps": [
+                {"kind": "wait_port",
+                 "args": {"host": "192.168.0.1", "port": 8080}}]},
+        ]}
+        conditions = AutoRepairLoop._init_wait_conditions(
+            adapter, ["/usr/sbin/httpd"])
+        self.assertEqual(conditions[0]["port"], 8080)
+        self.assertIn("/usr/sbin/httpd",
+                      conditions[0]["expected_binaries"])
+
 
 if __name__ == "__main__":
     unittest.main()

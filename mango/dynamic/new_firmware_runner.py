@@ -99,6 +99,17 @@ def _latest_init_probe(repaired: dict) -> dict | None:
     return None
 
 
+def service_binary_paths(rootfs, binary) -> list[str]:
+    """Return a rootfs-absolute target path for the pipeline's binary."""
+    root = str(rootfs).replace("\\", "/").rstrip("/")
+    target = str(binary).replace("\\", "/")
+    if root and target.startswith(root + "/"):
+        rel = target[len(root) + 1:]
+        if rel:
+            return ["/" + rel]
+    return []
+
+
 def adapter_host_port(adapter, default_host="127.0.0.1", default_port=80):
     """Infer the runtime host/port from the accepted adapter's own steps.
 
@@ -649,7 +660,8 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
         rootfs, staged, adapter, chat or unavailable_chat,
         max_rounds=max_rounds, max_tokens=repair_max_tokens, log=log,
         acceptance=acceptance or adapter.get("acceptance"),
-        init_runtime_probe=init_runtime_probe)
+        init_runtime_probe=init_runtime_probe,
+        service_binaries=service_binary_paths(rootfs, binary))
     repaired = loop.run()
     log(f"[new-firmware] AutoRepairLoop: {repaired.get('status')}")
     if repaired.get("status") != "accepted":

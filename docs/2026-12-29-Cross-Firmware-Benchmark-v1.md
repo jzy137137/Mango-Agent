@@ -53,7 +53,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | 当前代码（strict 审计和动态修复后） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`；Edimax 26 个 truth 外 tool-only positive。2026-12-29 foundation 轮未重跑这条路径，改动不进入 `case_runner` |
-| 全量测试（fresh listener + 真实 probe 后） | `Ran 830 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 119 个 init-runtime / repair / pipeline / blocker / adapter 定向测试全部通过） |
+| 全量测试（expected service identity 后） | `Ran 835 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 124 个 init-runtime / repair / pipeline / blocker / adapter 定向测试全部通过） |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`。M32 case 初次失败是
 rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从审核过的
@@ -198,6 +198,18 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
   benchmark 结果；6 case 未重跑。
 
 详见 `docs/2026-12-29-FirmCure-Real-Probe-E2E.md`。
+
+## 2026-12-29 expected service identity
+
+- wait 端口条件支持 `expected_binaries` 与 `expected_binary_sha256`；要求 fresh
+  listener，并至少有一个 owner 匹配期望路径与 SHA；
+- init runtime 从 rootfs 解析 expected binary 路径并计算 SHA；
+- new-firmware pipeline 把 target binary 转成 rootfs-absolute path，经
+  AutoRepairLoop 与远程 `--wait-binary` 传到 init probe；
+- 当前只在 wait 层强制身份，动态 HTTP 请求裁决仍未使用；
+- 仍无新的固件结果，6 case 未重跑。
+
+详见 `docs/2026-12-29-Expected-Service-Identity.md`。
 
 ## 仍未完成
 
