@@ -148,6 +148,11 @@ def ensure_proc_mounts(rootfs, log=print) -> None:
     for rel, cmd in (("proc", ["mount", "-t", "proc", "proc", str(root / "proc")]),
                      ("sys", ["mount", "--bind", "/sys", str(root / "sys")])):
         target = root / rel
+        if not target.exists():
+            try:
+                target.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                continue
         if target.exists() and not os.path.ismount(target):
             try:
                 _run(cmd, timeout=10)

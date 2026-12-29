@@ -74,6 +74,24 @@ class TestRuntimeEnv(unittest.TestCase):
         self.assertEqual(run.call_args.args[0],
                          ["umount", "-l", str(root / "proc")])
 
+    def test_ensure_proc_mounts_creates_missing_targets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with mock.patch.object(runtime_env, "_mount_capable",
+                                   return_value=True), \
+                    mock.patch.object(runtime_env.os.path, "ismount",
+                                      return_value=False), \
+                    mock.patch.object(runtime_env, "_run",
+                                      return_value=mock.Mock(returncode=0)) as run:
+                runtime_env.ensure_proc_mounts(root, log=lambda *a: None)
+            self.assertTrue((root / "proc").is_dir())
+            self.assertTrue((root / "sys").is_dir())
+            self.assertEqual(run.call_count, 2)
+            self.assertEqual(run.call_args_list[0].args[0][0:4],
+                             ["mount", "-t", "proc", "proc"])
+            self.assertEqual(run.call_args_list[1].args[0][0:3],
+                             ["mount", "--bind", "/sys"])
+
     def test_multicast_route_is_added_once(self):
         with mock.patch.object(runtime_env, "_run") as run:
             run.side_effect = [mock.Mock(stdout=""), mock.Mock(returncode=0)]
