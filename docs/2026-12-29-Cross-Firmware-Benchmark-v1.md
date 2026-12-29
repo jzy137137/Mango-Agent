@@ -55,6 +55,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 当前代码（Round 12 重跑） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`。该 6 case 路径不是 strict：DIR-615、DIR-816L、Edimax 的记录仍有 support profile |
 | 全量测试（reference board 后） | `Ran 859 tests / OK (skipped=8)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 162 个 init-runtime / repair / pipeline / blocker / adapter / fuzzer / PoC / taint / conditions / reference-board 定向测试全部通过） |
 | tier B 参考板控制 | TinyEMU RV64 真实启动 2/2，三阶段均 verified；两次运行 conditions digest 相同，execution_id 不同 |
+| AC15 strict wait 控制 | v4 最终 adapter 在干净副本上 30s/60s 仍在 `wait_port` 失败；cfmd 反复 segv/reboot；无新 accepted/dynamic verdict |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Round12.md`（当前重跑）和
 `docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`（上次基线）。M32 case 初次失败是
@@ -323,6 +324,21 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
   qemu-system 层；6 case 本轮未重跑。
 
 详见 `docs/2026-12-29-Reference-Board-TinyEMU.md`。
+
+## 2026-12-29 AC15 strict：30s / 60s wait_port 控制
+
+- 用 v4 最终修复 adapter 在干净 rootfs 副本上直接运行 `AdapterExecutor`，
+  不调用 LLM、不改源 rootfs；
+- 30s：dirs/copy/qemu/cfmd/wait_path/httpd start 全部成功，但 `wait_port`
+  失败；httpd 日志末尾出现 `webs: Listening...`，cfmd 约 164MB 日志反复输出
+  `cfmd recv segv signals and reboot the system`；
+- 60s：仍在 `wait_port` 失败，elapsed 61.41s；失败后扫描
+  `process_count=2 / listener_count=0`，httpd 日志为空，cfmd 仍反复 segv；
+- 结论：仅放宽 wait timeout 不能解决 AC15；cfmd 设备/NVRAM/runtime 不稳定是
+  更可能的阻塞，AC15 仍未 strict accepted，也没有新 dynamic verdict；
+- 本轮没有改代码；全量仍为 859/OK，VM 定向 162/OK。
+
+详见 `docs/2026-12-29-AC15-Strict-Wait30-60-Control.md`。
 
 ## 仍未完成
 

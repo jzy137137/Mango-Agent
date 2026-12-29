@@ -26,6 +26,9 @@ AC15 strict v4 中 cfmd 能启动并产生 `/var/cfm_socket`，httpd 日志显�
   `MANGO_AC20_BINARY`；未设置时 skipped=5）；
 - **尚未**在 AC15 上重跑验证该超时是否足以 accepted；AC15 v4 仍按
   Partial 记录，不把此改动当成 AC15 成功。
+  - Round 14 已用 v4 最终 adapter 直接验证 30s/60s：仍然失败在 `wait_port`，
+    cfmd 反复 segv/reboot；超时放宽不是充分修复。见
+    `docs/2026-12-29-AC15-Strict-Wait30-60-Control.md`。
 
 ## 证据
 
