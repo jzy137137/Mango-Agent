@@ -7,6 +7,9 @@
 > 遗留的 nvram/shim 资产。因此本文件只能作为环境故障与污染记录，**不能**作为
 > AC15 不能 strict profile-less 运行的结论。见
 > `docs/2026-12-29-DIR615-Strict-Blind-v3-Success.md` 对根因与修复的说明。
+> Round 36 已在干净 rootfs 上重跑 strict v2：`/bin/httpd` 与
+> `/bin/cfmd` 都在 shim/nvram 缺失时 rc=1 退出，未到 dynamic；这是有效的
+> 干净负证据，见 `docs/2026-12-29-AC15-Strict-Blind-v2-Clean-Negative.md`。
 
 为验证当前通用 pipeline 在第三台固件上也能走到 accepted→dynamic，本轮对
 Tenda AC15 运行了严格 profile-less：

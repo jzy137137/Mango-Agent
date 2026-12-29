@@ -124,6 +124,11 @@
     作为环境故障记录，不能作为 AC15 不能 strict 的结论；干净复测前需释放
     磁盘并准备未注入资产的 rootfs。详见
     `docs/2026-12-29-AC15-Strict-Blind-v1-Negative.md`。
+  - Tenda AC15 strict profile-less v2（Round 36，干净 rootfs）：有效负证据。
+    `httpd` 立即 rc=1；修复尝试加入 `/bin/cfmd` 后 cfmd 也 rc=1，未产生
+    `/var/cfm_socket`，最终 `runtime_repair_failed` / `duplicate_adapter`。
+    说明缺少通用 Tenda cfmd/nvram shim/seed 干预；详见
+    `docs/2026-12-29-AC15-Strict-Blind-v2-Clean-Negative.md`。
   - D-Link DIR-615 C2 strict profile-less v1（Round 33）：同样受 VM 磁盘满、
     0 字节 adapter 写入和旧 root-owned result 残留影响，**不是有效负证据**。
     清理磁盘并修复远端临时文件清理后，v3 在 attempt 1 直接 accepted。

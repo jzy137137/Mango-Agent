@@ -1,0 +1,75 @@
+{
+  "schema": "mango-new-firmware-pipeline/1",
+  "stage": "runtime_repair_failed",
+  "status": "runtime_repair_failed",
+  "runtime_repair": {
+    "status": "duplicate_adapter",
+    "rounds": 3,
+    "elapsed_s": 24.1,
+    "repair_history": [
+      {
+        "round": 1,
+        "failure_signature": "{\"detail\": \"{'ok': False, 'pid': 116846, 'returncode': 1, 'daemonized': False, 'output': ''}\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+        "failed_action": "start_http_service",
+        "status": "step_failed",
+        "repeated": false,
+        "runtime_probe": {
+          "id": "probe-275001474b",
+          "fault_types": [
+            "unclassified"
+          ],
+          "step_count": 8,
+          "missing_critical": 4,
+          "evidence": [
+            "init/profile cp hint: /etc_ro",
+            "init/profile cp hint: /webroot_ro",
+            "daemons referenced by server: cfmd",
+            "LAN address evidence: 192.168.0.1"
+          ]
+        },
+        "repair_change": {
+          "changed_fields": [
+            "actions",
+            "probe"
+          ],
+          "changed_actions": [
+            "authenticate_http",
+            "prepare_http_dependencies",
+            "start_http_service"
+          ],
+          "single_point": false
+        }
+      },
+      {
+        "round": 2,
+        "failure_signature": "{\"detail\": \"{'ok': False, 'pid': 116976, 'returncode': 1, 'daemonized': False, 'output': ''}\", \"failed_action\": \"prepare_http_dependencies\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+        "failed_action": "prepare_http_dependencies",
+        "status": "step_failed",
+        "repeated": false,
+        "runtime_probe": {
+          "id": "probe-275001474b",
+          "fault_types": [
+            "unclassified"
+          ],
+          "step_count": 8,
+          "missing_critical": 0,
+          "evidence": [
+            "init/profile cp hint: /etc_ro",
+            "init/profile cp hint: /webroot_ro",
+            "daemons referenced by server: cfmd",
+            "LAN address evidence: 192.168.0.1"
+          ]
+        },
+        "repair_change": {
+          "changed_fields": [],
+          "changed_actions": [],
+          "single_point": false
+        }
+      },
+      {
+        "round": 3,
+        "duplicate_adapter": true
+      }
+    ]
+  }
+}
