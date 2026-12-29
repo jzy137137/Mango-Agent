@@ -139,8 +139,14 @@ def _delimited_guard(guard: str):
     for match in re.finditer(r'"([^"]*%\[\^([^\]])[^"]*)"', guard):
         fmt = match.group(1)
         separator = match.group(2)
-        conversions = re.findall(r'%\[\^[^\]]+\]|%[a-zA-Z]', fmt)
-        if len(conversions) < 2 or separator not in fmt:
+        if separator == "\\":
+            following = guard[match.end(2):match.end(2) + 1]
+            separator = {"r": "\r", "n": "\n", "t": "\t",
+                         "0": "\0", "\\": "\\"}.get(following, separator)
+        conversions = re.findall(
+            r"%(?!\*)(?:[0-9]+)?(?:hh|h|ll|l|L|j|z|t)?"
+            r"(?:\[\^?[^\]]+\]|[a-zA-Z])", fmt)
+        if len(conversions) < 2:
             continue
         candidate = {"format": fmt, "separator": separator,
                      "segments": len(conversions)}

@@ -1352,6 +1352,21 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
             item_search_name = (effect_search
                                 if effect_search and not item_effect_path
                                 else None)
+            caller_companions = {}
+            if caller_queue and endpoint.get("resolved_via") == "caller_handler":
+                location = ((chain.get("source") or {}).get("location") or {})
+                try:
+                    from mango.analysis import binary_fields
+                    fields = binary_fields.extract_caller_fields(
+                        binary, location.get("function_address"),
+                        primary=str(adapted.get("source_param") or ""))
+                    for name in fields:
+                        caller_companions[name] = poc_build._benign_page_value(name)
+                    if caller_companions:
+                        log(f"    caller companion fields: "
+                            f"{sorted(caller_companions)}")
+                except Exception:                           # noqa: BLE001
+                    caller_companions = {}
             raw_requests = []
             if recipe and trigger_recipes is not None:
                 raw_requests = trigger_recipes.raw_http_requests(
@@ -1372,6 +1387,9 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                 companion_fields = _companion_fields_for(
                     page_forms, (build_endpoint or {}).get("uri"),
                     adapted.get("source_param"))
+                if caller_companions:
+                    companion_fields = {**caller_companions,
+                                        **companion_fields}
                 requests = [_with_auth(request, request_auth) for request in
                             poc_build.build_requests(adapted, build_endpoint,
                                                      port=effective_port, host=host, cmd=cmd,

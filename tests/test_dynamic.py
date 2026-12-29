@@ -13,6 +13,7 @@ from unittest.mock import Mock, patch
 from mango.dynamic import dynamic_rules
 from mango.dynamic import dynamic_runner
 from mango.dynamic import poc_build
+from mango.analysis import binary_fields
 from mango.tools import batch_analysis
 
 
@@ -249,6 +250,27 @@ class TestPocBuild(unittest.TestCase):
         chain["guard"] = (
             'sprintf(v6, "%s.%s.%s.%s", v10, v11, v12, "0");')
         self.assertIsNone(poc_build.guard_hints(chain)["delimited"])
+
+    def test_delimited_sscanf_cr_escape_is_carriage_return(self):
+        guard = ('sscanf(v, "%[^\\r]\\r%[0-9a-fA-F:]\\r%s", a, b, c) == 3; '
+                 'sprintf(v6, "%s;%s;0", a, b);')
+        hints = poc_build.guard_hints({"guard": guard, "sink": None})
+        self.assertEqual(hints["delimited"]["separator"], "\r")
+        self.assertEqual(hints["delimited"]["segments"], 3)
+
+    def test_caller_field_names_filters_sensitive_and_primary(self):
+        names = binary_fields.caller_field_names(
+            ["bindnum", "list", "0", "dhcps.Staticnum",
+             "userPass", "set static num sucess!", "bindnum"],
+            primary="list")
+        self.assertEqual(names, ["bindnum"])
+
+    @unittest.skipUnless(os.environ.get("MANGO_AC20_BINARY"),
+                         "set MANGO_AC20_BINARY to run the MIPS harvester check")
+    def test_mips_caller_field_harvest_finds_bindnum(self):
+        names = binary_fields.extract_caller_fields(
+            os.environ["MANGO_AC20_BINARY"], 0x48EA68, primary="list")
+        self.assertIn("bindnum", names)
 
     def test_format_controlled_sprintf_appends_format_string_payloads(self):
         fmt_chain = chain(source_args=["a1", '"wifi_chkHz"', '"0"'],
