@@ -52,10 +52,11 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 
 | 回归 | 结果 |
 |---|---|
-| 当前代码（strict 审计和动态修复后） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`；Edimax 26 个 truth 外 tool-only positive。2026-12-29 foundation 轮未重跑这条路径，改动不进入 `case_runner` |
+| 当前代码（Round 12 重跑） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`。该 6 case 路径不是 strict：DIR-615、DIR-816L、Edimax 的记录仍有 support profile |
 | 全量测试（service identity 请求级 gate 后） | `Ran 853 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 156 个 init-runtime / repair / pipeline / blocker / adapter / fuzzer / PoC / taint / conditions 定向测试全部通过） |
 
-证据：`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`。M32 case 初次失败是
+证据：`docs/2026-12-29-Six-Case-Regression-Round12.md`（当前重跑）和
+`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`（上次基线）。M32 case 初次失败是
 rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从审核过的
 `rootfs.clean-restored-20261228` 恢复 `da9265…` 后 rc=0、2/2；不是当前代码回归。
 
@@ -274,10 +275,32 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 - `run_conditions` 现在记录 gate/record 开关，开关不同时判定
   `conditions_differ`；
 - 真实 `/proc` 对照（Python HTTP 服务，非固件）验证：正确 expected 通过、
-  错误 expected 阻断；仍没有真实固件 listener 正例；
-- 没有新的固件 dynamic / strict 结果；6 case 未重跑。
+  错误 expected 阻断；第 12 轮另在 DIR-615 现有 profile-assisted fixture 上
+  取得真实 `/sbin/httpd` listener 与 gate 正例；
+- 6 case 已用当前代码重跑：21/22，6 个 rc=0；没有新的 strict profile-less
+  结果。
 
 详见 `docs/2026-12-29-Service-Identity-Request-Gate.md`。
+
+## 2026-12-29 DIR-615 真实 listener 与 6 case 重跑
+
+- 用现有 DIR-615 accepted adapter（来自
+  `docs/evidence/2026-12-29-dir615-strictblind-v3/`，该结果已因 profile 泄漏
+  从 strict benchmark 撤回）在独立 rootfs 副本启动服务；
+- listener owner 为 `qemu-mips-static /sbin/httpd`，target binary
+  `/sbin/httpd`，SHA256
+  `2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519`；
+- 正确 expected：`verified=true`（2 个 IPv4/IPv6 listener）；错误 expected
+  `/bin/false`：`verified=false`；
+- 严格 gate 下 GET `/login.asp` 返回 no-crash/HTTP 200 并带 verified 收据；
+  错误 expected 返回 `service-identity-failed`；
+- 该 fixture 不是新的 strict profile-less 结果，也不是新的漏洞结果；
+- 6 case：DIR-615 2/2、R32 3/3、M60 3/3、DIR-816L 5/6（仍漏
+  `sub_40f700`）、Edimax 6/6、M32 2/2，合计 **21/22**，6 个 rc=0；
+- 本轮没有改代码，只重跑当前代码；全量测试仍为 853/OK。
+
+详见 `docs/2026-12-29-Service-Identity-Request-Gate.md` 和
+`docs/2026-12-29-Six-Case-Regression-Round12.md`。
 
 ## 仍未完成
 

@@ -115,17 +115,44 @@ SSH pipeline 的远端命令也会转发这两个标志。
   服务端。
 
 这是 host 进程控制组，证明请求级 gate 与真实 `/proc` 身份检查连通；
-**不是固件 listener 正例**。
+该 Python 对照不是固件 listener 正例；下面补充了真实 DIR-615 listener 对照。
+
+### 真实固件 listener 对照：DIR-615
+
+在 VM 上使用现有 DIR-615 accepted adapter（来自
+`docs/evidence/2026-12-29-dir615-strictblind-v3/accepted-adapter.json`）在
+rootfs 独立副本上启动服务。该 adapter/rootfs 来自此前 profile-assisted v3
+fixture，已从 strict benchmark 撤回；本轮只用它启动真实目标服务，**不是新的
+strict profile-less 或漏洞结果**。
+
+- adapter preflight warnings 为空，acceptance 为 `accepted`；
+- `scan_process_tree(rootfs)` 看到 1 个进程 / 2 个 listener，均为
+  `qemu-mips-static /sbin/httpd`；
+- listener owner `target_binary=/sbin/httpd`，SHA256
+  `2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519`；
+- 正确 expected `/sbin/httpd`：`verified=true`，matched 2（IPv4/IPv6）；
+- 错误 expected `/bin/false`：`verified=false`，matched 0；
+- 严格 gate + 正确 expected：GET `/login.asp` 返回 `no-crash` / HTTP 200
+  （resp_len 6301），该请求带真实 `service_identity.verified=true`；
+- 严格 gate + 错误 expected：返回 `service-identity-failed`
+  （`listener binary identity mismatch`）。
+
+运行结束后 rootfs 副本已删除，未残留 qemu、mount 或端口 80 listener；`br0`
+原本存在，adapter 记录 `created=false`，未删除。
 
 ## 仍然没有做到
 
-1. 没有真实固件的 listener 正例；M32 真实 init probe 仍无目标 listener。
+1. 第 11 轮结束时没有真实固件的 listener 正例；第 12 轮 DIR-615 已取得
+   listener 与 gate 正例，见上。M32 真实 init probe 仍无目标 listener。
 2. gate 只按当前 `/proc/<pid>/root`、target binary/SHA 做身份匹配；nginx/
    FastCGI/proxy 等前端与后端不同身份仍未建模。
 3. 请求级检查会增加 `/proc` 扫描成本；大 batch 可能需要缓存或差分优化。
 4. family 专用协议（M60 DHMAPI 的内部登录）在进入 action 前检查一次，内部
    多步请求没有逐步重复检查。
-5. 没有新的固件 dynamic/strict 结果；6 case 回归未重跑。
+5. 没有新的 strict profile-less 结果；6 case 回归已用当前代码重跑，仍为
+   21/22（6 个 rc=0），见
+   `docs/2026-12-29-Six-Case-Regression-Round12.md`。该 6 case 路径本身不是
+   strict。
 6. tier B / reference board 仍未实现；最终新固件只读验收未做。
 
 ## 证据
@@ -134,5 +161,7 @@ SSH pipeline 的远端命令也会转发这两个标志。
 - `docs/evidence/2026-12-29-service-identity-request-gate/vm-targeted-tests.log`
 - `docs/evidence/2026-12-29-service-identity-request-gate/real-proc-gate-smoke.json`
 - `docs/evidence/2026-12-29-service-identity-request-gate/identity_gate_smoke.py`
+- `docs/evidence/2026-12-29-service-identity-request-gate/dir615-real-listener.json`
+- `docs/evidence/2026-12-29-service-identity-request-gate/dir615_listener_smoke.py`
 - `docs/evidence/2026-12-29-service-identity-request-gate/pipeline-help.txt`
 - `docs/evidence/2026-12-29-service-identity-request-gate/runner-help.txt`

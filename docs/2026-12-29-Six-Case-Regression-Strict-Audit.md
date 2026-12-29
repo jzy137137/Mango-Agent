@@ -2,6 +2,11 @@
 
 日期：2026-12-29。
 
+> 后续更新：Round 12 已用包含 service identity gate 的当前代码重跑这条 6 case
+> 路径，仍为 21/22、6 个 rc=0；见
+> `docs/2026-12-29-Six-Case-Regression-Round12.md`。该 6 case 路径不是 strict
+> profile-less，多个 case 仍使用 support profile。
+
 ## 结果
 
 | case | 实测 / tested truth | 漏报 | 耗时 |

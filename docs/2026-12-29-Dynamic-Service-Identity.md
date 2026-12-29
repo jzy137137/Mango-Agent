@@ -4,8 +4,8 @@
 这一轮把它接入真实动态流水线的 session 边界，作为服务身份收据。
 
 > 后续更新：第 11 轮已加入请求级 gate 与 per-request receipt，见
-> `docs/2026-12-29-Service-Identity-Request-Gate.md`。下面保留第 8 轮当时的
-> 边界记录。
+> `docs/2026-12-29-Service-Identity-Request-Gate.md`；第 12 轮已取得 DIR-615
+> 真实 httpd listener 正例。下面保留第 8 轮当时的边界记录。
 
 ## 这轮实现了什么
 
@@ -87,8 +87,9 @@ init probe 中。
    crash/restart 后新进程的每条请求；第 11 轮已加入 per-request gate。
 3. **proxy/反代身份**：nginx、代理、FastCGI 等情况下，listener owner 可能
    不是后端业务二进制；需要把“前端 listener”与“后端处理进程”区分定义。
-4. **真实 listener 正例**：还缺一个真正启动目标服务并命中 expected SHA 的固件
-   验收例子。
+4. **第 8 轮结束时还没有真实 listener 正例**：第 12 轮已用 DIR-615 现有
+   accepted adapter/rootfs fixture 取得 `/sbin/httpd` listener 正例；该 fixture
+   来自 profile-assisted v3，不是新的 strict benchmark。
 5. **conditions digest**：init probe 配置与 wait 约束仍未完整进入 canonical
    conditions。
 6. 仍无 PID1/PID namespace；网络接口/sysctl/kernel 状态未清理。

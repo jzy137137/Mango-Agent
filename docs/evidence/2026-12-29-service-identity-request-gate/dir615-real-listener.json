@@ -1,0 +1,207 @@
+{
+  "schema": "mango-identity-gate-dir615-control/1",
+  "rootfs": "/home/vboxuser/identity-gate-dir615/rootfs",
+  "host": "192.168.0.1",
+  "port": 80,
+  "expected": [
+    "/sbin/httpd"
+  ],
+  "preflight_warnings": [],
+  "adapter_status": "accepted",
+  "scan_summary": {
+    "process_count": 1,
+    "listener_count": 2,
+    "zombie_count": 0,
+    "blocker_count": 0,
+    "mount_count": 2
+  },
+  "direct_verify": {
+    "verified": true,
+    "expected_binaries": [
+      "/sbin/httpd"
+    ],
+    "expected_binary_sha256": [
+      "2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519"
+    ],
+    "matched": 2
+  },
+  "wrong_expected_verify": {
+    "verified": false,
+    "expected_binaries": [
+      "/bin/false"
+    ],
+    "matched": 0
+  },
+  "gate_request": {
+    "status": "no-crash",
+    "http_status": 200,
+    "resp_len": 6301,
+    "service_identity": {
+      "schema": "mango-service-identity/1",
+      "host": "192.168.0.1",
+      "port": 80,
+      "verified": true,
+      "expected_binaries": [
+        "/sbin/httpd"
+      ],
+      "expected_binary_sha256": [
+        "2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519"
+      ],
+      "matched_count": 2,
+      "snapshot_summary": {
+        "process_count": 1,
+        "listener_count": 2,
+        "zombie_count": 0,
+        "blocker_count": 0,
+        "mount_count": 2
+      }
+    }
+  },
+  "gate_mismatch_request": {
+    "status": "service-identity-failed",
+    "detail": "listener binary identity mismatch",
+    "service_identity": {
+      "schema": "mango-service-identity/1",
+      "host": "192.168.0.1",
+      "port": 80,
+      "verified": false,
+      "expected_binaries": [
+        "/bin/false"
+      ],
+      "expected_binary_sha256": [],
+      "matched_count": 0,
+      "snapshot_summary": {
+        "process_count": 1,
+        "listener_count": 2,
+        "zombie_count": 0,
+        "blocker_count": 0,
+        "mount_count": 2
+      }
+    }
+  },
+  "generated_at": "2026-12-29T15:28:44+0000",
+  "adapter_steps": [
+    {
+      "action": "bootstrap_nvram_defaults",
+      "kind": "copy_file",
+      "ok": true,
+      "status": null,
+      "path": null,
+      "host": null,
+      "port": null,
+      "pid": null,
+      "created": null
+    },
+    {
+      "action": "configure_lan_interface",
+      "kind": "ensure_dummy_interface",
+      "ok": true,
+      "status": null,
+      "path": null,
+      "host": null,
+      "port": null,
+      "pid": null,
+      "created": false
+    },
+    {
+      "action": "install_qemu_loader",
+      "kind": "copy_host_file",
+      "ok": true,
+      "status": null,
+      "path": null,
+      "host": null,
+      "port": null,
+      "pid": null,
+      "created": null
+    },
+    {
+      "action": "start_httpd",
+      "kind": "start_process",
+      "ok": true,
+      "status": null,
+      "path": null,
+      "host": null,
+      "port": null,
+      "pid": 204291,
+      "created": null
+    },
+    {
+      "action": "start_httpd",
+      "kind": "wait_port",
+      "ok": true,
+      "status": null,
+      "path": null,
+      "host": "192.168.0.1",
+      "port": 80,
+      "pid": null,
+      "created": null
+    },
+    {
+      "action": "start_httpd",
+      "kind": "wait_path",
+      "ok": true,
+      "status": null,
+      "path": "/var/run/httpd.pid",
+      "host": null,
+      "port": null,
+      "pid": null,
+      "created": null
+    },
+    {
+      "action": "reach_login_page",
+      "kind": "http_request",
+      "ok": true,
+      "status": 200,
+      "path": null,
+      "host": null,
+      "port": null,
+      "pid": null,
+      "created": null
+    },
+    {
+      "action": "submit_login_form",
+      "kind": "http_request",
+      "ok": true,
+      "status": 200,
+      "path": null,
+      "host": null,
+      "port": null,
+      "pid": null,
+      "created": null
+    }
+  ],
+  "scan_listeners": [
+    {
+      "protocol": "tcp",
+      "address": "0.0.0.0",
+      "port": 80,
+      "owners": [
+        {
+          "pid": 204291,
+          "target_binary": "/sbin/httpd",
+          "binary_sha256": "2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519",
+          "cmdline": [
+            "/qemu-mips-static",
+            "/sbin/httpd"
+          ]
+        }
+      ]
+    },
+    {
+      "protocol": "tcp",
+      "address": "::",
+      "port": 80,
+      "owners": [
+        {
+          "pid": 204291,
+          "target_binary": "/sbin/httpd",
+          "binary_sha256": "2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519",
+          "cmdline": [
+            "/qemu-mips-static",
+            "/sbin/httpd"
+          ]
+        }
+      ]
+    }
+  ]
+}

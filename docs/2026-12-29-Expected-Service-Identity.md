@@ -85,12 +85,14 @@ binary 身份过滤。这个 fallback 是显式的，避免因为路径无法推
    listener owner 可能不是目标后端，需要协议/转发层身份。
 4. **condition digest 还没有记录 wait 的 expected/fresh 语义**：probe 配置
    与 wait 约束仍未进入 canonical conditions。
-5. **真实固件上的 listener 正例还未构造**：M32 真实探针仍没有目标 listener；
-   当前通过单元测试验证匹配逻辑，尚未在真实固件上完成“实际监听进程匹配
-   expected binary SHA”的正例验收。
+5. **第 7 轮结束时真实固件 listener 正例还未构造**：第 12 轮已用 DIR-615
+   现有 accepted adapter/rootfs fixture 验证 `/sbin/httpd` listener 与 SHA 匹配；
+   M32 真实探针仍没有目标 listener，且该 DIR-615 fixture 不是新的 strict
+   benchmark。
 6. 还没有 PID1/PID namespace、网络接口/sysctl/kernel 状态清理。
 7. tier B 仍无 reference board/qemu-system 执行层。
-8. FirmAgent coverage fuzzing + LLM taint/PoC 仍未开始。
+8. 第 7 轮结束时 FirmAgent coverage fuzzing + LLM taint/PoC 尚未开始；第 9/10
+   轮已分别加入 corpus fuzzer 与 LLM taint/PoC 接入。
 
 证据：
 
