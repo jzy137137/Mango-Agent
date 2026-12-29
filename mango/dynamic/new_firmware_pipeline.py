@@ -411,6 +411,7 @@ def _make_remote_attempt(remote, *, remote_rootfs, remote_repo, password,
             " python3 -m mango.dynamic.adapter_executor" +
             " --rootfs " + shlex.quote(remote_rootfs) +
             " --adapter " + shlex.quote(_REMOTE_ADAPTER) +
+            " --timeout 30" +
             " --snapshot --result " + shlex.quote(_REMOTE_RESULT) +
             " > " + shlex.quote(_REMOTE_RESULT_LOG) + " 2>&1")
         remote_paths = [

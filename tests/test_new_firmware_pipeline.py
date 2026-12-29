@@ -230,6 +230,8 @@ class TestSSHPipeline(unittest.TestCase):
         self.assertTrue(any(
             "mango.dynamic.adapter_executor" in s and "--snapshot" in s
             for s in fake_remote.calls))
+        self.assertTrue(any("--timeout 30" in s
+                            for s in fake_remote.calls))
 
 
 class TestRemoteDynamicFailure(unittest.TestCase):

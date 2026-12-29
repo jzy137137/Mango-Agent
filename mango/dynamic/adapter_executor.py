@@ -774,12 +774,15 @@ def main(argv=None) -> int:
                         help="extra allowed absolute prefix for copy_host_file")
     parser.add_argument("--heal-placeholders", action="store_true",
                         help="restore symlinks stored as small text placeholders")
+    parser.add_argument("--timeout", type=float, default=10.0,
+                        help="per-step timeout (wait_port defaults to this)")
     parser.add_argument("--result", default="")
     args = parser.parse_args(argv)
     adapter = json.loads(Path(args.adapter).read_text(encoding="utf-8-sig"))
     allowed_prefixes = tuple(["/usr/bin/qemu-"] + list(args.allow_host_source or []))
     warnings = AdapterExecutor(
-        args.rootfs, allowed_host_source_prefixes=allowed_prefixes).preflight(adapter)
+        args.rootfs, timeout=args.timeout,
+        allowed_host_source_prefixes=allowed_prefixes).preflight(adapter)
     if warnings:
         result = {"status": "preflight_failed", "warnings": warnings}
         text = json.dumps(result, ensure_ascii=False, indent=2)
@@ -820,7 +823,8 @@ def main(argv=None) -> int:
                 print(f"[adapter_executor] healed {len(healed)} placeholder symlinks")
     runtime_env.ensure_proc_mounts(args.rootfs, log=print)
     exe = AdapterExecutor(
-        args.rootfs, allowed_host_source_prefixes=allowed_prefixes)
+        args.rootfs, timeout=args.timeout,
+        allowed_host_source_prefixes=allowed_prefixes)
     try:
         result = exe.run(adapter)
     except BaseException:
