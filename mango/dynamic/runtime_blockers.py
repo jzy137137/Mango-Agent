@@ -51,6 +51,19 @@ def extract_runtime_blockers(result: dict, *, limit: int = 12) -> list[dict]:
         if item not in out and len(out) < limit:
             out.append(item)
 
+    # Firmwell-style process evidence is more trustworthy than guessing from
+    # stderr: a zombie, uninterruptible wait or stopped process is directly
+    # observed in /proc for this rootfs.  Keep these ahead of generic path
+    # matches so they are not crowded out by noisy log parsing.
+    runtime = result.get("runtime")
+    if isinstance(runtime, dict):
+        for item in (runtime.get("blockers") or [])[:6]:
+            if not isinstance(item, dict):
+                continue
+            add(str(item.get("kind") or "process_blocker"),
+                str(item.get("resource") or ""),
+                str(item.get("evidence") or ""))
+
     # QEMU picked the wrong-endian/architecture interpreter.
     if ("Invalid ELF image for this architecture" in text
             or ("Invalid ELF image" in text and "qemu-" in text)):

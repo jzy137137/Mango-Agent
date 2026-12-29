@@ -6,6 +6,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from mango.dynamic.adapter_executor import (
     AdapterExecutor, AdapterStepError, evaluate_acceptance, main as executor_main,
@@ -45,6 +46,21 @@ class TestAdapterExecutor(unittest.TestCase):
         self.assertTrue((self.root / "var/run").is_dir())
         self.assertEqual((self.root / "etc/copy").read_text(), "SRC")
         self.assertEqual((self.root / "etc/text").read_text(), "hello")
+
+    def test_run_attaches_runtime_process_snapshot(self):
+        sentinel = {"schema": "mango-runtime-snapshot/1",
+                    "supported": True, "processes": [], "listeners": []}
+        good = {"actions": [{"name": "a", "steps": [
+            {"kind": "mkdir", "args": {"path": "/var/run"}}]}]}
+        bad = {"actions": [{"name": "a", "steps": [
+            {"kind": "unsupported-kind", "args": {}}]}]}
+        with patch("mango.dynamic.init_runtime.scan_process_tree",
+                   return_value=sentinel) as scan:
+            ok = AdapterExecutor(self.root).run(good)
+            failed = AdapterExecutor(self.root).run(bad)
+        self.assertEqual(ok["runtime"], sentinel)
+        self.assertEqual(failed["runtime"], sentinel)
+        self.assertEqual(scan.call_count, 2)
 
     def test_unsupported_step_is_recorded_as_failure(self):
         adapter = {"actions": [{"name": "a", "steps": [

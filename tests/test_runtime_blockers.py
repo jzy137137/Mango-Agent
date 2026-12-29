@@ -99,6 +99,25 @@ class TestRuntimeBlockers(unittest.TestCase):
         self.assertEqual(c["blockers"][0]["kind"], "waiting_port")
         self.assertIn("blockers", json.dumps(c))
 
+    def test_observed_process_blocker_is_preferred_over_generic_noise(self):
+        r = {
+            "status": "step_failed",
+            "history": [{"step": {"kind": "wait_port", "args": {"port": 80}},
+                         "result": {"ok": False, "error": "port timed out"}}],
+            "runtime": {
+                "schema": "mango-runtime-snapshot/1",
+                "blockers": [{
+                    "kind": "unreaped_zombie",
+                    "resource": "pid:123",
+                    "evidence": "httpd state=Z ppid=1 wchan=do_exit",
+                }],
+            },
+        }
+        blockers = extract_runtime_blockers(r)
+        self.assertEqual(blockers[0]["kind"], "unreaped_zombie")
+        self.assertEqual(blockers[0]["resource"], "pid:123")
+        self.assertIn(("waiting_port", "tcp:127.0.0.1:80"), _kinds(blockers))
+
 
 if __name__ == "__main__":
     unittest.main()

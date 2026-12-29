@@ -722,6 +722,21 @@ class AdapterExecutor:
             subprocess.run(["ip", "link", "del", name], capture_output=True)
         self._created_interfaces = []
 
+    def runtime_snapshot(self) -> dict:
+        """Process/listener evidence for the firmware currently in this rootfs."""
+        try:
+            from mango.dynamic import init_runtime
+            return init_runtime.scan_process_tree(self.root)
+        except Exception as exc:                       # noqa: BLE001
+            return {"schema": "mango-runtime-snapshot/1",
+                    "supported": False, "rootfs": str(self.root),
+                    "processes": [], "listeners": [],
+                    "error": f"{type(exc).__name__}: {exc}"}
+
+    def _with_runtime(self, result: dict) -> dict:
+        result["runtime"] = self.runtime_snapshot()
+        return result
+
     def run(self, adapter: dict) -> dict:
         self.history = []
         started = time.time()
@@ -735,23 +750,28 @@ class AdapterExecutor:
                         "step_index": si, "step": step,
                         "error": f"{type(exc).__name__}: {exc}",
                     })
-                    return {"status": "step_failed",
-                            "elapsed_s": round(time.time() - started, 1),
-                            "failed_action": action.get("name"),
-                            "history": self.history}
+                    return self._with_runtime({
+                        "status": "step_failed",
+                        "elapsed_s": round(time.time() - started, 1),
+                        "failed_action": action.get("name"),
+                        "history": self.history})
                 self.history.append({
                     "action_index": ai, "action": action.get("name"),
                     "step_index": si, "step": step, "result": result,
                 })
                 if not result.get("ok"):
-                    return {"status": "step_failed",
-                            "elapsed_s": round(time.time() - started, 1),
-                            "failed_action": action.get("name"),
-                            "history": self.history}
-        return {"status": "executed", "elapsed_s": round(time.time() - started, 1),
-                "actions": len(adapter.get("actions") or []),
-                "history": self.history,
-                "acceptance": evaluate_acceptance(adapter, self.history, self.root)}
+                    return self._with_runtime({
+                        "status": "step_failed",
+                        "elapsed_s": round(time.time() - started, 1),
+                        "failed_action": action.get("name"),
+                        "history": self.history})
+        return self._with_runtime({
+            "status": "executed",
+            "elapsed_s": round(time.time() - started, 1),
+            "actions": len(adapter.get("actions") or []),
+            "history": self.history,
+            "acceptance": evaluate_acceptance(
+                adapter, self.history, self.root)})
 
     def finalize_acceptance(self, adapter: dict, result: dict) -> dict:
         """Turn executed+failed acceptance into acceptance_failed; accepted otherwise."""

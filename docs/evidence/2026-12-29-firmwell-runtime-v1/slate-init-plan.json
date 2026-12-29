@@ -1,0 +1,185 @@
+{
+  "schema": "mango-init-plan/1",
+  "rootfs": "/home/vboxuser/slate7pro-rootfs-clean-20261229/squashfs-root",
+  "mode": "procd-rc.d",
+  "steps": [
+    {
+      "kind": "init_daemon",
+      "source": "primary-init",
+      "argv": [
+        "/sbin/procd"
+      ],
+      "reason": "OpenWrt-style procd before rc.d scripts"
+    },
+    {
+      "kind": "init_command",
+      "source": "rc.d",
+      "script": "etc/rc.d/S00sysfixtime",
+      "argv": [
+        "/bin/sh",
+        "/etc/rc.common",
+        "/etc/rc.d/S00sysfixtime",
+        "start"
+      ]
+    },
+    {
+      "kind": "init_command",
+      "source": "rc.d",
+      "script": "etc/rc.d/S00urngd",
+      "argv": [
+        "/bin/sh",
+        "/etc/rc.common",
+        "/etc/rc.d/S00urngd",
+        "start"
+      ]
+    },
+    {
+      "kind": "init_command",
+      "source": "rc.d",
+      "script": "etc/rc.d/S01gl_logread",
+      "argv": [
+        "/bin/sh",
+        "/etc/rc.common",
+        "/etc/rc.d/S01gl_logread",
+        "start"
+      ]
+    },
+    {
+      "kind": "init_command",
+      "source": "rc.d",
+      "script": "etc/rc.d/S07wifi_e2p",
+      "argv": [
+        "/bin/sh",
+        "/etc/rc.common",
+        "/etc/rc.d/S07wifi_e2p",
+        "start"
+      ]
+    },
+    {
+      "kind": "init_command",
+      "source": "rc.d",
+      "script": "etc/rc.d/S08wifi_testmode",
+      "argv": [
+        "/bin/sh",
+        "/etc/rc.common",
+        "/etc/rc.d/S08wifi_testmode",
+        "start"
+      ]
+    },
+    {
+      "kind": "init_command",
+      "source": "rc.d",
+      "script": "etc/rc.d/S09gl-txpower-init",
+      "argv": [
+        "/bin/sh",
+        "/etc/rc.common",
+        "/etc/rc.d/S09gl-txpower-init",
+        "start"
+      ]
+    },
+    {
+      "kind": "init_command",
+      "source": "rc.d",
+      "script": "etc/rc.d/S09wifi_fw_path",
+      "argv": [
+        "/bin/sh",
+        "/etc/rc.common",
+        "/etc/rc.d/S09wifi_fw_path",
+        "start"
+      ]
+    },
+    {
+      "kind": "init_command",
+      "source": "rc.d",
+      "script": "etc/rc.d/S10boot",
+      "argv": [
+        "/bin/sh",
+        "/etc/rc.common",
+        "/etc/rc.d/S10boot",
+        "start"
+      ]
+    },
+    {
+      "kind": "init_command",
+      "source": "rc.d",
+      "script": "etc/rc.d/S10detect_status",
+      "argv": [
+        "/bin/sh",
+        "/etc/rc.common",
+        "/etc/rc.d/S10detect_status",
+        "start"
+      ]
+    },
+    {
+      "kind": "init_command",
+      "source": "rc.d",
+      "script": "etc/rc.d/S10fcgiwrap",
+      "argv": [
+        "/bin/sh",
+        "/etc/rc.common",
+        "/etc/rc.d/S10fcgiwrap",
+        "start"
+      ]
+    },
+    {
+      "kind": "init_command",
+      "source": "rc.d",
+      "script": "etc/rc.d/S10gl-ngx-session",
+      "argv": [
+        "/bin/sh",
+        "/etc/rc.common",
+        "/etc/rc.d/S10gl-ngx-session",
+        "start"
+      ]
+    },
+    {
+      "kind": "init_command",
+      "source": "rc.d",
+      "script": "etc/rc.d/S10init-dnsmasq-conf",
+      "argv": [
+        "/bin/sh",
+        "/etc/rc.common",
+        "/etc/rc.d/S10init-dnsmasq-conf",
+        "start"
+      ]
+    },
+    {
+      "kind": "init_command",
+      "source": "rc.d",
+      "script": "etc/rc.d/S10system",
+      "argv": [
+        "/bin/sh",
+        "/etc/rc.common",
+        "/etc/rc.d/S10system",
+        "start"
+      ]
+    },
+    {
+      "kind": "init_command",
+      "source": "rc.d",
+      "script": "etc/rc.d/S10wpad",
+      "argv": [
+        "/bin/sh",
+        "/etc/rc.common",
+        "/etc/rc.d/S10wpad",
+        "start"
+      ]
+    },
+    {
+      "kind": "init_command",
+      "source": "rc.d",
+      "script": "etc/rc.d/S11gl-update-logo",
+      "argv": [
+        "/bin/sh",
+        "/etc/rc.common",
+        "/etc/rc.d/S11gl-update-logo",
+        "start"
+      ]
+    }
+  ],
+  "warnings": [
+    "inittab sysinit target missing: /etc/init.d/rcS S boot",
+    "etc/rc.d scripts truncated at 16 commands"
+  ],
+  "source": "procd+etc/rc.d"
+}

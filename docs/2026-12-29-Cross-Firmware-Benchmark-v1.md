@@ -53,7 +53,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | 当前代码（strict 审计和动态修复后） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`；Edimax 26 个 truth 外 tool-only positive。2026-12-29 foundation 轮未重跑这条路径，改动不进入 `case_runner` |
-| 全量测试（foundation 轮后） | `Ran 795 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；两个 symlink 分支在 Windows 跳过；VM 上 27 个定向测试全部通过） |
+| 全量测试（Firmwell slice 后） | `Ran 812 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 42 个 init-runtime / blocker / adapter 定向测试全部通过） |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`。M32 case 初次失败是
 rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从审核过的
@@ -104,6 +104,22 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
   测试当成固件通用性验收。
 
 详见 `docs/2026-12-29-Firmware-Generality-Foundation-v1.md`。
+
+## 2026-12-29 Firmwell runtime slice 1（仍不是新的固件安全结果）
+
+- 新增 `init_runtime.py`：从 inittab sysinit、rcS、rc.d/procd、primary init
+  生成有上限的启动计划，用 AdapterExecutor 逐步执行并观察进程树、监听
+  service identity（PID、start time、target binary、SHA）、挂载和 Z/D/T 阻塞；
+- runner 验证了清理能力：在 M32 副本执行 init 后，进程和 init 新创建的 12 个
+  挂载均被清理；
+- AdapterExecutor 的成功/失败结果现在携带 `runtime`，过程级 blocker 已进入
+  repair 的 `extract_runtime_blockers` 输入；
+- M32 副本在 30 秒窗口内跑出了多进程 init 链但没有目标监听，日志显示 hnat /
+  generic netlink / VLAN / 内核能力错误。这是 runtime 环境观测，不是固件
+  结论，也不是 strict benchmark 的新结果；
+- 尚未把 init runtime 自动接进 AutoRepairLoop / new_firmware_pipeline，也还
+  没有文件系统回滚或根因修复。详见
+  `docs/2026-12-29-Firmwell-Runtime-Engine-Slice1.md`。
 
 ## 仍未完成
 
