@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from mango.dynamic import run_conditions
 from mango.dynamic import new_firmware_pipeline as pipeline
 
 
@@ -51,9 +52,12 @@ class TestLocalPipeline(unittest.TestCase):
                 captured["staged"]["facts"]["environment_hints"], ["ensure br0"])
             for name in ("discovery.json", "staged.json",
                          "proposed-adapter.json", "repair.json",
-                         "accepted-adapter.json", "result.json"):
+                         "accepted-adapter.json", "result.json",
+                         "rootfs-preflight.json"):
                 self.assertTrue((tmp / "out" / name).is_file(), name)
             self.assertEqual(result["pipeline"]["mode"], "local")
+            self.assertEqual(result["rootfs_preflight"]["schema"],
+                             "mango-rootfs-preflight/1")
 
     def test_missing_acceptance_fails_before_repair(self):
         with tempfile.TemporaryDirectory() as td:
@@ -104,6 +108,50 @@ class TestLocalPipeline(unittest.TestCase):
             self.assertEqual(result["stage"], "dynamic_done")
             self.assertEqual(captured["acceptance"],
                              [{"kind": "http_last_status", "status": 200}])
+
+    def test_finalizes_runner_conditions_with_pipeline_flags(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            cfg = tmp / "config.json"
+            cfg.write_text("{}", encoding="utf-8")
+            rootfs = tmp / "rootfs"
+            binary = rootfs / "usr/bin/httpd"
+            binary.parent.mkdir(parents=True)
+            binary.write_bytes(b"ELF-fake")
+            adapter = {"actions": [{"name": "start", "steps": []}]}
+            conditions = run_conditions.build_conditions(
+                rootfs=str(rootfs), binary=str(binary), arch="mips",
+                host="127.0.0.1", port=80, adapter=adapter,
+                dynamic_support_profile_enabled=False,
+                dynamic_profiles_used=[], coverage_feedback=True,
+                auto_endpoint=True, auth_pre_requests=[], timeout=4.0,
+                max_payloads=6, qemu_versions=["QEMU test"])
+            with patch.object(
+                    pipeline.runner, "discover_runtime_adapter",
+                    return_value={"status": "adapter_proposed",
+                                  "staged": {"facts": {}},
+                                  "adapter": adapter}), \
+                    patch.object(
+                        pipeline.runner, "run_new_firmware_with_repair",
+                        return_value={
+                            "stage": "dynamic_done",
+                            "accepted_adapter": adapter,
+                            "run_conditions": conditions,
+                            "record_count": 0, "positive_count": 0,
+                        }):
+                result = pipeline.run_local_pipeline(
+                    str(rootfs), str(tmp / "reports"), str(binary), str(cfg),
+                    outdir=str(tmp / "out"),
+                    acceptance=[{"kind": "http_status", "status": 200}],
+                    hints=["ensure br0"], chat=object(),
+                    evidence_dir=str(tmp / "no-evidence"))
+            finalized = result["run_conditions"]
+            self.assertEqual(finalized["canonical"]["inputs"]["hints_used"],
+                             True)
+            self.assertEqual(finalized["canonical"]["inputs"]["hints_source"],
+                             None)
+            self.assertEqual(finalized["missing"], [])
+            self.assertEqual(result["rootfs_preflight"]["status"], "warnings")
 
 
 class TestAutoDerivation(unittest.TestCase):

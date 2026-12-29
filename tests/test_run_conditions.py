@@ -1,0 +1,119 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from mango.dynamic import run_conditions
+
+
+class TestRunConditions(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.binary = self.root / "rootfs" / "usr" / "bin" / "httpd"
+        self.binary.parent.mkdir(parents=True)
+        self.binary.write_bytes(b"ELF-fake-httpd")
+        self.adapter = {
+            "actions": [{
+                "name": "start",
+                "steps": [{"kind": "start_process",
+                           "args": {"argv": ["/usr/bin/httpd"]}}],
+            }],
+        }
+        self.pre = [{"kind": "http_request",
+                     "args": {"method": "POST", "path": "/login.cgi"}}]
+        self.pipeline = {
+            "hints": 0, "hints_source": None,
+            "support_profile_used": False, "runtime_profiles_used": 0,
+            "profile_assisted": False, "auto_hints_used": False,
+        }
+        self.qemu = ["QEMU emulator version 8.2.0"]
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def build(self, **overrides):
+        values = dict(
+            rootfs=str(self.root / "rootfs"), binary=str(self.binary),
+            arch="mips", host="127.0.0.1", port=80, adapter=self.adapter,
+            dynamic_support_profile_enabled=False,
+            dynamic_profiles_used=[], coverage_feedback=True,
+            auto_endpoint=True, auth_pre_requests=self.pre, timeout=4.0,
+            max_payloads=6, qemu_versions=self.qemu)
+        values.update(overrides)
+        return run_conditions.with_pipeline(
+            run_conditions.build_conditions(**values), self.pipeline)
+
+    def test_same_verified_ignores_local_paths_but_keeps_conditions(self):
+        first = self.build()
+        other = self.root / "other-rootfs" / "httpd"
+        other.parent.mkdir(parents=True)
+        other.write_bytes(self.binary.read_bytes())
+        second = self.build(binary=str(other),
+                            rootfs=str(self.root / "other-rootfs"))
+        self.assertEqual(first["missing"], [])
+        self.assertEqual(first["digest"], second["digest"])
+        compared = run_conditions.compare_conditions(first, second)
+        self.assertEqual(compared["status"], run_conditions.SAME_VERIFIED)
+        self.assertTrue(compared["same"])
+
+    def test_support_profile_difference_is_not_same_verified(self):
+        strict = self.build()
+        assisted = self.build(
+            dynamic_support_profile_enabled=True,
+            dynamic_profiles_used=["fake-httpd"])
+        compared = run_conditions.compare_conditions(strict, assisted)
+        self.assertEqual(compared["status"],
+                         run_conditions.CONDITIONS_DIFFER)
+        self.assertIn("dynamic.support_profile_enabled",
+                      compared["differences"])
+        self.assertIn("dynamic.profiles_used", compared["differences"])
+        self.assertNotEqual(strict["digest"], assisted["digest"])
+
+    def test_missing_qemu_version_is_unknown_conditions(self):
+        complete = self.build()
+        unknown = self.build(qemu_versions=[])
+        self.assertIn("runtime.qemu_versions", unknown["missing"])
+        compared = run_conditions.compare_conditions(complete, unknown)
+        self.assertEqual(compared["status"],
+                         run_conditions.UNKNOWN_CONDITIONS)
+        self.assertFalse(compared["same"])
+
+    def test_pipeline_hints_and_discovery_flags_change_digest(self):
+        base = self.build()
+        hinted = run_conditions.with_pipeline(base, {
+            **self.pipeline, "hints": 2, "hints_source": "evidence.json",
+            "support_profile_used": True, "runtime_profiles_used": 1,
+            "profile_assisted": True,
+        })
+        self.assertEqual(hinted["canonical"]["inputs"]["hints_used"], True)
+        self.assertEqual(hinted["canonical"]["inputs"]["hints_source"],
+                         "evidence.json")
+        self.assertNotEqual(base["digest"], hinted["digest"])
+        compared = run_conditions.compare_conditions(base, hinted)
+        self.assertEqual(compared["status"],
+                         run_conditions.CONDITIONS_DIFFER)
+        self.assertIn("inputs.hints_used", compared["differences"])
+        self.assertIn("inputs.profile_assisted", compared["differences"])
+
+    def test_legacy_result_is_honestly_unknown_not_equal(self):
+        current = self.build()
+        legacy = run_conditions.from_result({
+            "stage": "dynamic_done", "auto_endpoint": True,
+            "dynamic_support_profile_enabled": False,
+            "dynamic_profiles_used": [],
+            "coverage_feedback": {"enabled": True},
+            "pipeline": {
+                "hints": 0, "hints_source": None,
+                "support_profile_used": False, "runtime_profiles_used": 0,
+                "profile_assisted": False,
+            },
+        })
+        self.assertIn("runtime.qemu_versions", legacy["missing"])
+        compared = run_conditions.compare_conditions(current, legacy)
+        self.assertEqual(compared["status"],
+                         run_conditions.UNKNOWN_CONDITIONS)
+        self.assertIn("binary_sha256", compared["missing_fields"])
+
+
+if __name__ == "__main__":
+    unittest.main()

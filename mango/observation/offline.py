@@ -28,6 +28,8 @@ BUNDLE_SCHEMA = "mango-offline-bundle/1"
 TASK_SCHEMA = "mango-offline-task/1"
 RESULT_SCHEMA = "mango-offline-result/1"
 EXPORT_SCHEMA = "mango-offline-export/1"
+EXECUTION_SCHEMA = "mango-offline-execution/1"
+EXECUTION_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 OFFLINE_DIR = "offline"
 RUNNER_ENTRY = ("profile_health", "support_profiles", "dynamic_observe",
                 "dynamic_runner", "observation")
@@ -51,6 +53,13 @@ def _read_json(path: Path, default=None):
 def _write_json(path: Path, data) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _write_json_atomic(path: Path, data) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def _safe_rel(name) -> str:
@@ -369,6 +378,8 @@ def pack_bundle(run_dir, *, profile_name: str | None = "auto",
             "bundle_sha256": bundle_sha, "bundle_bytes": out.stat().st_size,
             "profile": context["profile_name"],
             "task_sha256": manifest["task_sha256"],
+            "bundle_manifest_sha256": _sha256_path(stage / "manifest.json"),
+            "execution_contract": 2,
             "rootfs_sha256": rootfs_sha, "generated_at": time.time(),
         }
         export_path = run_dir / OFFLINE_DIR / "exports" / f"{bundle_id}.json"
@@ -381,6 +392,7 @@ def pack_bundle(run_dir, *, profile_name: str | None = "auto",
         "host": context["host"], "port": context["port"],
         "bootstrap": context["bootstrap"], "binary": context["binary_rel"],
         "rootfs_tar_sha256": rootfs_sha, "files": len(manifest["files"]),
+        "bundle_manifest_sha256": export["bundle_manifest_sha256"],
         "export_record": str(export_path),
         "modules": modules,
     }
@@ -420,6 +432,45 @@ def _safe_extract_result(pack: Path, dest: Path) -> None:
             archive.extractall(dest)
 
 
+def _execution_id_from_manifest(manifest: dict, result_sha256: str) -> tuple[str, str]:
+    """Return a stable idempotency key for one VM execution.
+
+    Bundles produced by the current packer carry a runner-generated id.  Older
+    bundles did not, so a legacy result is keyed by its own archive digest.
+    That still makes re-attaching the same old archive idempotent without
+    pretending it was a newly observed execution.
+    """
+    raw = str(manifest.get("execution_id") or "").strip()
+    if raw:
+        if not EXECUTION_ID_RE.fullmatch(raw):
+            raise ValueError("execution_id 不合法")
+        return raw, "result_manifest"
+    return "legacy-" + result_sha256[:24], "derived_from_result_sha256"
+
+
+def _load_receipt(path: Path) -> dict | None:
+    if not path.exists():
+        return None
+    receipt = _read_json(path)
+    if not isinstance(receipt, dict) or receipt.get("schema") != EXECUTION_SCHEMA:
+        raise ValueError(f"执行收据损坏或不兼容：{path}")
+    return receipt
+
+
+def _receipt_conflict(previous: dict, manifest: dict, result_sha256: str) -> None:
+    if previous.get("result_sha256") != result_sha256:
+        raise ValueError(
+            "execution_id 冲突：同一执行号对应了不同的结果包摘要")
+    if previous.get("bundle_id") != manifest.get("bundle_id"):
+        raise ValueError("execution_id 冲突：同一执行号对应了不同的 bundle")
+    if previous.get("task_sha256") != manifest.get("task_sha256"):
+        raise ValueError("execution_id 冲突：同一执行号对应了不同的 task 摘要")
+    old_manifest_sha = str(previous.get("bundle_manifest_sha256") or "")
+    new_manifest_sha = str(manifest.get("bundle_manifest_sha256") or "")
+    if old_manifest_sha and new_manifest_sha and old_manifest_sha != new_manifest_sha:
+        raise ValueError("execution_id 冲突：同一执行号对应了不同的 bundle manifest")
+
+
 def attach_result(run_dir, result_pack, *, log=print) -> dict:
     run_dir = Path(run_dir)
     report_path = run_dir / "report.json"
@@ -427,6 +478,7 @@ def attach_result(run_dir, result_pack, *, log=print) -> dict:
     if not isinstance(report, dict):
         raise ValueError(f"{run_dir} 不是 Study 运行目录（缺少 report.json）")
     pack = Path(result_pack)
+    result_sha256 = _sha256_path(pack)
     with tempfile.TemporaryDirectory(prefix="mango-offline-attach-") as tmp:
         extracted = Path(tmp) / "result"
         extracted.mkdir()
@@ -445,12 +497,55 @@ def attach_result(run_dir, result_pack, *, log=print) -> dict:
             raise ValueError("task 摘要不匹配")
         if manifest.get("profile") != export.get("profile"):
             raise ValueError("服务档案不匹配")
+        export_manifest_sha = str(export.get("bundle_manifest_sha256") or "")
+        manifest_sha = str(manifest.get("bundle_manifest_sha256") or "")
+        if export_manifest_sha:
+            if not manifest_sha:
+                raise ValueError("结果缺少 bundle manifest 摘要")
+            if manifest_sha != export_manifest_sha:
+                raise ValueError("bundle manifest 摘要不匹配")
+        if export.get("execution_contract") == 2 and not manifest.get("execution_id"):
+            raise ValueError("结果缺少 execution_id")
         current_run = report.get("run_id")
         if current_run and current_run != export.get("run_id"):
             raise ValueError("结果对应的 Study run 与当前目录不一致")
+        execution_id, execution_source = _execution_id_from_manifest(
+            manifest, result_sha256)
+        receipt_path = (run_dir / OFFLINE_DIR / "executions" /
+                        f"{execution_id}.json")
+        previous = _load_receipt(receipt_path)
+        if previous is not None:
+            _receipt_conflict(previous, manifest, result_sha256)
+            stored_previous = Path(str(previous.get("result_path") or ""))
+            if not stored_previous.is_file():
+                raise ValueError("重复导入失败：收据记录的结果文件已丢失")
+            if _sha256_path(stored_previous) != result_sha256:
+                raise ValueError("重复导入失败：已存结果文件摘要与收据不一致")
+            now = time.time()
+            previous["attach_count"] = int(previous.get("attach_count") or 1) + 1
+            previous["duplicate_count"] = int(previous.get("duplicate_count") or 0) + 1
+            previous["last_attempt_at"] = now
+            _write_json_atomic(receipt_path, previous)
+            summary = {
+                "status": "duplicate", "import_result": "duplicate",
+                "execution_id": execution_id,
+                "execution_id_source": previous.get("execution_id_source"),
+                "bundle_id": bundle_id,
+                "result_status": manifest.get("status"),
+                "health_ok": manifest.get("health_ok"),
+                "checks_ok": manifest.get("checks_ok"),
+                "checks_total": manifest.get("checks_total"),
+                "imported": [], "result": str(pack),
+                "stored": str(stored_previous),
+                "report": str(report_path), "receipt": str(receipt_path),
+                "result_sha256": result_sha256,
+            }
+            log("离线结果已导入过，本次为幂等重复："
+                f"execution={execution_id} bundle={bundle_id}")
+            return summary
         results_dir = run_dir / OFFLINE_DIR / "results"
         results_dir.mkdir(parents=True, exist_ok=True)
-        stored = results_dir / f"{bundle_id}.tar.gz"
+        stored = results_dir / f"{bundle_id}.{execution_id}.tar.gz"
         shutil.copyfile(pack, stored)
         files_dir = extracted / "files"
         health_json = files_dir / "health.json"
@@ -471,23 +566,59 @@ def attach_result(run_dir, result_pack, *, log=print) -> dict:
         report_after = _read_json(report_path, report) or {}
         report_after["offline"] = {
             "bundle_id": bundle_id, "result": str(stored),
-            "result_sha256": _sha256_path(pack),
+            "result_sha256": result_sha256,
+            "execution_id": execution_id,
+            "execution_id_source": execution_source,
+            "bundle_manifest_sha256": manifest_sha,
+            "execution_receipt": str(receipt_path),
             "status": manifest.get("status"), "health_ok": manifest.get("health_ok"),
             "profile": manifest.get("profile"),
         }
         _write_json(report_path, report_after)
-        export["attached_at"] = time.time()
-        export["result_sha256"] = _sha256_path(pack)
+        now = time.time()
+        export["attached_at"] = now
+        export["result_sha256"] = result_sha256
         export["result_path"] = str(stored)
+        export["execution_id"] = execution_id
         _write_json(export_path, export)
+        receipt = {
+            "schema": EXECUTION_SCHEMA,
+            "execution_id": execution_id,
+            "execution_id_source": execution_source,
+            "bundle_id": bundle_id,
+            "bundle_sha256": export.get("bundle_sha256"),
+            "bundle_manifest_sha256": manifest_sha,
+            "task_sha256": manifest.get("task_sha256"),
+            "result_sha256": result_sha256,
+            "result_path": str(stored),
+            "result_status": manifest.get("status"),
+            "health_ok": manifest.get("health_ok"),
+            "checks_ok": manifest.get("checks_ok"),
+            "checks_total": manifest.get("checks_total"),
+            "profile": manifest.get("profile"),
+            "runner_version": manifest.get("runner_version"),
+            "started_at": manifest.get("started_at"),
+            "finished_at": manifest.get("finished_at"),
+            "first_attached_at": now,
+            "last_attempt_at": now,
+            "import_count": 1,
+            "attach_count": 1,
+            "duplicate_count": 0,
+        }
+        _write_json_atomic(receipt_path, receipt)
     summary = {
-        "status": "attached", "bundle_id": bundle_id,
+        "status": "attached", "import_result": "imported",
+        "execution_id": execution_id,
+        "execution_id_source": execution_source,
+        "bundle_id": bundle_id,
         "result_status": manifest.get("status"),
         "health_ok": manifest.get("health_ok"),
         "checks_ok": manifest.get("checks_ok"),
         "checks_total": manifest.get("checks_total"),
         "imported": imported, "result": str(pack), "stored": str(stored),
-        "report": str(report_path),
+        "report": str(report_path), "receipt": str(receipt_path),
+        "result_sha256": result_sha256,
     }
-    log(f"已导入离线结果：bundle={bundle_id} status={summary['result_status']}")
+    log(f"已导入离线结果：execution={execution_id} bundle={bundle_id} "
+        f"status={summary['result_status']}")
     return summary

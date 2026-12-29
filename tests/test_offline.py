@@ -51,6 +51,45 @@ class TestOfflineBundle(unittest.TestCase):
                 self.folder, profile_name="fake-httpd", rootfs=str(self.rootfs),
                 output=str(self.base / "bundle.tar.gz"), log=lambda *_: None)
 
+    def make_result_pack(self, summary, export, *, marker="one",
+                         execution_id="exec-test-1", legacy=False):
+        result_dir = self.base / f"result-{marker}"
+        files_dir = result_dir / "files"
+        files_dir.mkdir(parents=True)
+        health = {
+            "schema": "mango-profile-health/1", "status": "ok",
+            "health_ok": True, "checks": [{"id": marker, "ok": True}],
+            "checks_total": 1, "checks_ok": 1,
+            "profile": {"name": "fake-httpd"},
+        }
+        (files_dir / "health.json").write_text(
+            json.dumps(health, ensure_ascii=False), encoding="utf-8")
+        manifest = {
+            "schema": offline.RESULT_SCHEMA,
+            "bundle_id": summary["bundle_id"],
+            "run_id": "run-offline", "profile": "fake-httpd",
+            "task_sha256": export["task_sha256"], "status": "ok",
+            "health_ok": True, "checks_ok": 1, "checks_total": 1,
+            "files": [{
+                "name": "files/health.json",
+                "sha256": offline._sha256_path(files_dir / "health.json"),
+                "size": (files_dir / "health.json").stat().st_size,
+            }],
+        }
+        if not legacy:
+            manifest.update({
+                "execution_id": execution_id,
+                "bundle_manifest_sha256": export["bundle_manifest_sha256"],
+                "runner_version": "mango-offline-runner/2",
+            })
+        (result_dir / "manifest.json").write_text(
+            json.dumps(manifest), encoding="utf-8")
+        result_pack = self.base / f"result-{marker}.tar.gz"
+        with tarfile.open(result_pack, "w:gz") as archive:
+            for path in sorted(result_dir.rglob("*")):
+                archive.add(path, arcname=path.relative_to(result_dir).as_posix())
+        return result_pack
+
     def test_auto_pack_uses_registered_observation_variant(self):
         variant = json.loads(json.dumps(self.profile))
         variant["name"] = "fake-variant"
@@ -126,6 +165,9 @@ class TestOfflineBundle(unittest.TestCase):
             "schema": offline.RESULT_SCHEMA, "bundle_id": summary["bundle_id"],
             "run_id": "run-offline", "profile": "fake-httpd",
             "task_sha256": export["task_sha256"], "status": "ok",
+            "execution_id": "exec-test-1",
+            "bundle_manifest_sha256": export["bundle_manifest_sha256"],
+            "runner_version": "mango-offline-runner/2",
             "health_ok": True, "checks_ok": 1, "checks_total": 1,
             "files": result_files,
         }), encoding="utf-8")
@@ -140,11 +182,32 @@ class TestOfflineBundle(unittest.TestCase):
         report = json.loads((self.folder / "report.json").read_text(encoding="utf-8"))
         self.assertEqual(report["health"]["status"], "ok")
         self.assertEqual(report["offline"]["bundle_id"], summary["bundle_id"])
+        self.assertEqual(report["offline"]["execution_id"], "exec-test-1")
+        self.assertEqual(report["offline"]["execution_id_source"],
+                         "result_manifest")
         self.assertTrue((self.folder / "health.html").is_file())
         self.assertIn("MANGO:HEALTH:BEGIN",
                       (self.folder / "report.md").read_text(encoding="utf-8"))
         self.assertTrue((self.folder / "offline" / "exports" /
                          f"{summary['bundle_id']}.json").is_file())
+        receipt_path = (self.folder / "offline" / "executions" /
+                        "exec-test-1.json")
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        self.assertEqual(receipt["schema"], offline.EXECUTION_SCHEMA)
+        self.assertEqual(receipt["result_sha256"], attached["result_sha256"])
+        self.assertEqual(receipt["import_count"], 1)
+
+        # Re-attaching the same execution must not import or overwrite again.
+        again = offline.attach_result(self.folder, result_pack,
+                                      log=lambda *_: None)
+        self.assertEqual(again["status"], "duplicate")
+        self.assertEqual(again["import_result"], "duplicate")
+        self.assertEqual(again["execution_id"], "exec-test-1")
+        self.assertEqual(again["stored"], attached["stored"])
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        self.assertEqual(receipt["import_count"], 1)
+        self.assertEqual(receipt["attach_count"], 2)
+        self.assertEqual(receipt["duplicate_count"], 1)
 
     def test_attach_rejects_task_hash_mismatch(self):
         summary = self.make_pack()
@@ -169,6 +232,43 @@ class TestOfflineBundle(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "task 摘要"):
             offline.attach_result(self.folder, result_pack, log=lambda *_: None)
         self.assertFalse((self.folder / "health.html").exists())
+
+    def test_attach_rejects_execution_id_conflict(self):
+        summary = self.make_pack()
+        export = json.loads(Path(summary["export_record"]).read_text(encoding="utf-8"))
+        first = self.make_result_pack(summary, export, marker="first",
+                                      execution_id="exec-conflict")
+        second = self.make_result_pack(summary, export, marker="second",
+                                       execution_id="exec-conflict")
+        attached = offline.attach_result(self.folder, first, log=lambda *_: None)
+        with self.assertRaisesRegex(ValueError, "execution_id 冲突"):
+            offline.attach_result(self.folder, second, log=lambda *_: None)
+        receipt_path = (self.folder / "offline" / "executions" /
+                        "exec-conflict.json")
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        self.assertEqual(receipt["result_sha256"], attached["result_sha256"])
+        self.assertEqual(receipt["import_count"], 1)
+        self.assertEqual(receipt["duplicate_count"], 0)
+        report = json.loads((self.folder / "report.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["offline"]["execution_id"], "exec-conflict")
+
+    def test_legacy_result_without_execution_id_gets_stable_key(self):
+        summary = self.make_pack()
+        export_path = Path(summary["export_record"])
+        export = json.loads(export_path.read_text(encoding="utf-8"))
+        export.pop("execution_contract", None)
+        export.pop("bundle_manifest_sha256", None)
+        export_path.write_text(json.dumps(export), encoding="utf-8")
+        result_pack = self.make_result_pack(summary, export, marker="legacy",
+                                            legacy=True)
+        attached = offline.attach_result(self.folder, result_pack, log=lambda *_: None)
+        self.assertEqual(attached["status"], "attached")
+        self.assertEqual(attached["execution_id_source"],
+                         "derived_from_result_sha256")
+        self.assertTrue(attached["execution_id"].startswith("legacy-"))
+        again = offline.attach_result(self.folder, result_pack, log=lambda *_: None)
+        self.assertEqual(again["status"], "duplicate")
+        self.assertEqual(again["execution_id"], attached["execution_id"])
 
 
 if __name__ == "__main__":

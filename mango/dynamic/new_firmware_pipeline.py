@@ -47,6 +47,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from mango.dynamic import run_conditions
+from mango.dynamic import rootfs_preflight
 from mango.dynamic import new_firmware_runner as runner
 
 _DEFAULT_EVIDENCE_DIR = Path(__file__).resolve().parents[2] / "docs" / "evidence"
@@ -264,8 +266,26 @@ def _with_dynamic_audit(profile_meta, result, coverage_feedback):
     return out
 
 
+def _finalize_conditions(result):
+    if isinstance(result.get("run_conditions"), dict):
+        result["run_conditions"] = run_conditions.with_pipeline(
+            result["run_conditions"], result.get("pipeline") or {})
+    return result
+
+
 def _discovery_artifacts(outdir, discovery):
     _write_json(outdir / "discovery.json", discovery)
+
+
+def _record_rootfs_preflight(outdir, rootfs, log):
+    report = rootfs_preflight.check_rootfs(rootfs)
+    _write_json(outdir / "rootfs-preflight.json", report)
+    if report.get("status") != "ok":
+        summary = report.get("summary") or {}
+        log(f"[pipeline] rootfs preflight: {report.get('status')} "
+            f"errors={summary.get('error', 0)} "
+            f"warnings={summary.get('warning', 0)}")
+    return report
 
 
 def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
@@ -281,6 +301,7 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
     outdir.mkdir(parents=True, exist_ok=True)
     config = json.loads(Path(config_path).read_text(encoding="utf-8-sig"))
     _load_api_key(config)
+    preflight = _record_rootfs_preflight(outdir, rootfs, log)
     discovery = runner.discover_runtime_adapter(
         rootfs, config_path, log=log,
         use_support_profile=use_support_profile,
@@ -349,6 +370,8 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
         **profile_meta,
         "auto_hints_used": bool(hints_source),
     }
+    _finalize_conditions(result)
+    result["rootfs_preflight"] = preflight
     if result.get("accepted_adapter"):
         _write_json(outdir / "accepted-adapter.json", result["accepted_adapter"])
     _write_json(outdir / "repair.json", result)
@@ -567,6 +590,7 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
     outdir.mkdir(parents=True, exist_ok=True)
     config = json.loads(Path(config_path).read_text(encoding="utf-8-sig"))
     _load_api_key(config)
+    preflight = _record_rootfs_preflight(outdir, rootfs, log)
     discovery = runner.discover_runtime_adapter(
         rootfs, config_path, log=log,
         use_support_profile=use_support_profile,
@@ -665,6 +689,8 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
         **profile_meta,
         "auto_hints_used": bool(hints_source),
     }
+    _finalize_conditions(result)
+    result["rootfs_preflight"] = preflight
     _write_json(outdir / "result.json", result)
     return result
 

@@ -52,8 +52,8 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 
 | 回归 | 结果 |
 |---|---|
-| 当前代码（strict 审计和动态修复后） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`；Edimax 26 个 truth 外 tool-only positive |
-| 全量测试 | `Ran 782 tests / OK (skipped=4)`（设置 `MANGO_AC20_BINARY`；未设置时 skipped=5） |
+| 当前代码（strict 审计和动态修复后） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`；Edimax 26 个 truth 外 tool-only positive。2026-12-29 foundation 轮未重跑这条路径，改动不进入 `case_runner` |
+| 全量测试（foundation 轮后） | `Ran 795 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；两个 symlink 分支在 Windows 跳过；VM 上 27 个定向测试全部通过） |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`。M32 case 初次失败是
 rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从审核过的
@@ -88,6 +88,22 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 - 裸 httpd 的 `-h <www> -p <port>` 失败回退；
 - 页面 JS 字段、sscanf 形状/控制字符、caller endpoint、MIPS caller 字面量字段
   采集、review 候选动态验证。
+
+## 2026-12-29 foundation 轮（不是新的固件结果）
+
+- 离线 observation bundle 新增 `execution_id`、bundle manifest 摘要、
+  host 收据和幂等 attach；重复导入不再覆盖报告，同执行号不同结果会被拒绝。
+- 新动态结果新增 `run_conditions` / digest，记录 binary、adapter、qemu、
+  服务地址、动态 profile、coverage、auth pre-requests、hints 等条件。
+  比较器区分 same_verified / conditions_differ / unknown_conditions。
+  AC18 true-strict v1 是旧结果，与自身比较会得到 unknown_conditions，不能
+  被新的条件门禁追认成 same_verified。
+- 新固件 pipeline 在 discovery 前生成 `rootfs-preflight.json`，检查 0 字节
+  库/可执行文件、断符号链接、缺执行位等解包问题。
+- 本轮没有新的跨固件 dynamic 结果，也没有重跑 6 case；不能把 foundation
+  测试当成固件通用性验收。
+
+详见 `docs/2026-12-29-Firmware-Generality-Foundation-v1.md`。
 
 ## 仍未完成
 

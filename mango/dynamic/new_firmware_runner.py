@@ -74,6 +74,24 @@ def _record_from_loop(folder, function, result, *, use_support_profile):
     }
 
 
+def _with_run_conditions(result, *, rootfs, binary, arch, host, port, adapter,
+                         use_support_profile, coverage_feedback, auto_endpoint,
+                         timeout, max_payloads, auth_pre, records):
+    from mango.dynamic import run_conditions
+
+    result["run_conditions"] = run_conditions.build_conditions(
+        rootfs=rootfs, binary=binary, arch=arch, host=host, port=port,
+        adapter=adapter,
+        dynamic_support_profile_enabled=use_support_profile,
+        dynamic_profiles_used=sorted({
+            str(record.get("dynamic_profile")) for record in records
+            if record.get("dynamic_profile")}),
+        coverage_feedback=coverage_feedback, auto_endpoint=auto_endpoint,
+        auth_pre_requests=auth_pre, timeout=timeout,
+        max_payloads=max_payloads)
+    return result
+
+
 def adapter_host_port(adapter, default_host="127.0.0.1", default_port=80):
     """Infer the runtime host/port from the accepted adapter's own steps.
 
@@ -449,7 +467,7 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
         _terminate_rootfs_processes(rootfs)
         _cleanup_rootfs_mounts(rootfs)
     positive = [r["function"] for r in records if r.get("status") == "positive"]
-    return {
+    result = {
         "schema": "mango-new-firmware/1",
         "stage": "dynamic_done",
         "status": "dynamic_done",
@@ -470,6 +488,12 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
         "elapsed_s": round(time.monotonic() - started, 1),
         "note": "No truth supplied: this is a discovery verdict, not recall.",
     }
+    return _with_run_conditions(
+        result, rootfs=rootfs, binary=binary, arch=arch, host=host, port=port,
+        adapter=adapter, use_support_profile=use_support_profile,
+        coverage_feedback=coverage_feedback, auto_endpoint=auto_endpoint,
+        timeout=timeout, max_payloads=max_payloads, auth_pre=auth_pre,
+        records=records)
 
 
 def _stop_port_listeners(port: int, *, timeout: float = 4.0) -> list[int]:
@@ -681,7 +705,7 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                                        stderr=subprocess.DEVNULL)
         _cleanup_rootfs_mounts(rootfs)
     positive = [r["function"] for r in records if r.get("status") == "positive"]
-    return {
+    result = {
         "schema": "mango-new-firmware/1",
         "stage": "dynamic_done",
         "status": "dynamic_done",
@@ -704,6 +728,13 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
         "elapsed_s": round(time.monotonic() - started, 1),
         "note": "No truth supplied: this is a discovery verdict, not recall.",
     }
+    return _with_run_conditions(
+        result, rootfs=str(Path(rootfs).resolve()), binary=binary, arch=arch,
+        host=host, port=port, adapter=accepted_adapter,
+        use_support_profile=use_support_profile,
+        coverage_feedback=coverage_feedback, auto_endpoint=auto_endpoint,
+        timeout=timeout, max_payloads=max_payloads, auth_pre=auth_pre,
+        records=records)
 
 
 def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
@@ -800,7 +831,7 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                                        stderr=subprocess.DEVNULL)
         _cleanup_rootfs_mounts(rootfs)
     positive = [r["function"] for r in records if r.get("status") == "positive"]
-    return {
+    result = {
         "schema": "mango-new-firmware/1",
         "stage": "dynamic_done",
         "status": "dynamic_done",
@@ -822,6 +853,12 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
         "elapsed_s": round(time.monotonic() - started, 1),
         "note": "No truth supplied: this is a discovery verdict, not recall.",
     }
+    return _with_run_conditions(
+        result, rootfs=rootfs, binary=binary, arch=arch, host=host, port=port,
+        adapter=adapter, use_support_profile=use_support_profile,
+        coverage_feedback=coverage_feedback, auto_endpoint=auto_endpoint,
+        timeout=timeout, max_payloads=max_payloads, auth_pre=auth_pre,
+        records=records)
 
 
 def main(argv=None) -> int:

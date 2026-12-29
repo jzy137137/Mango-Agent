@@ -23,6 +23,8 @@ import sys
 import tarfile
 import tempfile
 import time
+import uuid
+from datetime import datetime
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -30,6 +32,7 @@ sys.dont_write_bytecode = True
 BUNDLE_SCHEMA = "mango-offline-bundle/1"
 TASK_SCHEMA = "mango-offline-task/1"
 RESULT_SCHEMA = "mango-offline-result/1"
+RUNNER_VERSION = "mango-offline-runner/2"
 MAX_TAR_TOTAL = 2 * 1024 * 1024 * 1024
 
 
@@ -225,7 +228,8 @@ class _Log:
 
 def _package_result(out: Path, task: dict, task_sha: str, status: str,
                     health: dict | None, files: list[Path], work: Path,
-                    logs: list[Path], log: _Log) -> dict:
+                    logs: list[Path], log: _Log, *,
+                    execution: dict | None = None) -> dict:
     staging = work / "result-staging"
     files_dir = staging / "files"
     files_dir.mkdir(parents=True, exist_ok=True)
@@ -257,10 +261,13 @@ def _package_result(out: Path, task: dict, task_sha: str, status: str,
         "resource_count": (health or {}).get("resource_count"),
         "resource_consistent": (health or {}).get("resource_consistent"),
         "generated_at": time.time(),
+        "runner_version": RUNNER_VERSION,
         "files": [{"name": f"files/{path.name}",
                    "sha256": _sha256_path(path), "size": path.stat().st_size}
                   for path in sorted(set(copied))],
     }
+    if execution:
+        manifest.update(execution)
     _write_json(staging / "manifest.json", manifest)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_name(out.name + ".tmp")
@@ -286,6 +293,14 @@ def _run(args, bundle: Path, manifest: dict, task: dict, log: _Log) -> int:
                     for key, value in (task.get("env") or {}).items()})
     os.environ.update(listenv)
     task_sha = _sha256_path(bundle / "task.json")
+    # Every invocation is a distinct execution, even when it reuses the same
+    # bundle and output path.  The host treats this id as the idempotency key
+    # for attaching the returned result.
+    execution_id = ("exec-" + time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+                    + "-" + uuid.uuid4().hex[:16])
+    started_at = datetime.now().astimezone().isoformat(timespec="seconds")
+    started_epoch = time.time()
+    bundle_manifest_sha256 = _sha256_path(bundle / "manifest.json")
     work = Path(args.work).resolve() if args.work else Path(
         tempfile.mkdtemp(prefix="mango-offline-"))
     work.mkdir(parents=True, exist_ok=True)
@@ -362,10 +377,19 @@ def _run(args, bundle: Path, manifest: dict, task: dict, log: _Log) -> int:
         try:
             manifest_result = _package_result(
                 out, task, task_sha, status, health, files, work,
-                [setup_log, logs_dir / "setup.log", work / "cfmd.log"], log)
+                [setup_log, logs_dir / "setup.log", work / "cfmd.log"], log,
+                execution={
+                    "execution_id": execution_id,
+                    "bundle_manifest_sha256": bundle_manifest_sha256,
+                    "started_at": started_at,
+                    "started_epoch": started_epoch,
+                    "finished_at": datetime.now().astimezone().isoformat(
+                        timespec="seconds"),
+                })
             log(f"result written: {out}")
             print(json.dumps({
                 "status": status, "bundle_id": task.get("bundle_id"),
+                "execution_id": manifest_result.get("execution_id"),
                 "result": str(out), "health_ok": manifest_result.get("health_ok"),
                 "checks_ok": manifest_result.get("checks_ok"),
                 "checks_total": manifest_result.get("checks_total"),
