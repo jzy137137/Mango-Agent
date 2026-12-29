@@ -123,7 +123,15 @@
     `runtime_repair_failed` / `duplicate_adapter`；两次
     `start_http_service` 的 `wait_port` 超时，runtime probe 表明服务依赖
     `cfmd`。未到 dynamic。说明通用 cfmd/nvram 依赖干预仍未完成，不能算
-    跨固件成功；详见 `docs/2026-12-29-AC15-Strict-Blind-v1-Negative.md`。
+    跨固件成功；且所用 VM rootfs 已含历史 profile 遗留的 nvram/shim 资产，
+    这条只能作为带污染的负证据，干净 strict 复测前需清理 rootfs。详见
+    `docs/2026-12-29-AC15-Strict-Blind-v1-Negative.md`。
+  - D-Link DIR-615 C2 strict profile-less v1（Round 33，第四台固件尝试）：
+    同样在 runtime repair 阶段失败（`runtime_repair_failed` /
+    `duplicate_adapter`），`start_http_service` 的 `wait_port` 超时；runtime
+    probe 只有 LAN 地址 192.168.0.50，未能补齐 /sbin/httpd 的启动参数或
+    依赖。未到 dynamic；6 case auto_batch 的 2/2 与本次 strict 失败分开
+    记录。详见 `docs/2026-12-29-DIR615-Strict-Blind-v1-Negative.md`。
   - DIR-825 Round 20 accepted-adapter replay：4 records / 4 positive；
     truth 4/4；replay `validate` 带 metadata warning，**非 blind evidence**。
   - M32 strict profile-less v6：有效失败，stage `runtime_repair_failed`（3 rounds

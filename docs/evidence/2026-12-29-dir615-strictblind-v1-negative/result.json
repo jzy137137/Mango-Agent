@@ -1,0 +1,70 @@
+{
+  "schema": "mango-new-firmware-pipeline/1",
+  "stage": "runtime_repair_failed",
+  "status": "runtime_repair_failed",
+  "runtime_repair": {
+    "status": "duplicate_adapter",
+    "rounds": 3,
+    "elapsed_s": 18.8,
+    "repair_history": [
+      {
+        "round": 1,
+        "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+        "failed_action": "start_http_service",
+        "status": "step_failed",
+        "repeated": false,
+        "runtime_probe": {
+          "id": "probe-2f15ab6c0e",
+          "fault_types": [
+            "waiting_port"
+          ],
+          "step_count": 4,
+          "missing_critical": 2,
+          "evidence": [
+            "LAN address evidence: 192.168.0.50"
+          ]
+        },
+        "repair_change": {
+          "changed_fields": [
+            "actions",
+            "probe"
+          ],
+          "changed_actions": [
+            "configure_lan_interface",
+            "start_http_service",
+            "submit_encoded_login",
+            "verify_authenticated_request"
+          ],
+          "single_point": false
+        }
+      },
+      {
+        "round": 2,
+        "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+        "failed_action": "start_http_service",
+        "status": "step_failed",
+        "repeated": true,
+        "runtime_probe": {
+          "id": "probe-2f15ab6c0e",
+          "fault_types": [
+            "waiting_port"
+          ],
+          "step_count": 4,
+          "missing_critical": 0,
+          "evidence": [
+            "LAN address evidence: 192.168.0.50"
+          ]
+        },
+        "repair_change": {
+          "changed_fields": [],
+          "changed_actions": [],
+          "single_point": false
+        }
+      },
+      {
+        "round": 3,
+        "duplicate_adapter": true
+      }
+    ]
+  }
+}

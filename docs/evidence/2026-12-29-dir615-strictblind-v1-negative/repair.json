@@ -1,0 +1,1546 @@
+{
+  "status": "duplicate_adapter",
+  "rounds": 3,
+  "elapsed_s": 18.8,
+  "adapter": {
+    "name": "mango-http-bootstrap-auth",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin authentication, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "wait_path",
+        "args": {
+          "path": "/sbin/httpd",
+          "timeout": 5
+        }
+      },
+      {
+        "name": "check_httpd_pid_path",
+        "kind": "wait_path",
+        "args": {
+          "path": "/var/run/httpd.pid",
+          "timeout": 5
+        }
+      },
+      {
+        "name": "check_login_page",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/login.asp",
+          "port": 80,
+          "host": "192.168.0.50",
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create the observed runtime directory and the HTTP daemon PID directory.",
+        "preconditions": [],
+        "effect": "Runtime directories exist for tmpfs and httpd PID file.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          }
+        ],
+        "evidence": [
+          "/tmp",
+          "/var/run/httpd.pid"
+        ]
+      },
+      {
+        "name": "bootstrap_nvram_defaults",
+        "description": "Copy the observed NVRAM defaults into the runtime configuration location used by the firmware.",
+        "preconditions": [
+          "Runtime directories prepared"
+        ],
+        "effect": "NVRAM defaults are available to the HTTP service and admin authentication.",
+        "steps": [
+          {
+            "kind": "copy_file",
+            "args": {
+              "src": "/etc/nvram.default",
+              "dst": "/var/etc/nvram.conf"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/nvram.default",
+          "/var/etc/nvram.conf"
+        ]
+      },
+      {
+        "name": "configure_lan_interface",
+        "description": "Create the dummy LAN interface matching the observed LAN address and netmask.",
+        "preconditions": [
+          "NVRAM defaults bootstrapped"
+        ],
+        "effect": "The HTTP service can bind to the configured LAN address.",
+        "steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.50/24"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/nvram.default",
+          "/etc/rc.d/rc.bridge"
+        ]
+      },
+      {
+        "name": "start_http_service",
+        "description": "Start the observed HTTP daemon after runtime dependencies are prepared.",
+        "preconditions": [
+          "Runtime directories prepared",
+          "NVRAM defaults bootstrapped",
+          "LAN interface configured"
+        ],
+        "effect": "The main HTTP service is running and listening on port 80.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/httpd"
+              ],
+              "env": {
+                "PATH": "/bin:/sbin:/usr/bin:/usr/sbin:/etc/ath"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.50"
+            }
+          }
+        ],
+        "evidence": [
+          "/sbin/httpd",
+          "/sbin/rc",
+          "/var/run/httpd.pid",
+          "/etc/nvram.default"
+        ]
+      },
+      {
+        "name": "submit_encoded_login",
+        "description": "Submit the observed login form using the page-declared base64 encoding for login_name and login_pass.",
+        "preconditions": [
+          "HTTP service is running",
+          "Admin credentials are available from NVRAM defaults"
+        ],
+        "effect": "An authenticated HTTP session is established if the encoded credentials are accepted.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/login.cgi",
+              "port": 80,
+              "host": "192.168.0.50",
+              "headers": {
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              "body": "html_response_page=&login_name=YWRtaW4=&login_pass=&graph_id=&alert_id=&login_n=admin&log_pass=&graph_code=&Login=Login",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "/www/login.asp",
+          "/etc/nvram.default",
+          "/sbin/httpd"
+        ]
+      },
+      {
+        "name": "verify_authenticated_request",
+        "description": "Request the login page after authentication to verify the session is accepted.",
+        "preconditions": [
+          "Login submission completed"
+        ],
+        "effect": "Confirms whether the authenticated request reaches the protected HTTP service.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.asp",
+              "port": 80,
+              "host": "192.168.0.50",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "/www/login.asp",
+          "/sbin/httpd"
+        ]
+      }
+    ],
+    "other": {},
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      },
+      {
+        "kind": "http_last_body_not_contains",
+        "text": "login.cgi"
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "mango-http-bootstrap-auth",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin authentication, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "/sbin/httpd",
+              "timeout": 5
+            }
+          },
+          {
+            "name": "check_httpd_pid_path",
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/run/httpd.pid",
+              "timeout": 5
+            }
+          },
+          {
+            "name": "check_login_page",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.asp",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create the observed runtime directory and the HTTP daemon PID directory.",
+            "preconditions": [],
+            "effect": "Runtime directories exist for tmpfs and httpd PID file.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              }
+            ],
+            "evidence": [
+              "/tmp",
+              "/var/run/httpd.pid"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_defaults",
+            "description": "Copy the observed NVRAM defaults into the runtime configuration location used by the firmware.",
+            "preconditions": [
+              "Runtime directories prepared"
+            ],
+            "effect": "NVRAM defaults are available to the HTTP service and admin authentication.",
+            "steps": [
+              {
+                "kind": "copy_file",
+                "args": {
+                  "src": "/etc/nvram.default",
+                  "dst": "/var/etc/nvram.conf"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/nvram.default",
+              "/var/etc/nvram.conf"
+            ]
+          },
+          {
+            "name": "configure_lan_interface",
+            "description": "Create the dummy LAN interface matching the observed NVRAM LAN address and netmask.",
+            "preconditions": [
+              "NVRAM defaults bootstrapped"
+            ],
+            "effect": "The HTTP service can bind to the configured LAN address.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.0.1/24"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/nvram.default",
+              "/etc/rc.d/rc.bridge"
+            ]
+          },
+          {
+            "name": "start_http_service",
+            "description": "Start the observed HTTP daemon after runtime dependencies are prepared.",
+            "preconditions": [
+              "Runtime directories prepared",
+              "NVRAM defaults bootstrapped",
+              "LAN interface configured"
+            ],
+            "effect": "The main HTTP service is running and listening on port 80.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/sbin/httpd"
+                  ],
+                  "env": {
+                    "PATH": "/bin:/sbin:/usr/bin:/usr/sbin:/etc/ath"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.0.1"
+                }
+              }
+            ],
+            "evidence": [
+              "/sbin/httpd",
+              "/sbin/rc",
+              "/var/run/httpd.pid",
+              "/etc/nvram.default"
+            ]
+          },
+          {
+            "name": "submit_encoded_login",
+            "description": "Submit the observed login form using the page-declared base64 encoding for login_name and login_pass.",
+            "preconditions": [
+              "HTTP service is running",
+              "Admin credentials are available from NVRAM defaults"
+            ],
+            "effect": "An authenticated HTTP session is established if the encoded credentials are accepted.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/login.cgi",
+                  "port": 80,
+                  "host": "192.168.0.1",
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "html_response_page=&login_name=YWRtaW4=&login_pass=&graph_id=&alert_id=&login_n=admin&log_pass=&graph_code=&Login=Login",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "/www/login.asp",
+              "/etc/nvram.default",
+              "/sbin/httpd"
+            ]
+          },
+          {
+            "name": "verify_authenticated_request",
+            "description": "Request the login page after authentication to verify the session is accepted.",
+            "preconditions": [
+              "Login submission completed"
+            ],
+            "effect": "Confirms whether the authenticated request reaches the protected HTTP service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/login.asp",
+                  "port": 80,
+                  "host": "192.168.0.1",
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "/www/login.asp",
+              "/sbin/httpd"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          },
+          {
+            "kind": "http_last_body_not_contains",
+            "text": "login.cgi"
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 11.4,
+        "failed_action": "start_http_service",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/media"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/media"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/webroot"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 4,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/iproute"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 5,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 6,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/upan"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/upan"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 7,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/dev/pts"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/dev/pts"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 8,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/ppp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/ppp"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "copy_runtime_trees",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/etc_ro",
+                "dst": "/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/etc_ro",
+              "dst": "/etc",
+              "files_after": 39
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "copy_runtime_trees",
+            "step_index": 1,
+            "step": {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/webroot_ro",
+                "dst": "/webroot"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/webroot_ro",
+              "dst": "/webroot",
+              "files_after": 419
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "install_qemu_arm_static",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_http_service",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/bin/httpd"
+                ],
+                "env": {
+                  "PATH": "/sbin:/bin:/usr/sbin:/usr/bin/"
+                }
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 89135,
+              "log": "/tmp/adapter-proc-77jkxcu1.log"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_http_service",
+            "step_index": 1,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "127.0.0.1"
+              }
+            },
+            "result": {
+              "ok": false,
+              "port": 80,
+              "error": "port timed out"
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 89135,
+            "returncode": -9,
+            "output": ""
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+      "repeated_signature": false,
+      "runtime_probe": {
+        "status": "profile_proposed",
+        "id": "probe-2f15ab6c0e",
+        "source": "runtime_probe_agent_v0",
+        "trigger": {
+          "fault_types": [
+            "waiting_port"
+          ],
+          "specialist": "NetworkExpert",
+          "blockers": [
+            {
+              "kind": "waiting_port",
+              "resource": "tcp:127.0.0.1:80",
+              "evidence": "port timed out"
+            }
+          ]
+        },
+        "evidence": [
+          "LAN address evidence: 192.168.0.50"
+        ],
+        "probe_steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.50/24"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/httpd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.50"
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "192.168.0.50"
+            }
+          }
+        ],
+        "notes": [
+          "LAN address evidence: 192.168.0.50",
+          "HTTP server listens on 192.168.0.50; wait_port/http_request need host=192.168.0.50."
+        ],
+        "host_assets": [],
+        "caveat": "deterministic rootfs-derived candidates; not verified ground truth",
+        "missing_critical_steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.50/24"
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.50"
+            }
+          }
+        ]
+      },
+      "repair_change": {
+        "changed_fields": [
+          "actions",
+          "probe"
+        ],
+        "changed_actions": [
+          "configure_lan_interface",
+          "start_http_service",
+          "submit_encoded_login",
+          "verify_authenticated_request"
+        ],
+        "single_point": false
+      }
+    },
+    {
+      "round": 2,
+      "adapter": {
+        "name": "mango-http-bootstrap-auth",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin authentication, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "/sbin/httpd",
+              "timeout": 5
+            }
+          },
+          {
+            "name": "check_httpd_pid_path",
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/run/httpd.pid",
+              "timeout": 5
+            }
+          },
+          {
+            "name": "check_login_page",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.asp",
+              "port": 80,
+              "host": "192.168.0.50",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create the observed runtime directory and the HTTP daemon PID directory.",
+            "preconditions": [],
+            "effect": "Runtime directories exist for tmpfs and httpd PID file.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              }
+            ],
+            "evidence": [
+              "/tmp",
+              "/var/run/httpd.pid"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_defaults",
+            "description": "Copy the observed NVRAM defaults into the runtime configuration location used by the firmware.",
+            "preconditions": [
+              "Runtime directories prepared"
+            ],
+            "effect": "NVRAM defaults are available to the HTTP service and admin authentication.",
+            "steps": [
+              {
+                "kind": "copy_file",
+                "args": {
+                  "src": "/etc/nvram.default",
+                  "dst": "/var/etc/nvram.conf"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/nvram.default",
+              "/var/etc/nvram.conf"
+            ]
+          },
+          {
+            "name": "configure_lan_interface",
+            "description": "Create the dummy LAN interface matching the observed LAN address and netmask.",
+            "preconditions": [
+              "NVRAM defaults bootstrapped"
+            ],
+            "effect": "The HTTP service can bind to the configured LAN address.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.0.50/24"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/nvram.default",
+              "/etc/rc.d/rc.bridge"
+            ]
+          },
+          {
+            "name": "start_http_service",
+            "description": "Start the observed HTTP daemon after runtime dependencies are prepared.",
+            "preconditions": [
+              "Runtime directories prepared",
+              "NVRAM defaults bootstrapped",
+              "LAN interface configured"
+            ],
+            "effect": "The main HTTP service is running and listening on port 80.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/sbin/httpd"
+                  ],
+                  "env": {
+                    "PATH": "/bin:/sbin:/usr/bin:/usr/sbin:/etc/ath"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.0.50"
+                }
+              }
+            ],
+            "evidence": [
+              "/sbin/httpd",
+              "/sbin/rc",
+              "/var/run/httpd.pid",
+              "/etc/nvram.default"
+            ]
+          },
+          {
+            "name": "submit_encoded_login",
+            "description": "Submit the observed login form using the page-declared base64 encoding for login_name and login_pass.",
+            "preconditions": [
+              "HTTP service is running",
+              "Admin credentials are available from NVRAM defaults"
+            ],
+            "effect": "An authenticated HTTP session is established if the encoded credentials are accepted.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/login.cgi",
+                  "port": 80,
+                  "host": "192.168.0.50",
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "html_response_page=&login_name=YWRtaW4=&login_pass=&graph_id=&alert_id=&login_n=admin&log_pass=&graph_code=&Login=Login",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "/www/login.asp",
+              "/etc/nvram.default",
+              "/sbin/httpd"
+            ]
+          },
+          {
+            "name": "verify_authenticated_request",
+            "description": "Request the login page after authentication to verify the session is accepted.",
+            "preconditions": [
+              "Login submission completed"
+            ],
+            "effect": "Confirms whether the authenticated request reaches the protected HTTP service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/login.asp",
+                  "port": 80,
+                  "host": "192.168.0.50",
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "/www/login.asp",
+              "/sbin/httpd"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          },
+          {
+            "kind": "http_last_body_not_contains",
+            "text": "login.cgi"
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 11.4,
+        "failed_action": "start_http_service",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/media"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/media"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/webroot"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 4,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/iproute"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 5,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 6,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc/upan"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc/upan"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 7,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/dev/pts"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/dev/pts"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_dirs",
+            "step_index": 8,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/ppp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/ppp"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "copy_runtime_trees",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/etc_ro",
+                "dst": "/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/etc_ro",
+              "dst": "/etc",
+              "files_after": 39
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "copy_runtime_trees",
+            "step_index": 1,
+            "step": {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/webroot_ro",
+                "dst": "/webroot"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/webroot_ro",
+              "dst": "/webroot",
+              "files_after": 419
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "install_qemu_arm_static",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_http_service",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/bin/httpd"
+                ],
+                "env": {
+                  "PATH": "/sbin:/bin:/usr/sbin:/usr/bin/"
+                }
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 89135,
+              "log": "/tmp/adapter-proc-77jkxcu1.log"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_http_service",
+            "step_index": 1,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "127.0.0.1"
+              }
+            },
+            "result": {
+              "ok": false,
+              "port": 80,
+              "error": "port timed out"
+            }
+          }
+        ],
+        "process_tails": [
+          {
+            "pid": 89135,
+            "returncode": -9,
+            "output": ""
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+      "repeated_signature": true,
+      "runtime_probe": {
+        "status": "profile_proposed",
+        "id": "probe-2f15ab6c0e",
+        "source": "runtime_probe_agent_v0",
+        "trigger": {
+          "fault_types": [
+            "waiting_port"
+          ],
+          "specialist": "NetworkExpert",
+          "blockers": [
+            {
+              "kind": "waiting_port",
+              "resource": "tcp:127.0.0.1:80",
+              "evidence": "port timed out"
+            }
+          ]
+        },
+        "evidence": [
+          "LAN address evidence: 192.168.0.50"
+        ],
+        "probe_steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.50/24"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/httpd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.50"
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "192.168.0.50"
+            }
+          }
+        ],
+        "notes": [
+          "LAN address evidence: 192.168.0.50",
+          "HTTP server listens on 192.168.0.50; wait_port/http_request need host=192.168.0.50."
+        ],
+        "host_assets": [],
+        "caveat": "deterministic rootfs-derived candidates; not verified ground truth",
+        "missing_critical_steps": []
+      },
+      "repair_change": {
+        "changed_fields": [],
+        "changed_actions": [],
+        "single_point": false
+      }
+    },
+    {
+      "round": 3,
+      "adapter": {
+        "name": "mango-http-bootstrap-auth",
+        "goal": "Start the main HTTP service, satisfy its runtime dependencies and admin authentication, then reach an authenticated request.",
+        "probe": [
+          {
+            "name": "check_httpd_binary",
+            "kind": "wait_path",
+            "args": {
+              "path": "/sbin/httpd",
+              "timeout": 5
+            }
+          },
+          {
+            "name": "check_httpd_pid_path",
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/run/httpd.pid",
+              "timeout": 5
+            }
+          },
+          {
+            "name": "check_login_page",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.asp",
+              "port": 80,
+              "host": "192.168.0.50",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_dirs",
+            "description": "Create the observed runtime directory and the HTTP daemon PID directory.",
+            "preconditions": [],
+            "effect": "Runtime directories exist for tmpfs and httpd PID file.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              }
+            ],
+            "evidence": [
+              "/tmp",
+              "/var/run/httpd.pid"
+            ]
+          },
+          {
+            "name": "bootstrap_nvram_defaults",
+            "description": "Copy the observed NVRAM defaults into the runtime configuration location used by the firmware.",
+            "preconditions": [
+              "Runtime directories prepared"
+            ],
+            "effect": "NVRAM defaults are available to the HTTP service and admin authentication.",
+            "steps": [
+              {
+                "kind": "copy_file",
+                "args": {
+                  "src": "/etc/nvram.default",
+                  "dst": "/var/etc/nvram.conf"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/nvram.default",
+              "/var/etc/nvram.conf"
+            ]
+          },
+          {
+            "name": "configure_lan_interface",
+            "description": "Create the dummy LAN interface matching the observed LAN address and netmask.",
+            "preconditions": [
+              "NVRAM defaults bootstrapped"
+            ],
+            "effect": "The HTTP service can bind to the configured LAN address.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.0.50/24"
+                }
+              }
+            ],
+            "evidence": [
+              "/etc/nvram.default",
+              "/etc/rc.d/rc.bridge"
+            ]
+          },
+          {
+            "name": "start_http_service",
+            "description": "Start the observed HTTP daemon after runtime dependencies are prepared.",
+            "preconditions": [
+              "Runtime directories prepared",
+              "NVRAM defaults bootstrapped",
+              "LAN interface configured"
+            ],
+            "effect": "The main HTTP service is running and listening on port 80.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/sbin/httpd"
+                  ],
+                  "env": {
+                    "PATH": "/bin:/sbin:/usr/bin:/usr/sbin:/etc/ath"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.0.50"
+                }
+              }
+            ],
+            "evidence": [
+              "/sbin/httpd",
+              "/sbin/rc",
+              "/var/run/httpd.pid",
+              "/etc/nvram.default"
+            ]
+          },
+          {
+            "name": "submit_encoded_login",
+            "description": "Submit the observed login form using the page-declared base64 encoding for login_name and login_pass.",
+            "preconditions": [
+              "HTTP service is running",
+              "Admin credentials are available from NVRAM defaults"
+            ],
+            "effect": "An authenticated HTTP session is established if the encoded credentials are accepted.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/login.cgi",
+                  "port": 80,
+                  "host": "192.168.0.50",
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "html_response_page=&login_name=YWRtaW4=&login_pass=&graph_id=&alert_id=&login_n=admin&log_pass=&graph_code=&Login=Login",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "/www/login.asp",
+              "/etc/nvram.default",
+              "/sbin/httpd"
+            ]
+          },
+          {
+            "name": "verify_authenticated_request",
+            "description": "Request the login page after authentication to verify the session is accepted.",
+            "preconditions": [
+              "Login submission completed"
+            ],
+            "effect": "Confirms whether the authenticated request reaches the protected HTTP service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/login.asp",
+                  "port": 80,
+                  "host": "192.168.0.50",
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "/www/login.asp",
+              "/sbin/httpd"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          },
+          {
+            "kind": "http_last_body_not_contains",
+            "text": "login.cgi"
+          }
+        ]
+      },
+      "duplicate_adapter": true
+    }
+  ],
+  "repair_history": [
+    {
+      "round": 1,
+      "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+      "failed_action": "start_http_service",
+      "status": "step_failed",
+      "repeated": false,
+      "runtime_probe": {
+        "id": "probe-2f15ab6c0e",
+        "fault_types": [
+          "waiting_port"
+        ],
+        "step_count": 4,
+        "missing_critical": 2,
+        "evidence": [
+          "LAN address evidence: 192.168.0.50"
+        ]
+      },
+      "repair_change": {
+        "changed_fields": [
+          "actions",
+          "probe"
+        ],
+        "changed_actions": [
+          "configure_lan_interface",
+          "start_http_service",
+          "submit_encoded_login",
+          "verify_authenticated_request"
+        ],
+        "single_point": false
+      }
+    },
+    {
+      "round": 2,
+      "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+      "failed_action": "start_http_service",
+      "status": "step_failed",
+      "repeated": true,
+      "runtime_probe": {
+        "id": "probe-2f15ab6c0e",
+        "fault_types": [
+          "waiting_port"
+        ],
+        "step_count": 4,
+        "missing_critical": 0,
+        "evidence": [
+          "LAN address evidence: 192.168.0.50"
+        ]
+      },
+      "repair_change": {
+        "changed_fields": [],
+        "changed_actions": [],
+        "single_point": false
+      }
+    },
+    {
+      "round": 3,
+      "duplicate_adapter": true
+    }
+  ]
+}

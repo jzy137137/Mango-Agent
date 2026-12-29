@@ -24,6 +24,13 @@ Tenda AC15 运行了严格 profile-less：
 
 ## 解释
 
+环境注意：本次 VM 上的 `/home/vboxuser/ac15-rootfs` 在运行前已带有此前
+profile 运行遗留的 `lib/libnvram_shim.so` 与 `dev/nvram`（本次命令没有
+加载 support profile/hints，但 rootfs 不是干净的 profile-less 资产）。
+因此这条结果只能证明当前 repair 在该 rootfs 状态下仍无法把 cfmd/socket
+和 httpd 启动起来，不能当作完全干净的 strict 负证据；真正重测 AC15
+strict 前需要一份未注入这些资产的干净 rootfs。
+
 AC15 的既有 `ac15-httpd` **support profile**（本次盲测明确禁用了它）包含
 `libnvram_shim.so`、`nvram` 资产以及“先启动 cfmd”的环境要求。当前 strict
 pipeline 通过 staged facts/runtime probe 已经识别到 `cfmd` 依赖，但 repair
