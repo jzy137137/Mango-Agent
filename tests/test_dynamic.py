@@ -705,6 +705,44 @@ class TestRunner(unittest.TestCase):
         self.assertEqual(sum(1 for r in SetupCrash.last.seen
                              if r["path"] != "/"), 1)
 
+    def test_auth_required_pre_request_continues_to_next_login_step(self):
+        class ChallengeSession(FakeSession):
+            logins = 0
+
+            def request(self, request, timeout=8.0):
+                self.seen.append(request)
+                if request["path"] == "/":
+                    return {"status": "no-crash", "exit": None, "signal": ""}
+                if request["path"] == "/login/Auth":
+                    ChallengeSession.logins += 1
+                    return {"status": ("auth-required"
+                                       if ChallengeSession.logins == 1
+                                       else "no-crash"),
+                            "exit": 0, "signal": "", "resp": "OK"}
+                return {"status": "no-crash", "exit": 0, "signal": "",
+                        "resp": "OK"}
+
+        seq = {"steps": [
+            {"method": "POST", "path": "/login/Auth",
+             "body": "username=admin&password=x"},
+            {"method": "POST", "path": "/login/Auth",
+             "body": "username=admin&password=x"},
+        ]}
+        with patch.object(dynamic_runner, "find_runtime",
+                          return_value=self.runtime()), \
+                patch.object(dynamic_runner, "ServiceSession",
+                             ChallengeSession):
+            ChallengeSession.start_ok = True
+            ChallengeSession.control = "no-crash"
+            result = dynamic_runner.run_queue(
+                self.report(), str(self.binary), pre_requests=seq,
+                max_payloads=1, log=lambda *_: None)
+        row = result["results"][0]["rows"][0]
+        self.assertEqual(row["result"]["status"], "no-crash")
+        self.assertEqual([item["result"]["status"]
+                          for item in row["pre_requests"]],
+                         ["auth-required", "no-crash"])
+
     def test_effect_file_confirms_command_execution(self):
         effect = self.folder / "pwned"
         with patch.object(dynamic_runner, "find_runtime", return_value=self.runtime()), \

@@ -2,6 +2,11 @@
 
 日期：2026-12-29。
 
+> **动态审计说明**：本页运行时的 `auto-loop.json` 未匹配 profile
+> （`environment.profile=null`），但结果文件早于新增的动态审计字段；按更新后的
+> validator，需用当前代码重跑并写出动态阶段审计后才能恢复正式 strict 标签。
+> 见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`。
+
 继续验证当前通用 pipeline 的跨固件能力，本轮对 **D-Link M32 A1 1.11B02**
 运行严格 profile-less 完整 pipeline：
 

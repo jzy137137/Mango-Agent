@@ -3,25 +3,39 @@
 日期：2026-12-28  
 目标：从“有 profile/hints 才能跑”走向“未见固件也能自己探测、修复并给可核查 dynamic verdict”。
 
+> **2026-12-29 严格口径审计更正**：本页历史段落把 pipeline metadata 的
+> `blind_evidence=true` 当作 strict profile-less，这是不成立的。
+> `--no-support-profile` 当时未传到动态阶段，`auto_loop` 仍按 binary SHA 匹配
+> support profile。审计结果：AC20 v33 的 14/14 个 auto-loop 使用
+> `ac20-httpd`，DIR-615 v3 的 2/2 使用 `dlink-dir615c2-303`，AC18 v3 的 36/36
+> 使用 `tenda-ac18-httpd`；这些均从 strict benchmark 撤回。DIR-825 v14 / M32 v1
+> 的 auto-loop `profile=null`，但结果缺动态审计字段，正式 strict 标签待重验。
+> 当前唯一通过新动态审计的有效 strict 是 AC18 true-strict v1：36 records /
+> 21 positive，truth tp 19/32 = 0.5938（另有 2 个 unlabeled），precision null。
+> 详见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md` 与
+> `docs/2026-12-29-AC18-TrueStrict-v1.md`。
+
 ## 0. 当前基线（必须保持，不许回退）
 
-- 全量测试：`Ran 770 tests / OK (skipped=4)`（AC18 strict 之后；设置
+- 全量测试：`Ran 782 tests / OK (skipped=4)`（strict 审计修复后；设置
   `MANGO_AC20_BINARY` 运行 MIPS harvester 检查；未设置时 skipped=5）
-- 6 case 回归：21/22 = 95.5%（Round 34 最终代码完整重跑通过，见 Round 22；
-  Round 29 对应 Round 21，Round 28 对应 Round 20，Round 27 对应 Round 19；
-  Round 21 的 M60 随机链波动见 Round 13）
-- 跨固件 strict profile-less 成功：AC20 v33（13 positive / 14 tested）、
-  DIR-825 v14（4/4）、DIR-615 v3（2/2）、M32 v1（2/2）、AC18 v3
-  （7 positive / 32 tested；首次 strict 全 36 队列）；汇总见
+- 6 case 回归：21/22 = 95.5%（2026-12-29 strict 审计和动态修复后的当前代码
+  完整重跑，6 个 `case_runner` 全部 rc=0，见
+  `docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`）
+- 严格口径审计后有效 strict：AC18 true-strict v1（21 positive / 32 tested；
+  truth tp 19 / fn 13 / recall 0.5938，2 个 truth 外 unlabeled）；AC20 v33、
+  DIR-615 v3、AC18 v3 已撤回，DIR-825 v14、M32 v1 待动态审计重验；汇总见
   `docs/2026-12-29-Cross-Firmware-Benchmark-v1.md`
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
   - M32：2 records / 1 positive（使用旧自动 hints）
   - Tenda AC18 `--no-auto-hints`：2 records / 0 positive，**dynamic_no_crash**（仍用了 runtime_profiles，不算严格的无 profile 盲测）
-  - Tenda AC18 strict v3（用户请求的新一轮测试）：36 records / 7 positive，
-    truth tested 32 / tp 7 / fn 25 / recall 0.2188 / precision null；2 个 truth
-    最终 control 为 no-listener；同时修复 external-service cfmd 重复启动，
-    见 `docs/2026-12-29-AC18-Strict-Blind-v1.md`。
+  - Tenda AC18 strict v3（旧）：**已撤回**，7/32 的 auto-loop 仍使用
+    `tenda-ac18-httpd` profile，并非 strict profile-less。
+  - Tenda AC18 true-strict v1（新）：36 records / 21 positive，truth tested 32 /
+    tp 19 / fn 13 / recall 0.5938 / precision null；2 个 truth 外 unlabeled；
+    所有动态 record 审计为 `dynamic_profile=null`、`dynamic_support_profile_enabled=false`。
+    见 `docs/2026-12-29-AC18-TrueStrict-v1.md`。
   - AC20 v4：11 records / 6 positive（全是 dynamic_crash，113.1s）——**用了 SHA 匹配的 ac20-httpd support_profile**，不是无 profile 盲测
   - AC20 clean profile-less v6 / v8 / v9 / v10 / v11 / v13 / v15：11 records /
     **7 positive**；metadata
@@ -334,7 +348,7 @@
   字段采集与 sscanf 控制字符分隔确认 `sub_48E628` 为 `dynamic_crash`，
   tested_truth 仍为 14，tp 13 / fn 1，precision 仍为 null。文档见 M4 /
   Round 9 文档。
-- **M5**：持续中。Round 22 6 case 21/22、`Ran 770 tests / OK (skipped=4)`；
+- **M5**：持续中。Round 22 6 case 21/22、`Ran 782 tests / OK (skipped=4)`；
   严格 profile-less 的有效
   accepted→dynamic 成功：AC20 v15/v19（truth 7/11 tested）、AC20 v20
   （truth 8/11 tested，recall 0.7273、precision null）、AC20 v21
@@ -349,13 +363,12 @@
   （`fromSetWirelessRepeat`、`sub_48E628`），recall 0.8571、precision null；
    Round 29 AC20 v33 测试 14 个 truth，tp 13 / fn 1（`fromSetWirelessRepeat`），
    recall 0.9286、precision null。
-   后续用户请求的新测试 AC18 strict v3 测试 32 个 truth，tp 7 / fn 25，
-   recall 0.2188、
-   precision null；2 个 truth 最终 control 为 no-listener（另按最终 control
-   有效口径为 30 / 7 / 0.2333）。这不是新的固件型号，而是 AC18 的首次严格
-   全 36 队列测试，旧 profile-assisted baseline 为 22/32 = 0.6875；对比和
-   cfmd 修复见 `docs/2026-12-29-AC18-Strict-Blind-v1.md` 与
-   `docs/2026-12-29-External-Service-CFMD-DoubleStart-Fix.md`。
+   后续 AC18 true-strict v1（strict 口径审计修正后）测试 32 个 truth，
+   tp 19 / fn 13，recall 0.5938、precision null；2 个 truth 外 unlabeled；
+   所有动态 record 审计 profile=null / enabled=false。旧 AC18 strict v3 的
+   7/32 因动态阶段使用 `tenda-ac18-httpd` profile 而撤回。旧 profile-assisted
+   baseline 为 22/32 = 0.6875；新结果少 3 个 truth。见
+   `docs/2026-12-29-AC18-TrueStrict-v1.md`。
   模型输出波动
   会导致部分运行停在
   discovery/repair；AC20 v12/v14/v16、v17/v18（discovery 截断）、M32 v13、
@@ -363,6 +376,8 @@
   replay 结果（AC20 8/11、DIR-825 4/4）与 strict blind 结果分开记录。
   后续继续做未见固件尝试，
   并把失败阶段/token 用时入表。
+  2026-12-29 动态 profile 审计更正：AC20 v33、DIR-615 v3、旧 AC18 v3 的
+  strict 标签撤回；当前有效 strict 以 AC18 true-strict v1 为准。
 
 Round 19 对 Round 10 之后累计改动做了完整 6 case 回归：21/22，全部
 case_runner rc=0，结束后无残留 80 监听；本轮未新增功能代码。

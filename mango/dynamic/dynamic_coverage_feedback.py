@@ -119,6 +119,7 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
     host = str(m.get("host") or "127.0.0.1")
     port = int(m.get("port") or 80)
     bootstrap_path = m.get("bootstrap_path")
+    pre_requests = m.get("pre_requests") or None
     timeout = float(m.get("timeout") or 8.0)
     if not rootfs or not binary:
         raise ValueError("coverage feedback 需要 dynamic.json 的 rootfs/binary")
@@ -181,7 +182,7 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
             base = dynamic_coverage.collect_for_request(
                 request, arch=arch, rootfs=rootfs, binary=binary, host=host,
                 port=port, bootstrap_path=bootstrap_path, timeout=timeout,
-                dfilter=dfilter)
+                dfilter=dfilter, pre_requests=pre_requests)
         except Exception as exc:                              # noqa: BLE001
             doc["error"] = repr(exc)
             document["chains"].append(doc)
@@ -232,7 +233,8 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                     got = dynamic_coverage.collect_for_request(
                         candidate, arch=arch, rootfs=rootfs, binary=binary,
                         host=host, port=port, bootstrap_path=bootstrap_path,
-                        timeout=timeout, dfilter=dfilter)
+                        timeout=timeout, dfilter=dfilter,
+                        pre_requests=pre_requests)
                 except Exception as exc:                       # noqa: BLE001
                     mutations.append({"fields": fields, "error": repr(exc)})
                     continue
@@ -269,7 +271,8 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                     got = dynamic_coverage.collect_for_request(
                         candidate, arch=arch, rootfs=rootfs, binary=binary,
                         host=host, port=port, bootstrap_path=bootstrap_path,
-                        timeout=timeout, dfilter=dfilter)
+                        timeout=timeout, dfilter=dfilter,
+                        pre_requests=pre_requests)
                 except Exception as exc:                      # noqa: BLE001
                     mutations.append({"type": variant.get("type"),
                                       "error": repr(exc)})
@@ -300,7 +303,8 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                     got = dynamic_coverage.collect_for_request(
                         candidate, arch=arch, rootfs=rootfs, binary=binary,
                         host=host, port=port, bootstrap_path=bootstrap_path,
-                        timeout=timeout, dfilter=dfilter)
+                        timeout=timeout, dfilter=dfilter,
+                        pre_requests=pre_requests)
                 except Exception as exc:                          # noqa: BLE001
                     doc["error"] = repr(exc)
                     break

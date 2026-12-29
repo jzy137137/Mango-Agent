@@ -1,4 +1,4 @@
-# 跨固件 benchmark v1（截至 2026-12-29）
+# 跨固件 benchmark v1（2026-12-29 严格口径审计后）
 
 日期：2026-12-29。
 
@@ -9,71 +9,93 @@
 --no-support-profile --no-runtime-profiles --no-auto-hints
 ```
 
-## strict profile-less 结果
+并且要求**动态阶段**也禁用 support profile。validator 现在会检查每个 record 的
+`dynamic_profile` / `dynamic_support_profile_enabled`，并拒绝声称 profile-less
+但缺失动态审计或实际匹配到 profile 的结果。旧结果没有这些字段，不能直接沿用
+strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`。
+
+## strict profile-less（当前有效）
 
 | 固件 | 结果 | truth tested / tp / fn | recall on tested | 证据 |
 |---|---|---|---|---|
-| Tenda AC20 | v33：14 records / 13 positive | 14 / 13 / 1 | 0.9286 | `docs/2026-12-29-AC20-Binary-Caller-Companions-And-Sscanf-Control-Escapes.md` |
-| D-Link DIR-825 Rev.B 2.10WWB01 | v14：4 / 4 | 4 / 4 / 0 | 1.0 | `docs/2026-12-29-DIR825-Strict-Blind-v14-Cross-Firmware.md` |
-| D-Link DIR-615 C2 3.03RUB21beta06 | v3：2 / 2 | 2 / 2 / 0 | 1.0 | `docs/2026-12-29-DIR615-Strict-Blind-v3-Success.md` |
-| D-Link M32 A1 1.11B02 | v1：2 / 2 | 2 / 2 / 0 | 1.0 | `docs/2026-12-29-M32-Strict-Blind-v1-Cross-Firmware.md` |
-| Tenda AC18 15.03.05.19 | v3：36 / 7 | 32 / 7 / 25 | 0.2188 | `docs/2026-12-29-AC18-Strict-Blind-v1.md` |
+| Tenda AC18 15.03.05.19 | true-strict v1：36 records / 21 positive（19 truth + 2 unlabeled） | 32 / 19 / 13 | **0.5938** | `docs/2026-12-29-AC18-TrueStrict-v1.md` |
 
-五个结果均为 accepted→dynamic_done、validator `blind_evidence=true`、
-`support_profile_used=false / runtime_profiles_used=0 / auto_hints_used=false`。
-所有 precision 都因无负例 truth 为 `null`；不把 positive 数量当对未测试
-truth 的 recall。
+- accepted → dynamic_done；validator `ok=true / warnings=[] / blind_evidence=true`
+- 36/36 record：`dynamic_profile=null`、`dynamic_support_profile_enabled=false`；
+  `dynamic_profiles_used=[]`、`profile_assisted=false`、`support_profile_used=false`、
+  `runtime_profiles_used=0`、`auto_hints_used=false`
+- 初始 dynamic 得 6 个 positive；后置 coverage feedback 对 30 个非 positive
+  report 运行，全部无错误，得到 15 个 coverage-only positive
+- 21 个 positive 中 2 个（`fromAdvSetMacMtuWan`、`sub_7343C`）不在 truth 名单；
+  不计入 truth recall。precision 仍因无负例 truth 为 `null`
+- 只有 `fromSetSysTime` 最终 control 为 `no-listener`；按最终 control 有效口径
+  为 tested 31 / tp 19 / recall 0.6129
+- 与旧 AC18 profile-assisted baseline（22/32 = 0.6875）相比少 3 个 truth：
+  `formSetIptv`、`formWifiWpsOOB`、`fromSetSysTime`；旧 baseline 也漏的另 10 个
+  truth，本轮同样漏
 
-AC18 v3 是首次 strict profile-less 全 36 队列复测（此前只做过 2 队列、使用
-runtime_profiles 的 blind heldout）。其 2 个 truth 函数最终 control 为
-`no-listener`，相关 4 条链均为 `dynamic_unverified`；按最终 control 有效口径
-为 tested 30 / tp 7 / recall 0.2333。主表保留 validator 的 32 作为保守分母，
-不把 no-listener 写成 no-crash。
+## 已撤回 / 待重新审计
 
-## 6 case 回归（auto_batch 路径，不等同 strict 新 pipeline）
+| 历史结果 | 历史数字 | 动态阶段证据 | 当前状态 |
+|---|---|---|---|
+| AC20 v33 | 14 / 13，recall 0.9286 | 14/14 个 auto-loop 使用 `ac20-httpd` | **撤回**：不是 profile-less |
+| DIR-615 C2 v3 | 2 / 2 | 2/2 个 auto-loop 使用 `dlink-dir615c2-303` | **撤回**：不是 profile-less |
+| AC18 v3 | 36 / 7，recall 0.2188 | 36/36 个 auto-loop 使用 `tenda-ac18-httpd` | **撤回**：由 true-strict v1 取代 |
+| DIR-825 Rev.B v14 | 4 / 4 | 4/4 个 auto-loop `profile=null` | 待用动态审计字段重跑后恢复 |
+| M32 v1 | 2 / 2 | 2/2 个 auto-loop `profile=null` | 待用动态审计字段重跑后恢复 |
+
+旧 run 的 `blind_evidence=true` 只核对了 discovery/composer 元数据，没有核对
+动态阶段，因此不能作为有效 strict 证明。具体路径和计数见
+`docs/evidence/2026-12-29-strict-profile-audit-correction/auto-loop-profiles.json`。
+
+## 6 case 回归（case_runner/auto_batch，与 strict 新 pipeline 分开）
 
 | 回归 | 结果 |
 |---|---|
-| Round 22（当前代码，pipeline 临时文件清理后） | 21/22，全部 `case_runner rc=0`，仅 DIR-816L `sub_40f700` |
-| 全量测试（AC18 strict 之后） | `Ran 770 tests / OK (skipped=4)`（设置 `MANGO_AC20_BINARY`；未设置时 skipped=5） |
+| 当前代码（strict 审计和动态修复后） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`；Edimax 26 个 truth 外 tool-only positive |
+| 全量测试 | `Ran 782 tests / OK (skipped=4)`（设置 `MANGO_AC20_BINARY`；未设置时 skipped=5） |
 
-证据：`docs/2026-12-29-Six-Case-Regression-Round22.md`。
+证据：`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`。M32 case 初次失败是
+rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从审核过的
+`rootfs.clean-restored-20261228` 恢复 `da9265…` 后 rc=0、2/2；不是当前代码回归。
 
-## 有效负证据 / 待继续
+## 其他负证据 / 待继续
 
-- **Tenda AC15 strict v2（Round 36）**：原“缺 nvram”结论已作废；
-  Windows staging 丢失可执行位和 `libz.so.1` soname。Round 39 恢复后
-  cfmd 可启动并产生 `/var/cfm_socket`，httpd 日志声明监听 192.168.0.1，
-  但 wait_port 仍超时且 cfmd 日志含 segv/reboot；仍未到 dynamic。见
+- **Tenda AC15 strict v4**：干净 rootfs + `libz.so.1` 后 cfmd 可启动并产生
+  `/var/cfm_socket`，httpd 日志出现监听 `192.168.0.1`，但 `wait_port` 仍超时，
+  cfmd 日志反复 segv/reboot；仍未到 dynamic。见
   `docs/2026-12-29-AC15-Strict-Blind-v4-Clean-Partial.md`。
-- **DIR-615 strict v1 与 AC15 strict v1**：因 VM 磁盘 100% 满、0 字节
-  adapter 写入和旧 root-owned result 残留而无效，已更正；
-  DIR-615 v3 已成功 2/2。
-- **M60 strict v1 探索**：本地 staging rootfs 由 VM tar 重建，且 M60 需要
-  专门 harness；repair 停在 `start_httpd_service` / `reach_authenticated_request`，
-  不计入当前 benchmark 的干净结果。
-- **R32 strict v1**：本机缺 rootfs，staged discovery 得到 0 文件，未形成
-  固件结论。
+- **DIR-615 v1 / AC15 v1**：因 VM 磁盘满、0 字节 adapter 写入和旧 result 残留
+  无效；后续 DIR-615 的历史 v3 又在审计中因 profile 泄漏撤回。
+- **M60 strict v1**：本地 staging rootfs 由 VM tar 重建且需要专门 harness；
+  repair 停在 `start_httpd_service` / `reach_authenticated_request`，不计入干净
+  结果。
+- **R32 strict v1**：本机缺 rootfs，staged discovery 得到 0 文件，未形成固件结论。
 
 ## 已证明的通用机制
 
-- 盲测开关与 metadata/validator 的 profile-assisted 区分；
-- staged facts 驱动的 host/bootstrap/adapter discovery；
-- 失败驱动 runtime probe、repair loop、accepted adapter；
-- qemu 自动补齐、proc/sys 挂载、report 间服务重启、崩溃后强制重启；
+- 动态阶段的 support profile 禁用、record 审计与 validator 拒绝（本轮修正）；
+- staged facts 驱动的 host/bootstrap/adapter discovery、失败驱动 runtime probe 和
+  accepted adapter；
+- accepted adapter 保持在线时的后置 coverage feedback pass，复用已准备的
+  `/etc`、`/webroot`、cfmd socket；
+- coverage 在独立 traced service 上 replay 登录 pre-requests；probe bootstrap +
+  action login 合并，中间 `auth-required` 可继续到下一步；
+- 首轮 dynamic 已有 crash positive 时不被 no-listener retry 覆盖；
+- qemu 自动补齐、proc/sys 挂载、report 间服务重启；
+- 外部服务已有 cfmd socket 时不再重复启动 cfmd；退出时清理 rootfs 内进程；
 - 远端 adapter/result 的 sudo 清理与空写入快速失败；
-- 外部服务已有 cfmd socket 时不再重复启动 cfmd（AC18 v3 修复）；
 - 裸 httpd 的 `-h <www> -p <port>` 失败回退；
-- 页面 JS 字段、sscanf 形状/控制字符、caller endpoint、MIPS caller
-  字面量字段采集、review 候选动态验证。
+- 页面 JS 字段、sscanf 形状/控制字符、caller endpoint、MIPS caller 字面量字段
+  采集、review 候选动态验证。
 
 ## 仍未完成
 
-- 通用 cfmd/nvram/mtd runtime 干预（AC15 有效负证据暴露的缺口）；
-- strict 外部服务路径在目标崩溃后出现 no-listener/unverified 时的后续控制与
-  判词策略（AC18 v3 留下 2 个这样的 truth 函数）；
-- 崩溃重启后的 cfmd 进程清理（当前只清新 listener）；
+- 用当前严格代码重新验证 AC20、DIR-615、DIR-825、M32，恢复或撤回其 strict
+  标签；
+- true-strict AC18 仍比旧 profile-assisted baseline 少 3 个 truth；这 3 个和
+  其余漏报需要继续做通用静态/动态增强；
 - 负例 truth 集 → 实际 precision；
-- 更多架构的 caller/字段采集与更多未见固件；
+- 通用 cfmd/nvram/mtd runtime 干预（AC15 仍是缺口）；
 - M60 等需要专门认证/服务 harness 的固件通用化；
-- AC20 C0004 的 truth 标签/版本审计（不作为当前通用性阻塞）。
+- 更多架构的 caller/字段采集和更多完全未分析的固件。

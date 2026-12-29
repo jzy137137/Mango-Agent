@@ -2,6 +2,16 @@
 
 日期：2026-12-29。
 
+> **2026-12-29 动态 profile 审计更正**：本页“AC20 strict-blind v24–v33”、
+> “至少一台无 profile 无 hints”与 AC20 当前覆盖表的 strict 口径均不成立。
+> 这些运行的 dynamic auto-loop 仍匹配了 `ac20-httpd` support profile（v33 的
+> 14/14 个 auto-loop 均有该 profile）；`--no-support-profile` 当时未传到
+> `new_firmware_runner`。AC20 v33 的 13/14 recall 只能作为 profile-assisted
+> 结果，不能作为 strict benchmark。当前通过新动态审计的有效 strict 是
+> `docs/2026-12-29-AC18-TrueStrict-v1.md`（21 positive / truth tp 19 of 32）。
+> 本页下方 Round 29 的 6 case 结论是当时代码的回归，不是这轮动态修复后的
+> 重新验证。
+
 本文件在 Round 30/30 结束时，把长期目标的每一项与可复核证据、未完成项对齐。
 结论：**长期目标仍未完全完成**；AC20 strict-blind 当前覆盖 14/19 truth，
 13 个动态确认，1 个 tested miss（C0004），5 个未测试，precision 因无负例

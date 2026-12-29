@@ -7,6 +7,7 @@ a coverage signal, not taint proof; normal dynamic verdicts stay unchanged.
 """
 from __future__ import annotations
 
+import http.client
 import os
 import re
 import subprocess
@@ -33,10 +34,61 @@ def coverage_command(runtime: dict, startup_args, trace_path: str,
     return cmd
 
 
+def _send_pre_requests(sequence, request, *, host, port, timeout, cookie=""):
+    """Replay a validated pre-request sequence on a fresh traced service.
+
+    Coverage runs each candidate against its own traced service, so cookies
+    obtained by the initial dynamic pass do not exist here.  Replaying the
+    accepted auth sequence (for example a Tenda /login/Auth POST) restores the
+    authenticated state before the target payload is sent.
+    """
+    from mango.dynamic import dynamic_pre_requests
+    jar = {}
+    for part in str(cookie or "").split(";"):
+        if "=" in part:
+            name, value = part.strip().split("=", 1)
+            jar[name] = value
+    try:
+        steps = dynamic_pre_requests.build_requests(
+            sequence, request, host=host, port=int(port))
+    except Exception as exc:                              # noqa: BLE001
+        return False, f"pre-request build failed: {type(exc).__name__}: {exc}", ""
+    for step in steps:
+        headers = dict(step.get("headers") or {})
+        headers = {key: value for key, value in headers.items()
+                   if key.lower() not in ("content-length", "cookie")}
+        if jar:
+            headers["Cookie"] = "; ".join(
+                f"{name}={value}" for name, value in jar.items())
+        connection = http.client.HTTPConnection(
+            host, int(port), timeout=timeout)
+        try:
+            body = step.get("body")
+            connection.request(
+                str(step.get("method") or "POST"),
+                str(step.get("path") or "/"),
+                body=body if body else None, headers=headers)
+            response = connection.getresponse()
+            for header in response.msg.get_all("Set-Cookie") or []:
+                pair = header.split(";", 1)[0].strip()
+                if "=" in pair:
+                    name, value = pair.split("=", 1)
+                    jar[name] = value
+            response.read(1024)
+        except Exception as exc:                          # noqa: BLE001
+            return False, (f"pre-request {step.get('method')} "
+                           f"{step.get('path')} failed: "
+                           f"{type(exc).__name__}: {exc}"), ""
+        finally:
+            connection.close()
+    return True, "", "; ".join(f"{name}={value}" for name, value in jar.items())
+
+
 def collect_for_request(request: dict, *, arch: str, rootfs: str, binary: str,
                         host: str, port: int, bootstrap_path: str | None = None,
                         timeout: float = 4.0, ready_timeout: float = 15.0,
                         dfilter: str | None = None, startup_args=None,
+                        pre_requests=None,
                         log=print) -> dict:
     """Collect unique executed PCs for one request; does not alter verdicts.
 
@@ -77,6 +129,20 @@ def collect_for_request(request: dict, *, arch: str, rootfs: str, binary: str,
             if not ready:
                 result["error"] = ready_error or "服务未就绪"
                 return result
+            if pre_requests:
+                ok, error, cookie = _send_pre_requests(
+                    pre_requests, request, host=host, port=port,
+                    timeout=timeout, cookie=cookie)
+                if not ok:
+                    result["error"] = error
+                    return result
+            seed_cookie = ""
+            for key, value in (request.get("headers") or {}).items():
+                if str(key).lower() == "cookie":
+                    seed_cookie = str(value)
+                    break
+            if seed_cookie:
+                cookie = "; ".join(part for part in (cookie, seed_cookie) if part)
             sent, send_error = offset_probe._send_payload(
                 request, host, port, cookie, timeout)
             result["sent"] = bool(sent)

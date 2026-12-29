@@ -45,6 +45,39 @@ def _record(function="f", *, status="positive", crash=1, no_crash=0):
         "positive_chains": ([{"chain_index": 0, "function": function,
                               "verdict": "dynamic_crash"}] if crash else []),
         "dynamic_ran": True,
+        "dynamic_profile": None,
+        "dynamic_support_profile_enabled": False,
+        "coverage_ran": False,
+        "coverage_positive_chains": [],
+    }
+
+
+def _strict_meta(**overrides):
+    meta = {
+        "support_profile_used": False,
+        "runtime_profiles_used": 0,
+        "profile_assisted": False,
+        "auto_hints_used": False,
+        "hints": 0,
+        "hints_source": None,
+        "dynamic_support_profile_enabled": False,
+        "dynamic_profiles_used": [],
+    }
+    meta.update(overrides)
+    return meta
+
+
+def _pipeline_result(records, **meta_overrides):
+    positive = [record["function"] for record in records
+                if record.get("status") == "positive"]
+    return {
+        "schema": "mango-new-firmware/1",
+        "stage": "dynamic_done",
+        "records": records,
+        "positive_functions": positive,
+        "record_count": len(records),
+        "positive_count": len(positive),
+        "pipeline": _strict_meta(**meta_overrides),
     }
 
 
@@ -95,16 +128,45 @@ class TestDynamicEvidenceValidator(unittest.TestCase):
 
 
 class TestPipelineEvidenceValidator(unittest.TestCase):
-    def test_real_strict_blind_v6_evidence_is_blind_and_valid(self):
-        run = (Path(__file__).resolve().parents[1] / "docs" / "evidence"
-               / "2026-12-28-ac20-strictblind-clean-v6")
-        report = validate_path(run)
+    def test_strict_pipeline_with_dynamic_audit_is_blind_and_valid(self):
+        report = validate_pipeline_result(_pipeline_result([_record()]))
         self.assertTrue(report["ok"], report["errors"])
         checked = report["checked"]
         self.assertTrue(checked["blind_evidence"])
         self.assertFalse(checked["profile_assisted"])
         self.assertEqual(checked["runtime_profiles_used"], 0)
         self.assertFalse(checked["auto_hints_used"])
+        self.assertIs(checked["dynamic_support_profile_enabled"], False)
+
+    def test_strict_pipeline_without_dynamic_audit_is_rejected(self):
+        result = _pipeline_result([_record()])
+        result["records"][0].pop("dynamic_support_profile_enabled")
+        report = validate_pipeline_result(result)
+        self.assertFalse(report["ok"])
+        self.assertTrue(any("lacks proof" in error
+                            for error in report["errors"]))
+
+    def test_strict_pipeline_with_dynamic_profile_leak_is_rejected(self):
+        result = _pipeline_result([_record()])
+        result["records"][0]["dynamic_profile"] = "ac20-httpd"
+        result["records"][0]["dynamic_support_profile_enabled"] = True
+        report = validate_pipeline_result(result)
+        self.assertFalse(report["ok"])
+        self.assertTrue(any("used dynamic support profile" in error
+                            for error in report["errors"]))
+
+    def test_coverage_positive_is_valid_and_counted_by_truth(self):
+        record = _record("a", status="positive", crash=0, no_crash=1)
+        record["coverage_ran"] = True
+        record["coverage_positive_chains"] = [{
+            "chain_index": 0, "function": "a",
+            "verdict": "coverage_crash", "source": "coverage_feedback"}]
+        record["positive_chains"] = list(record["coverage_positive_chains"])
+        report = validate_pipeline_result(_pipeline_result([record]))
+        self.assertTrue(report["ok"], report["errors"])
+        metrics = evaluate_truth([record], {"functions": {"a": []}})
+        self.assertEqual(metrics["tp"], 1)
+        self.assertEqual(metrics["recall"], 1.0)
 
     def test_profile_flag_mismatch_is_rejected(self):
         result = {

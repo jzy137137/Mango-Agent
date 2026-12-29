@@ -153,6 +153,28 @@ class TestAutoLoop(unittest.TestCase):
             fb.assert_not_called()
             self.assertEqual(result["status"], "no_positive")
 
+    def test_disabled_support_profile_is_not_matched_and_is_audited(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "dynamic.json").write_text(json.dumps({
+                "measurements": {"rootfs": tmp, "host": "127.0.0.1", "port": 80},
+                "results": []}), encoding="utf-8")
+            with mock.patch.object(auto_loop.runtime_env, "ensure_proc_mounts"), \
+                    mock.patch.object(auto_loop.runtime_env,
+                                      "detect_requirements", return_value=[]), \
+                    mock.patch.object(auto_loop.runtime_env, "qemu_env",
+                                      return_value={}), \
+                    mock.patch.object(auto_loop.support_profiles,
+                                      "match_profile",
+                                      side_effect=AssertionError(
+                                          "profile matching must be disabled")):
+                result = auto_loop.run_for_folder(
+                    folder, rootfs=tmp,
+                    dynamic_kwargs={"external_service": True},
+                    use_support_profile=False, log=lambda *a: None)
+            self.assertIs(result["environment"]["support_profile_enabled"], False)
+            self.assertIsNone(result["environment"]["profile"])
+
     def test_external_service_with_ready_cfmd_socket_does_not_start_cfmd(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -298,6 +320,50 @@ class TestAutoLoop(unittest.TestCase):
             self.assertEqual(len(calls), 2)
             self.assertEqual(result["environment"]["env_retries"], 1)
             self.assertEqual(result["status"], "positive")
+
+    def test_positive_first_pass_is_not_overwritten_by_env_retry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            calls = []
+
+            def fake_dynamic_run(folder_arg, **kwargs):
+                calls.append(1)
+                doc = {
+                    "measurements": {"rootfs": tmp, "host": "127.0.0.1",
+                                     "port": 80},
+                    "control": {"status": "no-crash"},
+                    "verdicts": {"dynamic_crash": 1,
+                                 "dynamic_unverified": 1},
+                    "results": [
+                        {"chain_index": 0, "function": "f",
+                         "verdict": "dynamic_crash",
+                         "rows": [{"result": {"status": "crash"}}]},
+                        {"chain_index": 1, "function": "f",
+                         "verdict": "dynamic_unverified",
+                         "rows": [{"result": {"status": "no-listener"}}]},
+                    ],
+                }
+                Path(folder_arg, "dynamic.json").write_text(json.dumps(doc))
+                return doc
+
+            with mock.patch.object(auto_loop.runtime_env, "ensure_proc_mounts"), \
+                    mock.patch.object(auto_loop.runtime_env,
+                                      "detect_requirements", return_value=[]), \
+                    mock.patch.object(auto_loop.runtime_env, "qemu_env",
+                                      return_value={}), \
+                    mock.patch.object(auto_loop.dynamic_coverage_feedback,
+                                      "run_for_folder") as fb, \
+                    mock.patch.object(dynamic_runner, "run_for_folder",
+                                      fake_dynamic_run):
+                result = auto_loop.run_for_folder(
+                    folder, rootfs=tmp, run_dynamic=True,
+                    host="127.0.0.1",
+                    dynamic_kwargs={"external_service": True},
+                    log=lambda *a: None)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(result["status"], "positive")
+            self.assertTrue(result["environment"]["env_broken_initial"])
+            fb.assert_not_called()
 
     def test_dynamic_needs_env_retry_detects_no_listener(self):
         self.assertTrue(auto_loop._dynamic_needs_env_retry(

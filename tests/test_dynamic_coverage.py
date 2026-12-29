@@ -63,6 +63,43 @@ class TestDynamicCoverage(unittest.TestCase):
         self.assertTrue(result["ok"])
         kill_guest.assert_called_once_with("/bin/webs")
 
+    def test_collect_for_request_replays_pre_requests_and_merges_cookie(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "tmp").mkdir()
+            runtime = {
+                "root": str(root), "qemu": str(root / ".mango_qemu"),
+                "guest_qemu": "/.mango_qemu", "guest_bin": "/bin/webs",
+                "env": {},
+            }
+            proc = mock.Mock()
+            proc.poll.return_value = None
+            with mock.patch.object(dynamic_bof_offset, "prepare_runtime",
+                                   return_value=(runtime, "")), \
+                    mock.patch.object(dynamic_bof_offset, "_wait_service",
+                                      return_value=(True, "bootstrap=1", "")), \
+                    mock.patch.object(cov, "_send_pre_requests",
+                                      return_value=(True, "",
+                                                    "bootstrap=1; auth=1")) as pre, \
+                    mock.patch.object(dynamic_bof_offset, "_send_payload",
+                                      return_value=(True, "")) as send, \
+                    mock.patch.object(dynamic_bof_offset, "_kill"), \
+                    mock.patch.object(dynamic_runner, "_kill_guest"), \
+                    mock.patch.object(cov.subprocess, "Popen",
+                                      return_value=proc), \
+                    mock.patch.object(cov.time, "sleep"):
+                result = cov.collect_for_request(
+                    {"method": "GET", "path": "/"}, arch="mipsel",
+                    rootfs=str(root), binary="/bin/webs",
+                    host="127.0.0.1", port=80, timeout=0.1,
+                    startup_args=[], pre_requests={"steps": [{"method": "POST",
+                                                              "path": "/login"}]})
+        self.assertTrue(result["ok"])
+        pre.assert_called_once()
+        cookie = send.call_args.args[3]
+        self.assertIn("bootstrap=1", cookie)
+        self.assertIn("auth=1", cookie)
+
 
 if __name__ == "__main__":
     unittest.main()

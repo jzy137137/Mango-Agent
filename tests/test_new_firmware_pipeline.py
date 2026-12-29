@@ -219,6 +219,22 @@ class TestSSHPipeline(unittest.TestCase):
             self.assertTrue((tmp / "out" / "accepted-adapter.json").is_file())
             self.assertTrue((tmp / "out" / "result.json").is_file())
 
+    def test_remote_dynamic_forwards_strict_and_coverage_flags(self):
+        fake_remote = FakeRemote()
+        pipeline._remote_dynamic(
+            fake_remote, remote_rootfs="/remote/rootfs",
+            reports="/remote/reports", binary="/remote/rootfs/httpd",
+            accepted_adapter={"actions": []}, remote_repo="/remote/repo",
+            password="pw", host="127.0.0.1", port=80, arch="arm",
+            timeout=4.0, max_payloads=6, auto_endpoint=True,
+            dynamic_timeout=300, use_support_profile=False,
+            coverage_feedback=True, log=lambda *a: None)
+        self.assertTrue(any(
+            "mango.dynamic.new_firmware_runner" in s
+            and "--no-support-profile" in s
+            and "--coverage-feedback" in s
+            for s in fake_remote.calls))
+
     def test_remote_attempt_runs_adapter_executor_with_snapshot(self):
         fake_remote = FakeRemote()
         attempt = pipeline._make_remote_attempt(

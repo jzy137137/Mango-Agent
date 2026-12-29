@@ -7,6 +7,12 @@
 
 日期：2026-12-28。
 
+> **2026-12-29 动态审计说明**：本页 M32 运行的 auto-loop
+> `environment.profile=null`（最近 strict v1 的 2 个 auto-loop 也是 null），
+> 但结果文件早于新增的动态 profile 审计字段。严格标签需用当前代码重跑并
+> 输出 `dynamic_profile=null` / `dynamic_support_profile_enabled=false` 后才
+> 能恢复。见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`。
+
 > **Round 13 update**：已在当前 repo 代码（显式 DHMAPI Login detection +
 > dhmapi_without_login/API-AUTH 支持）上用 clean rootfs 复现 v8，同样
 > strict profile-less accepted→dynamic_done（2 records / 1 positive / 47.0s）。

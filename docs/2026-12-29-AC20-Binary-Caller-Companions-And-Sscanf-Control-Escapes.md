@@ -2,6 +2,13 @@
 
 日期：2026-12-29。
 
+> **动态 profile 审计更正**：本页的 pipeline metadata 虽写 profile-less，但其 report
+> 目录的 14 个 `auto-loop.json` 均显示动态阶段匹配了 `ac20-httpd` support profile。
+> `--no-support-profile` 当时没有传到 `new_firmware_runner` / `auto_loop`。因此这组
+> 14/13 数字不是 strict profile-less 结果，已从 benchmark 撤回，需用真正禁用动态
+> profile 的 pipeline 重跑。见
+> `docs/2026-12-29-Strict-Profile-Audit-Correction.md`。
+
 ## 结果
 
 AC20 在严格盲测参数

@@ -2,6 +2,13 @@
 
 日期：2026-12-29。
 
+> **动态 profile 审计更正**：本页的 pipeline metadata 虽写 profile-less，但其 report
+> 目录的 2 个 `auto-loop.json` 均显示动态阶段匹配了
+> `dlink-dir615c2-303` support profile。`--no-support-profile` 当时没有传到
+> `new_firmware_runner` / `auto_loop`。因此这组 2/2 数字不是 strict profile-less
+> 结果，已从 benchmark 撤回，需用真正禁用动态 profile 的 pipeline 重跑。见
+> `docs/2026-12-29-Strict-Profile-Audit-Correction.md`。
+
 在修复 VM 磁盘满和远端 adapter/result 临时文件问题后，用当前通用代码对
 D-Link DIR-615 C2 3.03RUB21beta06 运行严格 profile-less 完整 pipeline：
 

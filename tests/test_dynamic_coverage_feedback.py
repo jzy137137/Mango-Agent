@@ -65,6 +65,39 @@ class TestCoverageFeedback(unittest.TestCase):
             self.assertIn("strategy_order", chain)
             self.assertTrue((folder / "coverage-feedback.json").is_file())
 
+    def test_pre_requests_are_forwarded_to_coverage_collector(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            req = {"param": "x", "value": "A" * 64,
+                   "body": "x=" + "A" * 64, "channel": "form",
+                   "method": "POST",
+                   "headers": {"Content-Type": "application/x-www-form-urlencoded"}}
+            sequence = {"steps": [{"method": "POST", "path": "/login/Auth",
+                                   "body": "username=admin&password=x"}]}
+            dynamic = {
+                "measurements": {"rootfs": tmp, "binary": "httpd",
+                                 "arch": "armel", "host": "127.0.0.1",
+                                 "port": 80, "pre_requests": sequence},
+                "results": [{"function": "formTest", "chain_index": 0,
+                             "verdict": "dynamic_no_crash",
+                             "sink_category": "bof", "source_param": "x",
+                             "rows": [{"req": req}]}],
+            }
+            (folder / "dynamic.json").write_text(json.dumps(dynamic),
+                                                 encoding="utf-8")
+            seen = []
+
+            def fake_collect(request, **kwargs):
+                seen.append(kwargs.get("pre_requests"))
+                return {"ok": True, "pcs": {1}, "exit": None}
+
+            with mock.patch.object(cf.dynamic_coverage, "collect_for_request",
+                                   side_effect=fake_collect):
+                cf.run_for_folder(folder, max_rounds=0, max_length=64,
+                                  dfilter=None, log=lambda *a: None)
+            self.assertTrue(seen)
+            self.assertTrue(all(item == sequence for item in seen))
+
     def test_no_new_coverage_stops_extension(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

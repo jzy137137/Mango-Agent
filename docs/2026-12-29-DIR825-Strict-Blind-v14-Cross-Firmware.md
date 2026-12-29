@@ -2,6 +2,11 @@
 
 日期：2026-12-29。
 
+> **动态审计说明**：本页运行时的 `auto-loop.json` 未匹配 profile
+> （`environment.profile=null`），但结果文件早于新增的动态审计字段；按更新后的
+> validator，需用当前代码重跑并写出动态阶段审计后才能恢复正式 strict 标签。
+> 见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`。
+
 用户要求不要把注意力过度集中在 AC20，要验证固件通用性。本轮用与 AC20 相同的
 当前代码，在另一台固件 **D-Link DIR-825 Rev.B 2.10WWB01** 上执行严格
 profile-less 完整 pipeline：

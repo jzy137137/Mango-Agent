@@ -264,6 +264,101 @@ class TestLiveRunner(unittest.TestCase):
         self.assertEqual(restart.call_count, 1)
         self.assertEqual(result["service_restarts"][0]["before_folder"], "b")
 
+    def test_live_runner_passes_profile_disable_into_auto_loop(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root = tmp / "rootfs"
+            root.mkdir()
+            reports = tmp / "reports"
+            (reports / "f").mkdir(parents=True)
+            (reports / "f" / "report.json").write_text(json.dumps(
+                {"function": "f", "dynamic_queue": [{}]}), encoding="utf-8")
+            adapter = tmp / "adapter.json"
+            adapter.write_text('{"actions": []}', encoding="utf-8")
+            captured = {}
+
+            def fake_run_for_folder(folder, **kw):
+                captured.update(kw)
+                return {"status": "no_positive", "dynamic_verdicts": {},
+                        "positive_chains": [], "dynamic_ran": True,
+                        "environment": {"profile": None,
+                                        "support_profile_enabled": False}}
+
+            with patch.object(new_firmware_runner.auto_loop, "run_for_folder",
+                              fake_run_for_folder), \
+                    patch.object(new_firmware_runner, "_service_reachable",
+                                 return_value=True), \
+                    patch.object(new_firmware_runner,
+                                 "_cleanup_repaired_service"), \
+                    patch.object(new_firmware_runner,
+                                 "_terminate_rootfs_processes"), \
+                    patch.object(new_firmware_runner, "_cleanup_rootfs_mounts"):
+                result = new_firmware_runner.run_new_firmware_live(
+                    str(root), str(reports), str(root / "httpd"), str(adapter),
+                    use_support_profile=False, log=lambda *a: None)
+            self.assertIs(captured["use_support_profile"], False)
+            self.assertIs(result["dynamic_support_profile_enabled"], False)
+            self.assertEqual(result["dynamic_profiles_used"], [])
+            self.assertIs(result["records"][0]
+                          ["dynamic_support_profile_enabled"], False)
+
+    def test_live_runner_coverage_pass_adds_positive(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root = tmp / "rootfs"
+            root.mkdir()
+            reports = tmp / "reports"
+            (reports / "f").mkdir(parents=True)
+            (reports / "f" / "report.json").write_text(json.dumps(
+                {"function": "f", "dynamic_queue": [{}]}), encoding="utf-8")
+            (reports / "f" / "dynamic.json").write_text(json.dumps({
+                "measurements": {"rootfs": str(root), "host": "127.0.0.1",
+                                 "port": 80},
+                "results": []}), encoding="utf-8")
+            adapter = tmp / "adapter.json"
+            adapter.write_text('{"actions": []}', encoding="utf-8")
+
+            def fake_run_for_folder(folder, **kw):
+                return {"status": "no_positive",
+                        "dynamic_verdicts": {"dynamic_no_crash": 1},
+                        "positive_chains": [], "dynamic_ran": True,
+                        "environment": {"profile": None,
+                                        "support_profile_enabled": False}}
+
+            coverage_calls = []
+
+            def fake_coverage(folder, **kw):
+                coverage_calls.append((folder, kw))
+                return {"positive_chains": [{"chain_index": 0,
+                                              "function": "f"}]}
+
+            with patch.object(new_firmware_runner.auto_loop, "run_for_folder",
+                              fake_run_for_folder), \
+                    patch.object(new_firmware_runner, "_service_reachable",
+                                 return_value=True), \
+                    patch.object(new_firmware_runner,
+                                 "_cleanup_repaired_service"), \
+                    patch.object(new_firmware_runner,
+                                 "_terminate_rootfs_processes"), \
+                    patch.object(new_firmware_runner, "_cleanup_rootfs_mounts"), \
+                    patch.object(new_firmware_runner.auto_loop, "infer_dfilter",
+                                 return_value=None), \
+                    patch("mango.dynamic.dynamic_coverage_feedback."
+                          "run_for_folder", fake_coverage):
+                result = new_firmware_runner.run_new_firmware_live(
+                    str(root), str(reports), str(root / "httpd"), str(adapter),
+                    use_support_profile=False, coverage_feedback=True,
+                    log=lambda *a: None)
+            self.assertEqual(result["positive_count"], 1)
+            self.assertEqual(result["coverage_feedback"]["folders_attempted"], 1)
+            self.assertEqual(result["coverage_feedback"]["positive_functions"],
+                             ["f"])
+            record = result["records"][0]
+            self.assertEqual(record["status"], "positive")
+            self.assertEqual(record["coverage_positive_chains"][0]["verdict"],
+                             "coverage_crash")
+            self.assertEqual(coverage_calls[0][1]["sink_categories"], ("bof",))
+
 
 class TestAdapterHostPort(unittest.TestCase):
     def test_restart_safe_adapter_uses_main_start_action(self):
@@ -376,6 +471,28 @@ class TestAdapterHostPort(unittest.TestCase):
         self.assertEqual(pre["scope"], "chain")
         self.assertEqual(pre["steps"][0]["path"], "/DHMAPI/")
         self.assertEqual(pre["steps"][0]["dhmapi_without_login"], "Login")
+
+    def test_auth_pre_requests_use_probe_bootstrap_and_action_login(self):
+        adapter = {
+            "probe": [
+                {"kind": "http_request",
+                 "args": {"method": "GET", "path": "/"}},
+                {"kind": "http_request",
+                 "args": {"method": "POST", "path": "/login/Auth",
+                          "body": "username=admin&password=x"}},
+            ],
+            "actions": [{"name": "authenticate_admin", "steps": [
+                {"kind": "http_request",
+                 "args": {"method": "POST", "path": "/login/Auth",
+                          "body": "username=admin&password=x"}}]}],
+        }
+        pre = new_firmware_runner._accepted_auth_pre_requests(adapter)
+        self.assertEqual([step["path"] for step in pre["steps"]],
+                         ["/", "/login/Auth", "/login/Auth"])
+        self.assertEqual(pre["steps"][0]["method"], "GET")
+        self.assertEqual(pre["steps"][1]["method"], "POST")
+        self.assertEqual(pre["steps"][2]["method"], "POST")
+        self.assertIn("probe", pre["steps"][0]["note"])
 
     def test_wait_port_wins(self):
         adapter = {"actions": [

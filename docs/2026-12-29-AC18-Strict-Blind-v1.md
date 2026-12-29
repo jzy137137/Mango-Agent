@@ -1,6 +1,14 @@
-# Tenda AC18 strict profile-less v1：36 队列完整跑通
+# Tenda AC18 strict profile-less v1：36 队列完整跑通（历史记录，已撤回）
 
 日期：2026-12-29。
+
+> **审计更正**：本页 v3 的 7/32 **不是有效 strict 结果**。虽然 pipeline 顶层
+> metadata 声称 `profile_assisted=false`，但 36 个 `auto-loop.json` 均显示动态阶段
+> 匹配了 `tenda-ac18-httpd` support profile；`--no-support-profile` 当时没有传到
+> `new_firmware_runner` / `auto_loop`。同时 external-service 路径跳过了 coverage。
+> 本页仅保留为“错误发现过程”的历史记录，不再作为 benchmark 结果；有效替代见
+> `docs/2026-12-29-AC18-TrueStrict-v1.md`，审计见
+> `docs/2026-12-29-Strict-Profile-Audit-Correction.md`。
 
 性质说明：AC18 此前做过 blind heldout（只跑了 2 个队列，且仍使用 runtime_profiles），
 因此这里**不把它称为“全新型号”**。本轮新的是 strict profile-less 口径和

@@ -18,6 +18,7 @@ from pathlib import Path
 from .dynamic_rules import CHAIN_VERDICTS, STATUSES, chain_verdict
 
 POSITIVE_VERDICTS = ("dynamic_crash", "dynamic_confirmed")
+COVERAGE_VERDICT = "coverage_crash"
 
 
 def _norm(value) -> str:
@@ -173,28 +174,51 @@ def _validate_record_dynamic(report: dict, index: int, record: dict,
         return
     dynamic_positive = sum(_count(verdicts, name)
                            for name in POSITIVE_VERDICTS)
-    if record.get("dynamic_ran") and status == "positive" and dynamic_positive <= 0:
+    coverage_chains = record.get("coverage_positive_chains") or []
+    if not isinstance(coverage_chains, list):
+        _error(report, f"{function}: coverage_positive_chains is not a list")
+        coverage_chains = []
+    coverage_positive = 0
+    for chain in coverage_chains:
+        if not isinstance(chain, dict):
+            _error(report, f"{function}: coverage_positive_chains entry is "
+                           "not an object")
+            continue
+        if chain.get("verdict") != COVERAGE_VERDICT:
+            _error(report, f"{function}: coverage_positive_chains contains "
+                           f"verdict {chain.get('verdict')!r}")
+        else:
+            coverage_positive += 1
+    total_positive = dynamic_positive + coverage_positive
+    if record.get("dynamic_ran") and status == "positive" and total_positive <= 0:
         _error(report, f"{function}: status=positive but no dynamic_crash/"
-                       "dynamic_confirmed verdict")
-    if record.get("dynamic_ran") and status == "no_positive" and dynamic_positive > 0:
+                       "dynamic_confirmed/coverage_crash verdict")
+    if record.get("dynamic_ran") and status == "no_positive" and total_positive > 0:
         _error(report, f"{function}: status=no_positive but dynamic_verdicts "
-                       f"has {dynamic_positive} positive verdict(s)")
+                       f"or coverage has {total_positive} positive verdict(s)")
     chains = record.get("positive_chains")
     if chains is not None and not isinstance(chains, list):
         _error(report, f"{function}: positive_chains is not a list")
         return
+    coverage_in_chains = 0
     for chain in chains or []:
         verdict = (chain or {}).get("verdict")
-        if verdict is not None and verdict not in POSITIVE_VERDICTS:
+        if verdict == COVERAGE_VERDICT:
+            coverage_in_chains += 1
+        elif verdict is not None and verdict not in POSITIVE_VERDICTS:
             _error(report, f"{function}: positive_chains contains non-positive "
                            f"verdict {verdict!r}")
     if (require_positive_chains and status == "positive"
             and record.get("dynamic_ran") and not (chains or [])):
         _error(report, f"{function}: positive record has no positive_chains")
+    if coverage_positive != coverage_in_chains:
+        _error(report, f"{function}: coverage_positive_chains has "
+                       f"{coverage_positive} entries but positive_chains has "
+                       f"{coverage_in_chains} coverage_crash entries")
     if (status == "positive" and record.get("dynamic_ran")
-            and len(chains or []) > dynamic_positive):
+            and len(chains or []) > total_positive):
         _error(report, f"{function}: {len(chains or [])} positive_chains but "
-                       f"only {dynamic_positive} positive verdict(s)")
+                       f"only {total_positive} positive verdict(s)")
 
 
 def _validate_pipeline_metadata(report: dict, result: dict,
@@ -206,13 +230,24 @@ def _validate_pipeline_metadata(report: dict, result: dict,
         return
     support_used = bool(meta.get("support_profile_used"))
     runtime_used = _count(meta, "runtime_profiles_used")
+    dynamic_profiles = [str(name) for name in
+                        (meta.get("dynamic_profiles_used") or []) if name]
+    dynamic_enabled = meta.get("dynamic_support_profile_enabled")
     assisted = bool(meta.get("profile_assisted"))
     auto_hints = bool(meta.get("auto_hints_used"))
     hints_count = _count(meta, "hints")
     hints_source = meta.get("hints_source")
-    if assisted != (support_used or runtime_used > 0):
+    if assisted != (support_used or runtime_used > 0
+                    or bool(dynamic_profiles)):
         _error(report, "profile_assisted is inconsistent with support_profile_"
-                       "used/runtime_profiles_used")
+                       "used/runtime_profiles_used/dynamic_profiles_used")
+    if dynamic_profiles:
+        _warning(report, "dynamic stage used support profile(s): "
+                         + ", ".join(dynamic_profiles))
+    if dynamic_enabled is not False:
+        _warning(report, "dynamic-stage support-profile disabling is not "
+                         "recorded as false; cannot prove a profile-less "
+                         "dynamic stage")
     if auto_hints and not (hints_count > 0 or hints_source):
         _error(report, "auto_hints_used=true but hints/hints_source is empty")
     if auto_hints is False and hints_source:
@@ -251,12 +286,15 @@ def _validate_pipeline_metadata(report: dict, result: dict,
     report["checked"]["profile_assisted"] = assisted
     report["checked"]["support_profile_used"] = support_used
     report["checked"]["runtime_profiles_used"] = runtime_used
+    report["checked"]["dynamic_support_profile_enabled"] = dynamic_enabled
+    report["checked"]["dynamic_profiles_used"] = dynamic_profiles
     report["checked"]["auto_hints_used"] = auto_hints
     report["checked"]["hints_count"] = hints_count
     report["checked"]["hints_source"] = hints_source
     report["checked"]["blind_evidence"] = bool(
         not assisted and not auto_hints and hints_count == 0
-        and not hints_source)
+        and not hints_source and dynamic_enabled is False
+        and not dynamic_profiles)
 
 
 def validate_pipeline_result(result: dict, *, directory: Path | None = None) -> dict:
@@ -282,6 +320,18 @@ def validate_pipeline_result(result: dict, *, directory: Path | None = None) -> 
             continue
         _validate_record_dynamic(report, index, record,
                                  require_positive_chains=True)
+    meta = result.get("pipeline")
+    if isinstance(meta, dict) and not report["checked"].get("profile_assisted"):
+        for index, record in enumerate(records):
+            if not isinstance(record, dict):
+                continue
+            if record.get("dynamic_support_profile_enabled") is not False:
+                _error(report, f"record {index} lacks proof that dynamic-stage "
+                               "support-profile matching was disabled")
+            if record.get("dynamic_profile"):
+                _error(report, f"record {index} used dynamic support profile "
+                               f"{record['dynamic_profile']!r} although "
+                               "profile_assisted=false")
     derived_positive = [record.get("function") for record in records
                         if isinstance(record, dict)
                         and record.get("status") == "positive"]
@@ -369,9 +419,15 @@ def _truth_names(value) -> set[str]:
 def _record_detected(record: dict) -> bool:
     verdicts = record.get("dynamic_verdicts")
     if isinstance(verdicts, dict):
-        return sum(_count(verdicts, name)
-                   for name in POSITIVE_VERDICTS) > 0
-    return record.get("status") == "positive"
+        if sum(_count(verdicts, name)
+               for name in POSITIVE_VERDICTS) > 0:
+            return True
+    coverage = record.get("coverage_positive_chains") or []
+    if any(isinstance(chain, dict)
+           and chain.get("verdict") == COVERAGE_VERDICT
+           for chain in coverage):
+        return True
+    return record.get("status") == "positive" and not isinstance(verdicts, dict)
 
 
 def _record_tested(record: dict) -> bool:

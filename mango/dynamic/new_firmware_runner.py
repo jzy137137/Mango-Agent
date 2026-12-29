@@ -36,6 +36,44 @@ def _cleanup_rootfs_mounts(rootfs) -> None:
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def _terminate_rootfs_processes(rootfs) -> list[int]:
+    """Kill processes whose /proc/<pid>/root is this rootfs (qemu/cfmd/httpd)."""
+    if os.name != "posix" or not Path("/proc").is_dir():
+        return []
+    target = os.path.realpath(str(rootfs))
+    pids = []
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit() or int(entry.name) == os.getpid():
+            continue
+        try:
+            if os.path.realpath(str(entry / "root")) == target:
+                pids.append(int(entry.name))
+        except OSError:
+            continue
+    for pid in pids:
+        try:
+            os.kill(pid, 9)
+        except OSError:
+            pass
+    return pids
+
+
+def _record_from_loop(folder, function, result, *, use_support_profile):
+    env = result.get("environment") or {}
+    return {
+        "folder": folder.name, "function": function,
+        "status": result.get("status"),
+        "dynamic_verdicts": result.get("dynamic_verdicts"),
+        "positive_chains": result.get("positive_chains"),
+        "dynamic_ran": result.get("dynamic_ran"),
+        "dynamic_profile": env.get("profile"),
+        "dynamic_support_profile_enabled": env.get(
+            "support_profile_enabled", bool(use_support_profile)),
+        "coverage_ran": False,
+        "coverage_positive_chains": [],
+    }
+
+
 def adapter_host_port(adapter, default_host="127.0.0.1", default_port=80):
     """Infer the runtime host/port from the accepted adapter's own steps.
 
@@ -86,18 +124,16 @@ def _accepted_auth_pre_requests(adapter):
     Only adapters with a POST to a login/auth-looking path are considered an
     authentication flow.  A service that merely GETs a login page (or a
     firmware whose known crashes need no login) keeps the old behavior.
+    The adapter's probe and action HTTP sequences are combined when both carry
+    a login POST.  The probe may include the prerequisite GET that the action
+    list omits, while some services answer the first login POST with a
+    challenge cookie and only accept the second POST.  Replaying both accepted
+    observations makes the authenticated state deterministic without a
+    firmware-specific bootstrap path.
     """
-    http_steps = []
-    last_login_post = -1
-    for action in adapter.get("actions") or []:
-        action_name = str(action.get("name") or "").lower()
-        for step in action.get("steps") or []:
-            if step.get("kind") != "http_request":
-                continue
-            args = step.get("args") or {}
-            method = str(args.get("method") or "GET").upper()
-            path = str(args.get("path") or "")
-            http_steps.append((action_name, method, path, args))
+    def login_index(items):
+        last = -1
+        for index, (action_name, method, path, args) in enumerate(items):
             path_low = path.lower()
             headers_low = {str(k).lower(): str(v).lower()
                            for k, v in (args.get("headers") or {}).items()}
@@ -111,11 +147,41 @@ def _accepted_auth_pre_requests(adapter):
                                  for token in ("login", "logon", "signin"))
                           or (method == "POST" and protocol_login))
             if method == "POST" and login_like:
-                last_login_post = len(http_steps) - 1
-    if last_login_post < 0:
+                last = index
+        return last
+
+    def probe_steps():
+        out = []
+        for step in adapter.get("probe") or []:
+            if step.get("kind") != "http_request":
+                continue
+            args = step.get("args") or {}
+            out.append(("probe", str(args.get("method") or "GET").upper(),
+                        str(args.get("path") or ""), args))
+        return out
+
+    http_steps = []
+    for action in adapter.get("actions") or []:
+        action_name = str(action.get("name") or "").lower()
+        for step in action.get("steps") or []:
+            if step.get("kind") != "http_request":
+                continue
+            args = step.get("args") or {}
+            http_steps.append((action_name,
+                               str(args.get("method") or "GET").upper(),
+                               str(args.get("path") or ""), args))
+    probes = probe_steps()
+    probe_login = login_index(probes)
+    action_login = login_index(http_steps)
+    chosen = []
+    if probe_login >= 0:
+        chosen.extend(probes[:probe_login + 1])
+    if action_login >= 0:
+        chosen.extend(http_steps[:action_login + 1])
+    if not chosen:
         return None
     steps = []
-    for action_name, method, path, args in http_steps[:last_login_post + 1]:
+    for action_name, method, path, args in chosen:
         headers = {str(k): str(v)
                    for k, v in (args.get("headers") or {}).items()}
         auth_header = _auth_header_value(args.get("auth"))
@@ -316,7 +382,8 @@ def _restart_accepted_service(adapter: dict, rootfs, host: str, port: int,
 
 def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                      port=80, arch="mips", timeout=4.0, max_payloads=6,
-                     auto_endpoint=True, log=print) -> dict:
+                     auto_endpoint=True, use_support_profile=True,
+                     coverage_feedback=False, log=print) -> dict:
     rootfs = str(Path(rootfs).resolve())
     reports = Path(reports)
     adapter = json.loads(Path(adapter_path).read_text(encoding="utf-8-sig"))
@@ -341,6 +408,7 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
     firmware_endpoints = auto_batch.firmware_endpoints(
         auto_batch.load_reports(Path(reports)))
     records = []
+    coverage_summary = {"enabled": False}
     try:
         for folder in _queued_folders(reports):
             report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
@@ -349,6 +417,7 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
             result = auto_loop.run_for_folder(
                 folder, rootfs=rootfs, host=host, port=port,
                 run_dynamic=True, auto_endpoint=auto_endpoint,
+                use_support_profile=use_support_profile,
                 dynamic_kwargs={
                     "binary": str(Path(binary).resolve()), "arch": arch,
                     "review_queue": True,
@@ -363,16 +432,21 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                     "short_check": _short_dynamic_marker(function, rootfs),
                     **({"pre_requests": auth_pre} if auth_pre else {}),
                 }, log=log)
-            records.append({
-                "folder": folder.name, "function": function,
-                "status": result.get("status"),
-                "dynamic_verdicts": result.get("dynamic_verdicts"),
-                "positive_chains": result.get("positive_chains"),
-                "dynamic_ran": result.get("dynamic_ran"),
-            })
+            records.append(_record_from_loop(
+                folder, function, result,
+                use_support_profile=use_support_profile))
+        if coverage_feedback:
+            try:
+                coverage_summary = _run_coverage_pass(
+                    rootfs, Path(reports), records, binary, port=port, log=log)
+            except Exception as exc:                       # noqa: BLE001
+                coverage_summary = {"enabled": True,
+                                    "error": f"{type(exc).__name__}: {exc}"}
+                log(f"[new-firmware][coverage] failed: {coverage_summary['error']}")
     finally:
         exe.terminate_children()
         exe.cleanup_interfaces()
+        _terminate_rootfs_processes(rootfs)
         _cleanup_rootfs_mounts(rootfs)
     positive = [r["function"] for r in records if r.get("status") == "positive"]
     return {
@@ -388,19 +462,132 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
         "positive_functions": positive,
         "record_count": len(records),
         "positive_count": len(positive),
+        "dynamic_support_profile_enabled": bool(use_support_profile),
+        "dynamic_profiles_used": sorted({
+            str(r.get("dynamic_profile")) for r in records
+            if r.get("dynamic_profile")}),
+        "coverage_feedback": coverage_summary,
         "elapsed_s": round(time.monotonic() - started, 1),
         "note": "No truth supplied: this is a discovery verdict, not recall.",
     }
 
 
-def _cleanup_repaired_service(port: int, log=print) -> None:
+def _stop_port_listeners(port: int, *, timeout: float = 4.0) -> list[int]:
     from mango.dynamic import runtime_env
-    for pid in runtime_env.listener_pids(port):
-        try:
-            os.kill(pid, 9)
-        except OSError:
-            pass
-    log("[new-firmware] cleaned repaired service listeners")
+    killed: list[int] = []
+    deadline = time.monotonic() + timeout
+    while True:
+        pids = runtime_env.listener_pids(port)
+        if not pids:
+            break
+        for pid in pids:
+            try:
+                os.kill(pid, 9)
+            except OSError:
+                pass
+            else:
+                killed.append(pid)
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(0.1)
+    return killed
+
+
+def _cleanup_repaired_service(port: int, log=print) -> None:
+    killed = _stop_port_listeners(port)
+    if killed:
+        log(f"[new-firmware] stopped repaired service listeners: {killed}")
+    else:
+        log("[new-firmware] cleaned repaired service listeners")
+
+
+def _run_coverage_pass(rootfs, reports, records, binary, *,
+                       port: int = 80, log=print) -> dict:
+    """Run bounded coverage feedback after the live-service initial pass.
+
+    The accepted adapter has prepared /etc, /webroot and cfmd.  Coverage uses
+    the generic runtime with those prepared files; it does not load a support
+    profile.  This replaces the old auto_loop-only coverage path that was
+    skipped whenever an accepted adapter kept the service live.
+    """
+    from mango.dynamic import dynamic_coverage_feedback, runtime_env
+
+    targets = [r for r in records
+               if isinstance(r, dict) and r.get("status") != "positive"]
+    summary = {
+        "enabled": True,
+        "folders_planned": len(targets),
+        "folders_skipped_positive": len(records) - len(targets),
+        "folders_attempted": 0,
+        "positive_functions": [],
+        "errors": [],
+    }
+    if not targets:
+        return summary
+    log(f"[new-firmware][coverage] planned {len(targets)} folders "
+        f"(skipping {summary['folders_skipped_positive']} initial positives)")
+    _cleanup_repaired_service(port, log=log)
+    previous_qemu_env = os.environ.get("QEMU_SET_ENV")
+    qemu_env = runtime_env.qemu_env(rootfs).get("QEMU_SET_ENV")
+    if qemu_env is not None:
+        os.environ["QEMU_SET_ENV"] = qemu_env
+    cfmd_proc = None
+    req = next((item for item in runtime_env.detect_requirements(rootfs)
+                if item.get("id") == "cfmd"), None)
+    if req and req.get("preload"):
+        socket_path = Path(rootfs) / str(
+            req.get("wait_socket") or "/var/cfm_socket").lstrip("/")
+        if not runtime_env._is_socket(socket_path):
+            cfmd_proc, _ = runtime_env.start_cfmd(rootfs, log=log)
+    dfilter = auto_loop.infer_dfilter(str(binary))
+    try:
+        for record in targets:
+            folder = Path(reports) / str(record.get("folder") or "")
+            if not (folder / "dynamic.json").is_file():
+                summary["errors"].append({
+                    "folder": record.get("folder"),
+                    "error": "no dynamic.json for coverage feedback",
+                })
+                continue
+            record["coverage_attempted"] = True
+            try:
+                coverage = dynamic_coverage_feedback.run_for_folder(
+                    folder, dfilter=dfilter, max_rounds=4,
+                    include_known_positive=True,
+                    sink_categories=("bof",), prioritize=True, log=log)
+            except Exception as exc:                       # noqa: BLE001
+                record["coverage_error"] = f"{type(exc).__name__}: {exc}"
+                summary["errors"].append({
+                    "folder": record.get("folder"),
+                    "error": record["coverage_error"],
+                })
+                log(f"[new-firmware][coverage] {record.get('function')}: "
+                    f"{record['coverage_error']}")
+                continue
+            summary["folders_attempted"] += 1
+            record["coverage_ran"] = True
+            positive = []
+            for chain in coverage.get("positive_chains") or []:
+                positive.append({
+                    "chain_index": chain.get("chain_index"),
+                    "function": chain.get("function") or record.get("function"),
+                    "verdict": "coverage_crash",
+                    "source": "coverage_feedback",
+                })
+            record["coverage_positive_chains"] = positive
+            if positive:
+                record["positive_chains"] = list(
+                    record.get("positive_chains") or []) + positive
+                record["status"] = "positive"
+                summary["positive_functions"].append(record.get("function"))
+    finally:
+        if cfmd_proc is not None:
+            runtime_env.stop_process(cfmd_proc)
+        if previous_qemu_env is None:
+            os.environ.pop("QEMU_SET_ENV", None)
+        else:
+            os.environ["QEMU_SET_ENV"] = previous_qemu_env
+    return summary
 
 
 def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
@@ -408,7 +595,8 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                                  arch="mips", timeout=4.0, max_payloads=6,
                                  auto_endpoint=True, chat=None, max_rounds=1,
                                  acceptance=None, repair_max_tokens=3000,
-                                 log=print) -> dict:
+                                 use_support_profile=True,
+                                 coverage_feedback=False, log=print) -> dict:
     """Run AutoRepairLoop on the initial adapter, then the dynamic loop.
 
     For an accepted adapter the first attempt succeeds without any LLM call.
@@ -445,6 +633,7 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
     firmware_endpoints = auto_batch.firmware_endpoints(
         auto_batch.load_reports(Path(reports)))
     records = []
+    coverage_summary = {"enabled": False}
     try:
         for folder in _queued_folders(Path(reports)):
             report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
@@ -453,6 +642,7 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
             result = auto_loop.run_for_folder(
                 folder, rootfs=str(Path(rootfs).resolve()), host=host, port=port,
                 run_dynamic=True, auto_endpoint=auto_endpoint,
+                use_support_profile=use_support_profile,
                 dynamic_kwargs={
                     "binary": str(Path(binary).resolve()), "arch": arch,
                     "review_queue": True,
@@ -467,15 +657,20 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                     "short_check": _short_dynamic_marker(function, rootfs),
                     **({"pre_requests": auth_pre} if auth_pre else {}),
                 }, log=log)
-            records.append({
-                "folder": folder.name, "function": function,
-                "status": result.get("status"),
-                "dynamic_verdicts": result.get("dynamic_verdicts"),
-                "positive_chains": result.get("positive_chains"),
-                "dynamic_ran": result.get("dynamic_ran"),
-            })
+            records.append(_record_from_loop(
+                folder, function, result,
+                use_support_profile=use_support_profile))
+        if coverage_feedback:
+            try:
+                coverage_summary = _run_coverage_pass(
+                    rootfs, Path(reports), records, binary, port=port, log=log)
+            except Exception as exc:                       # noqa: BLE001
+                coverage_summary = {"enabled": True,
+                                    "error": f"{type(exc).__name__}: {exc}"}
+                log(f"[new-firmware][coverage] failed: {coverage_summary['error']}")
     finally:
         _cleanup_repaired_service(port, log=log)
+        _terminate_rootfs_processes(rootfs)
         for action in accepted_adapter.get("actions") or []:
             for step in action.get("steps") or []:
                 if step.get("kind") == "ensure_dummy_interface":
@@ -501,6 +696,11 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
         "positive_functions": positive,
         "record_count": len(records),
         "positive_count": len(positive),
+        "dynamic_support_profile_enabled": bool(use_support_profile),
+        "dynamic_profiles_used": sorted({
+            str(r.get("dynamic_profile")) for r in records
+            if r.get("dynamic_profile")}),
+        "coverage_feedback": coverage_summary,
         "elapsed_s": round(time.monotonic() - started, 1),
         "note": "No truth supplied: this is a discovery verdict, not recall.",
     }
@@ -509,6 +709,7 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
 def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                           host=None, port=80, arch="mips",
                           timeout=4.0, max_payloads=6, auto_endpoint=True,
+                          use_support_profile=True, coverage_feedback=False,
                           log=print) -> dict:
     """Run dynamic validation against the service an accepted adapter left live."""
     rootfs = str(Path(rootfs).resolve())
@@ -530,6 +731,7 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
     firmware_endpoints = auto_batch.firmware_endpoints(
         auto_batch.load_reports(Path(reports)))
     records = []
+    coverage_summary = {"enabled": False}
     service_restarts = []
     previous_crash = False
     try:
@@ -556,6 +758,7 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
             result = auto_loop.run_for_folder(
                 folder, rootfs=rootfs, host=host, port=port,
                 run_dynamic=True, auto_endpoint=auto_endpoint,
+                use_support_profile=use_support_profile,
                 dynamic_kwargs={
                     "binary": str(Path(binary).resolve()), "arch": arch,
                     "review_queue": True,
@@ -570,18 +773,23 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                     "short_check": _short_dynamic_marker(function, rootfs),
                     **({"pre_requests": auth_pre} if auth_pre else {}),
                 }, log=log)
-            record = {
-                "folder": folder.name, "function": function,
-                "status": result.get("status"),
-                "dynamic_verdicts": result.get("dynamic_verdicts"),
-                "positive_chains": result.get("positive_chains"),
-                "dynamic_ran": result.get("dynamic_ran"),
-            }
+            record = _record_from_loop(
+                folder, function, result,
+                use_support_profile=use_support_profile)
             records.append(record)
             previous_crash = bool(
                 (record.get("dynamic_verdicts") or {}).get("dynamic_crash"))
+        if coverage_feedback:
+            try:
+                coverage_summary = _run_coverage_pass(
+                    rootfs, reports, records, binary, port=port, log=log)
+            except Exception as exc:                       # noqa: BLE001
+                coverage_summary = {"enabled": True,
+                                    "error": f"{type(exc).__name__}: {exc}"}
+                log(f"[new-firmware][coverage] failed: {coverage_summary['error']}")
     finally:
         _cleanup_repaired_service(port, log=log)
+        _terminate_rootfs_processes(rootfs)
         for action in adapter.get("actions") or []:
             for step in action.get("steps") or []:
                 if step.get("kind") == "ensure_dummy_interface":
@@ -605,6 +813,11 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
         "positive_functions": positive,
         "record_count": len(records),
         "positive_count": len(positive),
+        "dynamic_support_profile_enabled": bool(use_support_profile),
+        "dynamic_profiles_used": sorted({
+            str(r.get("dynamic_profile")) for r in records
+            if r.get("dynamic_profile")}),
+        "coverage_feedback": coverage_summary,
         "service_restarts": service_restarts,
         "elapsed_s": round(time.monotonic() - started, 1),
         "note": "No truth supplied: this is a discovery verdict, not recall.",
@@ -629,26 +842,37 @@ def main(argv=None) -> int:
     p.add_argument("--timeout", type=float, default=4.0)
     p.add_argument("--max-payloads", type=int, default=6)
     p.add_argument("--no-auto-endpoint", action="store_true")
+    p.add_argument("--no-support-profile", action="store_true",
+                   help="disable support-profile defaults in dynamic/auto_loop")
+    p.add_argument("--coverage-feedback", action="store_true",
+                   help="run bounded coverage feedback after the live pass")
     p.add_argument("--out", default="runs/new-firmware-result.json")
     args = p.parse_args(argv)
+    use_support_profile = not args.no_support_profile
     if args.assume_live:
         result = run_new_firmware_live(
             args.rootfs, args.reports, args.binary, args.adapter,
             host=args.host, port=args.port, arch=args.arch, timeout=args.timeout,
             max_payloads=args.max_payloads,
-            auto_endpoint=not args.no_auto_endpoint)
+            auto_endpoint=not args.no_auto_endpoint,
+            use_support_profile=use_support_profile,
+            coverage_feedback=args.coverage_feedback)
     elif args.staged:
         result = run_new_firmware_with_repair(
             args.rootfs, args.reports, args.binary, args.staged, args.adapter,
             host=args.host, port=args.port, arch=args.arch, timeout=args.timeout,
             max_payloads=args.max_payloads,
-            auto_endpoint=not args.no_auto_endpoint)
+            auto_endpoint=not args.no_auto_endpoint,
+            use_support_profile=use_support_profile,
+            coverage_feedback=args.coverage_feedback)
     else:
         result = run_new_firmware(
             args.rootfs, args.reports, args.binary, args.adapter,
             host=args.host, port=args.port, arch=args.arch, timeout=args.timeout,
             max_payloads=args.max_payloads,
-            auto_endpoint=not args.no_auto_endpoint)
+            auto_endpoint=not args.no_auto_endpoint,
+            use_support_profile=use_support_profile,
+            coverage_feedback=args.coverage_feedback)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n",

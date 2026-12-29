@@ -1,0 +1,19 @@
+﻿M32 six-case precondition note (2026-12-29)
+
+Initial attempt: python3 -m mango.dynamic.case_runner cases/m32-111b02.json
+failed before execution with:
+  ValueError: unreviewed M32 httpd SHA256:
+  7cb5d8ccc4e1042cdf7873ff7d9c5a5db256198cddcbc99f9d3de8f97c8a8009
+  (/home/vboxuser/cross-fw/dlink-m32/rootfs)
+
+Inspection of rootfs/usr/bin/httpd showed the reviewed mode-patch bytes
+00088052c0035fd6 at file offset 0x22A80, i.e. an earlier M32 harness run's
+sub_422A80 patch had not been restored.  The reviewed clean binary SHA is
+da9265da6dcc9f50b76d0a6d9ba578f260427c3f162cbd1abadf354a8a467bd8.
+
+After copying the clean reviewed httpd from
+/home/vboxuser/cross-fw/dlink-m32/rootfs.clean-restored-20261228/usr/bin/httpd
+to the case rootfs, the same case was rerun:
+  rc=0, truth_tested=2, positive=2, missing=[], elapsed=3.7s.
+
+The M32 rootfs was verified back at the clean reviewed SHA after the rerun.

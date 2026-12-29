@@ -2,6 +2,11 @@
 
 日期：2026-12-29。
 
+> **口径说明**：下文 v2/v3 当时的动态阶段仍匹配了 `tenda-ac18-httpd` support
+> profile（后续审计发现），因此 v3 的 7/32 不是有效 strict 结果；本文记录的
+> cfmd 重复启动问题与修复本身仍然有效。有效 strict 重跑见
+> `docs/2026-12-29-AC18-TrueStrict-v1.md`。
+
 ## 现象
 
 Tenda AC18 strict 测试 v2 在第 5 个 report 后失败：

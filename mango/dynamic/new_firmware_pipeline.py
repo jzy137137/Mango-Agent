@@ -242,6 +242,28 @@ def _acceptance_or_error(acceptance, adapter):
     return chosen
 
 
+def _with_dynamic_audit(profile_meta, result, coverage_feedback):
+    """Merge dynamic-stage profile/coverage facts into pipeline metadata."""
+    out = dict(profile_meta)
+    records = [r for r in (result.get("records") or [])
+               if isinstance(r, dict)]
+    dynamic_profiles = sorted({
+        str(r.get("dynamic_profile")) for r in records
+        if r.get("dynamic_profile")})
+    if not dynamic_profiles and result.get("dynamic_profiles_used"):
+        dynamic_profiles = sorted({
+            str(name) for name in result.get("dynamic_profiles_used") or []
+            if name})
+    out["dynamic_support_profile_enabled"] = result.get(
+        "dynamic_support_profile_enabled")
+    out["dynamic_profiles_used"] = dynamic_profiles
+    out["coverage_feedback"] = result.get(
+        "coverage_feedback") or {"enabled": bool(coverage_feedback)}
+    out["profile_assisted"] = bool(
+        profile_meta.get("profile_assisted") or dynamic_profiles)
+    return out
+
+
 def _discovery_artifacts(outdir, discovery):
     _write_json(outdir / "discovery.json", discovery)
 
@@ -253,7 +275,7 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
                        max_total_tokens=60000, repair_max_tokens=3000,
                        chat=None, evidence_dir=None, auto_hints_enabled=True,
                        log=print, use_support_profile=True,
-                       use_runtime_profiles=True):
+                       use_runtime_profiles=True, coverage_feedback=True):
     """Run the whole fresh loop in-process on the machine owning rootfs."""
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -311,7 +333,11 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
         str(outdir / "proposed-adapter.json"), host=host, port=port,
         arch=arch, timeout=timeout, max_payloads=max_payloads,
         auto_endpoint=auto_endpoint, chat=chat, max_rounds=max_rounds,
-        acceptance=acceptance, repair_max_tokens=repair_max_tokens, log=log)
+        acceptance=acceptance, repair_max_tokens=repair_max_tokens,
+        use_support_profile=use_support_profile,
+        coverage_feedback=coverage_feedback, log=log)
+    profile_meta = _with_dynamic_audit(
+        profile_meta, result, coverage_feedback)
     result["pipeline"] = {
         "schema": "mango-new-firmware-pipeline/1",
         "mode": "local",
@@ -445,7 +471,8 @@ def _make_remote_attempt(remote, *, remote_rootfs, remote_repo, password,
 
 def _remote_dynamic(remote, *, remote_rootfs, reports, binary, accepted_adapter,
                     remote_repo, password, host, port, arch, timeout,
-                    max_payloads, auto_endpoint, dynamic_timeout, log=print):
+                    max_payloads, auto_endpoint, dynamic_timeout,
+                    use_support_profile=True, coverage_feedback=False, log=print):
     if host is None:
         host, _ = runner.adapter_host_port(accepted_adapter, default_port=port)
         log(f"[pipeline] effective dynamic host: {host}")
@@ -467,6 +494,8 @@ def _remote_dynamic(remote, *, remote_rootfs, reports, binary, accepted_adapter,
         " --timeout " + str(timeout) +
         " --max-payloads " + str(int(max_payloads)) +
         (" --no-auto-endpoint" if not auto_endpoint else "") +
+        (" --no-support-profile" if not use_support_profile else "") +
+        (" --coverage-feedback" if coverage_feedback else "") +
         " --out " + shlex.quote(_REMOTE_DYNAMIC) +
         " > " + shlex.quote(_REMOTE_DYNAMIC_LOG) + " 2>&1")
     remote_paths = [accepted_path, _REMOTE_DYNAMIC, _REMOTE_DYNAMIC_LOG]
@@ -529,7 +558,8 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
                      repair_max_tokens=3000, attempt_timeout=240,
                      dynamic_timeout=300, chat=None, evidence_dir=None,
                      auto_hints_enabled=True, log=print,
-                     use_support_profile=True, use_runtime_profiles=True):
+                     use_support_profile=True, use_runtime_profiles=True,
+                     coverage_feedback=True):
     """DeepSeek/discovery on the host; AdapterExecutor + dynamic on the VM."""
     from mango.dynamic.repair_loop import AutoRepairLoop
 
@@ -618,7 +648,11 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
         accepted_adapter=accepted, remote_repo=remote_repo,
         password=sudo_password, host=host, port=port, arch=arch,
         timeout=timeout, max_payloads=max_payloads,
-        auto_endpoint=auto_endpoint, dynamic_timeout=dynamic_timeout, log=log)
+        auto_endpoint=auto_endpoint, dynamic_timeout=dynamic_timeout,
+        use_support_profile=use_support_profile,
+        coverage_feedback=coverage_feedback, log=log)
+    profile_meta = _with_dynamic_audit(
+        profile_meta, result, coverage_feedback)
     result["runtime_repair"] = {
         "status": repaired.get("status"), "rounds": repaired.get("rounds"),
         "elapsed_s": repaired.get("elapsed_s")}
@@ -664,6 +698,8 @@ def main(argv=None):
     p.add_argument("--timeout", type=float, default=4.0)
     p.add_argument("--max-payloads", type=int, default=6)
     p.add_argument("--no-auto-endpoint", action="store_true")
+    p.add_argument("--no-coverage-feedback", action="store_true",
+                   help="skip the post-dynamic coverage-feedback pass")
     p.add_argument("--max-rounds", type=int, default=4)
     p.add_argument("--max-calls", type=int, default=8)
     p.add_argument("--max-total-tokens", type=int, default=60000)
@@ -688,7 +724,8 @@ def main(argv=None):
         evidence_dir=args.evidence_dir,
         auto_hints_enabled=not args.no_auto_hints,
         use_support_profile=not args.no_support_profile,
-        use_runtime_profiles=not args.no_runtime_profiles)
+        use_runtime_profiles=not args.no_runtime_profiles,
+        coverage_feedback=not args.no_coverage_feedback)
     if args.ssh_target:
         result = run_ssh_pipeline(
             args.rootfs, args.remote_rootfs or args.rootfs, args.reports,

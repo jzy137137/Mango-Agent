@@ -168,7 +168,8 @@ def run_for_folder(folder, *, rootfs: str | None = None,
                    probe_reachability: bool = False,
                    reachability_max_rows: int | None = 1,
                    sink_categories=None, auto_endpoint: bool = False,
-                   knowledge_path: str | None = None) -> dict:
+                   knowledge_path: str | None = None,
+                   use_support_profile: bool = True) -> dict:
     folder = Path(folder)
     dynamic_path = folder / "dynamic.json"
     dkw = dict(dynamic_kwargs or {})
@@ -188,8 +189,11 @@ def run_for_folder(folder, *, rootfs: str | None = None,
             rootfs = ""
     if not rootfs:
         raise ValueError("auto-loop 需要 rootfs（参数 / dynamic.json measurements / report）")
-    profile, _profile_reason = support_profiles.match_profile(
-        rootfs, binary=dkw.get("binary"))
+    if use_support_profile:
+        profile, _profile_reason = support_profiles.match_profile(
+            rootfs, binary=dkw.get("binary"))
+    else:
+        profile, _profile_reason = None, "disabled by caller"
     service = (profile or {}).get("service") or {}
     defaults = (profile or {}).get("dynamic_defaults") or {}
     if profile:
@@ -218,8 +222,8 @@ def run_for_folder(folder, *, rootfs: str | None = None,
             dkw[key] = defaults[key]
 
     env_event: dict = {}
-    if profile:
-        env_event["profile"] = profile.get("name")
+    env_event["profile"] = profile.get("name") if profile else None
+    env_event["support_profile_enabled"] = bool(use_support_profile)
     if dfilter:
         env_event["dfilter"] = dfilter
     cfmd_proc = None
@@ -310,10 +314,19 @@ def run_for_folder(folder, *, rootfs: str | None = None,
             dynamic_result = dynamic_runner.run_for_folder(folder, **kwargs)
             retries = 0
             try:
-                broken = _dynamic_needs_env_retry(json.loads(
-                    dynamic_path.read_text(encoding="utf-8")))
+                first_document = json.loads(
+                    dynamic_path.read_text(encoding="utf-8"))
+                first_broken = _dynamic_needs_env_retry(first_document)
+                first_positive = _positive_from_dynamic(first_document)
             except Exception:                               # noqa: BLE001
-                broken = False
+                first_broken = False
+                first_positive = []
+            env_event["env_broken_initial"] = bool(first_broken)
+            # A first pass that already produced a crash/confirmed chain must
+            # not be overwritten by a no-listener retry.  The later chain may
+            # have hit an already-dead service; that does not erase the target
+            # crash that killed it.
+            broken = bool(first_broken and not first_positive)
             while broken and retries < 1:
                 retries += 1
                 log("[auto-loop] env_broken/no-listener; clearing stale port and retrying dynamic once")

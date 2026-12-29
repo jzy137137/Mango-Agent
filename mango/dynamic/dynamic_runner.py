@@ -1466,13 +1466,21 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                         {"steps": item_pre_steps}, request,
                         host=host, port=effective_port)
                     setup_failed = False
-                    for pre_request in setup_requests:
+                    for pre_index, pre_request in enumerate(setup_requests):
                         pre_request = _with_auth(pre_request, request_auth)
                         log(f"      pre-request {pre_request['method']} {pre_request['path']} … ")
                         pre_result = session.request(pre_request, timeout=timeout)
                         pre_rows.append({"req": pre_request, "result": pre_result})
                         log(f"        pre-request {pre_result.get('status')}")
                         if pre_result.get("status") != "no-crash":
+                            # A login POST can legitimately return a challenge
+                            # and plant a session cookie; the next auth step in
+                            # the accepted sequence may then succeed.  Do not
+                            # abort a multi-step auth handshake on that intermediate
+                            # result.  The final step still has to pass.
+                            if (pre_result.get("status") == "auth-required"
+                                    and pre_index < len(setup_requests) - 1):
+                                continue
                             failed = dict(pre_result)
                             if failed.get("status") == "crash":
                                 failed["status"] = "env-broken"
