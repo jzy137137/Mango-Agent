@@ -356,5 +356,55 @@ class TestInitRuntimeRunner(unittest.TestCase):
         self.assertNotIn("snapshot", compact["steps"][0])
 
 
+class TestWaitForRuntime(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name) / "rootfs"
+        self.root.mkdir()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_port_condition_matches_wildcard_listener(self):
+        snapshot = {"listeners": [{
+            "protocol": "tcp", "address": "0.0.0.0", "port": 80}]}
+        result = init_runtime.wait_for_runtime(
+            self.root,
+            [{"kind": "port", "port": 80, "host": "192.168.0.1"}],
+            timeout=0.1, scan=lambda _root: snapshot, poll=0, log=None)
+        self.assertTrue(result["satisfied"])
+        self.assertEqual(result["polls"], 1)
+        self.assertEqual(result["conditions"][0]["port"], 80)
+
+    def test_path_condition_appears_inside_rootfs(self):
+        target = self.root / "var" / "run" / "service.sock"
+        target.parent.mkdir(parents=True)
+        target.write_text("socket", encoding="utf-8")
+        result = init_runtime.wait_for_runtime(
+            self.root, [{"kind": "path", "path": "/var/run/service.sock"}],
+            timeout=0.1, scan=lambda _root: {"listeners": []},
+            poll=0, log=None)
+        self.assertTrue(result["satisfied"])
+        self.assertEqual(result["polls"], 1)
+
+    def test_missing_port_times_out_with_last_snapshot(self):
+        empty = {"listeners": []}
+        result = init_runtime.wait_for_runtime(
+            self.root, [{"kind": "port", "port": 80}],
+            timeout=0.03, scan=lambda _root: empty, poll=0.01, log=None)
+        self.assertFalse(result["satisfied"])
+        self.assertGreaterEqual(result["polls"], 2)
+        self.assertEqual(result["snapshot"], empty)
+
+    def test_host_mismatch_is_not_satisfied(self):
+        snapshot = {"listeners": [{
+            "protocol": "tcp", "address": "127.0.0.1", "port": 80}]}
+        result = init_runtime.wait_for_runtime(
+            self.root,
+            [{"kind": "port", "port": 80, "host": "192.168.0.1"}],
+            timeout=0.01, scan=lambda _root: snapshot, poll=0, log=None)
+        self.assertFalse(result["satisfied"])
+
+
 if __name__ == "__main__":
     unittest.main()

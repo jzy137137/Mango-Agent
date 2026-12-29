@@ -307,12 +307,18 @@ class TestSSHPipeline(unittest.TestCase):
             remote, remote_rootfs="/remote/rootfs",
             remote_repo="/remote/repo", password="pw",
             log=lambda *a: None)
-        result = probe()
+        result = probe(
+            wait_for=[{"kind": "port", "port": 8080,
+                       "host": "192.168.0.1"}],
+            wait_timeout=7.5)
         self.assertEqual(result["status"], "observed")
         joined = "\n".join(remote.calls)
         self.assertIn("mango.dynamic.init_runtime", joined)
         self.assertIn("--snapshot", joined)
         self.assertIn("/remote/rootfs.snapshot", joined)
+        self.assertIn("--wait-port 8080", joined)
+        self.assertIn("--wait-host 192.168.0.1", joined)
+        self.assertIn("--wait-timeout 7.5", joined)
 
     def test_remote_attempt_runs_adapter_executor_with_snapshot(self):
         fake_remote = FakeRemote()

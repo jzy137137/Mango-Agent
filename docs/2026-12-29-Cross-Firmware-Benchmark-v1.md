@@ -53,7 +53,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | 当前代码（strict 审计和动态修复后） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`；Edimax 26 个 truth 外 tool-only positive。2026-12-29 foundation 轮未重跑这条路径，改动不进入 `case_runner` |
-| 全量测试（init probe 接入后） | `Ran 816 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 105 个 init-runtime / repair / pipeline / blocker / adapter 定向测试全部通过） |
+| 全量测试（target wait 后） | `Ran 820 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 109 个 init-runtime / repair / pipeline / blocker / adapter 定向测试全部通过） |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`。M32 case 初次失败是
 rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从审核过的
@@ -137,6 +137,20 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
   执行路径，因此未重跑。
 
 详见 `docs/2026-12-29-Firmwell-Repair-Probe-Integration.md`。
+
+## 2026-12-29 init probe 目标条件等待
+
+- `InitRuntimeRunner` / `run_with_snapshot` / CLI 支持 port/path 目标条件、
+  `any|all`、超时和轮询；wait 结果和最终 snapshot 进入 compact probe；
+- AutoRepairLoop 从失败 adapter 的 `wait_port` / `wait_path` /
+  `http_request` 推导第一个 readiness 目标，传给本地或远程 init probe；
+- repair prompt 明确 `wait.satisfied=false` 只是 probe 窗口未出现目标，不是
+  固件安全或失败裁决；
+- M32 副本本地与真实 SSH 远程 wrapper 均验证：3 秒 wait 超时、0 listener、
+  12 个挂载释放、snapshot 恢复且无残留；
+- 本轮仍未产生新的固件 dynamic 结果，未重跑 6 case。
+
+详见 `docs/2026-12-29-Firmwell-Target-Wait.md`。
 
 ## 仍未完成
 

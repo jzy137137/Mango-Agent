@@ -721,6 +721,99 @@ def _snapshot_diff(before: dict, after: dict) -> tuple[list[int], list[dict]]:
     return new_pids, new_listeners
 
 
+WAIT_SCHEMA = "mango-init-wait/1"
+
+
+def _condition_satisfied(root: Path, snapshot: dict,
+                         condition: dict) -> bool:
+    kind = condition.get("kind")
+    if kind == "path":
+        path = str(condition.get("path") or "")
+        if not path:
+            return False
+        target = _host_path(root, path)
+        return target.exists() or target.is_symlink()
+    if kind != "port":
+        return False
+    try:
+        port = int(condition.get("port") or 0)
+    except (TypeError, ValueError):
+        return False
+    host = str(condition.get("host") or "")
+    protocols = condition.get("protocols")
+    for listener in snapshot.get("listeners") or []:
+        try:
+            if int(listener.get("port") or 0) != port:
+                continue
+        except (TypeError, ValueError):
+            continue
+        if protocols and listener.get("protocol") not in protocols:
+            continue
+        address = str(listener.get("address") or "")
+        if not host:
+            return True
+        if address in ("0.0.0.0", "::", "*"):
+            return True
+        if address == host:
+            return True
+        if host in ("127.0.0.1", "localhost", "::1") and \
+                address in ("127.0.0.1", "::1"):
+            return True
+    return False
+
+
+def wait_for_runtime(rootfs, conditions, *, timeout: float = 20.0,
+                     match: str = "any", poll: float = 0.5,
+                     scan=None, log=print) -> dict:
+    """Poll a runtime snapshot until target port/path conditions appear.
+
+    This is a readiness observation for a probe, not a liveness verdict for
+    the firmware.  A timeout returns ``satisfied=False`` plus the last snapshot.
+    """
+    conditions = [dict(item) for item in (conditions or [])
+                  if isinstance(item, dict)]
+    if match not in ("any", "all"):
+        raise ValueError("match must be 'any' or 'all'")
+    if not conditions:
+        return {"schema": WAIT_SCHEMA, "requested": False,
+                "satisfied": None, "match": match, "conditions": [],
+                "polls": 0, "elapsed_s": 0.0}
+    scanner = scan or scan_process_tree
+    started = time.monotonic()
+    deadline = started + max(0.0, float(timeout or 0))
+    polls = 0
+    last = None
+    checks = []
+    satisfied = False
+    if log:
+        log(f"[init-runtime] waiting for {len(conditions)} runtime condition(s) "
+            f"up to {timeout}s ({match})")
+    while True:
+        last = scanner(rootfs)
+        polls += 1
+        checks = []
+        for condition in conditions:
+            checks.append({
+                **condition,
+                "satisfied": bool(_condition_satisfied(
+                    Path(rootfs), last, condition)),
+            })
+        truth = [item["satisfied"] for item in checks]
+        satisfied = any(truth) if match == "any" else all(truth)
+        if satisfied or time.monotonic() >= deadline:
+            break
+        if poll:
+            time.sleep(max(0.0, float(poll)))
+    elapsed = round(time.monotonic() - started, 1)
+    if log:
+        log(f"[init-runtime] wait satisfied={satisfied} "
+            f"polls={polls} elapsed={elapsed}s")
+    return {"schema": WAIT_SCHEMA, "requested": True,
+            "satisfied": bool(satisfied), "match": match,
+            "conditions": checks, "polls": polls,
+            "elapsed_s": elapsed, "snapshot": last}
+
+
 class InitRuntimeRunner:
     """Run an init plan with process-tree evidence after each command."""
 
@@ -733,7 +826,8 @@ class InitRuntimeRunner:
         self.log = log
 
     def run(self, *, plan: dict | None = None, keep_running: bool = False,
-            max_commands: int = 16) -> dict:
+            max_commands: int = 16, wait_for=None, wait_timeout: float = 20.0,
+            wait_match: str = "any") -> dict:
         from mango.dynamic import runtime_env
         from mango.dynamic.adapter_executor import AdapterExecutor
 
@@ -818,7 +912,15 @@ class InitRuntimeRunner:
                     "new_listeners": new_listeners,
                 })
                 previous = snapshot
-            final = scan_process_tree(self.root)
+            final = None
+            if wait_for:
+                wait_result = wait_for_runtime(
+                    self.root, wait_for, timeout=wait_timeout,
+                    match=wait_match, log=self.log)
+                final = wait_result.pop("snapshot", None)
+                result["wait"] = wait_result
+            if final is None:
+                final = scan_process_tree(self.root)
             result["final_runtime"] = final
             started_steps = sum(
                 1 for item in result["steps"]
@@ -952,12 +1054,15 @@ def compact_result(result: dict | None, *, max_processes: int = 30,
             for item in (result.get("mount_cleanup") or [])
         ],
         "snapshot": result.get("snapshot"),
+        "wait": result.get("wait"),
         "error": result.get("error"),
     }
 
 
 def run_with_snapshot(rootfs, *, timeout: float = 8.0, settle: float = 2.0,
-                      max_commands: int = 8, log=print) -> dict:
+                      max_commands: int = 8, wait_for=None,
+                      wait_timeout: float = 20.0, wait_match: str = "any",
+                      log=print) -> dict:
     """Run an init attempt and restore the rootfs before returning.
 
     This is intended for diagnostic probes and the standalone CLI.  It
@@ -972,7 +1077,9 @@ def run_with_snapshot(rootfs, *, timeout: float = 8.0, settle: float = 2.0,
     if not plan.get("steps"):
         return InitRuntimeRunner(
             rootfs, timeout=timeout, settle=settle, log=log).run(
-                plan=plan, keep_running=False, max_commands=max_commands)
+                plan=plan, keep_running=False, max_commands=max_commands,
+                wait_for=wait_for, wait_timeout=wait_timeout,
+                wait_match=wait_match)
     temp = Path(tempfile.mkdtemp(prefix="mango-init-snapshot-"))
     snapshot_path = temp / "rootfs.snapshot"
     snap = DirectorySnapshot(rootfs, snapshot_path=snapshot_path)
@@ -982,7 +1089,9 @@ def run_with_snapshot(rootfs, *, timeout: float = 8.0, settle: float = 2.0,
         snap.create()
         result = InitRuntimeRunner(
             rootfs, timeout=timeout, settle=settle, log=log).run(
-                plan=plan, keep_running=False, max_commands=max_commands)
+                plan=plan, keep_running=False, max_commands=max_commands,
+                wait_for=wait_for, wait_timeout=wait_timeout,
+                wait_match=wait_match)
     finally:
         try:
             if snap.created:
@@ -1008,6 +1117,11 @@ def main(argv=None) -> int:
     parser.add_argument("--timeout", type=float, default=8.0)
     parser.add_argument("--settle", type=float, default=1.0)
     parser.add_argument("--max-commands", type=int, default=16)
+    parser.add_argument("--wait-port", type=int)
+    parser.add_argument("--wait-host", default="")
+    parser.add_argument("--wait-path", action="append", default=[])
+    parser.add_argument("--wait-timeout", type=float, default=20.0)
+    parser.add_argument("--wait-match", choices=("any", "all"), default="any")
     parser.add_argument("--no-manage-mounts", action="store_true")
     parser.add_argument("--json-out")
     args = parser.parse_args(argv)
@@ -1016,6 +1130,12 @@ def main(argv=None) -> int:
     if args.snapshot and args.no_manage_mounts:
         parser.error("--snapshot requires mount management")
     plan = discover_init_plan(args.rootfs, max_commands=args.max_commands)
+    wait_for = []
+    if args.wait_port is not None:
+        wait_for.append({"kind": "port", "port": args.wait_port,
+                         "host": args.wait_host})
+    for path in args.wait_path:
+        wait_for.append({"kind": "path", "path": path})
     if args.plan_only:
         result = plan
     else:
@@ -1030,13 +1150,15 @@ def main(argv=None) -> int:
         if args.snapshot:
             result = run_with_snapshot(
                 args.rootfs, timeout=args.timeout, settle=args.settle,
-                max_commands=args.max_commands)
+                max_commands=args.max_commands, wait_for=wait_for,
+                wait_timeout=args.wait_timeout, wait_match=args.wait_match)
         else:
             result = InitRuntimeRunner(
                 args.rootfs, timeout=args.timeout, settle=args.settle,
                 manage_mounts=not args.no_manage_mounts,
             ).run(plan=plan, keep_running=args.keep_running,
-                  max_commands=args.max_commands)
+                  max_commands=args.max_commands, wait_for=wait_for,
+                  wait_timeout=args.wait_timeout, wait_match=args.wait_match)
     text = json.dumps(result, ensure_ascii=False, indent=2)
     print(text)
     if args.json_out:

@@ -627,7 +627,10 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
         "runtime observation, not a vulnerability verdict; do not claim the "
         "service is up without a listener and acceptance evidence. The probe "
         "uses a temporary snapshot and is restored after the probe, so its PIDs "
-        "and listeners describe the probe, not a still-running service.\n"
+        "and listeners describe the probe, not a still-running service. When "
+        "init_runtime.wait is present, use its conditions, polls, elapsed and "
+        "satisfied fields; satisfied=false only means the target did not appear "
+        "in that probe window, not a firmware safety or failure verdict.\n"
     )
     context = staged.get("structured_context") or {}
     diagnosis = diagnose_fault(result)
@@ -674,7 +677,7 @@ class AutoRepairLoop:
                  acceptance=None, knowledge_path=None, probe_rootfs=None,
                  init_runtime_probe=False, init_probe_fn=None,
                  init_probe_timeout=8.0, init_probe_settle=2.0,
-                 init_probe_max_commands=8):
+                 init_probe_max_commands=8, init_probe_wait_timeout=20.0):
         self.rootfs = Path(rootfs).resolve()
         self.probe_rootfs = (Path(probe_rootfs).resolve()
                              if probe_rootfs else self.rootfs)
@@ -694,21 +697,49 @@ class AutoRepairLoop:
         self.init_probe_timeout = init_probe_timeout
         self.init_probe_settle = init_probe_settle
         self.init_probe_max_commands = init_probe_max_commands
+        self.init_probe_wait_timeout = init_probe_wait_timeout
         self._init_probe_done = False
 
-    def _run_init_probe(self):
+    @staticmethod
+    def _init_wait_conditions(adapter: dict) -> list[dict]:
+        """Use the adapter's own readiness target as the init-probe wait."""
+        actions = (adapter or {}).get("actions") or []
+        for kind in ("wait_port", "wait_path", "http_request"):
+            for action in actions:
+                for step in action.get("steps") or []:
+                    if step.get("kind") != kind:
+                        continue
+                    args = step.get("args") or {}
+                    if kind == "wait_path":
+                        path = args.get("path")
+                        if path:
+                            return [{"kind": "path", "path": str(path)}]
+                    else:
+                        try:
+                            port = int(args.get("port") or 80)
+                        except (TypeError, ValueError):
+                            port = 80
+                        return [{"kind": "port", "port": port,
+                                 "host": str(args.get("host") or "")}]
+        return []
+
+    def _run_init_probe(self, wait_for=None):
         """Run one init-chain probe, with filesystem/process cleanup."""
         if not self.init_runtime_probe or self._init_probe_done:
             return None
         self._init_probe_done = True
         try:
             if self.init_probe_fn is not None:
-                raw = self.init_probe_fn()
+                raw = self.init_probe_fn(
+                    wait_for=wait_for,
+                    wait_timeout=self.init_probe_wait_timeout)
             else:
                 raw = run_with_snapshot(
                     self.rootfs, timeout=self.init_probe_timeout,
                     settle=self.init_probe_settle,
                     max_commands=self.init_probe_max_commands,
+                    wait_for=wait_for,
+                    wait_timeout=self.init_probe_wait_timeout,
                     log=self.log)
             return compact_init_runtime(raw)
         except Exception as exc:                       # noqa: BLE001
@@ -814,7 +845,8 @@ class AutoRepairLoop:
                     probe.get("probe_steps") or [], adapter)
             init_probe = None
             if round_no < self.max_rounds:
-                init_probe = self._run_init_probe()
+                init_probe = self._run_init_probe(
+                    wait_for=self._init_wait_conditions(adapter))
             trace_entry = {"round": round_no, "adapter": adapter,
                            "result": result,
                            "failure_signature": signature,

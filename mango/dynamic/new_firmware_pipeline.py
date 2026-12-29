@@ -501,7 +501,25 @@ def _make_remote_init_probe(remote, *, remote_rootfs, remote_repo, password,
                             timeout=180, settle=2.0, max_commands=8,
                             log=print):
     """Return an AutoRepairLoop probe callback that runs on the VM."""
-    def probe():
+    def probe(wait_for=None, wait_timeout=20.0):
+        conditions = [item for item in (wait_for or [])
+                      if isinstance(item, dict)]
+        wait_flags = []
+        ports = [item for item in conditions if item.get("kind") == "port"]
+        if ports:
+            first = ports[0]
+            wait_flags += ["--wait-port", str(int(first.get("port") or 80))]
+            host = str(first.get("host") or "")
+            if host:
+                wait_flags += ["--wait-host", shlex.quote(host)]
+        for item in conditions:
+            if item.get("kind") == "path" and item.get("path"):
+                wait_flags += ["--wait-path", shlex.quote(str(item["path"]))]
+        if wait_flags:
+            wait_flags += ["--wait-timeout", str(float(
+                wait_timeout if wait_timeout is not None else 20.0))]
+            wait_flags += ["--wait-match", "any"]
+        wait_text = (" " + " ".join(wait_flags)) if wait_flags else ""
         command = (
             "env PYTHONPATH=" + shlex.quote(remote_repo) +
             " timeout " + str(int(timeout)) +
@@ -509,6 +527,7 @@ def _make_remote_init_probe(remote, *, remote_rootfs, remote_repo, password,
             " --rootfs " + shlex.quote(remote_rootfs) +
             " --settle " + str(float(settle)) +
             " --max-commands " + str(int(max_commands)) +
+            wait_text +
             " --snapshot --json-out " + shlex.quote(_REMOTE_INIT_PROBE) +
             " > " + shlex.quote(_REMOTE_INIT_PROBE_LOG) + " 2>&1")
         remote_paths = [_REMOTE_INIT_PROBE, _REMOTE_INIT_PROBE_LOG]

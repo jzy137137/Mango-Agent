@@ -119,8 +119,9 @@ python -m mango.dynamic.new_firmware_pipeline ... --no-init-runtime-probe
 
 ## 仍然缺什么
 
-1. **自动 probe 还是固定 2 秒 settle**：没有等待目标端口/文件/进程完成；
-   2 秒无 listener 只能说明窗口内没有，不是阻塞根因。
+1. **第 2 轮结束时自动 probe 还是固定 2 秒 settle**：第 3 轮已补上从 adapter
+   推导的目标端口/路径等待；固定短窗口的无 listener 只能算环境观测，详见
+   `docs/2026-12-29-Firmwell-Target-Wait.md`。
 2. **init probe 不会直接生成 adapter**：它目前是 LLM 的证据输入，不是
    FirmCure 式自动单点修复；还没有把“缺 hnat/netlink/VLAN”转成可验证干预。
 3. **没有 PID1 / PID namespace 语义**：procd、respawn、BusyBox init 仍可能在

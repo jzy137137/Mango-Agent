@@ -540,16 +540,20 @@ class TestAutoRepairLoop(unittest.TestCase):
         fixed = {"name": "fixed", "goal": "g", "probe": [{"name": "p"}],
                  "actions": [{"name": "a", "steps": []}]}
         initial = {"name": "bad", "goal": "g", "probe": [{"name": "p"}],
-                   "actions": [{"name": "a", "steps": []}]}
+                   "actions": [{"name": "a", "steps": [
+                       {"kind": "wait_port", "args": {
+                           "host": "192.168.0.1", "port": 8080}}]}]}
         seen = []
         probe_calls = []
+        probe_kwargs = []
 
         def chat(config, messages, max_tokens=None):
             seen.append(messages)
             return json.dumps(fixed)
 
-        def probe():
+        def probe(**kwargs):
             probe_calls.append(1)
+            probe_kwargs.append(kwargs)
             return {
                 "schema": "mango-init-runtime/1", "status": "observed",
                 "plan": {"mode": "inittab", "source": "inittab:sysinit",
@@ -579,6 +583,10 @@ class TestAutoRepairLoop(unittest.TestCase):
         result = loop.run()
         self.assertEqual(result["status"], "budget_exhausted")
         self.assertEqual(probe_calls, [1])
+        self.assertEqual(
+            probe_kwargs[0]["wait_for"],
+            [{"kind": "port", "port": 8080, "host": "192.168.0.1"}])
+        self.assertEqual(probe_kwargs[0]["wait_timeout"], 20.0)
         self.assertEqual(len(seen), 1)
         user = json.loads(seen[0][1]["content"])
         self.assertEqual(user["init_runtime"]["mode"], "inittab")
