@@ -19,7 +19,7 @@ truth 为 `null`。cfmd/MTD 的通用干预仍是独立未完成方向。
 | evidence validator 与 truth recall/precision | 已实现；precision 如实为 null | validator `ok=true / warnings=[]`；truth19 tested 14 / tp 13 / fn 1 / recall 0.9286 / precision null；负例支持见 `test_precision_requires_negative_truth` |
 | 保持 6 case 21/22 | 保持 | Round 21（Round 29 最终代码）21/22，全部 `case_runner rc=0`；仅 DIR-816L 漏 `sub_40f700` |
 | 全量测试 | 保持通过 | `Ran 762 tests / OK (skipped=4)`（设置 `MANGO_AC20_BINARY`；未设置时 skipped=5） |
-| 每轮 evidence/commit/push | Round 1–28 已推送；Round 29 本地提交待推送 | 见下方提交/推送状态；网络恢复后需 `git push` |
+| 每轮 evidence/commit/push | 已推送（Round 29–31 的提交已在网络恢复后补齐） | `main...origin/main`，最后推送 `9b89d92`；见下方提交/推送状态 |
 | 不得把无 truth 的 positive 当 recall | 已遵守 | `result.json` 明确写 “No truth supplied: this is a discovery verdict, not recall.”；recall 只由 truth 离线评测产生 |
 
 ## AC20 truth19 当前账本
@@ -49,13 +49,14 @@ binary caller 字段采集得到 `bindnum=1`，配合修复后的 CR 分隔 `lis
 
 ## 提交与推送状态
 
-- 已推送最后提交：`4b43c29`（Round 28）
-- Round 29 本地提交：`83c8417`（`feat: harvest MIPS caller companion fields
-  and parse sscanf control escapes; AC20 13 positive`）
-- 推送阻塞：GitHub `https://github.com` 连续 `Connection reset` /
-  `Failed to connect ... 443`，`curl` 返回 000；本地分支为
-  `main...origin/main [ahead 1]`。该问题与代码/测试无关，需网络恢复后重试
-  `git push`。
+- 已推送最后提交：`9b89d92`（C0004 直接 `wpapsk_crypto` 探测证据）
+- 已推送的补充提交：
+  - `83c8417`（Round 29：MIPS caller 字段采集 + sscanf 控制字符解析）
+  - `535b224`（Round 30 目标审计）
+  - `6ee502a`（C0004 外部 CVE 与本地二进制审计）
+  - `9b89d92`（C0004 直接 HTTP 探测结果）
+- 此前 GitHub `Connection reset` / `443` 不可达的问题已恢复；当前分支
+  `main...origin/main` 无待推送提交。
 
 ## 后续优先项（未完成）
 
