@@ -6,9 +6,8 @@
 ## 0. 当前基线（必须保持，不许回退）
 
 - 全量测试：753 passed / 4 skipped（Round 27）
-- 6 case 回归：21/22 = 95.5%（Round 26 完整重跑通过；Round 21 的 M60
-  随机链波动见 Round 13；Round 26 回归见
-  `docs/2026-12-29-Six-Case-Regression-Round18.md`）
+- 6 case 回归：21/22 = 95.5%（Round 27 最终代码完整重跑通过，见 Round 19；
+  Round 26 回归见 Round 18；Round 21 的 M60 随机链波动见 Round 13）
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
   - M32：2 records / 1 positive（使用旧自动 hints）
@@ -254,7 +253,7 @@
   证实请求到达目标 sink”。Round 27 的 truth 评测把 review 候选纳入后
   tested_truth 从 11 增至 12，`fn=1` 如实记为 `fromsetwirelessrepeat`，
   precision 仍为 null。文档见 M4 / Round 9 文档。
-- **M5**：持续中。Round 18 6 case 21/22、全量 753 pass；严格 profile-less 的有效
+- **M5**：持续中。Round 19 6 case 21/22、全量 753 pass；严格 profile-less 的有效
   accepted→dynamic 成功：AC20 v15/v19（truth 7/11 tested）、AC20 v20
   （truth 8/11 tested，recall 0.7273、precision null）、AC20 v21
   （truth 9/11 tested，recall 0.8182、precision null）、M32 v17（truth
@@ -327,9 +326,10 @@ Round 27 让函数级 decision 为 `review`、但有 kept 链、可被请求控�
 strict-blind v28 达到 **12 records / 11 positive**，truth tested 12 / tp 11 /
 fn 1（`fromSetWirelessRepeat`）/ recall 0.9167 / precision null；原有 11 个
 命中全部保持，validator `ok=true / warnings=[] / blind_evidence=true`，
-10 次重启 executed/ok。6 个 case 的 report 集中 review 候选为 0、queued
-format 参数链为 0，因此 Round 18 的 6 case 21/22 不受本轮新路径影响；全量
-测试 753 passed / 4 skipped。结果见 Round 27 文档。
+10 次重启 executed/ok。Round 27 最终代码的 Round 19 完整重跑仍为 6 case
+21/22（6 个 `case_runner` 全部 rc=0）；6 个 case 的 report 集中 review 候选
+为 0、queued format 参数链为 0，与 Round 18 的 21/22 一致；全量测试
+753 passed / 4 skipped。结果见 Round 27 / Round 19 文档。
 
 下一步优先继续 M2/M3/M4：Round 27 已在 AC20 上把 truth tested 从 11 扩到
 12，但 `fromSetWirelessRepeat` 当前为 `dynamic_no_crash`，truth19 仍有 7 个

@@ -98,13 +98,14 @@ chain 3（`wifi_chkHz`，`argument_index=2`）不是 format 位置，未追加�
 
 ## 6 case 与全量测试
 
-- 6 case 上次完整重跑（Round 26 代码）为 **21/22 = 95.5%**，见
-  `docs/2026-12-29-Six-Case-Regression-Round18.md`；
-- Round 27 的两处新逻辑对现有 6 case report 集不会触发：
+- Round 27 最终代码的 6 case 完整重跑（Round 19）为
+  **21/22 = 95.5%**，6 个 `case_runner` 全部 `rc=0`，见
+  `docs/2026-12-29-Six-Case-Regression-Round19.md`；
+- Round 27 的两处新逻辑对现有 6 case report 集本来就不会触发：
   - 6 个 report 集中 `keep.decision=review` 且 `keep_count>0` 的函数为 0；
   - 6 个 report 集的 `dynamic_queue` 中，sink 为 printf 族且
     `argument_index` 命中 format 位置的链为 0（共扫描 87 条 queued chain）；
-- 因此 Round 18 的 21/22 队列行为保持不变；全量测试更新为
+- 重跑结果与 Round 18 的 21/22 一致；全量测试更新为
   **753 passed / 4 skipped**。
 
 ## 限制
