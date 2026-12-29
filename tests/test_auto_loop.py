@@ -153,6 +153,59 @@ class TestAutoLoop(unittest.TestCase):
             fb.assert_not_called()
             self.assertEqual(result["status"], "no_positive")
 
+    def test_external_service_with_ready_cfmd_socket_does_not_start_cfmd(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "dynamic.json").write_text(json.dumps({
+                "measurements": {"rootfs": tmp, "host": "127.0.0.1", "port": 80},
+                "results": []}), encoding="utf-8")
+            start = mock.Mock(side_effect=AssertionError("must not start cfmd"))
+            with mock.patch.object(auto_loop.runtime_env, "ensure_proc_mounts"), \
+                    mock.patch.object(auto_loop.runtime_env, "detect_requirements",
+                                      return_value=[{"id": "cfmd",
+                                                     "preload": "/lib/libnvram_shim.so",
+                                                     "wait_socket": "/var/cfm_socket"}]), \
+                    mock.patch.object(auto_loop.runtime_env, "qemu_env",
+                                      return_value={}), \
+                    mock.patch.object(auto_loop.runtime_env, "_is_socket",
+                                      return_value=True), \
+                    mock.patch.object(auto_loop.runtime_env, "start_cfmd", start):
+                result = auto_loop.run_for_folder(
+                    folder, rootfs=tmp,
+                    dynamic_kwargs={"external_service": True},
+                    log=lambda *a: None)
+            start.assert_not_called()
+            self.assertTrue(
+                result["environment"]["cfmd_skipped_external_service"])
+
+    def test_external_service_without_cfmd_socket_starts_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "dynamic.json").write_text(json.dumps({
+                "measurements": {"rootfs": tmp, "host": "127.0.0.1", "port": 80},
+                "results": []}), encoding="utf-8")
+            cfmd = object()
+            start = mock.Mock(return_value=(cfmd, "/tmp/log"))
+            stop = mock.Mock()
+            with mock.patch.object(auto_loop.runtime_env, "ensure_proc_mounts"), \
+                    mock.patch.object(auto_loop.runtime_env, "detect_requirements",
+                                      return_value=[{"id": "cfmd",
+                                                     "preload": "/lib/libnvram_shim.so",
+                                                     "wait_socket": "/var/cfm_socket"}]), \
+                    mock.patch.object(auto_loop.runtime_env, "qemu_env",
+                                      return_value={}), \
+                    mock.patch.object(auto_loop.runtime_env, "_is_socket",
+                                      return_value=False), \
+                    mock.patch.object(auto_loop.runtime_env, "start_cfmd", start), \
+                    mock.patch.object(auto_loop.runtime_env, "stop_process", stop):
+                result = auto_loop.run_for_folder(
+                    folder, rootfs=tmp,
+                    dynamic_kwargs={"external_service": True},
+                    log=lambda *a: None)
+            start.assert_called_once()
+            stop.assert_called_once_with(cfmd)
+            self.assertTrue(result["environment"]["cfmd_started"])
+
     def test_run_dynamic_starts_cfmd_first_and_merges_dynamic_crash(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

@@ -243,8 +243,17 @@ def run_for_folder(folder, *, rootfs: str | None = None,
             os.environ["QEMU_SET_ENV"] = env["QEMU_SET_ENV"]
         cfmd_req = next((r for r in reqs if r.get("id") == "cfmd"), None)
         if cfmd_req and cfmd_req.get("preload"):
-            cfmd_proc, _cfmd_log = runtime_env.start_cfmd(rootfs, log=log)
-            env_event["cfmd_started"] = bool(cfmd_proc)
+            socket_path = Path(rootfs) / str(
+                cfmd_req.get("wait_socket") or "/var/cfm_socket").lstrip("/")
+            if (dkw.get("external_service")
+                    and runtime_env._is_socket(socket_path)):
+                # The accepted adapter already owns cfmd.  Unlinking its
+                # socket and starting a second cfmd per report used to make
+                # the adapter-restart path fail with "socket did not appear".
+                env_event["cfmd_skipped_external_service"] = True
+            else:
+                cfmd_proc, _cfmd_log = runtime_env.start_cfmd(rootfs, log=log)
+                env_event["cfmd_started"] = bool(cfmd_proc)
         elif cfmd_req:
             env_event["cfmd_skipped_no_preload"] = True
         if auto_endpoint:

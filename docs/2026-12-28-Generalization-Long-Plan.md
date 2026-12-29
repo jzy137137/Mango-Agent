@@ -5,18 +5,23 @@
 
 ## 0. 当前基线（必须保持，不许回退）
 
-- 全量测试：`Ran 768 tests / OK (skipped=4)`（fwmap 借鉴后；设置
+- 全量测试：`Ran 770 tests / OK (skipped=4)`（AC18 strict 之后；设置
   `MANGO_AC20_BINARY` 运行 MIPS harvester 检查；未设置时 skipped=5）
 - 6 case 回归：21/22 = 95.5%（Round 34 最终代码完整重跑通过，见 Round 22；
   Round 29 对应 Round 21，Round 28 对应 Round 20，Round 27 对应 Round 19；
   Round 21 的 M60 随机链波动见 Round 13）
 - 跨固件 strict profile-less 成功：AC20 v33（13 positive / 14 tested）、
-  DIR-825 v14（4/4）、DIR-615 v3（2/2）、M32 v1（2/2）；汇总见
+  DIR-825 v14（4/4）、DIR-615 v3（2/2）、M32 v1（2/2）、AC18 v3
+  （7 positive / 32 tested；首次 strict 全 36 队列）；汇总见
   `docs/2026-12-29-Cross-Firmware-Benchmark-v1.md`
 - 自动闭环证据：
   - DIR-825 heldout：4 records / 0 positive（使用旧自动 hints 的历史结果）
   - M32：2 records / 1 positive（使用旧自动 hints）
   - Tenda AC18 `--no-auto-hints`：2 records / 0 positive，**dynamic_no_crash**（仍用了 runtime_profiles，不算严格的无 profile 盲测）
+  - Tenda AC18 strict v3（用户请求的新一轮测试）：36 records / 7 positive，
+    truth tested 32 / tp 7 / fn 25 / recall 0.2188 / precision null；2 个 truth
+    最终 control 为 no-listener；同时修复 external-service cfmd 重复启动，
+    见 `docs/2026-12-29-AC18-Strict-Blind-v1.md`。
   - AC20 v4：11 records / 6 positive（全是 dynamic_crash，113.1s）——**用了 SHA 匹配的 ac20-httpd support_profile**，不是无 profile 盲测
   - AC20 clean profile-less v6 / v8 / v9 / v10 / v11 / v13 / v15：11 records /
     **7 positive**；metadata
@@ -329,7 +334,7 @@
   字段采集与 sscanf 控制字符分隔确认 `sub_48E628` 为 `dynamic_crash`，
   tested_truth 仍为 14，tp 13 / fn 1，precision 仍为 null。文档见 M4 /
   Round 9 文档。
-- **M5**：持续中。Round 22 6 case 21/22、`Ran 768 tests / OK (skipped=4)`；
+- **M5**：持续中。Round 22 6 case 21/22、`Ran 770 tests / OK (skipped=4)`；
   严格 profile-less 的有效
   accepted→dynamic 成功：AC20 v15/v19（truth 7/11 tested）、AC20 v20
   （truth 8/11 tested，recall 0.7273、precision null）、AC20 v21
@@ -342,8 +347,15 @@
   测试 12 个 truth，tp 11 / fn 1（`fromSetWirelessRepeat`），recall 0.9167、
   precision null；Round 28 AC20 v31 测试 14 个 truth，tp 12 / fn 2
   （`fromSetWirelessRepeat`、`sub_48E628`），recall 0.8571、precision null；
-  Round 29 AC20 v33 测试 14 个 truth，tp 13 / fn 1（`fromSetWirelessRepeat`），
-  recall 0.9286、precision null。
+   Round 29 AC20 v33 测试 14 个 truth，tp 13 / fn 1（`fromSetWirelessRepeat`），
+   recall 0.9286、precision null。
+   后续用户请求的新测试 AC18 strict v3 测试 32 个 truth，tp 7 / fn 25，
+   recall 0.2188、
+   precision null；2 个 truth 最终 control 为 no-listener（另按最终 control
+   有效口径为 30 / 7 / 0.2333）。这不是新的固件型号，而是 AC18 的首次严格
+   全 36 队列测试，旧 profile-assisted baseline 为 22/32 = 0.6875；对比和
+   cfmd 修复见 `docs/2026-12-29-AC18-Strict-Blind-v1.md` 与
+   `docs/2026-12-29-External-Service-CFMD-DoubleStart-Fix.md`。
   模型输出波动
   会导致部分运行停在
   discovery/repair；AC20 v12/v14/v16、v17/v18（discovery 截断）、M32 v13、
