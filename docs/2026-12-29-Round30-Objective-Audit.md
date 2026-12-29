@@ -68,3 +68,10 @@ binary caller 字段采集得到 `bindnum=1`，配合修复后的 CR 分隔 `lis
 4. 构建负例 truth 集并实际测试，才能给出非 null 的 precision；
 5. 完成 cfmd/MTD 的通用 runtime intervention，而不是固件特判；
 6. 把 MIPS caller 字段采集扩展到 ARM/AArch64，并继续复杂 JS token/签名。
+
+补充：公开的 [CVE-2025-13258](https://nvd.nist.gov/vuln/detail/CVE-2025-13258)
+指向 `/goform/WifiExtraSet` 的 `wpapsk_crypto`，但本地 `fromSetWirelessRepeat`
+handler 的字符串/指令扫描未引用该字段（`wpapsk_crypto` 只出现在 MIB 配置键
+与 `sub_45BB10` 的 `extend_wpapsk_crypto` 线索中），详见
+`docs/2026-12-29-C0004-External-CVE-And-Binary-Audit.md`。因此 C0004 是否
+属于该样本的真实漏洞仍需版本对比；当前保留为 tested miss，不伪造命中。
