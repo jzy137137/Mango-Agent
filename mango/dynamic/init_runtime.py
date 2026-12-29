@@ -724,8 +724,47 @@ def _snapshot_diff(before: dict, after: dict) -> tuple[list[int], list[dict]]:
 WAIT_SCHEMA = "mango-init-wait/1"
 
 
-def _condition_satisfied(root: Path, snapshot: dict,
-                         condition: dict) -> bool:
+def _listener_key(listener: dict) -> tuple:
+    return (listener.get("protocol"), listener.get("address"),
+            listener.get("port"), listener.get("inode"))
+
+
+def _matching_listeners(snapshot: dict, condition: dict,
+                        baseline: dict | None = None) -> list[dict]:
+    try:
+        port = int(condition.get("port") or 0)
+    except (TypeError, ValueError):
+        return []
+    host = str(condition.get("host") or "")
+    protocols = condition.get("protocols")
+    baseline_keys = {
+        _listener_key(item) for item in
+        ((baseline or {}).get("listeners") or [])
+    }
+    matches = []
+    for listener in snapshot.get("listeners") or []:
+        try:
+            if int(listener.get("port") or 0) != port:
+                continue
+        except (TypeError, ValueError):
+            continue
+        if protocols and listener.get("protocol") not in protocols:
+            continue
+        if condition.get("fresh_listener") and \
+                _listener_key(listener) in baseline_keys:
+            continue
+        address = str(listener.get("address") or "")
+        if host and address not in ("0.0.0.0", "::", "*") and \
+                address != host and not (
+                    host in ("127.0.0.1", "localhost", "::1")
+                    and address in ("127.0.0.1", "::1")):
+            continue
+        matches.append(listener)
+    return matches
+
+
+def _condition_satisfied(root: Path, snapshot: dict, condition: dict,
+                         baseline: dict | None = None) -> bool:
     kind = condition.get("kind")
     if kind == "path":
         path = str(condition.get("path") or "")
@@ -735,36 +774,13 @@ def _condition_satisfied(root: Path, snapshot: dict,
         return target.exists() or target.is_symlink()
     if kind != "port":
         return False
-    try:
-        port = int(condition.get("port") or 0)
-    except (TypeError, ValueError):
-        return False
-    host = str(condition.get("host") or "")
-    protocols = condition.get("protocols")
-    for listener in snapshot.get("listeners") or []:
-        try:
-            if int(listener.get("port") or 0) != port:
-                continue
-        except (TypeError, ValueError):
-            continue
-        if protocols and listener.get("protocol") not in protocols:
-            continue
-        address = str(listener.get("address") or "")
-        if not host:
-            return True
-        if address in ("0.0.0.0", "::", "*"):
-            return True
-        if address == host:
-            return True
-        if host in ("127.0.0.1", "localhost", "::1") and \
-                address in ("127.0.0.1", "::1"):
-            return True
-    return False
+    return bool(_matching_listeners(snapshot, condition, baseline))
 
 
 def wait_for_runtime(rootfs, conditions, *, timeout: float = 20.0,
                      match: str = "any", poll: float = 0.5,
-                     scan=None, log=print) -> dict:
+                     scan=None, baseline: dict | None = None,
+                     log=print) -> dict:
     """Poll a runtime snapshot until target port/path conditions appear.
 
     This is a readiness observation for a probe, not a liveness verdict for
@@ -793,11 +809,33 @@ def wait_for_runtime(rootfs, conditions, *, timeout: float = 20.0,
         polls += 1
         checks = []
         for condition in conditions:
-            checks.append({
-                **condition,
-                "satisfied": bool(_condition_satisfied(
-                    Path(rootfs), last, condition)),
-            })
+            check = dict(condition)
+            if condition.get("kind") == "port":
+                matched = _matching_listeners(last, condition, baseline)
+                check["matched_listeners"] = [
+                    {
+                        "protocol": item.get("protocol"),
+                        "address": item.get("address"),
+                        "port": item.get("port"),
+                        "inode": item.get("inode"),
+                        "owner_pids": item.get("owner_pids"),
+                        "owners": [
+                            {
+                                "pid": owner.get("pid"),
+                                "start_time": owner.get("start_time"),
+                                "target_binary": owner.get("target_binary"),
+                                "binary_sha256": owner.get("binary_sha256"),
+                            }
+                            for owner in (item.get("owners") or [])[:4]
+                        ],
+                    }
+                    for item in matched[:4]
+                ]
+                check["satisfied"] = bool(matched)
+            else:
+                check["satisfied"] = bool(_condition_satisfied(
+                    Path(rootfs), last, condition, baseline))
+            checks.append(check)
         truth = [item["satisfied"] for item in checks]
         satisfied = any(truth) if match == "any" else all(truth)
         if satisfied or time.monotonic() >= deadline:
@@ -914,9 +952,16 @@ class InitRuntimeRunner:
                 previous = snapshot
             final = None
             if wait_for:
+                wait_conditions = []
+                for condition in wait_for:
+                    item = dict(condition)
+                    if item.get("kind") == "port" and \
+                            "fresh_listener" not in item:
+                        item["fresh_listener"] = True
+                    wait_conditions.append(item)
                 wait_result = wait_for_runtime(
-                    self.root, wait_for, timeout=wait_timeout,
-                    match=wait_match, log=self.log)
+                    self.root, wait_conditions, timeout=wait_timeout,
+                    match=wait_match, baseline=baseline, log=self.log)
                 final = wait_result.pop("snapshot", None)
                 result["wait"] = wait_result
             if final is None:

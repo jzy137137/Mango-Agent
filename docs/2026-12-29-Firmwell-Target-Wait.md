@@ -112,8 +112,10 @@ init_runtime --rootfs <copy> --settle 2 --max-commands 8 \
 
 1. **等待条件只取失败 adapter 的第一个 readiness 目标**：没有检查 adapter
    的全部 `wait_port/wait_path/http_request` 约束，也没有做多目标联合等待。
-2. **监听身份还没有成为等待门槛**：port 条件按 listener 列表匹配，尚未强制
-   校验“这个 listener 的 PID/二进制 SHA 就是本次启动的那一个”。
+2. **第 3 轮结束时监听身份还没有成为等待门槛**：第 6 轮已加入
+   `fresh_listener` 与 matched listener owner/inode/SHA 证据，尚未强制要求
+   listener 的二进制路径与期望服务一致；详见
+   `docs/2026-12-29-FirmCure-Real-Probe-E2E.md`。
 3. **第 3 轮结束时 wait 之后还没有根因分类**：第 4 轮已新增结构化
    blockers（layer/tier/roadblock）和 intervention candidates；还没有把
    blocker 自动应用到 repair loop，详见

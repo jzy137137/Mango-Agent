@@ -100,10 +100,12 @@ init probe 回调用的是先前真实 blocker 的重放。
    设备层干预。
 3. **没有与 runtime_probe_agent 的候选统一去重**；当前只是复用了
    `apply_probe_critical_steps` 的插入机制。
-4. **完整 AutoRepairLoop + 真实 init probe + 真实失败 adapter 的闭环还没
-   端到端跑完**：本轮用重放 blocker 的受控 adapter 验证了自动执行和复验。
-5. **service identity 仍未成为 wait 门槛**：端口匹配尚未要求监听者的
-   PID/start time/binary SHA 属于本轮 probe。
+4. **第 5 轮结束时完整 AutoRepairLoop + 真实 init probe + 真实失败 adapter
+   的闭环还没端到端跑完**：第 6 轮已用真实 init probe + 受控 adapter 跑通
+   确定性设备占位路径，但还没有让 LLM 在真实失败 adapter 上完成后续修复；
+   详见 `docs/2026-12-29-FirmCure-Real-Probe-E2E.md`。
+5. **第 5 轮结束时 service identity 仍未成为 wait 门槛**：第 6 轮已加入
+   fresh listener 与 matched owner 证据，但仍未强制匹配期望 binary/SHA。
 6. **没有 PID1 / PID namespace**，网络接口/sysctl/kernel 状态未清理。
 7. **tier B 仍未接入整机实验层**：目前只输出 `escalate_tier_b`，还没有
    fwmap 式 reference board/TinyEMU 或 qemu-system 控制组。

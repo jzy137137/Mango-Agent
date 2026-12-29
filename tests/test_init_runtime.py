@@ -424,6 +424,40 @@ class TestWaitForRuntime(unittest.TestCase):
             timeout=0.01, scan=lambda _root: snapshot, poll=0, log=None)
         self.assertFalse(result["satisfied"])
 
+    def test_fresh_listener_rejects_pre_existing_socket(self):
+        listener = {"protocol": "tcp", "address": "0.0.0.0",
+                    "port": 80, "inode": "1", "owner_pids": [10],
+                    "owners": [{"pid": 10, "target_binary": "/bin/old"}]}
+        baseline = {"listeners": [listener]}
+        current = {"listeners": [listener]}
+        result = init_runtime.wait_for_runtime(
+            self.root, [{"kind": "port", "port": 80,
+                         "host": "127.0.0.1", "fresh_listener": True}],
+            timeout=0.01, scan=lambda _root: current, poll=0,
+            baseline=baseline, log=None)
+        self.assertFalse(result["satisfied"])
+        self.assertEqual(
+            result["conditions"][0]["matched_listeners"], [])
+
+    def test_fresh_listener_reports_new_owner_identity(self):
+        old = {"protocol": "tcp", "address": "0.0.0.0", "port": 80,
+               "inode": "1", "owner_pids": [10]}
+        new = {"protocol": "tcp", "address": "0.0.0.0", "port": 80,
+               "inode": "2", "owner_pids": [20],
+               "owners": [{"pid": 20, "start_time": 100.0,
+                           "target_binary": "/bin/httpd",
+                           "binary_sha256": "b" * 64}]}
+        result = init_runtime.wait_for_runtime(
+            self.root, [{"kind": "port", "port": 80,
+                         "fresh_listener": True}],
+            timeout=0.01, scan=lambda _root: {"listeners": [new]},
+            poll=0, baseline={"listeners": [old]}, log=None)
+        self.assertTrue(result["satisfied"])
+        matched = result["conditions"][0]["matched_listeners"][0]
+        self.assertEqual(matched["inode"], "2")
+        self.assertEqual(matched["owners"][0]["pid"], 20)
+        self.assertEqual(matched["owners"][0]["target_binary"], "/bin/httpd")
+
 
 if __name__ == "__main__":
     unittest.main()

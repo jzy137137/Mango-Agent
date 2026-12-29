@@ -1,0 +1,641 @@
+{
+  "status": "accepted",
+  "rounds": 2,
+  "chat_calls": 0,
+  "init_interventions": [
+    {
+      "applied": 1,
+      "before_main_start": 1,
+      "after_main_start": 0,
+      "main_action": "start",
+      "kinds": [
+        "write_text"
+      ],
+      "source": "init_runtime.blockers",
+      "steps": [
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "/dev/mf_dev",
+            "text": ""
+          }
+        }
+      ],
+      "note": "deterministic device placeholder attempted before the next LLM repair"
+    }
+  ],
+  "init_probe": [
+    {
+      "schema": "mango-init-runtime/1",
+      "status": "observed",
+      "mode": "inittab",
+      "source": "inittab:sysinit",
+      "warnings": [],
+      "started_steps": 1,
+      "failed_steps": 0,
+      "cleanup": "terminated",
+      "elapsed_s": 34.4,
+      "steps": [
+        {
+          "index": 0,
+          "kind": "init_command",
+          "source": "inittab:sysinit",
+          "argv": [
+            "/bin/sh",
+            "/usr/etc/rcS"
+          ],
+          "command": "/usr/etc/rcS",
+          "script": "usr/etc/rcS",
+          "executor_status": "executed",
+          "executor_error": null,
+          "direct_process": {
+            "pid": 198022,
+            "alive": true,
+            "returncode": null,
+            "log_tail": "0:18:00:06:08\nBEID VERSION : 13ERR BEID STATUS  : 1 , BEID_STATUS_START_MAC_ERROR\nifconfig: SIOCGIFFLAGS: No such device\ninvalid BEID (FF:FF:FF:FF:FF:FF)\nLAN = 00:50:18:00:0F:01\nWAN = 00:50:18:00:08:01\nWLAN = 00:50:18:00:00:08\nWLAN1 = 00:50:18:00:06:08\nBEID VERSION : 13ERR BEID STATUS  : 1 , BEID_STATUS_START_MAC_ERROR\ninterface eth0.1 does not exist!\ninterface eth0.3 does not exist!\ninterface eth0.4 does not exist!\nifconfig: SIOCGIFFLAGS: No such device\ncan't delete bridge brx0: Function not implemented\nifconfig: SIOCGIFFLAGS: No such device\ncan't delete bridge brx1: Function not implemented\n"
+          },
+          "new_pids": [
+            198022,
+            198054,
+            198154,
+            199917,
+            199938,
+            199940,
+            199961,
+            199997,
+            200161,
+            200164,
+            200166,
+            200168
+          ],
+          "new_listeners": []
+        }
+      ],
+      "processes": [
+        {
+          "pid": 198022,
+          "ppid": 198012,
+          "state": "S",
+          "name": "qemu-aarch64-st",
+          "target_argv": [
+            "/bin/sh",
+            "/usr/etc/rcS"
+          ],
+          "target_binary": "/bin/sh",
+          "binary_sha256": "1c8917285179e8b575679fb6277d5c6b6d62683cc35de9869c9e3a391dbb4c20",
+          "start_time": 1726624103.95,
+          "wchan": "sigsuspend"
+        },
+        {
+          "pid": 198054,
+          "ppid": 198022,
+          "state": "S",
+          "name": "rc",
+          "target_argv": [
+            "/bin/sh",
+            "/etc/init.d/rc",
+            "S"
+          ],
+          "target_binary": "/bin/sh",
+          "binary_sha256": "1c8917285179e8b575679fb6277d5c6b6d62683cc35de9869c9e3a391dbb4c20",
+          "start_time": 1726624104.99,
+          "wchan": "sigsuspend"
+        },
+        {
+          "pid": 198154,
+          "ppid": 1,
+          "state": "S",
+          "name": "udevd",
+          "target_argv": [
+            "/sbin/udevd",
+            "-d"
+          ],
+          "target_binary": "/sbin/udevd",
+          "binary_sha256": "364fb7fb68f5aa9b47fe5c423663ab966f1244473f9f9f4416fe7bba91606c0c",
+          "start_time": 1726624107.1,
+          "wchan": "ep_poll"
+        },
+        {
+          "pid": 199917,
+          "ppid": 1,
+          "state": "S",
+          "name": "csmanuds",
+          "target_argv": [
+            "/usr/sbin/csmanuds",
+            "csmanuds",
+            "-p",
+            "/var/run/csman.pid"
+          ],
+          "target_binary": "/usr/sbin/csmanuds",
+          "binary_sha256": "1126617560ac9344d41104d29afb4a8975b1ba32d8abdf299416fc643aa74447",
+          "start_time": 1726624123.08,
+          "wchan": "do_select"
+        },
+        {
+          "pid": 199938,
+          "ppid": 1,
+          "state": "S",
+          "name": "klogd",
+          "target_argv": [
+            "/sbin/klogd",
+            "-n"
+          ],
+          "target_binary": "/sbin/klogd",
+          "binary_sha256": "ea0d44c7c74ec76ffce05f23d07e5307a7c0e85c4842aff3af2b84c83cec8270",
+          "start_time": 1726624123.25,
+          "wchan": "syslog_print"
+        },
+        {
+          "pid": 199940,
+          "ppid": 198054,
+          "state": "S",
+          "name": "rc",
+          "target_argv": [
+            "/bin/sh",
+            "/etc/init.d/rc",
+            "S"
+          ],
+          "target_binary": "/bin/sh",
+          "binary_sha256": "1c8917285179e8b575679fb6277d5c6b6d62683cc35de9869c9e3a391dbb4c20",
+          "start_time": 1726624123.25,
+          "wchan": "sigsuspend"
+        },
+        {
+          "pid": 199961,
+          "ppid": 199940,
+          "state": "S",
+          "name": "commander",
+          "target_argv": [
+            "/usr/bin/commander",
+            "commander"
+          ],
+          "target_binary": "/usr/bin/commander",
+          "binary_sha256": "93533d314a1e609a01b5a62dbb6528b0c7361fe9124b411b66ae4f836ffe5b16",
+          "start_time": 1726624125.51,
+          "wchan": "do_wait"
+        },
+        {
+          "pid": 199997,
+          "ppid": 199961,
+          "state": "S",
+          "name": "vlan",
+          "target_argv": [
+            "/usr/bin/vlan",
+            "vlan",
+            "-r"
+          ],
+          "target_binary": "/usr/bin/vlan",
+          "binary_sha256": "70324171e67eb5255f38099b349610351415ffcbf1e7c453f63749cdb696bf2a",
+          "start_time": 1726624131.57,
+          "wchan": "do_wait"
+        },
+        {
+          "pid": 200161,
+          "ppid": 199997,
+          "state": "S",
+          "name": "sh",
+          "target_argv": [
+            "/bin/sh",
+            "sh",
+            "-c",
+            "ifconfig | grep \"eth0.4\" | awk '{print $1}' > /tmp/vlan_interface.clr"
+          ],
+          "target_binary": "/bin/sh",
+          "binary_sha256": "1c8917285179e8b575679fb6277d5c6b6d62683cc35de9869c9e3a391dbb4c20",
+          "start_time": 1726624134.39,
+          "wchan": "sigsuspend"
+        },
+        {
+          "pid": 200164,
+          "ppid": 200161,
+          "state": "R",
+          "name": "ifconfig",
+          "target_argv": [
+            "/sbin/ifconfig",
+            "ifconfig"
+          ],
+          "target_binary": "/sbin/ifconfig",
+          "binary_sha256": "ea0d44c7c74ec76ffce05f23d07e5307a7c0e85c4842aff3af2b84c83cec8270",
+          "start_time": 1726624134.47,
+          "wchan": "0"
+        },
+        {
+          "pid": 200166,
+          "ppid": 200161,
+          "state": "S",
+          "name": "grep",
+          "target_argv": [
+            "/bin/grep",
+            "grep",
+            "eth0.4"
+          ],
+          "target_binary": "/bin/grep",
+          "binary_sha256": "ea0d44c7c74ec76ffce05f23d07e5307a7c0e85c4842aff3af2b84c83cec8270",
+          "start_time": 1726624134.47,
+          "wchan": "pipe_read"
+        },
+        {
+          "pid": 200168,
+          "ppid": 200161,
+          "state": "S",
+          "name": "awk",
+          "target_argv": [
+            "/usr/bin/awk",
+            "awk",
+            "{print $1}"
+          ],
+          "target_binary": "/usr/bin/awk",
+          "binary_sha256": "ea0d44c7c74ec76ffce05f23d07e5307a7c0e85c4842aff3af2b84c83cec8270",
+          "start_time": 1726624134.48,
+          "wchan": "pipe_read"
+        }
+      ],
+      "listeners": [],
+      "blockers": [
+        {
+          "kind": "missing_path",
+          "resource": "/lib/modules/5.15.0-198-generic",
+          "evidence": "/lib/modules/5.15.0-198-generic: No such file or directory",
+          "source": "log:0",
+          "layer": "kernel_or_driver",
+          "tier_hint": "B",
+          "roadblock": null,
+          "requires_tier_b": true
+        },
+        {
+          "kind": "missing_path",
+          "resource": "/dev/mf_dev",
+          "evidence": "/dev/mf_dev: No such file or directory",
+          "source": "log:0",
+          "layer": "device_or_kernel",
+          "tier_hint": "A_or_B",
+          "roadblock": "device_file_missing",
+          "requires_tier_b": false
+        },
+        {
+          "kind": "missing_path",
+          "resource": "/dev/mtd3",
+          "evidence": "/dev/mtd3: No such file or directory",
+          "source": "log:0",
+          "layer": "device_or_kernel",
+          "tier_hint": "A_or_B",
+          "roadblock": "device_file_missing",
+          "requires_tier_b": false
+        },
+        {
+          "kind": "missing_path",
+          "resource": "/lib/modules/4.4.124-mt7622-amit/extra/misc_gpioled.ko",
+          "evidence": "/lib/modules/4.4.124-mt7622-amit/extra/misc_gpioled.ko: No such file or directory",
+          "source": "log:0",
+          "layer": "kernel_or_driver",
+          "tier_hint": "B",
+          "roadblock": null,
+          "requires_tier_b": true
+        },
+        {
+          "kind": "syscall_not_implemented",
+          "resource": "kernel_syscall",
+          "evidence": "insmod: ERROR: could not insert module /lib/modules/4.4.124/extra/misc_gpioled.ko: Function not implemented",
+          "source": "log:0",
+          "layer": "kernel_or_driver",
+          "tier_hint": "B",
+          "roadblock": null,
+          "requires_tier_b": true
+        },
+        {
+          "kind": "missing_network_device",
+          "resource": "eth0.1",
+          "evidence": "interface eth0.1 does not exist",
+          "source": "log:0",
+          "layer": "device_or_kernel",
+          "tier_hint": "A_or_B",
+          "roadblock": "missing_network_interface",
+          "requires_tier_b": false
+        },
+        {
+          "kind": "missing_network_device",
+          "resource": "eth0.3",
+          "evidence": "interface eth0.3 does not exist",
+          "source": "log:0",
+          "layer": "device_or_kernel",
+          "tier_hint": "A_or_B",
+          "roadblock": "missing_network_interface",
+          "requires_tier_b": false
+        },
+        {
+          "kind": "missing_network_device",
+          "resource": "eth0.4",
+          "evidence": "interface eth0.4 does not exist",
+          "source": "log:0",
+          "layer": "device_or_kernel",
+          "tier_hint": "A_or_B",
+          "roadblock": "missing_network_interface",
+          "requires_tier_b": false
+        },
+        {
+          "kind": "missing_kernel_modules",
+          "resource": "/lib/modules/5.15.0-198-generic",
+          "evidence": "depmod: ERROR: could not open directory /lib/modules/5.15.0-198-generic",
+          "source": "log:0",
+          "layer": "kernel_or_driver",
+          "tier_hint": "B",
+          "roadblock": null,
+          "requires_tier_b": true
+        },
+        {
+          "kind": "mount_failure",
+          "resource": "rootfs_mount",
+          "evidence": "mount: /: mount point not mounted or bad option.",
+          "source": "log:0",
+          "layer": "kernel_or_driver",
+          "tier_hint": "B",
+          "roadblock": null,
+          "requires_tier_b": true
+        }
+      ],
+      "blocker_summary": {
+        "total": 10,
+        "by_layer": {
+          "kernel_or_driver": 5,
+          "device_or_kernel": 5
+        },
+        "by_tier": {
+          "B": 5,
+          "A_or_B": 5
+        },
+        "requires_tier_b": 5,
+        "by_kind": {
+          "missing_path": 4,
+          "syscall_not_implemented": 1,
+          "missing_network_device": 3,
+          "missing_kernel_modules": 1,
+          "mount_failure": 1
+        }
+      },
+      "intervention_candidates": [
+        {
+          "action": "consider_intervention",
+          "roadblock": "device_file_missing",
+          "intervention_id": "GH-13-device-files",
+          "mode": "fulfill",
+          "step_kinds": [
+            "write_text",
+            "copy_host_file"
+          ],
+          "support": "partial",
+          "blocker_kind": "missing_path",
+          "resource": "/dev/mf_dev",
+          "evidence": "/dev/mf_dev: No such file or directory",
+          "tier_hint": "A_or_B",
+          "caveat": "A_or_B dependency: try at most one user-space intervention and verify; it may require tier B"
+        },
+        {
+          "action": "consider_intervention",
+          "roadblock": "missing_network_interface",
+          "intervention_id": "GH-08-network-interface",
+          "mode": "fulfill",
+          "step_kinds": [
+            "ensure_dummy_interface",
+            "wait_port"
+          ],
+          "support": "full",
+          "blocker_kind": "missing_network_device",
+          "resource": "eth0.1",
+          "evidence": "interface eth0.1 does not exist",
+          "tier_hint": "A_or_B",
+          "caveat": "A_or_B dependency: try at most one user-space intervention and verify; it may require tier B"
+        },
+        {
+          "action": "escalate_tier_b",
+          "reason": "kernel/driver dependency cannot be reliably satisfied inside qemu-user/chroot",
+          "blockers": [
+            {
+              "kind": "missing_path",
+              "resource": "/lib/modules/5.15.0-198-generic",
+              "evidence": "/lib/modules/5.15.0-198-generic: No such file or directory"
+            },
+            {
+              "kind": "missing_path",
+              "resource": "/lib/modules/4.4.124-mt7622-amit/extra/misc_gpioled.ko",
+              "evidence": "/lib/modules/4.4.124-mt7622-amit/extra/misc_gpioled.ko: No such file or directory"
+            },
+            {
+              "kind": "syscall_not_implemented",
+              "resource": "kernel_syscall",
+              "evidence": "insmod: ERROR: could not insert module /lib/modules/4.4.124/extra/misc_gpioled.ko: Function not implemented"
+            },
+            {
+              "kind": "missing_kernel_modules",
+              "resource": "/lib/modules/5.15.0-198-generic",
+              "evidence": "depmod: ERROR: could not open directory /lib/modules/5.15.0-198-generic"
+            },
+            {
+              "kind": "mount_failure",
+              "resource": "rootfs_mount",
+              "evidence": "mount: /: mount point not mounted or bad option."
+            }
+          ]
+        }
+      ],
+      "mounts": [
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/dev",
+          "fstype": "devtmpfs"
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/dev/pts",
+          "fstype": "devpts"
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/etc",
+          "fstype": "ramfs"
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/proc",
+          "fstype": "proc"
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/run",
+          "fstype": "tmpfs"
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/sys",
+          "fstype": "sysfs"
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/sys/fs/fuse/connections",
+          "fstype": "fusectl"
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/sys/kernel/config",
+          "fstype": "configfs"
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/sys/kernel/debug",
+          "fstype": "debugfs"
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/tmp",
+          "fstype": "tmpfs"
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/var",
+          "fstype": "ramfs"
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/var/volatile",
+          "fstype": "tmpfs"
+        }
+      ],
+      "summary": {
+        "process_count": 12,
+        "listener_count": 0,
+        "zombie_count": 0,
+        "blocker_count": 0,
+        "mount_count": 12
+      },
+      "mount_cleanup": [
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/sys/fs/fuse/connections",
+          "released": true
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/sys/kernel/config",
+          "released": true
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/sys/kernel/debug",
+          "released": true
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/dev/pts",
+          "released": true
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/var/volatile",
+          "released": true
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/dev",
+          "released": true
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/etc",
+          "released": true
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/proc",
+          "released": true
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/run",
+          "released": true
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/sys",
+          "released": true
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/tmp",
+          "released": true
+        },
+        {
+          "mountpoint": "/home/vboxuser/init-runtime-m32-copy/var",
+          "released": true
+        }
+      ],
+      "snapshot": {
+        "created": true,
+        "restored": true,
+        "path": "/tmp/mango-init-snapshot-aacw_q_i/rootfs.snapshot"
+      },
+      "wait": null,
+      "error": null
+    }
+  ],
+  "repair_history": [
+    {
+      "round": 1,
+      "failure_signature": "{\"detail\": \"{'ok': True, 'pid': 198015, 'returncode': 0, 'daemonized': True, 'output': ''}\", \"failed_action\": null, \"status\": \"acceptance_failed\", \"step_kind\": \"start_process\"}",
+      "failed_action": null,
+      "status": "acceptance_failed",
+      "repeated": false,
+      "init_runtime": {
+        "status": "observed",
+        "mode": "inittab",
+        "started_steps": 1,
+        "failed_steps": 0,
+        "listeners": 0,
+        "blockers": 10
+      },
+      "init_intervention": {
+        "applied": 1,
+        "before_main_start": 1,
+        "after_main_start": 0,
+        "main_action": "start",
+        "kinds": [
+          "write_text"
+        ],
+        "source": "init_runtime.blockers",
+        "steps": [
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "/dev/mf_dev",
+              "text": ""
+            }
+          }
+        ],
+        "note": "deterministic device placeholder attempted before the next LLM repair"
+      }
+    }
+  ],
+  "adapter": {
+    "name": "missing-mf-dev-real-probe",
+    "goal": "create /dev/mf_dev and pass acceptance",
+    "probe": [
+      {
+        "name": "p"
+      }
+    ],
+    "actions": [
+      {
+        "name": "probe_critical_steps",
+        "description": "Apply deterministic runtime-probe structural steps before the main service starts.",
+        "preconditions": [],
+        "effect": "probe missing critical steps applied",
+        "steps": [
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "/dev/mf_dev",
+              "text": ""
+            }
+          }
+        ],
+        "evidence": []
+      },
+      {
+        "name": "start",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/sh",
+                "-c",
+                "true"
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "acceptance": [
+      {
+        "kind": "file_exists",
+        "path": "/dev/mf_dev"
+      }
+    ]
+  }
+}

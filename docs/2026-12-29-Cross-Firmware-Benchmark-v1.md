@@ -53,7 +53,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | 当前代码（strict 审计和动态修复后） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`；Edimax 26 个 truth 外 tool-only positive。2026-12-29 foundation 轮未重跑这条路径，改动不进入 `case_runner` |
-| 全量测试（确定性干预后） | `Ran 828 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 117 个 init-runtime / repair / pipeline / blocker / adapter 定向测试全部通过） |
+| 全量测试（fresh listener + 真实 probe 后） | `Ran 830 tests / OK (skipped=6)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 119 个 init-runtime / repair / pipeline / blocker / adapter 定向测试全部通过） |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`。M32 case 初次失败是
 rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从审核过的
@@ -183,6 +183,21 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
   也没有重跑 6 case。
 
 详见 `docs/2026-12-29-FirmCure-Deterministic-Intervention.md`。
+
+## 2026-12-29 fresh listener identity 与真实 init-probe 端到端
+
+- init runtime 的端口 wait 现在默认要求 `fresh_listener`，baseline 中已存在的
+  socket 不算目标启动；`matched_listeners` 记录 inode、owner PID、
+  start time、target binary 与 binary SHA；
+- 在 M32 临时副本上用**真实 init probe + 受控最小 adapter** 跑通
+  AutoRepairLoop：首次 acceptance 失败，探针找到 `/dev/mf_dev` 等 blockers，
+  自动插入设备占位，第二轮复验 accepted，LLM 调用为 0；
+- 真实探针在 30 秒 settle 得到 10 条 blocker：5 条 kernel tier B、5 条
+  device_or_kernel A_or_B；仍未出现目标 listener；
+- 这仍不是完整固件业务 adapter 与 LLM 修复的端到端证据，也没有新的 strict
+  benchmark 结果；6 case 未重跑。
+
+详见 `docs/2026-12-29-FirmCure-Real-Probe-E2E.md`。
 
 ## 仍未完成
 
