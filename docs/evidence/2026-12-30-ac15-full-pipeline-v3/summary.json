@@ -1,0 +1,184 @@
+{
+  "schema": "mango-ac15-full-pipeline-round3/1",
+  "label": "Round 23 full local pipeline with per-chain restart and runtime audit",
+  "rootfs": "/home/vboxuser/ac15-full-pipeline-v3-run/rootfs",
+  "reports": "/home/vboxuser/ac15-full-pipeline-v3-run/reports",
+  "binary": "/home/vboxuser/ac15-full-pipeline-v3-run/rootfs/bin/httpd",
+  "arch": "armel",
+  "support_profile_enabled": false,
+  "runtime_profiles_enabled": false,
+  "auto_hints_enabled": false,
+  "coverage_feedback_enabled": false,
+  "init_runtime_probe_enabled": false,
+  "firmagent_assist_enabled": false,
+  "service_identity_record": true,
+  "service_identity_gate": false,
+  "runtime_asset_roots": "/home/vboxuser/ac15-shim-assets",
+  "model_api_key_present": true,
+  "stage": "dynamic_done",
+  "status": "dynamic_done",
+  "runtime_assisted": true,
+  "record_count": 32,
+  "positive_count": 8,
+  "positive_functions": [
+    "setSmartPowerManagement",
+    "GetParentControlInfo",
+    "saveParentControlInfo",
+    "fromDhcpListClient",
+    "formSetVirtualSer",
+    "fromSetRouteStatic",
+    "formWifiWpsOOB",
+    "formExpandDlnaFile"
+  ],
+  "service_restart_count": 9,
+  "report_restart_count": 8,
+  "chain_restart_count": 1,
+  "service_restarts": [
+    {
+      "scope": "report",
+      "before_folder": "C0079-a0",
+      "before_chain_index": null,
+      "function": null,
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "scope": "report",
+      "before_folder": "C0122-a0",
+      "before_chain_index": null,
+      "function": null,
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "scope": "report",
+      "before_folder": "C0124-a0",
+      "before_chain_index": null,
+      "function": null,
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "scope": "report",
+      "before_folder": "C0126-a0",
+      "before_chain_index": null,
+      "function": null,
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "scope": "report",
+      "before_folder": "C0224-a0",
+      "before_chain_index": null,
+      "function": null,
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "scope": "report",
+      "before_folder": "C0231-a0",
+      "before_chain_index": null,
+      "function": null,
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "scope": "report",
+      "before_folder": "C0295-a0",
+      "before_chain_index": null,
+      "function": null,
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "scope": "chain",
+      "before_folder": "C0295-a0",
+      "before_chain_index": 5,
+      "function": "formExpandDlnaFile",
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "scope": "report",
+      "before_folder": "C0300-a0",
+      "before_chain_index": null,
+      "function": null,
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    }
+  ],
+  "verdict_totals": {
+    "dynamic_confirmed": 0,
+    "dynamic_crash": 9,
+    "dynamic_unverified": 28,
+    "dynamic_no_crash": 17
+  },
+  "dynamic_support_profile_enabled": false,
+  "dynamic_profiles_used": [],
+  "pipeline_metadata": {
+    "mode": "local",
+    "profile_assisted": false,
+    "support_profile_used": false,
+    "runtime_profiles_used": 0,
+    "auto_hints_used": false,
+    "init_runtime_probe_enabled": false,
+    "runtime_assisted": true,
+    "runtime_assistance": {
+      "source": "accepted_adapter",
+      "assets": [
+        {
+          "action": "runtime_probe_assets",
+          "src": "/home/vboxuser/ac15-shim-assets/libnvram_shim.so",
+          "dst": "/lib/libnvram_shim.so"
+        },
+        {
+          "action": "runtime_probe_assets",
+          "src": "/home/vboxuser/ac15-shim-assets/nvram",
+          "dst": "/dev/nvram"
+        }
+      ],
+      "env_overrides": [
+        {
+          "action": "start_http_service",
+          "argv": [
+            "/bin/cfmd"
+          ],
+          "key": "QEMU_SET_ENV",
+          "value": "LD_PRELOAD=/lib/libnvram_shim.so"
+        },
+        {
+          "action": "start_http_service",
+          "argv": [
+            "/bin/httpd"
+          ],
+          "key": "QEMU_SET_ENV",
+          "value": "LD_PRELOAD=/lib/libnvram_shim.so"
+        }
+      ]
+    },
+    "budget": {}
+  },
+  "run_conditions_inputs": {
+    "hints_used": false,
+    "hints_source": null,
+    "support_profile_used": false,
+    "runtime_profiles_used": 0,
+    "profile_assisted": false,
+    "init_runtime_probe_enabled": false,
+    "runtime_assisted": true
+  },
+  "run_conditions_missing": [
+    "runtime.qemu_versions"
+  ],
+  "elapsed_s": 3522.7,
+  "generated_at": "2026-12-30T07:17:50+0000"
+}

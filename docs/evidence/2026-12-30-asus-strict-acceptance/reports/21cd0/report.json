@@ -1,0 +1,312 @@
+{
+  "schema": "firmware-study/1",
+  "analysis_status": "no_chain_extracted",
+  "chain_engine": {
+    "requested": "auto",
+    "used": "statement"
+  },
+  "function": "sub_21CD0",
+  "address": "0x21cd0",
+  "entry_xrefs": 1,
+  "auth_evidence": null,
+  "flow": {
+    "schema": "ida-candidate-flow/1",
+    "chains": [],
+    "breakpoints": [
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_21CD0",
+          "function_address": "0x21cd0",
+          "evidence_id": "E0001",
+          "index": 1,
+          "code": "// [sp+4h] [bp-114h] BYREF\n                int v5[32]",
+          "line": 3,
+          "offset": 121,
+          "end_offset": 175
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0001"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_21CD0",
+          "function_address": "0x21cd0",
+          "evidence_id": "E0001",
+          "index": 2,
+          "code": "// [sp+84h] [bp-94h] BYREF\n              \n                memset(&v4[4], 0, 0x7Cu)",
+          "line": 4,
+          "offset": 176,
+          "end_offset": 259
+        },
+        "detail": "memset",
+        "severity": "background",
+        "id": "G0002"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_21CD0",
+          "function_address": "0x21cd0",
+          "evidence_id": "E0001",
+          "index": 3,
+          "code": "memset(v5, 0, sizeof(v5))",
+          "line": 6,
+          "offset": 260,
+          "end_offset": 302
+        },
+        "detail": "memset",
+        "severity": "background",
+        "id": "G0003"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "fputs",
+          "function_address": "0x193b8",
+          "evidence_id": "E0005",
+          "index": 0,
+          "code": "return __imp_fputs(s, stream)",
+          "line": 3,
+          "offset": 121,
+          "end_offset": 167
+        },
+        "detail": "__imp_fputs",
+        "severity": "background",
+        "id": "G0004"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "fflush",
+          "function_address": "0x19250",
+          "evidence_id": "E0007",
+          "index": 0,
+          "code": "return __imp_fflush(stream)",
+          "line": 3,
+          "offset": 107,
+          "end_offset": 151
+        },
+        "detail": "__imp_fflush",
+        "severity": "background",
+        "id": "G0005"
+      }
+    ],
+    "functions": [
+      {
+        "function": "sub_21CD0",
+        "function_address": "0x21cd0",
+        "evidence_id": "E0001"
+      },
+      {
+        "function": "fputs",
+        "function_address": "0x193b8",
+        "evidence_id": "E0005"
+      },
+      {
+        "function": "fflush",
+        "function_address": "0x19250",
+        "evidence_id": "E0007"
+      },
+      {
+        "function": "fflush",
+        "function_address": "0x19250",
+        "evidence_id": "E0007"
+      },
+      {
+        "function": "fflush",
+        "function_address": "0x19250",
+        "evidence_id": "E0007"
+      },
+      {
+        "function": "fflush",
+        "function_address": "0x19250",
+        "evidence_id": "E0007"
+      },
+      {
+        "function": "fflush",
+        "function_address": "0x19250",
+        "evidence_id": "E0007"
+      },
+      {
+        "function": "fflush",
+        "function_address": "0x19250",
+        "evidence_id": "E0007"
+      },
+      {
+        "function": "fflush",
+        "function_address": "0x19250",
+        "evidence_id": "E0007"
+      },
+      {
+        "function": "fputs",
+        "function_address": "0x193b8",
+        "evidence_id": "E0005"
+      },
+      {
+        "function": "fflush",
+        "function_address": "0x19250",
+        "evidence_id": "E0007"
+      }
+    ],
+    "method": "bounded may-flow over pseudocode text",
+    "limitations": [
+      "not CFG/path sensitive",
+      "no full pointer/heap alias analysis",
+      "no vulnerability or sanitization verdict",
+      "configuration writers not linked"
+    ],
+    "coverage_complete": false
+  },
+  "endpoints": [
+    {
+      "endpoint": "/appGet_image_path.cgi",
+      "handler": null,
+      "handler_address": "0x21cd0",
+      "method": "m2-structured-table",
+      "mapping_status": "found",
+      "confidence": "medium",
+      "access_conditions_status": "unverified",
+      "evidence": {
+        "source": "m2_routes.structured_table",
+        "table_offset": "0xb9cb8",
+        "handler_slot": 4,
+        "route_literal": "appGet_image_path.cgi"
+      },
+      "gaps": []
+    },
+    {
+      "endpoint": "(registered handler)",
+      "handler_address": "0x21cd0",
+      "handler_name": "sub_21CD0",
+      "mapping_status": "found",
+      "source": "registration"
+    }
+  ],
+  "inferred_apis": [],
+  "api_profile_scan": null,
+  "api_profile_path": "",
+  "api_profile_selection": "builtin",
+  "api_profile_identity": null,
+  "mapping_gaps": [
+    "Data reference/callback table needs pointer-layout verification: 0xd9cc8",
+    "未在 ELF 上级目录找到已解包网页目录；跳过网页 action/参数线索"
+  ],
+  "reviews": [],
+  "review_counts": {
+    "completed": 0,
+    "budget_exhausted": 0,
+    "failed": 0,
+    "not_analyzed": 0,
+    "unrecorded": 0,
+    "total": 0,
+    "pending": 0,
+    "judged_insufficient": 0
+  },
+  "priority_summary": {
+    "counts": {
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "top_chain": null,
+    "aggregation": "最高链分；优先级是人工核验顺序，不是漏洞结论"
+  },
+  "manual_verification": "pending",
+  "dynamic_validation": "not_performed",
+  "keep": {
+    "function": "sub_21CD0",
+    "address": "0x21cd0",
+    "decision": "unresolved",
+    "chain_count": 0,
+    "keep_count": 0,
+    "demoted_count": 0,
+    "unresolved_count": 0,
+    "review_count": 0,
+    "representative_chain": null,
+    "representative": null,
+    "chains": [],
+    "review_status": null,
+    "features": {
+      "endpoint_mapped": true,
+      "endpoint_count": 2,
+      "entry_xrefs": 1,
+      "auth_status": "unknown",
+      "source_provenance": "unknown",
+      "guard_with_via": false,
+      "guard_present": false
+    },
+    "chain_view": {
+      "kept": [],
+      "refuted": [],
+      "demoted": [],
+      "unresolved": [],
+      "review": []
+    },
+    "kept_chain_indices": [],
+    "retained_chain_indices": [],
+    "confirmed": false,
+    "judge": {
+      "decision": "unresolved",
+      "score": 0,
+      "reasons": [
+        "no-kept-chain"
+      ]
+    }
+  },
+  "dynamic_queue": [],
+  "firmware_health": {
+    "entry_available": true,
+    "route_strings": 235,
+    "entry_strategy": null,
+    "entry_confidence": null,
+    "entry_filter_skipped": false,
+    "induced_sinks": 25,
+    "source_kinds": {},
+    "unknown_ratio": 0.0,
+    "adaptation_note": "本次没有提取出链"
+  },
+  "triage": {
+    "schema": "firmware-study-triage/1",
+    "chains": 0,
+    "sites": 0,
+    "groups": 0,
+    "compression": 0,
+    "bucket_counts": {
+      "A": 0,
+      "B": 0,
+      "C": 0,
+      "D": 1
+    },
+    "bucket_labels": {
+      "A": "必看：外部/推断源 + 命令执行或无界拷贝",
+      "B": "快看：弱/配置来源 + 危险调用，或外部输入 + 有界写入",
+      "C": "低优先：有界/常量/重复路径",
+      "D": "查漏：0 链但存在危险调用线索"
+    },
+    "sites_view": [],
+    "groups_view": [],
+    "functions": [],
+    "no_chain": [
+      {
+        "bucket": "D",
+        "function": "sub_21CD0",
+        "address": "0x21cd0",
+        "gap_reasons": [
+          [
+            "external_function_skipped",
+            4
+          ],
+          [
+            "alias_or_memory_access_unresolved",
+            1
+          ]
+        ]
+      }
+    ],
+    "dynamic": null,
+    "meaning": "分诊只是减少人工入口；原始链与证据不变，分桶不代表漏洞结论"
+  }
+}

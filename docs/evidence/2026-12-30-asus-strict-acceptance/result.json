@@ -1,0 +1,350 @@
+{
+  "schema": "mango-new-firmware/1",
+  "stage": "dynamic_done",
+  "status": "dynamic_done",
+  "runtime_repair": {
+    "status": "accepted",
+    "rounds": 1,
+    "elapsed_s": 2.7
+  },
+  "accepted_adapter": {
+    "name": "httpd_bootstrap_adapter",
+    "goal": "Start the main HTTP service (httpd) with required runtime dependencies and reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_httpd_binary",
+        "kind": "wait_path",
+        "args": {
+          "path": "usr/sbin/httpd",
+          "timeout": 5
+        }
+      },
+      {
+        "name": "check_httpd_port",
+        "kind": "wait_port",
+        "args": {
+          "port": 80,
+          "host": "127.0.0.1"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create runtime directories referenced by dangling symlinks and expected by httpd, including /var/run for the PID file.",
+        "preconditions": [],
+        "effect": "Ensures /tmp/etc, /var, /var/run, /var/ipsec, /var/udhcpd, /var/fyi/sys, /var/samba, /var/ppp, /var/sysmsg, /var/fuse exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "tmp/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var/ipsec"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var/udhcpd"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var/fyi/sys"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var/samba"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var/ppp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var/sysmsg"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "var/fuse"
+            }
+          }
+        ],
+        "evidence": [
+          "tmp/etc/ld.so.cache",
+          "tmp/etc/psk.txt",
+          "tmp/etc/udhcpd.conf",
+          "tmp/etc/udhcpd.leases",
+          "tmp/etc/sysmsg",
+          "tmp/etc/TZ",
+          "tmp/etc/dms.conf",
+          "tmp/etc/passwd",
+          "tmp/etc/samba",
+          "tmp/etc/localtime",
+          "tmp/etc/pppmsg",
+          "tmp/etc/resolv.conf",
+          "tmp/etc/timezone",
+          "tmp/etc/ipsec.conf",
+          "tmp/etc/group",
+          "tmp/etc/racoon.conf",
+          "tmp/etc/mtab",
+          "tmp/etc/gateway.conf",
+          "dev/fuse",
+          "dev/misc/fuse"
+        ]
+      },
+      {
+        "name": "copy_qemu_static",
+        "description": "Copy ARM static QEMU binary into rootfs for chroot execution.",
+        "preconditions": [],
+        "effect": "Places /qemu-arm-static in rootfs.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "qemu-arm-static"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "lib/libhttpdshared.so"
+        ]
+      },
+      {
+        "name": "start_httpd",
+        "description": "Start the main HTTP daemon using the observed binary path after ensuring /var/run exists.",
+        "preconditions": [
+          "prepare_runtime_dirs",
+          "copy_qemu_static"
+        ],
+        "effect": "Launches httpd as a background process listening on port 80.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "usr/sbin/httpd"
+              ],
+              "env": {
+                "LD_LIBRARY_PATH": "/lib:/usr/lib"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "lib/libhttpdshared.so"
+        ]
+      },
+      {
+        "name": "authenticated_request",
+        "description": "Send an authenticated HTTP request to the running httpd service.",
+        "preconditions": [
+          "start_httpd"
+        ],
+        "effect": "Reaches an authenticated endpoint (e.g., /login.cgi) with basic auth credentials.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.cgi",
+              "port": 80,
+              "host": "127.0.0.1",
+              "headers": {
+                "Authorization": "Basic YWRtaW46YWRtaW4="
+              },
+              "body": "",
+              "auth": "basic"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "sbin/asus_lp"
+        ]
+      }
+    ],
+    "other": {},
+    "acceptance": [
+      {
+        "kind": "http_status",
+        "status": 200
+      }
+    ]
+  },
+  "rootfs": "/home/vboxuser/asus-strict-adapter/rootfs",
+  "reports": "/home/vboxuser/asus-strict-adapter/reports",
+  "auto_endpoint": true,
+  "records": [
+    {
+      "folder": "8bcc0",
+      "function": "sub_8BCC0",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "sub_8BCC0",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    }
+  ],
+  "positive_functions": [
+    "sub_8BCC0"
+  ],
+  "record_count": 1,
+  "positive_count": 1,
+  "dynamic_support_profile_enabled": false,
+  "dynamic_profiles_used": [],
+  "coverage_feedback": {
+    "enabled": false
+  },
+  "init_runtime_probe": null,
+  "service_identity": {
+    "schema": "mango-service-identity/1",
+    "host": "127.0.0.1",
+    "port": 80,
+    "verified": true,
+    "expected_binaries": [
+      "/usr/sbin/httpd"
+    ],
+    "expected_binary_sha256": [
+      "6fc4777807a68229712aeb3b128660ea03063de8ab0e0a73f0835aa029ad0e0a"
+    ],
+    "matched": [
+      {
+        "protocol": "tcp",
+        "address": "0.0.0.0",
+        "port": 80,
+        "state": "0A",
+        "inode": "220884",
+        "owner_pids": [
+          57961
+        ],
+        "owners": [
+          {
+            "pid": 57961,
+            "ppid": 57956,
+            "state": "S",
+            "start_time": 1798621430.22,
+            "cmdline": [
+              "/qemu-arm-static",
+              "usr/sbin/httpd"
+            ],
+            "target_binary": "/usr/sbin/httpd",
+            "binary_sha256": "6fc4777807a68229712aeb3b128660ea03063de8ab0e0a73f0835aa029ad0e0a"
+          }
+        ]
+      }
+    ],
+    "snapshot_summary": {
+      "process_count": 1,
+      "listener_count": 1,
+      "zombie_count": 0,
+      "blocker_count": 0,
+      "mount_count": 0
+    }
+  },
+  "service_restarts": [],
+  "service_identity_gate": true,
+  "service_identity_record": true,
+  "elapsed_s": 6.0,
+  "note": "No truth supplied: this is a discovery verdict, not recall.",
+  "run_conditions": {
+    "schema": "mango-run-conditions/1",
+    "canonical": {
+      "tier": "qemu-user-chroot",
+      "arch": "armel",
+      "binary_sha256": "6fc4777807a68229712aeb3b128660ea03063de8ab0e0a73f0835aa029ad0e0a",
+      "adapter_sha256": "427b38d920e2187b9342a5ab398bcafc4a0d2f6a964b0d825cb70e55776d178e",
+      "service": {
+        "host": "127.0.0.1",
+        "port": 80
+      },
+      "dynamic": {
+        "support_profile_enabled": false,
+        "profiles_used": [],
+        "coverage_feedback_enabled": false,
+        "auto_endpoint": true,
+        "service_identity_gate": true,
+        "service_identity_record": true
+      },
+      "auth": {
+        "pre_requests_count": 0,
+        "pre_requests_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "runtime": {
+        "qemu_versions": [
+          "qemu-arm version 6.2.0 (Debian 1:6.2+dfsg-2ubuntu6.31)"
+        ],
+        "timeout": 4.0,
+        "max_payloads": 6
+      },
+      "inputs": {
+        "hints_used": null,
+        "hints_source": null,
+        "support_profile_used": null,
+        "runtime_profiles_used": null,
+        "profile_assisted": null,
+        "init_runtime_probe_enabled": null,
+        "runtime_assisted": null
+      }
+    },
+    "digest": "2322240914aad4dff04397247304b50ca6c5c45e27ecc9fc909f53fc01ee0899",
+    "missing": [
+      "inputs.hints_used",
+      "inputs.init_runtime_probe_enabled",
+      "inputs.profile_assisted",
+      "inputs.runtime_assisted",
+      "inputs.runtime_profiles_used",
+      "inputs.support_profile_used"
+    ]
+  }
+}

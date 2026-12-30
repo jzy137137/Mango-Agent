@@ -145,6 +145,22 @@ class TestProcessObservation(unittest.TestCase):
             init_runtime.target_argv(["/usr/sbin/httpd", "-h"]),
             ["/usr/sbin/httpd", "-h"])
 
+    def test_scan_fake_proc_tree_accepts_relative_chroot_argv(self):
+        target = _write(self.root, "usr/sbin/httpd", b"httpd-binary")
+        _write(self.proc, "123/stat", _proc_stat(123, "httpd"))
+        _write(self.proc, "123/cmdline",
+               b"usr/sbin/httpd\x00-h\x00")
+        _write(self.proc, "123/wchan", "0")
+        _write(self.proc, "stat", "btime 1000\n")
+        snapshot = init_runtime.scan_process_tree(
+            self.root, proc_root=self.proc, match_root=False,
+            include_files=False)
+        process = snapshot["processes"][0]
+        self.assertEqual(process["target_argv"], ["usr/sbin/httpd", "-h"])
+        self.assertEqual(process["binary_path"], "/usr/sbin/httpd")
+        self.assertEqual(process["binary_sha256"],
+                         hashlib.sha256(target.read_bytes()).hexdigest())
+
     def test_scan_fake_proc_tree_keeps_target_identity(self):
         target = _write(self.root, "usr/sbin/httpd", b"httpd-binary")
         _write(self.proc, "123/stat", _proc_stat(123, "qemu-mips-static"))

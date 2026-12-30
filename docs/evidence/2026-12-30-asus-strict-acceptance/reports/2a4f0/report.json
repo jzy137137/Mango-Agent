@@ -1,0 +1,965 @@
+{
+  "schema": "firmware-study/1",
+  "analysis_status": "chains_extracted",
+  "chain_engine": {
+    "requested": "auto",
+    "used": "statement"
+  },
+  "function": "sub_2A4F0",
+  "address": "0x2a4f0",
+  "entry_xrefs": 1,
+  "auth_evidence": null,
+  "flow": {
+    "schema": "ida-candidate-flow/1",
+    "chains": [
+      {
+        "source": {
+          "api": "json_object_get_string",
+          "kind": "external_direct",
+          "index": 90,
+          "code": "",
+          "source_param": "",
+          "weak": false,
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "location": {
+            "function_address": "0x2a4f0",
+            "evidence_id": "E0001",
+            "index": null
+          }
+        },
+        "sink": {
+          "api": "fprintf",
+          "arguments": [
+            "a2",
+            "\"%s\"",
+            "string"
+          ],
+          "argument_index": 2,
+          "via": "string",
+          "index": 95,
+          "sink_category": "bof",
+          "code": "",
+          "wrapper": "",
+          "induced_sink": false,
+          "helper": null,
+          "deep_verified": false,
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "location": {
+            "function_address": "0x2a4f0",
+            "evidence_id": "E0001",
+            "index": null
+          }
+        },
+        "induced_source": false,
+        "numeric_narrowed": false,
+        "taint_killed": false,
+        "bounded_source": null,
+        "sink_verified": null,
+        "propagation": [
+          {
+            "via": "string"
+          }
+        ],
+        "guard": "v7 = (int)string;\u0000stringp = string;\u0000if ( string )\u0000{",
+        "memory_write": {
+          "destination": {
+            "name": "a2"
+          }
+        },
+        "chain_engine": "statement",
+        "outer_parameter_index": null,
+        "validated": null,
+        "missing_evidence": [
+          "source-param-unknown",
+          "endpoint-unmapped"
+        ]
+      }
+    ],
+    "breakpoints": [
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 21,
+          "code": "if ( !v3 || (stringp = fgets(s, 128, v3), pclose(v4), !stringp) )",
+          "line": 24,
+          "offset": 936,
+          "end_offset": 1037
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0001"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "pclose",
+          "function_address": "0x18c68",
+          "evidence_id": "E0005",
+          "index": 0,
+          "code": "return __imp_pclose(stream)",
+          "line": 3,
+          "offset": 107,
+          "end_offset": 151
+        },
+        "detail": "__imp_pclose",
+        "severity": "background",
+        "id": "G0002"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "fflush",
+          "function_address": "0x19250",
+          "evidence_id": "E0007",
+          "index": 0,
+          "code": "return __imp_fflush(stream)",
+          "line": 3,
+          "offset": 107,
+          "end_offset": 151
+        },
+        "detail": "__imp_fflush",
+        "severity": "background",
+        "id": "G0003"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "strsep",
+          "function_address": "0x18944",
+          "evidence_id": "E0009",
+          "index": 0,
+          "code": "return __imp_strsep(stringp, delim)",
+          "line": 3,
+          "offset": 130,
+          "end_offset": 182
+        },
+        "detail": "__imp_strsep",
+        "severity": "background",
+        "id": "G0004"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "json_object_new_object",
+          "function_address": "0x18c2c",
+          "evidence_id": "E0011",
+          "index": 0,
+          "code": "return __imp_json_object_new_object()",
+          "line": 3,
+          "offset": 111,
+          "end_offset": 165
+        },
+        "detail": "__imp_json_object_new_object",
+        "severity": "background",
+        "id": "G0005"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 30,
+          "code": "if ( !v6 )\n                   v9 = 1",
+          "line": 36,
+          "offset": 1413,
+          "end_offset": 1467
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0006"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 32,
+          "code": "if ( v9 )",
+          "line": 39,
+          "offset": 1495,
+          "end_offset": 1540
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0007"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 33,
+          "code": "if ( !v6 )",
+          "line": 41,
+          "offset": 1541,
+          "end_offset": 1591
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0008"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 35,
+          "code": "goto LABEL_15",
+          "line": 44,
+          "offset": 1621,
+          "end_offset": 1656
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0009"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 37,
+          "code": "goto LABEL_14",
+          "line": 48,
+          "offset": 1730,
+          "end_offset": 1763
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0010"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 38,
+          "code": "if ( !v8 )\n                   goto LABEL_35",
+          "line": 50,
+          "offset": 1783,
+          "end_offset": 1844
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0011"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 40,
+          "code": "while ( strsep(&stringp, \";\") )",
+          "line": 53,
+          "offset": 1871,
+          "end_offset": 1938
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0012"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 41,
+          "code": "if ( vstrsep() > 1 )",
+          "line": 55,
+          "offset": 1939,
+          "end_offset": 1999
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0013"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 41,
+          "code": "if ( vstrsep() > 1 )",
+          "line": 55,
+          "offset": 1939,
+          "end_offset": 1999
+        },
+        "detail": "vstrsep: {'code': -32000, 'message': 'No function found with name vstrsep'}",
+        "severity": "fatal",
+        "id": "G0014"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 45,
+          "code": "if ( v15 == 76 )",
+          "line": 60,
+          "offset": 2113,
+          "end_offset": 2173
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0015"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 46,
+          "code": "if ( v13[1] )\n                         v17 = \" \"",
+          "line": 62,
+          "offset": 2174,
+          "end_offset": 2246
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0016"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 46,
+          "code": "if ( v13[1] )\n                         v17 = \" \"",
+          "line": 62,
+          "offset": 2174,
+          "end_offset": 2246
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0017"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 47,
+          "code": "else\n                         v17 = \"\"",
+          "line": 64,
+          "offset": 2247,
+          "end_offset": 2309
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0018"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "json_object_new_string",
+          "function_address": "0x17fd8",
+          "evidence_id": "E0014",
+          "index": 0,
+          "code": "return __imp_json_object_new_string()",
+          "line": 3,
+          "offset": 111,
+          "end_offset": 165
+        },
+        "detail": "__imp_json_object_new_string",
+        "severity": "background",
+        "id": "G0019"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "json_object_object_add",
+          "function_address": "0x194fc",
+          "evidence_id": "E0016",
+          "index": 0,
+          "code": "return __imp_json_object_object_add()",
+          "line": 3,
+          "offset": 111,
+          "end_offset": 165
+        },
+        "detail": "__imp_json_object_object_add",
+        "severity": "background",
+        "id": "G0020"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 52,
+          "code": "else if ( v15 == 87 )",
+          "line": 72,
+          "offset": 2556,
+          "end_offset": 2621
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0021"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 53,
+          "code": "if ( v13[1] )\n                         v16 = \" \"",
+          "line": 74,
+          "offset": 2622,
+          "end_offset": 2694
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0022"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 53,
+          "code": "if ( v13[1] )\n                         v16 = \" \"",
+          "line": 74,
+          "offset": 2622,
+          "end_offset": 2694
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0023"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 54,
+          "code": "else\n                         v16 = \"\"",
+          "line": 76,
+          "offset": 2695,
+          "end_offset": 2757
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0024"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 57,
+          "code": "goto LABEL_27",
+          "line": 80,
+          "offset": 2859,
+          "end_offset": 2896
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0025"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "json_object_new_int",
+          "function_address": "0x19490",
+          "evidence_id": "E0018",
+          "index": 0,
+          "code": "return __imp_json_object_new_int()",
+          "line": 3,
+          "offset": 108,
+          "end_offset": 159
+        },
+        "detail": "__imp_json_object_new_int",
+        "severity": "background",
+        "id": "G0026"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 67,
+          "code": "if ( string )",
+          "line": 93,
+          "offset": 3342,
+          "end_offset": 3391
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0027"
+      },
+      {
+        "reason": "reassignment_may_kill_taint",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 70,
+          "code": "v7 = 0",
+          "line": 97,
+          "offset": 3474,
+          "end_offset": 3500
+        },
+        "detail": "v7",
+        "severity": "blocking",
+        "id": "G0028"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 72,
+          "code": "else",
+          "line": 100,
+          "offset": 3548,
+          "end_offset": 3590
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0029"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "json_object_put",
+          "function_address": "0x18230",
+          "evidence_id": "E0020",
+          "index": 0,
+          "code": "return __imp_json_object_put()",
+          "line": 3,
+          "offset": 104,
+          "end_offset": 151
+        },
+        "detail": "__imp_json_object_put",
+        "severity": "background",
+        "id": "G0030"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 76,
+          "code": "LABEL_15:\n                  if ( v7 )\n                    json_object_put()",
+          "line": 107,
+          "offset": 3731,
+          "end_offset": 3823
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0031"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 77,
+          "code": "if ( v10 )\n                    json_object_put()",
+          "line": 110,
+          "offset": 3824,
+          "end_offset": 3891
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0032"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_2A4F0",
+          "function_address": "0x2a4f0",
+          "evidence_id": "E0001",
+          "index": 78,
+          "code": "if ( !v5 )\n                    goto LABEL_2",
+          "line": 112,
+          "offset": 3892,
+          "end_offset": 3954
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0033"
+      }
+    ],
+    "functions": [
+      {
+        "function": "sub_2A4F0",
+        "function_address": "0x2a4f0",
+        "evidence_id": "E0001"
+      },
+      {
+        "function": "pclose",
+        "function_address": "0x18c68",
+        "evidence_id": "E0005"
+      },
+      {
+        "function": "fflush",
+        "function_address": "0x19250",
+        "evidence_id": "E0007"
+      },
+      {
+        "function": "strsep",
+        "function_address": "0x18944",
+        "evidence_id": "E0009"
+      },
+      {
+        "function": "json_object_new_object",
+        "function_address": "0x18c2c",
+        "evidence_id": "E0011"
+      },
+      {
+        "function": "json_object_new_object",
+        "function_address": "0x18c2c",
+        "evidence_id": "E0011"
+      },
+      {
+        "function": "json_object_new_object",
+        "function_address": "0x18c2c",
+        "evidence_id": "E0011"
+      },
+      {
+        "function": "strsep",
+        "function_address": "0x18944",
+        "evidence_id": "E0009"
+      },
+      {
+        "function": "json_object_new_string",
+        "function_address": "0x17fd8",
+        "evidence_id": "E0014"
+      },
+      {
+        "function": "json_object_object_add",
+        "function_address": "0x194fc",
+        "evidence_id": "E0016"
+      },
+      {
+        "function": "json_object_new_int",
+        "function_address": "0x19490",
+        "evidence_id": "E0018"
+      },
+      {
+        "function": "json_object_object_add",
+        "function_address": "0x194fc",
+        "evidence_id": "E0016"
+      },
+      {
+        "function": "json_object_new_int",
+        "function_address": "0x19490",
+        "evidence_id": "E0018"
+      },
+      {
+        "function": "json_object_object_add",
+        "function_address": "0x194fc",
+        "evidence_id": "E0016"
+      },
+      {
+        "function": "json_object_object_add",
+        "function_address": "0x194fc",
+        "evidence_id": "E0016"
+      },
+      {
+        "function": "json_object_object_add",
+        "function_address": "0x194fc",
+        "evidence_id": "E0016"
+      },
+      {
+        "function": "fflush",
+        "function_address": "0x19250",
+        "evidence_id": "E0007"
+      },
+      {
+        "function": "json_object_put",
+        "function_address": "0x18230",
+        "evidence_id": "E0020"
+      },
+      {
+        "function": "json_object_put",
+        "function_address": "0x18230",
+        "evidence_id": "E0020"
+      },
+      {
+        "function": "json_object_put",
+        "function_address": "0x18230",
+        "evidence_id": "E0020"
+      }
+    ],
+    "method": "bounded may-flow over pseudocode text",
+    "limitations": [
+      "not CFG/path sensitive",
+      "no full pointer/heap alias analysis",
+      "no vulnerability or sanitization verdict",
+      "configuration writers not linked"
+    ],
+    "coverage_complete": false
+  },
+  "endpoints": [],
+  "inferred_apis": [],
+  "api_profile_scan": null,
+  "api_profile_path": "",
+  "api_profile_selection": "builtin",
+  "api_profile_identity": null,
+  "mapping_gaps": [
+    "Data reference/callback table needs pointer-layout verification: 0xd98fc",
+    "未在 ELF 上级目录找到已解包网页目录；跳过网页 action/参数线索"
+  ],
+  "reviews": [
+    {
+      "chain_index": 0,
+      "review": {
+        "status": "insufficient_evidence",
+        "execution_status": "not_analyzed",
+        "reason": "Model facts not requested",
+        "manual_verification": "pending"
+      }
+    }
+  ],
+  "review_counts": {
+    "completed": 0,
+    "budget_exhausted": 0,
+    "failed": 0,
+    "not_analyzed": 1,
+    "unrecorded": 0,
+    "total": 1,
+    "pending": 0,
+    "judged_insufficient": 0
+  },
+  "priority_summary": {
+    "counts": {
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "top_chain": null,
+    "aggregation": "最高链分；优先级是人工核验顺序，不是漏洞结论"
+  },
+  "manual_verification": "pending",
+  "dynamic_validation": "not_performed",
+  "keep": {
+    "function": "sub_2A4F0",
+    "address": "0x2a4f0",
+    "decision": "demoted",
+    "chain_count": 1,
+    "keep_count": 0,
+    "demoted_count": 1,
+    "unresolved_count": 0,
+    "review_count": 0,
+    "representative_chain": 0,
+    "representative": {
+      "source_api": "json_object_get_string",
+      "source_kind": "external_direct",
+      "sink": "fprintf",
+      "sink_args": [
+        "a2",
+        "\"%s\"",
+        "string"
+      ],
+      "via": "string"
+    },
+    "chains": [
+      {
+        "chain_index": 0,
+        "decision": "demoted",
+        "reason": "taint-not-in-format"
+      }
+    ],
+    "review_status": "insufficient_evidence",
+    "features": {
+      "endpoint_mapped": false,
+      "endpoint_count": 0,
+      "entry_xrefs": 1,
+      "auth_status": "unknown",
+      "source_provenance": "unknown",
+      "guard_with_via": false,
+      "guard_present": true
+    },
+    "chain_view": {
+      "kept": [],
+      "refuted": [],
+      "demoted": [
+        {
+          "chain_index": 0,
+          "verdict": "demoted",
+          "reason": "taint-not-in-format",
+          "source_api": "json_object_get_string",
+          "source_kind": "external_direct",
+          "source_param": "",
+          "sink": "fprintf",
+          "sink_args": [
+            "a2",
+            "\"%s\"",
+            "string"
+          ],
+          "argument_index": 2,
+          "via": "string",
+          "review_status": "insufficient_evidence",
+          "memory_write": {
+            "destination": {
+              "name": "a2"
+            }
+          },
+          "missing_evidence": [
+            "source-param-unknown",
+            "endpoint-unmapped"
+          ]
+        }
+      ],
+      "unresolved": [],
+      "review": []
+    },
+    "kept_chain_indices": [],
+    "retained_chain_indices": [
+      0
+    ],
+    "confirmed": false,
+    "judge": {
+      "decision": "demoted",
+      "score": 0,
+      "reasons": [
+        "no-kept-chain"
+      ]
+    }
+  },
+  "dynamic_queue": [],
+  "firmware_health": {
+    "entry_available": true,
+    "route_strings": 235,
+    "entry_strategy": null,
+    "entry_confidence": null,
+    "entry_filter_skipped": false,
+    "induced_sinks": 25,
+    "source_kinds": {
+      "external_direct": 1
+    },
+    "unknown_ratio": 0.0,
+    "adaptation_note": ""
+  },
+  "triage": {
+    "schema": "firmware-study-triage/1",
+    "chains": 1,
+    "sites": 1,
+    "groups": 1,
+    "compression": 1.0,
+    "bucket_counts": {
+      "A": 0,
+      "B": 0,
+      "C": 1,
+      "D": 0
+    },
+    "bucket_labels": {
+      "A": "必看：外部/推断源 + 命令执行或无界拷贝",
+      "B": "快看：弱/配置来源 + 危险调用，或外部输入 + 有界写入",
+      "C": "低优先：有界/常量/重复路径",
+      "D": "查漏：0 链但存在危险调用线索"
+    },
+    "sites_view": [
+      {
+        "site_id": "S001",
+        "function": "0x2a4f0",
+        "address": "0x2a4f0",
+        "sink": "fprintf",
+        "code": "",
+        "bucket": "C",
+        "paths": 1,
+        "sources": [
+          {
+            "api": "json_object_get_string",
+            "kind": "external_direct"
+          }
+        ],
+        "chain_indices": [
+          0
+        ],
+        "memory_write": {
+          "destination": {
+            "name": "a2"
+          }
+        },
+        "endpoint_status": "unknown",
+        "endpoints": [],
+        "reachability": "referenced",
+        "auth_status": "none",
+        "auth_evidence": null,
+        "cve": [],
+        "dynamic_verdicts": [],
+        "group_id": "G001"
+      }
+    ],
+    "groups_view": [
+      {
+        "group_id": "G001",
+        "function": "0x2a4f0",
+        "address": "0x2a4f0",
+        "sink": "fprintf",
+        "site_ids": [
+          "S001"
+        ],
+        "paths": 1,
+        "buckets": [
+          "C"
+        ],
+        "sources": [
+          {
+            "api": "json_object_get_string",
+            "kind": "external_direct"
+          }
+        ],
+        "endpoints": [],
+        "reachability": "referenced",
+        "auth_status": "none",
+        "dynamic_verdicts": []
+      }
+    ],
+    "functions": [
+      {
+        "function": "0x2a4f0",
+        "address": "0x2a4f0",
+        "sites": 1,
+        "paths": 1,
+        "buckets": {
+          "A": 0,
+          "B": 0,
+          "C": 1
+        },
+        "site_ids": [
+          "S001"
+        ],
+        "endpoint_status": "unknown",
+        "endpoints": [],
+        "reachability": "referenced",
+        "auth_status": "none",
+        "auth_evidence": null,
+        "cve": false,
+        "dynamic_verdicts": []
+      }
+    ],
+    "no_chain": [],
+    "dynamic": null,
+    "meaning": "分诊只是减少人工入口；原始链与证据不变，分桶不代表漏洞结论"
+  }
+}

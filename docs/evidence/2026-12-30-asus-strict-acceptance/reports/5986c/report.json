@@ -1,0 +1,1609 @@
+{
+  "schema": "firmware-study/1",
+  "analysis_status": "chains_extracted",
+  "chain_engine": {
+    "requested": "auto",
+    "used": "statement"
+  },
+  "function": "sub_5986C",
+  "address": "0x5986c",
+  "entry_xrefs": 1,
+  "auth_evidence": null,
+  "flow": {
+    "schema": "ida-candidate-flow/1",
+    "chains": [
+      {
+        "source": {
+          "api": "sub_217B4",
+          "kind": "configuration_unverified",
+          "index": 148,
+          "code": "",
+          "source_param": "",
+          "weak": false,
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "location": {
+            "function_address": "0x5986c",
+            "evidence_id": "E0001",
+            "index": null
+          }
+        },
+        "sink": {
+          "api": "fprintf",
+          "arguments": [
+            "a2",
+            "\"%30s: %s/%d\\n\"",
+            "\"LAN IPv6 Prefix\"",
+            "v22",
+            "v23"
+          ],
+          "argument_index": 3,
+          "via": "v22",
+          "index": 151,
+          "sink_category": "bof",
+          "code": "",
+          "wrapper": "",
+          "induced_sink": false,
+          "helper": null,
+          "deep_verified": false,
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "location": {
+            "function_address": "0x5986c",
+            "evidence_id": "E0001",
+            "index": null
+          }
+        },
+        "induced_source": false,
+        "numeric_narrowed": false,
+        "taint_killed": false,
+        "bounded_source": null,
+        "sink_verified": null,
+        "propagation": [
+          {
+            "via": "v22"
+          }
+        ],
+        "guard": "ipv6_nvname();\u0000v23 = nvram_get_int();",
+        "memory_write": {
+          "destination": {
+            "name": "a2"
+          }
+        },
+        "chain_engine": "statement",
+        "outer_parameter_index": null,
+        "validated": null,
+        "missing_evidence": [
+          "source-param-unknown",
+          "endpoint-unmapped"
+        ]
+      }
+    ],
+    "breakpoints": [
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 59,
+          "code": "memset(v58, 0, sizeof(v58))",
+          "line": 62,
+          "offset": 2338,
+          "end_offset": 2383
+        },
+        "detail": "memset",
+        "severity": "background",
+        "id": "G0001"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 60,
+          "code": "if ( !get_ipv6_service()\n                   || (!nvram_get() ? (v7 = (const char *)nvram_default_get(), v4 = atoi(v7)) : (v4 = nvram_get_int()),\n                       v4 != 1\n                    && (nvram_get() ? (v6 = nvram_get_int()) : (v5 = (const char *)nvram_default_get(), v6 = atoi(v5)), v6 != 4)) )",
+          "line": 63,
+          "offset": 2384,
+          "end_offset": 2727
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0002"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "nvram_default_get",
+          "function_address": "0x191e4",
+          "evidence_id": "E0006",
+          "index": 0,
+          "code": "return __imp_nvram_default_get()",
+          "line": 3,
+          "offset": 106,
+          "end_offset": 155
+        },
+        "detail": "__imp_nvram_default_get",
+        "severity": "background",
+        "id": "G0003"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 60,
+          "code": "if ( !get_ipv6_service()\n                   || (!nvram_get() ? (v7 = (const char *)nvram_default_get(), v4 = atoi(v7)) : (v4 = nvram_get_int()),\n                       v4 != 1\n                    && (nvram_get() ? (v6 = nvram_get_int()) : (v5 = (const char *)nvram_default_get(), v6 = atoi(v5)), v6 != 4)) )",
+          "line": 63,
+          "offset": 2384,
+          "end_offset": 2727
+        },
+        "detail": "atoi",
+        "severity": "background",
+        "id": "G0004"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "nvram_get_int",
+          "function_address": "0x1817c",
+          "evidence_id": "E0008",
+          "index": 0,
+          "code": "return __imp_nvram_get_int()",
+          "line": 3,
+          "offset": 102,
+          "end_offset": 147
+        },
+        "detail": "__imp_nvram_get_int",
+        "severity": "background",
+        "id": "G0005"
+      },
+      {
+        "reason": "configuration_writer_unresolved",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 60,
+          "code": "if ( !get_ipv6_service()\n                   || (!nvram_get() ? (v7 = (const char *)nvram_default_get(), v4 = atoi(v7)) : (v4 = nvram_get_int()),\n                       v4 != 1\n                    && (nvram_get() ? (v6 = nvram_get_int()) : (v5 = (const char *)nvram_default_get(), v6 = atoi(v5)), v6 != 4)) )",
+          "line": 63,
+          "offset": 2384,
+          "end_offset": 2727
+        },
+        "detail": "",
+        "severity": "background",
+        "id": "G0006"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "fflush",
+          "function_address": "0x19250",
+          "evidence_id": "E0010",
+          "index": 0,
+          "code": "return __imp_fflush(stream)",
+          "line": 3,
+          "offset": 107,
+          "end_offset": 151
+        },
+        "detail": "__imp_fflush",
+        "severity": "background",
+        "id": "G0007"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "get_ipv6_service",
+          "function_address": "0x18578",
+          "evidence_id": "E0012",
+          "index": 0,
+          "code": "return __imp_get_ipv6_service()",
+          "line": 3,
+          "offset": 105,
+          "end_offset": 153
+        },
+        "detail": "__imp_get_ipv6_service",
+        "severity": "background",
+        "id": "G0008"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 65,
+          "code": "switch ( ipv6_service )",
+          "line": 73,
+          "offset": 2916,
+          "end_offset": 2975
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0009"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "ipv6_nvname",
+          "function_address": "0x18d88",
+          "evidence_id": "E0014",
+          "index": 0,
+          "code": "return __imp_ipv6_nvname()",
+          "line": 3,
+          "offset": 100,
+          "end_offset": 143
+        },
+        "detail": "__imp_ipv6_nvname",
+        "severity": "background",
+        "id": "G0010"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 67,
+          "code": "if ( nvram_get_int() )\n                       v9 = \"Native with DHCP-PD\"",
+          "line": 77,
+          "offset": 3039,
+          "end_offset": 3133
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0011"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 68,
+          "code": "else\n                       v9 = \"Native\"",
+          "line": 79,
+          "offset": 3134,
+          "end_offset": 3197
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0012"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "get_wan6face",
+          "function_address": "0x1895c",
+          "evidence_id": "E0016",
+          "index": 0,
+          "code": "return __imp_get_wan6face()",
+          "line": 3,
+          "offset": 101,
+          "end_offset": 145
+        },
+        "detail": "__imp_get_wan6face",
+        "severity": "background",
+        "id": "G0013"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "getifaddr",
+          "function_address": "0x186f8",
+          "evidence_id": "E0018",
+          "index": 0,
+          "code": "return __imp_getifaddr()",
+          "line": 3,
+          "offset": 98,
+          "end_offset": 139
+        },
+        "detail": "__imp_getifaddr",
+        "severity": "background",
+        "id": "G0014"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 86,
+          "code": "if ( !v11 )",
+          "line": 105,
+          "offset": 4008,
+          "end_offset": 4057
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0015"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 87,
+          "code": "if ( ipv6_service == 5 )",
+          "line": 107,
+          "offset": 4058,
+          "end_offset": 4124
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0016"
+      },
+      {
+        "reason": "private_source_inference_budget",
+        "location": {
+          "function_address": "0x217b4",
+          "function": "sub_217B4"
+        },
+        "detail": "Need up to 17 IDA queries; 4 remain",
+        "severity": "background",
+        "id": "G0017"
+      },
+      {
+        "reason": "configuration_writer_unresolved",
+        "location": {
+          "function": "sub_217B4",
+          "function_address": "0x217b4",
+          "evidence_id": "E0020",
+          "index": 1,
+          "code": "// r0\n              \n                result = (char *)nvram_get()",
+          "line": 3,
+          "offset": 95,
+          "end_offset": 161
+        },
+        "detail": "",
+        "severity": "background",
+        "id": "G0018"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_217B4",
+          "function_address": "0x217b4",
+          "evidence_id": "E0020",
+          "index": 2,
+          "code": "if ( !result )\n                  return \"\"",
+          "line": 5,
+          "offset": 162,
+          "end_offset": 221
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0019"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 90,
+          "code": "else",
+          "line": 112,
+          "offset": 4225,
+          "end_offset": 4271
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0020"
+      },
+      {
+        "reason": "reassignment_may_kill_taint",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 91,
+          "code": "v11 = \"\"",
+          "line": 114,
+          "offset": 4272,
+          "end_offset": 4303
+        },
+        "detail": "v11",
+        "severity": "blocking",
+        "id": "G0021"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 97,
+          "code": "if ( !v14 )\n                    v14 = \"\"",
+          "line": 122,
+          "offset": 4572,
+          "end_offset": 4631
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0022"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "ipv6_gateway_address",
+          "function_address": "0x1913c",
+          "evidence_id": "E0022",
+          "index": 0,
+          "code": "return __imp_ipv6_gateway_address()",
+          "line": 3,
+          "offset": 109,
+          "end_offset": 161
+        },
+        "detail": "__imp_ipv6_gateway_address",
+        "severity": "background",
+        "id": "G0023"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 102,
+          "code": "if ( !v17 )\n                    v17 = \"\"",
+          "line": 128,
+          "offset": 4846,
+          "end_offset": 4905
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0024"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "INIT_MTLAN",
+          "function_address": "0x181dc",
+          "evidence_id": "E0024",
+          "index": 0,
+          "code": "return __imp_INIT_MTLAN()",
+          "line": 3,
+          "offset": 99,
+          "end_offset": 141
+        },
+        "detail": "__imp_INIT_MTLAN",
+        "severity": "background",
+        "id": "G0025"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 107,
+          "code": "if ( v52 )\n                    get_mtlan()",
+          "line": 134,
+          "offset": 5085,
+          "end_offset": 5146
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0026"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 107,
+          "code": "if ( v52 )\n                    get_mtlan()",
+          "line": 134,
+          "offset": 5085,
+          "end_offset": 5146
+        },
+        "detail": "get_mtlan: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0027"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 108,
+          "code": "if ( ipv6_service == 1 )",
+          "line": 136,
+          "offset": 5147,
+          "end_offset": 5209
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0028"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 110,
+          "code": "if ( nvram_get_int() )\n                      v20 = \"Enabled\"",
+          "line": 139,
+          "offset": 5245,
+          "end_offset": 5326
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0029"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 111,
+          "code": "else\n                      v20 = \"Disabled\"",
+          "line": 141,
+          "offset": 5327,
+          "end_offset": 5391
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0030"
+      },
+      {
+        "reason": "function_budget",
+        "location": {
+          "function": "ipv6_nvname",
+          "function_address": "0x18d88",
+          "evidence_id": "E0014"
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0031"
+      },
+      {
+        "reason": "function_budget",
+        "location": {
+          "function": "nvram_get_int",
+          "function_address": "0x1817c",
+          "evidence_id": "E0008"
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0032"
+      },
+      {
+        "reason": "function_budget",
+        "location": {
+          "function": "fflush",
+          "function_address": "0x19250",
+          "evidence_id": "E0010"
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0033"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 122,
+          "code": "if ( ipv6_service != 1 )\n                      goto LABEL_28",
+          "line": 154,
+          "offset": 5857,
+          "end_offset": 5938
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0034"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 123,
+          "code": "goto LABEL_47",
+          "line": 156,
+          "offset": 5939,
+          "end_offset": 5973
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0035"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 124,
+          "code": "if ( ipv6_service != 6 )\n                    goto LABEL_27",
+          "line": 158,
+          "offset": 5994,
+          "end_offset": 6071
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0036"
+      },
+      {
+        "reason": "function_budget",
+        "location": {
+          "function": "sub_217B4",
+          "function_address": "0x217b4",
+          "evidence_id": "E0020"
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0037"
+      },
+      {
+        "reason": "function_budget",
+        "location": {
+          "function": "getifaddr",
+          "function_address": "0x186f8",
+          "evidence_id": "E0018"
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0038"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 127,
+          "code": "if ( !v31 )\n                    v31 = \"\"",
+          "line": 162,
+          "offset": 6154,
+          "end_offset": 6213
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0039"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 132,
+          "code": "if ( nvram_get_int() )",
+          "line": 169,
+          "offset": 6413,
+          "end_offset": 6473
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0040"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 135,
+          "code": "goto LABEL_49",
+          "line": 173,
+          "offset": 6548,
+          "end_offset": 6582
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0041"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 139,
+          "code": "do",
+          "line": 179,
+          "offset": 6715,
+          "end_offset": 6755
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0042"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 141,
+          "code": "if ( v59[0] )\n                      v28 = \" %s\"",
+          "line": 182,
+          "offset": 6814,
+          "end_offset": 6882
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0043"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 142,
+          "code": "else\n                      v28 = \"%s\"",
+          "line": 184,
+          "offset": 6883,
+          "end_offset": 6941
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0044"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 148,
+          "code": "while ( v26 != 4 )",
+          "line": 192,
+          "offset": 7163,
+          "end_offset": 7200
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0045"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 154,
+          "code": "v35 = wan_primary_ifunit()",
+          "line": 199,
+          "offset": 7432,
+          "end_offset": 7477
+        },
+        "detail": "wan_primary_ifunit: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0046"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 156,
+          "code": "wan_proto = get_wan_proto()",
+          "line": 201,
+          "offset": 7532,
+          "end_offset": 7578
+        },
+        "detail": "get_wan_proto: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0047"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 157,
+          "code": "if ( wan_proto > 10 )",
+          "line": 202,
+          "offset": 7579,
+          "end_offset": 7638
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0048"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 158,
+          "code": "if ( wan_proto == 12 )",
+          "line": 204,
+          "offset": 7639,
+          "end_offset": 7703
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0049"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 160,
+          "code": "goto LABEL_53",
+          "line": 207,
+          "offset": 7745,
+          "end_offset": 7781
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0050"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 161,
+          "code": "else if ( wan_proto > 8 )",
+          "line": 210,
+          "offset": 7824,
+          "end_offset": 7887
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0051"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 162,
+          "code": "if ( wan_proto == 9 )\n                      v37 = \"v6plus\"",
+          "line": 212,
+          "offset": 7888,
+          "end_offset": 7967
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0052"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 163,
+          "code": "else\n                      v37 = (const char *)&unk_B98AD",
+          "line": 214,
+          "offset": 7968,
+          "end_offset": 8046
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0053"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 168,
+          "code": "if ( nvram_pf_get_int() <= 2 )",
+          "line": 221,
+          "offset": 8330,
+          "end_offset": 8402
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0054"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 168,
+          "code": "if ( nvram_pf_get_int() <= 2 )",
+          "line": 221,
+          "offset": 8330,
+          "end_offset": 8402
+        },
+        "detail": "nvram_pf_get_int: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0055"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 169,
+          "code": "if ( nvram_pf_get_int() == 2 )",
+          "line": 223,
+          "offset": 8403,
+          "end_offset": 8479
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0056"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 169,
+          "code": "if ( nvram_pf_get_int() == 2 )",
+          "line": 223,
+          "offset": 8403,
+          "end_offset": 8479
+        },
+        "detail": "nvram_pf_get_int: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0057"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 173,
+          "code": "else",
+          "line": 230,
+          "offset": 8677,
+          "end_offset": 8723
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0058"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 178,
+          "code": "v43 = (char *)calloc(12 * v41, 1u)",
+          "line": 236,
+          "offset": 8881,
+          "end_offset": 8938
+        },
+        "detail": "calloc",
+        "severity": "background",
+        "id": "G0059"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 179,
+          "code": "for ( i = strtok_r(v42, \" \", &v55); i; i = strtok_r(0u, \" \", &v55) )\n                        snprintf(&v43[12 * v39++], 0xCu, \"%s\")",
+          "line": 237,
+          "offset": 8939,
+          "end_offset": 9093
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0060"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 179,
+          "code": "for ( i = strtok_r(v42, \" \", &v55); i; i = strtok_r(0u, \" \", &v55) )\n                        snprintf(&v43[12 * v39++], 0xCu, \"%s\")",
+          "line": 237,
+          "offset": 8939,
+          "end_offset": 9093
+        },
+        "detail": "strtok_r: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0061"
+      },
+      {
+        "reason": "destination_alias_unresolved",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 179,
+          "code": "for ( i = strtok_r(v42, \" \", &v55); i; i = strtok_r(0u, \" \", &v55) )\n                        snprintf(&v43[12 * v39++], 0xCu, \"%s\")",
+          "line": 237,
+          "offset": 8939,
+          "end_offset": 9093
+        },
+        "detail": "snprintf",
+        "severity": "blocking",
+        "id": "G0062"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 179,
+          "code": "for ( i = strtok_r(v42, \" \", &v55); i; i = strtok_r(0u, \" \", &v55) )\n                        snprintf(&v43[12 * v39++], 0xCu, \"%s\")",
+          "line": 237,
+          "offset": 8939,
+          "end_offset": 9093
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0063"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 180,
+          "code": "free(v42)",
+          "line": 239,
+          "offset": 9094,
+          "end_offset": 9126
+        },
+        "detail": "free",
+        "severity": "background",
+        "id": "G0064"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 183,
+          "code": "if ( v41 >= v39 )\n                        v41 = v39",
+          "line": 242,
+          "offset": 9191,
+          "end_offset": 9265
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0065"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 185,
+          "code": "while ( v47 < v41 )",
+          "line": 245,
+          "offset": 9297,
+          "end_offset": 9362
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0066"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 188,
+          "code": "if ( v47 % 7 )\n                          v49 = \"%-11s \"",
+          "line": 249,
+          "offset": 9429,
+          "end_offset": 9509
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0067"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 189,
+          "code": "else\n                          v49 = \"%-11s\\n\"",
+          "line": 251,
+          "offset": 9510,
+          "end_offset": 9581
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0068"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 195,
+          "code": "if ( v43 )\n                        free(v43)",
+          "line": 259,
+          "offset": 9806,
+          "end_offset": 9873
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0069"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 195,
+          "code": "if ( v43 )\n                        free(v43)",
+          "line": 259,
+          "offset": 9806,
+          "end_offset": 9873
+        },
+        "detail": "free",
+        "severity": "background",
+        "id": "G0070"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 196,
+          "code": "if ( v52 )",
+          "line": 263,
+          "offset": 9916,
+          "end_offset": 9964
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0071"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 197,
+          "code": "memset(&v60[3], 0, 0x100)",
+          "line": 265,
+          "offset": 9965,
+          "end_offset": 10011
+        },
+        "detail": "memset",
+        "severity": "background",
+        "id": "G0072"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_5986C",
+          "function_address": "0x5986c",
+          "evidence_id": "E0001",
+          "index": 198,
+          "code": "FREE_MTLAN()",
+          "line": 266,
+          "offset": 10012,
+          "end_offset": 10045
+        },
+        "detail": "FREE_MTLAN: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0073"
+      },
+      {
+        "reason": "caller_function_unresolved",
+        "location": {
+          "function_address": "0x5986c",
+          "reference": "0x88be4"
+        },
+        "detail": "tool_budget_exhausted",
+        "severity": "background",
+        "id": "G0074"
+      }
+    ],
+    "functions": [
+      {
+        "function": "sub_5986C",
+        "function_address": "0x5986c",
+        "evidence_id": "E0001"
+      },
+      {
+        "function": "nvram_default_get",
+        "function_address": "0x191e4",
+        "evidence_id": "E0006"
+      },
+      {
+        "function": "nvram_get_int",
+        "function_address": "0x1817c",
+        "evidence_id": "E0008"
+      },
+      {
+        "function": "nvram_get_int",
+        "function_address": "0x1817c",
+        "evidence_id": "E0008"
+      },
+      {
+        "function": "nvram_default_get",
+        "function_address": "0x191e4",
+        "evidence_id": "E0006"
+      },
+      {
+        "function": "fflush",
+        "function_address": "0x19250",
+        "evidence_id": "E0010"
+      },
+      {
+        "function": "get_ipv6_service",
+        "function_address": "0x18578",
+        "evidence_id": "E0012"
+      },
+      {
+        "function": "ipv6_nvname",
+        "function_address": "0x18d88",
+        "evidence_id": "E0014"
+      },
+      {
+        "function": "fflush",
+        "function_address": "0x19250",
+        "evidence_id": "E0010"
+      },
+      {
+        "function": "get_wan6face",
+        "function_address": "0x1895c",
+        "evidence_id": "E0016"
+      },
+      {
+        "function": "getifaddr",
+        "function_address": "0x186f8",
+        "evidence_id": "E0018"
+      },
+      {
+        "function": "ipv6_nvname",
+        "function_address": "0x18d88",
+        "evidence_id": "E0014"
+      },
+      {
+        "function": "sub_217B4",
+        "function_address": "0x217b4",
+        "evidence_id": "E0020"
+      },
+      {
+        "function": "fflush",
+        "function_address": "0x19250",
+        "evidence_id": "E0010"
+      },
+      {
+        "function": "get_wan6face",
+        "function_address": "0x1895c",
+        "evidence_id": "E0016"
+      },
+      {
+        "function": "getifaddr",
+        "function_address": "0x186f8",
+        "evidence_id": "E0018"
+      },
+      {
+        "function": "fflush",
+        "function_address": "0x19250",
+        "evidence_id": "E0010"
+      },
+      {
+        "function": "ipv6_gateway_address",
+        "function_address": "0x1913c",
+        "evidence_id": "E0022"
+      },
+      {
+        "function": "fflush",
+        "function_address": "0x19250",
+        "evidence_id": "E0010"
+      },
+      {
+        "function": "INIT_MTLAN",
+        "function_address": "0x181dc",
+        "evidence_id": "E0024"
+      },
+      {
+        "function": "ipv6_nvname",
+        "function_address": "0x18d88",
+        "evidence_id": "E0014"
+      },
+      {
+        "function": "fflush",
+        "function_address": "0x19250",
+        "evidence_id": "E0010"
+      },
+      {
+        "function": "ipv6_nvname",
+        "function_address": "0x18d88",
+        "evidence_id": "E0014"
+      },
+      {
+        "function": "sub_217B4",
+        "function_address": "0x217b4",
+        "evidence_id": "E0020"
+      }
+    ],
+    "method": "bounded may-flow over pseudocode text",
+    "limitations": [
+      "not CFG/path sensitive",
+      "no full pointer/heap alias analysis",
+      "no vulnerability or sanitization verdict",
+      "configuration writers not linked"
+    ],
+    "coverage_complete": false
+  },
+  "endpoints": [],
+  "inferred_apis": [],
+  "api_profile_scan": null,
+  "api_profile_path": "",
+  "api_profile_selection": "builtin",
+  "api_profile_identity": null,
+  "mapping_gaps": [
+    "未在 ELF 上级目录找到已解包网页目录；跳过网页 action/参数线索"
+  ],
+  "reviews": [
+    {
+      "chain_index": 0,
+      "review": {
+        "status": "insufficient_evidence",
+        "execution_status": "not_analyzed",
+        "reason": "Model facts not requested",
+        "manual_verification": "pending"
+      }
+    }
+  ],
+  "review_counts": {
+    "completed": 0,
+    "budget_exhausted": 0,
+    "failed": 0,
+    "not_analyzed": 1,
+    "unrecorded": 0,
+    "total": 1,
+    "pending": 0,
+    "judged_insufficient": 0
+  },
+  "priority_summary": {
+    "counts": {
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "top_chain": null,
+    "aggregation": "最高链分；优先级是人工核验顺序，不是漏洞结论"
+  },
+  "manual_verification": "pending",
+  "dynamic_validation": "not_performed",
+  "keep": {
+    "function": "sub_5986C",
+    "address": "0x5986c",
+    "decision": "demoted",
+    "chain_count": 1,
+    "keep_count": 0,
+    "demoted_count": 1,
+    "unresolved_count": 0,
+    "review_count": 0,
+    "representative_chain": 0,
+    "representative": {
+      "source_api": "sub_217B4",
+      "source_kind": "configuration_unverified",
+      "sink": "fprintf",
+      "sink_args": [
+        "a2",
+        "\"%30s: %s/%d\\n\"",
+        "\"LAN IPv6 Prefix\"",
+        "v22",
+        "v23"
+      ],
+      "via": "v22"
+    },
+    "chains": [
+      {
+        "chain_index": 0,
+        "decision": "demoted",
+        "reason": "config-source"
+      }
+    ],
+    "review_status": "insufficient_evidence",
+    "features": {
+      "endpoint_mapped": false,
+      "endpoint_count": 0,
+      "entry_xrefs": 1,
+      "auth_status": "unknown",
+      "source_provenance": "config",
+      "guard_with_via": false,
+      "guard_present": true
+    },
+    "chain_view": {
+      "kept": [],
+      "refuted": [],
+      "demoted": [
+        {
+          "chain_index": 0,
+          "verdict": "demoted",
+          "reason": "config-source",
+          "source_api": "sub_217B4",
+          "source_kind": "configuration_unverified",
+          "source_param": "",
+          "sink": "fprintf",
+          "sink_args": [
+            "a2",
+            "\"%30s: %s/%d\\n\"",
+            "\"LAN IPv6 Prefix\"",
+            "v22",
+            "v23"
+          ],
+          "argument_index": 3,
+          "via": "v22",
+          "review_status": "insufficient_evidence",
+          "memory_write": {
+            "destination": {
+              "name": "a2"
+            }
+          },
+          "missing_evidence": [
+            "source-param-unknown",
+            "endpoint-unmapped"
+          ]
+        }
+      ],
+      "unresolved": [],
+      "review": []
+    },
+    "kept_chain_indices": [],
+    "retained_chain_indices": [
+      0
+    ],
+    "confirmed": false,
+    "judge": {
+      "decision": "demoted",
+      "score": 0,
+      "reasons": [
+        "no-kept-chain"
+      ]
+    }
+  },
+  "dynamic_queue": [],
+  "firmware_health": {
+    "entry_available": true,
+    "route_strings": 235,
+    "entry_strategy": null,
+    "entry_confidence": null,
+    "entry_filter_skipped": false,
+    "induced_sinks": 25,
+    "source_kinds": {
+      "configuration_unverified": 1
+    },
+    "unknown_ratio": 0.0,
+    "adaptation_note": ""
+  },
+  "triage": {
+    "schema": "firmware-study-triage/1",
+    "chains": 1,
+    "sites": 1,
+    "groups": 1,
+    "compression": 1.0,
+    "bucket_counts": {
+      "A": 0,
+      "B": 0,
+      "C": 1,
+      "D": 0
+    },
+    "bucket_labels": {
+      "A": "必看：外部/推断源 + 命令执行或无界拷贝",
+      "B": "快看：弱/配置来源 + 危险调用，或外部输入 + 有界写入",
+      "C": "低优先：有界/常量/重复路径",
+      "D": "查漏：0 链但存在危险调用线索"
+    },
+    "sites_view": [
+      {
+        "site_id": "S001",
+        "function": "0x5986c",
+        "address": "0x5986c",
+        "sink": "fprintf",
+        "code": "",
+        "bucket": "C",
+        "paths": 1,
+        "sources": [
+          {
+            "api": "sub_217B4",
+            "kind": "configuration_unverified"
+          }
+        ],
+        "chain_indices": [
+          0
+        ],
+        "memory_write": {
+          "destination": {
+            "name": "a2"
+          }
+        },
+        "endpoint_status": "unknown",
+        "endpoints": [],
+        "reachability": "referenced",
+        "auth_status": "none",
+        "auth_evidence": null,
+        "cve": [],
+        "dynamic_verdicts": [],
+        "group_id": "G001"
+      }
+    ],
+    "groups_view": [
+      {
+        "group_id": "G001",
+        "function": "0x5986c",
+        "address": "0x5986c",
+        "sink": "fprintf",
+        "site_ids": [
+          "S001"
+        ],
+        "paths": 1,
+        "buckets": [
+          "C"
+        ],
+        "sources": [
+          {
+            "api": "sub_217B4",
+            "kind": "configuration_unverified"
+          }
+        ],
+        "endpoints": [],
+        "reachability": "referenced",
+        "auth_status": "none",
+        "dynamic_verdicts": []
+      }
+    ],
+    "functions": [
+      {
+        "function": "0x5986c",
+        "address": "0x5986c",
+        "sites": 1,
+        "paths": 1,
+        "buckets": {
+          "A": 0,
+          "B": 0,
+          "C": 1
+        },
+        "site_ids": [
+          "S001"
+        ],
+        "endpoint_status": "unknown",
+        "endpoints": [],
+        "reachability": "referenced",
+        "auth_status": "none",
+        "auth_evidence": null,
+        "cve": false,
+        "dynamic_verdicts": []
+      }
+    ],
+    "no_chain": [],
+    "dynamic": null,
+    "meaning": "分诊只是减少人工入口；原始链与证据不变，分桶不代表漏洞结论"
+  }
+}

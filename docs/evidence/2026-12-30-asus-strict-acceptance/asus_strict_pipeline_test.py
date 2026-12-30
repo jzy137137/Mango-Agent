@@ -15,6 +15,8 @@ binary = rootfs + "/usr/sbin/httpd"
 config = "/tmp/asus-config.json"
 outdir = "/home/vboxuser/asus-strict-run/out"
 started = time.time()
+config_data = json.loads(Path(config).read_text(encoding="utf-8-sig"))
+api_key_env = config_data.get("api_key_env") or ""
 summary = {
     "schema": "mango-asus-rt-ax86u-pro-strict-acceptance/1",
     "target": "ASUS RT-AX86U Pro",
@@ -34,7 +36,11 @@ summary = {
     "service_identity_record": True,
     "service_identity_gate": False,
     "runtime_asset_roots": os.environ.get("MANGO_PROBE_ASSET_ROOTS", ""),
-    "model_api_key_present": bool(os.environ.get("MANGO_AGENT_API_KEY")),
+    "llm_base_url": config_data.get("llm_base_url"),
+    "llm_model": config_data.get("llm_model"),
+    "model_api_key_env": api_key_env,
+    "model_api_key_present": bool(
+        os.environ.get(api_key_env)) if api_key_env else False,
 }
 try:
     result = new_firmware_pipeline.run_local_pipeline(

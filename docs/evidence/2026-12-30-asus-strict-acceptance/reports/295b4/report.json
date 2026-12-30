@@ -1,0 +1,2018 @@
+{
+  "schema": "firmware-study/1",
+  "analysis_status": "chains_extracted",
+  "chain_engine": {
+    "requested": "auto",
+    "used": "statement"
+  },
+  "function": "sub_295B4",
+  "address": "0x295b4",
+  "entry_xrefs": 1,
+  "auth_evidence": null,
+  "flow": {
+    "schema": "ida-candidate-flow/1",
+    "chains": [
+      {
+        "source": {
+          "api": "fgets",
+          "kind": "external_direct",
+          "index": 96,
+          "code": "",
+          "source_param": "",
+          "weak": false,
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "location": {
+            "function_address": "0x295b4",
+            "evidence_id": "E0001",
+            "index": null
+          }
+        },
+        "sink": {
+          "api": "fprintf",
+          "arguments": [
+            "a1",
+            "format",
+            "v14"
+          ],
+          "argument_index": 2,
+          "via": "v14",
+          "index": 179,
+          "sink_category": "bof",
+          "code": "",
+          "wrapper": "",
+          "induced_sink": false,
+          "helper": null,
+          "deep_verified": false,
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "location": {
+            "function_address": "0x295b4",
+            "evidence_id": "E0001",
+            "index": null
+          }
+        },
+        "induced_source": false,
+        "numeric_narrowed": false,
+        "taint_killed": false,
+        "bounded_source": null,
+        "sink_verified": null,
+        "propagation": [
+          {
+            "via": "v14"
+          },
+          {
+            "via": "v10"
+          },
+          {
+            "via": "v14"
+          }
+        ],
+        "guard": "if ( !v14 )\u0000goto LABEL_36;\u0000v30 = v51;\u0000if ( _isoc99_sscanf() == 8 && (v36 & 0x1000001) == 1 && strcmp(v48, \"lo\") )\u0000{\u0000if ( sub_26868((int)v50, &v42, v14) <= 0 )\u0000goto LABEL_36;\u0000if ( v43 | v42 | v44 | v45 | v40 )\u0000{\u0000inet_ntop(10, &v42, v50, 0x2Eu);\u0000if ( v40 != 128 )\u0000{\u0000v15 = strlen(v50);\u0000snprintf(&v50[v15], 0x2E - v15, \"/%d\", v40);\u0000}\u0000}\u0000else\u0000{\u0000strcpy(v50, \"default\");\u0000}\u0000if ( sub_26868((int)v51, buf, v14) <= 0 )\u0000{\u0000LABEL_36:\u0000if ( v35 == 1 )\u0000{\u0000fclose(stream);\u0000return v3;\u0000}\u0000v25 = v31;\u0000if ( v31 < 47 )\u0000v25 = 47;\u0000snprintf(format, 6u, \"%%-%ds\", v25 + 1, v30);\u0000if ( v31 )\u0000rewind(stream);\u0000v26 = fprintf(a1, format, \"Destination & Next Hop\");\u0000fflush(a1);\u0000v27 = v3 + v26;\u0000v28 = fprintf(a1, \"%-9s%s\\n\", \"Flags\", \"Metric Ref    Use Type Iface\");\u0000fflush(a1);\u0000v3 = v27 + v28;\u0000v35 = 1;\u0000v34 = 1;\u0000}\u0000else\u0000{\u0000inet_ntop(10, buf, v51, 0x2Eu);\u0000v10 = (char *)(v53 - v14);\u0000if ( (v36 & 0x200000) == 0 && buf[1] | buf[0] | buf[2] | buf[3] )\u0000v11 = snprintf(v14, (size_t)v10, \"%s via %s\", v50, v51);\u0000else\u0000v11 = snprintf(v14, (size_t)v10, \"%s\", v50);\u0000v12 = v36;\u0000if ( !v36 )\u0000goto LABEL_43;\u0000if ( v42 == s[0] && !(v43 | v44 | v45) && v40 == 64 )\u0000goto LABEL_26;\u0000if ( v42 == s[4] && !(v44 | v43 | v45) )\u0000v12 = v40 == 8;\u0000else\u0000LABEL_43:\u0000v12 = 0;\u0000LABEL_26:\u0000if ( v34 )\u0000{\u0000v16 = &v14[v11 + 1];\u0000v17 = 0;\u0000v18 = &dword_C2260;\u0000v19 = (char *)v16;\u0000do\u0000{\u0000v20 = *v18;\u0000++v17;\u0000v18 += 2;\u0000if ( (v20 & v36) != 0 )\u0000*v19++ = *((_BYTE *)v18 - 4);\u0000}\u0000while ( v17 != 13 );\u0000*v19 = 0;\u0000if ( sub_21820((int)\"lan_ifname\", v48) )\u0000{\u0000v21 = \"LAN\";\u0000LABEL_53:",
+        "memory_write": {
+          "destination": {
+            "name": "a1"
+          }
+        },
+        "chain_engine": "statement",
+        "outer_parameter_index": null,
+        "validated": null,
+        "missing_evidence": [
+          "source-param-unknown",
+          "endpoint-unmapped"
+        ]
+      },
+      {
+        "source": {
+          "api": "fgets",
+          "kind": "external_direct",
+          "index": 96,
+          "code": "",
+          "source_param": "",
+          "weak": false,
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "location": {
+            "function_address": "0x295b4",
+            "evidence_id": "E0001",
+            "index": null
+          }
+        },
+        "sink": {
+          "api": "fprintf",
+          "arguments": [
+            "a1",
+            "\"%-9s%-6d %-3d%7d %-4s %s\\n\"",
+            "v16",
+            "v39",
+            "v37",
+            "v38",
+            "v21",
+            "v48"
+          ],
+          "argument_index": 2,
+          "via": "v16",
+          "index": 183,
+          "sink_category": "bof",
+          "code": "",
+          "wrapper": "",
+          "induced_sink": false,
+          "helper": null,
+          "deep_verified": false,
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "location": {
+            "function_address": "0x295b4",
+            "evidence_id": "E0001",
+            "index": null
+          }
+        },
+        "induced_source": false,
+        "numeric_narrowed": false,
+        "taint_killed": false,
+        "bounded_source": null,
+        "sink_verified": null,
+        "propagation": [
+          {
+            "via": "v14"
+          },
+          {
+            "via": "v10"
+          },
+          {
+            "via": "v14"
+          },
+          {
+            "via": "v16"
+          }
+        ],
+        "guard": "if ( !v14 )\u0000goto LABEL_36;\u0000v30 = v51;\u0000if ( _isoc99_sscanf() == 8 && (v36 & 0x1000001) == 1 && strcmp(v48, \"lo\") )\u0000{\u0000if ( sub_26868((int)v50, &v42, v14) <= 0 )\u0000goto LABEL_36;\u0000if ( v43 | v42 | v44 | v45 | v40 )\u0000{\u0000inet_ntop(10, &v42, v50, 0x2Eu);\u0000if ( v40 != 128 )\u0000{\u0000v15 = strlen(v50);\u0000snprintf(&v50[v15], 0x2E - v15, \"/%d\", v40);\u0000}\u0000}\u0000else\u0000{\u0000strcpy(v50, \"default\");\u0000}\u0000if ( sub_26868((int)v51, buf, v14) <= 0 )\u0000{\u0000LABEL_36:\u0000if ( v35 == 1 )\u0000{\u0000fclose(stream);\u0000return v3;\u0000}\u0000v25 = v31;\u0000if ( v31 < 47 )\u0000v25 = 47;\u0000snprintf(format, 6u, \"%%-%ds\", v25 + 1, v30);\u0000if ( v31 )\u0000rewind(stream);\u0000v26 = fprintf(a1, format, \"Destination & Next Hop\");\u0000fflush(a1);\u0000v27 = v3 + v26;\u0000v28 = fprintf(a1, \"%-9s%s\\n\", \"Flags\", \"Metric Ref    Use Type Iface\");\u0000fflush(a1);\u0000v3 = v27 + v28;\u0000v35 = 1;\u0000v34 = 1;\u0000}\u0000else\u0000{\u0000inet_ntop(10, buf, v51, 0x2Eu);\u0000v10 = (char *)(v53 - v14);\u0000if ( (v36 & 0x200000) == 0 && buf[1] | buf[0] | buf[2] | buf[3] )\u0000v11 = snprintf(v14, (size_t)v10, \"%s via %s\", v50, v51);\u0000else\u0000v11 = snprintf(v14, (size_t)v10, \"%s\", v50);\u0000v12 = v36;\u0000if ( !v36 )\u0000goto LABEL_43;\u0000if ( v42 == s[0] && !(v43 | v44 | v45) && v40 == 64 )\u0000goto LABEL_26;\u0000if ( v42 == s[4] && !(v44 | v43 | v45) )\u0000v12 = v40 == 8;\u0000else\u0000LABEL_43:\u0000v12 = 0;\u0000LABEL_26:\u0000if ( v34 )\u0000{\u0000v16 = &v14[v11 + 1];\u0000v17 = 0;\u0000v18 = &dword_C2260;\u0000v19 = (char *)v16;\u0000do\u0000{\u0000v20 = *v18;\u0000++v17;\u0000v18 += 2;\u0000if ( (v20 & v36) != 0 )\u0000*v19++ = *((_BYTE *)v18 - 4);\u0000}\u0000while ( v17 != 13 );\u0000*v19 = 0;\u0000if ( sub_21820((int)\"lan_ifname\", v48) )\u0000{\u0000v21 = \"LAN\";\u0000LABEL_53:\u0000v22 = fprintf(a1, format, v14);\u0000fflush(a1);\u0000if ( !v21 )\u0000v21 = \"\";",
+        "memory_write": {
+          "destination": {
+            "name": "a1"
+          }
+        },
+        "chain_engine": "statement",
+        "outer_parameter_index": null,
+        "validated": null,
+        "missing_evidence": [
+          "source-param-unknown",
+          "endpoint-unmapped"
+        ]
+      }
+    ],
+    "breakpoints": [
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 38,
+          "code": "// [sp+54h] [bp-5F4h]\n                 int s[8]",
+          "line": 40,
+          "offset": 1515,
+          "end_offset": 1563
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0001"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 43,
+          "code": "// [sp+84h] [bp-5C4h]\n                 _DWORD buf[4]",
+          "line": 45,
+          "offset": 1768,
+          "end_offset": 1821
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0002"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 51,
+          "code": "// [sp+224h] [bp-424h] BYREF\n               \n                 v2 = memset(s, 0, 0x10u)",
+          "line": 53,
+          "offset": 2239,
+          "end_offset": 2326
+        },
+        "detail": "memset",
+        "severity": "background",
+        "id": "G0003"
+      },
+      {
+        "reason": "pointer_write_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 52,
+          "code": "*v2 = -32514",
+          "line": 55,
+          "offset": 2327,
+          "end_offset": 2357
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0004"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 52,
+          "code": "*v2 = -32514",
+          "line": 55,
+          "offset": 2327,
+          "end_offset": 2357
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0005"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 53,
+          "code": "memset(&s[4], 0, 0x10u)",
+          "line": 56,
+          "offset": 2358,
+          "end_offset": 2399
+        },
+        "detail": "memset",
+        "severity": "background",
+        "id": "G0006"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 53,
+          "code": "memset(&s[4], 0, 0x10u)",
+          "line": 56,
+          "offset": 2358,
+          "end_offset": 2399
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0007"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 54,
+          "code": "LOBYTE(s[4]) = -1",
+          "line": 57,
+          "offset": 2400,
+          "end_offset": 2435
+        },
+        "detail": "LOBYTE: {'code': -32000, 'message': 'No function found with name LOBYTE'}",
+        "severity": "fatal",
+        "id": "G0008"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 54,
+          "code": "LOBYTE(s[4]) = -1",
+          "line": 57,
+          "offset": 2400,
+          "end_offset": 2435
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0009"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "fopen64",
+          "function_address": "0x19274",
+          "evidence_id": "E0007",
+          "index": 0,
+          "code": "return __imp_fopen64()",
+          "line": 3,
+          "offset": 96,
+          "end_offset": 135
+        },
+        "detail": "__imp_fopen64",
+        "severity": "background",
+        "id": "G0010"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 56,
+          "code": "if ( stream )",
+          "line": 59,
+          "offset": 2481,
+          "end_offset": 2530
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0011"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "strlcpy",
+          "function_address": "0x18344",
+          "evidence_id": "E0009",
+          "index": 0,
+          "code": "return __imp_strlcpy()",
+          "line": 3,
+          "offset": 96,
+          "end_offset": 135
+        },
+        "detail": "__imp_strlcpy",
+        "severity": "background",
+        "id": "G0012"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 58,
+          "code": "if ( nvram_get() )",
+          "line": 62,
+          "offset": 2561,
+          "end_offset": 2619
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0013"
+      },
+      {
+        "reason": "configuration_writer_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 58,
+          "code": "if ( nvram_get() )",
+          "line": 62,
+          "offset": 2561,
+          "end_offset": 2619
+        },
+        "detail": "",
+        "severity": "background",
+        "id": "G0014"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "nvram_get_int",
+          "function_address": "0x1817c",
+          "evidence_id": "E0011",
+          "index": 0,
+          "code": "return __imp_nvram_get_int()",
+          "line": 3,
+          "offset": 102,
+          "end_offset": 147
+        },
+        "detail": "__imp_nvram_get_int",
+        "severity": "background",
+        "id": "G0015"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 60,
+          "code": "else",
+          "line": 66,
+          "offset": 2684,
+          "end_offset": 2728
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0016"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "nvram_default_get",
+          "function_address": "0x191e4",
+          "evidence_id": "E0013",
+          "index": 0,
+          "code": "return __imp_nvram_default_get()",
+          "line": 3,
+          "offset": 106,
+          "end_offset": 155
+        },
+        "detail": "__imp_nvram_default_get",
+        "severity": "background",
+        "id": "G0017"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 62,
+          "code": "v4 = atoi(v8)",
+          "line": 69,
+          "offset": 2790,
+          "end_offset": 2825
+        },
+        "detail": "atoi",
+        "severity": "background",
+        "id": "G0018"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 63,
+          "code": "if ( v4 == 1 )",
+          "line": 71,
+          "offset": 2847,
+          "end_offset": 2901
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0019"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 65,
+          "code": "else",
+          "line": 75,
+          "offset": 2952,
+          "end_offset": 2996
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0020"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 66,
+          "code": "if ( nvram_get() )",
+          "line": 77,
+          "offset": 2997,
+          "end_offset": 3059
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0021"
+      },
+      {
+        "reason": "configuration_writer_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 66,
+          "code": "if ( nvram_get() )",
+          "line": 77,
+          "offset": 2997,
+          "end_offset": 3059
+        },
+        "detail": "",
+        "severity": "background",
+        "id": "G0022"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 68,
+          "code": "else",
+          "line": 81,
+          "offset": 3128,
+          "end_offset": 3176
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0023"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 70,
+          "code": "v7 = atoi(v6)",
+          "line": 84,
+          "offset": 3240,
+          "end_offset": 3277
+        },
+        "detail": "atoi",
+        "severity": "background",
+        "id": "G0024"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 78,
+          "code": "while ( 1 )",
+          "line": 94,
+          "offset": 3524,
+          "end_offset": 3575
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0025"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 80,
+          "code": "if ( !v14 )\n                       goto LABEL_36",
+          "line": 97,
+          "offset": 3628,
+          "end_offset": 3698
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0026"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 82,
+          "code": "if ( _isoc99_sscanf() == 8 && (v36 & 0x1000001) == 1 && strcmp(v48, \"lo\") )",
+          "line": 100,
+          "offset": 3731,
+          "end_offset": 3852
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0027"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 82,
+          "code": "if ( _isoc99_sscanf() == 8 && (v36 & 0x1000001) == 1 && strcmp(v48, \"lo\") )",
+          "line": 100,
+          "offset": 3731,
+          "end_offset": 3852
+        },
+        "detail": "_isoc99_sscanf: {'code': -32000, 'message': 'No function found with name _isoc99_sscanf'}",
+        "severity": "fatal",
+        "id": "G0028"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 82,
+          "code": "if ( _isoc99_sscanf() == 8 && (v36 & 0x1000001) == 1 && strcmp(v48, \"lo\") )",
+          "line": 100,
+          "offset": 3731,
+          "end_offset": 3852
+        },
+        "detail": "strcmp",
+        "severity": "background",
+        "id": "G0029"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 83,
+          "code": "if ( sub_26868((int)v50, &v42, v14) <= 0 )\n                          goto LABEL_36",
+          "line": 102,
+          "offset": 3853,
+          "end_offset": 3960
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0030"
+      },
+      {
+        "reason": "private_source_inference_budget",
+        "location": {
+          "function_address": "0x26868",
+          "function": "sub_26868"
+        },
+        "detail": "Need up to 17 IDA queries; 8 remain",
+        "severity": "background",
+        "id": "G0031"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_26868",
+          "function_address": "0x26868",
+          "evidence_id": "E0016",
+          "index": 7,
+          "code": "for ( i = cp; ; ++i )",
+          "line": 10,
+          "offset": 336,
+          "end_offset": 393
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0032"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_26868",
+          "function_address": "0x26868",
+          "evidence_id": "E0016",
+          "index": 10,
+          "code": "if ( !v8 )\n                     v9 = 0",
+          "line": 14,
+          "offset": 478,
+          "end_offset": 536
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0033"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_26868",
+          "function_address": "0x26868",
+          "evidence_id": "E0016",
+          "index": 11,
+          "code": "if ( !v9 )\n                     break",
+          "line": 16,
+          "offset": 537,
+          "end_offset": 594
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0034"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_26868",
+          "function_address": "0x26868",
+          "evidence_id": "E0016",
+          "index": 12,
+          "code": "if ( v6 && (v6 & 3) == 0 )\n                     *i++ = 58",
+          "line": 18,
+          "offset": 595,
+          "end_offset": 672
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0035"
+      },
+      {
+        "reason": "pointer_write_unresolved",
+        "location": {
+          "function": "sub_26868",
+          "function_address": "0x26868",
+          "evidence_id": "E0016",
+          "index": 14,
+          "code": "*i = *v5",
+          "line": 21,
+          "offset": 698,
+          "end_offset": 726
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0036"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_26868",
+          "function_address": "0x26868",
+          "evidence_id": "E0016",
+          "index": 14,
+          "code": "*i = *v5",
+          "line": 21,
+          "offset": 698,
+          "end_offset": 726
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0037"
+      },
+      {
+        "reason": "pointer_write_unresolved",
+        "location": {
+          "function": "sub_26868",
+          "function_address": "0x26868",
+          "evidence_id": "E0016",
+          "index": 15,
+          "code": "*i = 0",
+          "line": 23,
+          "offset": 746,
+          "end_offset": 770
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0038"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_26868",
+          "function_address": "0x26868",
+          "evidence_id": "E0016",
+          "index": 15,
+          "code": "*i = 0",
+          "line": 23,
+          "offset": 746,
+          "end_offset": 770
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0039"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "inet_pton",
+          "function_address": "0x17fe4",
+          "evidence_id": "E0018",
+          "index": 0,
+          "code": "return __imp_inet_pton(af, cp, buf)",
+          "line": 3,
+          "offset": 131,
+          "end_offset": 183
+        },
+        "detail": "__imp_inet_pton",
+        "severity": "background",
+        "id": "G0040"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 84,
+          "code": "if ( v43 | v42 | v44 | v45 | v40 )",
+          "line": 104,
+          "offset": 3961,
+          "end_offset": 4045
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0041"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "inet_ntop",
+          "function_address": "0x181d0",
+          "evidence_id": "E0020",
+          "index": 0,
+          "code": "return __imp_inet_ntop(af, cp, buf, len)",
+          "line": 3,
+          "offset": 154,
+          "end_offset": 211
+        },
+        "detail": "__imp_inet_ntop",
+        "severity": "background",
+        "id": "G0042"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 86,
+          "code": "if ( v40 != 128 )",
+          "line": 107,
+          "offset": 4105,
+          "end_offset": 4176
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0043"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 87,
+          "code": "v15 = strlen(v50)",
+          "line": 109,
+          "offset": 4177,
+          "end_offset": 4223
+        },
+        "detail": "strlen",
+        "severity": "background",
+        "id": "G0044"
+      },
+      {
+        "reason": "destination_alias_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 88,
+          "code": "snprintf(&v50[v15], 0x2E - v15, \"/%d\", v40)",
+          "line": 110,
+          "offset": 4224,
+          "end_offset": 4296
+        },
+        "detail": "snprintf",
+        "severity": "blocking",
+        "id": "G0045"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 88,
+          "code": "snprintf(&v50[v15], 0x2E - v15, \"/%d\", v40)",
+          "line": 110,
+          "offset": 4224,
+          "end_offset": 4296
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0046"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 89,
+          "code": "else",
+          "line": 113,
+          "offset": 4351,
+          "end_offset": 4405
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0047"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 91,
+          "code": "if ( sub_26868((int)v51, buf, v14) <= 0 )",
+          "line": 117,
+          "offset": 4482,
+          "end_offset": 4573
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0048"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 92,
+          "code": "LABEL_36:\n                          if ( v35 == 1 )",
+          "line": 119,
+          "offset": 4574,
+          "end_offset": 4669
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0049"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "fclose",
+          "function_address": "0x19064",
+          "evidence_id": "E0022",
+          "index": 0,
+          "code": "return __imp_fclose(stream)",
+          "line": 3,
+          "offset": 107,
+          "end_offset": 151
+        },
+        "detail": "__imp_fclose",
+        "severity": "background",
+        "id": "G0050"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 96,
+          "code": "if ( v31 < 47 )\n                            v25 = 47",
+          "line": 126,
+          "offset": 4818,
+          "end_offset": 4897
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0051"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 98,
+          "code": "if ( v31 )\n                            rewind(stream)",
+          "line": 129,
+          "offset": 4970,
+          "end_offset": 5050
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0052"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "rewind",
+          "function_address": "0x18998",
+          "evidence_id": "E0024",
+          "index": 0,
+          "code": "__imp_rewind(stream)",
+          "line": 3,
+          "offset": 108,
+          "end_offset": 145
+        },
+        "detail": "__imp_rewind",
+        "severity": "background",
+        "id": "G0053"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 100,
+          "code": "fflush(a1)",
+          "line": 132,
+          "offset": 5130,
+          "end_offset": 5167
+        },
+        "detail": "fflush: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0054"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 103,
+          "code": "fflush(a1)",
+          "line": 135,
+          "offset": 5308,
+          "end_offset": 5345
+        },
+        "detail": "fflush: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0055"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 107,
+          "code": "else",
+          "line": 140,
+          "offset": 5484,
+          "end_offset": 5538
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0056"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 110,
+          "code": "if ( (v36 & 0x200000) == 0 && buf[1] | buf[0] | buf[2] | buf[3] )\n                            v11 = snprintf(v14, (size_t)v10, \"%s via %s\", v50, v51)",
+          "line": 144,
+          "offset": 5650,
+          "end_offset": 5826
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0057"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 110,
+          "code": "if ( (v36 & 0x200000) == 0 && buf[1] | buf[0] | buf[2] | buf[3] )\n                            v11 = snprintf(v14, (size_t)v10, \"%s via %s\", v50, v51)",
+          "line": 144,
+          "offset": 5650,
+          "end_offset": 5826
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0058"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 111,
+          "code": "else\n                            v11 = snprintf(v14, (size_t)v10, \"%s\", v50)",
+          "line": 146,
+          "offset": 5827,
+          "end_offset": 5930
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0059"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 113,
+          "code": "if ( !v36 )\n                            goto LABEL_43",
+          "line": 149,
+          "offset": 5968,
+          "end_offset": 6048
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0060"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 114,
+          "code": "if ( v42 == s[0] && !(v43 | v44 | v45) && v40 == 64 )\n                            goto LABEL_26",
+          "line": 151,
+          "offset": 6049,
+          "end_offset": 6171
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0061"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 114,
+          "code": "if ( v42 == s[0] && !(v43 | v44 | v45) && v40 == 64 )\n                            goto LABEL_26",
+          "line": 151,
+          "offset": 6049,
+          "end_offset": 6171
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0062"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 115,
+          "code": "if ( v42 == s[4] && !(v44 | v43 | v45) )\n                            v12 = v40 == 8",
+          "line": 153,
+          "offset": 6172,
+          "end_offset": 6282
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0063"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 115,
+          "code": "if ( v42 == s[4] && !(v44 | v43 | v45) )\n                            v12 = v40 == 8",
+          "line": 153,
+          "offset": 6172,
+          "end_offset": 6282
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0064"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 116,
+          "code": "else\n                LABEL_43:\n                            v12 = 0",
+          "line": 155,
+          "offset": 6283,
+          "end_offset": 6376
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0065"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 117,
+          "code": "LABEL_26:\n                          if ( v34 )",
+          "line": 158,
+          "offset": 6377,
+          "end_offset": 6467
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0066"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 118,
+          "code": "v16 = &v14[v11 + 1]",
+          "line": 161,
+          "offset": 6468,
+          "end_offset": 6516
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0067"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 122,
+          "code": "do",
+          "line": 165,
+          "offset": 6649,
+          "end_offset": 6709
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0068"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 126,
+          "code": "if ( (v20 & v36) != 0 )\n                                *v19++ = *((_BYTE *)v18 - 4)",
+          "line": 170,
+          "offset": 6829,
+          "end_offset": 6944
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0069"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 127,
+          "code": "while ( v17 != 13 )",
+          "line": 173,
+          "offset": 6975,
+          "end_offset": 7023
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0070"
+      },
+      {
+        "reason": "pointer_write_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 128,
+          "code": "*v19 = 0",
+          "line": 174,
+          "offset": 7024,
+          "end_offset": 7061
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0071"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 128,
+          "code": "*v19 = 0",
+          "line": 174,
+          "offset": 7024,
+          "end_offset": 7061
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0072"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 129,
+          "code": "if ( sub_21820((int)\"lan_ifname\", v48) )",
+          "line": 175,
+          "offset": 7062,
+          "end_offset": 7160
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0073"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 129,
+          "code": "if ( sub_21820((int)\"lan_ifname\", v48) )",
+          "line": 175,
+          "offset": 7062,
+          "end_offset": 7160
+        },
+        "detail": "sub_21820: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0074"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 132,
+          "code": "fflush(a1)",
+          "line": 180,
+          "offset": 7292,
+          "end_offset": 7333
+        },
+        "detail": "fflush: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0075"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 133,
+          "code": "if ( !v21 )\n                                v21 = \"\"",
+          "line": 181,
+          "offset": 7334,
+          "end_offset": 7417
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0076"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 135,
+          "code": "fflush(a1)",
+          "line": 184,
+          "offset": 7527,
+          "end_offset": 7568
+        },
+        "detail": "fflush: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0077"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 137,
+          "code": "else",
+          "line": 187,
+          "offset": 7645,
+          "end_offset": 7707
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0078"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 138,
+          "code": "if ( v33 )",
+          "line": 189,
+          "offset": 7708,
+          "end_offset": 7780
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0079"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 139,
+          "code": "wan6face = (const char *)get_wan6face()",
+          "line": 191,
+          "offset": 7781,
+          "end_offset": 7853
+        },
+        "detail": "get_wan6face: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0080"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 140,
+          "code": "if ( !strcmp(wan6face, v48) )",
+          "line": 192,
+          "offset": 7854,
+          "end_offset": 7949
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0081"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 140,
+          "code": "if ( !strcmp(wan6face, v48) )",
+          "line": 192,
+          "offset": 7854,
+          "end_offset": 7949
+        },
+        "detail": "strcmp",
+        "severity": "background",
+        "id": "G0082"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 142,
+          "code": "goto LABEL_53",
+          "line": 195,
+          "offset": 7997,
+          "end_offset": 8045
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0083"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 143,
+          "code": "if ( !v12 || (snprintf(v49, 0x12u, \";%s;\", v48), strstr(v53, v49)) )",
+          "line": 198,
+          "offset": 8112,
+          "end_offset": 8242
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0084"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 145,
+          "code": "goto LABEL_53",
+          "line": 201,
+          "offset": 8284,
+          "end_offset": 8330
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0085"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 146,
+          "code": "else",
+          "line": 205,
+          "offset": 8421,
+          "end_offset": 8479
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0086"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 148,
+          "code": "if ( v31 < v11 )\n                              v13 = v11",
+          "line": 208,
+          "offset": 8519,
+          "end_offset": 8604
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0087"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 150,
+          "code": "if ( !v12 )\n                              v9 += snprintf(&v53[v9], 0x400 - v9, \";%s;\", v48)",
+          "line": 211,
+          "offset": 8644,
+          "end_offset": 8764
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0088"
+      },
+      {
+        "reason": "destination_alias_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 150,
+          "code": "if ( !v12 )\n                              v9 += snprintf(&v53[v9], 0x400 - v9, \";%s;\", v48)",
+          "line": 211,
+          "offset": 8644,
+          "end_offset": 8764
+        },
+        "detail": "snprintf",
+        "severity": "blocking",
+        "id": "G0089"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_295B4",
+          "function_address": "0x295b4",
+          "evidence_id": "E0001",
+          "index": 150,
+          "code": "if ( !v12 )\n                              v9 += snprintf(&v53[v9], 0x400 - v9, \";%s;\", v48)",
+          "line": 211,
+          "offset": 8644,
+          "end_offset": 8764
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0090"
+      },
+      {
+        "reason": "caller_function_unresolved",
+        "location": {
+          "function_address": "0x295b4",
+          "reference": "0x5a554"
+        },
+        "detail": "tool_budget_exhausted",
+        "severity": "background",
+        "id": "G0091"
+      }
+    ],
+    "functions": [
+      {
+        "function": "sub_295B4",
+        "function_address": "0x295b4",
+        "evidence_id": "E0001"
+      },
+      {
+        "function": "fopen64",
+        "function_address": "0x19274",
+        "evidence_id": "E0007"
+      },
+      {
+        "function": "strlcpy",
+        "function_address": "0x18344",
+        "evidence_id": "E0009"
+      },
+      {
+        "function": "nvram_get_int",
+        "function_address": "0x1817c",
+        "evidence_id": "E0011"
+      },
+      {
+        "function": "nvram_default_get",
+        "function_address": "0x191e4",
+        "evidence_id": "E0013"
+      },
+      {
+        "function": "nvram_get_int",
+        "function_address": "0x1817c",
+        "evidence_id": "E0011"
+      },
+      {
+        "function": "nvram_default_get",
+        "function_address": "0x191e4",
+        "evidence_id": "E0013"
+      },
+      {
+        "function": "sub_26868",
+        "function_address": "0x26868",
+        "evidence_id": "E0016"
+      },
+      {
+        "function": "inet_pton",
+        "function_address": "0x17fe4",
+        "evidence_id": "E0018"
+      },
+      {
+        "function": "inet_ntop",
+        "function_address": "0x181d0",
+        "evidence_id": "E0020"
+      },
+      {
+        "function": "sub_26868",
+        "function_address": "0x26868",
+        "evidence_id": "E0016"
+      },
+      {
+        "function": "inet_pton",
+        "function_address": "0x17fe4",
+        "evidence_id": "E0018"
+      },
+      {
+        "function": "fclose",
+        "function_address": "0x19064",
+        "evidence_id": "E0022"
+      },
+      {
+        "function": "rewind",
+        "function_address": "0x18998",
+        "evidence_id": "E0024"
+      },
+      {
+        "function": "inet_ntop",
+        "function_address": "0x181d0",
+        "evidence_id": "E0020"
+      }
+    ],
+    "method": "bounded may-flow over pseudocode text",
+    "limitations": [
+      "not CFG/path sensitive",
+      "no full pointer/heap alias analysis",
+      "no vulnerability or sanitization verdict",
+      "configuration writers not linked"
+    ],
+    "coverage_complete": false
+  },
+  "endpoints": [],
+  "inferred_apis": [],
+  "api_profile_scan": null,
+  "api_profile_path": "",
+  "api_profile_selection": "builtin",
+  "api_profile_identity": null,
+  "mapping_gaps": [
+    "未在 ELF 上级目录找到已解包网页目录；跳过网页 action/参数线索"
+  ],
+  "reviews": [
+    {
+      "chain_index": 0,
+      "review": {
+        "status": "insufficient_evidence",
+        "execution_status": "not_analyzed",
+        "reason": "Model facts not requested",
+        "manual_verification": "pending"
+      }
+    },
+    {
+      "chain_index": 1,
+      "review": {
+        "status": "insufficient_evidence",
+        "execution_status": "not_analyzed",
+        "reason": "Model facts not requested",
+        "manual_verification": "pending"
+      }
+    }
+  ],
+  "review_counts": {
+    "completed": 0,
+    "budget_exhausted": 0,
+    "failed": 0,
+    "not_analyzed": 2,
+    "unrecorded": 0,
+    "total": 2,
+    "pending": 0,
+    "judged_insufficient": 0
+  },
+  "priority_summary": {
+    "counts": {
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "top_chain": null,
+    "aggregation": "最高链分；优先级是人工核验顺序，不是漏洞结论"
+  },
+  "manual_verification": "pending",
+  "dynamic_validation": "not_performed",
+  "keep": {
+    "function": "sub_295B4",
+    "address": "0x295b4",
+    "decision": "demoted",
+    "chain_count": 2,
+    "keep_count": 0,
+    "demoted_count": 2,
+    "unresolved_count": 0,
+    "review_count": 0,
+    "representative_chain": 0,
+    "representative": {
+      "source_api": "fgets",
+      "source_kind": "external_direct",
+      "sink": "fprintf",
+      "sink_args": [
+        "a1",
+        "format",
+        "v14"
+      ],
+      "via": "v14"
+    },
+    "chains": [
+      {
+        "chain_index": 0,
+        "decision": "demoted",
+        "reason": "taint-not-in-format"
+      },
+      {
+        "chain_index": 1,
+        "decision": "demoted",
+        "reason": "taint-not-in-format"
+      }
+    ],
+    "review_status": "insufficient_evidence",
+    "features": {
+      "endpoint_mapped": false,
+      "endpoint_count": 0,
+      "entry_xrefs": 1,
+      "auth_status": "unknown",
+      "source_provenance": "unknown",
+      "guard_with_via": false,
+      "guard_present": true
+    },
+    "chain_view": {
+      "kept": [],
+      "refuted": [],
+      "demoted": [
+        {
+          "chain_index": 0,
+          "verdict": "demoted",
+          "reason": "taint-not-in-format",
+          "source_api": "fgets",
+          "source_kind": "external_direct",
+          "source_param": "",
+          "sink": "fprintf",
+          "sink_args": [
+            "a1",
+            "format",
+            "v14"
+          ],
+          "argument_index": 2,
+          "via": "v14",
+          "review_status": "insufficient_evidence",
+          "memory_write": {
+            "destination": {
+              "name": "a1"
+            }
+          },
+          "missing_evidence": [
+            "source-param-unknown",
+            "endpoint-unmapped"
+          ]
+        },
+        {
+          "chain_index": 1,
+          "verdict": "demoted",
+          "reason": "taint-not-in-format",
+          "source_api": "fgets",
+          "source_kind": "external_direct",
+          "source_param": "",
+          "sink": "fprintf",
+          "sink_args": [
+            "a1",
+            "\"%-9s%-6d %-3d%7d %-4s %s\\n\"",
+            "v16",
+            "v39",
+            "v37",
+            "v38",
+            "v21",
+            "v48"
+          ],
+          "argument_index": 2,
+          "via": "v16",
+          "review_status": "insufficient_evidence",
+          "memory_write": {
+            "destination": {
+              "name": "a1"
+            }
+          },
+          "missing_evidence": [
+            "source-param-unknown",
+            "endpoint-unmapped"
+          ]
+        }
+      ],
+      "unresolved": [],
+      "review": []
+    },
+    "kept_chain_indices": [],
+    "retained_chain_indices": [
+      0,
+      1
+    ],
+    "confirmed": false,
+    "judge": {
+      "decision": "demoted",
+      "score": 0,
+      "reasons": [
+        "no-kept-chain"
+      ]
+    }
+  },
+  "dynamic_queue": [],
+  "firmware_health": {
+    "entry_available": true,
+    "route_strings": 235,
+    "entry_strategy": null,
+    "entry_confidence": null,
+    "entry_filter_skipped": false,
+    "induced_sinks": 25,
+    "source_kinds": {
+      "external_direct": 2
+    },
+    "unknown_ratio": 0.0,
+    "adaptation_note": ""
+  },
+  "triage": {
+    "schema": "firmware-study-triage/1",
+    "chains": 2,
+    "sites": 2,
+    "groups": 1,
+    "compression": 1.0,
+    "bucket_counts": {
+      "A": 0,
+      "B": 0,
+      "C": 2,
+      "D": 0
+    },
+    "bucket_labels": {
+      "A": "必看：外部/推断源 + 命令执行或无界拷贝",
+      "B": "快看：弱/配置来源 + 危险调用，或外部输入 + 有界写入",
+      "C": "低优先：有界/常量/重复路径",
+      "D": "查漏：0 链但存在危险调用线索"
+    },
+    "sites_view": [
+      {
+        "site_id": "S001",
+        "function": "0x295b4",
+        "address": "0x295b4",
+        "sink": "fprintf",
+        "code": "",
+        "bucket": "C",
+        "paths": 1,
+        "sources": [
+          {
+            "api": "fgets",
+            "kind": "external_direct"
+          }
+        ],
+        "chain_indices": [
+          0
+        ],
+        "memory_write": {
+          "destination": {
+            "name": "a1"
+          }
+        },
+        "endpoint_status": "unknown",
+        "endpoints": [],
+        "reachability": "referenced",
+        "auth_status": "none",
+        "auth_evidence": null,
+        "cve": [],
+        "dynamic_verdicts": [],
+        "group_id": "G001"
+      },
+      {
+        "site_id": "S002",
+        "function": "0x295b4",
+        "address": "0x295b4",
+        "sink": "fprintf",
+        "code": "",
+        "bucket": "C",
+        "paths": 1,
+        "sources": [
+          {
+            "api": "fgets",
+            "kind": "external_direct"
+          }
+        ],
+        "chain_indices": [
+          1
+        ],
+        "memory_write": {
+          "destination": {
+            "name": "a1"
+          }
+        },
+        "endpoint_status": "unknown",
+        "endpoints": [],
+        "reachability": "referenced",
+        "auth_status": "none",
+        "auth_evidence": null,
+        "cve": [],
+        "dynamic_verdicts": [],
+        "group_id": "G001"
+      }
+    ],
+    "groups_view": [
+      {
+        "group_id": "G001",
+        "function": "0x295b4",
+        "address": "0x295b4",
+        "sink": "fprintf",
+        "site_ids": [
+          "S001",
+          "S002"
+        ],
+        "paths": 2,
+        "buckets": [
+          "C"
+        ],
+        "sources": [
+          {
+            "api": "fgets",
+            "kind": "external_direct"
+          }
+        ],
+        "endpoints": [],
+        "reachability": "referenced",
+        "auth_status": "none",
+        "dynamic_verdicts": []
+      }
+    ],
+    "functions": [
+      {
+        "function": "0x295b4",
+        "address": "0x295b4",
+        "sites": 2,
+        "paths": 2,
+        "buckets": {
+          "A": 0,
+          "B": 0,
+          "C": 2
+        },
+        "site_ids": [
+          "S001",
+          "S002"
+        ],
+        "endpoint_status": "unknown",
+        "endpoints": [],
+        "reachability": "referenced",
+        "auth_status": "none",
+        "auth_evidence": null,
+        "cve": false,
+        "dynamic_verdicts": []
+      }
+    ],
+    "no_chain": [],
+    "dynamic": null,
+    "meaning": "分诊只是减少人工入口；原始链与证据不变，分桶不代表漏洞结论"
+  }
+}

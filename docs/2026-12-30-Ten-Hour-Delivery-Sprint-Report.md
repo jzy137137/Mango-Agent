@@ -1,0 +1,137 @@
+# 10 小时交付冲刺：阶段交付报告（2026-12-30）
+
+本报告记录冲刺中**已经落地并有证据的结果**。目标仍在执行中，本报告不把存在
+caveat 的结果写成“完全通用”或“fresh discovery 全链路完成”。
+
+## 当前结果
+
+| 项目 | 结果 | 口径 |
+|---|---|---|
+| AC15 认证前置请求重放修复 | 12 positive、18 crash、0 unverified；238/238 identity verified；19 次重启 | **runtime-assisted，非 strict**；同一 accepted adapter 的 A/B |
+| ASUS RT-AX86U Pro 动态只读验收 | 1 dynamic record / 1 positive；control 与 crash 请求 identity 2/2 verified；6.1s | **strict profile-less 动态阶段**；**adapter 复用**此前 blind accepted，不是本轮 fresh discovery |
+| 6 case 最终回归 | 合并 21/22（95.45%），仅漏 `sub_40f700`；首轮 16/22 | **非 strict**；首轮 DIR-816L 0/6 no-listener，清理后单 case 重跑 5/6 |
+| 自动化测试 | Windows `Ran 880 tests / OK (skipped=8)`；VM `Ran 216 tests / OK` | 两台环境最终定向/全量结果 |
+
+## 1. AC15：认证前置请求重放修复
+
+同一 Round 23 v3 accepted adapter、同一 32 个 reports、干净 rootfs，在直接动态
+重放中把认证动作补全为：所有 probe 的 HTTP 请求都作为认证 preamble；login
+POST 之后同一 action 内的连续 GET 保留；不重放无关配置 POST。该修复落在
+`new_firmware_runner._accepted_auth_pre_requests`，并通过真实 A/B 对照验证。
+
+同一 adapter 的 A/B（adapter JSON 相同，规范 SHA-256
+`338b7dbf0506811ddd5cfc2d8e40fabb84d5fe08cc9a1cc21f161ec65fa64a7e`）：
+
+- 修复前（v3 完整 pipeline）：32 records / **8 positive**；9 crash、28
+  unverified；144 行中 28 行 auth-required；9 次重启；
+- 修复后：32 records / **12 positive**；18 crash、**0 unverified**、36 no-crash；
+  238 行中 220 no-crash + 18 crash；**238/238 identity verified**；
+- 重启 19 次（12 report + 7 chain），全部 `executed`、`ok=true`、
+  identity `verified=true`；elapsed 2669.2s；
+- truth 仅作上下文：35 total / 32 tested / 12 found / recall 0.375；
+  **precision null**；
+- 结论仍是 **runtime-assisted，非 strict**；本轮没有用最终代码从 discovery
+  重新跑完整 AC15 local pipeline，重放从 accepted adapter 开始。
+
+证据：`docs/evidence/2026-12-30-ac15-auth-replay/`
+（`summary.json`、`ab-comparison.json`、`result.json`、`rows.json`、
+`run.log`、`truth-comparison.json`）。
+
+## 2. ASUS RT-AX86U Pro：strict profile-less 动态只读验收
+
+目标为新固件 ASUS RT-AX86U Pro，binary `usr/sbin/httpd`，SHA-256
+`6fc4777807a68229712aeb3b128660ea03063de8ab0e0a73f0835aa029ad0e0a`；输入
+55 份静态报告，无 truth。配置关闭 support profile、runtime profile、auto
+hints、coverage/init probe/firmagent，`MANGO_PROBE_ASSET_ROOTS=""`；并启用
+`service_identity_gate=true`、`service_identity_record=true`。
+
+结果：
+
+```text
+stage = dynamic_done
+record_count = 1
+positive_count = 1          (sub_8BCC0)
+dynamic_crash = 1           SIGSEGV on POST /create_sdn_profile.cgi
+dynamic_unverified = 0
+elapsed_s = 6.1
+runtime_assisted = false
+service_identity.verified = true (control 与 crash 请求共 2/2)
+```
+
+control 为 `GET /login.cgi` HTTP 200；目标 chain 为
+`POST /create_sdn_profile.cgi`，`input` 参数 64B 触发 SIGSEGV。两请求都匹配
+`/usr/sbin/httpd` 与同一 SHA-256。场景无 truth，1 个 positive 是 discovery
+verdict，不等于已确认可利用漏洞。
+
+**必须保留的 caveat：**
+
+- adapter 复用自 `docs/evidence/2026-12-26-asus-e2e/accepted_adapter.json`
+  （SHA-256 `c075a6b8c71d1893fd43ced370148114f241aebf8fa1b3f663c37f876862d0d0`），
+  actions 为 `prepare_runtime_dirs`、`copy_qemu_static`、`start_httpd`、
+  `authenticated_request`；无 shim、无 `LD_PRELOAD`、无 host runtime asset
+  复制；
+- 本轮没有取得新的可用 adapter：DeepSeek 返回 `402 Insufficient Balance`；
+  本机 7B composer 输入约 24K tokens 超过 8K 上下文且速度过慢；本机 3B 在
+  4096 JSON 模式下生成的 adapter 语义无效（lighttpd、169.254.0.1、错误
+  `/login`），pipeline 停在 `acceptance_required`。所有失败尝试均保留；
+- raw `evidence_validator` 为 `ok=true` 且有 warning
+  `pipeline metadata is missing`，因为运行的是直接 runner，不是 local
+  pipeline wrapper；strict flags 由 summary 和执行参数记录。
+
+证据与完整报告：`docs/evidence/2026-12-30-asus-strict-acceptance/`、
+`docs/2026-12-30-ASUS-RT-AX86U-Pro-Strict-ReadOnly-Acceptance.md`。
+
+## 3. 通用入口与 identity 修复
+
+- 纯 review、无 keep 链的静态候选现在可在有映射端点、可控 source 和
+  representative chain 时进入动态验证；ASUS 的 `sub_8BCC0` 因此生成 5 个
+  `input` 负载（64/200/512/1024/2048 字节）；
+- 修复 `init_runtime._binary_identity` 对相对 `argv[0]` 的误拒绝：binfmt/
+  chroot 进程的 `/proc/<pid>/cmdline` 保留 `usr/sbin/httpd` 时，按固件 root
+  的 POSIX 规则归一化为 `/usr/sbin/httpd` 再计算二进制 identity；新增 fake
+  `/proc` 单测。ASUS 修复前因该问题 identity=false，修复后 gate=true 下
+  control/crash 均 verified=true。
+
+## 4. 6 case 最终回归（非 strict）
+
+- 首轮串行结果：DIR-615 2/2、R32 3/3、M60 3/3、DIR-816L **0/6**（control
+  no-listener，527.7s）、Edimax 6/6、M32 2/2；**16/22**；
+- 未改代码，清理残留 mounts/qemu 后单独重跑 DIR-816L，得到 **5/6**（仅漏
+  `sub_40f700`），348.6s；
+- 合并 **21/22（95.45%）**，但这是 per-case retry，不是一次连续 6 case
+  通过；DIR-615、DIR-816L、Edimax 的 record 仍使用 support profile，因此
+  不是 strict profile-less 结果；
+- 报告：`docs/2026-12-30-Six-Case-Final-Round25.md`；证据：
+  `docs/evidence/2026-12-30-six-case-final/`。
+
+## 5. 测试与关键提交
+
+- Windows 全量：`Ran 880 tests / OK (skipped=8)`；
+- VM 最终定向测试：`Ran 216 tests / OK`（含 init_runtime、repair/
+  pipeline/runner、blockers、fuzzer/PoC/taint/coverage/reference、
+  auto_batch、evidence_validator 及 runner wiring 测试）；
+- 日志：`docs/evidence/2026-12-30-ten-hour-sprint/windows-final-tests.log`、
+  `.../vm-final-tests.log`；
+- 冲刺期间关键提交（截至本报告生成前）：
+  - `4ee37b9` fix: restart accepted service in local dynamic loop
+  - `3df823a` feat: verify AC15 full pipeline and audit runtime assistance
+  - `0c6efae` fix: restart external service between dynamic chains
+  - `49a19f5` feat: unlock review-only dynamic candidates and accepted auth replay
+  - `dc66cfe` feat: detect rootfs-root qemu for run conditions
+  - 本轮 identity 修复、报告与证据随本报告一并提交。
+
+## 仍待完成
+
+- 取得可用模型/余额后，完成 ASUS 或其他新固件的 **fresh discovery → repair →
+  accepted → dynamic** 完整 strict profile-less pipeline；当前 ASUS 动态验收
+  依赖复用的 accepted adapter；
+- 用认证重放修复后的最终代码从 discovery 完整重跑 AC15 local pipeline，
+  验证 32 records / 12 positive 的端到端组合；当前是 accepted adapter 的
+  同条件 A/B；
+- 稳定 DIR-816L boot harness，争取一次连续 6 case 回归，同时继续处理
+  `sub_40f700` 漏报；
+- 负例 truth 集与 precision；AC20/DIR-615/DIR-825/M32 的 strict 重新验证；
+  M60 等认证/服务 harness 通用化；TinyEMU 参考板接入产品入口；更多架构
+  caller/字段采集和完全未分析固件。
+
+结构化摘要：`docs/evidence/2026-12-30-ten-hour-sprint/summary.json`。

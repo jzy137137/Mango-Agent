@@ -20,6 +20,7 @@ import argparse
 import hashlib
 import json
 import os
+import posixpath
 import re
 import shlex
 import shutil
@@ -538,9 +539,14 @@ def _start_epoch(boot_time, ticks, hz):
 
 
 def _binary_identity(root: Path, argv: list[str], cache: dict):
-    if not argv or not str(argv[0]).startswith("/"):
+    if not argv:
         return "", "", ""
     target = str(argv[0])
+    # chroot/binfmt launchers may invoke a relative argv[0] such as
+    # "usr/sbin/httpd"; the process root is the firmware root, so normalize it
+    # before resolving the binary identity.
+    if not target.startswith("/"):
+        target = posixpath.normpath("/" + target)
     result = cache.get(target)
     if result is not None:
         return result

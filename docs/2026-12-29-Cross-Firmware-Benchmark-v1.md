@@ -52,8 +52,8 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 
 | 回归 | 结果 |
 |---|---|
-| 当前代码（Round 12 重跑） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`。该 6 case 路径不是 strict：DIR-615、DIR-816L、Edimax 的记录仍有 support profile |
-| 全量测试（chain restart fix 后） | `Ran 870 tests / OK (skipped=8)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 179 个 init-runtime / repair / runtime-probe / pipeline / blocker / adapter / fuzzer / PoC / taint / conditions / reference-board 定向测试全部通过；VM runner 专项 26/OK；evidence validator 18/OK） |
+| Round 25 最终（非 strict） | **合并 21/22（95.45%）**：首轮 16/22；DIR-816L 首轮 control no-listener 0/6，清理后单 case 重跑 5/6，合并仅漏 `sub_40f700`。这是 per-case retry，不是一次连续 6 case 通过；DIR-615、DIR-816L、Edimax 的记录仍有 support profile |
+| 全量测试（Round 25 最终） | Windows `Ran 880 tests / OK (skipped=8)`（设置 `MANGO_AC20_BINARY`）；VM 最终定向 `Ran 216 tests / OK`（含 init_runtime、repair/pipeline/runner、blockers、fuzzer/PoC/taint/coverage/reference、auto_batch、evidence_validator 及 runner wiring 测试） |
 | tier B 参考板控制 | TinyEMU RV64 真实启动 2/2，三阶段均 verified；两次运行 conditions digest 相同，execution_id 不同 |
 | AC15 strict wait 控制 | v4 最终 adapter 在干净副本上 30s/60s 仍在 `wait_port` 失败；cfmd 反复 segv/reboot；无新 accepted/dynamic verdict |
 | AC15 NVRAM runtime 注入 | 仅 shim/NVRAM 数据/LD_PRELOAD 为 runtime-assisted；三变体中只有 shim+非空 NVRAM 数据 accepted（1.96s），不是 strict profile-less |
@@ -63,11 +63,15 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | AC15 local pipeline restart fix | local dynamic 循环支持 crash/不可达逐 report 重启；真实 accepted adapter + 32 reports：8 positive、8 次重启均 executed、140/140 identity verified；runtime-assisted |
 | AC15 完整 local pipeline（重启修复） | 真实 LLM discovery/repair + runtime assets：3 轮 accepted → dynamic_done；32 records / 12 positive；12 次重启均 executed；224 行请求 219 verified/5 false（同 report 后续 chain）；runtime-assisted |
 | AC15 逐 chain 重启修复 | 同一 Round 21 adapter + 32 reports 的动态 A/B：12 positive 不变，19 次重启（12 report + 7 chain）全部 executed/identity verified；238/238 identity true；chain unverified 7→0，no-listener 4→0；runtime-assisted |
+| AC15 认证前置请求重放（Round 25） | 同一 v3 accepted adapter + 32 reports：8→12 positive，unverified 28→0，crash 9→18；238/238 identity verified；19 次重启（12 report + 7 chain）；truth 32 tested / 12 found（37.5%，仅上下文）；runtime-assisted，非 strict |
+| ASUS RT-AX86U Pro strict 动态只读验收（adapter 复用） | 1 dynamic record / 1 positive（`sub_8BCC0`，`dynamic_crash=1`）；control 与 crash 请求 identity 2/2 verified；`service_identity_gate=true`、`runtime_assisted=false`、support/runtime profile 与 auto hints 全关；adapter 复用此前 blind accepted，非 fresh discovery；无 truth |
 
-证据：`docs/2026-12-29-Six-Case-Regression-Round12.md`（当前重跑）和
-`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`（上次基线）。M32 case 初次失败是
-rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从审核过的
-`rootfs.clean-restored-20261228` 恢复 `da9265…` 后 rc=0、2/2；不是当前代码回归。
+证据：`docs/2026-12-30-Six-Case-Final-Round25.md`（Round 25 最终）、
+`docs/2026-12-29-Six-Case-Regression-Round12.md`（历史 Round 12）和
+`docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`（历史基线）。
+M32 在历史 Round 12 的初次失败是 rootfs 里留有上一轮 harness 中断的模式
+patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢复
+`da9265…` 后 rc=0、2/2；Round 25 首轮为 2/2。
 
 ## 其他负证据 / 待继续
 
@@ -528,6 +532,57 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 
 详见 `docs/2026-12-30-AC15-Chain-Restart-Fix.md`。
 
+## 2026-12-30 AC15：认证前置请求重放修复（Round 25）
+
+- 同一 Round 23 v3 accepted adapter 与 32 reports 的直接动态 A/B：
+  修复前 8 positive、9 crash、28 unverified、144 行（28 auth-required）；
+  修复后 12 positive、18 crash、0 unverified、238 行（220 no-crash + 18 crash）；
+- `new_firmware_runner._accepted_auth_pre_requests` 补全 probe preamble 与
+  login 后同一 action 的连续 GET，不重放无关配置 POST；adapter JSON 相同
+  （规范 SHA-256 `338b7dbf…`）；
+- 19 次重启（12 report + 7 chain）全部 executed、identity verified；
+  238/238 identity true；elapsed 2669.2s；
+- truth 上下文：35 total / 32 tested / 12 found，recall 0.375；precision null；
+  仍为 **runtime-assisted**，不是 strict；
+- 本轮是从 accepted adapter 直接重放，不是最终代码从 discovery 重跑完整
+  AC15 local pipeline。
+
+详见 `docs/evidence/2026-12-30-ac15-auth-replay/ab-comparison.json` 和
+`docs/evidence/2026-12-30-ac15-auth-replay/summary.json`。
+
+## 2026-12-30 ASUS RT-AX86U Pro：strict profile-less 动态只读验收（adapter 复用）
+
+- strict 配置：support/runtime profile、auto hints、coverage/init probe/
+  firmagent 均关闭，`MANGO_PROBE_ASSET_ROOTS=""`；`service_identity_gate=true`、
+  `service_identity_record=true`；无 truth；
+- `dynamic_done`：1 record / 1 positive（`sub_8BCC0`），`dynamic_crash=1`，
+  0 unverified，6.1s；control `GET /login.cgi` HTTP 200；目标
+  `POST /create_sdn_profile.cgi` 的 `input` 64B 触发 SIGSEGV；identity
+  2/2 verified（`/usr/sbin/httpd`，SHA-256 `6fc47778…`）；
+- 通用入口修复：纯 review 候选可通过 `review_count` 和映射端点进入动态；
+  `init_runtime._binary_identity` 支持相对 argv，修复首次 identity=false；
+- **adapter 复用**自此前 blind e2e accepted adapter（SHA-256 `c075a6b8…`；
+  无 shim、无 `LD_PRELOAD`、无 runtime asset 复制）；DeepSeek 402、本机
+  7B/3B composer 失败尝试均在 evidence 中；这不是 fresh discovery →
+  accepted → dynamic 完整 pipeline；
+- raw validator `ok=true`，但有 `pipeline metadata is missing` 警告；
+  1 个 positive 是 discovery verdict，无 truth，不能计算 recall/precision。
+
+详见 `docs/2026-12-30-ASUS-RT-AX86U-Pro-Strict-ReadOnly-Acceptance.md`。
+
+## 2026-12-30 6 case 最终回归（Round 25，非 strict）
+
+- 首轮串行 16/22：DIR-615 2/2、R32 3/3、M60 3/3、Edimax 6/6、M32 2/2；
+  DIR-816L 0/6 且 dynamic control 全 no-listener；
+- 未改代码，清理 mounts/qemu 后单独重跑 DIR-816L 得 5/6（仅漏
+  `sub_40f700`）；合并 21/22（95.45%）；
+- 这是 per-case retry，不是一次连续 6 case 通过；DIR-615、DIR-816L、
+  Edimax 仍有 support profile，故不是 strict profile-less；
+- Windows 全量 `Ran 880 tests / OK (skipped=8)`；VM 最终定向
+  `Ran 216 tests / OK`。
+
+详见 `docs/2026-12-30-Six-Case-Final-Round25.md`。
+
 ## 仍未完成
 
 - 用当前严格代码重新验证 AC20、DIR-615、DIR-825、M32，恢复或撤回其 strict
@@ -535,9 +590,12 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 - true-strict AC18 仍比旧 profile-assisted baseline 少 3 个 truth；这 3 个和
   其余漏报需要继续做通用静态/动态增强；
 - 负例 truth 集 → 实际 precision；
-- 用逐 chain 修复后的代码从 discovery 完整重跑 AC15 local pipeline（真实 LLM
-  repair → accepted → dynamic），确认 32 records / 12 positive 的端到端组合；
-- 继续推进最终 strict profile-less 新固件只读验收；
+- 用认证重放修复后的最终代码从 discovery 完整重跑 AC15 local pipeline（真实
+  LLM repair → accepted → dynamic），确认 32 records / 12 positive 的端到端组合；
+- ASUS 的 strict profile-less 动态只读验收已取得（adapter 复用）；仍需在可用
+  模型条件下 fresh discovery → accepted → dynamic 完整 pipeline；
+- 6 case 需要一次连续 21/22（当前 DIR-816L 首轮 boot 时序 flake，合并依赖单
+  case 重跑）；
 - M60 等需要专门认证/服务 harness 的固件通用化；
 - 把 TinyEMU 参考板接入产品入口，并扩展到目标固件的 tier B 内核/设备层；
 - 更多架构的 caller/字段采集和更多完全未分析的固件。
