@@ -18,7 +18,8 @@ caveat 的结果写成“完全通用”或“fresh discovery 全链路完成”
 | FirmCure 内部 NVRAM 生成（Round 35 修正） | rootfs 默认 1797 键 + 3 个合成 MAC 键 = 1800 键；cfmd 0 segv、httpd 监听；全量 32 records / 12 positive，与既有 AC15 结果逐个函数相同 | **runtime-assisted（shim/LD_PRELOAD），非 strict**；已消除 host NVRAM 数据复制，但 MAC 占位为合成值 |
 | AC15 corpus seed 搜索 / field-guard positive | 64/200/512/1024/2048B 五个 seed 全部 positive=false；最终代码 field_guard 在 chain 3/4 命中 crash positive（1949 PCs，+41，10.0s） | 源字段-only corpus 未找到 positive；coverage field-guard positive 已复验；runtime-assisted |
 | AC15 guard-field / 多字段 corpus positive | 同 seed A/B：guard limit=0 时 36 次尝试、两代、positive=false；limit=8 时 generation 1 第一个 guard-field 候选 crash（1949 PCs，+41，SIGSEGV，5.4s） | **runtime-assisted，非 strict**；corpus 路径可命中，但与既有 field-guard crash 同类，不是新漏洞发现 |
-| 自动化测试 | Windows `Ran 897 tests / OK (skipped=8)`；VM `Ran 897 tests / OK (skipped=2)` | 两台环境全量通过；VM 的 2 个 skip 含 Windows-only DPAPI 测试 |
+| FirmAgent edge coverage（Round 37） | 真实 trace：732 PCs / 893 edges；AC15 guard-field corpus：base 1918 PCs / 2794 edges，crash 1949 PCs / 2844 edges，+41 PCs / +71 new edges，positive=true，5.4s | edge 是 QEMU trace 连续 PC transition proxy，不是完整 branch table；runtime-assisted，非 strict，不是新漏洞 |
+| 自动化测试 | Windows `Ran 900 tests / OK (skipped=8)`；VM `Ran 900 tests / OK (skipped=2)` | 两台环境全量通过；VM 的 2 个 skip 含 Windows-only DPAPI 测试 |
 
 ## 1. AC15：认证前置请求重放修复
 
@@ -165,7 +166,8 @@ verdict，不等于已确认可利用漏洞。
   canonical 值；remote helper 新增 `--timeout` 透传，wrapper timeout 保留 180s；
 - 新增测试覆盖 digest 差异、missing/unknown、runner/pipeline 透传、local/SSH
   CLI 与 SSH conditions；Round 32 时 Windows 与 VM 全量均为 885 tests OK，
-  Round 34 为 888，Round 35 为 894，Round 36 当前基线为 897；
+  Round 34 为 888，Round 35 为 894，Round 36 为 897，Round 37 当前基线为
+  900；
 - SSH `wrapper_timeout` 已作为 SSH-only 字段进入 canonical；`capture_log` 已在
   Round 36 作为独立配置进入 canonical；详见
   `docs/2026-12-30-Conditions-InitProbe-Equivalence.md` 与
@@ -284,17 +286,38 @@ verdict，不等于已确认可利用漏洞。
   flake 仍未定位根因；
 - 证据：`docs/evidence/2026-12-30-six-case-round36/`。
 
+## 4k. FirmAgent edge coverage
+
+- `dynamic_coverage` 新增 `parse_edges`，按 `Trace <n>` 流从真实 QEMU
+  `-d exec,nochain` trace 提取连续 PC 转换，跳过 self-loop；
+- `request_fuzzer` 维护 `seen_edges`，base/attempt/corpus 记录 `edges`、
+  `new_edges`、`edge_coverage_total`、`new_edge_coverage`；新 PC **或**新 edge
+  都可保留 corpus 父节点；
+- `dynamic_coverage_feedback` 在 base/field/schema/length 阶段累计 edges，
+  并把 `initial_edges` 传给 corpus fuzzer；input-dependency 信号记录 edge delta；
+- 真实静态 ARM `/bin/true` trace：42,873,201 bytes、680,527 行、732 PCs、
+  **893 edges**，解析 2.88s；
+- 真实 AC15 `C0179-a0/formSetCfm` guard-field corpus：base 1918 PCs /
+  2794 edges；crash attempt 1949 PCs / 2844 edges，`new_pcs=41`、
+  `new_edges=71`；`edge_coverage_total=2865`，positive=true，5.4s；
+- 该 crash 与 Round 34 是同一真实 crash，edge 增量是额外 coverage 证据，
+  不是新漏洞、truth 或 precision 结论；
+- 新增 3 个 edge 测试后 Windows/VM 全量均为 **900 tests OK**；
+- 详见 `docs/2026-12-30-Edge-Coverage-Parser-And-Corpus.md` 与
+  `docs/evidence/2026-12-30-edge-coverage/`。
+
 ## 5. 测试与关键提交
 
-- Windows 全量：`Ran 897 tests / OK (skipped=8)`；
-- VM 全量：`Ran 897 tests / OK (skipped=2)`（Round 26 补齐 VM 测试资产后为
+- Windows 全量：`Ran 900 tests / OK (skipped=8)`；
+- VM 全量：`Ran 900 tests / OK (skipped=2)`（Round 26 补齐 VM 测试资产后为
   880；Round 28 新增两个 conditions 测试后为 882；Round 29 新增 CLI 测试后为
   884；Round 31 新增参考板入口测试后为 885；Round 34 新增 3 个 guard-field
   corpus 测试后为 888；Round 35 新增 6 个内部 NVRAM / 步骤测试后为 894；
-  Round 36 新增 3 个 capture_log 测试后为 897）；
+  Round 36 新增 3 个 capture_log 测试后为 897；Round 37 新增 3 个 edge
+  coverage 测试后为 900）；
   Windows-only DPAPI 测试在非 Windows 平台显式 skip；
-- 日志：`docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round36.log`、
-  `.../vm-full-tests-round36.log`（历史 round26–35 与 `vm-final-tests.log` 保留）；
+- 日志：`docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round37.log`、
+  `.../vm-full-tests-round37.log`（历史 round26–36 与 `vm-final-tests.log` 保留）；
 - 冲刺期间关键提交（截至本报告生成前）：
   - `4ee37b9` fix: restart accepted service in local dynamic loop
   - `3df823a` feat: verify AC15 full pipeline and audit runtime assistance
@@ -312,12 +335,14 @@ verdict，不等于已确认可利用漏洞。
   - `00421d2` test: record AC15 corpus seed search and field-guard positive
   - `160fa0c` feat: add guard-field corpus mutations and record AC15 positive
   - `d7d2d2e` feat: generate rootfs NVRAM defaults and verify AC15 full run
+  - `ba31373` feat: close capture_log condition gap and rerun final six cases
   - Round 26/27 的测试、FirmAgent corpus 脚本、报告与证据随本报告一并提交；
     Round 28/29/30 的条件等价性改动、Round 31 的参考板入口与 Round 32 的
     FirmCure 负向证据随本报告一并提交；Round 33 的 seed 搜索/coverage 复验
     与 Round 34 的 guard-field corpus 改动随本报告一并提交；Round 35 的
     内部 NVRAM 生成与全量验证随本报告一并提交；Round 36 的 `capture_log`
-    条件闭合与最终代码 6 case 复验随本报告一并提交。
+    条件闭合与最终代码 6 case 复验随本报告一并提交；Round 37 的 edge
+    coverage 解析与真实 AC15 验证随本报告一并提交。
 
 ## 仍待完成
 
@@ -330,8 +355,9 @@ verdict，不等于已确认可利用漏洞。
 - 最终代码 6 case 复验已取得 21/22（无 per-case retry，DIR-816L 未复现
   no-listener）；仍需定位历史首次 flake 根因，并继续处理 `sub_40f700` 漏报；
 - FirmAgent guard-field corpus 已在真实 AC15 命中 generation 1 positive；
-  仍需源字段-only corpus crash、多代 guard-field 组合、协议变异扩展、edge
-  coverage 与 LLM taint/PoC 闭环；
+  edge coverage 已补齐真实 trace 解析与 corpus 保留；仍需源字段-only
+  corpus crash、多代 guard-field 组合、协议变异扩展、完整 edge table 与
+  LLM taint/PoC 闭环；
 - fwmap conditions 已记录 init probe 四参数、SSH wrapper timeout 与
   `capture_log`；legacy 结果仍需新代码重跑才能 same_verified；
 - FirmCure 内部 NVRAM 生成已在 AC15 上成立（默认配置 + 3 个合成 MAC 键，

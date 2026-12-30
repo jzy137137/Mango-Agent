@@ -23,6 +23,19 @@ class TestCoverageFeedback(unittest.TestCase):
         self.assertEqual(out["headers"]["Content-Length"], str(len(out["body"])))
         self.assertEqual(req["value"], "old")
 
+    def test_input_dependency_signal_counts_edge_delta(self):
+        signal = cf.input_dependency_signal({
+            "positive": False,
+            "steps": [
+                {"status": "ok", "new_pcs": 5, "new_edges": 5},
+                {"status": "ok", "new_pcs": 0, "new_edges": 2},
+            ],
+        })
+        self.assertTrue(signal["input_dependent"])
+        self.assertEqual(signal["new_pcs_observed"], 0)
+        self.assertEqual(signal["new_edges_observed"], 2)
+        self.assertEqual(signal["max_new_edges"], 2)
+
     def test_firmagent_corpus_hook_is_opt_in_and_merges_positive(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -41,7 +54,7 @@ class TestCoverageFeedback(unittest.TestCase):
             }
             (folder / "dynamic.json").write_text(
                 json.dumps(dynamic), encoding="utf-8")
-            base = {"ok": True, "pcs": {1}, "exit": 0}
+            base = {"ok": True, "pcs": {1}, "edges": {(1, 2)}, "exit": 0}
             fake_fuzz = mock.Mock(return_value={
                 "positive": True,
                 "attempts": [{"status": "crash", "new_pcs": 1}],
@@ -62,6 +75,7 @@ class TestCoverageFeedback(unittest.TestCase):
             kwargs = fake_fuzz.call_args.kwargs
             self.assertEqual(kwargs["max_candidates"], 2)
             self.assertEqual(kwargs["initial_seen"], {1})
+            self.assertEqual(kwargs["initial_edges"], {(1, 2)})
             self.assertIn("seed", kwargs["tried_values"])
             self.assertEqual(kwargs["guard_field_limit"], 8)
             self.assertIn("report", kwargs)

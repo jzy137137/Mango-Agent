@@ -147,6 +147,36 @@ class TestRequestFuzzer(unittest.TestCase):
         self.assertEqual(second_attempts[0]["fields"]["funcname"],
                          "save_list_data")
 
+    def test_edge_only_new_coverage_becomes_corpus_parent(self):
+        def collect(candidate, **kwargs):
+            value = candidate["value"]
+            if value == "seed":
+                return {"ok": True, "pcs": {1}, "edges": {(1, 2)},
+                        "exit": 0, "bytes": 1}
+            if value == "0":
+                return {"ok": True, "pcs": {1},
+                        "edges": {(1, 2), (2, 3)},
+                        "exit": 0, "bytes": 2}
+            return {"ok": True, "pcs": {1}, "edges": {(1, 2)},
+                    "exit": 0, "bytes": len(value)}
+
+        result = request_fuzzer.fuzz_request(
+            self.request, arch="mips", rootfs="/tmp/rootfs",
+            binary="/tmp/rootfs/bin/httpd", host="127.0.0.1", port=80,
+            max_candidates=12, max_generations=2, max_corpus=8,
+            collect=collect, log=lambda *a, **k: None)
+        self.assertFalse(result["positive"])
+        self.assertEqual(result["base"]["edges"], 1)
+        self.assertEqual(result["edge_coverage_total"], 2)
+        self.assertEqual(result["new_edge_coverage"], 2)
+        first = result["attempts"][0]
+        self.assertEqual(first["new_pcs"], 0)
+        self.assertEqual(first["new_edges"], 1)
+        parent = next(item for item in result["corpus"]
+                      if item["value_preview"] == "0")
+        self.assertEqual(parent["parent_id"], 0)
+        self.assertEqual(parent["edges"], 2)
+
     def test_guard_field_fails_closed_without_report_or_supported_channel(self):
         def collect(candidate, **kwargs):
             return {"ok": True, "pcs": {1}, "exit": 0, "bytes": 4}

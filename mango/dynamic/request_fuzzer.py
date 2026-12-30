@@ -93,6 +93,7 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
                  pre_requests=None, max_candidates: int = 8,
                  max_generations: int = 2, max_corpus: int = 8,
                  max_length: int = 4096, initial_seen=None,
+                 initial_edges=None,
                  tried_values=None, report: dict | None = None,
                  guard_field_limit: int = 0, collect=None, log=print) -> dict:
     """Run a bounded coverage-guided corpus loop around one source field.
@@ -115,6 +116,8 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
         "positive_attempts": [],
         "coverage_total": 0,
         "new_coverage": 0,
+        "edge_coverage_total": 0,
+        "new_edge_coverage": 0,
         "max_candidates": max(0, int(max_candidates)),
         "max_generations": max(0, int(max_generations)),
         "max_corpus": max(1, int(max_corpus)),
@@ -130,6 +133,8 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
     base_value = str(request.get("value") or "")
     seen = set(initial_seen or [])
     initial_count = len(seen)
+    seen_edges = set(initial_edges or [])
+    initial_edge_count = len(seen_edges)
 
     def _collect(candidate):
         return collect(
@@ -190,8 +195,10 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
             result["error"] = f"base coverage collection failed: {type(exc).__name__}: {exc}"
             return result
         base_pcs = set(base.get("pcs") or [])
+        base_edges = set(base.get("edges") or [])
         result["base"] = {
             "status": _row_status(base), "pcs": len(base_pcs),
+            "edges": len(base_edges),
             "bytes": base.get("bytes"), "exit": base.get("exit"),
             "error": base.get("error") or "",
         }
@@ -204,21 +211,26 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
             })
             result["coverage_total"] = len(base_pcs)
             result["new_coverage"] = len(base_pcs)
+            seen_edges |= base_edges
+            result["edge_coverage_total"] = len(seen_edges)
+            result["new_edge_coverage"] = len(seen_edges) - initial_edge_count
             result["elapsed_s"] = round(time.monotonic() - started, 2)
             return result
         if not base.get("ok"):
             result["error"] = base.get("error") or "base coverage collection failed"
             return result
         seen |= base_pcs
+        seen_edges |= base_edges
     else:
         result["base"] = {
-            "status": "seeded", "pcs": len(seen), "skipped": True,
+            "status": "seeded", "pcs": len(seen),
+            "edges": len(seen_edges), "skipped": True,
         }
 
     corpus_internal = [{
         "id": 0, "parent_id": None, "generation": 0,
         "operator": "base", "request": request, "value": base_value,
-        "pcs": len(seen),
+        "pcs": len(seen), "edges": len(seen_edges),
     }]
     tried = set(str(item) for item in (tried_values or []) if item is not None)
     tried.add(base_value)
@@ -253,6 +265,9 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
                 pcs = set(got.get("pcs") or [])
                 new_pcs = pcs - seen
                 seen |= pcs
+                edges = set(got.get("edges") or [])
+                new_edges = edges - seen_edges
+                seen_edges |= edges
                 status = _row_status(got)
                 attempt = {
                     "parent_id": parent["id"], "generation": generation,
@@ -260,6 +275,7 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
                     "value_preview": str(parent.get("value") or "")[:120],
                     "value_length": len(str(parent.get("value") or "")),
                     "pcs": len(pcs), "new_pcs": len(new_pcs),
+                    "edges": len(edges), "new_edges": len(new_edges),
                     "status": status, "exit": got.get("exit"),
                     "bytes": got.get("bytes"),
                     "error": got.get("error") or "",
@@ -267,18 +283,21 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
                 result["attempts"].append(attempt)
                 log(f"      corpus {parent['id']} g{generation} guard_field "
                     f"{sorted(fields)}: pcs={len(pcs)} new={len(new_pcs)} "
+                    f"edges={len(edges)} new_edges={len(new_edges)} "
                     f"status={status}")
                 if status == "crash":
                     result["positive"] = True
                     result["positive_attempts"].append(
                         {"id": len(result["attempts"]), **attempt})
                     break
-                if new_pcs and len(corpus_internal) < result["max_corpus"]:
+                if ((new_pcs or new_edges)
+                        and len(corpus_internal) < result["max_corpus"]):
                     corpus_internal.append({
                         "id": next_id, "parent_id": parent["id"],
                         "generation": generation, "operator": "guard_field",
                         "request": guard_request, "value": parent["value"],
                         "fields": fields, "pcs": len(pcs),
+                        "edges": len(edges),
                     })
                     next_id += 1
                     added += 1
@@ -329,6 +348,9 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
                 pcs = set(got.get("pcs") or [])
                 new_pcs = pcs - seen
                 seen |= pcs
+                edges = set(got.get("edges") or [])
+                new_edges = edges - seen_edges
+                seen_edges |= edges
                 status = _row_status(got)
                 attempt = {
                     "parent_id": parent["id"], "generation": generation,
@@ -337,6 +359,7 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
                     "value_preview": new_value[:120],
                     "value_length": len(new_value),
                     "pcs": len(pcs), "new_pcs": len(new_pcs),
+                    "edges": len(edges), "new_edges": len(new_edges),
                     "status": status, "exit": got.get("exit"),
                     "bytes": got.get("bytes"),
                     "error": got.get("error") or "",
@@ -344,19 +367,21 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
                 result["attempts"].append(attempt)
                 log(f"      corpus {parent['id']} g{generation} "
                     f"{operator}: pcs={len(pcs)} new={len(new_pcs)} "
+                    f"edges={len(edges)} new_edges={len(new_edges)} "
                     f"status={status}")
                 if status == "crash":
                     result["positive"] = True
                     result["positive_attempts"].append(
                         {"id": len(result["attempts"]), **attempt})
                     break
-                if new_pcs and len(corpus_internal) < result["max_corpus"]:
+                if ((new_pcs or new_edges)
+                        and len(corpus_internal) < result["max_corpus"]):
                     corpus_internal.append({
                         "id": next_id, "parent_id": parent["id"],
                         "generation": generation, "operator": operator,
                         "request": candidate, "value": new_value,
                         **({"fields": parent_fields} if parent_fields else {}),
-                        "pcs": len(pcs),
+                        "pcs": len(pcs), "edges": len(edges),
                     })
                     next_id += 1
                     added += 1
@@ -374,9 +399,13 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
         }
         if item.get("fields") is not None:
             row["fields"] = item["fields"]
+        if item.get("edges") is not None:
+            row["edges"] = item["edges"]
         result["corpus"].append(row)
     result["coverage_total"] = len(seen)
     result["new_coverage"] = len(seen) - initial_count
+    result["edge_coverage_total"] = len(seen_edges)
+    result["new_edge_coverage"] = len(seen_edges) - initial_edge_count
     result["elapsed_s"] = round(time.monotonic() - started, 2)
     return result
 

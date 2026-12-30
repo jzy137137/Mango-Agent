@@ -1,4 +1,4 @@
-"""Small QEMU execution-coverage helper for dynamic requests.
+"""Small QEMU execution/edge-coverage helper for dynamic requests.
 
 This is the first Mango slice of FirmAgent's coverage feedback: run one request
 under qemu-user with ``-d exec,nochain``, keep only guest PCs from the target
@@ -16,11 +16,40 @@ import uuid
 from pathlib import Path
 
 PC_RE = re.compile(r"\[[0-9a-f]+/([0-9a-f]+)/")
+TRACE_RE = re.compile(r"Trace\s+(\d+):.*?\[[0-9a-f]+/([0-9a-f]+)/")
 
 
 def parse_pcs(text: str) -> set[int]:
     """Extract guest PC values from QEMU ``-d exec`` Trace lines."""
     return {int(value, 16) for value in PC_RE.findall(text or "")}
+
+
+def parse_edges(text: str) -> set[tuple[int, int]]:
+    """Extract consecutive guest-PC transitions from a QEMU exec trace.
+
+    Transitions are kept per ``Trace <n>`` stream so multi-threaded traces do
+    not create cross-thread edges.  Repeated PCs are skipped; a self-loop is
+    not treated as new branch coverage.  This is still a basic-block-transition
+    signal, not a full edge table or taint proof.
+    """
+    edges: set[tuple[int, int]] = set()
+    previous: dict[int | None, int] = {}
+    for line in (text or "").splitlines():
+        match = TRACE_RE.search(line)
+        if match:
+            stream = int(match.group(1))
+            pc = int(match.group(2), 16)
+        else:
+            fallback = PC_RE.search(line)
+            if not fallback:
+                continue
+            stream = None
+            pc = int(fallback.group(1), 16)
+        old = previous.get(stream)
+        if old is not None and old != pc:
+            edges.add((old, pc))
+        previous[stream] = pc
+    return edges
 
 
 def coverage_command(runtime: dict, startup_args, trace_path: str,
@@ -113,7 +142,8 @@ def collect_for_request(request: dict, *, arch: str, rootfs: str, binary: str,
         pass
     cmd = coverage_command(runtime, startup_args, guest_trace, dfilter=dfilter)
     result = {"ok": False, "ready": False, "cookie": False, "sent": False,
-              "pcs": set(), "lines": 0, "bytes": 0, "error": "", "exit": None}
+              "pcs": set(), "edges": set(), "lines": 0, "bytes": 0,
+              "error": "", "exit": None}
     proc = None
     try:
         env = dict(os.environ)
@@ -172,6 +202,7 @@ def collect_for_request(request: dict, *, arch: str, rootfs: str, binary: str,
         text = raw.decode("latin-1", "replace")
         result["lines"] = text.count("\n")
         result["pcs"] = parse_pcs(text)
+        result["edges"] = parse_edges(text)
         try:
             result["stderr_tail"] = host_err.read_bytes()[-1200:].decode(
                 "utf-8", "replace")
@@ -185,4 +216,5 @@ def collect_for_request(request: dict, *, arch: str, rootfs: str, binary: str,
     return result
 
 
-__all__ = ["coverage_command", "parse_pcs", "collect_for_request"]
+__all__ = ["coverage_command", "parse_pcs", "parse_edges",
+           "collect_for_request"]

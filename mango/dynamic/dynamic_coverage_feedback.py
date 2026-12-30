@@ -76,11 +76,16 @@ def input_dependency_signal(chain: dict) -> dict:
         + list((chain.get("firmagent") or {}).get("attempts") or [])
     new_pcs = [int(item.get("new_pcs") or 0) for item in items
                if item.get("status") != "error"]
+    new_edges = [int(item.get("new_edges") or 0) for item in items
+                 if item.get("status") != "error"]
     total = sum(new_pcs)
+    total_edges = sum(new_edges)
     return {
-        "input_dependent": total > 0,
+        "input_dependent": total > 0 or total_edges > 0,
         "new_pcs_observed": total,
         "max_new_pcs": max(new_pcs) if new_pcs else 0,
+        "new_edges_observed": total_edges,
+        "max_new_edges": max(new_edges) if new_edges else 0,
         "method": "differential-coverage-proxy",
         "limitation": "coverage delta suggests input-sensitive code; not taint proof",
     }
@@ -183,6 +188,7 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
         log(f"    coverage-feedback {result.get('function')} chain {index}: "
             f"base {len(value)}B")
         seen: set[int] = set()
+        seen_edges: set[tuple[int, int]] = set()
         current_len = len(value)
         try:
             base = dynamic_coverage.collect_for_request(
@@ -193,10 +199,14 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
             doc["error"] = repr(exc)
             document["chains"].append(doc)
             continue
+        base_edges = set(base.get("edges") or [])
         doc["steps"].append({"length": current_len, "pcs": len(base.get("pcs") or []),
                              "new_pcs": len(base.get("pcs") or []),
+                             "edges": len(base_edges),
+                             "new_edges": len(base_edges),
                              "status": _row_status(base), "bytes": base.get("bytes")})
         seen |= set(base.get("pcs") or [])
+        seen_edges |= base_edges
         if _row_status(base) == "crash":
             doc["positive"] = True
             document["chains"].append(doc)
@@ -214,7 +224,7 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                 report = {}
 
         def _try_field_stage():
-            nonlocal seen
+            nonlocal seen, seen_edges
             if not report:
                 return
             param = str(request.get("param") or "")
@@ -246,9 +256,12 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                     continue
                 pcs = set(got.get("pcs") or [])
                 new_pcs = pcs - seen
+                edges = set(got.get("edges") or [])
+                new_edges = edges - seen_edges
                 status = _row_status(got)
                 mutations.append({
                     "fields": fields, "pcs": len(pcs), "new_pcs": len(new_pcs),
+                    "edges": len(edges), "new_edges": len(new_edges),
                     "status": status, "bytes": got.get("bytes")})
                 log(f"      field guard {sorted(fields)[:5]} -> pcs={len(pcs)} "
                     f"new={len(new_pcs)} status={status}")
@@ -256,11 +269,12 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                     doc["positive"] = True
                     break
                 seen |= pcs
+                seen_edges |= edges
             if mutations:
                 doc["field_mutations"] = mutations
 
         def _try_schema_stage():
-            nonlocal seen
+            nonlocal seen, seen_edges
             hint = None
             for row in rows:
                 outcome = row.get("result") or {}
@@ -285,10 +299,13 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                     continue
                 pcs = set(got.get("pcs") or [])
                 new_pcs = pcs - seen
+                edges = set(got.get("edges") or [])
+                new_edges = edges - seen_edges
                 status = _row_status(got)
                 mutations.append({
                     "type": variant.get("type"), "value": _variant_text(variant)[:80],
                     "pcs": len(pcs), "new_pcs": len(new_pcs),
+                    "edges": len(edges), "new_edges": len(new_edges),
                     "status": status, "bytes": got.get("bytes")})
                 log(f"      schema {variant.get('type')} -> pcs={len(pcs)} "
                     f"new={len(new_pcs)} status={status}")
@@ -296,10 +313,11 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                     doc["positive"] = True
                     break
                 seen |= pcs
+                seen_edges |= edges
             doc["schema_mutations"] = mutations
 
         def _try_length_stage():
-            nonlocal seen, current_len
+            nonlocal seen, seen_edges, current_len
             for _ in range(max(0, int(max_rounds))):
                 next_len = min(int(max_length), current_len * 2)
                 if next_len <= current_len:
@@ -316,17 +334,22 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                     break
                 pcs = set(got.get("pcs") or [])
                 new_pcs = pcs - seen
+                edges = set(got.get("edges") or [])
+                new_edges = edges - seen_edges
                 status = _row_status(got)
                 doc["steps"].append({"length": next_len, "pcs": len(pcs),
                                      "new_pcs": len(new_pcs), "status": status,
+                                     "edges": len(edges),
+                                     "new_edges": len(new_edges),
                                      "bytes": got.get("bytes")})
                 log(f"      {next_len}B -> pcs={len(pcs)} new={len(new_pcs)} status={status}")
                 if status == "crash":
                     doc["positive"] = True
                     break
-                if not got.get("ok") or not new_pcs:
+                if not got.get("ok") or not (new_pcs or new_edges):
                     break
                 seen |= pcs
+                seen_edges |= edges
                 current_len = next_len
 
         for strategy in doc["strategy_order"]:
@@ -357,7 +380,8 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                     max_candidates=int(firmagent_candidates),
                     max_generations=int(firmagent_generations),
                     max_corpus=int(firmagent_max_corpus),
-                    initial_seen=seen, tried_values=tried,
+                    initial_seen=seen, initial_edges=seen_edges,
+                    tried_values=tried,
                     report=report,
                     guard_field_limit=int(firmagent_guard_field_limit), log=log)
                 doc["firmagent"] = fuzz

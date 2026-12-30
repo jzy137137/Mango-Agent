@@ -18,6 +18,23 @@ class TestDynamicCoverage(unittest.TestCase):
         self.assertEqual(cov.parse_pcs(text), {0xf980, 0xec24})
         self.assertEqual(cov.parse_pcs(""), set())
 
+    def test_parse_edges_groups_transitions_by_trace_stream(self):
+        text = "\n".join([
+            "Trace 0: 0x7f00 [00000480/0000f980/00000480/00000200] ",
+            "Trace 0: 0x7f10 [00000480/0000ec24/00000480/00000200] ",
+            "Trace 0: 0x7f20 [00000480/0000f980/00000480/00000200] ",
+            "Trace 0: 0x7f30 [00000480/0000f980/00000480/00000200] ",
+            "Trace 1: 0x7f40 [00000480/00001000/00000480/00000200] ",
+            "Trace 1: 0x7f50 [00000480/00002000/00000480/00000200] ",
+        ])
+        self.assertEqual(cov.parse_edges(text), {
+            (0xf980, 0xec24),
+            (0xec24, 0xf980),
+            (0x1000, 0x2000),
+        })
+        self.assertNotIn((0xf980, 0x1000), cov.parse_edges(text))
+        self.assertEqual(cov.parse_edges(""), set())
+
     def test_coverage_command_adds_optional_filter_before_program(self):
         runtime = {"root": "/rootfs", "guest_qemu": "/.mango_qemu",
                    "guest_bin": "/bin/httpd"}
