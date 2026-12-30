@@ -65,6 +65,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | AC15 逐 chain 重启修复 | 同一 Round 21 adapter + 32 reports 的动态 A/B：12 positive 不变，19 次重启（12 report + 7 chain）全部 executed/identity verified；238/238 identity true；chain unverified 7→0，no-listener 4→0；runtime-assisted |
 | AC15 认证前置请求重放（Round 25） | 同一 v3 accepted adapter + 32 reports：8→12 positive，unverified 28→0，crash 9→18；238/238 identity verified；19 次重启（12 report + 7 chain）；truth 32 tested / 12 found（37.5%，仅上下文）；runtime-assisted，非 strict |
 | AC15 缓存 discovery/repair pipeline 回放 | 最终代码执行完整 pipeline：32 records / 12 positive、18 crash、0 unverified；19 次重启；238/238 identity；validator `ok=true`；`network_llm_calls=0`、`replayed_chat_calls=1`；runtime-assisted，非 strict，非 fresh LLM |
+| FirmAgent 真实 qemu 多代 corpus | AC15 `formSetCfm` 2048B 真实 seed：base no-crash、36 次尝试（generation 1=32、generation 2=4）、36/36 ok、corpus=2、generation 1 `type:array` 新增 14 PCs；positive=false；runtime-assisted（shim/NVRAM/cfmd），非 strict | 真实 qemu + 认证 pre-requests 下首次完成 multi-generation corpus；非漏洞/精度结论 |
 | ASUS RT-AX86U Pro strict 动态只读验收（adapter 复用） | 1 dynamic record / 1 positive（`sub_8BCC0`，`dynamic_crash=1`）；control 与 crash 请求 identity 2/2 verified；`service_identity_gate=true`、`runtime_assisted=false`、support/runtime profile 与 auto hints 全关；adapter 复用此前 blind accepted，非 fresh discovery；无 truth |
 
 证据：`docs/2026-12-30-Six-Case-Final-Round25.md`（Round 25；含首次 16/22、
@@ -609,6 +610,28 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
 - 仍为 **runtime-assisted，非 strict**。详见
   `docs/2026-12-30-AC15-Cached-Discovery-Pipeline-Replay.md`。
 
+## 2026-12-30 FirmAgent：真实 qemu 多代 corpus
+
+- 真实 Tenda AC15 `httpd`，`C0179-a0/formSetCfm` chain 3，source
+  `funcpara1`，2048B 真实 row；coverage qemu 前启动 `cfmd` + shim/NVRAM
+  （`[nvshim] loaded`，`/var/cfm_socket` 就绪），并使用真实 accepted-adapter
+  auth pre-requests（`pre_requests_used=true`）；
+- 直接调用 `request_fuzzer.fuzz_request`（`max_candidates=64`、
+  `max_generations=3`、`max_corpus=8`）：base 1918 PCs no-crash；generation 1
+  32 次尝试，`type:array` 达到 1929 PCs、新增 14 PCs，corpus 增至 2；
+  generation 2 实际执行 4 次尝试（`duplicate`/`prefix_a`/`suffix_a`/
+  `truncate_half`），均无新覆盖；
+- 36/36 次尝试 status=ok，positive=false、positive_attempts=[]；elapsed
+  86.9s；没有产生新的安全 positive；
+- **仍是 runtime-assisted，非 strict**；不是漏洞结论，也不计算 precision。
+  此处只证明真实 qemu 上 multi-generation coverage-guided corpus 已执行，
+  尚未证明真实 corpus crash/positive 或 LLM taint 闭环；
+- DIR-615 负向尝试：带 auth pre-requests 时 coverage base crash；去掉
+  pre-requests 后 base no-crash 但 10 个 target/seed 组合都只有 generation 1、
+  `new_coverage=0`，没有到达目标 handler；证据保留在
+  `docs/evidence/2026-12-30-firmagent-real-corpus/`；
+- 详见 `docs/2026-12-30-FirmAgent-Real-MultiGeneration-Corpus.md`。
+
 ## 仍未完成
 
 - 用当前严格代码重新验证 AC20、DIR-615、DIR-825、M32，恢复或撤回其 strict
@@ -623,6 +646,9 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
   模型条件下 fresh discovery → accepted → dynamic 完整 pipeline；
 - 6 case 已取得第二次完整串行 21/22；仍需定位并消除首次 DIR-816L no-listener
   flake，验证重复稳定性；
+- FirmAgent 真实 multi-generation corpus 已跑通；仍需真实 corpus
+  crash/positive、更广协议变异（JSON/multipart/XML 等）、edge coverage 和
+  LLM taint/PoC 闭环；
 - M60 等需要专门认证/服务 harness 的固件通用化；
 - 把 TinyEMU 参考板接入产品入口，并扩展到目标固件的 tier B 内核/设备层；
 - 更多架构的 caller/字段采集和更多完全未分析的固件。

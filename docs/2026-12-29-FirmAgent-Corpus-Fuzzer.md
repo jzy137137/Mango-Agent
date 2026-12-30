@@ -141,3 +141,12 @@ corpus fuzzer 之前，base coverage collection 已经返回 crash，因此 chai
 第 10 轮已开始 LLM taint/PoC 接入。下一轮仍应找一个 base 不立即 crash 的
 真实 qemu 结果完成多 generation corpus 正例，并补 JSON 协议变异与真实模型
 smoke test。
+
+## 后续更新（2026-12-30）
+
+真实 qemu 非 crash base 的 multi-generation corpus 已在 Tenda AC15
+`C0179-a0/formSetCfm` 上跑通：2048B 真实 row、cfmd + shim/NVRAM、认证
+pre-requests 下，base no-crash，generation 1 的 `type:array` 新增 14 PCs、
+corpus=2，并实际执行了 generation 2 的 4 次尝试；36 次尝试全部 no-crash，
+尚无真实 corpus crash/positive。详见
+`docs/2026-12-30-FirmAgent-Real-MultiGeneration-Corpus.md`。

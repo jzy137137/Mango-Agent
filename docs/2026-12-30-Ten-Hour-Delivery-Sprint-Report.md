@@ -11,6 +11,7 @@ caveat 的结果写成“完全通用”或“fresh discovery 全链路完成”
 | AC15 缓存 discovery/repair 完整 pipeline 回放 | 32 records / 12 positive；18 crash、0 unverified；19 次重启；238/238 identity；1566.0s | 最终代码重新执行确定性 asset 尝试、repair、acceptance、dynamic；`network_llm_calls=0`、`replayed_chat_calls=1`；**runtime-assisted，非 strict，非 fresh LLM** |
 | ASUS RT-AX86U Pro 动态只读验收 | 1 dynamic record / 1 positive；control 与 crash 请求 identity 2/2 verified；6.1s | **strict profile-less 动态阶段**；**adapter 复用**此前 blind accepted，不是本轮 fresh discovery |
 | 6 case 最终回归 | 第二次完整串行运行 **21/22（95.45%）**，6 个 case 均在本次首轮完成，仅漏 `sub_40f700`；首次完整运行 16/22 | **非 strict**；首次 DIR-816L 0/6 no-listener，清理后单 case 重跑 5/6；首次 flake 保留披露 |
+| FirmAgent 真实 qemu 多代 corpus | AC15 `formSetCfm` 2048B 真实 seed：base no-crash、36 次尝试（gen1=32、gen2=4）、36/36 ok、corpus=2、gen1 `type:array` 新增 14 PCs；positive=false | **runtime-assisted（shim/NVRAM/cfmd）非 strict**；真实 multi-generation 已跑通，但无新的 crash/positive |
 | 自动化测试 | Windows `Ran 880 tests / OK (skipped=8)`；VM `Ran 880 tests / OK (skipped=2)` | 两台环境全量通过；VM 的 2 个 skip 含 Windows-only DPAPI 测试 |
 
 ## 1. AC15：认证前置请求重放修复
@@ -132,6 +133,21 @@ verdict，不等于已确认可利用漏洞。
 - 报告：`docs/2026-12-30-Six-Case-Final-Round25.md`；证据：
   `docs/evidence/2026-12-30-six-case-final/`。
 
+## 4b. FirmAgent：真实 qemu 多代 corpus
+
+- 真实 AC15 `C0179-a0/formSetCfm` chain 3、2048B 真实 row；coverage qemu 前
+  启动 cfmd + shim/NVRAM（`[nvshim] loaded`，`/var/cfm_socket` 就绪），使用
+  accepted-adapter auth pre-requests（`pre_requests_used=true`）；
+- 直接调用 `request_fuzzer.fuzz_request`：base 1918 PCs no-crash；generation 1
+  32 次尝试，`type:array` 1929 PCs（新增 14 PCs），corpus 增至 2；
+  generation 2 实际执行 4 次尝试；总 36 次尝试全部 status=ok，positive=false；
+- 这补齐了“真实 qemu 非 crash base 完成 multi-generation corpus”的历史缺口；
+  仍是 runtime-assisted、非 strict，且没有产生 crash/positive 或 precision
+  结论；
+- DIR-615 负向尝试与 AC15 成功证据保留在
+  `docs/evidence/2026-12-30-firmagent-real-corpus/`；详见
+  `docs/2026-12-30-FirmAgent-Real-MultiGeneration-Corpus.md`。
+
 ## 5. 测试与关键提交
 
 - Windows 全量：`Ran 880 tests / OK (skipped=8)`；
@@ -150,7 +166,8 @@ verdict，不等于已确认可利用漏洞。
   - `dc66cfe` feat: detect rootfs-root qemu for run conditions
   - `8e24df2` test: record uninterrupted six-case 21/22 and DIR816L flake probe
   - `384912b` test: add cached-discovery AC15 pipeline replay harness
-  - 本轮 identity 修复、报告、AC15 回放结果与证据随本报告一并提交。
+  - `8b8d744` test: run full VM suite with Windows-only credential skip
+  - Round 26/27 的测试、FirmAgent corpus 脚本、报告与证据随本报告一并提交。
 
 ## 仍待完成
 
@@ -162,6 +179,8 @@ verdict，不等于已确认可利用漏洞。
   repair 重跑，确认同一 12 positive 结果；
 - 已取得第二次连续 6 case 21/22；仍需定位并消除首次 DIR-816L no-listener
   flake，验证重复稳定性，同时继续处理 `sub_40f700` 漏报；
+- FirmAgent 真实多代 corpus 已跑通（AC15 formSetCfm，无 crash）；仍需真实
+  corpus crash/positive、协议变异扩展、edge coverage 与 LLM taint/PoC 闭环；
 - 负例 truth 集与 precision；AC20/DIR-615/DIR-825/M32 的 strict 重新验证；
   M60 等认证/服务 harness 通用化；TinyEMU 参考板接入产品入口；更多架构
   caller/字段采集和完全未分析固件。
