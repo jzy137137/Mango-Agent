@@ -66,8 +66,10 @@ positive 不是旧代码/旧环境残留。
   multi-generation corpus 命中；
 - 仍是 discovery/coverage verdict，不改变 truth 计算，不计算 precision；本轮
   没有 LLM taint/PoC 闭环；
-- 后续可做的通用增强：让 corpus fuzzer 也支持 guard-field/多字段 mutation，
-  而不是只变异源字段；这需要保持 field 来源与证据可审计。
+- Round 34 已把 guard-field/多字段 mutation 接入 corpus fuzzer 并在真实
+  AC15 上取得 generation 1 positive；字段来源与 `fields` 证据保存在
+  attempts/corpus 中，详见
+  `docs/2026-12-30-AC15-Guard-Field-Corpus-Positive.md`。
 
 ## 证据
 

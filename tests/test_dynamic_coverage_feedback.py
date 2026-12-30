@@ -63,6 +63,8 @@ class TestCoverageFeedback(unittest.TestCase):
             self.assertEqual(kwargs["max_candidates"], 2)
             self.assertEqual(kwargs["initial_seen"], {1})
             self.assertIn("seed", kwargs["tried_values"])
+            self.assertEqual(kwargs["guard_field_limit"], 8)
+            self.assertIn("report", kwargs)
 
             fake_off = mock.Mock()
             with mock.patch.object(cf.dynamic_coverage,

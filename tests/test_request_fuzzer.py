@@ -1,4 +1,5 @@
 import unittest
+import urllib.parse
 
 from mango.dynamic import request_fuzzer
 
@@ -11,6 +12,14 @@ class TestRequestFuzzer(unittest.TestCase):
             "body": "value=seed",
             "headers": {"Content-Type": "application/x-www-form-urlencoded"},
         }
+
+    def _guard_report(self):
+        return {"flow": {"chains": [{
+            "source": {"api": "websGetVar",
+                       "arguments": ['"funcname"']},
+            "guard": ('v = sub_2BA8C(req, "funcname"); '
+                      'if (strcmp(v, "save_list_data")) { }'),
+        }]}}
 
     def test_mutations_cover_types_boundaries_and_control_characters(self):
         mutations = request_fuzzer.mutations_for_value("seed", max_length=64)
@@ -74,6 +83,101 @@ class TestRequestFuzzer(unittest.TestCase):
         self.assertEqual(result["attempts"][0]["status"], "crash")
         self.assertEqual(len(result["positive_attempts"]), 1)
         self.assertEqual(calls, ["seed", "0"])
+
+    def test_guard_field_variant_can_hit_positive(self):
+        report = self._guard_report()
+
+        def collect(candidate, **kwargs):
+            body = dict(urllib.parse.parse_qsl(
+                candidate["body"], keep_blank_values=True))
+            if body.get("funcname") == "save_list_data":
+                return {"ok": False, "pcs": {1, 2}, "exit": -11,
+                        "bytes": len(candidate["body"])}
+            return {"ok": True, "pcs": {1}, "exit": 0,
+                    "bytes": len(candidate["body"])}
+
+        result = request_fuzzer.fuzz_request(
+            self.request, arch="mips", rootfs="/tmp/rootfs",
+            binary="/tmp/rootfs/bin/httpd", host="127.0.0.1", port=80,
+            max_candidates=20, max_generations=2, report=report,
+            guard_field_limit=4, collect=collect, log=lambda *a, **k: None)
+        self.assertTrue(result["positive"])
+        self.assertEqual(len(result["attempts"]), 1)
+        attempt = result["attempts"][0]
+        self.assertEqual(attempt["operator"], "guard_field")
+        self.assertEqual(attempt["generation"], 1)
+        self.assertEqual(attempt["fields"]["funcname"], "save_list_data")
+        self.assertEqual(result["positive_attempts"][0]["fields"]["funcname"],
+                         "save_list_data")
+
+    def test_guard_parent_source_mutation_keeps_fields_in_next_generation(self):
+        report = self._guard_report()
+
+        def collect(candidate, **kwargs):
+            body = dict(urllib.parse.parse_qsl(
+                candidate["body"], keep_blank_values=True))
+            guarded = body.get("funcname") == "save_list_data"
+            value = body.get("value", "")
+            if guarded and value == "seed":
+                pcs = {1, 2}
+            elif guarded and value == "0":
+                pcs = {1, 2, 3}
+            else:
+                pcs = {1}
+            return {"ok": True, "pcs": pcs, "exit": 0,
+                    "bytes": len(candidate["body"])}
+
+        result = request_fuzzer.fuzz_request(
+            self.request, arch="mips", rootfs="/tmp/rootfs",
+            binary="/tmp/rootfs/bin/httpd", host="127.0.0.1", port=80,
+            max_candidates=60, max_generations=2, max_corpus=8,
+            report=report, guard_field_limit=4, collect=collect,
+            log=lambda *a, **k: None)
+        self.assertFalse(result["positive"])
+        guard_attempts = [item for item in result["attempts"]
+                          if item["operator"] == "guard_field"]
+        self.assertEqual(len(guard_attempts), 1)
+        second = [item for item in result["corpus"]
+                  if item["generation"] == 2 and item["value_preview"] == "0"]
+        self.assertEqual(len(second), 1)
+        self.assertEqual(second[0]["fields"]["funcname"], "save_list_data")
+        second_attempts = [item for item in result["attempts"]
+                           if item["generation"] == 2 and item.get("fields")]
+        self.assertTrue(second_attempts)
+        self.assertEqual(second_attempts[0]["fields"]["funcname"],
+                         "save_list_data")
+
+    def test_guard_field_fails_closed_without_report_or_supported_channel(self):
+        def collect(candidate, **kwargs):
+            return {"ok": True, "pcs": {1}, "exit": 0, "bytes": 4}
+
+        missing = request_fuzzer.fuzz_request(
+            self.request, arch="mips", rootfs="/tmp/rootfs",
+            binary="/tmp/rootfs/bin/httpd", host="127.0.0.1", port=80,
+            max_candidates=1, max_generations=1, report=None,
+            guard_field_limit=4, collect=collect, log=lambda *a, **k: None)
+        self.assertIn("report is missing", missing["guard_field_error"])
+        self.assertTrue(all(item["operator"] != "guard_field"
+                            for item in missing["attempts"]))
+
+        disabled = request_fuzzer.fuzz_request(
+            self.request, arch="mips", rootfs="/tmp/rootfs",
+            binary="/tmp/rootfs/bin/httpd", host="127.0.0.1", port=80,
+            max_candidates=1, max_generations=1, report=self._guard_report(),
+            guard_field_limit=0, collect=collect, log=lambda *a, **k: None)
+        self.assertEqual(disabled["guard_field_error"], "")
+        self.assertTrue(all(item["operator"] != "guard_field"
+                            for item in disabled["attempts"]))
+
+        header = dict(self.request, channel="header", body="")
+        unsupported = request_fuzzer.fuzz_request(
+            header, arch="mips", rootfs="/tmp/rootfs",
+            binary="/tmp/rootfs/bin/httpd", host="127.0.0.1", port=80,
+            max_candidates=1, max_generations=1, report=self._guard_report(),
+            guard_field_limit=4, collect=collect, log=lambda *a, **k: None)
+        self.assertIn("form or query", unsupported["guard_field_error"])
+        self.assertTrue(all(item.get("operator") != "guard_field"
+                            for item in unsupported["attempts"]))
 
     def test_initial_seen_skips_base_collection(self):
         calls = []

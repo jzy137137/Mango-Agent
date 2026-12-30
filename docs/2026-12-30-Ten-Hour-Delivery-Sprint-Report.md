@@ -16,7 +16,8 @@ caveat 的结果写成“完全通用”或“fresh discovery 全链路完成”
 | TinyEMU 参考板产品入口 | `agent.py reference-board` 实跑两次 verified；三阶段 observed；conditions digest `d9d18a34…` 相同、execution_id 不同 | 固定 RISC-V 参考板控制组，不是目标固件 tier B；不改变 dynamic verdict/recall |
 | FirmCure 内部 NVRAM 生成（负向） | rootfs 默认配置生成 1795 键；host nvram 有 4885 唯一键（交集 789）；cfmd segv、httpd wait_port 超时 | 当前仍需 host nvram，AC15 仍为 runtime-assisted；FirmCure 内部资源生成未完成 |
 | AC15 corpus seed 搜索 / field-guard positive | 64/200/512/1024/2048B 五个 seed 全部 positive=false；最终代码 field_guard 在 chain 3/4 命中 crash positive（1949 PCs，+41，10.0s） | 源字段-only corpus 未找到 positive；coverage field-guard positive 已复验；runtime-assisted |
-| 自动化测试 | Windows `Ran 885 tests / OK (skipped=8)`；VM `Ran 885 tests / OK (skipped=2)` | 两台环境全量通过；VM 的 2 个 skip 含 Windows-only DPAPI 测试 |
+| AC15 guard-field / 多字段 corpus positive | 同 seed A/B：guard limit=0 时 36 次尝试、两代、positive=false；limit=8 时 generation 1 第一个 guard-field 候选 crash（1949 PCs，+41，SIGSEGV，5.4s） | **runtime-assisted，非 strict**；corpus 路径可命中，但与既有 field-guard crash 同类，不是新漏洞发现 |
+| 自动化测试 | Windows `Ran 888 tests / OK (skipped=8)`；VM `Ran 888 tests / OK (skipped=2)` | 两台环境全量通过；VM 的 2 个 skip 含 Windows-only DPAPI 测试 |
 
 ## 1. AC15：认证前置请求重放修复
 
@@ -162,7 +163,8 @@ verdict，不等于已确认可利用漏洞。
   `new_firmware_pipeline` CLI local/SSH 均支持四个参数，SSH 结果覆盖为实际
   canonical 值；remote helper 新增 `--timeout` 透传，wrapper timeout 保留 180s；
 - 新增测试覆盖 digest 差异、missing/unknown、runner/pipeline 透传、local/SSH
-  CLI 与 SSH conditions；Windows 与 VM 全量均为 885 tests OK；
+  CLI 与 SSH conditions；Round 32 时 Windows 与 VM 全量均为 885 tests OK，
+  Round 34 当前基线为 888；
 - SSH `wrapper_timeout` 已作为 SSH-only 字段进入 canonical；仍未覆盖当前不存在
   的独立 `capture_log` 配置；详见
   `docs/2026-12-30-Conditions-InitProbe-Equivalence.md`。
@@ -206,15 +208,38 @@ verdict，不等于已确认可利用漏洞。
 - 详见 `docs/2026-12-30-AC15-Corpus-Seed-Search-and-Coverage-Positive.md` 与
   `docs/evidence/2026-12-30-ac15-corpus-search/`。
 
+## 4g. AC15 guard-field / 多字段 corpus positive
+
+- `request_fuzzer.fuzz_request` 新增默认关闭的 `guard_field_limit` / `report`
+  支持；guard 候选来自 report-wide `guard_fields.field_candidates`，经
+  `build_candidate_request` 构造，attempts/corpus 记录完整 `fields`；只支持
+  form/query，缺 report 或不支持 channel 时 fail-closed；
+- guard 候选按 `(value, fields)` 去重，guard 父节点的下代源值变异使用独立
+  的 `(value, fields)` 去重集，确保多字段能保留到下一代；
+- `dynamic_coverage_feedback.run_for_folder` 新增
+  `firmagent_guard_field_limit=8`，并在 opt-in corpus 分支把 report 和 limit
+  透传给 fuzzer；
+- 真实 AC15 `C0179-a0/formSetCfm` chain 3、2048B no-crash row 的 A/B：
+  - `guard_field_limit=0`：36 次尝试、generations `[1,2]`、corpus=2、
+    positive=false、1932 seen PCs、86.5s；
+  - `guard_field_limit=8`：generation 1 第一个 guard-field 候选即 crash，
+    `funcname=save_list_data` / `msgname=PostMsgToNetctrl` 等 5 字段，
+    1949 PCs、+41、exit=-11、5.4s、positive=true；
+- 该 positive 与 Round 33 `field_guard` 阶段命中同类，不是新漏洞；是
+  **generation 1 guard-field corpus positive**，不是源字段-only 多代 positive；
+- runtime-assisted（shim/NVRAM/cfmd），非 strict，非 fresh LLM；详见
+  `docs/2026-12-30-AC15-Guard-Field-Corpus-Positive.md` 与
+  `docs/evidence/2026-12-30-guard-field-corpus/`。
+
 ## 5. 测试与关键提交
 
-- Windows 全量：`Ran 885 tests / OK (skipped=8)`；
-- VM 全量：`Ran 885 tests / OK (skipped=2)`（Round 26 补齐 VM 测试资产后为
+- Windows 全量：`Ran 888 tests / OK (skipped=8)`；
+- VM 全量：`Ran 888 tests / OK (skipped=2)`（Round 26 补齐 VM 测试资产后为
   880；Round 28 新增两个 conditions 测试后为 882；Round 29 新增 CLI 测试后为
-  884；Round 31 新增参考板入口测试后为 885）；Windows-only DPAPI 测试在非
-  Windows 平台显式 skip；
-- 日志：`docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round32.log`、
-  `.../vm-full-tests-round32.log`（历史 round26/28/29/30/31 与 `vm-final-tests.log` 保留）；
+  884；Round 31 新增参考板入口测试后为 885；Round 34 新增 3 个 guard-field
+  corpus 测试后为 888）；Windows-only DPAPI 测试在非 Windows 平台显式 skip；
+- 日志：`docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round34.log`、
+  `.../vm-full-tests-round34.log`（历史 round26–32 与 `vm-final-tests.log` 保留）；
 - 冲刺期间关键提交（截至本报告生成前）：
   - `4ee37b9` fix: restart accepted service in local dynamic loop
   - `3df823a` feat: verify AC15 full pipeline and audit runtime assistance
@@ -229,9 +254,11 @@ verdict，不等于已确认可利用漏洞。
   - `f937448` feat: forward init probe settings through pipeline CLI
   - `04a0a1e` fix: forward init probe settings in SSH pipeline
   - `522afe3` feat: expose TinyEMU reference board via agent CLI
+  - `00421d2` test: record AC15 corpus seed search and field-guard positive
   - Round 26/27 的测试、FirmAgent corpus 脚本、报告与证据随本报告一并提交；
     Round 28/29/30 的条件等价性改动、Round 31 的参考板入口与 Round 32 的
-    FirmCure 负向证据随本报告一并提交。
+    FirmCure 负向证据随本报告一并提交；Round 33 的 seed 搜索/coverage 复验
+    与 Round 34 的 guard-field corpus 改动随本报告一并提交。
 
 ## 仍待完成
 
@@ -243,8 +270,8 @@ verdict，不等于已确认可利用漏洞。
   repair 重跑，确认同一 12 positive 结果；
 - 已取得第二次连续 6 case 21/22；仍需定位并消除首次 DIR-816L no-listener
   flake，验证重复稳定性，同时继续处理 `sub_40f700` 漏报；
-- FirmAgent 真实多代 corpus 已跑通，field-guard coverage positive 也已在
-  最终代码复验；仍需源字段 corpus crash/positive、协议/多字段变异扩展、edge
+- FirmAgent guard-field corpus 已在真实 AC15 命中 generation 1 positive；
+  仍需源字段-only corpus crash、多代 guard-field 组合、协议变异扩展、edge
   coverage 与 LLM taint/PoC 闭环；
 - fwmap conditions 已记录 init probe 四参数与 SSH wrapper timeout；仍需
   capture_log 等剩余运行参数的 canonical 覆盖；

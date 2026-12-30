@@ -74,8 +74,11 @@ profile-less 新 pipeline。按 case result 记录：
 
 ## 测试与证据
 
-- Windows 全量：`Ran 885 tests / OK (skipped=8)`；
-- VM 全量：`Ran 885 tests / OK (skipped=2)`；
+- 当前测试基线（Round 34）：Windows 全量 `Ran 888 tests / OK (skipped=8)`；
+  VM 全量 `Ran 888 tests / OK (skipped=2)`；本报告此前沿用 885，Round 34
+  新增 3 个 guard-field corpus 测试；
+  - 日志：`docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round34.log`、
+    `.../vm-full-tests-round34.log`；
 - 证据目录：`docs/evidence/2026-12-30-six-case-final/`
   - `summary.json`：最终合并结果（DIR-816L 来源为 retry）；
   - `first-run-summary.json`：首轮 16/22；

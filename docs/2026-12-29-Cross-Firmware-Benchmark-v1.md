@@ -53,7 +53,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | Round 25 最终（非 strict） | 第二次完整串行运行 **21/22（95.45%）**，6 个 case 均在本次首轮完成（仅漏 `sub_40f700`）；同代码首次完整运行 16/22，DIR-816L 0/6 no-listener，单 case 重跑 5/6 的合并结果为 21/22。首次 flake 保留披露。DIR-615、DIR-816L、Edimax 的记录仍有 support profile |
-| 全量测试（Round 32 最终） | Windows `Ran 885 tests / OK (skipped=8)`（设置 `MANGO_AC20_BINARY`）；VM 全量 `Ran 885 tests / OK (skipped=2)`（补齐测试映射/plugins/launcher/config.json 后 full discover；Windows-only DPAPI 测试在 Linux skip） |
+| 全量测试（Round 34 最终） | Windows `Ran 888 tests / OK (skipped=8)`（设置 `MANGO_AC20_BINARY`）；VM 全量 `Ran 888 tests / OK (skipped=2)`（补齐测试映射/plugins/launcher/config.json 后 full discover；Windows-only DPAPI 测试在 Linux skip） |
 | tier B 参考板控制 | TinyEMU RV64 真实启动 2/2，三阶段均 verified；两次运行 conditions digest 相同，execution_id 不同 |
 | AC15 strict wait 控制 | v4 最终 adapter 在干净副本上 30s/60s 仍在 `wait_port` 失败；cfmd 反复 segv/reboot；无新 accepted/dynamic verdict |
 | AC15 NVRAM runtime 注入 | 仅 shim/NVRAM 数据/LD_PRELOAD 为 runtime-assisted；三变体中只有 shim+非空 NVRAM 数据 accepted（1.96s），不是 strict profile-less |
@@ -70,6 +70,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | TinyEMU 参考板产品入口 | `agent.py reference-board` 子命令复用 reference_board runner；真实两次运行均 verified、conditions digest 相同、execution_id 不同；Windows/VM 885 测试通过 | 固定 RISC-V 参考板控制组；不是目标固件 qemu-system tier B，不改变 dynamic verdict/recall |
 | FirmCure 内部 NVRAM 生成（负向） | rootfs 默认配置生成 1795 键 NVRAM；host nvram 有 4885 唯一键（交集 789）；cfmd 反复 segv、httpd wait_port 超时 | 内部默认不足以替代 host nvram；AC15 仍为 runtime-assisted |
 | AC15 corpus seed 搜索 / field-guard coverage positive | 64/200/512/1024/2048B 五个 seed 均 positive=false（generations [1,2]，corpus 2–3）；最终代码 field_guard 在 chain 3/4 均命中 crash positive（1949 PCs，+41，10.0s） | 源字段-only corpus 未找到 positive；field_guard coverage positive 已复验；仍为 runtime-assisted |
+| AC15 guard-field / 多字段 corpus positive | 同 seed A/B：guard limit=0 时 36 次尝试、两代、positive=false；limit=8 时 generation 1 第一个 guard-field 候选 crash（1949 PCs，+41，SIGSEGV，5.4s） | runtime-assisted，非 strict；corpus 路径可命中，但与既有 field-guard crash 同类，不是新漏洞发现 |
 | ASUS RT-AX86U Pro strict 动态只读验收（adapter 复用） | 1 dynamic record / 1 positive（`sub_8BCC0`，`dynamic_crash=1`）；control 与 crash 请求 identity 2/2 verified；`service_identity_gate=true`、`runtime_assisted=false`、support/runtime profile 与 auto hints 全关；adapter 复用此前 blind accepted，非 fresh discovery；无 truth |
 
 证据：`docs/2026-12-30-Six-Case-Final-Round25.md`（Round 25；含首次 16/22、
@@ -591,10 +592,10 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
   保留披露；
 - DIR-615、DIR-816L、Edimax 仍有 support profile，故两次运行都不是 strict
   profile-less；
-- Windows 全量 `Ran 885 tests / OK (skipped=8)`；VM 全量
-  `Ran 885 tests / OK (skipped=2)`；日志见
-  `docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round32.log`、
-  `.../vm-full-tests-round32.log`。
+- Windows 全量 `Ran 888 tests / OK (skipped=8)`；VM 全量
+  `Ran 888 tests / OK (skipped=2)`；日志见
+  `docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round34.log`、
+  `.../vm-full-tests-round34.log`。
 
 详见 `docs/2026-12-30-Six-Case-Final-Round25.md`。
 
@@ -655,8 +656,8 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
 - 新增测试验证：不同配置 digest 不同且 compare 为 `conditions_differ`；
   显式缺失值进入 missing 且 compare 为 `unknown_conditions`；runner/pipeline
   透传四个值；
-- 最终测试 Windows `Ran 885 tests / OK (skipped=8)`、VM
-  `Ran 885 tests / OK (skipped=2)`；
+- 最终测试 Windows `Ran 888 tests / OK (skipped=8)`、VM
+  `Ran 888 tests / OK (skipped=2)`；
 - SSH 的 `init_probe.wrapper_timeout` 已作为 SSH-only 字段进入 canonical；
   `capture_log` 当前不是独立可配置参数，未进入 canonical。详见
   `docs/2026-12-30-Conditions-InitProbe-Equivalence.md`。
@@ -707,6 +708,31 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
 - 详见 `docs/2026-12-30-AC15-Corpus-Seed-Search-and-Coverage-Positive.md` 和
   `docs/evidence/2026-12-30-ac15-corpus-search/`。
 
+## 2026-12-30 AC15 guard-field / 多字段 corpus positive（Round 34）
+
+- `request_fuzzer.fuzz_request` 新增可选 `report` / `guard_field_limit`
+  （默认 0）；guard 候选由 report-wide `guard_fields.field_candidates` 生成，
+  经 `build_candidate_request` 构造；只支持 form/query，缺 report 或不支持
+  channel 时 fail-closed；
+- attempts、corpus、`positive_attempts` 记录完整 `fields`；guard 候选按
+  `(value, fields)` 去重，guard 父节点的下代源值变异使用独立
+  `(value, fields)` 去重集，保证多字段可跨代保留；
+- `dynamic_coverage_feedback.run_for_folder` 新增
+  `firmagent_guard_field_limit=8`，opt-in corpus 分支向 fuzzer 透传 report 和
+  limit；
+- 真实 AC15 `C0179-a0/formSetCfm` chain 3、2048B 真实 row：
+  - `guard_field_limit=0`：base 1918 PCs no-crash、36 次尝试、generations
+    `[1,2]`、corpus=2、positive=false、86.5s；
+  - `guard_field_limit=8`：generation 1 第一个 guard-field 候选即 crash，
+    `funcname=save_list_data` / `msgname=PostMsgToNetctrl` /
+    `funcpara1`（2048B）/`funcpara2`/`msgtype`，1949 PCs、+41、exit=-11、
+    5.4s、positive=true；
+- 这是 runtime-assisted（shim/NVRAM/cfmd）的 guard-field corpus positive，
+  不是 strict，也不是新漏洞发现；与 Round 33 `field_guard` 阶段命中同类；
+- 新增 3 个 request_fuzzer 测试后，Windows/VM 全量均为 **888 tests OK**；
+- 详见 `docs/2026-12-30-AC15-Guard-Field-Corpus-Positive.md` 和
+  `docs/evidence/2026-12-30-guard-field-corpus/`。
+
 ## 仍未完成
 
 - 用当前严格代码重新验证 AC20、DIR-615、DIR-825、M32，恢复或撤回其 strict
@@ -721,9 +747,10 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
   模型条件下 fresh discovery → accepted → dynamic 完整 pipeline；
 - 6 case 已取得第二次完整串行 21/22；仍需定位并消除首次 DIR-816L no-listener
   flake，验证重复稳定性；
-- FirmAgent 真实 multi-generation corpus 已跑通，field-guard coverage
-  positive 也已在最终代码复验；仍需源字段 corpus crash/positive、更广协议/
-  多字段变异（JSON/multipart/XML 等）、edge coverage 和 LLM taint/PoC 闭环；
+- FirmAgent 真实 multi-generation corpus 已跑通，guard-field corpus 也已在
+  真实 AC15 命中 generation 1 positive；仍需源字段-only corpus crash、多代
+  guard-field 组合、更广协议变异（JSON/multipart/XML 等）、edge coverage 和
+  LLM taint/PoC 闭环；
 - fwmap conditions 已记录 init probe 四参数与 SSH wrapper timeout；仍需
   capture_log 等剩余运行参数的 canonical 覆盖；
 - AC15 的 NVRAM 仍缺少可行的 rootfs 内部生成方案（默认配置只有 1795 键，

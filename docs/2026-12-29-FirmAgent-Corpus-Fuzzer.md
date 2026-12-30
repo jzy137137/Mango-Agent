@@ -150,3 +150,19 @@ pre-requests 下，base no-crash，generation 1 的 `type:array` 新增 14 PCs�
 corpus=2，并实际执行了 generation 2 的 4 次尝试；36 次尝试全部 no-crash，
 尚无真实 corpus crash/positive。详见
 `docs/2026-12-30-FirmAgent-Real-MultiGeneration-Corpus.md`。
+
+## 后续更新（Round 34，2026-12-30）
+
+`fuzz_request` 现支持可选的 `report` + `guard_field_limit`（默认 0）。启用
+后，每代父节点会先用 report-wide `guard_fields.field_candidates` 生成有界
+guard-field/多字段候选，并记录完整 `fields`；guard 父节点的源值变异用独立
+`(value, fields)` 去重，故多字段可跨代保留。只支持 form/query，缺 report
+或不支持 channel 时 fail-closed。
+
+真实 AC15 `C0179-a0/formSetCfm` 2048B row 的同环境 A/B：`guard_field_limit=0`
+仍为 36 次尝试、两代、positive=false；`guard_field_limit=8` 在 generation 1
+第一个 guard-field 候选即命中 crash（`funcname=save_list_data` 等 5 字段，
+1949 PCs、+41、SIGSEGV、5.4s）。这是 guard-field corpus positive，与既有
+field_guard 阶段同类，不是源字段-only 多代 positive，也不是新漏洞发现；
+仍为 runtime-assisted、非 strict。详见
+`docs/2026-12-30-AC15-Guard-Field-Corpus-Positive.md`。

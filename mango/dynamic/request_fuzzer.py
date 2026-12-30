@@ -3,8 +3,10 @@
 This is deliberately narrower than a full protocol fuzzer: it operates on the
 URL-encoded source field already extracted by the dynamic pipeline.  The new
 part is a bounded corpus loop: a request that reaches new basic-block PCs
-becomes a parent for the next generation.  Results are coverage/readiness
-evidence, not a taint proof or a vulnerability verdict.
+becomes a parent for the next generation.  When a static report is supplied,
+an opt-in guard-field stage also tries bounded multi-field form/query variants.
+Results are coverage/readiness evidence, not a taint proof or a vulnerability
+verdict.
 """
 from __future__ import annotations
 
@@ -91,8 +93,15 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
                  pre_requests=None, max_candidates: int = 8,
                  max_generations: int = 2, max_corpus: int = 8,
                  max_length: int = 4096, initial_seen=None,
-                 tried_values=None, collect=None, log=print) -> dict:
-    """Run a bounded coverage-guided corpus loop around one source field."""
+                 tried_values=None, report: dict | None = None,
+                 guard_field_limit: int = 0, collect=None, log=print) -> dict:
+    """Run a bounded coverage-guided corpus loop around one source field.
+
+    ``guard_field_limit`` enables bounded report-wide guard-field candidates
+    (form/query only).  It is zero by default so existing source-value corpus
+    callers keep their exact behaviour.  A missing report or unsupported
+    channel is recorded in ``guard_field_error`` and never fabricates fields.
+    """
     if collect is None:
         collect = dynamic_coverage.collect_for_request
     param = str(request.get("param") or "")
@@ -109,6 +118,8 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
         "max_candidates": max(0, int(max_candidates)),
         "max_generations": max(0, int(max_generations)),
         "max_corpus": max(1, int(max_corpus)),
+        "guard_field_limit": max(0, int(guard_field_limit)),
+        "guard_field_error": "",
         "error": "",
     }
     if not param:
@@ -125,6 +136,52 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
             candidate, arch=arch, rootfs=rootfs, binary=binary,
             host=host, port=port, bootstrap_path=bootstrap_path,
             timeout=timeout, dfilter=dfilter, pre_requests=pre_requests)
+
+    guard_limit = result["guard_field_limit"]
+    guard_enabled = (guard_limit > 0 and isinstance(report, dict)
+                     and bool(report))
+    if guard_limit > 0 and not guard_enabled:
+        result["guard_field_error"] = (
+            "guard-field mutations requested but report is missing")
+
+    def _guard_requests(parent):
+        """Return (dedupe key, fields, request) guard completions for a parent."""
+        if not guard_enabled:
+            return []
+        channel = str(parent["request"].get("channel") or "form").lower()
+        if channel not in ("form", "query"):
+            result["guard_field_error"] = (
+                "guard-field mutations require form or query channel; "
+                f"got {channel}")
+            return []
+        try:
+            from mango.dynamic.dynamic_poc_assist import build_candidate_request
+            from mango.dynamic.guard_fields import field_candidates
+            variants = field_candidates(
+                report, str(parent.get("value") or ""),
+                source_param=param or None, max_candidates=guard_limit)
+        except Exception as exc:                          # noqa: BLE001
+            result["guard_field_error"] = f"{type(exc).__name__}: {exc}"
+            return []
+        out = []
+        for fields in variants:
+            if not isinstance(fields, dict):
+                continue
+            fields = {str(key): str(value) for key, value in fields.items()}
+            if not any(key != param for key in fields):
+                continue
+            try:
+                candidate = build_candidate_request(
+                    parent["request"],
+                    {"param": param, "value": str(parent.get("value") or ""),
+                     "fields": fields})
+            except Exception as exc:                      # noqa: BLE001
+                result["guard_field_error"] = f"{type(exc).__name__}: {exc}"
+                continue
+            fingerprint = "guard|" + str(parent.get("value") or "") + "|" \
+                + json.dumps(fields, sort_keys=True, ensure_ascii=False)
+            out.append((fingerprint, fields, candidate))
+        return out
 
     if initial_seen is None:
         try:
@@ -165,6 +222,8 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
     }]
     tried = set(str(item) for item in (tried_values or []) if item is not None)
     tried.add(base_value)
+    tried_guard_source = set()
+    tried_guard_fields = set()
     next_id = 1
     budget = result["max_candidates"]
     for generation in range(1, result["max_generations"] + 1):
@@ -173,32 +232,94 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
         parents = list(corpus_internal)
         added = 0
         for parent in parents:
+            for fingerprint, fields, guard_request in _guard_requests(parent):
+                if len(result["attempts"]) >= budget:
+                    break
+                if fingerprint in tried_guard_fields:
+                    continue
+                tried_guard_fields.add(fingerprint)
+                try:
+                    got = _collect(guard_request)
+                except Exception as exc:                  # noqa: BLE001
+                    result["attempts"].append({
+                        "parent_id": parent["id"], "generation": generation,
+                        "operator": "guard_field", "fields": fields,
+                        "value_preview": str(parent.get("value") or "")[:120],
+                        "value_length": len(str(parent.get("value") or "")),
+                        "status": "error",
+                        "error": f"{type(exc).__name__}: {exc}",
+                    })
+                    continue
+                pcs = set(got.get("pcs") or [])
+                new_pcs = pcs - seen
+                seen |= pcs
+                status = _row_status(got)
+                attempt = {
+                    "parent_id": parent["id"], "generation": generation,
+                    "operator": "guard_field", "fields": fields,
+                    "value_preview": str(parent.get("value") or "")[:120],
+                    "value_length": len(str(parent.get("value") or "")),
+                    "pcs": len(pcs), "new_pcs": len(new_pcs),
+                    "status": status, "exit": got.get("exit"),
+                    "bytes": got.get("bytes"),
+                    "error": got.get("error") or "",
+                }
+                result["attempts"].append(attempt)
+                log(f"      corpus {parent['id']} g{generation} guard_field "
+                    f"{sorted(fields)}: pcs={len(pcs)} new={len(new_pcs)} "
+                    f"status={status}")
+                if status == "crash":
+                    result["positive"] = True
+                    result["positive_attempts"].append(
+                        {"id": len(result["attempts"]), **attempt})
+                    break
+                if new_pcs and len(corpus_internal) < result["max_corpus"]:
+                    corpus_internal.append({
+                        "id": next_id, "parent_id": parent["id"],
+                        "generation": generation, "operator": "guard_field",
+                        "request": guard_request, "value": parent["value"],
+                        "fields": fields, "pcs": len(pcs),
+                    })
+                    next_id += 1
+                    added += 1
+            if result["positive"] or len(result["attempts"]) >= budget:
+                break
             for operator, new_value in mutations_for_value(
                     parent["value"], max_length=max_length):
                 if len(result["attempts"]) >= budget:
                     break
-                if new_value in tried:
-                    continue
+                parent_fields = parent.get("fields")
+                if parent_fields:
+                    source_key = "source|" + new_value + "|" \
+                        + json.dumps(parent_fields, sort_keys=True,
+                                     ensure_ascii=False)
+                    if source_key in tried_guard_source:
+                        continue
+                    tried_guard_source.add(source_key)
+                else:
+                    if new_value in tried:
+                        continue
+                    tried.add(new_value)
                 try:
                     candidate = with_value(parent["request"], new_value)
                 except Exception as exc:                  # noqa: BLE001
                     result["attempts"].append({
                         "parent_id": parent["id"], "generation": generation,
                         "operator": operator,
+                        **({"fields": parent_fields} if parent_fields else {}),
                         "value_preview": new_value[:120],
                         "value_length": len(new_value),
                         "status": "error",
                         "error": f"{type(exc).__name__}: {exc}",
                     })
-                    tried.add(new_value)
                     continue
-                tried.add(new_value)
                 try:
                     got = _collect(candidate)
                 except Exception as exc:                  # noqa: BLE001
                     result["attempts"].append({
                         "parent_id": parent["id"], "generation": generation,
                         "operator": operator,
+                        **({"fields": parent_fields} if parent_fields else {}),
                         "value_preview": new_value[:120],
                         "value_length": len(new_value),
                         "status": "error",
@@ -212,6 +333,7 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
                 attempt = {
                     "parent_id": parent["id"], "generation": generation,
                     "operator": operator,
+                    **({"fields": parent_fields} if parent_fields else {}),
                     "value_preview": new_value[:120],
                     "value_length": len(new_value),
                     "pcs": len(pcs), "new_pcs": len(new_pcs),
@@ -233,6 +355,7 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
                         "id": next_id, "parent_id": parent["id"],
                         "generation": generation, "operator": operator,
                         "request": candidate, "value": new_value,
+                        **({"fields": parent_fields} if parent_fields else {}),
                         "pcs": len(pcs),
                     })
                     next_id += 1
@@ -241,15 +364,17 @@ def fuzz_request(request: dict, *, arch: str, rootfs: str, binary: str,
                 break
         if not added:
             break
-    result["corpus"] = [
-        {
+    result["corpus"] = []
+    for item in corpus_internal:
+        row = {
             "id": item["id"], "parent_id": item["parent_id"],
             "generation": item["generation"], "operator": item["operator"],
             "value_preview": item["value"][:120],
             "value_length": len(item["value"]), "pcs": item["pcs"],
         }
-        for item in corpus_internal
-    ]
+        if item.get("fields") is not None:
+            row["fields"] = item["fields"]
+        result["corpus"].append(row)
     result["coverage_total"] = len(seen)
     result["new_coverage"] = len(seen) - initial_count
     result["elapsed_s"] = round(time.monotonic() - started, 2)

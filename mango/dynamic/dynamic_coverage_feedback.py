@@ -113,6 +113,7 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                    firmagent_candidates: int = 0,
                    firmagent_generations: int = 2,
                    firmagent_max_corpus: int = 8,
+                   firmagent_guard_field_limit: int = 8,
                    knowledge=None,
                    log=print) -> dict:
     folder = Path(folder)
@@ -356,7 +357,9 @@ def run_for_folder(folder, *, only: str | None = None, max_length: int = 16384,
                     max_candidates=int(firmagent_candidates),
                     max_generations=int(firmagent_generations),
                     max_corpus=int(firmagent_max_corpus),
-                    initial_seen=seen, tried_values=tried, log=log)
+                    initial_seen=seen, tried_values=tried,
+                    report=report,
+                    guard_field_limit=int(firmagent_guard_field_limit), log=log)
                 doc["firmagent"] = fuzz
                 if fuzz.get("positive"):
                     doc["positive"] = True
