@@ -1,0 +1,41 @@
+{
+  "schema": "mango-six-case-reliability/1",
+  "case_set": [
+    "dir615c2-303",
+    "r32-110b02",
+    "m60-112b01",
+    "dir816l-206",
+    "edimax-br6478ac-v2",
+    "m32-111b02"
+  ],
+  "runs": [
+    {
+      "name": "first-run",
+      "source": "first-run-summary.json",
+      "positive": 16,
+      "truth_tested": 22,
+      "dir816l_positive": 0,
+      "dir816l_truth_tested": 6,
+      "note": "first sequential run; DIR-816L all dynamic controls no-listener; 16/22"
+    },
+    {
+      "name": "second-run",
+      "source": "second-run-summary.json",
+      "positive": 21,
+      "truth_tested": 22,
+      "dir816l_positive": 5,
+      "dir816l_truth_tested": 6,
+      "note": "uninterrupted second sequential run; no per-case retry; 21/22"
+    },
+    {
+      "name": "dir816l-single-case-retry",
+      "source": "retry-dir816l-206/case-result.json",
+      "positive": 5,
+      "truth_tested": 6,
+      "dir816l_positive": 5,
+      "dir816l_truth_tested": 6,
+      "note": "after first-run failure; cleanup and same-case rerun; 5/6"
+    }
+  ],
+  "conclusion": "A full uninterrupted 21/22 was obtained in the second sequential run. The first-run DIR-816L no-listener failure (16/22) remains part of the reliability record; its root trigger was not reproduced in a targeted M60->DIR816L boot probe or in the second full run."
+}

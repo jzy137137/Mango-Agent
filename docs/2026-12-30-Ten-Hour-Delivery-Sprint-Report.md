@@ -9,7 +9,7 @@ caveat 的结果写成“完全通用”或“fresh discovery 全链路完成”
 |---|---|---|
 | AC15 认证前置请求重放修复 | 12 positive、18 crash、0 unverified；238/238 identity verified；19 次重启 | **runtime-assisted，非 strict**；同一 accepted adapter 的 A/B |
 | ASUS RT-AX86U Pro 动态只读验收 | 1 dynamic record / 1 positive；control 与 crash 请求 identity 2/2 verified；6.1s | **strict profile-less 动态阶段**；**adapter 复用**此前 blind accepted，不是本轮 fresh discovery |
-| 6 case 最终回归 | 合并 21/22（95.45%），仅漏 `sub_40f700`；首轮 16/22 | **非 strict**；首轮 DIR-816L 0/6 no-listener，清理后单 case 重跑 5/6 |
+| 6 case 最终回归 | 第二次完整串行运行 **21/22（95.45%）**，6 个 case 均在本次首轮完成，仅漏 `sub_40f700`；首次完整运行 16/22 | **非 strict**；首次 DIR-816L 0/6 no-listener，清理后单 case 重跑 5/6；首次 flake 保留披露 |
 | 自动化测试 | Windows `Ran 880 tests / OK (skipped=8)`；VM `Ran 216 tests / OK` | 两台环境最终定向/全量结果 |
 
 ## 1. AC15：认证前置请求重放修复
@@ -94,13 +94,19 @@ verdict，不等于已确认可利用漏洞。
 
 ## 4. 6 case 最终回归（非 strict）
 
-- 首轮串行结果：DIR-615 2/2、R32 3/3、M60 3/3、DIR-816L **0/6**（control
+- 第一次完整串行结果：DIR-615 2/2、R32 3/3、M60 3/3、DIR-816L **0/6**（control
   no-listener，527.7s）、Edimax 6/6、M32 2/2；**16/22**；
 - 未改代码，清理残留 mounts/qemu 后单独重跑 DIR-816L，得到 **5/6**（仅漏
   `sub_40f700`），348.6s；
-- 合并 **21/22（95.45%）**，但这是 per-case retry，不是一次连续 6 case
-  通过；DIR-615、DIR-816L、Edimax 的 record 仍使用 support profile，因此
-  不是 strict profile-less 结果；
+- 同步最终代码并清理后做第二次完整串行运行：**21/22（95.45%）**，6 个 case
+  均在本次首轮完成，没有 per-case retry；DIR-615 2/2（21.4s）、R32 3/3
+  （20.3s）、M60 3/3（10.4s）、DIR-816L 5/6（147.1s，仅漏
+  `sub_40f700`）、Edimax 6/6（523.2s）、M32 2/2（3.6s）；
+- M60 → DIR-816L 启动探针显示 M60 结束后端口/qemu 干净，DIR-816L 102.1s
+  boot 完成且服务存活；首次 no-listener 触发条件尚未复现。首次 16/22 与
+  第二次 21/22 均保留；
+- DIR-615、DIR-816L、Edimax 的 record 仍使用 support profile，因此两次运行
+  都不是 strict profile-less 结果；
 - 报告：`docs/2026-12-30-Six-Case-Final-Round25.md`；证据：
   `docs/evidence/2026-12-30-six-case-final/`。
 
@@ -128,8 +134,8 @@ verdict，不等于已确认可利用漏洞。
 - 用认证重放修复后的最终代码从 discovery 完整重跑 AC15 local pipeline，
   验证 32 records / 12 positive 的端到端组合；当前是 accepted adapter 的
   同条件 A/B；
-- 稳定 DIR-816L boot harness，争取一次连续 6 case 回归，同时继续处理
-  `sub_40f700` 漏报；
+- 已取得第二次连续 6 case 21/22；仍需定位并消除首次 DIR-816L no-listener
+  flake，验证重复稳定性，同时继续处理 `sub_40f700` 漏报；
 - 负例 truth 集与 precision；AC20/DIR-615/DIR-825/M32 的 strict 重新验证；
   M60 等认证/服务 harness 通用化；TinyEMU 参考板接入产品入口；更多架构
   caller/字段采集和完全未分析固件。

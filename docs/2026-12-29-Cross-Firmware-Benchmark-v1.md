@@ -52,7 +52,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 
 | 回归 | 结果 |
 |---|---|
-| Round 25 最终（非 strict） | **合并 21/22（95.45%）**：首轮 16/22；DIR-816L 首轮 control no-listener 0/6，清理后单 case 重跑 5/6，合并仅漏 `sub_40f700`。这是 per-case retry，不是一次连续 6 case 通过；DIR-615、DIR-816L、Edimax 的记录仍有 support profile |
+| Round 25 最终（非 strict） | 第二次完整串行运行 **21/22（95.45%）**，6 个 case 均在本次首轮完成（仅漏 `sub_40f700`）；同代码首次完整运行 16/22，DIR-816L 0/6 no-listener，单 case 重跑 5/6 的合并结果为 21/22。首次 flake 保留披露。DIR-615、DIR-816L、Edimax 的记录仍有 support profile |
 | 全量测试（Round 25 最终） | Windows `Ran 880 tests / OK (skipped=8)`（设置 `MANGO_AC20_BINARY`）；VM 最终定向 `Ran 216 tests / OK`（含 init_runtime、repair/pipeline/runner、blockers、fuzzer/PoC/taint/coverage/reference、auto_batch、evidence_validator 及 runner wiring 测试） |
 | tier B 参考板控制 | TinyEMU RV64 真实启动 2/2，三阶段均 verified；两次运行 conditions digest 相同，execution_id 不同 |
 | AC15 strict wait 控制 | v4 最终 adapter 在干净副本上 30s/60s 仍在 `wait_port` 失败；cfmd 反复 segv/reboot；无新 accepted/dynamic verdict |
@@ -66,7 +66,8 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | AC15 认证前置请求重放（Round 25） | 同一 v3 accepted adapter + 32 reports：8→12 positive，unverified 28→0，crash 9→18；238/238 identity verified；19 次重启（12 report + 7 chain）；truth 32 tested / 12 found（37.5%，仅上下文）；runtime-assisted，非 strict |
 | ASUS RT-AX86U Pro strict 动态只读验收（adapter 复用） | 1 dynamic record / 1 positive（`sub_8BCC0`，`dynamic_crash=1`）；control 与 crash 请求 identity 2/2 verified；`service_identity_gate=true`、`runtime_assisted=false`、support/runtime profile 与 auto hints 全关；adapter 复用此前 blind accepted，非 fresh discovery；无 truth |
 
-证据：`docs/2026-12-30-Six-Case-Final-Round25.md`（Round 25 最终）、
+证据：`docs/2026-12-30-Six-Case-Final-Round25.md`（Round 25；含首次 16/22、
+单 case 重跑与第二次连续 21/22）、
 `docs/2026-12-29-Six-Case-Regression-Round12.md`（历史 Round 12）和
 `docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`（历史基线）。
 M32 在历史 Round 12 的初次失败是 rootfs 里留有上一轮 harness 中断的模式
@@ -572,12 +573,17 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
 
 ## 2026-12-30 6 case 最终回归（Round 25，非 strict）
 
-- 首轮串行 16/22：DIR-615 2/2、R32 3/3、M60 3/3、Edimax 6/6、M32 2/2；
-  DIR-816L 0/6 且 dynamic control 全 no-listener；
-- 未改代码，清理 mounts/qemu 后单独重跑 DIR-816L 得 5/6（仅漏
-  `sub_40f700`）；合并 21/22（95.45%）；
-- 这是 per-case retry，不是一次连续 6 case 通过；DIR-615、DIR-816L、
-  Edimax 仍有 support profile，故不是 strict profile-less；
+- 第一次完整串行 16/22：DIR-615 2/2、R32 3/3、M60 3/3、Edimax 6/6、
+  M32 2/2；DIR-816L 0/6 且 dynamic control 全 no-listener；清理后单 case 重跑
+  DIR-816L 得 5/6（仅漏 `sub_40f700`），合并 21/22；
+- 第二次完整串行（同步最终代码并清理后）：**21/22（95.45%）**，6 个 case
+  均在本次首轮完成；DIR-816L 5/6（147.1s），唯一漏报 `sub_40f700`；该轮
+  没有 per-case retry；
+- M60 → DIR-816L 启动探针：M60 后 host 端口/qemu 干净；DIR-816L 102.1s
+  boot 完成、服务存活，首次 no-listener 触发条件尚未复现；首次 flake 继续
+  保留披露；
+- DIR-615、DIR-816L、Edimax 仍有 support profile，故两次运行都不是 strict
+  profile-less；
 - Windows 全量 `Ran 880 tests / OK (skipped=8)`；VM 最终定向
   `Ran 216 tests / OK`。
 
@@ -594,8 +600,8 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
   LLM repair → accepted → dynamic），确认 32 records / 12 positive 的端到端组合；
 - ASUS 的 strict profile-less 动态只读验收已取得（adapter 复用）；仍需在可用
   模型条件下 fresh discovery → accepted → dynamic 完整 pipeline；
-- 6 case 需要一次连续 21/22（当前 DIR-816L 首轮 boot 时序 flake，合并依赖单
-  case 重跑）；
+- 6 case 已取得第二次完整串行 21/22；仍需定位并消除首次 DIR-816L no-listener
+  flake，验证重复稳定性；
 - M60 等需要专门认证/服务 harness 的固件通用化；
 - 把 TinyEMU 参考板接入产品入口，并扩展到目标固件的 tier B 内核/设备层；
 - 更多架构的 caller/字段采集和更多完全未分析的固件。
