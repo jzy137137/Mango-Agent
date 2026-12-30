@@ -1,0 +1,3628 @@
+{
+  "schema": "static-dynamic-evidence/1",
+  "summary": {
+    "n": 11,
+    "with_handler_parents": 4,
+    "with_request_fields": 11,
+    "with_guard_hints": 4,
+    "dynamic_queue_recommended": 11,
+    "review_candidates": [
+      "save_virtualser_data",
+      "set_qosMib_list",
+      "sub_46A2AC",
+      "sub_48E628",
+      "fromSetWirelessRepeat"
+    ],
+    "config_paths_nonempty": [
+      "formSetRebootTimer",
+      "fromAdvSetMacMtuWan",
+      "set_qosMib_list",
+      "sub_46A2AC",
+      "TendaTelnet",
+      "fromSetWirelessRepeat",
+      "formSetPPTPServer",
+      "form_fast_setting_wifi_set",
+      "saveParentControlInfo"
+    ]
+  },
+  "rows": [
+    {
+      "function": "formSetRebootTimer",
+      "address": "0x4972dc",
+      "entry_role": "handler",
+      "entry_via": "data-table-ref:0x437be0",
+      "endpoint": null,
+      "handler_parents": [],
+      "rule_legacy": {
+        "decision": "demoted",
+        "confirmed": false,
+        "keep_count": 0,
+        "review_count": 0,
+        "demoted_count": 4
+      },
+      "rule_main": {
+        "decision": "keep",
+        "confirmed": true,
+        "keep_count": 3,
+        "review_count": 0,
+        "demoted_count": 1
+      },
+      "review_candidate": false,
+      "review_reason": "",
+      "request_fields": [
+        "autoRebootEn",
+        "delayRebootEn",
+        "rebootTime"
+      ],
+      "parent_request_fields": [],
+      "config_fields": [
+        "sys.schedulereboot.enable",
+        "sys.schedulereboot.type",
+        "sys.schedulereboot.start_time"
+      ],
+      "guard_hints": [],
+      "chains": [
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "rebootTime",
+          "sink": "sscanf",
+          "sink_helper": "FUN_00497114",
+          "via": "param_1",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_1",
+            "\"%d:%d\"",
+            "&local_18",
+            "&local_14"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_1",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "GetValue(\"sys.schedulereboot.enable\",local_28);\u0000GetValue(\"sys.schedulereboot.type\",&local_24);\u0000GetValue(\"sys.schedulereboot.start_time\",&local_1c);\u0000if (iVar1 != 0) {\u0000iVar4 = atoi(iVar1);\u0000if (-1 < iVar4) {\u0000iVar4 = atoi(iVar1);\u0000if (((iVar4 < "
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "rebootTime",
+          "sink": "sprintf",
+          "sink_helper": "FUN_00497114",
+          "via": "local_18",
+          "sink_category": "bof",
+          "argument_index": 2,
+          "is_format_argument": false,
+          "format_arguments": [
+            "local_10",
+            "\"%d%d:%d\"",
+            "local_18 / 10",
+            "local_18 % 10"
+          ],
+          "capacity_bytes": 8,
+          "destination": "local_10",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "GetValue(\"sys.schedulereboot.enable\",local_28);\u0000GetValue(\"sys.schedulereboot.type\",&local_24);\u0000GetValue(\"sys.schedulereboot.start_time\",&local_1c);\u0000if (iVar1 != 0) {\u0000iVar4 = atoi(iVar1);\u0000if (-1 < iVar4) {\u0000iVar4 = atoi(iVar1);\u0000if (((iVar4 < "
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "rebootTime",
+          "sink": "sprintf",
+          "sink_helper": "FUN_00497114",
+          "via": "local_18",
+          "sink_category": "bof",
+          "argument_index": 3,
+          "is_format_argument": false,
+          "format_arguments": [
+            "local_10",
+            "\"%d%d:%d\"",
+            "local_18 / 10",
+            "local_18 % 10"
+          ],
+          "capacity_bytes": 8,
+          "destination": "local_10",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "GetValue(\"sys.schedulereboot.enable\",local_28);\u0000GetValue(\"sys.schedulereboot.type\",&local_24);\u0000GetValue(\"sys.schedulereboot.start_time\",&local_1c);\u0000if (iVar1 != 0) {\u0000iVar4 = atoi(iVar1);\u0000if (-1 < iVar4) {\u0000iVar4 = atoi(iVar1);\u0000if (((iVar4 < "
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "rebootTime",
+          "sink": "sprintf",
+          "sink_helper": "FUN_00497114",
+          "via": "local_14",
+          "sink_category": "bof",
+          "argument_index": 4,
+          "is_format_argument": false,
+          "format_arguments": [
+            "local_10",
+            "\"%d%d:%d\"",
+            "local_18 / 10",
+            "local_18 % 10"
+          ],
+          "capacity_bytes": 8,
+          "destination": "local_10",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "GetValue(\"sys.schedulereboot.enable\",local_28);\u0000GetValue(\"sys.schedulereboot.type\",&local_24);\u0000GetValue(\"sys.schedulereboot.start_time\",&local_1c);\u0000if (iVar1 != 0) {\u0000iVar4 = atoi(iVar1);\u0000if (-1 < iVar4) {\u0000iVar4 = atoi(iVar1);\u0000if (((iVar4 < "
+        }
+      ],
+      "parent_chains_count": 0,
+      "source_kinds": [
+        "external_input_candidate"
+      ],
+      "external_source": true,
+      "dynamic_queue_recommended": true,
+      "endpoint_status": "missing: needs static route map / dynamic endpoint_for(auto_endpoint) via handler_parents",
+      "config_paths": [
+        {
+          "key": "sys.schedulereboot.enable",
+          "result": {
+            "tool": "config_write_path",
+            "key": "sys.schedulereboot.enable",
+            "string_count": 2,
+            "writer_count": 1,
+            "writers": [
+              {
+                "name": "formSetRebootTimer",
+                "address": "0x4972dc",
+                "via_string": "0x4ddd80",
+                "role": {
+                  "role": "handler",
+                  "via": "data-table-ref:0x437be0",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": true,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "iVar1 = websGetVar (param_1,\"autoRebootEn\", \"1\");",
+                  "iVar2 = websGetVar (param_1,\"delayRebootEn\", \"true\");",
+                  "iVar3 = websGetVar (param_1,\"rebootTime\", \"02:00\");"
+                ],
+                "set_lines": [
+                  "SetValue(\"sys.schedulereboot.enable\",iVar1)"
+                ]
+              }
+            ],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        },
+        {
+          "key": "sys.schedulereboot.type",
+          "result": {
+            "tool": "config_write_path",
+            "key": "sys.schedulereboot.type",
+            "string_count": 1,
+            "writer_count": 1,
+            "writers": [
+              {
+                "name": "FUN_00497060",
+                "address": "0x497060",
+                "via_string": "0x4ddcf8",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "formSetRebootTimer",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [],
+                "request_lines": [],
+                "set_lines": [
+                  "SetValue (\"sys.schedulereboot.type\", \"1\");",
+                  "SetValue (\"sys.schedulereboot.type\", \"0\");"
+                ]
+              }
+            ],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        },
+        {
+          "key": "sys.schedulereboot.start_time",
+          "result": {
+            "tool": "config_write_path",
+            "key": "sys.schedulereboot.start_time",
+            "string_count": 1,
+            "writer_count": 1,
+            "writers": [
+              {
+                "name": "formSetRebootTimer",
+                "address": "0x4972dc",
+                "via_string": "0x4ddd9c",
+                "role": {
+                  "role": "handler",
+                  "via": "data-table-ref:0x437be0",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": true,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "iVar1 = websGetVar (param_1,\"autoRebootEn\", \"1\");",
+                  "iVar2 = websGetVar (param_1,\"delayRebootEn\", \"true\");",
+                  "iVar3 = websGetVar (param_1,\"rebootTime\", \"02:00\");"
+                ],
+                "set_lines": [
+                  "SetValue(\"sys.schedulereboot.start_time\",iVar3)"
+                ]
+              }
+            ],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        }
+      ],
+      "note": "static evidence only; endpoint can be resolved by dynamic endpoint_for via handler_parents/handler map"
+    },
+    {
+      "function": "fromAdvSetMacMtuWan",
+      "address": "0x44deec",
+      "entry_role": "handler",
+      "entry_via": "data-table-ref:0x437be0",
+      "endpoint": null,
+      "handler_parents": [],
+      "rule_legacy": {
+        "decision": "keep",
+        "confirmed": false,
+        "keep_count": 6,
+        "review_count": 0,
+        "demoted_count": 8
+      },
+      "rule_main": {
+        "decision": "demoted",
+        "confirmed": false,
+        "keep_count": 0,
+        "review_count": 0,
+        "demoted_count": 1
+      },
+      "review_candidate": false,
+      "review_reason": "",
+      "request_fields": [
+        "wanMTU",
+        "wanSpeed",
+        "cloneType",
+        "mac",
+        "serviceName",
+        "serverName"
+      ],
+      "parent_request_fields": [],
+      "config_fields": [
+        "wans.flag"
+      ],
+      "guard_hints": [],
+      "chains": [
+        {
+          "source": "GetValue",
+          "source_kind": "configuration_unverified",
+          "source_param": "",
+          "sink": "strcpy",
+          "sink_helper": "FUN_0044c7a8",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_3 + 0x10",
+            "uVar2"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_3",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 FUN_0044c7a8(undefined4 param_1,int param_2,int param_3)\u0000{\u0000int iVar1;\u0000undefined4 uVar2;\u0000char local_134 [288];\u0000undefined4 local_14 [2];\u0000local_134[0] = '\\0';\u0000local_134[1] = '\\0';\u0000local_134[2] = '\\0';\u0000local_134[3] = '\\0';\u0000local_134["
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "wanMTU",
+          "sink": "strcpy",
+          "sink_helper": "FUN_0044c7a8",
+          "via": "uVar2",
+          "sink_category": "bof",
+          "argument_index": 1,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_3 + 0x10",
+            "uVar2"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_3",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 FUN_0044c7a8(undefined4 param_1,int param_2,int param_3)\u0000{\u0000int iVar1;\u0000undefined4 uVar2;\u0000char local_134 [288];\u0000undefined4 local_14 [2];\u0000local_134[0] = '\\0';\u0000local_134[1] = '\\0';\u0000local_134[2] = '\\0';\u0000local_134[3] = '\\0';\u0000local_134["
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "wanMTU",
+          "sink": "strcpy",
+          "sink_helper": "FUN_0044c7a8",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_3 + 0x18",
+            "uVar2"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_3",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 FUN_0044c7a8(undefined4 param_1,int param_2,int param_3)\u0000{\u0000int iVar1;\u0000undefined4 uVar2;\u0000char local_134 [288];\u0000undefined4 local_14 [2];\u0000local_134[0] = '\\0';\u0000local_134[1] = '\\0';\u0000local_134[2] = '\\0';\u0000local_134[3] = '\\0';\u0000local_134["
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "wanSpeed",
+          "sink": "strcpy",
+          "sink_helper": "FUN_0044c7a8",
+          "via": "uVar2",
+          "sink_category": "bof",
+          "argument_index": 1,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_3 + 0x18",
+            "uVar2"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_3",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 FUN_0044c7a8(undefined4 param_1,int param_2,int param_3)\u0000{\u0000int iVar1;\u0000undefined4 uVar2;\u0000char local_134 [288];\u0000undefined4 local_14 [2];\u0000local_134[0] = '\\0';\u0000local_134[1] = '\\0';\u0000local_134[2] = '\\0';\u0000local_134[3] = '\\0';\u0000local_134["
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "wanSpeed",
+          "sink": "strcpy",
+          "sink_helper": "FUN_0044c7a8",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_3 + 0x24",
+            "uVar2"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_3",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 FUN_0044c7a8(undefined4 param_1,int param_2,int param_3)\u0000{\u0000int iVar1;\u0000undefined4 uVar2;\u0000char local_134 [288];\u0000undefined4 local_14 [2];\u0000local_134[0] = '\\0';\u0000local_134[1] = '\\0';\u0000local_134[2] = '\\0';\u0000local_134[3] = '\\0';\u0000local_134["
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "cloneType",
+          "sink": "strcpy",
+          "sink_helper": "FUN_0044c7a8",
+          "via": "uVar2",
+          "sink_category": "bof",
+          "argument_index": 1,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_3 + 0x24",
+            "uVar2"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_3",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 FUN_0044c7a8(undefined4 param_1,int param_2,int param_3)\u0000{\u0000int iVar1;\u0000undefined4 uVar2;\u0000char local_134 [288];\u0000undefined4 local_14 [2];\u0000local_134[0] = '\\0';\u0000local_134[1] = '\\0';\u0000local_134[2] = '\\0';\u0000local_134[3] = '\\0';\u0000local_134["
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "cloneType",
+          "sink": "strcpy",
+          "sink_helper": "FUN_0044c7a8",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_3 + 0x50",
+            "uVar2"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_3",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 FUN_0044c7a8(undefined4 param_1,int param_2,int param_3)\u0000{\u0000int iVar1;\u0000undefined4 uVar2;\u0000char local_134 [288];\u0000undefined4 local_14 [2];\u0000local_134[0] = '\\0';\u0000local_134[1] = '\\0';\u0000local_134[2] = '\\0';\u0000local_134[3] = '\\0';\u0000local_134["
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "mac",
+          "sink": "strcpy",
+          "sink_helper": "FUN_0044c7a8",
+          "via": "uVar2",
+          "sink_category": "bof",
+          "argument_index": 1,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_3 + 0x50",
+            "uVar2"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_3",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 FUN_0044c7a8(undefined4 param_1,int param_2,int param_3)\u0000{\u0000int iVar1;\u0000undefined4 uVar2;\u0000char local_134 [288];\u0000undefined4 local_14 [2];\u0000local_134[0] = '\\0';\u0000local_134[1] = '\\0';\u0000local_134[2] = '\\0';\u0000local_134[3] = '\\0';\u0000local_134["
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "mac",
+          "sink": "strcpy",
+          "sink_helper": "FUN_0044c7a8",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_3 + 0x62",
+            "uVar2"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_3",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 FUN_0044c7a8(undefined4 param_1,int param_2,int param_3)\u0000{\u0000int iVar1;\u0000undefined4 uVar2;\u0000char local_134 [288];\u0000undefined4 local_14 [2];\u0000local_134[0] = '\\0';\u0000local_134[1] = '\\0';\u0000local_134[2] = '\\0';\u0000local_134[3] = '\\0';\u0000local_134["
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "serviceName",
+          "sink": "strcpy",
+          "sink_helper": "FUN_0044c7a8",
+          "via": "uVar2",
+          "sink_category": "bof",
+          "argument_index": 1,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_3 + 0x62",
+            "uVar2"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_3",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 FUN_0044c7a8(undefined4 param_1,int param_2,int param_3)\u0000{\u0000int iVar1;\u0000undefined4 uVar2;\u0000char local_134 [288];\u0000undefined4 local_14 [2];\u0000local_134[0] = '\\0';\u0000local_134[1] = '\\0';\u0000local_134[2] = '\\0';\u0000local_134[3] = '\\0';\u0000local_134["
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "serviceName",
+          "sink": "strcpy",
+          "sink_helper": "FUN_0044c7a8",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_3 + 0x162",
+            "uVar2"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_3",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 FUN_0044c7a8(undefined4 param_1,int param_2,int param_3)\u0000{\u0000int iVar1;\u0000undefined4 uVar2;\u0000char local_134 [288];\u0000undefined4 local_14 [2];\u0000local_134[0] = '\\0';\u0000local_134[1] = '\\0';\u0000local_134[2] = '\\0';\u0000local_134[3] = '\\0';\u0000local_134["
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "serverName",
+          "sink": "strcpy",
+          "sink_helper": "FUN_0044c7a8",
+          "via": "uVar2",
+          "sink_category": "bof",
+          "argument_index": 1,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_3 + 0x162",
+            "uVar2"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_3",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 FUN_0044c7a8(undefined4 param_1,int param_2,int param_3)\u0000{\u0000int iVar1;\u0000undefined4 uVar2;\u0000char local_134 [288];\u0000undefined4 local_14 [2];\u0000local_134[0] = '\\0';\u0000local_134[1] = '\\0';\u0000local_134[2] = '\\0';\u0000local_134[3] = '\\0';\u0000local_134["
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "serverName",
+          "sink": "strcpy",
+          "sink_helper": "FUN_0044c7a8",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_3 + 0x10",
+            "uVar2"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_3",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 FUN_0044c7a8(undefined4 param_1,int param_2,int param_3)\u0000{\u0000int iVar1;\u0000undefined4 uVar2;\u0000char local_134 [288];\u0000undefined4 local_14 [2];\u0000local_134[0] = '\\0';\u0000local_134[1] = '\\0';\u0000local_134[2] = '\\0';\u0000local_134[3] = '\\0';\u0000local_134["
+        },
+        {
+          "source": "FUN_0044d8b0",
+          "source_kind": "configuration_unverified",
+          "source_param": "",
+          "sink": "sprintf",
+          "sink_helper": "fromAdvSetMacMtuWan",
+          "via": "local_524",
+          "sink_category": "bof",
+          "argument_index": 2,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_510",
+            "\"{\"errCode\":%d}\"",
+            "local_524"
+          ],
+          "capacity_bytes": 64,
+          "destination": "acStack_510",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "void fromAdvSetMacMtuWan(undefined4 param_1)\u0000{\u0000int iVar1;\u0000int iVar2;\u0000int local_52c;\u0000int local_524;\u0000undefined4 local_520;\u0000undefined4 local_51c;\u0000undefined4 local_518;\u0000undefined4 local_514;\u0000char acStack_510 [64];\u0000undefined1 auStack_4d0 [1224];"
+        }
+      ],
+      "parent_chains_count": 0,
+      "source_kinds": [
+        "configuration_unverified",
+        "external_input_candidate"
+      ],
+      "external_source": true,
+      "dynamic_queue_recommended": true,
+      "endpoint_status": "missing: needs static route map / dynamic endpoint_for(auto_endpoint) via handler_parents",
+      "config_paths": [
+        {
+          "key": "wans.flag",
+          "result": {
+            "tool": "config_write_path",
+            "key": "wans.flag",
+            "string_count": 9,
+            "writer_count": 2,
+            "writers": [
+              {
+                "name": "FUN_0045cea4",
+                "address": "0x45cea4",
+                "via_string": "0x4d7514",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "fromSetWirelessRepeat",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [],
+                "request_lines": [],
+                "set_lines": [
+                  "SetValue (\"wans.flag\",\"1\" );"
+                ]
+              },
+              {
+                "name": "fromsetApModeCfg",
+                "address": "0x462430",
+                "via_string": "0x4d7d64",
+                "role": {
+                  "role": "handler",
+                  "via": "data-table-ref:0x437be0",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": true,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "uVar1 = websGetVar (param_1,PTR_unicode_gb2_tbl_7072__004f1ecc + 32000, \"false\");"
+                ],
+                "set_lines": [
+                  "SetValue (\"wans.flag\", \"0\");",
+                  "SetValue (\"wans.flag\", \"1\");"
+                ]
+              }
+            ],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        }
+      ],
+      "note": "static evidence only; endpoint can be resolved by dynamic endpoint_for via handler_parents/handler map"
+    },
+    {
+      "function": "save_virtualser_data",
+      "address": "0x4813c0",
+      "entry_role": "handler_callee",
+      "entry_via": "formSetVirtualSer",
+      "endpoint": null,
+      "handler_parents": [
+        {
+          "name": "formSetVirtualSer",
+          "address": "0x481b1c",
+          "role": "handler",
+          "via": "data-table-ref:0x437be0",
+          "endpoint": null,
+          "relation": "entry_role.via"
+        }
+      ],
+      "rule_legacy": {
+        "decision": "demoted",
+        "confirmed": false,
+        "keep_count": 0,
+        "review_count": 0,
+        "demoted_count": 1
+      },
+      "rule_main": {
+        "decision": "unresolved",
+        "confirmed": false,
+        "keep_count": 0,
+        "review_count": 0,
+        "demoted_count": 0
+      },
+      "review_candidate": true,
+      "review_reason": "helper with handler parent + external request source",
+      "request_fields": [
+        "list"
+      ],
+      "parent_request_fields": [
+        "list"
+      ],
+      "config_fields": [],
+      "guard_hints": [
+        {
+          "kind": "delimited_sscanf",
+          "segments": 4,
+          "separator": ",",
+          "format": "%[^,]%*c%[^,]%*c%[^,]%*c%s"
+        }
+      ],
+      "chains": [
+        {
+          "source": "GetValue",
+          "source_kind": "configuration_unverified",
+          "source_param": "",
+          "sink": "sprintf",
+          "sink_helper": "save_virtualser_data",
+          "via": "local_13c",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "local_13c",
+            "\"0;%s;%s;%s;%s;1\"",
+            "local_24",
+            "(char *)&local_2c"
+          ],
+          "capacity_bytes": 256,
+          "destination": "local_13c",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "void save_virtualser_data(char *param_1,undefined1 *param_2,char param_3)\u0000{\u0000uint uVar1;\u0000undefined1 *puVar2;\u0000int iVar3;\u0000int local_188;\u0000undefined1 *local_180;\u0000char acStack_17c [64];\u0000char local_13c [256];\u0000char local_3c [16];\u0000undefined4 local_2"
+        }
+      ],
+      "parent_chains_count": 11,
+      "source_kinds": [
+        "configuration_unverified"
+      ],
+      "external_source": false,
+      "dynamic_queue_recommended": true,
+      "endpoint_status": "missing: needs static route map / dynamic endpoint_for(auto_endpoint) via handler_parents",
+      "config_paths": [],
+      "note": "static evidence only; endpoint can be resolved by dynamic endpoint_for via handler_parents/handler map"
+    },
+    {
+      "function": "set_qosMib_list",
+      "address": "0x47f0bc",
+      "entry_role": "handler_callee",
+      "entry_via": "formSetQosBand",
+      "endpoint": null,
+      "handler_parents": [
+        {
+          "name": "formSetQosBand",
+          "address": "0x4a71c4",
+          "role": "handler",
+          "via": "data-table-ref:0x437be0",
+          "endpoint": null,
+          "relation": "entry_role.via"
+        }
+      ],
+      "rule_legacy": {
+        "decision": "demoted",
+        "confirmed": false,
+        "keep_count": 0,
+        "review_count": 0,
+        "demoted_count": 2
+      },
+      "rule_main": {
+        "decision": "unresolved",
+        "confirmed": false,
+        "keep_count": 0,
+        "review_count": 0,
+        "demoted_count": 0
+      },
+      "review_candidate": true,
+      "review_reason": "helper with handler parent + external request source",
+      "request_fields": [
+        "bandwidth.mode.listnum"
+      ],
+      "parent_request_fields": [
+        "wl.guest.down_speed",
+        "list"
+      ],
+      "config_fields": [
+        "bandwidth.mode.listnum",
+        "wl.guest.down_speed"
+      ],
+      "guard_hints": [
+        {
+          "kind": "delimited_sscanf",
+          "segments": 4,
+          "separator": ";",
+          "format": ";%[^;];%[^;];%[^;];%[^;];"
+        }
+      ],
+      "chains": [
+        {
+          "source": "GetValue",
+          "source_kind": "configuration_unverified",
+          "source_param": "",
+          "sink": "sscanf",
+          "sink_helper": "get_client_qosrule_id",
+          "via": "acStack_338",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_338",
+            "\"%*[^;];%[^;];\"",
+            "&local_138"
+          ],
+          "capacity_bytes": 512,
+          "destination": "acStack_338",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 get_client_qosrule_id(undefined4 param_1,int *param_2)\u0000{\u0000int iVar1;\u0000int local_384;\u0000int local_380;\u0000char acStack_378 [64];\u0000char acStack_338 [512];\u0000undefined4 local_138;\u0000undefined4 local_134;\u0000undefined4 local_130;\u0000undefined4 local_1"
+        },
+        {
+          "source": "GetValue",
+          "source_kind": "configuration_unverified",
+          "source_param": "bandwidth.mode.listnum",
+          "sink": "sprintf",
+          "sink_helper": "get_client_qosrule_id",
+          "via": "acStack_338",
+          "sink_category": "bof",
+          "argument_index": 2,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_8c",
+            "\"%s,%d\"",
+            "acStack_338",
+            "*param_2"
+          ],
+          "capacity_bytes": 132,
+          "destination": "acStack_8c",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 get_client_qosrule_id(undefined4 param_1,int *param_2)\u0000{\u0000int iVar1;\u0000int local_384;\u0000int local_380;\u0000char acStack_378 [64];\u0000char acStack_338 [512];\u0000undefined4 local_138;\u0000undefined4 local_134;\u0000undefined4 local_130;\u0000undefined4 local_1"
+        }
+      ],
+      "parent_chains_count": 8,
+      "source_kinds": [
+        "configuration_unverified"
+      ],
+      "external_source": false,
+      "dynamic_queue_recommended": true,
+      "endpoint_status": "missing: needs static route map / dynamic endpoint_for(auto_endpoint) via handler_parents",
+      "config_paths": [
+        {
+          "key": "bandwidth.mode.listnum",
+          "result": {
+            "tool": "config_write_path",
+            "key": "bandwidth.mode.listnum",
+            "string_count": 3,
+            "writer_count": 3,
+            "writers": [
+              {
+                "name": "FUN_0047f9a8",
+                "address": "0x47f9a8",
+                "via_string": "0x4da4a4",
+                "role": {
+                  "role": "unreachable",
+                  "via": "",
+                  "confidence": "none",
+                  "strategy": "none"
+                },
+                "is_handler": false,
+                "request_apis": [],
+                "request_lines": [],
+                "set_lines": [
+                  "SetValue(\"bandwidth.mode.listnum\",local_288)"
+                ]
+              },
+              {
+                "name": "FUN_0048023c",
+                "address": "0x48023c",
+                "via_string": "0x4da4a4",
+                "role": {
+                  "role": "unreachable",
+                  "via": "",
+                  "confidence": "none",
+                  "strategy": "none"
+                },
+                "is_handler": false,
+                "request_apis": [],
+                "request_lines": [],
+                "set_lines": [
+                  "SetValue (\"bandwidth.mode.listnum\",acStack_1b9 + 1);"
+                ]
+              },
+              {
+                "name": "get_client_qosrule_id",
+                "address": "0x47dfac",
+                "via_string": "0x4da4a4",
+                "role": {
+                  "role": "unreachable",
+                  "via": "",
+                  "confidence": "none",
+                  "strategy": "none"
+                },
+                "is_handler": false,
+                "request_apis": [],
+                "request_lines": [],
+                "set_lines": [
+                  "SetValue (\"bandwidth.mode.listnum\", \"1\");",
+                  "SetValue (\"bandwidth.mode.listnum\",acStack_8c);"
+                ]
+              }
+            ],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        },
+        {
+          "key": "wl.guest.down_speed",
+          "result": {
+            "tool": "config_write_path",
+            "key": "wl.guest.down_speed",
+            "string_count": 3,
+            "writer_count": 1,
+            "writers": [
+              {
+                "name": "FUN_004641a0",
+                "address": "0x4641a0",
+                "via_string": "0x4d8060",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "fromSetWifiGusetBasic",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [],
+                "request_lines": [],
+                "set_lines": [
+                  "SetValue(\"wl.guest.down_speed\",param_2);"
+                ]
+              }
+            ],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        }
+      ],
+      "note": "static evidence only; endpoint can be resolved by dynamic endpoint_for via handler_parents/handler map"
+    },
+    {
+      "function": "sub_46A2AC",
+      "address": "0x46a2ac",
+      "entry_role": "handler_callee",
+      "entry_via": "formSetMacFilterCfg",
+      "endpoint": null,
+      "handler_parents": [
+        {
+          "name": "formSetMacFilterCfg",
+          "address": "0x468f10",
+          "role": "handler",
+          "via": "data-table-ref:0x437be0",
+          "endpoint": null,
+          "relation": "entry_role.via"
+        }
+      ],
+      "rule_legacy": {
+        "decision": "demoted",
+        "confirmed": false,
+        "keep_count": 0,
+        "review_count": 0,
+        "demoted_count": 4
+      },
+      "rule_main": {
+        "decision": "unresolved",
+        "confirmed": false,
+        "keep_count": 0,
+        "review_count": 0,
+        "demoted_count": 0
+      },
+      "review_candidate": true,
+      "review_reason": "helper with handler parent + external request source",
+      "request_fields": [
+        "macFilterType"
+      ],
+      "parent_request_fields": [
+        "macFilterType"
+      ],
+      "config_fields": [
+        "cgi_debug"
+      ],
+      "guard_hints": [],
+      "chains": [
+        {
+          "source": "GetValue",
+          "source_kind": "configuration_unverified",
+          "source_param": "",
+          "sink": "sscanf",
+          "sink_helper": "FUN_00467408",
+          "via": "auStack_15c",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "auStack_15c",
+            "\"%s\"",
+            "param_2 + local_220 * 0xa0"
+          ],
+          "capacity_bytes": null,
+          "destination": "auStack_15c",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "/* WARNING: Removing unreachable block (ram,0x004677d8) */\u0000/* WARNING: Removing unreachable block (ram,0x00467804) */\u0000int FUN_00467408(char *param_1,int param_2)\u0000{\u0000int iVar1;\u0000int iVar2;\u0000int local_220;\u0000int local_218;\u0000int aiStack_214 [30];\u0000ch"
+        },
+        {
+          "source": "GetValue",
+          "source_kind": "configuration_unverified",
+          "source_param": "",
+          "sink": "printf",
+          "sink_helper": "FUN_00467408",
+          "via": "auStack_15c",
+          "sink_category": "bof",
+          "argument_index": 7,
+          "is_format_argument": false,
+          "format_arguments": [
+            "PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x7b84",
+            "*(undefined4 *)(PTR_DAT_004f1ec4 + 0x1aec)",
+            "\"cgi\"",
+            "\"get_macfilter_rule\""
+          ],
+          "capacity_bytes": null,
+          "destination": "PTR_s__tun6to4_localip_004dfffc_4_004f269c",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "/* WARNING: Removing unreachable block (ram,0x004677d8) */\u0000/* WARNING: Removing unreachable block (ram,0x00467804) */\u0000int FUN_00467408(char *param_1,int param_2)\u0000{\u0000int iVar1;\u0000int iVar2;\u0000int local_220;\u0000int local_218;\u0000int aiStack_214 [30];\u0000ch"
+        },
+        {
+          "source": "GetValue",
+          "source_kind": "configuration_unverified",
+          "source_param": "",
+          "sink": "printf",
+          "sink_helper": "FUN_00467408",
+          "via": "param_2",
+          "sink_category": "bof",
+          "argument_index": 6,
+          "is_format_argument": false,
+          "format_arguments": [
+            "PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x7b64",
+            "*(undefined4 *)(PTR_DAT_004f1ec4 + 0x1aec)",
+            "\"cgi\"",
+            "\"get_macfilter_rule\""
+          ],
+          "capacity_bytes": null,
+          "destination": "PTR_s__tun6to4_localip_004dfffc_4_004f269c",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "/* WARNING: Removing unreachable block (ram,0x004677d8) */\u0000/* WARNING: Removing unreachable block (ram,0x00467804) */\u0000int FUN_00467408(char *param_1,int param_2)\u0000{\u0000int iVar1;\u0000int iVar2;\u0000int local_220;\u0000int local_218;\u0000int aiStack_214 [30];\u0000ch"
+        },
+        {
+          "source": "GetValue",
+          "source_kind": "configuration_unverified",
+          "source_param": "",
+          "sink": "printf",
+          "sink_helper": "FUN_00467408",
+          "via": "param_2",
+          "sink_category": "bof",
+          "argument_index": 7,
+          "is_format_argument": false,
+          "format_arguments": [
+            "PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x7b64",
+            "*(undefined4 *)(PTR_DAT_004f1ec4 + 0x1aec)",
+            "\"cgi\"",
+            "\"get_macfilter_rule\""
+          ],
+          "capacity_bytes": null,
+          "destination": "PTR_s__tun6to4_localip_004dfffc_4_004f269c",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "/* WARNING: Removing unreachable block (ram,0x004677d8) */\u0000/* WARNING: Removing unreachable block (ram,0x00467804) */\u0000int FUN_00467408(char *param_1,int param_2)\u0000{\u0000int iVar1;\u0000int iVar2;\u0000int local_220;\u0000int local_218;\u0000int aiStack_214 [30];\u0000ch"
+        }
+      ],
+      "parent_chains_count": 2,
+      "source_kinds": [
+        "configuration_unverified"
+      ],
+      "external_source": false,
+      "dynamic_queue_recommended": true,
+      "endpoint_status": "missing: needs static route map / dynamic endpoint_for(auto_endpoint) via handler_parents",
+      "config_paths": [
+        {
+          "key": "cgi_debug",
+          "result": {
+            "tool": "config_write_path",
+            "key": "cgi_debug",
+            "string_count": 6,
+            "writer_count": 0,
+            "writers": [],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        }
+      ],
+      "note": "static evidence only; endpoint can be resolved by dynamic endpoint_for via handler_parents/handler map"
+    },
+    {
+      "function": "sub_48E628",
+      "address": "0x48e628",
+      "entry_role": "handler_callee",
+      "entry_via": "fromSetIpMacBind",
+      "endpoint": null,
+      "handler_parents": [
+        {
+          "name": "fromSetIpMacBind",
+          "address": "0x48ea68",
+          "role": "handler",
+          "via": "data-table-ref:0x437be0",
+          "endpoint": null,
+          "relation": "entry_role.via"
+        }
+      ],
+      "rule_legacy": {
+        "decision": "unresolved",
+        "confirmed": false,
+        "keep_count": 0,
+        "review_count": 0,
+        "demoted_count": 0
+      },
+      "rule_main": {
+        "decision": "unresolved",
+        "confirmed": false,
+        "keep_count": 0,
+        "review_count": 0,
+        "demoted_count": 0
+      },
+      "review_candidate": true,
+      "review_reason": "helper with handler parent + external request source",
+      "request_fields": [
+        "list",
+        "bindnum"
+      ],
+      "parent_request_fields": [
+        "list",
+        "bindnum"
+      ],
+      "config_fields": [],
+      "guard_hints": [],
+      "chains": [],
+      "parent_chains_count": 11,
+      "source_kinds": [],
+      "external_source": false,
+      "dynamic_queue_recommended": true,
+      "endpoint_status": "missing: needs static route map / dynamic endpoint_for(auto_endpoint) via handler_parents",
+      "config_paths": [],
+      "note": "static evidence only; endpoint can be resolved by dynamic endpoint_for via handler_parents/handler map"
+    },
+    {
+      "function": "TendaTelnet",
+      "address": "0x498798",
+      "entry_role": "handler",
+      "entry_via": "data-table-ref:0x437be0",
+      "endpoint": null,
+      "handler_parents": [],
+      "rule_legacy": {
+        "decision": "demoted",
+        "confirmed": false,
+        "keep_count": 0,
+        "review_count": 0,
+        "demoted_count": 1
+      },
+      "rule_main": {
+        "decision": "unresolved",
+        "confirmed": false,
+        "keep_count": 0,
+        "review_count": 0,
+        "demoted_count": 0
+      },
+      "review_candidate": false,
+      "review_reason": "",
+      "request_fields": [
+        "lan.ip"
+      ],
+      "parent_request_fields": [],
+      "config_fields": [
+        "lan.ip"
+      ],
+      "guard_hints": [],
+      "chains": [
+        {
+          "source": "GetValue",
+          "source_kind": "configuration_unverified",
+          "source_param": "lan.ip",
+          "sink": "doSystemCmd",
+          "sink_helper": "TendaTelnet",
+          "via": "local_28",
+          "sink_category": "ci",
+          "argument_index": 1,
+          "is_format_argument": false,
+          "format_arguments": [
+            "\"telnetd -b %s &\"",
+            "&local_28"
+          ],
+          "capacity_bytes": null,
+          "destination": "telnetd",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "void TendaTelnet(undefined4 param_1)\u0000{\u0000undefined4 local_28;\u0000undefined4 local_24;\u0000undefined4 local_20;\u0000undefined4 local_1c;\u0000undefined4 local_18;\u0000undefined4 local_14;\u0000undefined4 local_10;\u0000undefined4 local_c;\u0000local_28 = 0;\u0000local_24 = 0;\u0000local_"
+        }
+      ],
+      "parent_chains_count": 0,
+      "source_kinds": [
+        "configuration_unverified"
+      ],
+      "external_source": false,
+      "dynamic_queue_recommended": true,
+      "endpoint_status": "missing: needs static route map / dynamic endpoint_for(auto_endpoint) via handler_parents",
+      "config_paths": [
+        {
+          "key": "lan.ip",
+          "result": {
+            "tool": "config_write_path",
+            "key": "lan.ip",
+            "string_count": 16,
+            "writer_count": 1,
+            "writers": [
+              {
+                "name": "fromAdvSetLanip",
+                "address": "0x48a0b8",
+                "via_string": "0x4dbbfc",
+                "role": {
+                  "role": "handler",
+                  "via": "data-table-ref:0x437be0",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": true,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "websGetVar (param_1,\"lanIp\", \"192.168.0.1\");",
+                  "websGetVar (param_1,\"lanMask\", \"255.255.255.0\");",
+                  "uVar2 = websGetVar (param_1,\"dhcpEn\", \"0\");",
+                  "uVar3 = websGetVar (param_1,\"startIp\", \"192.168.0.100\");",
+                  "uVar4 = websGetVar (param_1,\"endIp\", \"192.168.0.200\");"
+                ],
+                "set_lines": [
+                  "SetValue(\"lan.ip\",local_1e4)"
+                ]
+              }
+            ],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        }
+      ],
+      "note": "static evidence only; endpoint can be resolved by dynamic endpoint_for via handler_parents/handler map"
+    },
+    {
+      "function": "fromSetWirelessRepeat",
+      "address": "0x45d628",
+      "entry_role": "handler",
+      "entry_via": "data-table-ref:0x437be0",
+      "endpoint": null,
+      "handler_parents": [],
+      "rule_legacy": {
+        "decision": "demoted",
+        "confirmed": false,
+        "keep_count": 0,
+        "review_count": 0,
+        "demoted_count": 1
+      },
+      "rule_main": {
+        "decision": "review",
+        "confirmed": false,
+        "keep_count": 0,
+        "review_count": 1,
+        "demoted_count": 0
+      },
+      "review_candidate": true,
+      "review_reason": "rule review + external request source",
+      "request_fields": [
+        "wifi_chkHz",
+        "wl_mode"
+      ],
+      "parent_request_fields": [],
+      "config_fields": [
+        "ipv6.enable",
+        "sys.workmode",
+        "wan1.connecttype"
+      ],
+      "guard_hints": [],
+      "chains": [
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "wl_mode",
+          "sink": "sprintf",
+          "sink_helper": "fromSetWirelessRepeat",
+          "via": "local_198",
+          "sink_category": "bof",
+          "argument_index": 2,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_190",
+            "\"{\"errCode\":%d}\"",
+            "local_198"
+          ],
+          "capacity_bytes": 256,
+          "destination": "acStack_190",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "void fromSetWirelessRepeat(undefined4 param_1)\u0000{\u0000bool bVar1;\u0000undefined4 uVar2;\u0000undefined4 uVar3;\u0000undefined4 uVar4;\u0000int iVar5;\u0000int local_198;\u0000char acStack_190 [256];\u0000undefined4 local_90;\u0000undefined4 local_8c;\u0000undefined4 local_88;\u0000undefined4 l"
+        }
+      ],
+      "parent_chains_count": 0,
+      "source_kinds": [
+        "external_input_candidate"
+      ],
+      "external_source": true,
+      "dynamic_queue_recommended": true,
+      "endpoint_status": "missing: needs static route map / dynamic endpoint_for(auto_endpoint) via handler_parents",
+      "config_paths": [
+        {
+          "key": "ipv6.enable",
+          "result": {
+            "tool": "config_write_path",
+            "key": "ipv6.enable",
+            "string_count": 5,
+            "writer_count": 6,
+            "writers": [
+              {
+                "name": "set_ipv6_configure",
+                "address": "0x446960",
+                "via_string": "0x4d5e7c",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "form_fast_setting_internet_set",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [],
+                "request_lines": [],
+                "set_lines": [
+                  "SetValue (\"ipv6.enable\", \"0\");"
+                ]
+              },
+              {
+                "name": "FUN_004465f0",
+                "address": "0x4465f0",
+                "via_string": "0x4d5e7c",
+                "role": {
+                  "role": "unreachable",
+                  "via": "",
+                  "confidence": "none",
+                  "strategy": "none"
+                },
+                "is_handler": false,
+                "request_apis": [],
+                "request_lines": [],
+                "set_lines": [
+                  "SetValue (\"ipv6.enable\", \"0\");"
+                ]
+              },
+              {
+                "name": "fromSetWirelessRepeat",
+                "address": "0x45d628",
+                "via_string": "0x4d7694",
+                "role": {
+                  "role": "handler",
+                  "via": "data-table-ref:0x437be0",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": true,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "uVar2 = websGetVar (param_1,\"wifi_chkHz\", \"0\");",
+                  "uVar3 = websGetVar (param_1,\"wl_mode\", \"ap\");"
+                ],
+                "set_lines": [
+                  "SetValue (\"ipv6.enable\", \"0\");",
+                  "SetValue (\"ipv6.enable\", \"1\");"
+                ]
+              },
+              {
+                "name": "fromsetApModeCfg",
+                "address": "0x462430",
+                "via_string": "0x4d7d98",
+                "role": {
+                  "role": "handler",
+                  "via": "data-table-ref:0x437be0",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": true,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "uVar1 = websGetVar (param_1,PTR_unicode_gb2_tbl_7072__004f1ecc + 32000, \"false\");"
+                ],
+                "set_lines": [
+                  "SetValue (\"ipv6.enable\", \"0\");",
+                  "SetValue (\"ipv6.enable\", \"1\");"
+                ]
+              },
+              {
+                "name": "FUN_004b2874",
+                "address": "0x4b2874",
+                "via_string": "0x4dfb00",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "formSetIPv6status",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "param5 = (char *)websGetVar (param_1,\"IPv6En\", \"0\");",
+                  "websGetVar (param_1,\"lanType\", \"0\");",
+                  "websGetVar (param_1,\"prefixDelegate\", \"1\");",
+                  "websGetVar (param_1,\"lanPrefix\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x610);",
+                  "uVar1 = websGetVar (param_1,\"conType\", \"DHCP\");"
+                ],
+                "set_lines": [
+                  "SetValue(\"ipv6.enable\",param5);"
+                ]
+              },
+              {
+                "name": "FUN_004af46c",
+                "address": "0x4af46c",
+                "via_string": "0x4dfb00",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "formSetIPv6status",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "param1 = (char *)websGetVar (param_1,\"IPv6En\", \"0\");",
+                  "param2 = (char *)websGetVar (param_1,\"conType\", \"DHCP\");",
+                  "param3 = (char *)websGetVar (param_1,\"ISPusername\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x610);",
+                  "param4 = (char *)websGetVar (param_1,\"ISPpassword\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x610);",
+                  "param5 = (char *)websGetVar (param_1,\"prefixDelegate\", \"1\");"
+                ],
+                "set_lines": [
+                  "SetValue(\"ipv6.enable\",param1);"
+                ]
+              }
+            ],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        },
+        {
+          "key": "sys.workmode",
+          "result": {
+            "tool": "config_write_path",
+            "key": "sys.workmode",
+            "string_count": 3,
+            "writer_count": 2,
+            "writers": [
+              {
+                "name": "FUN_0045c134",
+                "address": "0x45c134",
+                "via_string": "0x4d74a4",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "fromSetWirelessRepeat",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [],
+                "request_lines": [],
+                "set_lines": [
+                  "SetValue (\"sys.workmode\", \"ap\");",
+                  "SetValue (\"sys.workmode\", \"router\");",
+                  "SetValue(\"sys.workmode\",param_1);"
+                ]
+              },
+              {
+                "name": "fromsetApModeCfg",
+                "address": "0x462430",
+                "via_string": "0x4d7d14",
+                "role": {
+                  "role": "handler",
+                  "via": "data-table-ref:0x437be0",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": true,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "uVar1 = websGetVar (param_1,PTR_unicode_gb2_tbl_7072__004f1ecc + 32000, \"false\");"
+                ],
+                "set_lines": [
+                  "SetValue (\"sys.workmode\", \"ap\");",
+                  "SetValue (\"sys.workmode\", \"router\");"
+                ]
+              }
+            ],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        },
+        {
+          "key": "wan1.connecttype",
+          "result": {
+            "tool": "config_write_path",
+            "key": "wan1.connecttype",
+            "string_count": 9,
+            "writer_count": 4,
+            "writers": [
+              {
+                "name": "FUN_00440dcc",
+                "address": "0x440dcc",
+                "via_string": "0x4d54e4",
+                "role": {
+                  "role": "unreachable",
+                  "via": "",
+                  "confidence": "none",
+                  "strategy": "none"
+                },
+                "is_handler": false,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "uVar1 = websGetVar (param_1,\"username\", PTR_unicode_gb2_tbl_7072__004f1ecc + 0x558c);",
+                  "uVar2 = websGetVar (param_1,\"password\", PTR_unicode_gb2_tbl_7072__004f1ecc + 0x558c);"
+                ],
+                "set_lines": [
+                  "SetValue (\"wan1.connecttype\",\"2\" );"
+                ]
+              },
+              {
+                "name": "FUN_0045d06c",
+                "address": "0x45d06c",
+                "via_string": "0x4d754c",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "fromSetWirelessRepeat",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [],
+                "request_lines": [],
+                "set_lines": [
+                  "SetValue (\"wan1.connecttype\", \"0\");"
+                ]
+              },
+              {
+                "name": "FUN_004ab718",
+                "address": "0x4ab718",
+                "via_string": "0x4df9b0",
+                "role": {
+                  "role": "unreachable",
+                  "via": "",
+                  "confidence": "none",
+                  "strategy": "none"
+                },
+                "is_handler": false,
+                "request_apis": [],
+                "request_lines": [],
+                "set_lines": [
+                  "SetValue (\"wan1.connecttype\", \"0\");"
+                ]
+              },
+              {
+                "name": "FUN_004aa7ac",
+                "address": "0x4aa7ac",
+                "via_string": "0x4df9b0",
+                "role": {
+                  "role": "unreachable",
+                  "via": "",
+                  "confidence": "none",
+                  "strategy": "none"
+                },
+                "is_handler": false,
+                "request_apis": [],
+                "request_lines": [],
+                "set_lines": [
+                  "SetValue (\"wan1.connecttype\", \"2\");"
+                ]
+              }
+            ],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        }
+      ],
+      "note": "static evidence only; endpoint can be resolved by dynamic endpoint_for via handler_parents/handler map"
+    },
+    {
+      "function": "formSetPPTPServer",
+      "address": "0x478690",
+      "entry_role": "handler",
+      "entry_via": "data-table-ref:0x437be0",
+      "endpoint": null,
+      "handler_parents": [],
+      "rule_legacy": {
+        "decision": "keep",
+        "confirmed": true,
+        "keep_count": 8,
+        "review_count": 0,
+        "demoted_count": 2
+      },
+      "rule_main": {
+        "decision": "unresolved",
+        "confirmed": false,
+        "keep_count": 0,
+        "review_count": 0,
+        "demoted_count": 0
+      },
+      "review_candidate": false,
+      "review_reason": "",
+      "request_fields": [
+        "serverEn",
+        "startIp",
+        "endIp"
+      ],
+      "parent_request_fields": [],
+      "config_fields": [
+        "vpn.cli.pptpEnable",
+        "vpn.cli.l2tpEnable"
+      ],
+      "guard_hints": [
+        {
+          "kind": "delimited_sscanf",
+          "segments": 4,
+          "separator": ".",
+          "format": "%[^.].%[^.].%[^.].%s"
+        }
+      ],
+      "chains": [
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "startIp",
+          "sink": "sscanf",
+          "sink_helper": "FUN_00478164",
+          "via": "param2",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param2",
+            "\"%[^.].%[^.].%[^.].%s\"",
+            "acStack_5c",
+            "acStack_54"
+          ],
+          "capacity_bytes": null,
+          "destination": "param2",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "uVar1 = websGetVar (param_1,\"serverEn\", \"1\");\u0000SetValue(\"vpn.ser.pptpdEnable\",uVar1);\u0000iVar2 = strcmp(uVar1,\"0\")\u0000;\u0000if (iVar2 == 0) {\u0000iVar2 = strcmp (&local_210,\"0\");\u0000if ((iVar2 == 0) && (iVar2 = strcmp (&local_20c,\"0\"), iVar2 == 0)) {\u0000SetValu"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "endIp",
+          "sink": "sscanf",
+          "sink_helper": "FUN_00478164",
+          "via": "pcVar3",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "pcVar3",
+            "\"%[^.].%[^.].%[^.].%s\"",
+            "auStack_3c",
+            "auStack_34"
+          ],
+          "capacity_bytes": null,
+          "destination": "pcVar3",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "SetValue(\"vpn.ser.pptpdEnable\",uVar1);\u0000iVar2 = strcmp(uVar1,\"0\")\u0000;\u0000if (iVar2 == 0) {\u0000iVar2 = strcmp (&local_210,\"0\");\u0000if ((iVar2 == 0) && (iVar2 = strcmp (&local_20c,\"0\"), iVar2 == 0)) {\u0000SetValue (\"inet_gro_disable\", \"0\");\u0000}\u0000}\u0000else {\u0000iVar2 "
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "startIp",
+          "sink": "sprintf",
+          "sink_helper": "FUN_00478164",
+          "via": "acStack_5c",
+          "sink_category": "bof",
+          "argument_index": 2,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_1ac",
+            "\"%s.%s.%s.%s\"",
+            "acStack_5c",
+            "acStack_54"
+          ],
+          "capacity_bytes": 128,
+          "destination": "acStack_1ac",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "uVar1 = websGetVar (param_1,\"serverEn\", \"1\");\u0000SetValue(\"vpn.ser.pptpdEnable\",uVar1);\u0000iVar2 = strcmp(uVar1,\"0\")\u0000;\u0000if (iVar2 == 0) {\u0000iVar2 = strcmp (&local_210,\"0\");\u0000if ((iVar2 == 0) && (iVar2 = strcmp (&local_20c,\"0\"), iVar2 == 0)) {\u0000SetValu"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "startIp",
+          "sink": "sprintf",
+          "sink_helper": "FUN_00478164",
+          "via": "acStack_54",
+          "sink_category": "bof",
+          "argument_index": 3,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_1ac",
+            "\"%s.%s.%s.%s\"",
+            "acStack_5c",
+            "acStack_54"
+          ],
+          "capacity_bytes": 128,
+          "destination": "acStack_1ac",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "uVar1 = websGetVar (param_1,\"serverEn\", \"1\");\u0000SetValue(\"vpn.ser.pptpdEnable\",uVar1);\u0000iVar2 = strcmp(uVar1,\"0\")\u0000;\u0000if (iVar2 == 0) {\u0000iVar2 = strcmp (&local_210,\"0\");\u0000if ((iVar2 == 0) && (iVar2 = strcmp (&local_20c,\"0\"), iVar2 == 0)) {\u0000SetValu"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "startIp",
+          "sink": "sprintf",
+          "sink_helper": "FUN_00478164",
+          "via": "acStack_4c",
+          "sink_category": "bof",
+          "argument_index": 4,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_1ac",
+            "\"%s.%s.%s.%s\"",
+            "acStack_5c",
+            "acStack_54"
+          ],
+          "capacity_bytes": 128,
+          "destination": "acStack_1ac",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "uVar1 = websGetVar (param_1,\"serverEn\", \"1\");\u0000SetValue(\"vpn.ser.pptpdEnable\",uVar1);\u0000iVar2 = strcmp(uVar1,\"0\")\u0000;\u0000if (iVar2 == 0) {\u0000iVar2 = strcmp (&local_210,\"0\");\u0000if ((iVar2 == 0) && (iVar2 = strcmp (&local_20c,\"0\"), iVar2 == 0)) {\u0000SetValu"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "startIp",
+          "sink": "sprintf",
+          "sink_helper": "FUN_00478164",
+          "via": "acStack_5c",
+          "sink_category": "bof",
+          "argument_index": 2,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_12c",
+            "\"%s.%s.%s.%s\"",
+            "acStack_5c",
+            "acStack_54"
+          ],
+          "capacity_bytes": 64,
+          "destination": "acStack_12c",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "uVar1 = websGetVar (param_1,\"serverEn\", \"1\");\u0000SetValue(\"vpn.ser.pptpdEnable\",uVar1);\u0000iVar2 = strcmp(uVar1,\"0\")\u0000;\u0000if (iVar2 == 0) {\u0000iVar2 = strcmp (&local_210,\"0\");\u0000if ((iVar2 == 0) && (iVar2 = strcmp (&local_20c,\"0\"), iVar2 == 0)) {\u0000SetValu"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "startIp",
+          "sink": "sprintf",
+          "sink_helper": "FUN_00478164",
+          "via": "acStack_54",
+          "sink_category": "bof",
+          "argument_index": 3,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_12c",
+            "\"%s.%s.%s.%s\"",
+            "acStack_5c",
+            "acStack_54"
+          ],
+          "capacity_bytes": 64,
+          "destination": "acStack_12c",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "uVar1 = websGetVar (param_1,\"serverEn\", \"1\");\u0000SetValue(\"vpn.ser.pptpdEnable\",uVar1);\u0000iVar2 = strcmp(uVar1,\"0\")\u0000;\u0000if (iVar2 == 0) {\u0000iVar2 = strcmp (&local_210,\"0\");\u0000if ((iVar2 == 0) && (iVar2 = strcmp (&local_20c,\"0\"), iVar2 == 0)) {\u0000SetValu"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "startIp",
+          "sink": "sprintf",
+          "sink_helper": "FUN_00478164",
+          "via": "acStack_4c",
+          "sink_category": "bof",
+          "argument_index": 4,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_12c",
+            "\"%s.%s.%s.%s\"",
+            "acStack_5c",
+            "acStack_54"
+          ],
+          "capacity_bytes": 64,
+          "destination": "acStack_12c",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "uVar1 = websGetVar (param_1,\"serverEn\", \"1\");\u0000SetValue(\"vpn.ser.pptpdEnable\",uVar1);\u0000iVar2 = strcmp(uVar1,\"0\")\u0000;\u0000if (iVar2 == 0) {\u0000iVar2 = strcmp (&local_210,\"0\");\u0000if ((iVar2 == 0) && (iVar2 = strcmp (&local_20c,\"0\"), iVar2 == 0)) {\u0000SetValu"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "startIp",
+          "sink": "sprintf",
+          "sink_helper": "FUN_00478164",
+          "via": "param2",
+          "sink_category": "bof",
+          "argument_index": 2,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_ec",
+            "\"%s-%s\"",
+            "param2",
+            "acStack_24"
+          ],
+          "capacity_bytes": 128,
+          "destination": "acStack_ec",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "uVar1 = websGetVar (param_1,\"serverEn\", \"1\");\u0000SetValue(\"vpn.ser.pptpdEnable\",uVar1);\u0000iVar2 = strcmp(uVar1,\"0\")\u0000;\u0000if (iVar2 == 0) {\u0000iVar2 = strcmp (&local_210,\"0\");\u0000if ((iVar2 == 0) && (iVar2 = strcmp (&local_20c,\"0\"), iVar2 == 0)) {\u0000SetValu"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "endIp",
+          "sink": "sprintf",
+          "sink_helper": "FUN_00478164",
+          "via": "acStack_24",
+          "sink_category": "bof",
+          "argument_index": 3,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_ec",
+            "\"%s-%s\"",
+            "param2",
+            "acStack_24"
+          ],
+          "capacity_bytes": 128,
+          "destination": "acStack_ec",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "SetValue(\"vpn.ser.pptpdEnable\",uVar1);\u0000iVar2 = strcmp(uVar1,\"0\")\u0000;\u0000if (iVar2 == 0) {\u0000iVar2 = strcmp (&local_210,\"0\");\u0000if ((iVar2 == 0) && (iVar2 = strcmp (&local_20c,\"0\"), iVar2 == 0)) {\u0000SetValue (\"inet_gro_disable\", \"0\");\u0000}\u0000}\u0000else {\u0000iVar2 "
+        }
+      ],
+      "parent_chains_count": 0,
+      "source_kinds": [
+        "external_input_candidate"
+      ],
+      "external_source": true,
+      "dynamic_queue_recommended": true,
+      "endpoint_status": "missing: needs static route map / dynamic endpoint_for(auto_endpoint) via handler_parents",
+      "config_paths": [
+        {
+          "key": "vpn.cli.pptpEnable",
+          "result": {
+            "tool": "config_write_path",
+            "key": "vpn.cli.pptpEnable",
+            "string_count": 3,
+            "writer_count": 4,
+            "writers": [
+              {
+                "name": "setDoublePptpConfig",
+                "address": "0x4448b8",
+                "via_string": "0x4d5cd0",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "form_fast_setting_internet_set",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "uVar1 = websGetVar (param_1,\"vpnUser\", PTR_unicode_gb2_tbl_7072__004f1ecc + 0x59c0);",
+                  "uVar2 = websGetVar (param_1,\"vpnPwd\", PTR_unicode_gb2_tbl_7072__004f1ecc + 0x59c0);",
+                  "uVar3 = websGetVar (param_1,\"vpnServer\", PTR_unicode_gb2_tbl_7072__004f1ecc + 0x59c0);",
+                  "uVar4 = websGetVar (param_1,\"vpnWanType\", \"1\");",
+                  "uVar5 = websGetVar (param_1,\"dnsAuto\", \"1\");"
+                ],
+                "set_lines": [
+                  "SetValue (\"vpn.cli.pptpEnable\",\"0\" );"
+                ]
+              },
+              {
+                "name": "setDoubleL2tpConfig",
+                "address": "0x444f90",
+                "via_string": "0x4d5cd0",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "form_fast_setting_internet_set",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "uVar1 = websGetVar (param_1,\"vpnUser\", PTR_unicode_gb2_tbl_7072__004f1ecc + 0x59c0);",
+                  "uVar2 = websGetVar (param_1,\"vpnPwd\", PTR_unicode_gb2_tbl_7072__004f1ecc + 0x59c0);",
+                  "uVar3 = websGetVar (param_1,\"vpnServer\", PTR_unicode_gb2_tbl_7072__004f1ecc + 0x59c0);",
+                  "uVar4 = websGetVar (param_1,\"vpnWanType\", \"0\");",
+                  "uVar5 = websGetVar (param_1,\"dnsAuto\", \"1\");"
+                ],
+                "set_lines": [
+                  "SetValue (\"vpn.cli.pptpEnable\",\"0\" );"
+                ]
+              },
+              {
+                "name": "FUN_0047b104",
+                "address": "0x47b104",
+                "via_string": "0x4d9ef4",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "formSetPPTPClient",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "pcVar1 = (char *)websGetVar (param_1,\"domain\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x61f4);",
+                  "uVar2 = websGetVar (param_1,\"clientMppe\", \"0\");",
+                  "uVar3 = websGetVar (param_1,\"clientMppeOp\", \"128\");",
+                  "pcVar4 = (char *)websGetVar (param_1,\"userName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x61f4);",
+                  "pcVar5 = (char *)websGetVar (param_1,\"password\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x61f4);"
+                ],
+                "set_lines": [
+                  "SetValue(\"vpn.cli.pptpEnable\",param_2)",
+                  "SetValue (\"vpn.cli.pptpEnable\", \"0\");"
+                ]
+              },
+              {
+                "name": "FUN_0047ae64",
+                "address": "0x47ae64",
+                "via_string": "0x4d9ef4",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "formSetPPTPClient",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [],
+                "request_lines": [],
+                "set_lines": [
+                  "SetValue (\"vpn.cli.pptpEnable\", \"0\");"
+                ]
+              }
+            ],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        },
+        {
+          "key": "vpn.cli.l2tpEnable",
+          "result": {
+            "tool": "config_write_path",
+            "key": "vpn.cli.l2tpEnable",
+            "string_count": 3,
+            "writer_count": 4,
+            "writers": [
+              {
+                "name": "setDoublePptpConfig",
+                "address": "0x4448b8",
+                "via_string": "0x4d5ce4",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "form_fast_setting_internet_set",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "uVar1 = websGetVar (param_1,\"vpnUser\", PTR_unicode_gb2_tbl_7072__004f1ecc + 0x59c0);",
+                  "uVar2 = websGetVar (param_1,\"vpnPwd\", PTR_unicode_gb2_tbl_7072__004f1ecc + 0x59c0);",
+                  "uVar3 = websGetVar (param_1,\"vpnServer\", PTR_unicode_gb2_tbl_7072__004f1ecc + 0x59c0);",
+                  "uVar4 = websGetVar (param_1,\"vpnWanType\", \"1\");",
+                  "uVar5 = websGetVar (param_1,\"dnsAuto\", \"1\");"
+                ],
+                "set_lines": [
+                  "SetValue (\"vpn.cli.l2tpEnable\",\"0\" );"
+                ]
+              },
+              {
+                "name": "setDoubleL2tpConfig",
+                "address": "0x444f90",
+                "via_string": "0x4d5ce4",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "form_fast_setting_internet_set",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "uVar1 = websGetVar (param_1,\"vpnUser\", PTR_unicode_gb2_tbl_7072__004f1ecc + 0x59c0);",
+                  "uVar2 = websGetVar (param_1,\"vpnPwd\", PTR_unicode_gb2_tbl_7072__004f1ecc + 0x59c0);",
+                  "uVar3 = websGetVar (param_1,\"vpnServer\", PTR_unicode_gb2_tbl_7072__004f1ecc + 0x59c0);",
+                  "uVar4 = websGetVar (param_1,\"vpnWanType\", \"0\");",
+                  "uVar5 = websGetVar (param_1,\"dnsAuto\", \"1\");"
+                ],
+                "set_lines": [
+                  "SetValue (\"vpn.cli.l2tpEnable\",\"0\" );"
+                ]
+              },
+              {
+                "name": "FUN_0047b104",
+                "address": "0x47b104",
+                "via_string": "0x4d9f08",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "formSetPPTPClient",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "pcVar1 = (char *)websGetVar (param_1,\"domain\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x61f4);",
+                  "uVar2 = websGetVar (param_1,\"clientMppe\", \"0\");",
+                  "uVar3 = websGetVar (param_1,\"clientMppeOp\", \"128\");",
+                  "pcVar4 = (char *)websGetVar (param_1,\"userName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x61f4);",
+                  "pcVar5 = (char *)websGetVar (param_1,\"password\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x61f4);"
+                ],
+                "set_lines": [
+                  "SetValue (\"vpn.cli.l2tpEnable\", \"0\");",
+                  "SetValue(\"vpn.cli.l2tpEnable\",param_2)"
+                ]
+              },
+              {
+                "name": "FUN_0047ae64",
+                "address": "0x47ae64",
+                "via_string": "0x4d9f08",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "formSetPPTPClient",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [],
+                "request_lines": [],
+                "set_lines": [
+                  "SetValue (\"vpn.cli.l2tpEnable\", \"0\");"
+                ]
+              }
+            ],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        }
+      ],
+      "note": "static evidence only; endpoint can be resolved by dynamic endpoint_for via handler_parents/handler map"
+    },
+    {
+      "function": "form_fast_setting_wifi_set",
+      "address": "0x442148",
+      "entry_role": "handler",
+      "entry_via": "data-table-ref:0x437be0",
+      "endpoint": null,
+      "handler_parents": [],
+      "rule_legacy": {
+        "decision": "keep",
+        "confirmed": false,
+        "keep_count": 1,
+        "review_count": 0,
+        "demoted_count": 6
+      },
+      "rule_main": {
+        "decision": "unresolved",
+        "confirmed": false,
+        "keep_count": 0,
+        "review_count": 0,
+        "demoted_count": 0
+      },
+      "review_candidate": false,
+      "review_reason": "",
+      "request_fields": [
+        "ssid",
+        "wrlPassword",
+        "timeZone",
+        "sys.quickset.cfg",
+        "power",
+        "loginPwd"
+      ],
+      "parent_request_fields": [],
+      "config_fields": [
+        "sys.quickset.cfg",
+        "wlan0_ssid5g_prio"
+      ],
+      "guard_hints": [
+        {
+          "kind": "delimited_sscanf",
+          "segments": 2,
+          "separator": ":",
+          "format": "%[^:]:%s"
+        }
+      ],
+      "chains": [
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "timeZone",
+          "sink": "strcpy",
+          "sink_helper": "FUN_00441f30",
+          "via": "auStack_c",
+          "sink_category": "bof",
+          "argument_index": 1,
+          "is_format_argument": false,
+          "format_arguments": [
+            "&local_14",
+            "auStack_c"
+          ],
+          "capacity_bytes": null,
+          "destination": "local_14",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "memset(auStack_3ec,0,0x40);\u0000memset(acStack_3ac,0,0x40);\u0000memset(acStack_36c,0,0x40);\u0000local_32c[0] = '\\0';\u0000local_32c[1] = '\\0';\u0000local_32c[2] = '\\0';\u0000local_32c[3] = '\\0';\u0000local_328 = 0;\u0000local_324 = 0;\u0000memset(auStack_320,0,0x204);\u0000local_120 = 0"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "timeZone",
+          "sink": "sscanf",
+          "sink_helper": "FUN_00441f30",
+          "via": "pcVar1",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "pcVar1 + 1",
+            "\"%[^:]:%s\"",
+            "auStack_10",
+            "auStack_c"
+          ],
+          "capacity_bytes": null,
+          "destination": "pcVar1",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "memset(auStack_3ec,0,0x40);\u0000memset(acStack_3ac,0,0x40);\u0000memset(acStack_36c,0,0x40);\u0000local_32c[0] = '\\0';\u0000local_32c[1] = '\\0';\u0000local_32c[2] = '\\0';\u0000local_32c[3] = '\\0';\u0000local_328 = 0;\u0000local_324 = 0;\u0000memset(auStack_320,0,0x204);\u0000local_120 = 0"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "timeZone",
+          "sink": "sprintf",
+          "sink_helper": "FUN_00441f30",
+          "via": "local_20",
+          "sink_category": "bof",
+          "argument_index": 2,
+          "is_format_argument": false,
+          "format_arguments": [
+            "local_18",
+            "\"%d\"",
+            "local_20"
+          ],
+          "capacity_bytes": 4,
+          "destination": "local_18",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "memset(auStack_3ec,0,0x40);\u0000memset(acStack_3ac,0,0x40);\u0000memset(acStack_36c,0,0x40);\u0000local_32c[0] = '\\0';\u0000local_32c[1] = '\\0';\u0000local_32c[2] = '\\0';\u0000local_32c[3] = '\\0';\u0000local_328 = 0;\u0000local_324 = 0;\u0000memset(auStack_320,0,0x204);\u0000local_120 = 0"
+        },
+        {
+          "source": "GetValue",
+          "source_kind": "configuration_unverified",
+          "source_param": "sys.quickset.cfg",
+          "sink": "printf",
+          "sink_helper": "form_fast_setting_wifi_set",
+          "via": "local_32c",
+          "sink_category": "bof",
+          "argument_index": 3,
+          "is_format_argument": false,
+          "format_arguments": [
+            "PTR_unicode_gb2_tbl_7072__004f1ecc + 0x57e0",
+            "\"form_fast_setting_wifi_set\"",
+            "0x34c",
+            "local_32c"
+          ],
+          "capacity_bytes": null,
+          "destination": "PTR_unicode_gb2_tbl_7072__004f1ecc",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "void form_fast_setting_wifi_set(undefined4 param_1)\u0000{\u0000char *pcVar1;\u0000int iVar2;\u0000uint local_3f0;\u0000undefined1 auStack_3ec [64];\u0000char acStack_3ac [64];\u0000char acStack_36c [64];\u0000char local_32c [4];\u0000undefined4 local_328;\u0000undefined4 local_324;\u0000undefi"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "power",
+          "sink": "printf",
+          "sink_helper": "FUN_00441b78",
+          "via": "param3",
+          "sink_category": "bof",
+          "argument_index": 3,
+          "is_format_argument": false,
+          "format_arguments": [
+            "PTR_unicode_gb2_tbl_7072__004f1ecc + 0x5674",
+            "\"form_fast_setting_wifi_power\"",
+            "0x2c1",
+            "param3"
+          ],
+          "capacity_bytes": null,
+          "destination": "PTR_unicode_gb2_tbl_7072__004f1ecc",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 local_324;\u0000undefined1 auStack_320 [512];\u0000undefined4 local_120;\u0000char acStack_11c [256];\u0000char local_1c [20];\u0000memset(auStack_3ec,0,0x40);\u0000memset(acStack_3ac,0,0x40);\u0000memset(acStack_36c,0,0x40);\u0000local_32c[0] = '\\0';\u0000local_32c[1] = '\\"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "loginPwd",
+          "sink": "printf",
+          "sink_helper": "FUN_00441d24",
+          "via": "param3",
+          "sink_category": "bof",
+          "argument_index": 3,
+          "is_format_argument": false,
+          "format_arguments": [
+            "PTR_unicode_gb2_tbl_7072__004f1ecc + 0x56ac",
+            "\"form_fast_setting_loginpwd\"",
+            "0x2cf",
+            "param3"
+          ],
+          "capacity_bytes": null,
+          "destination": "PTR_unicode_gb2_tbl_7072__004f1ecc",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 local_328;\u0000undefined4 local_324;\u0000undefined1 auStack_320 [512];\u0000undefined4 local_120;\u0000char acStack_11c [256];\u0000char local_1c [20];\u0000memset(auStack_3ec,0,0x40);\u0000memset(acStack_3ac,0,0x40);\u0000memset(acStack_36c,0,0x40);\u0000local_32c[0] = '"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "timeZone",
+          "sink": "printf",
+          "sink_helper": "FUN_00441f30",
+          "via": "local_18",
+          "sink_category": "bof",
+          "argument_index": 3,
+          "is_format_argument": false,
+          "format_arguments": [
+            "PTR_unicode_gb2_tbl_7072__004f1ecc + 0x5704",
+            "\"form_fast_setting_timezone\"",
+            "0x2fb",
+            "local_18"
+          ],
+          "capacity_bytes": null,
+          "destination": "PTR_unicode_gb2_tbl_7072__004f1ecc",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "memset(auStack_3ec,0,0x40);\u0000memset(acStack_3ac,0,0x40);\u0000memset(acStack_36c,0,0x40);\u0000local_32c[0] = '\\0';\u0000local_32c[1] = '\\0';\u0000local_32c[2] = '\\0';\u0000local_32c[3] = '\\0';\u0000local_328 = 0;\u0000local_324 = 0;\u0000memset(auStack_320,0,0x204);\u0000local_120 = 0"
+        }
+      ],
+      "parent_chains_count": 0,
+      "source_kinds": [
+        "configuration_unverified",
+        "external_input_candidate"
+      ],
+      "external_source": true,
+      "dynamic_queue_recommended": true,
+      "endpoint_status": "missing: needs static route map / dynamic endpoint_for(auto_endpoint) via handler_parents",
+      "config_paths": [
+        {
+          "key": "sys.quickset.cfg",
+          "result": {
+            "tool": "config_write_path",
+            "key": "sys.quickset.cfg",
+            "string_count": 4,
+            "writer_count": 1,
+            "writers": [
+              {
+                "name": "form_fast_setting_wifi_set",
+                "address": "0x442148",
+                "via_string": "0x4d57b4",
+                "role": {
+                  "role": "handler",
+                  "via": "data-table-ref:0x437be0",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": true,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "pcVar1 = (char *)websGetVar (param_1,\"ssid\", PTR_unicode_gb2_tbl_7072__004f1ecc + 0x558c);",
+                  "pcVar1 = (char *)websGetVar (param_1,\"wrlPassword\", PTR_unicode_gb2_tbl_7072__004f1ecc + 0x558c);"
+                ],
+                "set_lines": [
+                  "SetValue (\"sys.quickset.cfg\", \"0\");"
+                ]
+              }
+            ],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        },
+        {
+          "key": "wlan0_ssid5g_prio",
+          "result": {
+            "tool": "config_write_path",
+            "key": "wlan0_ssid5g_prio",
+            "string_count": 3,
+            "writer_count": 1,
+            "writers": [
+              {
+                "name": "FUN_00451df8",
+                "address": "0x451df8",
+                "via_string": "0x4d6a00",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "formWifiBasicSet",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "uVar1 = websGetVar (param_1,\"doubleBand\", \"0\");",
+                  "local_230 = websGetVar (param_1,\"wrlEn\", \"1\");",
+                  "local_234 = websGetVar (param_1,\"wrlEn_5g\", \"1\");",
+                  "local_234 = websGetVar (param_1,\"wrlEn_5g\", \"1\");",
+                  "local_230 = websGetVar (param_1,\"wrlEn_5g\", \"1\");"
+                ],
+                "set_lines": [
+                  "SetValue (\"wlan0_ssid5g_prio\", \"0\");",
+                  "SetValue (\"wlan0_ssid5g_prio\", \"1\");"
+                ]
+              }
+            ],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        }
+      ],
+      "note": "static evidence only; endpoint can be resolved by dynamic endpoint_for via handler_parents/handler map"
+    },
+    {
+      "function": "saveParentControlInfo",
+      "address": "0x475860",
+      "entry_role": "handler",
+      "entry_via": "data-table-ref:0x437be0",
+      "endpoint": null,
+      "handler_parents": [],
+      "rule_legacy": {
+        "decision": "keep",
+        "confirmed": true,
+        "keep_count": 14,
+        "review_count": 0,
+        "demoted_count": 35
+      },
+      "rule_main": {
+        "decision": "keep",
+        "confirmed": true,
+        "keep_count": 11,
+        "review_count": 0,
+        "demoted_count": 31
+      },
+      "review_candidate": false,
+      "review_reason": "",
+      "request_fields": [
+        "deviceId",
+        "deviceName",
+        "time",
+        "urls",
+        "day",
+        "timegroup.id",
+        "parent.control.id"
+      ],
+      "parent_request_fields": [],
+      "config_fields": [
+        "timegroup.id",
+        "parent.control.id"
+      ],
+      "guard_hints": [],
+      "chains": [
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "strcpy",
+          "sink_helper": "saveParentControlInfo",
+          "via": "uVar1",
+          "sink_category": "bof",
+          "argument_index": 1,
+          "is_format_argument": false,
+          "format_arguments": [
+            "iVar3 + 2",
+            "uVar1"
+          ],
+          "capacity_bytes": null,
+          "destination": "iVar3",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "void saveParentControlInfo(undefined4 param_1)\u0000{\u0000undefined4 uVar1;\u0000char *pcVar2;\u0000int iVar3;\u0000int iVar4;\u0000int iVar5;\u0000undefined1 auStack_308 [512];\u0000undefined1 auStack_108 [120];\u0000undefined1 auStack_90 [128];\u0000undefined4 local_10 [2];\u0000memset(auSta"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "strcpy",
+          "sink_helper": "get_parentControl_list_Info",
+          "via": "param_2",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_2 + 2",
+            "uVar1"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_2",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "strcpy",
+          "sink_helper": "get_parentControl_list_Info",
+          "via": "uVar1",
+          "sink_category": "bof",
+          "argument_index": 1,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_2 + 2",
+            "uVar1"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_2",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "if (iVar3 == 0) {\u0000iVar3 = malloc(0x254);\u0000memset(iVar3,0,0x254);\u0000strcpy(iVar3 + 2,uVar1);\u0000uVar1 = malloc(0x254);\u0000memset(uVar1,0,0x254);\u0000SetValue (\"parent.global.en\", \"1\");\u0000SetValue (\"filter.url.en\", \"1\");\u0000SetValue (\"filter.mac.en\", \"1\");\u0000voi"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "strcpy",
+          "sink_helper": "get_parentControl_list_Info",
+          "via": "param_2",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_2 + 0x22",
+            "uVar3"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_2",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "if (iVar3 == 0) {\u0000iVar3 = malloc(0x254);\u0000memset(iVar3,0,0x254);\u0000strcpy(iVar3 + 2,uVar1);\u0000uVar1 = malloc(0x254);\u0000memset(uVar1,0,0x254);\u0000SetValue (\"parent.global.en\", \"1\");\u0000SetValue (\"filter.url.en\", \"1\");\u0000SetValue (\"filter.mac.en\", \"1\");\u0000voi"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "time",
+          "sink": "strcpy",
+          "sink_helper": "get_parentControl_list_Info",
+          "via": "uVar3",
+          "sink_category": "bof",
+          "argument_index": 1,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_2 + 0x22",
+            "uVar3"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_2",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "memset(iVar3,0,0x254);\u0000strcpy(iVar3 + 2,uVar1);\u0000uVar1 = malloc(0x254);\u0000memset(uVar1,0,0x254);\u0000SetValue (\"parent.global.en\", \"1\");\u0000SetValue (\"filter.url.en\", \"1\");\u0000SetValue (\"filter.mac.en\", \"1\");\u0000void get_parentControl_list_Info(undefined4 "
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "time",
+          "sink": "strcpy",
+          "sink_helper": "get_parentControl_list_Info",
+          "via": "param_2",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_2 + 0x50",
+            "uVar5"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_2",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "memset(iVar3,0,0x254);\u0000strcpy(iVar3 + 2,uVar1);\u0000uVar1 = malloc(0x254);\u0000memset(uVar1,0,0x254);\u0000SetValue (\"parent.global.en\", \"1\");\u0000SetValue (\"filter.url.en\", \"1\");\u0000SetValue (\"filter.mac.en\", \"1\");\u0000void get_parentControl_list_Info(undefined4 "
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "urls",
+          "sink": "strcpy",
+          "sink_helper": "get_parentControl_list_Info",
+          "via": "uVar5",
+          "sink_category": "bof",
+          "argument_index": 1,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param_2 + 0x50",
+            "uVar5"
+          ],
+          "capacity_bytes": null,
+          "destination": "param_2",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "uVar1 = malloc(0x254);\u0000memset(uVar1,0,0x254);\u0000SetValue (\"parent.global.en\", \"1\");\u0000SetValue (\"filter.url.en\", \"1\");\u0000SetValue (\"filter.mac.en\", \"1\");\u0000void get_parentControl_list_Info(undefined4 param_1,int param_2)\u0000{\u0000undefined4 uVar1;\u0000undefin"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "strcpy",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "local_22c",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "local_22c + 0x20",
+            "param_3 + 0x50"
+          ],
+          "capacity_bytes": 548,
+          "destination": "local_22c",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "strcpy",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 1,
+          "is_format_argument": false,
+          "format_arguments": [
+            "local_22c + 0x20",
+            "param_3 + 0x50"
+          ],
+          "capacity_bytes": 548,
+          "destination": "local_22c",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "strcpy",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 1,
+          "is_format_argument": false,
+          "format_arguments": [
+            "&local_24c",
+            "param_3 + 0x22"
+          ],
+          "capacity_bytes": null,
+          "destination": "local_24c",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceName",
+          "sink": "sprintf",
+          "sink_helper": "set_device_name",
+          "via": "param_1",
+          "sink_category": "bof",
+          "argument_index": 2,
+          "is_format_argument": false,
+          "format_arguments": [
+            "auStack_15c",
+            "\"%s;1\"",
+            "param_1"
+          ],
+          "capacity_bytes": null,
+          "destination": "auStack_15c",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "if (*pcVar2 != '\\0') {\u0000/* WARNING: Removing unreachable block (ram,0x00471540) */\u0000/* WARNING: Removing unreachable block (ram,0x0047156c) */\u0000/* WARNING: Removing unreachable block (ram,0x004717f4) */\u0000/* WARNING: Removing unreachable block ("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "time",
+          "sink": "sscanf",
+          "sink_helper": "compare_parentcontrol_time",
+          "via": "pcVar1",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "pcVar1",
+            "\"%[^-]-%s\"",
+            "&local_4c",
+            "&local_2c"
+          ],
+          "capacity_bytes": null,
+          "destination": "pcVar1",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "undefined4 compare_parentcontrol_time(undefined4 param_1)\u0000{\u0000char *pcVar1;\u0000undefined4 uVar2;\u0000int iVar3;\u0000undefined4 local_4c;\u0000undefined4 local_48;\u0000undefined4 local_44;\u0000undefined4 local_40;\u0000undefined4 local_3c;\u0000undefined4 local_38;\u0000undefined4 "
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "day",
+          "sink": "sscanf",
+          "sink_helper": "get_parentControl_list_Info",
+          "via": "param0",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "param0",
+            "\"%d,%d,%d,%d,%d,%d,%d\"",
+            "local_24",
+            "local_24 + 1"
+          ],
+          "capacity_bytes": null,
+          "destination": "param0",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "memset(uVar1,0,0x254);\u0000SetValue (\"parent.global.en\", \"1\");\u0000SetValue (\"filter.url.en\", \"1\");\u0000SetValue (\"filter.mac.en\", \"1\");\u0000void get_parentControl_list_Info(undefined4 param_1,int param_2)\u0000{\u0000undefined4 uVar1;\u0000undefined4 uVar2;\u0000undefined4 u"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 2,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_420",
+            "\"%d#%d#%d#%d#%d#%d#%d^%s\"",
+            "(uint)param_3[0x42]",
+            "(uint)param_3[0x43]"
+          ],
+          "capacity_bytes": 64,
+          "destination": "acStack_420",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 3,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_420",
+            "\"%d#%d#%d#%d#%d#%d#%d^%s\"",
+            "(uint)param_3[0x42]",
+            "(uint)param_3[0x43]"
+          ],
+          "capacity_bytes": 64,
+          "destination": "acStack_420",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 4,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_420",
+            "\"%d#%d#%d#%d#%d#%d#%d^%s\"",
+            "(uint)param_3[0x42]",
+            "(uint)param_3[0x43]"
+          ],
+          "capacity_bytes": 64,
+          "destination": "acStack_420",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 5,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_420",
+            "\"%d#%d#%d#%d#%d#%d#%d^%s\"",
+            "(uint)param_3[0x42]",
+            "(uint)param_3[0x43]"
+          ],
+          "capacity_bytes": 64,
+          "destination": "acStack_420",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 6,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_420",
+            "\"%d#%d#%d#%d#%d#%d#%d^%s\"",
+            "(uint)param_3[0x42]",
+            "(uint)param_3[0x43]"
+          ],
+          "capacity_bytes": 64,
+          "destination": "acStack_420",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 7,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_420",
+            "\"%d#%d#%d#%d#%d#%d#%d^%s\"",
+            "(uint)param_3[0x42]",
+            "(uint)param_3[0x43]"
+          ],
+          "capacity_bytes": 64,
+          "destination": "acStack_420",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 8,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_420",
+            "\"%d#%d#%d#%d#%d#%d#%d^%s\"",
+            "(uint)param_3[0x42]",
+            "(uint)param_3[0x43]"
+          ],
+          "capacity_bytes": 64,
+          "destination": "acStack_420",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 9,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_420",
+            "\"%d#%d#%d#%d#%d#%d#%d^%s\"",
+            "(uint)param_3[0x42]",
+            "(uint)param_3[0x43]"
+          ],
+          "capacity_bytes": 64,
+          "destination": "acStack_420",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "bVar1",
+          "sink_category": "bof",
+          "argument_index": 2,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)bVar1",
+            "(uint)bVar2"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "bVar2",
+          "sink_category": "bof",
+          "argument_index": 3,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)bVar1",
+            "(uint)bVar2"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "local_22c",
+          "sink_category": "bof",
+          "argument_index": 4,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)bVar1",
+            "(uint)bVar2"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "acStack_420",
+          "sink_category": "bof",
+          "argument_index": 5,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)bVar1",
+            "(uint)bVar2"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "local_22c",
+          "sink_category": "bof",
+          "argument_index": 7,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)bVar1",
+            "(uint)bVar2"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "bVar3",
+          "sink_category": "bof",
+          "argument_index": 8,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)bVar1",
+            "(uint)bVar2"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "bVar4",
+          "sink_category": "bof",
+          "argument_index": 9,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)bVar1",
+            "(uint)bVar2"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "GetValue",
+          "source_kind": "configuration_unverified",
+          "source_param": "timegroup.id",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "acStack_620",
+          "sink_category": "bof",
+          "argument_index": 2,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_2cc",
+            "\"%s,%d\"",
+            "acStack_620",
+            "local_a6c"
+          ],
+          "capacity_bytes": 128,
+          "destination": "acStack_2cc",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "void setparentcontrolinfo(int param_1,int param_2,byte *param_3)\u0000{\u0000byte bVar1;\u0000byte bVar2;\u0000byte bVar3;\u0000byte bVar4;\u0000int iVar5;\u0000int local_a6c;\u0000int local_a64;\u0000char acStack_a60 [64];\u0000char acStack_a20 [1024];\u0000char acStack_620 [512];\u0000char acStack"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "acStack_a20",
+          "sink_category": "bof",
+          "argument_index": 0,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)bVar1",
+            "(uint)bVar2"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "bVar1",
+          "sink_category": "bof",
+          "argument_index": 2,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)bVar1",
+            "(uint)bVar2"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "bVar2",
+          "sink_category": "bof",
+          "argument_index": 3,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)bVar1",
+            "(uint)bVar2"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "local_22c",
+          "sink_category": "bof",
+          "argument_index": 4,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)bVar1",
+            "(uint)bVar2"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "acStack_420",
+          "sink_category": "bof",
+          "argument_index": 5,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)bVar1",
+            "(uint)bVar2"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "local_22c",
+          "sink_category": "bof",
+          "argument_index": 7,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)bVar1",
+            "(uint)bVar2"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "bVar3",
+          "sink_category": "bof",
+          "argument_index": 8,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)bVar1",
+            "(uint)bVar2"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "bVar4",
+          "sink_category": "bof",
+          "argument_index": 9,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)bVar1",
+            "(uint)bVar2"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 2,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)*param_3",
+            "(uint)param_3[1]"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 3,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)*param_3",
+            "(uint)param_3[1]"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 4,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)*param_3",
+            "(uint)param_3[1]"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "acStack_420",
+          "sink_category": "bof",
+          "argument_index": 5,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)*param_3",
+            "(uint)param_3[1]"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 7,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)*param_3",
+            "(uint)param_3[1]"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 8,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)*param_3",
+            "(uint)param_3[1]"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "sprintf",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 9,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_a20",
+            "\"%d;%d;%s;%s;%d;%s;%d;%d\"",
+            "(uint)*param_3",
+            "(uint)param_3[1]"
+          ],
+          "capacity_bytes": 1024,
+          "destination": "acStack_a20",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "GetValue",
+          "source_kind": "configuration_unverified",
+          "source_param": "parent.control.id",
+          "sink": "sprintf",
+          "sink_helper": "set_parentControl_list_Info",
+          "via": "acStack_288",
+          "sink_category": "bof",
+          "argument_index": 2,
+          "is_format_argument": false,
+          "format_arguments": [
+            "acStack_88",
+            "\"%s,%d\"",
+            "acStack_288",
+            "local_290"
+          ],
+          "capacity_bytes": 128,
+          "destination": "acStack_88",
+          "length_expression": "",
+          "unbounded_sink": true,
+          "sink_verified": true,
+          "guard_excerpt": "local_10[0] = 0;\u0000uVar1 = websGetVar (param_1,\"deviceId\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {"
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "strncpy",
+          "sink_helper": "setparentcontrolinfo",
+          "via": "param_3",
+          "sink_category": "bof",
+          "argument_index": 1,
+          "is_format_argument": false,
+          "format_arguments": [
+            "local_22c",
+            "param_3 + 2",
+            "0x20"
+          ],
+          "capacity_bytes": 548,
+          "destination": "local_22c",
+          "length_expression": "0x20",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000set_device_name(pcVar2,uVar1);\u0000}\u0000iVar3 = compare_parentcontrol_time(param_1);\u0000if (iVar3 == 0) {\u0000iVar3 = malloc("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceName",
+          "sink": "printf",
+          "sink_helper": "set_device_name",
+          "via": "param_1",
+          "sink_category": "bof",
+          "argument_index": 7,
+          "is_format_argument": false,
+          "format_arguments": [
+            "\".tun6to4.localip\" + -28000",
+            "*(undefined4 *)(PTR_DAT_004f1ec4 + 0x1aec)",
+            "\"cgi\"",
+            "\"set_device_name\""
+          ],
+          "capacity_bytes": null,
+          "destination": "tun6to4",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "if (*pcVar2 != '\\0') {\u0000/* WARNING: Removing unreachable block (ram,0x00471540) */\u0000/* WARNING: Removing unreachable block (ram,0x0047156c) */\u0000/* WARNING: Removing unreachable block (ram,0x004717f4) */\u0000/* WARNING: Removing unreachable block ("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceName",
+          "sink": "printf",
+          "sink_helper": "set_device_name",
+          "via": "param_1",
+          "sink_category": "bof",
+          "argument_index": 6,
+          "is_format_argument": false,
+          "format_arguments": [
+            "PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x6d14",
+            "*(undefined4 *)(PTR_DAT_004f1ec4 + 0x1aec)",
+            "\"cgi\"",
+            "\"set_device_name\""
+          ],
+          "capacity_bytes": null,
+          "destination": "PTR_s__tun6to4_localip_004dfffc_4_004f269c",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "if (*pcVar2 != '\\0') {\u0000/* WARNING: Removing unreachable block (ram,0x00471540) */\u0000/* WARNING: Removing unreachable block (ram,0x0047156c) */\u0000/* WARNING: Removing unreachable block (ram,0x004717f4) */\u0000/* WARNING: Removing unreachable block ("
+        },
+        {
+          "source": "websGetVar",
+          "source_kind": "external_input_candidate",
+          "source_param": "deviceId",
+          "sink": "printf",
+          "sink_helper": "set_device_name",
+          "via": "param_2",
+          "sink_category": "bof",
+          "argument_index": 7,
+          "is_format_argument": false,
+          "format_arguments": [
+            "PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x6d14",
+            "*(undefined4 *)(PTR_DAT_004f1ec4 + 0x1aec)",
+            "\"cgi\"",
+            "\"set_device_name\""
+          ],
+          "capacity_bytes": null,
+          "destination": "PTR_s__tun6to4_localip_004dfffc_4_004f269c",
+          "length_expression": "",
+          "unbounded_sink": false,
+          "sink_verified": true,
+          "guard_excerpt": "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);\u0000if (*pcVar2 != '\\0') {\u0000/* WARNING: Removing unreachable block (ram,0x00471540) */\u0000/* WARNING: Removing unreachable block (ram,0x004715"
+        }
+      ],
+      "parent_chains_count": 0,
+      "source_kinds": [
+        "configuration_unverified",
+        "external_input_candidate"
+      ],
+      "external_source": true,
+      "dynamic_queue_recommended": true,
+      "endpoint_status": "missing: needs static route map / dynamic endpoint_for(auto_endpoint) via handler_parents",
+      "config_paths": [
+        {
+          "key": "timegroup.id",
+          "result": {
+            "tool": "config_write_path",
+            "key": "timegroup.id",
+            "string_count": 1,
+            "writer_count": 1,
+            "writers": [
+              {
+                "name": "setparentcontrolinfo",
+                "address": "0x473e20",
+                "via_string": "0x4d99c8",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "saveParentControlInfo",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [],
+                "request_lines": [],
+                "set_lines": [
+                  "SetValue (\"timegroup.id\", \"1\");",
+                  "SetValue (\"timegroup.id\",acStack_2cc);"
+                ]
+              }
+            ],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        },
+        {
+          "key": "parent.control.id",
+          "result": {
+            "tool": "config_write_path",
+            "key": "parent.control.id",
+            "string_count": 2,
+            "writer_count": 2,
+            "writers": [
+              {
+                "name": "saveParentControlInfo",
+                "address": "0x475860",
+                "via_string": "0x4d9914",
+                "role": {
+                  "role": "handler",
+                  "via": "data-table-ref:0x437be0",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": true,
+                "request_apis": [
+                  "websGetVar"
+                ],
+                "request_lines": [
+                  "uVar1 = websGetVar (param_1,\"deviceId\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);",
+                  "pcVar2 = (char *)websGetVar (param_1,\"deviceName\", PTR_s__tun6to4_localip_004dfffc_4_004f269c + -0x66d4);"
+                ],
+                "set_lines": [
+                  "SetValue (\"parent.control.id\", \"1\");"
+                ]
+              },
+              {
+                "name": "set_parentControl_list_Info",
+                "address": "0x4756d4",
+                "via_string": "0x4d9914",
+                "role": {
+                  "role": "handler_callee",
+                  "via": "saveParentControlInfo",
+                  "confidence": "medium",
+                  "strategy": "ghidra-data-table"
+                },
+                "is_handler": false,
+                "request_apis": [],
+                "request_lines": [],
+                "set_lines": [
+                  "SetValue (\"parent.control.id\",acStack_88);"
+                ]
+              }
+            ],
+            "note": "writers contain writer_api(key, ...) in a function reached from the exact key string; entry_role/request_lines are evidence hints, confirm request -> value -> setter flow"
+          }
+        }
+      ],
+      "note": "static evidence only; endpoint can be resolved by dynamic endpoint_for via handler_parents/handler map"
+    }
+  ]
+}
