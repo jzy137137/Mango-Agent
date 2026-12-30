@@ -4,6 +4,11 @@
 `LD_PRELOAD` 能让 AC15 accepted；这一轮把它接入 `AutoRepairLoop` 的确定性
 修复路径，并在真实 AC15 adapter 上端到端验证。
 
+> 后续更新（Round 18）：用该 accepted adapter 对 32 个 AC15 static reports
+> 跑了 runtime-assisted dynamic：32 records / 8 positive，140/140 请求身份
+> 收据 verified；不是 strict benchmark。见
+> `docs/2026-12-30-AC15-Runtime-Assisted-Dynamic.md`。
+
 ## 这轮改了什么
 
 ### 1. runtime-probe 接受现有 `nvram` 资产名
@@ -97,7 +102,8 @@ matched_count = 1
 - host assets 来自 `data/service-profiles/ac15-httpd.assets` 的 Tenda NVRAM
   shim 与 NVRAM 数据；
 - 结果依赖显式 `MANGO_PROBE_ASSET_ROOTS`；
-- 只证明 adapter accepted，尚未进入 dynamic verdict；
+- Round 17 当时只证明 adapter accepted，尚未进入 dynamic verdict；Round 18
+  已运行 32 reports 的 runtime-assisted dynamic；
 - 没有改动 AC15 静态 reports 或 truth，也没有新的 recall/precision 结论。
 
 它证明了 FirmCure 的确定性运行时接管路径可以在**不调用 LLM**的情况下，

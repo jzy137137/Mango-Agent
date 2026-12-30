@@ -58,6 +58,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | AC15 strict wait 控制 | v4 最终 adapter 在干净副本上 30s/60s 仍在 `wait_port` 失败；cfmd 反复 segv/reboot；无新 accepted/dynamic verdict |
 | AC15 NVRAM runtime 注入 | 仅 shim/NVRAM 数据/LD_PRELOAD 为 runtime-assisted；三变体中只有 shim+非空 NVRAM 数据 accepted（1.96s），不是 strict profile-less |
 | AC15 自动 runtime asset 修复 | v4 最终 adapter 第 1 轮失败，runtime probe 后确定性注入并第 2 轮 accepted（25.6s，未调用 LLM）；runtime-assisted |
+| AC15 runtime-assisted dynamic | 32 records / 8 positive；140/140 请求 identity 收据 verified；truth 32 tested / 8 found（25%，仅上下文）；不是 strict benchmark |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Round12.md`（当前重跑）和
 `docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`（上次基线）。M32 case 初次失败是
@@ -377,10 +378,27 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
   - loop 2 轮，25.6s，`llm_called=false`，service identity verified；
 - 这是 runtime-assisted：依赖显式 `MANGO_PROBE_ASSET_ROOTS` 和
   `data/service-profiles/ac15-httpd.assets` 资产；不是 strict profile-less；
-  尚未进入 dynamic verdict；
+  Round 17 当时尚未进入 dynamic verdict；Round 18 已继续运行（见下节）；
 - 全量 862/OK（skipped=8），VM 定向 174/OK；6 case 仍是 Round 12 的 21/22。
 
 详见 `docs/2026-12-30-AC15-Runtime-Asset-Intervention.md`。
+
+## 2026-12-30 AC15：runtime-assisted dynamic
+
+- 用 Round 17 的 accepted adapter 对 32 个 static reports 直接运行
+  `run_new_firmware_live`；support profile 关闭、coverage feedback 关闭、
+  service identity 记录开启、gate 关闭；
+- 结果：32 records / 8 positive；动态 verdict 合计 8 crash、29 unverified、
+  17 no-crash、0 confirmed；发生 8 次 service restart；
+- 140 条请求全部有 `service_identity` 收据且 `verified=true`；
+- 以 `data/truth-ac15.json` 作上下文对照：35 truth 中 tested 32、found 8、
+  missed 24、untested 3；runtime-assisted recall on tested = 25%；
+- 这是 runtime-assisted，不是 strict profile-less；动态 run 的
+  `run_conditions` 仍有若干 inputs/runtime 字段 missing，不能判为
+  `same_verified`；没有 precision（无负例 truth）；
+- 6 case 仍是 Round 12 的 21/22；全量测试仍为 862/OK，VM 定向 174/OK。
+
+详见 `docs/2026-12-30-AC15-Runtime-Assisted-Dynamic.md`。
 
 ## 仍未完成
 
@@ -389,8 +407,8 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 - true-strict AC18 仍比旧 profile-assisted baseline 少 3 个 truth；这 3 个和
   其余漏报需要继续做通用静态/动态增强；
 - 负例 truth 集 → 实际 precision；
-- 继续在 runtime-assisted AC15 上跑 dynamic，并确保所有 assisted/严格口径
-  在结果中持续可审计；最终 strict 新固件验收仍未完成；
+- 把 runtime-assisted AC15 的接受与 dynamic 纳入完整 pipeline 复现，并继续
+  推进最终 strict 新固件验收；
 - M60 等需要专门认证/服务 harness 的固件通用化；
 - 把 TinyEMU 参考板接入产品入口，并扩展到目标固件的 tier B 内核/设备层；
 - 更多架构的 caller/字段采集和更多完全未分析的固件。

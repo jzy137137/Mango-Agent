@@ -6,6 +6,9 @@
 > 后续更新（Round 17）：已把该注入接入 `AutoRepairLoop` 的确定性 runtime
 > asset 路径；真实 AC15 v4 adapter 第一轮失败后自动注入、第二轮 accepted，
 > 未调用 LLM。见 `docs/2026-12-30-AC15-Runtime-Asset-Intervention.md`。
+> Round 18 已用该 adapter 在 32 个 reports 上运行 runtime-assisted dynamic：
+> 32 records / 8 positive，140/140 请求身份收据 verified。见
+> `docs/2026-12-30-AC15-Runtime-Assisted-Dynamic.md`。
 
 ## 结论先行
 
