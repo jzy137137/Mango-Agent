@@ -12,7 +12,7 @@ caveat 的结果写成“完全通用”或“fresh discovery 全链路完成”
 | ASUS RT-AX86U Pro 动态只读验收 | 1 dynamic record / 1 positive；control 与 crash 请求 identity 2/2 verified；6.1s | **strict profile-less 动态阶段**；**adapter 复用**此前 blind accepted，不是本轮 fresh discovery |
 | 6 case 最终回归 | 第二次完整串行运行 **21/22（95.45%）**，6 个 case 均在本次首轮完成，仅漏 `sub_40f700`；首次完整运行 16/22 | **非 strict**；首次 DIR-816L 0/6 no-listener，清理后单 case 重跑 5/6；首次 flake 保留披露 |
 | FirmAgent 真实 qemu 多代 corpus | AC15 `formSetCfm` 2048B 真实 seed：base no-crash、36 次尝试（gen1=32、gen2=4）、36/36 ok、corpus=2、gen1 `type:array` 新增 14 PCs；positive=false | **runtime-assisted（shim/NVRAM/cfmd）非 strict**；真实 multi-generation 已跑通，但无新的 crash/positive |
-| fwmap 条件等价性 | canonical 新增 `init_probe` 的 timeout/settle/max_commands/wait_timeout；runner CLI、local pipeline API、pipeline CLI 本地模式透传；SSH 自定义参数显式报错；不同配置 digest 不同，legacy 缺失报 unknown | 修复 probe 参数未进入 digest 的可比性漏洞；SSH 内部透传与 log capture 仍待补 |
+| fwmap 条件等价性 | canonical 新增 `init_probe` 的 timeout/settle/max_commands/wait_timeout；runner CLI、local pipeline API、pipeline CLI local/SSH 透传，SSH 结果写入实际 canonical；不同配置 digest 不同，legacy 缺失报 unknown | 修复 probe 参数未进入 digest 的可比性漏洞；SSH wrapper timeout 与 capture_log 仍待补 |
 | 自动化测试 | Windows `Ran 884 tests / OK (skipped=8)`；VM `Ran 884 tests / OK (skipped=2)` | 两台环境全量通过；VM 的 2 个 skip 含 Windows-only DPAPI 测试 |
 
 ## 1. AC15：认证前置请求重放修复
@@ -156,11 +156,11 @@ verdict，不等于已确认可利用漏洞。
   missing/unknown，不伪造相同；
 - `new_firmware_runner.run_new_firmware_with_repair` 和
   `run_local_pipeline` 透传四个参数，`new_firmware_runner` CLI 新增对应参数；
-  `new_firmware_pipeline` CLI 本地模式也新增四个参数，SSH 模式下自定义参数
-  显式报错；
-- 新增测试覆盖 digest 差异、missing/unknown、runner/pipeline 透传和本地 CLI；
-  Windows 与 VM 全量均为 884 tests OK；
-- 仍未覆盖 SSH pipeline 内部透传，以及当前不存在的独立
+  `new_firmware_pipeline` CLI local/SSH 均支持四个参数，SSH 结果覆盖为实际
+  canonical 值；remote helper 新增 `--timeout` 透传，wrapper timeout 保留 180s；
+- 新增测试覆盖 digest 差异、missing/unknown、runner/pipeline 透传、local/SSH
+  CLI 与 SSH conditions；Windows 与 VM 全量均为 884 tests OK；
+- 仍未覆盖 SSH wrapper timeout 的 canonical 字段，以及当前不存在的独立
   `capture_log` 配置；详见
   `docs/2026-12-30-Conditions-InitProbe-Equivalence.md`。
 
@@ -170,8 +170,8 @@ verdict，不等于已确认可利用漏洞。
 - VM 全量：`Ran 884 tests / OK (skipped=2)`（Round 26 补齐 VM 测试资产后为
   880；Round 28 新增两个 conditions 测试后为 882；Round 29 新增 CLI 测试后为
   884）；Windows-only DPAPI 测试在非 Windows 平台显式 skip；
-- 日志：`docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round29.log`、
-  `.../vm-full-tests-round29.log`（历史 round26/28 与 `vm-final-tests.log` 保留）；
+- 日志：`docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round30.log`、
+  `.../vm-full-tests-round30.log`（历史 round26/28/29 与 `vm-final-tests.log` 保留）；
 - 冲刺期间关键提交（截至本报告生成前）：
   - `4ee37b9` fix: restart accepted service in local dynamic loop
   - `3df823a` feat: verify AC15 full pipeline and audit runtime assistance
@@ -183,8 +183,9 @@ verdict，不等于已确认可利用漏洞。
   - `8b8d744` test: run full VM suite with Windows-only credential skip
   - `28dd204` test: record real AC15 multi-generation FirmAgent corpus
   - `a3ed877` fix: record init probe settings in run conditions
+  - `f937448` feat: forward init probe settings through pipeline CLI
   - Round 26/27 的测试、FirmAgent corpus 脚本、报告与证据随本报告一并提交；
-    Round 28/29 的条件等价性改动与 884 测试证据随本报告一并提交。
+    Round 28/29/30 的条件等价性改动与 884 测试证据随本报告一并提交。
 
 ## 仍待完成
 
@@ -198,7 +199,7 @@ verdict，不等于已确认可利用漏洞。
   flake，验证重复稳定性，同时继续处理 `sub_40f700` 漏报；
 - FirmAgent 真实多代 corpus 已跑通（AC15 formSetCfm，无 crash）；仍需真实
   corpus crash/positive、协议变异扩展、edge coverage 与 LLM taint/PoC 闭环；
-- fwmap conditions 已记录 init probe 四参数；仍需 SSH 内部透传与
+- fwmap conditions 已记录 init probe 四参数；仍需 SSH wrapper timeout 与
   capture_log 等剩余运行参数的 canonical 覆盖；
 - 负例 truth 集与 precision；AC20/DIR-615/DIR-825/M32 的 strict 重新验证；
   M60 等认证/服务 harness 通用化；TinyEMU 参考板接入产品入口；更多架构

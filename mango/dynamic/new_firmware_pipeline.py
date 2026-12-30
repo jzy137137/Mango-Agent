@@ -800,6 +800,7 @@ def _make_remote_attempt(remote, *, remote_rootfs, remote_repo, password,
 
 def _make_remote_init_probe(remote, *, remote_rootfs, remote_repo, password,
                             timeout=180, settle=2.0, max_commands=8,
+                            probe_timeout=8.0,
                             log=print):
     """Return an AutoRepairLoop probe callback that runs on the VM."""
     def probe(wait_for=None, wait_timeout=20.0):
@@ -828,6 +829,7 @@ def _make_remote_init_probe(remote, *, remote_rootfs, remote_repo, password,
             " timeout " + str(int(timeout)) +
             " python3 -B -m mango.dynamic.init_runtime" +
             " --rootfs " + shlex.quote(remote_rootfs) +
+            " --timeout " + str(float(probe_timeout)) +
             " --settle " + str(float(settle)) +
             " --max-commands " + str(int(max_commands)) +
             wait_text +
@@ -956,7 +958,12 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
                      auto_hints_enabled=True, log=print,
                      use_support_profile=True, use_runtime_profiles=True,
                      coverage_feedback=True, init_runtime_probe=True,
-                     init_probe_timeout=180, firmagent_assist=False,
+                     init_probe_timeout=8.0,
+                     init_probe_wrapper_timeout=180,
+                     init_probe_settle=2.0,
+                     init_probe_max_commands=8,
+                     init_probe_wait_timeout=20.0,
+                     firmagent_assist=False,
                      firmagent_assist_max_folders=2,
                      firmagent_assist_max_candidates=2,
                      firmagent_assist_include_taint=True,
@@ -1029,12 +1036,18 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
     if init_runtime_probe:
         init_probe_fn = _make_remote_init_probe(
             remote, remote_rootfs=remote_rootfs, remote_repo=remote_repo,
-            password=sudo_password, timeout=init_probe_timeout, log=log)
+            password=sudo_password, timeout=init_probe_wrapper_timeout,
+            settle=init_probe_settle, max_commands=init_probe_max_commands,
+            probe_timeout=init_probe_timeout, log=log)
     loop = AutoRepairLoop(
         remote_rootfs, staged, proposed, chat, max_rounds=max_rounds,
         max_tokens=repair_max_tokens, log=log, attempt_fn=prepared,
         acceptance=acceptance, probe_rootfs=rootfs,
         init_runtime_probe=init_runtime_probe, init_probe_fn=init_probe_fn,
+        init_probe_timeout=init_probe_timeout,
+        init_probe_settle=init_probe_settle,
+        init_probe_max_commands=init_probe_max_commands,
+        init_probe_wait_timeout=init_probe_wait_timeout,
         service_binaries=runner.service_binary_paths(remote_rootfs, binary))
     repaired = loop.run()
     _write_json(outdir / "repair.json", repaired)
@@ -1095,6 +1108,14 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
         "auto_hints_used": bool(hints_source),
         "init_runtime_probe_enabled": bool(init_runtime_probe),
     }
+    if isinstance(result.get("run_conditions"), dict):
+        canonical = result["run_conditions"].setdefault("canonical", {})
+        canonical["init_probe"] = {
+            "timeout": init_probe_timeout,
+            "settle": init_probe_settle,
+            "max_commands": init_probe_max_commands,
+            "wait_timeout": init_probe_wait_timeout,
+        }
     _finalize_conditions(result)
     result["rootfs_preflight"] = preflight
     _write_json(outdir / "result.json", result)
@@ -1141,16 +1162,16 @@ def main(argv=None):
     p.add_argument("--no-init-runtime-probe", action="store_true",
                    help="disable the Firmwell-style init probe after adapter failures")
     p.add_argument("--init-probe-timeout", type=float, default=None,
-                   help="local mode: init probe process timeout in seconds "
+                   help="init probe process timeout in seconds "
                         "(default 8.0)")
     p.add_argument("--init-probe-settle", type=float, default=None,
-                   help="local mode: init probe settle window in seconds "
+                   help="init probe settle window in seconds "
                         "(default 2.0)")
     p.add_argument("--init-probe-max-commands", type=int, default=None,
-                   help="local mode: maximum init commands to replay "
+                   help="maximum init commands to replay "
                         "(default 8)")
     p.add_argument("--init-probe-wait-timeout", type=float, default=None,
-                   help="local mode: target wait timeout in seconds "
+                   help="target wait timeout in seconds "
                         "(default 20.0)")
     p.add_argument("--service-identity-gate", action="store_true",
                    help="block each dynamic request unless the listener matches expected services")
@@ -1195,14 +1216,12 @@ def main(argv=None):
         ("init_probe_max_commands", "init_probe_max_commands", "max_commands"),
         ("init_probe_wait_timeout", "init_probe_wait_timeout", "wait_timeout"),
     )
-    provided_probe = [
-        name for name, _keyword, _key in probe_args
-        if getattr(args, name) is not None
-    ]
+    for name, keyword, default_key in probe_args:
+        value = getattr(args, name)
+        if value is None:
+            value = run_conditions.INIT_PROBE_DEFAULTS[default_key]
+        common[keyword] = value
     if args.ssh_target:
-        if provided_probe:
-            p.error("--init-probe-* options are currently supported only "
-                    "for the local pipeline, not --ssh-target")
         result = run_ssh_pipeline(
             args.rootfs, args.remote_rootfs or args.rootfs, args.reports,
             args.binary, args.config, outdir=args.outdir,
@@ -1212,15 +1231,9 @@ def main(argv=None):
             attempt_timeout=args.attempt_timeout,
             dynamic_timeout=args.dynamic_timeout, **common)
     else:
-        local_common = dict(common)
-        for name, keyword, default_key in probe_args:
-            value = getattr(args, name)
-            if value is None:
-                value = run_conditions.INIT_PROBE_DEFAULTS[default_key]
-            local_common[keyword] = value
         result = run_local_pipeline(
             args.rootfs, args.reports, args.binary, args.config,
-            outdir=args.outdir, **local_common)
+            outdir=args.outdir, **common)
     print("=" * 64)
     print(f"stage: {result.get('stage')}  records: {result.get('record_count')}  "
           f"positive: {result.get('positive_count')}")

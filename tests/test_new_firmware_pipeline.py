@@ -1,6 +1,4 @@
 import base64
-import contextlib
-import io
 import json
 import shlex
 import tempfile
@@ -465,7 +463,18 @@ class FakeRemote:
             return 0, json.dumps({
                 "stage": "dynamic_done", "record_count": 1,
                 "positive_count": 0, "records": [],
-                "positive_functions": [], "note": "discovery only"}), ""
+                "positive_functions": [], "note": "discovery only",
+                "run_conditions": {
+                    "schema": "mango-run-conditions/1",
+                    "canonical": {
+                        "tier": "qemu-user-chroot", "arch": "arm",
+                        "binary_sha256": "abc", "adapter_sha256": "",
+                        "service": {"host": "127.0.0.1", "port": 80},
+                        "dynamic": {}, "auth": {}, "runtime": {},
+                        "init_probe": {}, "inputs": {},
+                    },
+                    "digest": "old", "missing": [],
+                }}), ""
         if "cat /tmp/mango-new-firmware-adapter-result.json" in script:
             return 0, json.dumps({"status": "accepted", "history": []}), ""
         return 0, "", ""
@@ -504,7 +513,9 @@ class TestSSHPipeline(unittest.TestCase):
                     "/remote/reports", "/remote/rootfs/httpd", str(cfg),
                     outdir=str(tmp / "out"), ssh_target="u@host",
                     remote_repo="/remote/repo", sudo_password="pw",
-                    acceptance=acceptance, hints=[], chat=object())
+                    acceptance=acceptance, hints=[], chat=object(),
+                    init_probe_timeout=3.5, init_probe_settle=0.25,
+                    init_probe_max_commands=3, init_probe_wait_timeout=7.0)
 
             self.assertEqual(result["stage"], "dynamic_done")
             self.assertEqual(result["pipeline"]["mode"], "ssh")
@@ -517,6 +528,18 @@ class TestSSHPipeline(unittest.TestCase):
             self.assertTrue(callable(captured["loop_kw"]["init_probe_fn"]))
             self.assertEqual(captured["loop_kw"]["service_binaries"],
                              ["/httpd"])
+            self.assertEqual(captured["loop_kw"]["init_probe_timeout"], 3.5)
+            self.assertEqual(captured["loop_kw"]["init_probe_settle"], 0.25)
+            self.assertEqual(captured["loop_kw"]["init_probe_max_commands"], 3)
+            self.assertEqual(
+                captured["loop_kw"]["init_probe_wait_timeout"], 7.0)
+            self.assertEqual(
+                result["run_conditions"]["canonical"]["init_probe"], {
+                    "timeout": 3.5,
+                    "settle": 0.25,
+                    "max_commands": 3,
+                    "wait_timeout": 7.0,
+                })
             self.assertTrue(any(
                 "mango.dynamic.new_firmware_runner" in s and
                 "/remote/rootfs" in s and "--assume-live" in s
@@ -564,6 +587,7 @@ class TestSSHPipeline(unittest.TestCase):
         probe = pipeline._make_remote_init_probe(
             remote, remote_rootfs="/remote/rootfs",
             remote_repo="/remote/repo", password="pw",
+            timeout=180, settle=0.5, max_commands=4, probe_timeout=3.5,
             log=lambda *a: None)
         result = probe(
             wait_for=[{"kind": "port", "port": 8080,
@@ -579,6 +603,9 @@ class TestSSHPipeline(unittest.TestCase):
         self.assertIn("--wait-host 192.168.0.1", joined)
         self.assertIn("--wait-timeout 7.5", joined)
         self.assertIn("--wait-binary /usr/sbin/httpd", joined)
+        self.assertIn("--timeout 3.5", joined)
+        self.assertIn("--settle 0.5", joined)
+        self.assertIn("--max-commands 4", joined)
 
     def test_remote_attempt_runs_adapter_executor_with_snapshot(self):
         fake_remote = FakeRemote()
@@ -664,17 +691,31 @@ class TestRemoteDynamicFailure(unittest.TestCase):
         self.assertEqual(captured["init_probe_max_commands"], 4)
         self.assertEqual(captured["init_probe_wait_timeout"], 9.0)
 
-    def test_ssh_cli_rejects_custom_init_probe_settings(self):
-        with patch.object(pipeline, "run_ssh_pipeline",
-                          side_effect=AssertionError("ssh not expected")):
-            with contextlib.redirect_stderr(io.StringIO()), \
-                    self.assertRaises(SystemExit) as caught:
-                pipeline.main([
-                    "--rootfs", "/r", "--reports", "/reports",
-                    "--binary", "/httpd", "--config", "/config.json",
-                    "--ssh-target", "user@host", "--init-probe-settle", "0.5",
-                ])
-        self.assertEqual(caught.exception.code, 2)
+    def test_ssh_cli_forwards_custom_init_probe_settings(self):
+        captured = {}
+
+        def fake_ssh(*args, **kwargs):
+            captured.update(kwargs)
+            return {"stage": "dynamic_done", "record_count": 0,
+                    "positive_count": 0}
+
+        with patch.object(pipeline, "run_ssh_pipeline", fake_ssh), \
+                patch.object(pipeline, "run_local_pipeline",
+                             side_effect=AssertionError("local not expected")):
+            code = pipeline.main([
+                "--rootfs", "/r", "--reports", "/reports",
+                "--binary", "/httpd", "--config", "/config.json",
+                "--ssh-target", "user@host",
+                "--init-probe-timeout", "3.5",
+                "--init-probe-settle", "0.5",
+                "--init-probe-max-commands", "4",
+                "--init-probe-wait-timeout", "9.0",
+            ])
+        self.assertEqual(code, 0)
+        self.assertEqual(captured["init_probe_timeout"], 3.5)
+        self.assertEqual(captured["init_probe_settle"], 0.5)
+        self.assertEqual(captured["init_probe_max_commands"], 4)
+        self.assertEqual(captured["init_probe_wait_timeout"], 9.0)
 
 
 if __name__ == "__main__":
