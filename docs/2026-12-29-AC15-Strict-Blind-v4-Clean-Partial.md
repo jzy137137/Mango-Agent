@@ -5,6 +5,9 @@
 > Round 14 后续控制：直接用本页的最终修复 adapter 在干净副本上把 wait timeout
 > 放到 30s 和 60s 仍失败；cfmd 反复 segv/reboot，30s 日志约 164MB，60s 后
 > 无 port 80 listener。见 `docs/2026-12-29-AC15-Strict-Wait30-60-Control.md`。
+> Round 16 进一步注入 Tenda NVRAM shim + 非空 NVRAM 数据 + `LD_PRELOAD`
+> 后 accepted（runtime-assisted；shim only / empty nvram 仍失败）。见
+> `docs/2026-12-30-AC15-NVRAM-Runtime-Assistance.md`。
 
 ## 修正机制：Windows staging 丢失可执行位和 soname
 

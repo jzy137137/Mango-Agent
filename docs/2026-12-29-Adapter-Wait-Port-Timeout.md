@@ -29,6 +29,9 @@ AC15 strict v4 中 cfmd 能启动并产生 `/var/cfm_socket`，httpd 日志显�
   - Round 14 已用 v4 最终 adapter 直接验证 30s/60s：仍然失败在 `wait_port`，
     cfmd 反复 segv/reboot；超时放宽不是充分修复。见
     `docs/2026-12-29-AC15-Strict-Wait30-60-Control.md`。
+  - Round 16 注入 NVRAM shim + 非空 NVRAM 数据 + `LD_PRELOAD` 后 1.96s
+    accepted；这是 runtime-assisted，不是超时修复。见
+    `docs/2026-12-30-AC15-NVRAM-Runtime-Assistance.md`。
 
 ## 证据
 

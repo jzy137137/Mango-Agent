@@ -1,0 +1,226 @@
+[runtime-env] mounted proc -> /home/vboxuser/ac15-r16-shim_nvram/rootfs/proc
+[runtime-env] mounted sys -> /home/vboxuser/ac15-r16-shim_nvram/rootfs/sys
+[runtime-env] released proc <- /home/vboxuser/ac15-r16-shim_nvram/rootfs/proc
+[runtime-env] released sys <- /home/vboxuser/ac15-r16-shim_nvram/rootfs/sys
+{
+  "schema": "mango-ac15-nvram-runtime/1",
+  "variant": "shim_nvram",
+  "rootfs": "/home/vboxuser/ac15-r16-shim_nvram/rootfs",
+  "host": "192.168.0.1",
+  "port": 80,
+  "wait_timeout_s": 20.0,
+  "assistance": {
+    "libnvram_shim_sha256": "e31684c8396365a801d3239de5e8d3bbbca7b725b59f35dd7c0f6e19a3b79067",
+    "nvram_data_sha256": "010fb7057dd14b0afc1f7d3b8bb484e1722cbb3de9b7b8b289e262e0d27bc13e",
+    "device_nvram": "copied host NVRAM data",
+    "ld_preload": "/lib/libnvram_shim.so applied to cfmd and httpd"
+  },
+  "preflight_warnings": [],
+  "adapter_status": "accepted",
+  "elapsed_s": 1.96,
+  "adapter_steps": [
+    {
+      "action": "prepare_runtime_dirs",
+      "kind": "mkdir",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "prepare_runtime_dirs",
+      "kind": "mkdir",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "prepare_runtime_dirs",
+      "kind": "mkdir",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "prepare_runtime_dirs",
+      "kind": "mkdir",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "prepare_runtime_dirs",
+      "kind": "mkdir",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "prepare_runtime_dirs",
+      "kind": "mkdir",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "prepare_runtime_dirs",
+      "kind": "mkdir",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "prepare_runtime_dirs",
+      "kind": "mkdir",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "prepare_runtime_dirs",
+      "kind": "mkdir",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "copy_runtime_files",
+      "kind": "copy_tree",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "copy_runtime_files",
+      "kind": "copy_tree",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "runtime_nvram_probe",
+      "kind": "copy_host_file",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "runtime_nvram_probe",
+      "kind": "copy_host_file",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "install_qemu",
+      "kind": "copy_host_file",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "start_http_service",
+      "kind": "ensure_dummy_interface",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "start_http_service",
+      "kind": "start_process",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "start_http_service",
+      "kind": "wait_path",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "start_http_service",
+      "kind": "start_process",
+      "ok": true,
+      "status": null,
+      "host": null,
+      "port": null
+    },
+    {
+      "action": "start_http_service",
+      "kind": "wait_port",
+      "ok": true,
+      "status": null,
+      "host": "192.168.0.1",
+      "port": 80
+    },
+    {
+      "action": "authenticate_http",
+      "kind": "http_request",
+      "ok": true,
+      "status": 200,
+      "host": null,
+      "port": null
+    }
+  ],
+  "process_log_tails": [
+    {
+      "pid": 1481,
+      "tail": "[nvshim] loaded\nCould not open mtd device 2\n[nvshim] pthread_create faked\n"
+    },
+    {
+      "pid": 1591,
+      "tail": "[nvshim] loaded\nwebs: Listening for HTTP requests at address 192.168.0.1\n"
+    }
+  ],
+  "scan_summary": {
+    "process_count": 2,
+    "listener_count": 1,
+    "zombie_count": 0,
+    "blocker_count": 0,
+    "mount_count": 2
+  },
+  "listeners": [
+    {
+      "protocol": "tcp",
+      "address": "192.168.0.1",
+      "port": 80,
+      "owners": [
+        {
+          "pid": 1591,
+          "target_binary": "/bin/httpd",
+          "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        }
+      ]
+    }
+  ],
+  "service_identity": {
+    "verified": true,
+    "expected_binaries": [
+      "/bin/httpd"
+    ],
+    "expected_binary_sha256": [
+      "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+    ],
+    "matched_count": 1
+  },
+  "generated_at": "2026-12-30T04:03:39+0000"
+}
+SUMMARY_PATH=/tmp/ac15-r16-shim_nvram-summary.json

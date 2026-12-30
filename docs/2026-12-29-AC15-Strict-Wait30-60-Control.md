@@ -2,6 +2,11 @@
 
 日期：2026-12-29（Round 14）。
 
+> 后续更新（Round 16）：根因已定位为 NVRAM 运行时数据缺失。注入 Tenda
+> `libnvram_shim.so`、非空 NVRAM 数据并设置 `LD_PRELOAD` 后，AC15 在 1.96s
+> accepted；这是 runtime-assisted，不是 strict profile-less。见
+> `docs/2026-12-30-AC15-NVRAM-Runtime-Assistance.md`。
+
 ## 目的
 
 AC15 strict v4 失败在 `wait_port`（默认 10s）。当前远端 pipeline 的

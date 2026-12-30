@@ -56,6 +56,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 全量测试（reference board 后） | `Ran 859 tests / OK (skipped=8)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 162 个 init-runtime / repair / pipeline / blocker / adapter / fuzzer / PoC / taint / conditions / reference-board 定向测试全部通过） |
 | tier B 参考板控制 | TinyEMU RV64 真实启动 2/2，三阶段均 verified；两次运行 conditions digest 相同，execution_id 不同 |
 | AC15 strict wait 控制 | v4 最终 adapter 在干净副本上 30s/60s 仍在 `wait_port` 失败；cfmd 反复 segv/reboot；无新 accepted/dynamic verdict |
+| AC15 NVRAM runtime 注入 | 仅 shim/NVRAM 数据/LD_PRELOAD 为 runtime-assisted；三变体中只有 shim+非空 NVRAM 数据 accepted（1.96s），不是 strict profile-less |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Round12.md`（当前重跑）和
 `docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`（上次基线）。M32 case 初次失败是
@@ -340,6 +341,26 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 
 详见 `docs/2026-12-29-AC15-Strict-Wait30-60-Control.md`。
 
+## 2026-12-30 AC15：NVRAM runtime 注入与最小条件
+
+- Round 14 的 30s/60s 负结果之后，直接注入 Tenda NVRAM shim 和非空 NVRAM
+  数据，并给 cfmd/httpd 设置 `LD_PRELOAD`；
+- 结果：
+  - `shim + 非空 NVRAM`：**accepted（1.96s）**，1 个 listener，
+    `/bin/httpd` service identity verified；
+  - `shim + 空 /dev/nvram`：step_failed（21.33s），cfmd 继续 segv；
+  - `shim only`：step_failed（26.44s），cfmd 继续 segv；
+- 结论：AC15 的真实阻塞是 NVRAM 运行时数据不完整，不只是 `wait_port` 超时；
+  shim 符号和实际 NVRAM 数据都需要；
+- 这是 **runtime-assisted**：使用 `data/service-profiles/ac15-httpd.assets`
+  下的 Tenda shim（SHA `e31684c8…`）和 142,027 字节 NVRAM 数据
+  （SHA `010fb705…`），没有通过当前 pipeline 自动复现 accepted，也不是 strict
+  profile-less 或 dynamic verdict；
+- 本轮没有改产品代码；全量仍 859/OK，VM 定向 162/OK；6 case 仍是 Round 12
+  的 21/22。
+
+详见 `docs/2026-12-30-AC15-NVRAM-Runtime-Assistance.md`。
+
 ## 仍未完成
 
 - 用当前严格代码重新验证 AC20、DIR-615、DIR-825、M32，恢复或撤回其 strict
@@ -347,7 +368,8 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 - true-strict AC18 仍比旧 profile-assisted baseline 少 3 个 truth；这 3 个和
   其余漏报需要继续做通用静态/动态增强；
 - 负例 truth 集 → 实际 precision；
-- 通用 cfmd/nvram/mtd runtime 干预（AC15 仍是缺口）；
+- 把 cfmd/NVRAM 运行时资产接入可审计的 runtime-probe 资产根和确定性的
+  FirmCure 接管；当前 AC15 只达到 runtime-assisted accepted；
 - M60 等需要专门认证/服务 harness 的固件通用化；
 - 把 TinyEMU 参考板接入产品入口，并扩展到目标固件的 tier B 内核/设备层；
 - 更多架构的 caller/字段采集和更多完全未分析的固件。
