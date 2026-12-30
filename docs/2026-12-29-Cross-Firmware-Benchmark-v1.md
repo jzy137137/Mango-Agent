@@ -53,7 +53,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | Round 25 最终（非 strict） | 第二次完整串行运行 **21/22（95.45%）**，6 个 case 均在本次首轮完成（仅漏 `sub_40f700`）；同代码首次完整运行 16/22，DIR-816L 0/6 no-listener，单 case 重跑 5/6 的合并结果为 21/22。首次 flake 保留披露。DIR-615、DIR-816L、Edimax 的记录仍有 support profile |
-| 全量测试（Round 25 最终） | Windows `Ran 880 tests / OK (skipped=8)`（设置 `MANGO_AC20_BINARY`）；VM 最终定向 `Ran 216 tests / OK`（含 init_runtime、repair/pipeline/runner、blockers、fuzzer/PoC/taint/coverage/reference、auto_batch、evidence_validator 及 runner wiring 测试） |
+| 全量测试（Round 26 最终） | Windows `Ran 880 tests / OK (skipped=8)`（设置 `MANGO_AC20_BINARY`）；VM 全量 `Ran 880 tests / OK (skipped=2)`（补齐测试映射/plugins/launcher/config.json 后 full discover；Windows-only DPAPI 测试在 Linux skip） |
 | tier B 参考板控制 | TinyEMU RV64 真实启动 2/2，三阶段均 verified；两次运行 conditions digest 相同，execution_id 不同 |
 | AC15 strict wait 控制 | v4 最终 adapter 在干净副本上 30s/60s 仍在 `wait_port` 失败；cfmd 反复 segv/reboot；无新 accepted/dynamic verdict |
 | AC15 NVRAM runtime 注入 | 仅 shim/NVRAM 数据/LD_PRELOAD 为 runtime-assisted；三变体中只有 shim+非空 NVRAM 数据 accepted（1.96s），不是 strict profile-less |
@@ -586,7 +586,8 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
 - DIR-615、DIR-816L、Edimax 仍有 support profile，故两次运行都不是 strict
   profile-less；
 - Windows 全量 `Ran 880 tests / OK (skipped=8)`；VM 最终定向
-  `Ran 216 tests / OK`。
+  `Ran 216 tests / OK`（历史）；Round 26 补齐 VM 测试资产后 VM full
+  discover `Ran 880 tests / OK (skipped=2)`。
 
 详见 `docs/2026-12-30-Six-Case-Final-Round25.md`。
 

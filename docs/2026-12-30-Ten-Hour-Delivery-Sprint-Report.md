@@ -11,7 +11,7 @@ caveat 的结果写成“完全通用”或“fresh discovery 全链路完成”
 | AC15 缓存 discovery/repair 完整 pipeline 回放 | 32 records / 12 positive；18 crash、0 unverified；19 次重启；238/238 identity；1566.0s | 最终代码重新执行确定性 asset 尝试、repair、acceptance、dynamic；`network_llm_calls=0`、`replayed_chat_calls=1`；**runtime-assisted，非 strict，非 fresh LLM** |
 | ASUS RT-AX86U Pro 动态只读验收 | 1 dynamic record / 1 positive；control 与 crash 请求 identity 2/2 verified；6.1s | **strict profile-less 动态阶段**；**adapter 复用**此前 blind accepted，不是本轮 fresh discovery |
 | 6 case 最终回归 | 第二次完整串行运行 **21/22（95.45%）**，6 个 case 均在本次首轮完成，仅漏 `sub_40f700`；首次完整运行 16/22 | **非 strict**；首次 DIR-816L 0/6 no-listener，清理后单 case 重跑 5/6；首次 flake 保留披露 |
-| 自动化测试 | Windows `Ran 880 tests / OK (skipped=8)`；VM `Ran 216 tests / OK` | 两台环境最终定向/全量结果 |
+| 自动化测试 | Windows `Ran 880 tests / OK (skipped=8)`；VM `Ran 880 tests / OK (skipped=2)` | 两台环境全量通过；VM 的 2 个 skip 含 Windows-only DPAPI 测试 |
 
 ## 1. AC15：认证前置请求重放修复
 
@@ -135,11 +135,13 @@ verdict，不等于已确认可利用漏洞。
 ## 5. 测试与关键提交
 
 - Windows 全量：`Ran 880 tests / OK (skipped=8)`；
-- VM 最终定向测试：`Ran 216 tests / OK`（含 init_runtime、repair/
-  pipeline/runner、blockers、fuzzer/PoC/taint/coverage/reference、
-  auto_batch、evidence_validator 及 runner wiring 测试）；
-- 日志：`docs/evidence/2026-12-30-ten-hour-sprint/windows-final-tests.log`、
-  `.../vm-final-tests.log`；
+- VM 全量：`Ran 880 tests / OK (skipped=2)`。此前 VM 曾只跑 216 个定向测试；
+  本轮补齐 VM 仓库缺失的 `data/` 测试映射、`plugins/`、`launcher.py`、
+  `config.json` 后跑 full discover，唯一剩余失败为 Windows-only DPAPI 测试，
+  已改为在非 Windows 平台显式 skip；Windows 测试仍执行该用例；
+- 日志：`docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round26.log`、
+  `.../vm-full-tests-round26.log`（历史 `windows-final-tests.log`、
+  `vm-final-tests.log` 保留）；
 - 冲刺期间关键提交（截至本报告生成前）：
   - `4ee37b9` fix: restart accepted service in local dynamic loop
   - `3df823a` feat: verify AC15 full pipeline and audit runtime assistance

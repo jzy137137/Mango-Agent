@@ -1,5 +1,6 @@
 """Protocol and safety regression checks. ALL code/model observations here are synthetic."""
 import json
+import sys
 import tempfile
 import threading
 import unittest
@@ -134,6 +135,8 @@ class TestAgent(unittest.TestCase):
         self.assertEqual(len(self.model_prompts[0]), 2)
         self.assertNotIn('candidate', json.dumps(self.model_prompts[0]))
 
+    @unittest.skipUnless(sys.platform == "win32",
+                         "Windows DPAPI credential storage only")
     def test_saved_key_is_encrypted_and_retrievable(self):
         from mango.core import credentials
         with tempfile.TemporaryDirectory(dir=agent.ROOT) as folder:

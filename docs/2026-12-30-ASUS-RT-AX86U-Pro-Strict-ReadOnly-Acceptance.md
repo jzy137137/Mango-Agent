@@ -154,10 +154,10 @@ e2e 中已经验证过、且不含 shim/runtime asset 的 ASUS accepted adapter�
 
 - Windows 全量：`Ran 880 tests / OK (skipped=8)`；
 - VM `tests.test_init_runtime`：27/OK（含相对 argv identity 新测试）；
-- VM 最终定向测试：`Ran 216 tests / OK`（含 init_runtime、repair/pipeline/
-  runner、blockers、fuzzer/PoC/taint/coverage/reference、auto_batch、
-  evidence_validator 及 runner wiring 测试）；日志见
-  `docs/evidence/2026-12-30-ten-hour-sprint/vm-final-tests.log`。
+- VM 全量：`Ran 880 tests / OK (skipped=2)`（补齐 VM 仓库的测试映射/
+  `plugins`/`launcher.py`/`config.json` 后；Windows-only DPAPI 测试在 Linux
+  显式 skip）；日志见
+  `docs/evidence/2026-12-30-ten-hour-sprint/vm-full-tests-round26.log`。
 
 ## 证据
 
