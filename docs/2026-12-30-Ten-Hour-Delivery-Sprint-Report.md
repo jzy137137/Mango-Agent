@@ -15,6 +15,7 @@ caveat 的结果写成“完全通用”或“fresh discovery 全链路完成”
 | fwmap 条件等价性 | canonical 新增 `init_probe` 的 timeout/settle/max_commands/wait_timeout；runner CLI、local pipeline API、pipeline CLI local/SSH 透传，SSH 结果写入实际 canonical 与 `wrapper_timeout`；不同配置 digest 不同，legacy 缺失报 unknown | 修复 probe 参数未进入 digest 的可比性漏洞；capture_log 仍非独立可配置参数 |
 | TinyEMU 参考板产品入口 | `agent.py reference-board` 实跑两次 verified；三阶段 observed；conditions digest `d9d18a34…` 相同、execution_id 不同 | 固定 RISC-V 参考板控制组，不是目标固件 tier B；不改变 dynamic verdict/recall |
 | FirmCure 内部 NVRAM 生成（负向） | rootfs 默认配置生成 1795 键；host nvram 有 4885 唯一键（交集 789）；cfmd segv、httpd wait_port 超时 | 当前仍需 host nvram，AC15 仍为 runtime-assisted；FirmCure 内部资源生成未完成 |
+| AC15 corpus seed 搜索 / field-guard positive | 64/200/512/1024/2048B 五个 seed 全部 positive=false；最终代码 field_guard 在 chain 3/4 命中 crash positive（1949 PCs，+41，10.0s） | 源字段-only corpus 未找到 positive；coverage field-guard positive 已复验；runtime-assisted |
 | 自动化测试 | Windows `Ran 885 tests / OK (skipped=8)`；VM `Ran 885 tests / OK (skipped=2)` | 两台环境全量通过；VM 的 2 个 skip 含 Windows-only DPAPI 测试 |
 
 ## 1. AC15：认证前置请求重放修复
@@ -191,6 +192,20 @@ verdict，不等于已确认可利用漏洞。
 - 详见 `docs/2026-12-30-FirmCure-Internal-NVRAM-Negative.md` 与
   `docs/evidence/2026-12-30-internal-nvram/`。
 
+## 4f. AC15 corpus seed 搜索与 field-guard coverage positive
+
+- 在 AC15 `C0179-a0/formSetCfm` 的 64/200/512/1024/2048B 五个真实 row 上跑
+  multi-generation corpus：全部 `positive=false`，generations 均为 `[1,2]`，
+  attempts 36–38，corpus 2–3；
+- 最终代码运行 `dynamic_coverage_feedback.run_for_folder`：chain 3/4 base
+  1918 PCs no-crash，`field_guard` 命中 crash positive（1949 PCs，+41，
+  status=crash，10.0s）；
+- 因此“真实 qemu multi-generation corpus 可执行”与“coverage field-guard
+  positive 可复现”成立，但源字段-only corpus 尚无 positive，LLM taint/PoC 也
+  仍未接入；
+- 详见 `docs/2026-12-30-AC15-Corpus-Seed-Search-and-Coverage-Positive.md` 与
+  `docs/evidence/2026-12-30-ac15-corpus-search/`。
+
 ## 5. 测试与关键提交
 
 - Windows 全量：`Ran 885 tests / OK (skipped=8)`；
@@ -228,8 +243,9 @@ verdict，不等于已确认可利用漏洞。
   repair 重跑，确认同一 12 positive 结果；
 - 已取得第二次连续 6 case 21/22；仍需定位并消除首次 DIR-816L no-listener
   flake，验证重复稳定性，同时继续处理 `sub_40f700` 漏报；
-- FirmAgent 真实多代 corpus 已跑通（AC15 formSetCfm，无 crash）；仍需真实
-  corpus crash/positive、协议变异扩展、edge coverage 与 LLM taint/PoC 闭环；
+- FirmAgent 真实多代 corpus 已跑通，field-guard coverage positive 也已在
+  最终代码复验；仍需源字段 corpus crash/positive、协议/多字段变异扩展、edge
+  coverage 与 LLM taint/PoC 闭环；
 - fwmap conditions 已记录 init probe 四参数与 SSH wrapper timeout；仍需
   capture_log 等剩余运行参数的 canonical 覆盖；
 - FirmCure rootfs 内部 NVRAM 生成未成功：默认配置 1795 键不足以让 cfmd

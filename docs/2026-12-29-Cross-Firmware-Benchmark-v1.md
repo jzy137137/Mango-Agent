@@ -69,6 +69,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | fwmap 条件等价性：init probe 配置 | canonical 新增 `init_probe.{timeout,settle,max_commands,wait_timeout}`；runner CLI、local pipeline API 与 pipeline CLI local/SSH 可透传；SSH 结果写入实际 canonical 并记录 `wrapper_timeout`；legacy 缺字段报 unknown；Windows/VM 885 测试通过 | 修复“probe 参数不同但 digest 相同”的可比性漏洞；capture_log 仍非独立可配置参数 |
 | TinyEMU 参考板产品入口 | `agent.py reference-board` 子命令复用 reference_board runner；真实两次运行均 verified、conditions digest 相同、execution_id 不同；Windows/VM 885 测试通过 | 固定 RISC-V 参考板控制组；不是目标固件 qemu-system tier B，不改变 dynamic verdict/recall |
 | FirmCure 内部 NVRAM 生成（负向） | rootfs 默认配置生成 1795 键 NVRAM；host nvram 有 4885 唯一键（交集 789）；cfmd 反复 segv、httpd wait_port 超时 | 内部默认不足以替代 host nvram；AC15 仍为 runtime-assisted |
+| AC15 corpus seed 搜索 / field-guard coverage positive | 64/200/512/1024/2048B 五个 seed 均 positive=false（generations [1,2]，corpus 2–3）；最终代码 field_guard 在 chain 3/4 均命中 crash positive（1949 PCs，+41，10.0s） | 源字段-only corpus 未找到 positive；field_guard coverage positive 已复验；仍为 runtime-assisted |
 | ASUS RT-AX86U Pro strict 动态只读验收（adapter 复用） | 1 dynamic record / 1 positive（`sub_8BCC0`，`dynamic_crash=1`）；control 与 crash 请求 identity 2/2 verified；`service_identity_gate=true`、`runtime_assisted=false`、support/runtime profile 与 auto hints 全关；adapter 复用此前 blind accepted，非 fresh discovery；无 truth |
 
 证据：`docs/2026-12-30-Six-Case-Final-Round25.md`（Round 25；含首次 16/22、
@@ -691,6 +692,21 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
 - 详见 `docs/2026-12-30-FirmCure-Internal-NVRAM-Negative.md` 和
   `docs/evidence/2026-12-30-internal-nvram/`。
 
+## 2026-12-30 AC15 corpus seed 搜索与 field-guard coverage positive
+
+- 在 AC15 `C0179-a0/formSetCfm` 的 64/200/512/1024/2048B 五个真实 row 上跑
+  multi-generation corpus：全部 `positive=false`，generations 均为 `[1,2]`，
+  attempts 36–38，corpus 2–3；
+- 同一 workspace 用最终代码重新运行 `dynamic_coverage_feedback.run_for_folder`：
+  chain 3/4 的 base 均为 1918 PCs no-crash，`field_guard`
+  `['funcname','funcpara1','funcpara2','msgname','msgtype']` 产生 1949 PCs、
+  新增 41 PCs、status=crash、positive=true；耗时 10.0s；
+- 这说明 final-code coverage feedback 仍能复现真实 qemu crash positive，但
+  positive 来自 field-guard 阶段，不是 multi-generation corpus 阶段；
+- runtime-assisted（shim/NVRAM/cfmd），非 strict；没有 LLM taint/PoC 闭环；
+- 详见 `docs/2026-12-30-AC15-Corpus-Seed-Search-and-Coverage-Positive.md` 和
+  `docs/evidence/2026-12-30-ac15-corpus-search/`。
+
 ## 仍未完成
 
 - 用当前严格代码重新验证 AC20、DIR-615、DIR-825、M32，恢复或撤回其 strict
@@ -705,9 +721,9 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
   模型条件下 fresh discovery → accepted → dynamic 完整 pipeline；
 - 6 case 已取得第二次完整串行 21/22；仍需定位并消除首次 DIR-816L no-listener
   flake，验证重复稳定性；
-- FirmAgent 真实 multi-generation corpus 已跑通；仍需真实 corpus
-  crash/positive、更广协议变异（JSON/multipart/XML 等）、edge coverage 和
-  LLM taint/PoC 闭环；
+- FirmAgent 真实 multi-generation corpus 已跑通，field-guard coverage
+  positive 也已在最终代码复验；仍需源字段 corpus crash/positive、更广协议/
+  多字段变异（JSON/multipart/XML 等）、edge coverage 和 LLM taint/PoC 闭环；
 - fwmap conditions 已记录 init probe 四参数与 SSH wrapper timeout；仍需
   capture_log 等剩余运行参数的 canonical 覆盖；
 - AC15 的 NVRAM 仍缺少可行的 rootfs 内部生成方案（默认配置只有 1795 键，

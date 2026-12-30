@@ -84,3 +84,15 @@ generation 2；corpus 不是只有初始 seed，而是被新 coverage 驱动的�
 - mutation 只覆盖 URL-encoded 单一源字段，协议覆盖仍有限；
 - QEMU 覆盖信号是 basic-block PC 集合，不是完整 edge/branch coverage；
 - FirmAgent 的 LLM taint/PoC 闭环仍需可用模型与真实正例验证。
+
+## 后续搜索（Round 33）
+
+在 64/200/512/1024/2048B 五个真实 row 上重复 multi-generation corpus：均
+`positive=false`，generations 到 2，corpus 2–3，无 corpus crash。随后用最终
+代码的 `dynamic_coverage_feedback` 复验 field-guard 阶段，chain 3/4 均命中
+真实 qemu crash positive（1949 PCs，+41，10.0s）。因此当前证据是：
+
+- multi-generation corpus 可执行，但源字段-only mutation 尚未产生 positive；
+- coverage feedback 的 field-guard 阶段确有真实 positive，且最终代码可复现。
+
+详见 `docs/2026-12-30-AC15-Corpus-Seed-Search-and-Coverage-Positive.md`。
