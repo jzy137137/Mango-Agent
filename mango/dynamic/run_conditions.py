@@ -17,6 +17,12 @@ from pathlib import Path
 
 SCHEMA = "mango-run-conditions/1"
 TIER_QEMU_USER = "qemu-user-chroot"
+INIT_PROBE_DEFAULTS = {
+    "timeout": 8.0,
+    "settle": 2.0,
+    "max_commands": 8,
+    "wait_timeout": 20.0,
+}
 
 SAME_VERIFIED = "same_verified"
 CONDITIONS_DIFFER = "conditions_differ"
@@ -117,6 +123,10 @@ def _missing_fields(canonical: dict) -> list[str]:
     for key in ("timeout", "max_payloads"):
         if runtime.get(key) is None:
             missing.append(f"runtime.{key}")
+    init_probe = canonical.get("init_probe") or {}
+    for key in INIT_PROBE_DEFAULTS:
+        if init_probe.get(key) is None:
+            missing.append(f"init_probe.{key}")
     inputs = canonical.get("inputs") or {}
     for key in ("hints_used", "support_profile_used",
                 "runtime_profiles_used", "profile_assisted",
@@ -142,6 +152,7 @@ def build_conditions(*, tier=TIER_QEMU_USER, rootfs="", binary="", arch="",
                      dynamic_profiles_used=(), coverage_feedback=False,
                      auto_endpoint=True, auth_pre_requests=(),
                      timeout=4.0, max_payloads=6,
+                     init_probe=None,
                      service_identity_gate=False,
                      service_identity_record=False,
                      qemu_versions=None) -> dict:
@@ -151,6 +162,9 @@ def build_conditions(*, tier=TIER_QEMU_USER, rootfs="", binary="", arch="",
     else:
         qemu_versions = sorted({str(item) for item in qemu_versions if item})
     pre = [item for item in (auth_pre_requests or []) if isinstance(item, dict)]
+    probe_values = dict(INIT_PROBE_DEFAULTS)
+    if isinstance(init_probe, dict):
+        probe_values.update(init_probe)
     canonical = {
         "tier": str(tier or ""),
         "arch": str(arch or ""),
@@ -174,6 +188,18 @@ def build_conditions(*, tier=TIER_QEMU_USER, rootfs="", binary="", arch="",
             "qemu_versions": qemu_versions,
             "timeout": float(timeout) if timeout is not None else None,
             "max_payloads": int(max_payloads) if max_payloads is not None else None,
+        },
+        "init_probe": {
+            "timeout": (float(probe_values["timeout"])
+                        if probe_values.get("timeout") is not None else None),
+            "settle": (float(probe_values["settle"])
+                       if probe_values.get("settle") is not None else None),
+            "max_commands": (int(probe_values["max_commands"])
+                             if probe_values.get("max_commands") is not None
+                             else None),
+            "wait_timeout": (float(probe_values["wait_timeout"])
+                             if probe_values.get("wait_timeout") is not None
+                             else None),
         },
         "inputs": {
             "hints_used": None,
@@ -240,6 +266,7 @@ def from_result(result: dict) -> dict:
         "auth": {"pre_requests_count": None, "pre_requests_sha256": ""},
         "runtime": {"qemu_versions": [], "timeout": None,
                     "max_payloads": None},
+        "init_probe": {key: None for key in INIT_PROBE_DEFAULTS},
         "inputs": {
             "hints_used": None if hints is None else bool(hints),
             "hints_source": pipeline.get("hints_source"),

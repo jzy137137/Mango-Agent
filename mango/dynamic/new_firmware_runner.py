@@ -78,7 +78,7 @@ def _with_run_conditions(result, *, rootfs, binary, arch, host, port, adapter,
                          use_support_profile, coverage_feedback, auto_endpoint,
                          timeout, max_payloads, auth_pre, records,
                          service_identity_gate=False,
-                         service_identity_record=False):
+                         service_identity_record=False, init_probe=None):
     from mango.dynamic import run_conditions
 
     result["run_conditions"] = run_conditions.build_conditions(
@@ -91,6 +91,7 @@ def _with_run_conditions(result, *, rootfs, binary, arch, host, port, adapter,
         coverage_feedback=coverage_feedback, auto_endpoint=auto_endpoint,
         auth_pre_requests=auth_pre, timeout=timeout,
         max_payloads=max_payloads,
+        init_probe=init_probe,
         service_identity_gate=service_identity_gate,
         service_identity_record=service_identity_record)
     return result
@@ -898,6 +899,10 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                                  use_support_profile=True,
                                  coverage_feedback=False,
                                  init_runtime_probe=True,
+                                 init_probe_timeout=8.0,
+                                 init_probe_settle=2.0,
+                                 init_probe_max_commands=8,
+                                 init_probe_wait_timeout=20.0,
                                  service_identity_gate=False,
                                  service_identity_record=False,
                                  log=print) -> dict:
@@ -922,6 +927,10 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
         max_rounds=max_rounds, max_tokens=repair_max_tokens, log=log,
         acceptance=acceptance or adapter.get("acceptance"),
         init_runtime_probe=init_runtime_probe,
+        init_probe_timeout=init_probe_timeout,
+        init_probe_settle=init_probe_settle,
+        init_probe_max_commands=init_probe_max_commands,
+        init_probe_wait_timeout=init_probe_wait_timeout,
         service_binaries=service_binary_paths(rootfs, binary))
     repaired = loop.run()
     log(f"[new-firmware] AutoRepairLoop: {repaired.get('status')}")
@@ -1058,7 +1067,13 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
         coverage_feedback=coverage_feedback, auto_endpoint=auto_endpoint,
         timeout=timeout, max_payloads=max_payloads, auth_pre=auth_pre,
         records=records, service_identity_gate=service_identity_gate,
-        service_identity_record=service_identity_record)
+        service_identity_record=service_identity_record,
+        init_probe={
+            "timeout": init_probe_timeout,
+            "settle": init_probe_settle,
+            "max_commands": init_probe_max_commands,
+            "wait_timeout": init_probe_wait_timeout,
+        })
 
 
 def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
@@ -1232,6 +1247,10 @@ def main(argv=None) -> int:
                    help="run bounded coverage feedback after the live pass")
     p.add_argument("--no-init-runtime-probe", action="store_true",
                    help="disable the Firmwell-style init probe after an adapter failure")
+    p.add_argument("--init-probe-timeout", type=float, default=8.0)
+    p.add_argument("--init-probe-settle", type=float, default=2.0)
+    p.add_argument("--init-probe-max-commands", type=int, default=8)
+    p.add_argument("--init-probe-wait-timeout", type=float, default=20.0)
     p.add_argument("--service-identity-gate", action="store_true",
                    help="block each dynamic request unless the live listener matches expected services")
     p.add_argument("--service-identity-record", action="store_true",
@@ -1258,6 +1277,10 @@ def main(argv=None) -> int:
             use_support_profile=use_support_profile,
             coverage_feedback=args.coverage_feedback,
             init_runtime_probe=not args.no_init_runtime_probe,
+            init_probe_timeout=args.init_probe_timeout,
+            init_probe_settle=args.init_probe_settle,
+            init_probe_max_commands=args.init_probe_max_commands,
+            init_probe_wait_timeout=args.init_probe_wait_timeout,
             service_identity_gate=args.service_identity_gate,
             service_identity_record=args.service_identity_record)
     else:

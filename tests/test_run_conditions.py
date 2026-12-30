@@ -143,6 +143,34 @@ class TestRunConditions(unittest.TestCase):
         self.assertEqual(compared["status"], run_conditions.CONDITIONS_DIFFER)
         self.assertIn("inputs.runtime_assisted", compared["differences"])
 
+    def test_init_probe_settings_change_conditions_digest(self):
+        base = self.build()
+        changed = self.build(init_probe={
+            "settle": 0.25,
+            "max_commands": 3,
+            "wait_timeout": 7.0,
+        })
+        self.assertEqual(base["canonical"]["init_probe"], {
+            "timeout": 8.0,
+            "settle": 2.0,
+            "max_commands": 8,
+            "wait_timeout": 20.0,
+        })
+        self.assertNotEqual(base["digest"], changed["digest"])
+        compared = run_conditions.compare_conditions(base, changed)
+        self.assertEqual(compared["status"],
+                         run_conditions.CONDITIONS_DIFFER)
+        self.assertIn("init_probe.settle", compared["differences"])
+        self.assertIn("init_probe.max_commands", compared["differences"])
+        self.assertIn("init_probe.wait_timeout", compared["differences"])
+
+    def test_missing_init_probe_setting_is_unknown_conditions(self):
+        missing = self.build(init_probe={"settle": None})
+        self.assertIn("init_probe.settle", missing["missing"])
+        compared = run_conditions.compare_conditions(missing, self.build())
+        self.assertEqual(compared["status"],
+                         run_conditions.UNKNOWN_CONDITIONS)
+
     def test_detects_qemu_installed_at_rootfs_root(self):
         rootfs = self.root / "rootfs"
         qemu = rootfs / "qemu-arm-static"

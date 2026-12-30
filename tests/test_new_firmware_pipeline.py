@@ -170,7 +170,9 @@ class TestLocalPipeline(unittest.TestCase):
                     max_calls=5, max_total_tokens=9000,
                     repair_max_tokens=500, chat=object(),
                     service_identity_gate=True,
-                    service_identity_record=True)
+                    service_identity_record=True,
+                    init_probe_timeout=2.5, init_probe_settle=0.5,
+                    init_probe_max_commands=4, init_probe_wait_timeout=9.0)
 
             self.assertEqual(result["stage"], "dynamic_done")
             self.assertEqual(captured["repair"]["acceptance"], acceptance)
@@ -178,6 +180,14 @@ class TestLocalPipeline(unittest.TestCase):
             self.assertEqual(captured["repair"]["repair_max_tokens"], 500)
             self.assertTrue(captured["repair"]["service_identity_gate"])
             self.assertTrue(captured["repair"]["service_identity_record"])
+            self.assertEqual(
+                captured["repair"]["init_probe_timeout"], 2.5)
+            self.assertEqual(
+                captured["repair"]["init_probe_settle"], 0.5)
+            self.assertEqual(
+                captured["repair"]["init_probe_max_commands"], 4)
+            self.assertEqual(
+                captured["repair"]["init_probe_wait_timeout"], 9.0)
             self.assertEqual(
                 captured["staged"]["facts"]["environment_hints"], ["ensure br0"])
             for name in ("discovery.json", "staged.json",

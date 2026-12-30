@@ -146,10 +146,11 @@ class TestRepairRunnerDynamicLifecycle(unittest.TestCase):
             staged_path.write_text("{}", encoding="utf-8")
             seen = []
             captured = []
+            loop_kwargs = {}
 
             class FakeLoop:
                 def __init__(self, *args, **kwargs):
-                    pass
+                    loop_kwargs.update(kwargs)
 
                 def run(self):
                     return {"status": "accepted", "adapter": adapter,
@@ -198,6 +199,8 @@ class TestRepairRunnerDynamicLifecycle(unittest.TestCase):
                     auto_endpoint=False, chat=lambda *a, **k: "{}",
                     max_rounds=1, acceptance=[], use_support_profile=False,
                     coverage_feedback=False, init_runtime_probe=False,
+                    init_probe_timeout=3.5, init_probe_settle=0.25,
+                    init_probe_max_commands=3, init_probe_wait_timeout=7.0,
                     log=lambda *a: None)
         self.assertEqual(seen, ["a", "b"])
         self.assertEqual(restart.call_count, 1)
@@ -210,6 +213,16 @@ class TestRepairRunnerDynamicLifecycle(unittest.TestCase):
             "identity")
         self.assertTrue(callable(
             captured[0]["dynamic_kwargs"].get("chain_restart")))
+        self.assertEqual(loop_kwargs["init_probe_timeout"], 3.5)
+        self.assertEqual(loop_kwargs["init_probe_settle"], 0.25)
+        self.assertEqual(loop_kwargs["init_probe_max_commands"], 3)
+        self.assertEqual(loop_kwargs["init_probe_wait_timeout"], 7.0)
+        self.assertEqual(result["run_conditions"]["canonical"]["init_probe"], {
+            "timeout": 3.5,
+            "settle": 0.25,
+            "max_commands": 3,
+            "wait_timeout": 7.0,
+        })
 
 
 class TestAcceptedAdapterReuse(unittest.TestCase):
