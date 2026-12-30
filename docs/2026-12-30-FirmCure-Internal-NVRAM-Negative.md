@@ -48,3 +48,22 @@ failed_action = start_http_service
 - `docs/evidence/2026-12-30-internal-nvram/summary.json`
 - `docs/evidence/2026-12-30-internal-nvram/run.log`
 - `docs/evidence/2026-12-30-internal-nvram/process.log`
+
+## 后续修正（Round 35）
+
+Round 35 对 host NVRAM 做了键级差异实验：host 有而 rootfs 默认配置没有的
+4,096 个键中，4,090 个是 `vlan<N>ports` 占位（大多为空），另有三个 MAC 键
+（`et0macaddr`、`0:macaddr`、`1:macaddr`）和 `default_nvram`、`mes`、
+`redirect_flag`。真实变体实验显示：
+
+- 仅补 VLAN 占位、`default_nvram`、`mes`、`redirect_flag` 仍会 segv；
+- 只补三个确定性合成 MAC 键，cfmd 即稳定且 httpd 监听 80；
+- 产品化后已用内部生成 NVRAM（1,800 键）替代 host NVRAM 数据，完成真实
+  AC15 全量 32-record / 12-positive dynamic（与既有结果逐个 positive 函数
+  相同），并验证 `write_nvram_defaults` 真实步骤烟测。
+
+因此本文的“仅默认配置不够、不能用内部生成”结论被修正为：
+**默认配置 + 三个 MAC 占位键足以在当前 AC15 上生成可用 NVRAM**；但 AC15
+仍使用 host `libnvram_shim.so`/`LD_PRELOAD` 且复用 accepted adapter，仍属于
+runtime-assisted，不是 strict。详见
+`docs/2026-12-30-AC15-Internal-NVRAM-Generation.md`。

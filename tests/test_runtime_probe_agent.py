@@ -159,6 +159,54 @@ class TestRuntimeProbeAgent(unittest.TestCase):
                 == "LD_PRELOAD=/lib/libnvram_shim.so"
                 for step in starts))
 
+    def test_probe_generates_nvram_before_host_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root"
+            (root / "bin").mkdir(parents=True)
+            (root / "lib").mkdir()
+            (root / "etc/init.d").mkdir(parents=True)
+            (root / "webroot_ro").mkdir()
+            (root / "bin/cfmd").write_bytes(
+                b"cfmd\x00/var/cfm_socket\x00")
+            (root / "bin/httpd").write_bytes(
+                b"httpd\x00killall -9 cfmd\x00")
+            (root / "lib/libnvram_shim.so").write_bytes(b"shim")
+            (root / "etc/init.d/rcS").write_text(
+                "#!/bin/sh\ncfmd &\n", encoding="utf-8")
+            (root / "webroot_ro/nvram_default.cfg").write_text(
+                "lan_ifname=br0\nhttp_passwd=\n", encoding="utf-8")
+            (root / "webroot_ro/default.cfg").write_text(
+                "extra_config=1\n", encoding="utf-8")
+            assets = Path(tmp) / "assets"
+            assets.mkdir()
+            (assets / "nvram").write_bytes(b"host_only=1\x00")
+            out = probe_runtime_profile(
+                root, {"service_script": "etc/init.d/rcS"}, {},
+                asset_roots=[assets])
+            profile = out["profile"]
+            generated = [
+                step for step in profile["probe_steps"]
+                if step.get("kind") == "write_nvram_defaults"
+                and (step.get("args") or {}).get("path") == "/dev/nvram"]
+            self.assertEqual(len(generated), 1)
+            self.assertNotIn("text", generated[0]["args"])
+            text = (root / "webroot_ro/nvram_default.cfg").read_text(
+                encoding="utf-8")
+            self.assertIn("lan_ifname=br0", text)
+            self.assertIn("extra_config=1", (
+                root / "webroot_ro/default.cfg").read_text(
+                    encoding="utf-8"))
+            self.assertFalse(any(
+                asset.get("dst") == "/dev/nvram"
+                for asset in profile.get("host_assets") or []))
+            self.assertFalse(any(
+                step.get("kind") == "copy_host_file"
+                and (step.get("args") or {}).get("dst") == "/dev/nvram"
+                for step in profile["probe_steps"]))
+            self.assertTrue(any(
+                "rootfs-generated NVRAM" in item
+                for item in profile.get("notes") or []))
+
     def test_probe_recognizes_sbin_httpd_server(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

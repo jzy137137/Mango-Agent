@@ -1,0 +1,62 @@
+{
+  "schema": "mango-ac15-internal-nvram-macs/1",
+  "label": "smoke",
+  "rootfs": "/home/vboxuser/firmagent-internal-nvram-macs/rootfs",
+  "reports": "/home/vboxuser/firmagent-internal-nvram-macs/reports-smoke",
+  "binary": "/home/vboxuser/firmagent-internal-nvram-macs/rootfs/bin/httpd",
+  "fresh_host_nvram_copy": false,
+  "host_shim_copy": false,
+  "shim_preinstalled_in_rootfs": true,
+  "runtime_assisted": true,
+  "runtime_assistance": "host libnvram_shim.so + LD_PRELOAD; NVRAM data generated from rootfs defaults plus deterministic synthetic MAC placeholders; no host nvram data copy",
+  "internal_nvram": {
+    "sources_used": [
+      "webroot_ro/nvram_default.cfg",
+      "webroot_ro/default.cfg"
+    ],
+    "keys": 1800,
+    "bytes": 43800,
+    "invalid_lines": 3,
+    "synthetic_keys": [
+      "et0macaddr",
+      "0:macaddr",
+      "1:macaddr"
+    ],
+    "synthetic_defaults": [
+      {
+        "key": "et0macaddr",
+        "value": "00:11:22:33:44:55",
+        "reason": "missing MAC identity; deterministic harness placeholder"
+      },
+      {
+        "key": "0:macaddr",
+        "value": "00:11:22:33:44:56",
+        "reason": "missing MAC identity; derived from MAC base"
+      },
+      {
+        "key": "1:macaddr",
+        "value": "00:11:22:33:44:57",
+        "reason": "missing MAC identity; derived from MAC base"
+      }
+    ],
+    "sha256": "3faffd3e2aba293d94e5cbe883559f56489cc031205e867470a15d87f8b9466a"
+  },
+  "adapter_modification": [
+    "removed host shim copy (shim preinstalled in rootfs)",
+    "replaced host nvram copy with generated rootfs NVRAM"
+  ],
+  "adapter_sha256": "af3103be59d632116b6c0f182771386de69260dbf86bd03c855f2cca43241e4a",
+  "report_dirs": [
+    "C0179-a0"
+  ],
+  "report_dir_count": 1,
+  "stage": "dynamic_done",
+  "status": "dynamic_done",
+  "record_count": 1,
+  "positive_count": 0,
+  "positive_functions": [],
+  "note": "No truth supplied: this is a discovery verdict, not recall.",
+  "accepted": true,
+  "elapsed_s": 83.6,
+  "generated_at": "2026-12-30T12:21:14+0000"
+}

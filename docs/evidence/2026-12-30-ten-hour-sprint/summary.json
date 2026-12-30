@@ -191,7 +191,8 @@
       "target_firmware_tier_b": false
     },
     "firmcure_internal_nvram": {
-      "status": "negative",
+      "status": "historical_round32_negative_superseded",
+      "historical": true,
       "sources": [
         "webroot_ro/nvram_default.cfg",
         "webroot_ro/default.cfg"
@@ -206,7 +207,8 @@
       "failed_action": "start_http_service",
       "cfmd": "repeated segv signals and reboot",
       "httpd": "Listening message observed but wait_port timed out",
-      "host_nvram_still_required": true,
+      "host_nvram_still_required": false,
+      "superseded_by": "firmcure_internal_nvram_round35",
       "runtime_assisted": true
     },
     "ac15_corpus_seed_and_coverage_positive": {
@@ -307,20 +309,131 @@
       "not_new_vulnerability": true,
       "same_crash_class_as_field_guard_stage": true,
       "generation_1_only": true
+    },
+    "firmcure_internal_nvram_round35": {
+      "status": "generated_and_verified",
+      "rootfs_default_keys": 1797,
+      "synthetic_mac_keys": [
+        "et0macaddr",
+        "0:macaddr",
+        "1:macaddr"
+      ],
+      "synthetic_mac_values": {
+        "et0macaddr": "00:11:22:33:44:55",
+        "0:macaddr": "00:11:22:33:44:56",
+        "1:macaddr": "00:11:22:33:44:57"
+      },
+      "keys": 1800,
+      "bytes": 43800,
+      "sha256": "3faffd3e2aba293d94e5cbe883559f56489cc031205e867470a15d87f8b9466a",
+      "key_analysis": {
+        "host_unique_keys": 4885,
+        "missing_host_keys": 4096,
+        "missing_vlan_placeholder_keys": 4090,
+        "missing_other_keys": [
+          "et0macaddr",
+          "0:macaddr",
+          "1:macaddr",
+          "default_nvram",
+          "mes",
+          "redirect_flag"
+        ],
+        "mac_keys_sufficient_for_cfmd_httpd": true,
+        "vlan_placeholders_required": false,
+        "other_non_mac_keys_required": false
+      },
+      "variant_probe": {
+        "host_control": {
+          "cfmd_segv": false,
+          "httpd_listening_80": true
+        },
+        "base_defaults": {
+          "cfmd_segv": true
+        },
+        "base_plus_vlan_placeholders": {
+          "cfmd_segv": true
+        },
+        "base_plus_macs": {
+          "cfmd_segv": false,
+          "httpd_listening_80": true
+        },
+        "base_plus_default_nvram_mes_redirect": {
+          "cfmd_segv": true
+        },
+        "base_plus_all_six_non_vlan_keys": {
+          "cfmd_segv": false,
+          "httpd_listening_80": true
+        }
+      },
+      "runtime_probe": {
+        "status": "profile_proposed",
+        "profile_steps": 9,
+        "write_nvram_defaults_steps": 1,
+        "host_nvram_assets": 0,
+        "host_nvram_copy_steps": 0
+      },
+      "smoke_write_text": {
+        "stage": "dynamic_done",
+        "record_count": 1,
+        "positive_count": 0,
+        "elapsed_s": 83.6,
+        "accepted": true
+      },
+      "smoke_write_nvram_defaults": {
+        "stage": "dynamic_done",
+        "record_count": 1,
+        "positive_count": 0,
+        "elapsed_s": 83.8,
+        "accepted": true
+      },
+      "full_run": {
+        "stage": "dynamic_done",
+        "record_count": 32,
+        "positive_count": 12,
+        "no_positive_records": 20,
+        "dynamic_no_crash": 36,
+        "dynamic_crash": 18,
+        "dynamic_unverified": 0,
+        "dynamic_confirmed": 0,
+        "service_restarts": 19,
+        "service_identity_verified": true,
+        "elapsed_s": 1540.6,
+        "positive_functions": [
+          "formSetSpeedWan",
+          "setSmartPowerManagement",
+          "GetParentControlInfo",
+          "saveParentControlInfo",
+          "fromDhcpListClient",
+          "formSetPPTPUserList",
+          "fromAdvSetLanip",
+          "formSetVirtualSer",
+          "fromSetRouteStatic",
+          "addWifiMacFilter",
+          "formWifiWpsOOB",
+          "formExpandDlnaFile"
+        ],
+        "positive_functions_equal_to_previous": true
+      },
+      "host_nvram_copy": false,
+      "host_shim_copy": false,
+      "runtime_assisted": true,
+      "not_strict": true,
+      "synthetic_macs": true,
+      "not_fresh_llm": true
     }
   },
   "tests": {
     "windows_full": {
-      "ran": 888,
+      "ran": 894,
       "result": "OK",
       "skipped": 8,
-      "log": "docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round34.log"
+      "log": "docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round35.log"
     },
     "vm_full": {
-      "ran": 888,
+      "ran": 894,
       "result": "OK",
       "skipped": 2,
-      "log": "docs/evidence/2026-12-30-ten-hour-sprint/vm-full-tests-round34.log"
+      "log": "docs/evidence/2026-12-30-ten-hour-sprint/vm-full-tests-round35.log"
     },
     "vm_targeted_historical": {
       "ran": 216,
@@ -361,6 +474,11 @@
     "ac15_corpus_seed_search": "docs/evidence/2026-12-30-ac15-corpus-search/",
     "ac15_corpus_seed_report": "docs/2026-12-30-AC15-Corpus-Seed-Search-and-Coverage-Positive.md",
     "ac15_guard_field_corpus": "docs/evidence/2026-12-30-guard-field-corpus/",
-    "ac15_guard_field_corpus_report": "docs/2026-12-30-AC15-Guard-Field-Corpus-Positive.md"
+    "ac15_guard_field_corpus_report": "docs/2026-12-30-AC15-Guard-Field-Corpus-Positive.md",
+    "firmcure_internal_nvram_vlan_probe": "docs/evidence/2026-12-30-internal-nvram-vlan/",
+    "firmcure_internal_nvram_macs": "docs/evidence/2026-12-30-internal-nvram-macs/",
+    "firmcure_internal_nvram_round35_report": "docs/2026-12-30-AC15-Internal-NVRAM-Generation.md",
+    "windows_full_tests_round35": "docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round35.log",
+    "vm_full_tests_round35": "docs/evidence/2026-12-30-ten-hour-sprint/vm-full-tests-round35.log"
   }
 }

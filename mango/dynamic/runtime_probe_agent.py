@@ -347,6 +347,7 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
     evidence = []
     steps = []
     host_assets = []
+    nvram_generation = None
 
     for st in _copy_tree_hints(root, script_text):
         if st not in steps:
@@ -433,13 +434,33 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
             steps.append({"kind": "copy_host_file",
                           "args": {"src": str(shim_asset),
                                    "dst": "/lib/libnvram_shim.so"}})
-        clean_nvram = (_find_asset(asset_roots or [], "nvram-clean.bin")
-                       or _find_asset(asset_roots or [], "nvram"))
         nvram_in_rootfs = (root / "dev/nvram").is_file()
-        if clean_nvram and not nvram_in_rootfs:
-            host_assets.append({"src": str(clean_nvram), "dst": "/dev/nvram"})
-            steps.append({"kind": "copy_host_file",
-                          "args": {"src": str(clean_nvram), "dst": "/dev/nvram"}})
+        if not nvram_in_rootfs:
+            from mango.dynamic import nvram_defaults
+            nvram_generation = nvram_defaults.generate_from_rootfs(root)
+            if nvram_generation.get("status") == "generated":
+                steps.append({
+                    "kind": "write_nvram_defaults",
+                    "args": {"path": "/dev/nvram"},
+                })
+                evidence.append(
+                    "rootfs-generated NVRAM: "
+                    f"{nvram_generation.get('keys')} keys from "
+                    f"{','.join(nvram_generation.get('sources_used') or [])}; "
+                    "synthetic MAC placeholders: "
+                    f"{','.join(nvram_generation.get('synthetic_keys') or [])}")
+            else:
+                clean_nvram = (
+                    _find_asset(asset_roots or [], "nvram-clean.bin")
+                    or _find_asset(asset_roots or [], "nvram"))
+                if clean_nvram:
+                    host_assets.append({
+                        "src": str(clean_nvram), "dst": "/dev/nvram"})
+                    steps.append({
+                        "kind": "copy_host_file",
+                        "args": {"src": str(clean_nvram),
+                                 "dst": "/dev/nvram"},
+                    })
         for d in daemons:
             env = {}
             if shim:
@@ -554,6 +575,13 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
             "ASUS RT-AC68U starts slowly (~20s): create /var/run, "
             "var/etc/nvram.conf, empty /dev/nvram, copy cert/key, wait 40s, "
             "then GET /login.cgi (GET / still crashes without full nvram).")
+    if nvram_generation and nvram_generation.get("status") == "generated":
+        notes.append(
+            "NVRAM /dev/nvram is generated from rootfs defaults ("
+            + ",".join(nvram_generation.get("sources_used") or [])
+            + "); deterministic synthetic MAC placeholders: "
+            + ",".join(nvram_generation.get("synthetic_keys") or [])
+            + ". No host NVRAM data is copied.")
     if lan_ip and not is_boa:
         notes.append(f"HTTP server listens on {lan_ip}; wait_port/http_request need host={lan_ip}.")
     profile = {
@@ -582,6 +610,11 @@ def _step_text(step: dict) -> str:
         return f"copy_tree {a.get('src')} -> {a.get('dst')}"
     if k == "copy_host_file":
         return f"copy_host_file {a.get('src')} -> {a.get('dst')}"
+    if k == "write_text":
+        text = str(a.get("text") or "")
+        return f"write_text {a.get('path')} ({len(text)} chars)"
+    if k == "write_nvram_defaults":
+        return f"write_nvram_defaults {a.get('path', '/dev/nvram')}"
     if k == "start_process":
         env = " env=" + json.dumps(a["env"]) if a.get("env") else ""
         return "start_process " + " ".join(a.get("argv") or []) + env

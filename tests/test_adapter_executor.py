@@ -47,6 +47,25 @@ class TestAdapterExecutor(unittest.TestCase):
         self.assertEqual((self.root / "etc/copy").read_text(), "SRC")
         self.assertEqual((self.root / "etc/text").read_text(), "hello")
 
+    def test_write_nvram_defaults_step_uses_defaults_and_fails_closed(self):
+        (self.root / "webroot_ro").mkdir()
+        (self.root / "webroot_ro/nvram_default.cfg").write_text(
+            "lan_ifname=br0\n", encoding="utf-8")
+        adapter = {"actions": [{"name": "nvram", "steps": [
+            {"kind": "write_nvram_defaults", "args": {"path": "/dev/nvram"}},
+        ]}]}
+        result = AdapterExecutor(self.root).run(adapter)
+        self.assertEqual(result["status"], "executed")
+        text = (self.root / "dev/nvram").read_text(encoding="utf-8")
+        self.assertIn("lan_ifname=br0", text)
+        self.assertIn("et0macaddr=00:11:22:33:44:55", text)
+
+        (self.root / "webroot_ro/nvram_default.cfg").unlink()
+        (self.root / "dev/nvram").unlink()
+        failed = AdapterExecutor(self.root).run(adapter)
+        self.assertEqual(failed["status"], "step_failed")
+        self.assertFalse((self.root / "dev/nvram").exists())
+
     def test_run_attaches_runtime_process_snapshot(self):
         sentinel = {"schema": "mango-runtime-snapshot/1",
                     "supported": True, "processes": [], "listeners": []}

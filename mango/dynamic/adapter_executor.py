@@ -214,7 +214,7 @@ def resolve_parent_in_rootfs(root, path: str) -> Path:
 class AdapterExecutor:
     SUPPORTED = {"mkdir", "symlink", "symlink_glob", "copy_file", "copy_tree",
                  "patch_file",
-                 "copy_host_file", "write_text",
+                 "copy_host_file", "write_text", "write_nvram_defaults",
                  "chroot_exec", "start_process", "wait_port", "wait_path",
                  "http_request",
                  "ensure_dummy_interface"}
@@ -435,6 +435,25 @@ class AdapterExecutor:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(str(args.get("text", "")), encoding="utf-8")
         return {"ok": True, "path": args["path"], "bytes": path.stat().st_size}
+
+    def step_write_nvram_defaults(self, args):
+        from mango.dynamic import nvram_defaults
+
+        generated = nvram_defaults.generate_from_rootfs(self.root)
+        if generated.get("status") != "generated":
+            raise AdapterStepError(
+                "cannot generate NVRAM from rootfs defaults: "
+                + str(generated.get("reason") or "unavailable"))
+        path = resolve_in_rootfs(self.root, args.get("path") or "/dev/nvram")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(generated["text"], encoding="utf-8")
+        return {
+            "ok": True, "path": str(args.get("path") or "/dev/nvram"),
+            "bytes": path.stat().st_size, "keys": generated.get("keys"),
+            "sources_used": generated.get("sources_used") or [],
+            "synthetic_keys": generated.get("synthetic_keys") or [],
+            "sha256": generated.get("sha256"),
+        }
 
     def _qemu_args(self, argv):
         candidates = sorted(self.root.glob("qemu-*-static"))
