@@ -1,0 +1,221 @@
+=== start 2026-12-30T10:08:23Z ===
+sudo: unable to resolve host dlinkrouter: Temporary failure in name resolution
+[pipeline] rootfs preflight: warnings errors=0 warnings=1
+[replay] returning cached v3 discovery; no model call
+[pipeline] auto acceptance: last HTTP 200 + auth guard
+[repair-loop] attempt 1: mango-http-bootstrap-auth
+[repair-loop] deterministic runtime assets: {"asset_copies": [{"kind": "copy_host_file", "args": {"src": "/home/vboxuser/ac15-shim-assets/libnvram_shim.so", "dst": "/lib/libnvram_shim.so"}}, {"kind": "copy_host_file", "args": {"src": "/home/vboxuser/ac15-shim-assets/nvram", "dst": "/dev/nvram"}}], "env_updates": [{"argv": ["/bin/httpd"], "env": {"QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"}}]}
+[repair-loop] attempt 2: mango-http-bootstrap-auth
+[new-firmware] AutoRepairLoop: budget_exhausted
+{
+  "schema": "mango-ac15-cached-discovery-pipeline/1",
+  "label": "final-code pipeline replay from cached v3 discovery; no new LLM calls",
+  "rootfs": "/home/vboxuser/ac15-cached-replay/rootfs",
+  "reports": "/home/vboxuser/ac15-cached-replay/reports",
+  "binary": "/home/vboxuser/ac15-cached-replay/rootfs/bin/httpd",
+  "arch": "armel",
+  "support_profile_enabled": false,
+  "runtime_profiles_enabled": false,
+  "auto_hints_enabled": false,
+  "coverage_feedback_enabled": false,
+  "init_runtime_probe_enabled": false,
+  "firmagent_assist_enabled": false,
+  "service_identity_gate": false,
+  "service_identity_record": true,
+  "runtime_asset_roots": "/home/vboxuser/ac15-shim-assets",
+  "fresh_discovery_performed": false,
+  "new_llm_calls": 0,
+  "discovery_replay": {
+    "reused_from": "docs/evidence/2026-12-30-ac15-full-pipeline-v3/out/discovery.json",
+    "sha256": "fa5ceca07341d2893317aeefa877382c14efb87a442e8b879638b6ef3411eec6",
+    "source": "cached v3 staged discovery and proposed adapter",
+    "not_a_fresh_discovery": true,
+    "new_llm_calls": 0
+  },
+  "stage": "runtime_repair_failed",
+  "status": "runtime_repair_failed",
+  "record_count": null,
+  "positive_count": null,
+  "positive_functions": null,
+  "service_restart_count": 0,
+  "report_restart_count": 0,
+  "chain_restart_count": 0,
+  "service_restarts": [],
+  "verdict_totals": {},
+  "dynamic_support_profile_enabled": null,
+  "dynamic_profiles_used": null,
+  "runtime_assisted": false,
+  "runtime_repair": {
+    "status": "budget_exhausted",
+    "rounds": 3,
+    "elapsed_s": 27.8,
+    "repair_history": [
+      {
+        "round": 1,
+        "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+        "failed_action": "start_http_service",
+        "status": "step_failed",
+        "repeated": false,
+        "runtime_probe": {
+          "id": "probe-275001474b",
+          "fault_types": [
+            "waiting_port"
+          ],
+          "step_count": 11,
+          "missing_critical": 4,
+          "evidence": [
+            "init/profile cp hint: /etc_ro",
+            "init/profile cp hint: /webroot_ro",
+            "ELF arch qemu hint: /usr/bin/qemu-arm-static",
+            "daemons referenced by server: cfmd",
+            "LAN address evidence: 192.168.0.1"
+          ]
+        },
+        "runtime_asset_intervention": {
+          "applied": 3,
+          "asset_copies": [
+            {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/ac15-shim-assets/libnvram_shim.so",
+                "dst": "/lib/libnvram_shim.so"
+              }
+            },
+            {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/ac15-shim-assets/nvram",
+                "dst": "/dev/nvram"
+              }
+            }
+          ],
+          "env_updates": [
+            {
+              "argv": [
+                "/bin/httpd"
+              ],
+              "env": {
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+              }
+            }
+          ],
+          "source": "runtime_probe.host_assets",
+          "assistance": "runtime-assisted host assets were required",
+          "note": "deterministic runtime asset/env intervention attempted before LLM repair"
+        }
+      },
+      {
+        "round": 2,
+        "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+        "failed_action": "start_http_service",
+        "status": "step_failed",
+        "repeated": true,
+        "runtime_probe": {
+          "id": "probe-275001474b",
+          "fault_types": [
+            "waiting_port"
+          ],
+          "step_count": 11,
+          "missing_critical": 4,
+          "evidence": [
+            "init/profile cp hint: /etc_ro",
+            "init/profile cp hint: /webroot_ro",
+            "ELF arch qemu hint: /usr/bin/qemu-arm-static",
+            "daemons referenced by server: cfmd",
+            "LAN address evidence: 192.168.0.1"
+          ]
+        }
+      }
+    ]
+  },
+  "pipeline_metadata": {
+    "mode": "local",
+    "profile_assisted": false,
+    "support_profile_used": false,
+    "runtime_profiles_used": 0,
+    "auto_hints_used": false,
+    "init_runtime_probe_enabled": false,
+    "runtime_assisted": false,
+    "runtime_assistance": {
+      "source": "accepted_adapter",
+      "assets": [],
+      "env_overrides": []
+    },
+    "budget": {
+      "calls": 1,
+      "total_tokens": 0
+    }
+  },
+  "accepted_adapter_structural_equal_to_v3": false,
+  "accepted_adapter_canonical_sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+  "truth": {
+    "truth_total": 35,
+    "truth_tested": 0,
+    "truth_found_count": 0,
+    "truth_recall_on_tested": null,
+    "truth_untested_functions": [
+      "addwifimacfilter",
+      "form_fast_setting_wifi_set",
+      "formexpanddlnafile",
+      "formquickindex",
+      "formsetcfm",
+      "formsetclientstate",
+      "formsetdevicename",
+      "formsetfirewallcfg",
+      "formsetiptv",
+      "formsetpptpserver",
+      "formsetpptpuserlist",
+      "formsetqosband",
+      "formsetsafewanwebman",
+      "formsetsambaconf",
+      "formsetspeedwan",
+      "formsetusbunload",
+      "formsetvirtualser",
+      "formwifibasicset",
+      "formwifiwpsoob",
+      "formwifiwpsstart",
+      "formwritefacmac",
+      "fromaddressnat",
+      "fromadvsetlanip",
+      "fromdhcplistclient",
+      "fromnatstaticsetting",
+      "fromsetipmacbind",
+      "fromsetroutestatic",
+      "fromsetsystime",
+      "fromsetwirelessrepeat",
+      "fromwizardhandle",
+      "getparentcontrolinfo",
+      "r7webssecurityhandler",
+      "saveparentcontrolinfo",
+      "setschedwifi",
+      "setsmartpowermanagement"
+    ],
+    "truth_missed_functions": [],
+    "precision": null
+  },
+  "validation": {
+    "ok": true,
+    "errors": [],
+    "warnings": [
+      "dynamic-stage support-profile disabling is not recorded as false; cannot prove a profile-less dynamic stage",
+      "stage is 'runtime_repair_failed'; no completed dynamic records to validate"
+    ],
+    "checked": {
+      "profile_assisted": false,
+      "runtime_assisted": false,
+      "support_profile_used": false,
+      "runtime_profiles_used": 0,
+      "dynamic_support_profile_enabled": null,
+      "dynamic_profiles_used": [],
+      "auto_hints_used": false,
+      "hints_count": 0,
+      "hints_source": null,
+      "blind_evidence": false,
+      "stage": "runtime_repair_failed"
+    }
+  },
+  "llm_calls": 1,
+  "elapsed_s": 27.9,
+  "generated_at": "2026-12-30T10:08:52+0000"
+}
+PIPELINE_RC=0 END 2026-12-30T10:08:52Z
