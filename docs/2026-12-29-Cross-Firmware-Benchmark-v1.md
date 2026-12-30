@@ -64,6 +64,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | AC15 完整 local pipeline（重启修复） | 真实 LLM discovery/repair + runtime assets：3 轮 accepted → dynamic_done；32 records / 12 positive；12 次重启均 executed；224 行请求 219 verified/5 false（同 report 后续 chain）；runtime-assisted |
 | AC15 逐 chain 重启修复 | 同一 Round 21 adapter + 32 reports 的动态 A/B：12 positive 不变，19 次重启（12 report + 7 chain）全部 executed/identity verified；238/238 identity true；chain unverified 7→0，no-listener 4→0；runtime-assisted |
 | AC15 认证前置请求重放（Round 25） | 同一 v3 accepted adapter + 32 reports：8→12 positive，unverified 28→0，crash 9→18；238/238 identity verified；19 次重启（12 report + 7 chain）；truth 32 tested / 12 found（37.5%，仅上下文）；runtime-assisted，非 strict |
+| AC15 缓存 discovery/repair pipeline 回放 | 最终代码执行完整 pipeline：32 records / 12 positive、18 crash、0 unverified；19 次重启；238/238 identity；validator `ok=true`；`network_llm_calls=0`、`replayed_chat_calls=1`；runtime-assisted，非 strict，非 fresh LLM |
 | ASUS RT-AX86U Pro strict 动态只读验收（adapter 复用） | 1 dynamic record / 1 positive（`sub_8BCC0`，`dynamic_crash=1`）；control 与 crash 请求 identity 2/2 verified；`service_identity_gate=true`、`runtime_assisted=false`、support/runtime profile 与 auto hints 全关；adapter 复用此前 blind accepted，非 fresh discovery；无 truth |
 
 证据：`docs/2026-12-30-Six-Case-Final-Round25.md`（Round 25；含首次 16/22、
@@ -589,6 +590,24 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
 
 详见 `docs/2026-12-30-Six-Case-Final-Round25.md`。
 
+## 2026-12-30 AC15：缓存 discovery/repair 的完整 pipeline 回放
+
+- 用最终代码执行 `run_local_pipeline`：缓存 v3 `discovery.json`；第一次 repair
+  chat 返回已记录的 v3 accepted adapter；`network_llm_calls=0`、
+  `replayed_chat_calls=1`；这是缓存回放，不是 fresh LLM；
+- 首次仅允许确定性 runtime asset 注入的回放失败（`runtime_repair_failed` /
+  `budget_exhausted`，27.8s）：确定性注入只给 `/bin/httpd` 加 LD_PRELOAD，而
+  accepted adapter 还需要 `/bin/cfmd` 的 LD_PRELOAD；失败尝试保留；
+- 最终回放 **`dynamic_done`：32 records / 12 positive；18 crash、0 unverified、
+  36 no-crash；238 行中 220 no-crash + 18 crash；238/238 identity verified；
+  19 次重启（12 report + 7 chain）全部 executed/identity verified；elapsed
+  1566.0s**；
+- accepted adapter 与 v3 结构相等，bytes SHA 和规范 SHA（`338b7dbf…`）均相同；
+  validator `ok=true`、无错误，唯一 warning 是 runtime-assisted；
+- truth 上下文：35 total / 32 tested / 12 found，recall 0.375；precision null；
+- 仍为 **runtime-assisted，非 strict**。详见
+  `docs/2026-12-30-AC15-Cached-Discovery-Pipeline-Replay.md`。
+
 ## 仍未完成
 
 - 用当前严格代码重新验证 AC20、DIR-615、DIR-825、M32，恢复或撤回其 strict
@@ -596,8 +615,9 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
 - true-strict AC18 仍比旧 profile-assisted baseline 少 3 个 truth；这 3 个和
   其余漏报需要继续做通用静态/动态增强；
 - 负例 truth 集 → 实际 precision；
-- 用认证重放修复后的最终代码从 discovery 完整重跑 AC15 local pipeline（真实
-  LLM repair → accepted → dynamic），确认 32 records / 12 positive 的端到端组合；
+- AC15 已用最终代码完成缓存 discovery/repair 的完整 pipeline 回放（32
+  records / 12 positive）；仍需在可用模型条件下做 fresh LLM discovery/repair
+  重跑，确认同一 12 positive 结果；
 - ASUS 的 strict profile-less 动态只读验收已取得（adapter 复用）；仍需在可用
   模型条件下 fresh discovery → accepted → dynamic 完整 pipeline；
 - 6 case 已取得第二次完整串行 21/22；仍需定位并消除首次 DIR-816L no-listener

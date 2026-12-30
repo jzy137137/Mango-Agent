@@ -1,0 +1,294 @@
+{
+  "name": "mango-http-bootstrap-auth",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_http_root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    },
+    {
+      "name": "check_login_page",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/login.html",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the runtime directories required by the startup script and HTTP service.",
+      "preconditions": [],
+      "effect": "Runtime directories exist.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/media"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/webroot"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/iproute"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/upan"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/dev/pts"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ppp"
+          }
+        }
+      ],
+      "evidence": [
+        "/var/",
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/var/etc/upan",
+        "/dev/pts",
+        "/var/ppp"
+      ]
+    },
+    {
+      "name": "copy_runtime_config_and_webroot",
+      "description": "Copy read-only configuration and webroot trees into their runtime locations.",
+      "preconditions": [
+        "Runtime directories exist."
+      ],
+      "effect": "Runtime /etc and /webroot are populated.",
+      "steps": [
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/etc_ro",
+            "dst": "/etc"
+          }
+        },
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/webroot_ro",
+            "dst": "/webroot"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc_ro",
+        "/webroot_ro"
+      ]
+    },
+    {
+      "name": "install_qemu_arm_static",
+      "description": "Install the matching ARM static QEMU binary for chroot execution.",
+      "preconditions": [
+        "Target architecture is ARM-32-little-endian."
+      ],
+      "effect": "/qemu-arm-static is available.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/busybox",
+        "bin/httpd",
+        "bin/dhttpd"
+      ]
+    },
+    {
+      "name": "runtime_probe_assets",
+      "description": "Apply audited runtime-probe host assets before the main service starts.",
+      "preconditions": [],
+      "effect": "runtime-probe host assets copied",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/ac15-shim-assets/libnvram_shim.so",
+            "dst": "/lib/libnvram_shim.so"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/ac15-shim-assets/nvram",
+            "dst": "/dev/nvram"
+          }
+        }
+      ],
+      "evidence": []
+    },
+    {
+      "name": "start_http_service",
+      "description": "Create the LAN interface, start the cfmd dependency, then start the main HTTP service and wait for its listener.",
+      "preconditions": [
+        "Runtime directories and /etc are populated.",
+        "ARM static QEMU is installed.",
+        "Runtime-probe host assets are installed."
+      ],
+      "effect": "cfmd is running, the LAN interface exists, and HTTP service is listening on 192.168.0.1:80.",
+      "steps": [
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.0.1/24"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/cfmd"
+            ],
+            "env": {
+              "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+            }
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/var/cfm_socket",
+            "timeout": 20
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/httpd"
+            ],
+            "env": {
+              "PATH": "/sbin:/bin:/usr/sbin:/usr/bin/",
+              "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/httpd",
+        "bin/cfmd",
+        "etc_ro/init.d/rcS",
+        "webroot_ro/default.cfg"
+      ]
+    },
+    {
+      "name": "authenticate_http_request",
+      "description": "Submit the observed login form request and then request the authenticated root page.",
+      "preconditions": [
+        "HTTP service is listening on 192.168.0.1:80."
+      ],
+      "effect": "An authenticated HTTP request is attempted using the observed login endpoint and form encoding.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login/Auth",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+            "auth": null
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "webroot_ro/js/login.js",
+        "webroot_ro/login.html",
+        "webroot_ro/loginerr.html"
+      ]
+    }
+  ],
+  "other": {},
+  "acceptance": [
+    {
+      "kind": "http_last_status",
+      "status": 200
+    },
+    {
+      "kind": "http_last_body_not_contains",
+      "text": "login/Auth"
+    }
+  ]
+}

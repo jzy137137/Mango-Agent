@@ -8,6 +8,7 @@ caveat 的结果写成“完全通用”或“fresh discovery 全链路完成”
 | 项目 | 结果 | 口径 |
 |---|---|---|
 | AC15 认证前置请求重放修复 | 12 positive、18 crash、0 unverified；238/238 identity verified；19 次重启 | **runtime-assisted，非 strict**；同一 accepted adapter 的 A/B |
+| AC15 缓存 discovery/repair 完整 pipeline 回放 | 32 records / 12 positive；18 crash、0 unverified；19 次重启；238/238 identity；1566.0s | 最终代码重新执行确定性 asset 尝试、repair、acceptance、dynamic；`network_llm_calls=0`、`replayed_chat_calls=1`；**runtime-assisted，非 strict，非 fresh LLM** |
 | ASUS RT-AX86U Pro 动态只读验收 | 1 dynamic record / 1 positive；control 与 crash 请求 identity 2/2 verified；6.1s | **strict profile-less 动态阶段**；**adapter 复用**此前 blind accepted，不是本轮 fresh discovery |
 | 6 case 最终回归 | 第二次完整串行运行 **21/22（95.45%）**，6 个 case 均在本次首轮完成，仅漏 `sub_40f700`；首次完整运行 16/22 | **非 strict**；首次 DIR-816L 0/6 no-listener，清理后单 case 重跑 5/6；首次 flake 保留披露 |
 | 自动化测试 | Windows `Ran 880 tests / OK (skipped=8)`；VM `Ran 216 tests / OK` | 两台环境最终定向/全量结果 |
@@ -31,11 +32,32 @@ POST 之后同一 action 内的连续 GET 保留；不重放无关配置 POST。
 - truth 仅作上下文：35 total / 32 tested / 12 found / recall 0.375；
   **precision null**；
 - 结论仍是 **runtime-assisted，非 strict**；本轮没有用最终代码从 discovery
-  重新跑完整 AC15 local pipeline，重放从 accepted adapter 开始。
+  重新跑完整 AC15 local pipeline，重放从 accepted adapter 开始。下游 pipeline
+  的缓存 discovery/repair 回放结果见 1b。
 
 证据：`docs/evidence/2026-12-30-ac15-auth-replay/`
 （`summary.json`、`ab-comparison.json`、`result.json`、`rows.json`、
 `run.log`、`truth-comparison.json`）。
+
+## 1b. AC15：缓存 discovery/repair 的完整 pipeline 回放
+
+当前模型不可用，因此没有重新调用 LLM；本回放用最终代码执行 pipeline 的
+repair → accepted → dynamic 及逐 report/逐 chain 生命周期，并明确标注缓存来源：
+
+- discovery 复用 v3 的 `discovery.json`；第一次 repair chat 返回 v3 已记录的
+  accepted adapter；`network_llm_calls=0`、`replayed_chat_calls=1`；
+- 首次“只允许确定性 runtime asset 注入”的严格回放失败（`runtime_repair_failed` /
+  `budget_exhausted`，27.8s）：确定性注入只给 `/bin/httpd` 加 LD_PRELOAD，而
+  v3 accepted adapter 还需要 `/bin/cfmd` 的 LD_PRELOAD；失败尝试保留；
+- 最终回放：**`dynamic_done`，32 records / 12 positive，18 crash、0 unverified、
+  36 no-crash；19 次重启（12 report + 7 chain）全部 executed、identity verified；
+  238 行、238/238 identity verified；elapsed 1566.0s**；
+- accepted adapter 与 v3 结构相等，bytes SHA 和规范 SHA（`338b7dbf…`）均相同；
+  validator `ok=true`、`errors=[]`，唯一 warning 为 runtime-assisted；
+- truth 上下文：35 total / 32 tested / 12 found / recall 0.375；precision null；
+- 仍为 **runtime-assisted，非 strict**；这不是 fresh LLM discovery/repair，
+  fresh 重跑仍需可用模型。完整报告：
+  `docs/2026-12-30-AC15-Cached-Discovery-Pipeline-Replay.md`。
 
 ## 2. ASUS RT-AX86U Pro：strict profile-less 动态只读验收
 
@@ -124,16 +146,18 @@ verdict，不等于已确认可利用漏洞。
   - `0c6efae` fix: restart external service between dynamic chains
   - `49a19f5` feat: unlock review-only dynamic candidates and accepted auth replay
   - `dc66cfe` feat: detect rootfs-root qemu for run conditions
-  - 本轮 identity 修复、报告与证据随本报告一并提交。
+  - `8e24df2` test: record uninterrupted six-case 21/22 and DIR816L flake probe
+  - `384912b` test: add cached-discovery AC15 pipeline replay harness
+  - 本轮 identity 修复、报告、AC15 回放结果与证据随本报告一并提交。
 
 ## 仍待完成
 
 - 取得可用模型/余额后，完成 ASUS 或其他新固件的 **fresh discovery → repair →
   accepted → dynamic** 完整 strict profile-less pipeline；当前 ASUS 动态验收
   依赖复用的 accepted adapter；
-- 用认证重放修复后的最终代码从 discovery 完整重跑 AC15 local pipeline，
-  验证 32 records / 12 positive 的端到端组合；当前是 accepted adapter 的
-  同条件 A/B；
+- 已用最终代码完成 AC15 的缓存 discovery/repair 完整 pipeline 回放（32
+  records / 12 positive）；仍需在可用模型条件下做 fresh LLM discovery/
+  repair 重跑，确认同一 12 positive 结果；
 - 已取得第二次连续 6 case 21/22；仍需定位并消除首次 DIR-816L no-listener
   flake，验证重复稳定性，同时继续处理 `sub_40f700` 漏报；
 - 负例 truth 集与 precision；AC20/DIR-615/DIR-825/M32 的 strict 重新验证；
