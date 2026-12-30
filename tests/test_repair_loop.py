@@ -1,12 +1,14 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from mango.dynamic.repair_loop import (
     AutoRepairLoop, apply_acceptance_redirect_fallback,
     apply_httpd_start_args_fallback, apply_login_request_fallback,
-    apply_probe_critical_steps,
+    apply_probe_critical_steps, apply_runtime_asset_steps,
     build_repair_messages, failure_signature, login_request_issue,
     probe_adoption_gaps,
 )
@@ -743,6 +745,134 @@ class TestAutoRepairLoop(unittest.TestCase):
         self.assertEqual(conditions[0]["port"], 8080)
         self.assertIn("/usr/sbin/httpd",
                       conditions[0]["expected_binaries"])
+
+    def test_apply_runtime_asset_steps_copies_assets_and_merges_env(self):
+        adapter = {"name": "a", "actions": [
+            {"name": "prepare", "steps": [{"kind": "mkdir", "args": {}}]},
+            {"name": "start", "steps": [
+                {"kind": "start_process",
+                 "args": {"argv": ["/bin/cfmd"]}},
+                {"kind": "start_process",
+                 "args": {"argv": ["/bin/httpd"]}},
+            ]},
+        ]}
+        probe = {
+            "host_assets": [
+                {"src": "/assets/libnvram_shim.so",
+                 "dst": "/lib/libnvram_shim.so"},
+                {"src": "/assets/nvram", "dst": "/dev/nvram"},
+            ],
+            "probe_steps": [
+                {"kind": "start_process", "args": {
+                    "argv": ["/bin/cfmd"], "env": {
+                        "QEMU_SET_ENV":
+                            "LD_PRELOAD=/lib/libnvram_shim.so"}}},
+                {"kind": "start_process", "args": {
+                    "argv": ["/bin/httpd"], "env": {
+                        "QEMU_SET_ENV":
+                            "LD_PRELOAD=/lib/libnvram_shim.so"}}},
+            ],
+        }
+        updated, meta = apply_runtime_asset_steps(adapter, probe)
+        self.assertEqual(meta["applied"], 4)
+        self.assertEqual(len(meta["asset_copies"]), 2)
+        self.assertEqual(len(meta["env_updates"]), 2)
+        self.assertEqual([a["name"] for a in updated["actions"]],
+                         ["prepare", "runtime_probe_assets", "start"])
+        start = updated["actions"][2]["steps"]
+        self.assertEqual(
+            start[0]["args"]["env"]["QEMU_SET_ENV"],
+            "LD_PRELOAD=/lib/libnvram_shim.so")
+        self.assertEqual(
+            start[1]["args"]["env"]["QEMU_SET_ENV"],
+            "LD_PRELOAD=/lib/libnvram_shim.so")
+        self.assertNotIn("env", adapter["actions"][1]["steps"][0]["args"])
+        again, again_meta = apply_runtime_asset_steps(updated, probe)
+        self.assertEqual(again_meta["applied"], 0)
+        self.assertEqual(again, updated)
+
+    def test_repair_loop_applies_runtime_assets_without_calling_llm(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root"
+            (root / "bin").mkdir(parents=True)
+            (root / "etc/init.d").mkdir(parents=True)
+            (root / "bin/cfmd").write_bytes(
+                b"cfmd\x00/var/cfm_socket\x00")
+            (root / "bin/httpd").write_bytes(
+                b"httpd\x00killall -9 cfmd\x00")
+            (root / "etc/init.d/rcS").write_text(
+                "#!/bin/sh\ncfmd &\n", encoding="utf-8")
+            assets = Path(tmp) / "assets"
+            assets.mkdir()
+            (assets / "libnvram_shim.so").write_bytes(b"shim")
+            (assets / "nvram").write_bytes(b"lan_ipaddr=192.168.0.1\x00")
+            initial = {
+                "name": "ac15-runtime", "goal": "g",
+                "probe": [{"name": "p"}],
+                "actions": [{"name": "start", "steps": [
+                    {"kind": "start_process",
+                     "args": {"argv": ["/bin/cfmd"]}},
+                    {"kind": "start_process",
+                     "args": {"argv": ["/bin/httpd"]}},
+                ]}],
+            }
+            failure = {
+                "status": "step_failed", "failed_action": "start",
+                "history": [{
+                    "step": {"kind": "wait_port",
+                             "args": {"host": "192.168.0.1", "port": 80}},
+                    "result": {"ok": False, "error": "port timed out"},
+                }],
+            }
+            calls = []
+
+            def attempt(adapter):
+                calls.append(adapter)
+                if len(calls) == 1:
+                    return failure
+                steps = [
+                    step for action in adapter.get("actions") or []
+                    for step in (action.get("steps") or [])
+                ]
+                self.assertTrue(any(
+                    step.get("kind") == "copy_host_file"
+                    and (step.get("args") or {}).get("dst")
+                    == "/lib/libnvram_shim.so" for step in steps))
+                self.assertTrue(any(
+                    step.get("kind") == "copy_host_file"
+                    and (step.get("args") or {}).get("dst")
+                    == "/dev/nvram" for step in steps))
+                for argv in ("/bin/cfmd", "/bin/httpd"):
+                    matching = [
+                        step for step in steps
+                        if step.get("kind") == "start_process"
+                        and (step.get("args") or {}).get("argv") == [argv]
+                    ]
+                    self.assertTrue(matching)
+                    self.assertEqual(
+                        matching[0]["args"]["env"]["QEMU_SET_ENV"],
+                        "LD_PRELOAD=/lib/libnvram_shim.so")
+                return {"status": "accepted", "history": []}
+
+            def chat(*_args, **_kwargs):
+                raise AssertionError("LLM must not be called")
+
+            with patch.dict(os.environ, {
+                    "MANGO_PROBE_ASSET_ROOTS": str(assets)}):
+                loop = AutoRepairLoop(
+                    root, {"facts": {}, "briefing": {},
+                           "service_script": "etc/init.d/rcS"},
+                    initial, chat, max_rounds=2, max_tokens=10,
+                    attempt_fn=attempt, init_runtime_probe=False)
+                result = loop.run()
+        self.assertEqual(result["status"], "accepted")
+        self.assertEqual(result["rounds"], 2)
+        self.assertEqual(len(calls), 2)
+        intervention = result["repair_history"][0][
+            "runtime_asset_intervention"]
+        self.assertEqual(intervention["applied"], 4)
+        self.assertEqual(intervention["source"],
+                         "runtime_probe.host_assets")
 
 
 if __name__ == "__main__":

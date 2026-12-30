@@ -3,6 +3,10 @@
 日期：2026-12-30。Round 14 已证明把 `wait_port` 放宽到 30s/60s 不够；
 本轮定位到 cfmd 崩溃来自缺失的 NVRAM 运行时，并验证最小必需的注入条件。
 
+> 后续更新（Round 17）：已把该注入接入 `AutoRepairLoop` 的确定性 runtime
+> asset 路径；真实 AC15 v4 adapter 第一轮失败后自动注入、第二轮 accepted，
+> 未调用 LLM。见 `docs/2026-12-30-AC15-Runtime-Asset-Intervention.md`。
+
 ## 结论先行
 
 - 只注入 `libnvram_shim.so` + `LD_PRELOAD`，**不够**；

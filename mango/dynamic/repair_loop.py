@@ -264,6 +264,116 @@ def apply_probe_critical_steps(adapter: dict, missing_steps) -> tuple[dict, dict
     return new_adapter, meta
 
 
+def _copy_host_destination(step: dict):
+    if not isinstance(step, dict) or step.get("kind") != "copy_host_file":
+        return None
+    args = step.get("args") or {}
+    destination = args.get("dst")
+    return str(destination) if destination else None
+
+
+def apply_runtime_asset_steps(adapter: dict, probe: dict | None) -> tuple[dict, dict]:
+    """Deterministically apply audited runtime-probe host assets and env.
+
+    This is intentionally narrower than LLM repair: it copies only the probe's
+    explicit host_assets and merges its explicit start_process environment
+    (for example QEMU_SET_ENV=LD_PRELOAD=...).  Without asset roots the probe
+    emits no host_assets, so this function is a no-op.
+    """
+    probe = probe if isinstance(probe, dict) else {}
+    actions = [copy.deepcopy(action) for action in
+               ((adapter or {}).get("actions") or [])]
+    existing_destinations = {
+        _copy_host_destination(step)
+        for action in actions
+        for step in (action.get("steps") or [])
+        if _copy_host_destination(step)
+    }
+    new_assets: list[dict] = []
+    for item in probe.get("host_assets") or []:
+        if not isinstance(item, dict):
+            continue
+        src = item.get("src")
+        dst = item.get("dst")
+        if not src or not dst or str(dst) in existing_destinations:
+            continue
+        new_assets.append({"kind": "copy_host_file",
+                           "args": {"src": str(src), "dst": str(dst)}})
+        existing_destinations.add(str(dst))
+
+    env_updates: list[dict] = []
+    for probe_step in probe.get("probe_steps") or []:
+        if not isinstance(probe_step, dict) or \
+                probe_step.get("kind") != "start_process":
+            continue
+        probe_args = probe_step.get("args") or {}
+        probe_env = probe_args.get("env") or {}
+        if not isinstance(probe_env, dict) or not probe_env:
+            continue
+        argv = [str(item) for item in (probe_args.get("argv") or [])]
+        if not argv:
+            continue
+        for action in actions:
+            for step in action.get("steps") or []:
+                if not isinstance(step, dict) or \
+                        step.get("kind") != "start_process":
+                    continue
+                args = step.setdefault("args", {})
+                step_argv = [str(item) for item in (args.get("argv") or [])]
+                if step_argv != argv:
+                    continue
+                env = args.get("env")
+                if not isinstance(env, dict):
+                    env = {}
+                    args["env"] = env
+                changed = {}
+                for key, value in probe_env.items():
+                    if env.get(key) != value:
+                        env[key] = value
+                        changed[key] = value
+                if changed:
+                    env_updates.append({"argv": argv, "env": changed})
+
+    copied = 0
+    if new_assets:
+        start_indexes = [
+            index for index, action in enumerate(actions)
+            if any(step.get("kind") == "start_process"
+                   for step in (action.get("steps") or []))
+        ]
+        if start_indexes:
+            new_assets = list(new_assets)
+            name = _unique_action_name(actions, "runtime_probe_assets")
+            actions.insert(max(start_indexes), {
+                "name": name,
+                "description": "Apply audited runtime-probe host assets before "
+                               "the main service starts.",
+                "preconditions": [],
+                "effect": "runtime-probe host assets copied",
+                "steps": new_assets,
+                "evidence": [],
+            })
+            copied = len(new_assets)
+        else:
+            new_assets = []
+    applied = copied + len(env_updates)
+    if not applied:
+        return adapter, {
+            "applied": 0, "reason": "no runtime probe host assets/env",
+            "asset_copies": [], "env_updates": [],
+        }
+    updated = dict(adapter or {})
+    updated["actions"] = actions
+    return updated, {
+        "applied": applied,
+        "asset_copies": new_assets,
+        "env_updates": env_updates,
+        "source": "runtime_probe.host_assets",
+        "assistance": "runtime-assisted host assets were required",
+        "note": "deterministic runtime asset/env intervention before LLM repair",
+    }
+
+
 _JS_REDIRECT_RE = re.compile(
     r'''(?:document\.)?location(?:\s*\.\s*href)?\s*=\s*['"]([^'"]+)['"]'''
     r'''|location\s*\.\s*replace\s*\(\s*['"]([^'"]+)['"]''', re.I)
@@ -708,6 +818,7 @@ class AutoRepairLoop:
         self._init_probe_done = False
         self._init_probe_cache = None
         self._init_intervention_applied = False
+        self._runtime_asset_intervention_applied = False
         self.service_binaries = [
             str(path) for path in (service_binaries or []) if path]
 
@@ -915,6 +1026,27 @@ class AutoRepairLoop:
                 self.knowledge.record_attempt(signature, adapter.get("name"))
                 self.knowledge.save()
             last_signature = signature
+            if (probe and not self._runtime_asset_intervention_applied
+                    and round_no < self.max_rounds):
+                fallback, asset_meta = apply_runtime_asset_steps(adapter, probe)
+                if asset_meta.get("applied") and asset_meta.get("asset_copies"):
+                    self._runtime_asset_intervention_applied = True
+                    intervention = {
+                        **asset_meta,
+                        "source": "runtime_probe.host_assets",
+                        "note": ("deterministic runtime asset/env intervention "
+                                 "attempted before LLM repair"),
+                    }
+                    self.repair_history[-1]["runtime_asset_intervention"] = \
+                        intervention
+                    self.trace[-1]["runtime_asset_intervention"] = intervention
+                    self.log("[repair-loop] deterministic runtime assets: "
+                             + json.dumps({
+                                 "asset_copies": asset_meta.get("asset_copies"),
+                                 "env_updates": asset_meta.get("env_updates"),
+                             }, ensure_ascii=False))
+                    adapter = fallback
+                    continue
             if (init_probe and not self._init_intervention_applied
                     and round_no + 1 < self.max_rounds):
                 steps = deterministic_init_steps(

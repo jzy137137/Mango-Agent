@@ -242,6 +242,13 @@ python -X utf8 agent.py offline auto runs\study-xxx --profile ac15-httpd `
   三阶段、串口摘要和 conditions digest；这是 tier B 控制组，不是目标固件
   漏洞或 recall/precision 结论。TinyEMU 与镜像资产不随仓库提交；实现和证据见
   [TinyEMU RV64 参考板](docs/2026-12-29-Reference-Board-TinyEMU.md)。
+- `MANGO_PROBE_ASSET_ROOTS` 提供受审计的 runtime probe 资产根时，
+  `AutoRepairLoop` 可以把 probe 明确列出的 host assets（如 NVRAM shim / NVRAM
+  数据）和 `start_process.env` 在调用 LLM 前确定性地合并到 adapter 并重试；
+  资产路径必须对实际执行 adapter 的机器可见，SSH pipeline 不自动做跨机路径
+  映射。结果标记为 runtime-assisted，不改变 strict/profile-assisted 口径。AC15 的
+  端到端证据见
+  [FirmCure runtime asset 注入](docs/2026-12-30-AC15-Runtime-Asset-Intervention.md)。
 - `envdiff` 对两次动态观察给出三种结论：`same_verified`、`conditions_differ`、
   `unknown_conditions`；它核对程序摘要、档案摘要、运行时、rootfs 准备动作和观察
   结果。`observation share` 生成脱敏 ZIP（README、manifest、health.* 和日志证据），

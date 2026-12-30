@@ -53,10 +53,11 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | 当前代码（Round 12 重跑） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`。该 6 case 路径不是 strict：DIR-615、DIR-816L、Edimax 的记录仍有 support profile |
-| 全量测试（reference board 后） | `Ran 859 tests / OK (skipped=8)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 162 个 init-runtime / repair / pipeline / blocker / adapter / fuzzer / PoC / taint / conditions / reference-board 定向测试全部通过） |
+| 全量测试（runtime asset intervention 后） | `Ran 862 tests / OK (skipped=8)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 174 个 init-runtime / repair / runtime-probe / pipeline / blocker / adapter / fuzzer / PoC / taint / conditions / reference-board 定向测试全部通过） |
 | tier B 参考板控制 | TinyEMU RV64 真实启动 2/2，三阶段均 verified；两次运行 conditions digest 相同，execution_id 不同 |
 | AC15 strict wait 控制 | v4 最终 adapter 在干净副本上 30s/60s 仍在 `wait_port` 失败；cfmd 反复 segv/reboot；无新 accepted/dynamic verdict |
 | AC15 NVRAM runtime 注入 | 仅 shim/NVRAM 数据/LD_PRELOAD 为 runtime-assisted；三变体中只有 shim+非空 NVRAM 数据 accepted（1.96s），不是 strict profile-less |
+| AC15 自动 runtime asset 修复 | v4 最终 adapter 第 1 轮失败，runtime probe 后确定性注入并第 2 轮 accepted（25.6s，未调用 LLM）；runtime-assisted |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Round12.md`（当前重跑）和
 `docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`（上次基线）。M32 case 初次失败是
@@ -354,12 +355,32 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
   shim 符号和实际 NVRAM 数据都需要；
 - 这是 **runtime-assisted**：使用 `data/service-profiles/ac15-httpd.assets`
   下的 Tenda shim（SHA `e31684c8…`）和 142,027 字节 NVRAM 数据
-  （SHA `010fb705…`），没有通过当前 pipeline 自动复现 accepted，也不是 strict
+  （SHA `010fb705…`），Round 16 当时没有通过当前 pipeline 自动复现 accepted；
+  Round 17 已接入 AutoRepairLoop 的确定性 runtime asset 路径。它不是 strict
   profile-less 或 dynamic verdict；
 - 本轮没有改产品代码；全量仍 859/OK，VM 定向 162/OK；6 case 仍是 Round 12
   的 21/22。
 
 详见 `docs/2026-12-30-AC15-NVRAM-Runtime-Assistance.md`。
+
+## 2026-12-30 AC15：FirmCure 确定性 runtime asset 注入
+
+- runtime-probe 支持现有 `nvram` 资产别名（`nvram-clean.bin` 的回退）；
+- 新增 `apply_runtime_asset_steps`：只复制 probe 明确的 host assets，并合并
+  probe 的 `start_process.env`；
+- `AutoRepairLoop` 在失败后、LLM 前尝试一次确定性 runtime asset 注入，成功
+  则直接重试，不调用 LLM；
+- 真实 AC15：
+  - round 1：wait_port 超时；
+  - round 2：runtime_asset_intervention 应用 4 项（2 个 copy_host_file +
+    cfmd/httpd 两个 LD_PRELOAD env）后 accepted；
+  - loop 2 轮，25.6s，`llm_called=false`，service identity verified；
+- 这是 runtime-assisted：依赖显式 `MANGO_PROBE_ASSET_ROOTS` 和
+  `data/service-profiles/ac15-httpd.assets` 资产；不是 strict profile-less；
+  尚未进入 dynamic verdict；
+- 全量 862/OK（skipped=8），VM 定向 174/OK；6 case 仍是 Round 12 的 21/22。
+
+详见 `docs/2026-12-30-AC15-Runtime-Asset-Intervention.md`。
 
 ## 仍未完成
 
@@ -368,8 +389,8 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 - true-strict AC18 仍比旧 profile-assisted baseline 少 3 个 truth；这 3 个和
   其余漏报需要继续做通用静态/动态增强；
 - 负例 truth 集 → 实际 precision；
-- 把 cfmd/NVRAM 运行时资产接入可审计的 runtime-probe 资产根和确定性的
-  FirmCure 接管；当前 AC15 只达到 runtime-assisted accepted；
+- 继续在 runtime-assisted AC15 上跑 dynamic，并确保所有 assisted/严格口径
+  在结果中持续可审计；最终 strict 新固件验收仍未完成；
 - M60 等需要专门认证/服务 harness 的固件通用化；
 - 把 TinyEMU 参考板接入产品入口，并扩展到目标固件的 tier B 内核/设备层；
 - 更多架构的 caller/字段采集和更多完全未分析的固件。

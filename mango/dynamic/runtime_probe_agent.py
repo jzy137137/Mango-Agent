@@ -433,7 +433,8 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
             steps.append({"kind": "copy_host_file",
                           "args": {"src": str(shim_asset),
                                    "dst": "/lib/libnvram_shim.so"}})
-        clean_nvram = _find_asset(asset_roots or [], "nvram-clean.bin")
+        clean_nvram = (_find_asset(asset_roots or [], "nvram-clean.bin")
+                       or _find_asset(asset_roots or [], "nvram"))
         nvram_in_rootfs = (root / "dev/nvram").is_file()
         if clean_nvram and not nvram_in_rootfs:
             host_assets.append({"src": str(clean_nvram), "dst": "/dev/nvram"})

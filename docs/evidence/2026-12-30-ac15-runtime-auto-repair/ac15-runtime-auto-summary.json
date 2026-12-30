@@ -1,0 +1,89 @@
+{
+  "schema": "mango-ac15-runtime-auto-repair/1",
+  "rootfs": "/home/vboxuser/ac15-runtime-auto/rootfs",
+  "asset_roots": "/home/vboxuser/ac15-shim-assets",
+  "assistance": "runtime-assisted NVRAM shim/data via MANGO_PROBE_ASSET_ROOTS",
+  "llm_called": false,
+  "loop_status": "accepted",
+  "rounds": 2,
+  "elapsed_s": 25.6,
+  "repair_history": [
+    {
+      "round": 1,
+      "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"start_http_service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+      "failed_action": "start_http_service",
+      "status": "step_failed",
+      "repeated": false,
+      "runtime_probe": {
+        "id": "probe-275001474b",
+        "fault_types": [
+          "waiting_port"
+        ],
+        "step_count": 10,
+        "missing_critical": 0,
+        "evidence": [
+          "init/profile cp hint: /etc_ro",
+          "init/profile cp hint: /webroot_ro",
+          "daemons referenced by server: cfmd",
+          "LAN address evidence: 192.168.0.1"
+        ]
+      },
+      "runtime_asset_intervention": {
+        "applied": 4,
+        "asset_copies": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/ac15-shim-assets/libnvram_shim.so",
+              "dst": "/lib/libnvram_shim.so"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/ac15-shim-assets/nvram",
+              "dst": "/dev/nvram"
+            }
+          }
+        ],
+        "env_updates": [
+          {
+            "argv": [
+              "/bin/cfmd"
+            ],
+            "env": {
+              "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+            }
+          },
+          {
+            "argv": [
+              "/bin/httpd"
+            ],
+            "env": {
+              "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+            }
+          }
+        ],
+        "source": "runtime_probe.host_assets",
+        "assistance": "runtime-assisted host assets were required",
+        "note": "deterministic runtime asset/env intervention attempted before LLM repair"
+      }
+    }
+  ],
+  "attempt_statuses": [
+    "step_failed",
+    "accepted"
+  ],
+  "service_identity": {
+    "verified": true,
+    "expected_binaries": [
+      "/bin/httpd"
+    ],
+    "expected_binary_sha256": [
+      "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+    ],
+    "matched_count": 1
+  },
+  "accepted_has_runtime_assets": true,
+  "generated_at": "2026-12-30T04:11:13+0000"
+}

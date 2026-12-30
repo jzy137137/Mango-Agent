@@ -126,6 +126,39 @@ class TestRuntimeProbeAgent(unittest.TestCase):
                 and s["args"].get("dst") == "/lib/libnvram_shim.so"
                 for s in steps))
 
+    def test_probe_accepts_nvram_asset_alias(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root"
+            (root / "bin").mkdir(parents=True)
+            (root / "etc/init.d").mkdir(parents=True)
+            (root / "bin/cfmd").write_bytes(
+                b"cfmd\x00/var/cfm_socket\x00")
+            (root / "bin/httpd").write_bytes(
+                b"httpd\x00killall -9 cfmd\x00")
+            (root / "etc/init.d/rcS").write_text(
+                "#!/bin/sh\ncfmd &\n", encoding="utf-8")
+            assets = Path(tmp) / "assets"
+            assets.mkdir()
+            (assets / "libnvram_shim.so").write_bytes(b"shim")
+            (assets / "nvram").write_bytes(b"lan_ipaddr=192.168.0.1\x00")
+            out = probe_runtime_profile(
+                root, {"service_script": "etc/init.d/rcS"}, {},
+                asset_roots=[assets])
+            profile = out["profile"]
+            self.assertTrue(any(
+                asset.get("dst") == "/dev/nvram"
+                for asset in profile.get("host_assets") or []))
+            self.assertTrue(any(
+                step.get("kind") == "copy_host_file"
+                and (step.get("args") or {}).get("dst") == "/dev/nvram"
+                for step in profile["probe_steps"]))
+            starts = [step for step in profile["probe_steps"]
+                      if step.get("kind") == "start_process"]
+            self.assertTrue(any(
+                (step.get("args") or {}).get("env", {}).get("QEMU_SET_ENV")
+                == "LD_PRELOAD=/lib/libnvram_shim.so"
+                for step in starts))
+
     def test_probe_recognizes_sbin_httpd_server(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
