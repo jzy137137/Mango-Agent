@@ -1,4 +1,6 @@
 import base64
+import contextlib
+import io
 import json
 import shlex
 import tempfile
@@ -636,6 +638,43 @@ class TestRemoteDynamicFailure(unittest.TestCase):
                             for s in fake.calls))
         self.assertTrue(any("rm -f" in s and "mango-new-firmware-adapter.json" in s
                             for s in fake.calls))
+
+    def test_local_cli_forwards_init_probe_settings(self):
+        captured = {}
+
+        def fake_local(*args, **kwargs):
+            captured.update(kwargs)
+            return {"stage": "dynamic_done", "record_count": 0,
+                    "positive_count": 0}
+
+        with patch.object(pipeline, "run_local_pipeline", fake_local), \
+                patch.object(pipeline, "run_ssh_pipeline",
+                             side_effect=AssertionError("ssh not expected")):
+            code = pipeline.main([
+                "--rootfs", "/r", "--reports", "/reports", "--binary", "/httpd",
+                "--config", "/config.json", "--outdir", "/out",
+                "--init-probe-timeout", "3.5",
+                "--init-probe-settle", "0.5",
+                "--init-probe-max-commands", "4",
+                "--init-probe-wait-timeout", "9.0",
+            ])
+        self.assertEqual(code, 0)
+        self.assertEqual(captured["init_probe_timeout"], 3.5)
+        self.assertEqual(captured["init_probe_settle"], 0.5)
+        self.assertEqual(captured["init_probe_max_commands"], 4)
+        self.assertEqual(captured["init_probe_wait_timeout"], 9.0)
+
+    def test_ssh_cli_rejects_custom_init_probe_settings(self):
+        with patch.object(pipeline, "run_ssh_pipeline",
+                          side_effect=AssertionError("ssh not expected")):
+            with contextlib.redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit) as caught:
+                pipeline.main([
+                    "--rootfs", "/r", "--reports", "/reports",
+                    "--binary", "/httpd", "--config", "/config.json",
+                    "--ssh-target", "user@host", "--init-probe-settle", "0.5",
+                ])
+        self.assertEqual(caught.exception.code, 2)
 
 
 if __name__ == "__main__":

@@ -21,6 +21,8 @@ max_commands 和 wait_timeout。这样两次除 probe 参数外完全相同的�
   - `--init-probe-settle`
   - `--init-probe-max-commands`
   - `--init-probe-wait-timeout`
+- `new_firmware_pipeline` CLI 本地模式新增同样四个参数；`--ssh-target` 模式若
+  传入这些参数会显式报错（不静默忽略）；SSH pipeline 内部透传仍待实现；
 - 未改动动态 verdict、6 case、ASUS/AC15 结果；这是条件可比性修复，不是漏洞
   结果。
 
@@ -34,15 +36,18 @@ max_commands 和 wait_timeout。这样两次除 probe 参数外完全相同的�
 - runner 测试验证四个自定义参数同时进入 `AutoRepairLoop` 和
   `run_conditions.canonical.init_probe`；
 - pipeline 测试验证自定义参数透传到 `run_new_firmware_with_repair`；
-- 最终测试：Windows `Ran 882 tests / OK (skipped=8)`；VM
-  `Ran 882 tests / OK (skipped=2)`；
-  - `docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round28.log`
-  - `docs/evidence/2026-12-30-ten-hour-sprint/vm-full-tests-round28.log`
+- pipeline CLI 测试验证本地模式透传四个值，以及 SSH 模式对自定义参数显式
+  `SystemExit(2)`；
+- 最终测试：Windows `Ran 884 tests / OK (skipped=8)`；VM
+  `Ran 884 tests / OK (skipped=2)`；
+  - `docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round29.log`
+  - `docs/evidence/2026-12-30-ten-hour-sprint/vm-full-tests-round29.log`
 
 ## 仍有限制
 
-- SSH `run_ssh_pipeline` 与 `new_firmware_pipeline` CLI 本轮未新增参数透传；
-  它们仍使用默认 probe 参数，因此条件中记录的是当前默认值；
+- SSH `run_ssh_pipeline` 内部仍未透传四个参数，仍使用默认 probe 参数；带
+  `--ssh-target` 的自定义 CLI 参数已显式拒绝，但目前无法在 SSH 模式改变这些
+  条件；
 - `capture_log` 在 `AutoRepairLoop` / `InitRuntimeRunner` 当前不是独立可配置
   参数，因此没有伪造成一个可比较字段；后续若增加日志捕获配置，应同时加入
   canonical 与 `missing_fields`；

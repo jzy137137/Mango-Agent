@@ -1140,6 +1140,18 @@ def main(argv=None):
                    help="only ask for PoC candidates, not the LLM taint analysis")
     p.add_argument("--no-init-runtime-probe", action="store_true",
                    help="disable the Firmwell-style init probe after adapter failures")
+    p.add_argument("--init-probe-timeout", type=float, default=None,
+                   help="local mode: init probe process timeout in seconds "
+                        "(default 8.0)")
+    p.add_argument("--init-probe-settle", type=float, default=None,
+                   help="local mode: init probe settle window in seconds "
+                        "(default 2.0)")
+    p.add_argument("--init-probe-max-commands", type=int, default=None,
+                   help="local mode: maximum init commands to replay "
+                        "(default 8)")
+    p.add_argument("--init-probe-wait-timeout", type=float, default=None,
+                   help="local mode: target wait timeout in seconds "
+                        "(default 20.0)")
     p.add_argument("--service-identity-gate", action="store_true",
                    help="block each dynamic request unless the listener matches expected services")
     p.add_argument("--service-identity-record", action="store_true",
@@ -1177,7 +1189,20 @@ def main(argv=None):
         firmagent_assist_include_taint=not args.no_firmagent_taint,
         service_identity_gate=args.service_identity_gate,
         service_identity_record=args.service_identity_record)
+    probe_args = (
+        ("init_probe_timeout", "init_probe_timeout", "timeout"),
+        ("init_probe_settle", "init_probe_settle", "settle"),
+        ("init_probe_max_commands", "init_probe_max_commands", "max_commands"),
+        ("init_probe_wait_timeout", "init_probe_wait_timeout", "wait_timeout"),
+    )
+    provided_probe = [
+        name for name, _keyword, _key in probe_args
+        if getattr(args, name) is not None
+    ]
     if args.ssh_target:
+        if provided_probe:
+            p.error("--init-probe-* options are currently supported only "
+                    "for the local pipeline, not --ssh-target")
         result = run_ssh_pipeline(
             args.rootfs, args.remote_rootfs or args.rootfs, args.reports,
             args.binary, args.config, outdir=args.outdir,
@@ -1187,9 +1212,15 @@ def main(argv=None):
             attempt_timeout=args.attempt_timeout,
             dynamic_timeout=args.dynamic_timeout, **common)
     else:
+        local_common = dict(common)
+        for name, keyword, default_key in probe_args:
+            value = getattr(args, name)
+            if value is None:
+                value = run_conditions.INIT_PROBE_DEFAULTS[default_key]
+            local_common[keyword] = value
         result = run_local_pipeline(
             args.rootfs, args.reports, args.binary, args.config,
-            outdir=args.outdir, **common)
+            outdir=args.outdir, **local_common)
     print("=" * 64)
     print(f"stage: {result.get('stage')}  records: {result.get('record_count')}  "
           f"positive: {result.get('positive_count')}")
