@@ -14,11 +14,150 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import agent
 from agent_layer import analysis_tools as A
+import page_endpoint_analysis
+from mango.analysis import page_fields as PF
 
 FORMAT_INDEX = {'printf': 0, 'vprintf': 0, 'sprintf': 1, 'vsprintf': 1,
                 'fprintf': 1, 'syslog': 1, 'snprintf': 2, 'vsnprintf': 2}
 EXT_SOURCE_KINDS = {'external_input_candidate', 'request_api', 'request_getter',
                     'external_direct', 'external_indirect', 'external'}
+GENERIC_TOKENS = {'form', 'from', 'cfg', 'config', 'api', 'web', 'goform', 'go', 'do', 'run', 'handle', 'handler'}
+_PAGE_INDEX = None
+_BINARY_ROUTE_CACHE = {}
+
+
+def _norm_tokens(value):
+    s = re.sub(r'([a-z0-9])([A-Z])', r'\1 \2', str(value or ''))
+    s = re.sub(r'([A-Z]+)([A-Z][a-z])', r'\1 \2', s)
+    toks = [t.lower() for t in re.findall(r'[A-Za-z]+|\d+', s)]
+    return {t for t in toks if t not in GENERIC_TOKENS and len(t) > 1}
+
+
+def _binary_route_index(ida, handler_names):
+    """Generic binary route strings: query handler name tokens, keep plausible /paths."""
+    tokens = set()
+    for h in handler_names or []:
+        tokens |= {t for t in _norm_tokens(h) if len(t) >= 3}
+    if not tokens:
+        return []
+    out = []
+    seen_uri = set()
+    for tok in sorted(tokens):
+        if tok not in _BINARY_ROUTE_CACHE:
+            rows = []
+            try:
+                r = ida.execute('strings', {'query': tok})
+                rows = r.get('data') if isinstance(r, dict) else (r or [])
+            except Exception:
+                rows = []
+            _BINARY_ROUTE_CACHE[tok] = [
+                str(x.get('string') or '').strip() for x in rows
+                if isinstance(x, dict)]
+        for s in _BINARY_ROUTE_CACHE[tok]:
+            if (2 < len(s) < 120
+                    and re.fullmatch(r'/[A-Za-z0-9_.\-]+(?:/[A-Za-z0-9_.\-]+)*', s)
+                    and s not in seen_uri):
+                seen_uri.add(s)
+                out.append({'uri': s, 'params': set(), 'files': ['binary_strings'],
+                            'source': 'binary_route_string'})
+    return out
+
+
+def _page_endpoint_index(rootfs):
+    """Generic page/JS endpoint -> parameter index; no firmware names."""
+    global _PAGE_INDEX
+    if _PAGE_INDEX is not None:
+        return _PAGE_INDEX
+    index = []
+    if not rootfs:
+        _PAGE_INDEX = index
+        return index
+    try:
+        pages = page_endpoint_analysis.scan(rootfs)
+    except Exception:
+        pages = []
+    seen = {}
+    for pg in pages:
+        ep = str(pg.get('endpoint') or '').strip()
+        if not ep.startswith('/'):
+            continue
+        params = {str(x) for x in (pg.get('parameters') or []) if x}
+        f = pg.get('file')
+        if f:
+            try:
+                fp = Path(f)
+                if not fp.is_absolute():
+                    fp = Path(rootfs) / fp
+                text = fp.read_text(encoding='utf-8', errors='ignore')
+                params |= {str(x) for x in PF.extract_form_params(text) if x}
+                params |= {str(x) for x in PF.js_query_fields(text) if x}
+            except Exception:
+                pass
+        rec = seen.get(ep)
+        if rec is None:
+            rec = {'uri': ep, 'params': set(), 'files': []}
+            seen[ep] = rec
+        rec['params'] |= params
+        if f:
+            rec['files'].append(str(f))
+    index = list(seen.values())
+    _PAGE_INDEX = index
+    return index
+
+
+def _resolve_endpoint_from_pages(rootfs, handler_names, request_fields, limit=5, ida=None):
+    handlers = [h for h in (handler_names or []) if h]
+    fields = {str(x).casefold() for x in (request_fields or []) if x}
+    if not handlers or not rootfs:
+        return []
+    rows = []
+    records = list(_page_endpoint_index(rootfs))
+    if ida is not None:
+        records += _binary_route_index(ida, handlers)
+    for rec in records:
+        uri = rec['uri']
+        tail = uri.rstrip('/').rsplit('/', 1)[-1]
+        tail_norm = re.sub(r'[^a-z0-9]', '', tail.lower())
+        ttoks = _norm_tokens(tail)
+        best_name = {'score': 0.0, 'ratio': 0.0, 'strong': 0, 'overlap': 0, 'exact': False}
+        for hn in handlers:
+            hnorm = re.sub(r'[^a-z0-9]', '', str(hn).lower())
+            htoks = _norm_tokens(hn)
+            overlap = len(ttoks & htoks)
+            strong = len((ttoks - {'set', 'get'}) & (htoks - {'set', 'get'}))
+            ratio = overlap / max(1, min(len(ttoks), len(htoks)))
+            exact = bool(hnorm and (hnorm == tail_norm or hnorm in tail_norm or tail_norm in hnorm))
+            score = overlap * 12.0 + strong * 20.0 + ratio * 18.0 + (35.0 if exact else 0.0)
+            if score > best_name['score']:
+                best_name = {'score': score, 'ratio': ratio, 'strong': strong,
+                             'overlap': overlap, 'exact': exact}
+        p_overlap = sorted(fields & {p.casefold() for p in rec['params']})
+        p_score = len(p_overlap) * 25.0
+        score = best_name['score'] + p_score
+        if score <= 0:
+            continue
+        rows.append({'uri': uri, 'method': None,
+                     'source': rec.get('source') or 'page_endpoint+page_fields',
+                     'mapping_status': 'candidate', 'score': round(score, 1),
+                     'name_score': round(best_name['score'], 1), 'strong_name_overlap': best_name['strong'],
+                     'name_exact': best_name['exact'], 'param_overlap': p_overlap,
+                     'params': sorted(rec['params'])[:30], 'files': rec['files'][:2]})
+    rows.sort(key=lambda x: (-x['score'], x['uri']))
+    return rows[:limit]
+
+
+def _endpoint_ok(cand):
+    """Accept a page/binary endpoint candidate only when evidence is strong enough."""
+    if not cand:
+        return False
+    if cand.get('name_exact') or cand.get('strong_name_overlap', 0) >= 1:
+        return True
+    n = len(cand.get('param_overlap') or [])
+    if n >= 2:
+        return True
+    if n == 1 and cand.get('score', 0) >= 30:
+        return True
+    return False
 
 
 def _call(ida, tool, args):
@@ -141,7 +280,7 @@ def _handler_parents(ida, name, address, role):
     return parents
 
 
-def build(ida, name, address):
+def build(ida, name, address, rootfs=None):
     f = _call(ida, 'function_at', {'address': address})
     if isinstance(f, dict) and f.get('address'):
         address = f['address']
@@ -225,7 +364,26 @@ def build(ida, name, address):
             config_paths.append({'key': key, 'result': cp})
         except Exception as exc:
             config_paths.append({'key': key, 'error': type(exc).__name__})
-    endpoint = _endpoint(ida, address) or (parents[0].get('endpoint') if parents else None)
+    own_ep = _endpoint(ida, address)
+    # Generic page/JS endpoint resolution: handler-name tokens + request-field overlap.
+    own_page = _resolve_endpoint_from_pages(rootfs, [name], req_fields, ida=ida)
+    parent_page = _resolve_endpoint_from_pages(
+        rootfs, [p['name'] for p in parents], parent_fields or req_fields, ida=ida) if parents else []
+    for p in parents:
+        if not p.get('endpoint'):
+            cand = _resolve_endpoint_from_pages(rootfs, [p['name']], parent_fields or req_fields, ida=ida)
+            if cand and _endpoint_ok(cand[0]):
+                p['endpoint'] = cand[0]
+            else:
+                p['endpoint_candidates'] = cand[:3]
+    if parents:
+        # helper: endpoint belongs to the HTTP handler parent, not the helper itself
+        endpoint = parents[0].get('endpoint') or (
+            parent_page[0] if parent_page and _endpoint_ok(parent_page[0]) else None)
+        endpoint_candidates = parent_page
+    else:
+        endpoint = own_ep or (own_page[0] if own_page and _endpoint_ok(own_page[0]) else None)
+        endpoint_candidates = own_page
     guard_text = ' '.join(str(c.get('guard') or '') for c in all_chains)
     guard_hints = _guard_hints(code + '\n' + guard_text)
     queue_recommended = bool(
@@ -234,6 +392,7 @@ def build(ida, name, address):
     return {
         'function': name, 'address': address, 'entry_role': role.get('role'),
         'entry_via': role.get('via'), 'endpoint': endpoint,
+        'endpoint_candidates': endpoint_candidates[:5],
         'handler_parents': parents,
         'rule_legacy': {k: old_rule.get(k) for k in ('decision', 'confirmed', 'keep_count', 'review_count', 'demoted_count')},
         'rule_main': {k: new_rule.get(k) for k in ('decision', 'confirmed', 'keep_count', 'review_count', 'demoted_count')},
@@ -255,9 +414,12 @@ def build(ida, name, address):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--targets', default=str(ROOT / 'bench/ac20-static-dynamic-targets-20261230.json'))
-    ap.add_argument('--out', default=str(ROOT / 'bench/ac20-static-dynamic-evidence-20261230.json'))
-    ap.add_argument('--config', default=str(ROOT / 'config.ghidra.ac20.json'))
+    ap.add_argument('--targets', required=True,
+                    help='JSON: {"targets":[{"name":"...","address":"0x..."}]}')
+    ap.add_argument('--out', default=str(ROOT / 'bench/static-dynamic-evidence.json'))
+    ap.add_argument('--config', default=str(ROOT / 'config.ghidra.json'))
+    ap.add_argument('--rootfs', default=None,
+                    help='generic firmware rootfs for page/JS endpoint discovery')
     args = ap.parse_args()
     cfg = json.loads(Path(args.config).read_text(encoding='utf-8-sig'))
     ida = agent.create_ida(cfg)
@@ -267,7 +429,7 @@ def main():
         name = t['name']; addr = t['address']
         print('building', name, flush=True)
         try:
-            row = build(ida, name, addr)
+            row = build(ida, name, addr, rootfs=args.rootfs)
         except Exception as exc:  # noqa: BLE001
             row = {'function': name, 'address': addr, 'error': type(exc).__name__ + ': ' + str(exc)[:300]}
         rows.append(row)
