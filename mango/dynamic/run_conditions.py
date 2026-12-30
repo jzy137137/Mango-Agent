@@ -109,9 +109,13 @@ def _missing_fields(canonical: dict) -> list[str]:
     dynamic = canonical.get("dynamic") or {}
     for key in ("support_profile_enabled", "profiles_used",
                 "coverage_feedback_enabled", "auto_endpoint",
-                "service_identity_gate", "service_identity_record"):
+                "service_identity_gate", "service_identity_record",
+                "capture_log_enabled"):
         if dynamic.get(key) is None:
             missing.append(f"dynamic.{key}")
+    if (dynamic.get("capture_log_enabled")
+            and not dynamic.get("capture_log_path")):
+        missing.append("dynamic.capture_log_path")
     auth = canonical.get("auth") or {}
     if auth.get("pre_requests_count") is None:
         missing.append("auth.pre_requests_count")
@@ -155,6 +159,7 @@ def build_conditions(*, tier=TIER_QEMU_USER, rootfs="", binary="", arch="",
                      init_probe=None,
                      service_identity_gate=False,
                      service_identity_record=False,
+                     capture_log=None,
                      qemu_versions=None) -> dict:
     """Capture the conditions known to the runner before pipeline metadata."""
     if qemu_versions is None:
@@ -179,6 +184,8 @@ def build_conditions(*, tier=TIER_QEMU_USER, rootfs="", binary="", arch="",
             "auto_endpoint": bool(auto_endpoint),
             "service_identity_gate": bool(service_identity_gate),
             "service_identity_record": bool(service_identity_record),
+            "capture_log_enabled": bool(capture_log),
+            "capture_log_path": str(capture_log) if capture_log else None,
         },
         "auth": {
             "pre_requests_count": len(pre),
@@ -262,6 +269,8 @@ def from_result(result: dict) -> dict:
             "auto_endpoint": result.get("auto_endpoint"),
             "service_identity_gate": result.get("service_identity_gate"),
             "service_identity_record": result.get("service_identity_record"),
+            "capture_log_enabled": result.get("capture_log_enabled"),
+            "capture_log_path": result.get("capture_log_path"),
         },
         "auth": {"pre_requests_count": None, "pre_requests_sha256": ""},
         "runtime": {"qemu_versions": [], "timeout": None,

@@ -454,7 +454,8 @@ class ExternalChainSession:
     def __init__(self, runtime, port=80, ready_timeout=8.0, log=None,
                  host="127.0.0.1", bootstrap_path=None,
                  external_service=False, child_signal_monitor=False,
-                 identity_verifier=None, identity_gate=False):
+                 identity_verifier=None, identity_gate=False,
+                 capture_log=None):
         self.runtime = runtime
         self.port = port
         self.host = host
@@ -463,6 +464,7 @@ class ExternalChainSession:
         self.stopped = False
         self.identity_verifier = identity_verifier
         self.identity_gate = identity_gate
+        self.capture_log = capture_log
         ExternalChainSession.instances.append(self)
 
     def start(self):
@@ -518,7 +520,7 @@ class TestRunner(unittest.TestCase):
         return {"label": "fake", "prefix": [], "exe": "/bin/true", "env": {}, "cwd": "."}
 
     def _two_chain_external_run(self, first_api, *, chain_restart=None,
-                                control_request=None):
+                                control_request=None, capture_log=None):
         report = self.report()
         report["flow"]["chains"] = [
             chain(source_api=first_api), chain(source_api="ok")]
@@ -553,8 +555,19 @@ class TestRunner(unittest.TestCase):
             result = dynamic_runner.run_queue(
                 report, str(self.binary), external_service=True,
                 chain_restart=chain_restart,
-                control_request=control_request, log=lambda *_: None)
+                control_request=control_request, capture_log=capture_log,
+                log=lambda *_: None)
         return result
+
+    def test_capture_log_is_forwarded_to_service_session(self):
+        result = self._two_chain_external_run(
+            "ok", capture_log="/tmp/httpd-service.log")
+        self.assertEqual(result["results"][0]["verdict"],
+                         "dynamic_no_crash")
+        self.assertEqual(len(ExternalChainSession.instances), 1)
+        self.assertEqual(
+            ExternalChainSession.instances[0].capture_log,
+            "/tmp/httpd-service.log")
 
     def test_external_chain_restart_after_crash_before_next_chain(self):
         calls = []

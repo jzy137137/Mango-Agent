@@ -441,6 +441,8 @@ def main(argv=None) -> int:
                    help="persistent RepairKnowledge JSON for mutation strategies")
     p.add_argument("--use-recipes", action="store_true")
     p.add_argument("--external-service", action="store_true")
+    p.add_argument("--capture-log",
+                   help="capture service stdout/stderr to this host path")
     p.add_argument("--multicast-interface")
     p.add_argument("--child-signal-monitor", action="store_true")
     args = p.parse_args(argv)
@@ -457,6 +459,8 @@ def main(argv=None) -> int:
         dkw["use_recipes"] = True
     if args.external_service:
         dkw["external_service"] = True
+    if args.capture_log:
+        dkw["capture_log"] = args.capture_log
     if args.multicast_interface:
         dkw["multicast_interface"] = args.multicast_interface
     if args.child_signal_monitor:

@@ -60,6 +60,6 @@ serial_bytes = 823（两次）
 - 自编译 TinyEMU 的 SHA 与 fwmap 已知 prebuilt SHA 不同，未伪同条件；
 - 参考板结果不改变任何 firmware dynamic verdict，也不是漏洞、recall 或
   precision 结论；
-- 当前测试基线（Round 35）：Windows 全量 `Ran 894 tests / OK (skipped=8)`；
-  VM 全量 `Ran 894 tests / OK (skipped=2)`；其中包含参考板 agent CLI 路由测试
+- 当前测试基线（Round 36）：Windows 全量 `Ran 897 tests / OK (skipped=8)`；
+  VM 全量 `Ran 897 tests / OK (skipped=2)`；其中包含参考板 agent CLI 路由测试
   与后续新增的 guard-field corpus 测试。

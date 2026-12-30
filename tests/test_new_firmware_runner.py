@@ -147,6 +147,7 @@ class TestRepairRunnerDynamicLifecycle(unittest.TestCase):
             seen = []
             captured = []
             loop_kwargs = {}
+            log_path = str(tmp / "httpd-service.log")
 
             class FakeLoop:
                 def __init__(self, *args, **kwargs):
@@ -199,6 +200,7 @@ class TestRepairRunnerDynamicLifecycle(unittest.TestCase):
                     auto_endpoint=False, chat=lambda *a, **k: "{}",
                     max_rounds=1, acceptance=[], use_support_profile=False,
                     coverage_feedback=False, init_runtime_probe=False,
+                    capture_log=log_path,
                     init_probe_timeout=3.5, init_probe_settle=0.25,
                     init_probe_max_commands=3, init_probe_wait_timeout=7.0,
                     log=lambda *a: None)
@@ -213,6 +215,13 @@ class TestRepairRunnerDynamicLifecycle(unittest.TestCase):
             "identity")
         self.assertTrue(callable(
             captured[0]["dynamic_kwargs"].get("chain_restart")))
+        self.assertEqual(captured[0]["dynamic_kwargs"].get("capture_log"),
+                         log_path)
+        self.assertTrue(result["run_conditions"]["canonical"]["dynamic"]
+                        ["capture_log_enabled"])
+        self.assertEqual(
+            result["run_conditions"]["canonical"]["dynamic"]
+            ["capture_log_path"], log_path)
         self.assertEqual(loop_kwargs["init_probe_timeout"], 3.5)
         self.assertEqual(loop_kwargs["init_probe_settle"], 0.25)
         self.assertEqual(loop_kwargs["init_probe_max_commands"], 3)
@@ -273,6 +282,7 @@ class TestLiveRunner(unittest.TestCase):
             adapter = tmp / "adapter.json"
             adapter.write_text('{"actions": []}', encoding="utf-8")
             captured = {}
+            log_path = str(tmp / "httpd-service.log")
 
             def fake_run_for_folder(folder, **kw):
                 captured.update(kw)
@@ -288,6 +298,7 @@ class TestLiveRunner(unittest.TestCase):
                     patch.object(new_firmware_runner, "_cleanup_rootfs_mounts"):
                 result = new_firmware_runner.run_new_firmware_live(
                     str(root), str(reports), str(root / "httpd"), str(adapter),
+                    capture_log=log_path,
                     service_identity_gate=True,
                     service_identity_record=True,
                     log=lambda *a: None)
@@ -306,6 +317,13 @@ class TestLiveRunner(unittest.TestCase):
             self.assertTrue(result["service_identity_gate"])
             self.assertTrue(result["run_conditions"]["canonical"]
                             ["dynamic"]["service_identity_gate"])
+            self.assertEqual(captured["dynamic_kwargs"].get("capture_log"),
+                             log_path)
+            self.assertTrue(result["run_conditions"]["canonical"]["dynamic"]
+                            ["capture_log_enabled"])
+            self.assertEqual(
+                result["run_conditions"]["canonical"]["dynamic"]
+                ["capture_log_path"], log_path)
 
     def test_live_runner_unreachable_returns_precondition_failed(self):
         with tempfile.TemporaryDirectory() as td:

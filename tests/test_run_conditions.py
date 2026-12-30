@@ -1,3 +1,4 @@
+import copy
 import tempfile
 import unittest
 from pathlib import Path
@@ -168,6 +169,45 @@ class TestRunConditions(unittest.TestCase):
         missing = self.build(init_probe={"settle": None})
         self.assertIn("init_probe.settle", missing["missing"])
         compared = run_conditions.compare_conditions(missing, self.build())
+        self.assertEqual(compared["status"],
+                         run_conditions.UNKNOWN_CONDITIONS)
+
+    def test_capture_log_setting_changes_conditions_digest(self):
+        base = self.build()
+        captured = self.build(capture_log="/tmp/httpd-service.log")
+        self.assertFalse(
+            base["canonical"]["dynamic"]["capture_log_enabled"])
+        self.assertIsNone(base["canonical"]["dynamic"]["capture_log_path"])
+        self.assertTrue(
+            captured["canonical"]["dynamic"]["capture_log_enabled"])
+        self.assertEqual(
+            captured["canonical"]["dynamic"]["capture_log_path"],
+            "/tmp/httpd-service.log")
+        self.assertNotEqual(base["digest"], captured["digest"])
+        compared = run_conditions.compare_conditions(base, captured)
+        self.assertEqual(compared["status"],
+                         run_conditions.CONDITIONS_DIFFER)
+        self.assertIn("dynamic.capture_log_enabled",
+                      compared["differences"])
+        self.assertIn("dynamic.capture_log_path",
+                      compared["differences"])
+
+    def test_missing_or_pathless_capture_log_is_unknown_conditions(self):
+        missing = copy.deepcopy(self.build())
+        for key in ("capture_log_enabled", "capture_log_path"):
+            missing["canonical"]["dynamic"].pop(key)
+        compared = run_conditions.compare_conditions(self.build(), missing)
+        self.assertIn("dynamic.capture_log_enabled",
+                      compared["missing_fields"])
+        self.assertEqual(compared["status"],
+                         run_conditions.UNKNOWN_CONDITIONS)
+
+        pathless = copy.deepcopy(self.build(capture_log="/tmp/httpd.log"))
+        pathless["canonical"]["dynamic"]["capture_log_path"] = None
+        compared = run_conditions.compare_conditions(
+            self.build(capture_log="/tmp/httpd.log"), pathless)
+        self.assertIn("dynamic.capture_log_path",
+                      compared["missing_fields"])
         self.assertEqual(compared["status"],
                          run_conditions.UNKNOWN_CONDITIONS)
 

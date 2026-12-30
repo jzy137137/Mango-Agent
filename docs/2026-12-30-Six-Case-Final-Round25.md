@@ -74,11 +74,11 @@ profile-less 新 pipeline。按 case result 记录：
 
 ## 测试与证据
 
-- 当前测试基线（Round 35）：Windows 全量 `Ran 894 tests / OK (skipped=8)`；
-  VM 全量 `Ran 894 tests / OK (skipped=2)`；本报告此前沿用 885，Round 34 为
-  888，Round 35 新增 6 个内部 NVRAM / 步骤测试后为 894；
-  - 日志：`docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round35.log`、
-    `.../vm-full-tests-round35.log`；
+- 当前测试基线（Round 36）：Windows 全量 `Ran 897 tests / OK (skipped=8)`；
+  VM 全量 `Ran 897 tests / OK (skipped=2)`；本报告此前沿用 885，Round 34 为
+  888，Round 35 为 894，Round 36 新增 3 个 capture_log 测试后为 897；
+  - 日志：`docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round36.log`、
+    `.../vm-full-tests-round36.log`；
 - 证据目录：`docs/evidence/2026-12-30-six-case-final/`
   - `summary.json`：最终合并结果（DIR-816L 来源为 retry）；
   - `first-run-summary.json`：首轮 16/22；
@@ -102,3 +102,27 @@ profile-less 新 pipeline。按 case result 记录：
 - DIR-816L 仍漏 `sub_40f700`，需要继续做通用静态/动态增强，而不是调宽判定；
 - 若要把 6 case 结论升级为 strict，需要逐 case 撤回 support profile 并重新
   验证，不能沿用本报告的 21/22 标签。
+
+## Round 36 最终代码复验
+
+在 guard-field corpus 与 FirmCure 内部 NVRAM 生成改动之后，用当前最终代码
+再次完整串行运行 6 case（无 per-case retry）：
+
+```text
+总结果 = 21/22（95.45%）
+DIR-615 = 2/2
+R32     = 3/3
+M60     = 3/3
+DIR-816L = 5/6（仅漏 sub_40f700，171.2s）
+Edimax  = 6/6
+M32     = 2/2
+sum(case elapsed) = 754.3s
+wall elapsed = 771s
+```
+
+- 本轮 6 个 case 首轮均完成，DIR-816L 没有复现 no-listener；但历史首轮
+  flake 仍未定位根因，继续保留披露；
+- DIR-615、DIR-816L、Edimax 仍使用 support profile，因此仍是 **非 strict**；
+- 结果是 discovery/recall-on-tested-truth 记录，不是新增 truth 或 precision；
+- 证据：`docs/evidence/2026-12-30-six-case-round36/`
+  （`summary.json`、`launch.log`、各 case `case-result.json` 与 `logs/`）。

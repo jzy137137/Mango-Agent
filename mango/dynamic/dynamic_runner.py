@@ -1312,6 +1312,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
               bootstrap_path: str | None = None, pre_requests=None,
               use_recipes: bool = False, recipes=None,
               external_service: bool = False,
+              capture_log: str | Path | None = None,
               multicast_interface: str | None = None,
               child_signal_monitor: bool = False,
               review_queue: bool = False,
@@ -1453,6 +1454,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
         try:
             session_kwargs = dict(port=port, log=log, host=host,
                                   bootstrap_path=bootstrap_path)
+            if capture_log:
+                session_kwargs["capture_log"] = capture_log
             if external_service:
                 session_kwargs["external_service"] = True
             if external_service and child_signal_monitor:

@@ -262,6 +262,7 @@ class TestLocalPipeline(unittest.TestCase):
             binary.parent.mkdir(parents=True)
             binary.write_bytes(b"ELF-fake")
             adapter = {"actions": [{"name": "start", "steps": []}]}
+            log_path = str(tmp / "httpd-service.log")
             conditions = run_conditions.build_conditions(
                 rootfs=str(rootfs), binary=str(binary), arch="mips",
                 host="127.0.0.1", port=80, adapter=adapter,
@@ -281,13 +282,14 @@ class TestLocalPipeline(unittest.TestCase):
                             "accepted_adapter": adapter,
                             "run_conditions": conditions,
                             "record_count": 0, "positive_count": 0,
-                        }):
+                        }) as run_mock:
                 result = pipeline.run_local_pipeline(
                     str(rootfs), str(tmp / "reports"), str(binary), str(cfg),
                     outdir=str(tmp / "out"),
                     acceptance=[{"kind": "http_status", "status": 200}],
                     hints=["ensure br0"], chat=object(),
-                    evidence_dir=str(tmp / "no-evidence"))
+                    evidence_dir=str(tmp / "no-evidence"),
+                    capture_log=log_path)
             finalized = result["run_conditions"]
             self.assertEqual(finalized["canonical"]["inputs"]["hints_used"],
                              True)
@@ -295,6 +297,8 @@ class TestLocalPipeline(unittest.TestCase):
                              None)
             self.assertEqual(finalized["missing"], [])
             self.assertEqual(result["rootfs_preflight"]["status"], "warnings")
+            self.assertEqual(
+                run_mock.call_args.kwargs.get("capture_log"), log_path)
 
 
 class TestAutoDerivation(unittest.TestCase):
@@ -516,7 +520,8 @@ class TestSSHPipeline(unittest.TestCase):
                     acceptance=acceptance, hints=[], chat=object(),
                     init_probe_timeout=3.5, init_probe_settle=0.25,
                     init_probe_max_commands=3, init_probe_wait_timeout=7.0,
-                    init_probe_wrapper_timeout=90.0)
+                    init_probe_wrapper_timeout=90.0,
+                    capture_log="/tmp/remote-httpd.log")
 
             self.assertEqual(result["stage"], "dynamic_done")
             self.assertEqual(result["pipeline"]["mode"], "ssh")
@@ -543,6 +548,14 @@ class TestSSHPipeline(unittest.TestCase):
                     "wrapper_timeout": 90.0,
                 })
             self.assertTrue(any(
+                "--capture-log" in script
+                and "/tmp/remote-httpd.log" in script
+                for script in fake_remote.calls))
+            dynamic = result["run_conditions"]["canonical"]["dynamic"]
+            self.assertTrue(dynamic["capture_log_enabled"])
+            self.assertEqual(dynamic["capture_log_path"],
+                             "/tmp/remote-httpd.log")
+            self.assertTrue(any(
                 "mango.dynamic.new_firmware_runner" in s and
                 "/remote/rootfs" in s and "--assume-live" in s
                 for s in fake_remote.calls))
@@ -559,13 +572,15 @@ class TestSSHPipeline(unittest.TestCase):
             timeout=4.0, max_payloads=6, auto_endpoint=True,
             dynamic_timeout=300, use_support_profile=False,
             coverage_feedback=True, service_identity_gate=True,
-            service_identity_record=True, log=lambda *a: None)
+            service_identity_record=True,
+            capture_log="/tmp/remote-service.log", log=lambda *a: None)
         self.assertTrue(any(
             "mango.dynamic.new_firmware_runner" in s
             and "--no-support-profile" in s
             and "--coverage-feedback" in s
             and "--service-identity-gate" in s
             and "--service-identity-record" in s
+            and "--capture-log /tmp/remote-service.log" in s
             for s in fake_remote.calls))
 
     def test_remote_init_probe_forwards_snapshot_and_reads_result(self):
@@ -686,12 +701,14 @@ class TestRemoteDynamicFailure(unittest.TestCase):
                 "--init-probe-settle", "0.5",
                 "--init-probe-max-commands", "4",
                 "--init-probe-wait-timeout", "9.0",
+                "--capture-log", "/tmp/service.log",
             ])
         self.assertEqual(code, 0)
         self.assertEqual(captured["init_probe_timeout"], 3.5)
         self.assertEqual(captured["init_probe_settle"], 0.5)
         self.assertEqual(captured["init_probe_max_commands"], 4)
         self.assertEqual(captured["init_probe_wait_timeout"], 9.0)
+        self.assertEqual(captured["capture_log"], "/tmp/service.log")
 
     def test_ssh_cli_forwards_custom_init_probe_settings(self):
         captured = {}
@@ -712,12 +729,14 @@ class TestRemoteDynamicFailure(unittest.TestCase):
                 "--init-probe-settle", "0.5",
                 "--init-probe-max-commands", "4",
                 "--init-probe-wait-timeout", "9.0",
+                "--capture-log", "/tmp/remote-service.log",
             ])
         self.assertEqual(code, 0)
         self.assertEqual(captured["init_probe_timeout"], 3.5)
         self.assertEqual(captured["init_probe_settle"], 0.5)
         self.assertEqual(captured["init_probe_max_commands"], 4)
         self.assertEqual(captured["init_probe_wait_timeout"], 9.0)
+        self.assertEqual(captured["capture_log"], "/tmp/remote-service.log")
 
 
 if __name__ == "__main__":

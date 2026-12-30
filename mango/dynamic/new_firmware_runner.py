@@ -78,7 +78,8 @@ def _with_run_conditions(result, *, rootfs, binary, arch, host, port, adapter,
                          use_support_profile, coverage_feedback, auto_endpoint,
                          timeout, max_payloads, auth_pre, records,
                          service_identity_gate=False,
-                         service_identity_record=False, init_probe=None):
+                         service_identity_record=False, init_probe=None,
+                         capture_log=None):
     from mango.dynamic import run_conditions
 
     result["run_conditions"] = run_conditions.build_conditions(
@@ -93,7 +94,8 @@ def _with_run_conditions(result, *, rootfs, binary, arch, host, port, adapter,
         max_payloads=max_payloads,
         init_probe=init_probe,
         service_identity_gate=service_identity_gate,
-        service_identity_record=service_identity_record)
+        service_identity_record=service_identity_record,
+        capture_log=capture_log)
     return result
 
 
@@ -627,6 +629,7 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                      port=80, arch="mips", timeout=4.0, max_payloads=6,
                      auto_endpoint=True, use_support_profile=True,
                      coverage_feedback=False,
+                     capture_log=None,
                      service_identity_gate=False,
                      service_identity_record=False, log=print) -> dict:
     rootfs = str(Path(rootfs).resolve())
@@ -696,6 +699,8 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
+                    **({"capture_log": str(capture_log)}
+                       if capture_log else {}),
                     "chain_restart": chain_restart,
                     "cmd": _dynamic_marker_command(function, rootfs),
                     "check": _dynamic_marker(function),
@@ -762,7 +767,8 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
         coverage_feedback=coverage_feedback, auto_endpoint=auto_endpoint,
         timeout=timeout, max_payloads=max_payloads, auth_pre=auth_pre,
         records=records, service_identity_gate=service_identity_gate,
-        service_identity_record=service_identity_record)
+        service_identity_record=service_identity_record,
+        capture_log=capture_log)
 
 
 def _stop_port_listeners(port: int, *, timeout: float = 4.0) -> list[int]:
@@ -898,6 +904,7 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                                  acceptance=None, repair_max_tokens=3000,
                                  use_support_profile=True,
                                  coverage_feedback=False,
+                                 capture_log=None,
                                  init_runtime_probe=True,
                                  init_probe_timeout=8.0,
                                  init_probe_settle=2.0,
@@ -991,6 +998,8 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
+                    **({"capture_log": str(capture_log)}
+                       if capture_log else {}),
                     "chain_restart": chain_restart,
                     "cmd": _dynamic_marker_command(function, rootfs),
                     "check": _dynamic_marker(function),
@@ -1068,6 +1077,7 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
         timeout=timeout, max_payloads=max_payloads, auth_pre=auth_pre,
         records=records, service_identity_gate=service_identity_gate,
         service_identity_record=service_identity_record,
+        capture_log=capture_log,
         init_probe={
             "timeout": init_probe_timeout,
             "settle": init_probe_settle,
@@ -1080,6 +1090,7 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                           host=None, port=80, arch="mips",
                           timeout=4.0, max_payloads=6, auto_endpoint=True,
                           use_support_profile=True, coverage_feedback=False,
+                          capture_log=None,
                           service_identity_gate=False,
                           service_identity_record=False, log=print) -> dict:
     """Run dynamic validation against the service an accepted adapter left live."""
@@ -1148,6 +1159,8 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
+                    **({"capture_log": str(capture_log)}
+                       if capture_log else {}),
                     "chain_restart": chain_restart,
                     "cmd": _dynamic_marker_command(function, rootfs),
                     "check": _dynamic_marker(function),
@@ -1220,7 +1233,8 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
         coverage_feedback=coverage_feedback, auto_endpoint=auto_endpoint,
         timeout=timeout, max_payloads=max_payloads, auth_pre=auth_pre,
         records=records, service_identity_gate=service_identity_gate,
-        service_identity_record=service_identity_record)
+        service_identity_record=service_identity_record,
+        capture_log=capture_log)
 
 
 def main(argv=None) -> int:
@@ -1255,6 +1269,8 @@ def main(argv=None) -> int:
                    help="block each dynamic request unless the live listener matches expected services")
     p.add_argument("--service-identity-record", action="store_true",
                    help="record per-request listener identity without blocking")
+    p.add_argument("--capture-log", default=None,
+                   help="capture target service stdout/stderr to this host path")
     p.add_argument("--out", default="runs/new-firmware-result.json")
     args = p.parse_args(argv)
     use_support_profile = not args.no_support_profile
@@ -1266,6 +1282,7 @@ def main(argv=None) -> int:
             auto_endpoint=not args.no_auto_endpoint,
             use_support_profile=use_support_profile,
             coverage_feedback=args.coverage_feedback,
+            capture_log=args.capture_log,
             service_identity_gate=args.service_identity_gate,
             service_identity_record=args.service_identity_record)
     elif args.staged:
@@ -1276,6 +1293,7 @@ def main(argv=None) -> int:
             auto_endpoint=not args.no_auto_endpoint,
             use_support_profile=use_support_profile,
             coverage_feedback=args.coverage_feedback,
+            capture_log=args.capture_log,
             init_runtime_probe=not args.no_init_runtime_probe,
             init_probe_timeout=args.init_probe_timeout,
             init_probe_settle=args.init_probe_settle,
@@ -1291,6 +1309,7 @@ def main(argv=None) -> int:
             auto_endpoint=not args.no_auto_endpoint,
             use_support_profile=use_support_profile,
             coverage_feedback=args.coverage_feedback,
+            capture_log=args.capture_log,
             service_identity_gate=args.service_identity_gate,
             service_identity_record=args.service_identity_record)
     out = Path(args.out)
