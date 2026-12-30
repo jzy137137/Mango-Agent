@@ -40,10 +40,10 @@ max_commands 和 wait_timeout。这样两次除 probe 参数外完全相同的�
 - pipeline 测试验证自定义参数透传到 `run_new_firmware_with_repair`；
 - pipeline CLI 测试验证本地/SSH 模式透传四个值，SSH 结果 canonical 被覆盖为
   实际值；remote init probe 测试验证 `--timeout/--settle/--max-commands` 透传；
-- 当前测试基线（Round 38）：Windows `Ran 905 tests / OK (skipped=8)`；VM
-  `Ran 905 tests / OK (skipped=2)`；
-  - `docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round38.log`
-  - `docs/evidence/2026-12-30-ten-hour-sprint/vm-full-tests-round38.log`
+- 当前测试基线（Round 39）：Windows `Ran 908 tests / OK (skipped=8)`；VM
+  `Ran 908 tests / OK (skipped=2)`；
+  - `docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round39.log`
+  - `docs/evidence/2026-12-30-ten-hour-sprint/vm-full-tests-round39.log`
 
 ## 仍有限制
 

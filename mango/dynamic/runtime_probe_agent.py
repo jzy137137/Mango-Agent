@@ -422,6 +422,48 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
             evidence.append("ASUS libwlcsm NVRAM shim: " + str(asus_shim))
 
     # cfmd/nvram runtime assets.  Only propose if the daemon is a real binary.
+    dependency_audit_done = False
+
+    def _audit_dependencies():
+        nonlocal dependency_audit_done
+        if dependency_audit_done:
+            return
+        dependency_audit_done = True
+        targets = [str(d.get("path") or "") for d in daemons
+                   if d.get("path")]
+        if server_rel:
+            targets.append("/" + str(server_rel).lstrip("/"))
+        if not targets:
+            return
+        from mango.dynamic import elf_dependencies
+        audit = elf_dependencies.audit_rootfs(root, targets)
+        if not audit.get("inspected"):
+            return
+        existing_links = {
+            str((step.get("args") or {}).get("link"))
+            for step in steps
+            if step.get("kind") == "symlink"
+            and (step.get("args") or {}).get("link")
+        }
+        replay = [
+            step for step in elf_dependencies.audit_replay_steps(audit)
+            if str((step.get("args") or {}).get("link"))
+            not in existing_links
+        ]
+        steps.extend(replay)
+        unresolved = [
+            str(item.get("name") or "")
+            for item in audit.get("missing") or []
+            if not item.get("alternatives")
+        ]
+        evidence.append(
+            "ELF dependency audit: "
+            f"{len(audit.get('inspected') or [])} nodes, "
+            f"{len(audit.get('missing') or [])} missing, "
+            f"{len(replay)} internal symlink replay steps"
+            + (f"; unresolved: {','.join(unresolved[:8])}"
+               if unresolved else ""))
+
     shim = None
     if daemons:
         shim_asset = _find_asset(asset_roots or [], "libnvram_shim.so")
@@ -461,6 +503,7 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
                         "args": {"src": str(clean_nvram),
                                  "dst": "/dev/nvram"},
                     })
+        _audit_dependencies()
         for d in daemons:
             env = {}
             if shim:
@@ -475,6 +518,7 @@ def probe_runtime_profile(rootfs, briefing=None, trace=None, asset_roots=None):
             for s in steps:
                 if s.get("kind") == "start_process" and s["args"]["argv"] == [server_rel]:
                     s["args"]["env"] = {"QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"}
+    _audit_dependencies()
     if server_rel and not any(
             s.get("kind") == "start_process" and
             s.get("args", {}).get("argv", [None])[0] == "/" + server_rel

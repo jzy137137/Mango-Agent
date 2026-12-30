@@ -12,6 +12,7 @@ library of a different architecture and never invents a missing library.
 """
 from __future__ import annotations
 
+import posixpath
 import struct
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
@@ -113,6 +114,8 @@ def _inspect_elf_bytes(raw: bytes, path: str) -> dict:
             dynamic_offset = int(p_offset)
             dynamic_size = int(p_filesz)
     needed_offsets: list[int] = []
+    rpath_offsets: list[int] = []
+    runpath_offsets: list[int] = []
     strtab_address = None
     strtab_size = 0
     if dynamic_offset is not None:
@@ -134,8 +137,14 @@ def _inspect_elf_bytes(raw: bytes, path: str) -> dict:
                 strtab_address = int(value)
             elif tag == 10:
                 strtab_size = int(value)
+            elif tag == 15:
+                rpath_offsets.append(int(value))
+            elif tag == 29:
+                runpath_offsets.append(int(value))
     needed: list[str] = []
-    if needed_offsets:
+    rpath: list[str] = []
+    runpath: list[str] = []
+    if needed_offsets or rpath_offsets or runpath_offsets:
         if strtab_address is None:
             raise ValueError("ELF has DT_NEEDED but no DT_STRTAB")
         strtab_offset = None
@@ -149,6 +158,19 @@ def _inspect_elf_bytes(raw: bytes, path: str) -> dict:
             raise ValueError("ELF DT_STRTAB is not in a PT_LOAD segment")
         size = strtab_size if strtab_size > 0 else strtab_available
         strtab = raw[strtab_offset:strtab_offset + size]
+
+        def _dynamic_strings(offsets):
+            out = []
+            for offset in offsets:
+                if offset < 0 or offset >= len(strtab):
+                    continue
+                value = strtab[offset:].split(b"\x00", 1)[0].decode(
+                    "latin-1", "replace")
+                for part in value.split(":"):
+                    if part and part not in out:
+                        out.append(part)
+            return out
+
         for offset in needed_offsets:
             if offset < 0 or offset >= len(strtab):
                 continue
@@ -156,11 +178,14 @@ def _inspect_elf_bytes(raw: bytes, path: str) -> dict:
                 "latin-1", "replace")
             if value and value not in needed:
                 needed.append(value)
+        rpath = _dynamic_strings(rpath_offsets)
+        runpath = _dynamic_strings(runpath_offsets)
     return {
         "ok": True, "path": path, "bits": bits,
         "endian": endian_name, "machine": e_machine,
         "arch": _ARCH.get(e_machine, str(e_machine)),
-        "interpreter": interpreter, "needed": needed, "error": "",
+        "interpreter": interpreter, "needed": needed,
+        "rpath": rpath, "runpath": runpath, "error": "",
     }
 
 
@@ -186,9 +211,23 @@ def _library_index(root: Path) -> dict[str, list[str]]:
     return index
 
 
-def _standard_paths(root: Path, name: str) -> list[str]:
+def _expand_dynamic_dirs(entries, origin: str) -> list[str]:
+    out: list[str] = []
+    for entry in entries or []:
+        text = str(entry).replace("${ORIGIN}", origin).replace("$ORIGIN", origin)
+        if not text:
+            continue
+        if not text.startswith("/"):
+            text = posixpath.join(origin, text)
+        text = posixpath.normpath(text)
+        if text.startswith("/") and text not in out:
+            out.append(text)
+    return out
+
+
+def _standard_paths(root: Path, name: str, extra_dirs=()) -> list[str]:
     found: list[str] = []
-    for directory in COMMON_LIB_DIRS:
+    for directory in list(extra_dirs or ()) + list(COMMON_LIB_DIRS):
         candidate = str(PurePosixPath(directory) / name)
         resolved = _resolve_in_rootfs(root, candidate)
         if resolved is not None and resolved.is_file():
@@ -254,8 +293,12 @@ def audit_rootfs(rootfs, targets, *, max_nodes: int = 500) -> dict:
         inspected.append({
             "path": path, "bits": info["bits"], "endian": info["endian"],
             "arch": info["arch"], "interpreter": info["interpreter"],
-            "needed": info["needed"],
+            "needed": info["needed"], "rpath": info["rpath"],
+            "runpath": info["runpath"],
         })
+        origin = str(PurePosixPath(path).parent)
+        dynamic_dirs = _expand_dynamic_dirs(
+            (info.get("rpath") or []) + (info.get("runpath") or []), origin)
         interpreter = str(info.get("interpreter") or "")
         if interpreter:
             expected = _resolve_in_rootfs(root, interpreter)
@@ -274,7 +317,7 @@ def audit_rootfs(rootfs, targets, *, max_nodes: int = 500) -> dict:
                     "needed_by": path,
                 })
         for soname in info.get("needed") or []:
-            standard = _standard_paths(root, soname)
+            standard = _standard_paths(root, soname, dynamic_dirs)
             if standard:
                 queue.append((standard[0], path))
             else:
@@ -285,6 +328,7 @@ def audit_rootfs(rootfs, targets, *, max_nodes: int = 500) -> dict:
                     "kind": "needed", "name": soname,
                     "expected": "/lib/" + soname,
                     "alternatives": alternatives,
+                    "search_dirs": dynamic_dirs,
                     "needed_by": path,
                 })
     return {
@@ -327,7 +371,26 @@ def missing_dependency_steps(rootfs, paths, *, limit: int = 8) -> list[dict]:
     return steps
 
 
+def audit_replay_steps(audit: dict, *, limit: int = 8) -> list[dict]:
+    """Return symlink steps for audit entries with an internal alternative."""
+    steps: list[dict] = []
+    seen: set[str] = set()
+    for item in (audit or {}).get("missing") or []:
+        expected = str(item.get("expected") or "")
+        alternatives = [str(value) for value in item.get("alternatives") or []]
+        if not expected or not alternatives or expected in seen:
+            continue
+        seen.add(expected)
+        steps.append({
+            "kind": "symlink",
+            "args": {"link": expected, "target": alternatives[0]},
+        })
+        if len(steps) >= max(1, int(limit)):
+            break
+    return steps
+
+
 __all__ = [
     "SCHEMA", "COMMON_LIB_DIRS", "inspect_elf", "audit_rootfs",
-    "missing_dependency_steps",
+    "missing_dependency_steps", "audit_replay_steps",
 ]

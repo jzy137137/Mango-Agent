@@ -6,6 +6,7 @@ from mango.dynamic.runtime_probe_agent import (
     M32_MODE_OFFSET, M32_MODE_ORIGINAL, _asus_ac68u_hints, _m32_dhmapi_hints,
     probe_runtime_profile,
 )
+from tests.test_elf_dependencies import _make_elf
 
 
 class TestRuntimeProbeAgent(unittest.TestCase):
@@ -206,6 +207,33 @@ class TestRuntimeProbeAgent(unittest.TestCase):
             self.assertTrue(any(
                 "rootfs-generated NVRAM" in item
                 for item in profile.get("notes") or []))
+
+    def test_probe_proposes_symlink_for_relocated_elf_dependency(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root"
+            (root / "bin").mkdir(parents=True)
+            (root / "opt/lib").mkdir(parents=True)
+            (root / "bin/httpd").write_bytes(_make_elf(
+                interpreter="/lib/ld.so.1", needed=("libc.so.6",)))
+            (root / "opt/lib/ld.so.1").write_bytes(_make_elf(
+                interpreter="", needed=()))
+            (root / "opt/lib/libc.so.6").write_bytes(_make_elf(
+                interpreter="", needed=()))
+            out = probe_runtime_profile(root, {}, {})
+            self.assertEqual(out["status"], "profile_proposed")
+            profile = out["profile"]
+            symlinks = {
+                ((step.get("args") or {}).get("link"),
+                 (step.get("args") or {}).get("target"))
+                for step in profile["probe_steps"]
+                if step.get("kind") == "symlink"
+            }
+            self.assertIn(("/lib/ld.so.1", "/opt/lib/ld.so.1"), symlinks)
+            self.assertIn(("/lib/libc.so.6", "/opt/lib/libc.so.6"),
+                          symlinks)
+            self.assertTrue(any(
+                "ELF dependency audit: 3 nodes, 2 missing"
+                in item for item in out.get("evidence") or []))
 
     def test_probe_recognizes_sbin_httpd_server(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -74,12 +74,12 @@ profile-less 新 pipeline。按 case result 记录：
 
 ## 测试与证据
 
-- 当前测试基线（Round 38）：Windows 全量 `Ran 905 tests / OK (skipped=8)`；
-  VM 全量 `Ran 905 tests / OK (skipped=2)`；本报告此前沿用 885，Round 34 为
-  888，Round 35 为 894，Round 36 为 897，Round 37 为 900，Round 38 新增 5 个
-  ELF 依赖测试后为 905；
-  - 日志：`docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round38.log`、
-    `.../vm-full-tests-round38.log`；
+- 当前测试基线（Round 39）：Windows 全量 `Ran 908 tests / OK (skipped=8)`；
+  VM 全量 `Ran 908 tests / OK (skipped=2)`；本报告此前沿用 885，Round 34 为
+  888，Round 35 为 894，Round 36 为 897，Round 37 为 900，Round 38 为 905，
+  Round 39 新增 3 个 RPATH/probe 测试后为 908；
+  - 日志：`docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round39.log`、
+    `.../vm-full-tests-round39.log`；
 - 证据目录：`docs/evidence/2026-12-30-six-case-final/`
   - `summary.json`：最终合并结果（DIR-816L 来源为 retry）；
   - `first-run-summary.json`：首轮 16/22；
@@ -127,3 +127,20 @@ wall elapsed = 771s
 - 结果是 discovery/recall-on-tested-truth 记录，不是新增 truth 或 precision；
 - 证据：`docs/evidence/2026-12-30-six-case-round36/`
   （`summary.json`、`launch.log`、各 case `case-result.json` 与 `logs/`）。
+
+## Round 39 最终代码复验
+
+在 edge coverage、Firmwell ELF/RPATH 依赖改动之后，用当前最终代码再次完整
+串行运行 6 case（无 per-case retry）：
+
+```text
+总结果 = 21/22（95.45%）
+DIR-615 2/2、R32 3/3、M60 3/3、DIR-816L 5/6、Edimax 6/6、M32 2/2
+DIR-816L 153.9s、Edimax 589.8s
+sum(case elapsed) = 801.2s，wall = 802s
+```
+
+- 仅漏 `sub_40f700`；DIR-816L 本轮未复现 no-listener，历史首次 flake 仍未
+  定位根因；
+- DIR-615、DIR-816L、Edimax 仍使用 support profile，因此仍是非 strict；
+- 证据：`docs/evidence/2026-12-30-six-case-round39/`。

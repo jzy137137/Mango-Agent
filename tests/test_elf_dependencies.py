@@ -7,7 +7,7 @@ from mango.dynamic import elf_dependencies as deps
 
 
 def _make_elf(*, bits=32, endian="<", interpreter="/lib/ld.so.1",
-              needed=("libc.so.6",), machine=None):
+              needed=("libc.so.6",), machine=None, rpath=None, runpath=None):
     header_size = 52 if bits == 32 else 64
     phentsize = 32 if bits == 32 else 56
     phnum = 3
@@ -19,10 +19,24 @@ def _make_elf(*, bits=32, endian="<", interpreter="/lib/ld.so.1",
     for name in needed:
         needed_offsets.append(len(strtab))
         strtab.extend(name.encode("ascii") + b"\x00")
+    rpath_offset = None
+    if rpath:
+        rpath_offset = len(strtab)
+        value = ":".join(rpath) if not isinstance(rpath, str) else rpath
+        strtab.extend(value.encode("ascii") + b"\x00")
+    runpath_offset = None
+    if runpath:
+        runpath_offset = len(strtab)
+        value = ":".join(runpath) if not isinstance(runpath, str) else runpath
+        strtab.extend(value.encode("ascii") + b"\x00")
     strtab_offset = interpreter_offset + len(interpreter_bytes)
     dynamic_offset = strtab_offset + len(strtab)
     base = 0x1000
     entries = [(1, offset) for offset in needed_offsets]
+    if rpath_offset is not None:
+        entries.append((15, rpath_offset))
+    if runpath_offset is not None:
+        entries.append((29, runpath_offset))
     entries.extend([(5, base + strtab_offset), (10, len(strtab)), (0, 0)])
     if bits == 32:
         dynamic = b"".join(
@@ -96,6 +110,33 @@ class TestElfDependencies(unittest.TestCase):
             info = deps.inspect_elf(path)
             self.assertFalse(info["ok"])
             self.assertIn("not an ELF", info["error"])
+
+    def test_inspect_elf_reads_rpath_and_runpath(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "binary"
+            path.write_bytes(_make_elf(
+                needed=("libc.so.6",),
+                rpath=["/opt/lib", "$ORIGIN/../lib"],
+                runpath=["/srv/lib"]))
+            info = deps.inspect_elf(path)
+            self.assertEqual(info["rpath"],
+                             ["/opt/lib", "$ORIGIN/../lib"])
+            self.assertEqual(info["runpath"], ["/srv/lib"])
+
+    def test_audit_uses_runpath_and_origin_for_dependency_lookup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "usr/bin/private").mkdir(parents=True)
+            (root / "usr/bin/httpd").write_bytes(_make_elf(
+                interpreter="", needed=("libc.so.6",),
+                runpath=["$ORIGIN/private"]))
+            (root / "usr/bin/private/libc.so.6").write_bytes(_make_elf(
+                interpreter="", needed=()))
+            audit = deps.audit_rootfs(root, ["/usr/bin/httpd"])
+            self.assertEqual(audit["missing"], [])
+            self.assertTrue(any(
+                item["path"] == "/usr/bin/private/libc.so.6"
+                for item in audit["inspected"]))
 
     def test_audit_and_symlink_steps_find_relocated_libraries(self):
         with tempfile.TemporaryDirectory() as tmp:
