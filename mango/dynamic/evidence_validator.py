@@ -234,6 +234,10 @@ def _validate_pipeline_metadata(report: dict, result: dict,
                         (meta.get("dynamic_profiles_used") or []) if name]
     dynamic_enabled = meta.get("dynamic_support_profile_enabled")
     assisted = bool(meta.get("profile_assisted"))
+    runtime_assisted = meta.get("runtime_assisted")
+    if runtime_assisted is not None and not isinstance(runtime_assisted, bool):
+        _error(report, "runtime_assisted must be a boolean when present")
+        runtime_assisted = None
     auto_hints = bool(meta.get("auto_hints_used"))
     hints_count = _count(meta, "hints")
     hints_source = meta.get("hints_source")
@@ -255,6 +259,9 @@ def _validate_pipeline_metadata(report: dict, result: dict,
     if hints_count > 0 and not auto_hints and not hints_source:
         _warning(report, "hints were supplied explicitly (not auto hints); this "
                          "is not a no-hints blind run")
+    if runtime_assisted:
+        _warning(report, "runtime-assisted host assets or LD_PRELOAD were "
+                         "used; this is not a runtime-independent run")
 
     if directory is not None:
         staged_path = directory / "staged.json"
@@ -284,6 +291,7 @@ def _validate_pipeline_metadata(report: dict, result: dict,
             if isinstance(hints, list) and len(hints) != hints_count:
                 _error(report, "pipeline hints count does not match hints.json")
     report["checked"]["profile_assisted"] = assisted
+    report["checked"]["runtime_assisted"] = runtime_assisted
     report["checked"]["support_profile_used"] = support_used
     report["checked"]["runtime_profiles_used"] = runtime_used
     report["checked"]["dynamic_support_profile_enabled"] = dynamic_enabled
@@ -292,7 +300,8 @@ def _validate_pipeline_metadata(report: dict, result: dict,
     report["checked"]["hints_count"] = hints_count
     report["checked"]["hints_source"] = hints_source
     report["checked"]["blind_evidence"] = bool(
-        not assisted and not auto_hints and hints_count == 0
+        not assisted and not runtime_assisted and not auto_hints
+        and hints_count == 0
         and not hints_source and dynamic_enabled is False
         and not dynamic_profiles)
 

@@ -26,6 +26,7 @@ class TestRunConditions(unittest.TestCase):
             "support_profile_used": False, "runtime_profiles_used": 0,
             "profile_assisted": False, "auto_hints_used": False,
             "init_runtime_probe_enabled": False,
+            "runtime_assisted": False,
         }
         self.qemu = ["QEMU emulator version 8.2.0"]
 
@@ -129,6 +130,16 @@ class TestRunConditions(unittest.TestCase):
                       compared["differences"])
         self.assertIn("dynamic.service_identity_record",
                       compared["differences"])
+
+    def test_runtime_assistance_changes_conditions_digest(self):
+        base = self.build()
+        assisted = run_conditions.with_pipeline(base, {
+            **self.pipeline, "runtime_assisted": True,
+        })
+        self.assertNotEqual(base["digest"], assisted["digest"])
+        compared = run_conditions.compare_conditions(base, assisted)
+        self.assertEqual(compared["status"], run_conditions.CONDITIONS_DIFFER)
+        self.assertIn("inputs.runtime_assisted", compared["differences"])
 
 
 if __name__ == "__main__":

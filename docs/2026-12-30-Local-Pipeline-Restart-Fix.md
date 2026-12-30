@@ -5,6 +5,12 @@
 某个 report 崩溃后、下一个 report 前重启 accepted service；服务死亡后剩余
 report 全部 `no-listener`。
 
+> 后续更新（Round 21）：已用修复后的代码从 discovery 完整重跑 AC15 local
+> pipeline，得到 32 records / 12 positive、12 次重启均 executed；同时记录
+> runtime assistance 产品审计字段。该完整运行也暴露同一 report 内后续
+> chain 的 no-listener（5 条 identity false 行），见
+> `docs/2026-12-30-AC15-Full-Pipeline-Restart-Verified.md`。
+
 ## 修复
 
 在 `new_firmware_runner.run_new_firmware_with_repair` 中复用

@@ -1,0 +1,203 @@
+{
+  "schema": "mango-ac15-full-pipeline-v2-truth-context/1",
+  "warning": "runtime-assisted full local pipeline; not strict profile-less",
+  "truth_total": 35,
+  "truth_tested": 32,
+  "truth_found_functions": [
+    "addwifimacfilter",
+    "formexpanddlnafile",
+    "formsetpptpuserlist",
+    "formsetspeedwan",
+    "formsetvirtualser",
+    "formwifiwpsoob",
+    "fromadvsetlanip",
+    "fromdhcplistclient",
+    "fromsetroutestatic",
+    "getparentcontrolinfo",
+    "saveparentcontrolinfo",
+    "setsmartpowermanagement"
+  ],
+  "truth_missed_functions": [
+    "form_fast_setting_wifi_set",
+    "formsetcfm",
+    "formsetclientstate",
+    "formsetdevicename",
+    "formsetfirewallcfg",
+    "formsetiptv",
+    "formsetpptpserver",
+    "formsetqosband",
+    "formsetsambaconf",
+    "formsetusbunload",
+    "formwifibasicset",
+    "formwifiwpsstart",
+    "formwritefacmac",
+    "fromaddressnat",
+    "fromnatstaticsetting",
+    "fromsetipmacbind",
+    "fromsetsystime",
+    "fromsetwirelessrepeat",
+    "r7webssecurityhandler",
+    "setschedwifi"
+  ],
+  "truth_untested_functions": [
+    "formquickindex",
+    "formsetsafewanwebman",
+    "fromwizardhandle"
+  ],
+  "truth_found_count": 12,
+  "truth_recall_on_tested": 0.375,
+  "all_positive_functions": [
+    "formSetSpeedWan",
+    "setSmartPowerManagement",
+    "GetParentControlInfo",
+    "saveParentControlInfo",
+    "fromDhcpListClient",
+    "formSetPPTPUserList",
+    "fromAdvSetLanip",
+    "formSetVirtualSer",
+    "fromSetRouteStatic",
+    "addWifiMacFilter",
+    "formWifiWpsOOB",
+    "formExpandDlnaFile"
+  ],
+  "positive_functions_not_in_truth": [],
+  "verdict_totals": {
+    "dynamic_confirmed": 0,
+    "dynamic_crash": 12,
+    "dynamic_unverified": 7,
+    "dynamic_no_crash": 35
+  },
+  "record_count": 32,
+  "positive_count": 12,
+  "service_restarts": 12,
+  "restart_statuses": [
+    {
+      "before_folder": "C0029-a0",
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "before_folder": "C0079-a0",
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "before_folder": "C0122-a0",
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "before_folder": "C0124-a0",
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "before_folder": "C0126-a0",
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "before_folder": "C0179-a0",
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "before_folder": "C0200-a0",
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "before_folder": "C0224-a0",
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "before_folder": "C0231-a0",
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "before_folder": "C0273-a0",
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "before_folder": "C0295-a0",
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    },
+    {
+      "before_folder": "C0300-a0",
+      "status": "executed",
+      "ok": true,
+      "identity_verified": true
+    }
+  ],
+  "rows": 224,
+  "row_statuses": {
+    "no-crash": 205,
+    "crash": 12,
+    "no-listener": 4,
+    "env-broken": 3
+  },
+  "with_identity": 224,
+  "identity_verified_true": 219,
+  "identity_verified_false": 5,
+  "runtime_assisted": true,
+  "runtime_assistance": {
+    "source": "accepted_adapter",
+    "assets": [
+      {
+        "action": "runtime_probe_assets",
+        "src": "/home/vboxuser/ac15-shim-assets/libnvram_shim.so",
+        "dst": "/lib/libnvram_shim.so"
+      },
+      {
+        "action": "runtime_probe_assets",
+        "src": "/home/vboxuser/ac15-shim-assets/nvram",
+        "dst": "/dev/nvram"
+      }
+    ],
+    "env_overrides": [
+      {
+        "action": "start_http_service",
+        "argv": [
+          "/bin/cfmd"
+        ],
+        "key": "QEMU_SET_ENV",
+        "value": "LD_PRELOAD=/lib/libnvram_shim.so"
+      },
+      {
+        "action": "start_http_service",
+        "argv": [
+          "/bin/httpd"
+        ],
+        "key": "QEMU_SET_ENV",
+        "value": "LD_PRELOAD=/lib/libnvram_shim.so"
+      }
+    ]
+  },
+  "run_conditions_inputs": {
+    "hints_used": false,
+    "hints_source": null,
+    "support_profile_used": false,
+    "runtime_profiles_used": 0,
+    "profile_assisted": false,
+    "init_runtime_probe_enabled": false,
+    "runtime_assisted": true
+  },
+  "run_conditions_missing": [
+    "runtime.qemu_versions"
+  ]
+}

@@ -1,0 +1,212 @@
+{
+  "name": "mango-http-bootstrap-auth",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_http_root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    },
+    {
+      "name": "check_login_auth",
+      "kind": "http_request",
+      "args": {
+        "method": "POST",
+        "path": "/login/Auth",
+        "port": 80,
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the runtime directories required by the startup script and HTTP service.",
+      "preconditions": [],
+      "effect": "Runtime directories exist under /var and /dev/pts.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/media"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/webroot"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/iproute"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/upan"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/dev/pts"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ppp"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc/mdev.conf",
+        "/etc/nginx/conf/nginx_init.sh"
+      ]
+    },
+    {
+      "name": "copy_runtime_trees",
+      "description": "Copy the read-only etc and webroot trees into their runtime locations as performed by the startup script.",
+      "preconditions": [
+        "Runtime directories have been created."
+      ],
+      "effect": "/etc and /webroot contain the firmware runtime files.",
+      "steps": [
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/etc_ro",
+            "dst": "/etc"
+          }
+        },
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/webroot_ro",
+            "dst": "/webroot"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc/mdev.conf",
+        "/etc/nginx/conf/nginx_init.sh"
+      ]
+    },
+    {
+      "name": "install_qemu_arm_static",
+      "description": "Install the matching ARM static QEMU binary for chroot execution.",
+      "preconditions": [
+        "Target architecture is ARM-32-little-endian."
+      ],
+      "effect": "/qemu-arm-static is available for chroot execution.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/busybox",
+        "bin/httpd",
+        "bin/dhttpd"
+      ]
+    },
+    {
+      "name": "start_http_service",
+      "description": "Start the main HTTP service using the observed service entrypoint.",
+      "preconditions": [
+        "Runtime directories and copied trees are present.",
+        "The ARM static QEMU binary is installed."
+      ],
+      "effect": "The HTTP service is started and listens on port 80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/httpd"
+            ],
+            "env": {
+              "PATH": "/sbin:/bin:/usr/sbin:/usr/bin/"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc/nginx/conf/nginx_init.sh",
+        "bin/httpd"
+      ]
+    },
+    {
+      "name": "authenticate_http",
+      "description": "Submit the observed login form request to reach an authenticated HTTP session.",
+      "preconditions": [
+        "The HTTP service is listening on port 80."
+      ],
+      "effect": "An authenticated request is sent to /login/Auth using the observed form fields and MD5 password transform.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login/Auth",
+            "port": 80,
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "webroot_ro/js/login.js",
+        "webroot_ro/login.html",
+        "webroot_ro/loginerr.html"
+      ]
+    }
+  ],
+  "other": {}
+}

@@ -9,6 +9,12 @@ LLM 跑完整 `run_local_pipeline`。
 > 后得到 32 records / 8 positive、8 次重启均 executed、140/140 请求 identity
 > verified；仍是 runtime-assisted，不是 strict。见
 > `docs/2026-12-30-Local-Pipeline-Restart-Fix.md`。
+>
+> 后续更新（Round 21）：用修复后的代码从 discovery 再次完整运行 local
+> pipeline，真实 LLM 修复 3 轮 accepted 后得到 32 records / 12 positive、
+> 12 次重启均 executed；产品结果与 run_conditions 已自动标记
+> `runtime_assisted=true`。同一 report 内后续 chain 的 no-listener 仍待修复。
+> 见 `docs/2026-12-30-AC15-Full-Pipeline-Restart-Verified.md`。
 
 ## 配置
 

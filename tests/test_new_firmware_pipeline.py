@@ -92,6 +92,48 @@ def assist_chat():
     return chat, calls
 
 
+class TestRuntimeAssistanceAudit(unittest.TestCase):
+    def test_qemu_copy_and_loader_path_are_not_runtime_assistance(self):
+        adapter = {"actions": [{"name": "start", "steps": [
+            {"kind": "copy_host_file",
+             "args": {"src": "/usr/bin/qemu-mips-static",
+                      "dst": "/qemu-mips-static"}},
+            {"kind": "start_process", "args": {
+                "argv": ["/bin/httpd"],
+                "env": {"PATH": "/bin", "LD_LIBRARY_PATH": "/lib"}}},
+        ]}]}
+        assistance = pipeline.runtime_assistance(adapter)
+        self.assertFalse(assistance["runtime_assisted"])
+        self.assertEqual(assistance["assets"], [])
+        self.assertEqual(assistance["env_overrides"], [])
+
+    def test_host_assets_and_ld_preload_mark_runtime_assisted(self):
+        adapter = {"actions": [{"name": "runtime_probe_assets", "steps": [
+            {"kind": "copy_host_file",
+             "args": {"src": "/usr/bin/qemu-arm-static",
+                      "dst": "/qemu-arm-static"}},
+            {"kind": "copy_host_file",
+             "args": {"src": "/assets/libnvram_shim.so",
+                      "dst": "/lib/libnvram_shim.so"}},
+            {"kind": "copy_host_file",
+             "args": {"src": "/assets/nvram", "dst": "/dev/nvram"}},
+            {"kind": "start_process", "args": {
+                "argv": ["/bin/httpd"],
+                "env": {"QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"}}},
+        ]}]}
+        assistance = pipeline.runtime_assistance(adapter)
+        self.assertTrue(assistance["runtime_assisted"])
+        self.assertEqual(
+            [item["dst"] for item in assistance["assets"]],
+            ["/lib/libnvram_shim.so", "/dev/nvram"])
+        self.assertEqual(
+            assistance["env_overrides"][0]["key"], "QEMU_SET_ENV")
+        meta = pipeline._with_dynamic_audit(
+            {"profile_assisted": False}, {"accepted_adapter": adapter}, False)
+        self.assertTrue(meta["runtime_assisted"])
+        self.assertEqual(len(meta["runtime_assistance"]["assets"]), 2)
+
+
 class TestLocalPipeline(unittest.TestCase):
     def test_wires_discovery_hints_acceptance_and_outputs(self):
         with tempfile.TemporaryDirectory() as td:
@@ -144,6 +186,9 @@ class TestLocalPipeline(unittest.TestCase):
                          "rootfs-preflight.json"):
                 self.assertTrue((tmp / "out" / name).is_file(), name)
             self.assertEqual(result["pipeline"]["mode"], "local")
+            self.assertFalse(result["pipeline"]["runtime_assisted"])
+            self.assertEqual(
+                result["pipeline"]["runtime_assistance"]["assets"], [])
             self.assertEqual(result["rootfs_preflight"]["schema"],
                              "mango-rootfs-preflight/1")
 

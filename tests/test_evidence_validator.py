@@ -57,6 +57,7 @@ def _strict_meta(**overrides):
         "support_profile_used": False,
         "runtime_profiles_used": 0,
         "profile_assisted": False,
+        "runtime_assisted": False,
         "auto_hints_used": False,
         "hints": 0,
         "hints_source": None,
@@ -137,6 +138,15 @@ class TestPipelineEvidenceValidator(unittest.TestCase):
         self.assertEqual(checked["runtime_profiles_used"], 0)
         self.assertFalse(checked["auto_hints_used"])
         self.assertIs(checked["dynamic_support_profile_enabled"], False)
+
+    def test_runtime_assisted_metadata_is_flagged(self):
+        report = validate_pipeline_result(_pipeline_result(
+            [_record()], runtime_assisted=True))
+        self.assertTrue(report["ok"], report["errors"])
+        self.assertTrue(report["checked"]["runtime_assisted"])
+        self.assertFalse(report["checked"]["blind_evidence"])
+        self.assertTrue(any("runtime-assisted" in warning
+                            for warning in report["warnings"]))
 
     def test_strict_pipeline_without_dynamic_audit_is_rejected(self):
         result = _pipeline_result([_record()])

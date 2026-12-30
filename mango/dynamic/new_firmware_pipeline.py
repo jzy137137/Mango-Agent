@@ -244,7 +244,63 @@ def _acceptance_or_error(acceptance, adapter):
     return chosen
 
 
-def _with_dynamic_audit(profile_meta, result, coverage_feedback):
+def runtime_assistance(adapter) -> dict:
+    """Return auditable host-asset/runtime-loader assistance in an adapter.
+
+    Copying the qemu-user emulator itself is ordinary execution setup.  A
+    non-qemu host file copied into the firmware rootfs, or an explicit
+    ``LD_PRELOAD`` (directly or via QEMU_SET_ENV), makes the dynamic run
+    runtime-assisted even when no support/runtime profile was used.
+    """
+    assets = []
+    env_overrides = []
+    if not isinstance(adapter, dict):
+        adapter = {}
+    for action in adapter.get("actions") or []:
+        if not isinstance(action, dict):
+            continue
+        action_name = str(action.get("name") or "")
+        for step in action.get("steps") or []:
+            if not isinstance(step, dict):
+                continue
+            args = step.get("args") or {}
+            if not isinstance(args, dict):
+                continue
+            if step.get("kind") == "copy_host_file":
+                src = str(args.get("src") or "")
+                dst = str(args.get("dst") or "")
+                if (Path(src).name.startswith("qemu-")
+                        or Path(dst).name.startswith("qemu-")):
+                    continue
+                if src or dst:
+                    assets.append({"action": action_name, "src": src,
+                                   "dst": dst})
+            elif step.get("kind") == "start_process":
+                env = args.get("env")
+                if not isinstance(env, dict):
+                    continue
+                for key, value in env.items():
+                    text = str(value or "")
+                    if str(key) == "LD_PRELOAD" or (
+                            str(key) == "QEMU_SET_ENV"
+                            and "LD_PRELOAD" in text):
+                        env_overrides.append({
+                            "action": action_name,
+                            "argv": [str(item) for item in
+                                     (args.get("argv") or [])],
+                            "key": str(key),
+                            "value": text,
+                        })
+    return {
+        "runtime_assisted": bool(assets or env_overrides),
+        "source": "accepted_adapter",
+        "assets": assets,
+        "env_overrides": env_overrides,
+    }
+
+
+def _with_dynamic_audit(profile_meta, result, coverage_feedback,
+                        accepted_adapter=None):
     """Merge dynamic-stage profile/coverage facts into pipeline metadata."""
     out = dict(profile_meta)
     records = [r for r in (result.get("records") or [])
@@ -263,6 +319,15 @@ def _with_dynamic_audit(profile_meta, result, coverage_feedback):
         "coverage_feedback") or {"enabled": bool(coverage_feedback)}
     out["profile_assisted"] = bool(
         profile_meta.get("profile_assisted") or dynamic_profiles)
+    adapter = (accepted_adapter if accepted_adapter is not None
+               else result.get("accepted_adapter"))
+    assistance = runtime_assistance(adapter)
+    out["runtime_assisted"] = assistance["runtime_assisted"]
+    out["runtime_assistance"] = {
+        "source": assistance["source"],
+        "assets": assistance["assets"],
+        "env_overrides": assistance["env_overrides"],
+    }
     return out
 
 
@@ -572,7 +637,8 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
         service_identity_gate=service_identity_gate,
         service_identity_record=service_identity_record, log=log)
     profile_meta = _with_dynamic_audit(
-        profile_meta, result, coverage_feedback)
+        profile_meta, result, coverage_feedback,
+        result.get("accepted_adapter"))
     if firmagent_assist and result.get("stage") == "dynamic_done":
         try:
             result["firmagent_assist"] = _run_firmagent_assist_local(
@@ -1007,7 +1073,7 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
             log(f"[pipeline] firmagent assist failed: "
                 f"{result['firmagent_assist']['error']}")
     profile_meta = _with_dynamic_audit(
-        profile_meta, result, coverage_feedback)
+        profile_meta, result, coverage_feedback, accepted)
     result["runtime_repair"] = {
         "status": repaired.get("status"), "rounds": repaired.get("rounds"),
         "elapsed_s": repaired.get("elapsed_s")}

@@ -114,7 +114,7 @@ def _missing_fields(canonical: dict) -> list[str]:
     inputs = canonical.get("inputs") or {}
     for key in ("hints_used", "support_profile_used",
                 "runtime_profiles_used", "profile_assisted",
-                "init_runtime_probe_enabled"):
+                "init_runtime_probe_enabled", "runtime_assisted"):
         if inputs.get(key) is None:
             missing.append(f"inputs.{key}")
     return sorted(set(missing))
@@ -176,6 +176,7 @@ def build_conditions(*, tier=TIER_QEMU_USER, rootfs="", binary="", arch="",
             "runtime_profiles_used": None,
             "profile_assisted": None,
             "init_runtime_probe_enabled": None,
+            "runtime_assisted": None,
         },
     }
     return _finalize(canonical)
@@ -194,7 +195,8 @@ def with_pipeline(conditions: dict, pipeline: dict) -> dict:
     inputs["hints_used"] = None if hints is None else bool(hints)
     inputs["hints_source"] = pipeline.get("hints_source")
     for key in ("support_profile_used", "runtime_profiles_used",
-                "profile_assisted", "init_runtime_probe_enabled"):
+                "profile_assisted", "init_runtime_probe_enabled",
+                "runtime_assisted"):
         inputs[key] = pipeline.get(key)
     return _finalize(canonical)
 
@@ -240,6 +242,7 @@ def from_result(result: dict) -> dict:
             "profile_assisted": pipeline.get("profile_assisted"),
             "init_runtime_probe_enabled": pipeline.get(
                 "init_runtime_probe_enabled"),
+            "runtime_assisted": pipeline.get("runtime_assisted"),
         },
     }
     return _finalize(canonical)
