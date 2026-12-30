@@ -5,6 +5,7 @@ from pathlib import Path
 
 from mango.dynamic.adapter_composer import AdapterComposer
 from mango.dynamic.discovery_agent import DiscoveryWorkspace
+from mango.dynamic.runtime_agent import RuntimeAgentError
 
 
 class TestAdapterComposer(unittest.TestCase):
@@ -95,6 +96,25 @@ class TestAdapterComposer(unittest.TestCase):
                         chat=chat).compose(self._staged())
         AdapterComposer({}, self.ws, chat=chat).compose(self._staged())
         self.assertEqual(seen, [2400, 2000])
+
+    def test_composer_retries_truncated_output_with_larger_budget(self):
+        seen = []
+        reply = ('{"name":"x","goal":"g","probe":[{"name":"p","kind":"file_exists",'
+                 '"args":{}}],"actions":[{"name":"a","description":"d",'
+                 '"preconditions":[],"effect":"e","steps":[{"kind":"mkdir",'
+                 '"args":{"rel":"tmp"}}],"evidence":[{"paths":'
+                 '["etc/service_httpd.sh"]}]}]}')
+
+        def chat(config, messages, max_tokens=None):
+            seen.append(max_tokens)
+            if len(seen) == 1:
+                raise RuntimeAgentError(
+                    "model output was truncated (finish_reason=length)")
+            return reply
+
+        result = AdapterComposer({}, self.ws, chat=chat).compose(self._staged())
+        self.assertEqual(result["status"], "adapter_proposed")
+        self.assertEqual(seen, [2000, 4000])
 
 
 if __name__ == "__main__":

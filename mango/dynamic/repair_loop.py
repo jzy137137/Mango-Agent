@@ -21,7 +21,7 @@ from mango.dynamic.init_runtime import (
 )
 from mango.dynamic.init_runtime_blockers import deterministic_init_steps
 from mango.dynamic.runtime_agent import (
-    DirectorySnapshot, extract_json_object,
+    DirectorySnapshot, RuntimeAgentError, extract_json_object,
 )
 from mango.dynamic.runtime_blockers import extract_runtime_blockers
 from mango.dynamic.runtime_interventions import prompt_digest
@@ -601,6 +601,18 @@ def apply_httpd_start_args_fallback(adapter, rootfs, result):
     """
     if not _wait_port_failed(result) or not rootfs:
         return adapter, {"applied": 0, "reason": "no wait_port failure"}
+    service_starts = [
+        step for action in (adapter or {}).get("actions") or []
+        for step in action.get("steps") or []
+        if step.get("kind") in ("start_process", "chroot_exec")]
+    httpd_aliases = {"httpd", "httpds"}
+    if any(os.path.basename(str((step.get("args") or {}).get(
+            "argv", [""])[0])).lower() not in httpd_aliases
+           for step in service_starts):
+        return adapter, {
+            "applied": 0,
+            "reason": "another service entry is already being started",
+        }
     try:
         from mango.dynamic.dynamic_runner import _guess_server_args
     except Exception:                                       # noqa: BLE001
@@ -669,6 +681,40 @@ def summarize_adapter_change(previous: dict, current: dict) -> dict:
         "changed_actions": changed_actions,
         "single_point": fields == ["actions"] and len(changed_actions) == 1,
     }
+
+
+_REPAIR_STEP_GROUPS = {
+    "service-start": {"start_process", "chroot_exec"},
+    "readiness": {"wait_port", "wait_path"},
+    "http-request": {"http_request"},
+}
+
+
+def repair_regression_issue(result: dict, candidate: dict) -> str | None:
+    """Reject repairs that drop successful core startup/readiness steps."""
+    successful = set()
+    for entry in (result or {}).get("history") or []:
+        step = entry.get("step") or {}
+        outcome = entry.get("result") or {}
+        if outcome.get("ok") is True and step.get("kind"):
+            successful.add(step.get("kind"))
+    candidate_kinds = {
+        step.get("kind")
+        for action in (candidate or {}).get("actions") or []
+        for step in action.get("steps") or []
+    }
+    missing = []
+    for label, kinds in _REPAIR_STEP_GROUPS.items():
+        if successful & kinds and not candidate_kinds & kinds:
+            missing.append(label)
+    if not missing:
+        return None
+    return (
+        "repair dropped successful core step group(s): "
+        + ", ".join(missing)
+        + "; keep working startup/readiness/request steps while changing "
+        "only the failing point"
+    )
 
 
 def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
@@ -747,6 +793,15 @@ def build_repair_messages(staged: dict, adapter: dict, result: dict, *,
         "runtime boundary, not a user-space adapter bug; do not pretend to fix "
         "it with an invented adapter step. user_space candidates may guide one "
         "targeted repair.\n"
+        "LIVE SERVICE SIGNAL: when wait_port succeeded but http_request failed "
+        "with RemoteDisconnected/ConnectionReset and process_tails show the "
+        "server exited with a signal (negative returncode), the request itself "
+        "triggered the server exit. Keep the working startup steps and change "
+        "the request surface instead of adding more runtime directories/files: "
+        "try a different observed or conventional bootstrap/login route and "
+        "only the authentication form that route advertises. If the server "
+        "stays alive after a request but returns a rejection status, fix the "
+        "request/auth rather than the startup environment.\n"
     )
     context = staged.get("structured_context") or {}
     diagnosis = diagnose_fault(result)
@@ -805,7 +860,10 @@ class AutoRepairLoop:
         self.max_tokens = max_tokens
         self.log = log or (lambda *a, **k: None)
         self.attempt_fn = attempt_fn
-        self.acceptance = acceptance
+        self.acceptance = (
+            copy.deepcopy(acceptance) if acceptance is not None
+            else copy.deepcopy((initial_adapter or {}).get("acceptance"))
+        )
         self.knowledge = (RepairKnowledge(knowledge_path)
                           if knowledge_path else None)
         self.trace: list[dict] = []
@@ -1072,23 +1130,78 @@ class AutoRepairLoop:
                         continue
             if round_no >= self.max_rounds:
                 break
-            try:
-                reply = self.chat(
-                    None, build_repair_messages(
-                        self.staged, adapter, result,
-                        previous_repairs=self.repair_history,
-                        signature_repeated=repeated,
-                        knowledge_stats=knowledge_stats,
-                        rootfs=str(self.probe_rootfs),
-                        runtime_probe=probe,
-                        init_runtime=init_probe or self._init_probe_cache),
-                    max_tokens=self.max_tokens)
-                repaired = extract_json_object(reply)
-                validate_adapter(repaired)
-            except Exception as exc:
-                self.trace.append({"round": round_no, "repair_error":
-                                   f"{type(exc).__name__}: {exc}"})
-                break
+            messages = build_repair_messages(
+                self.staged, adapter, result,
+                previous_repairs=self.repair_history,
+                signature_repeated=repeated,
+                knowledge_stats=knowledge_stats,
+                rootfs=str(self.probe_rootfs),
+                runtime_probe=probe,
+                init_runtime=init_probe or self._init_probe_cache)
+            repaired = None
+            last_error = ""
+            response_errors = []
+            for response_attempt in range(1, 4):
+                try:
+                    reply = self.chat(
+                        None, messages, max_tokens=self.max_tokens)
+                except Exception as exc:
+                    last_error = f"{type(exc).__name__}: {exc}"
+                    response_errors.append({
+                        "attempt": response_attempt,
+                        "stage": "chat",
+                        "error": last_error,
+                    })
+                    self.log(
+                        f"[repair-loop] repair response {response_attempt} "
+                        f"failed: {last_error}")
+                    continue
+                try:
+                    candidate = extract_json_object(reply)
+                    candidate = validate_adapter(candidate)
+                    regression = repair_regression_issue(result, candidate)
+                    if regression:
+                        raise RuntimeAgentError(regression)
+                    repaired = candidate
+                    break
+                except Exception as exc:
+                    last_error = f"{type(exc).__name__}: {exc}"
+                    response_errors.append({
+                        "attempt": response_attempt,
+                        "stage": "validation",
+                        "error": last_error,
+                    })
+                    self.log(
+                        f"[repair-loop] repair response {response_attempt} "
+                        f"rejected: {last_error}")
+                    messages = [
+                        *messages,
+                        {"role": "assistant", "content": reply},
+                        {"role": "user", "content": (
+                            "That adapter response was rejected: "
+                            f"{last_error}. Return a complete corrected "
+                            "adapter JSON object with the required top-level "
+                            "fields (name, goal, probe, actions); do not omit "
+                            "or abbreviate previously working fields.")},
+                    ]
+            if response_errors:
+                self.repair_history[-1]["repair_response_errors"] = \
+                    response_errors
+            if repaired is None:
+                self.trace.append({
+                    "round": round_no,
+                    "repair_error": last_error,
+                    "repair_response_errors": response_errors,
+                })
+                return {
+                    "status": "repair_error",
+                    "rounds": round_no,
+                    "elapsed_s": round(time.time() - started, 1),
+                    "error": last_error,
+                    "adapter": adapter,
+                    "trace": self.trace,
+                    "repair_history": self.repair_history,
+                }
             change = summarize_adapter_change(adapter, repaired)
             self.repair_history[-1]["repair_change"] = change
             self.trace[-1]["repair_change"] = change

@@ -1,0 +1,103 @@
+{
+  "name": "mango_http_bootstrap_probe",
+  "goal": "Bootstrap the observed HTTP startup path, wait for the main HTTP port, and issue a root HTTP request without inventing an unobserved login or credential flow.",
+  "probe": [
+    {
+      "name": "wait_http_port_80",
+      "kind": "wait_port",
+      "args": {
+        "port": 80,
+        "host": "127.0.0.1"
+      }
+    },
+    {
+      "name": "get_http_root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "host": "127.0.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "start_http_candidate_and_probe_root",
+      "description": "Use the HTTP-related init candidate rom/etc/init.d/hndmfg.sh after preparing the ARM static runner and observed runtime directories, then probe the HTTP root endpoint.",
+      "preconditions": [
+        "rom/etc/init.d/hndmfg.sh is present as the startup candidate mentioning HTTP service content",
+        "usr/sbin/httpd is present as an ARM-32-little-endian HTTP binary",
+        "lib/ld-linux.so.3 is present"
+      ],
+      "effect": "The HTTP startup candidate is invoked and port 80 is probed with GET /; no login form or login request hints were observed, so authenticated acceptance is not asserted.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/home"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/home/root"
+          }
+        },
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/rom/etc/init.d/hndmfg.sh"
+            ]
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "rom/etc/init.d/hndmfg.sh",
+        "usr/sbin/httpd",
+        "lib/libhttpdshared.so",
+        "lib/ld-linux.so.3",
+        "tmp/etc/passwd",
+        "home",
+        "root"
+      ]
+    }
+  ],
+  "other": {}
+}

@@ -1,0 +1,187 @@
+{
+  "name": "mango_main_http_service_bootstrap",
+  "goal": "Reach the observed login submit route (reachability, not claimed authentication) after bootstrapping runtime files and starting the primary HTTP service",
+  "probe": [
+    {
+      "name": "probe_main_login_form",
+      "kind": "http_request",
+      "args": {
+        "method": "POST",
+        "path": "login_v2.cgi",
+        "port": 80,
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "bootstrap_login_runtime",
+      "description": "Create missing runtime directories and copy the ARM static qemu into the rootfs before starting the HTTP service",
+      "preconditions": [],
+      "effect": "Place qemu-arm-static (/qemu-arm-static), runtime directories, and nvram bootstrap files required by the HTTP service",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/fyi"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/fyi/sys"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ipsec"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/udhcpd"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/samba"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ppp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/sysmsg"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/passwd"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/group"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/mtab"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/localtime"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/timezone"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/dms.conf"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/fuse"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        }
+      ],
+      "evidence": [
+        "tmp/etc/passwd",
+        "tmp/etc/group",
+        "tmp/etc/resolv.conf",
+        "tmp/etc/mtab",
+        "lib/libhttpdshared.so"
+      ]
+    },
+    {
+      "name": "start_main_http_service",
+      "description": "Start the ARM HTTP service binary using the static qemu loader and wait on the service port",
+      "preconditions": [],
+      "effect": "Run the main HTTP service from usr/sbin/httpd and confirm port 80 is listening",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/qemu-arm-static",
+              "/usr/sbin/httpd"
+            ],
+            "env": {
+              "LD_LIBRARY_PATH": "/lib:/usr/lib"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "lib/libhttpdshared.so",
+        "sbin/rc"
+      ]
+    },
+    {
+      "name": "reach_login_submit",
+      "description": "Send a single reachability request to the observed login submission action",
+      "preconditions": [],
+      "effect": "POST to login_v2.cgi to verify reachability of the observed login route without claiming authenticated access",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "login_v2.cgi",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "www/Main_Login.asp",
+        "login_v2.cgi"
+      ]
+    }
+  ],
+  "other": {}
+}

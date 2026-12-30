@@ -1,0 +1,1572 @@
+{
+  "schema": "mango-new-firmware/1",
+  "stage": "runtime_repair_failed",
+  "status": "runtime_repair_failed",
+  "init_runtime_probe": null,
+  "runtime_repair": {
+    "status": "budget_exhausted",
+    "rounds": 3,
+    "elapsed_s": 72.6,
+    "repair_history": [
+      {
+        "round": 1,
+        "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"bootstrap_main_http_service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+        "failed_action": "bootstrap_main_http_service",
+        "status": "step_failed",
+        "repeated": false,
+        "runtime_probe": {
+          "id": "probe-e0101da9ca",
+          "fault_types": [
+            "waiting_port"
+          ],
+          "step_count": 5,
+          "missing_critical": 3,
+          "evidence": [
+            "ELF arch qemu hint: /usr/bin/qemu-arm-static",
+            "LAN address evidence: 192.168.1.1",
+            "ELF dependency audit: 33 nodes, 0 missing, 0 internal symlink replay steps"
+          ]
+        },
+        "repair_change": {
+          "changed_fields": [
+            "actions",
+            "probe"
+          ],
+          "changed_actions": [
+            "bootstrap_main_http_service",
+            "reach_authenticated_http_request"
+          ],
+          "single_point": false
+        },
+        "httpd_args_fallback": {
+          "applied": 1,
+          "strategy": "httpd_start_args",
+          "changes": [
+            {
+              "action": "bootstrap_main_http_service",
+              "argv": [
+                "/usr/sbin/httpd",
+                "-h",
+                "/www",
+                "-p",
+                "80"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "round": 2,
+        "failure_signature": "{\"detail\": \"etlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \\n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \\n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \\n/usr/sbin/httpd: invalid option -- 'h'\\nERROR: unknown option ?\\n_netlink\", \"failed_action\": \"bootstrap_main_http_service\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+        "failed_action": "bootstrap_main_http_service",
+        "status": "step_failed",
+        "repeated": false,
+        "runtime_probe": {
+          "id": "probe-e0101da9ca",
+          "fault_types": [
+            "missing_path"
+          ],
+          "step_count": 5,
+          "missing_critical": 1,
+          "evidence": [
+            "ELF arch qemu hint: /usr/bin/qemu-arm-static",
+            "LAN address evidence: 192.168.1.1",
+            "ELF dependency audit: 33 nodes, 0 missing, 0 internal symlink replay steps"
+          ]
+        }
+      }
+    ],
+    "trace": [
+      {
+        "round": 1,
+        "adapter": {
+          "name": "mango_http_jnap_bootstrap",
+          "goal": "Start the main HTTP/JNAP service and reach an authenticated request",
+          "probe": [
+            {
+              "name": "root_http_probe",
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "headers": {},
+                "body": "",
+                "auth": null
+              }
+            },
+            {
+              "name": "httpd_binary_check",
+              "kind": "wait_path",
+              "args": {
+                "path": "usr/sbin/httpd",
+                "timeout": 30000
+              }
+            },
+            {
+              "name": "httpds_binary_check",
+              "kind": "wait_path",
+              "args": {
+                "path": "usr/sbin/httpds",
+                "timeout": 30000
+              }
+            },
+            {
+              "name": "rc_startup_check",
+              "kind": "wait_path",
+              "args": {
+                "path": "sbin/rc",
+                "timeout": 30000
+              }
+            }
+          ],
+          "actions": [
+            {
+              "name": "bootstrap_main_http_service",
+              "description": "Stage the observed runtime layout, copy an ARM qemu helper, and start the primary init rc entry that launches the main HTTP/JNAP service.",
+              "preconditions": [
+                "sbin/rc exists in the firmware root"
+              ],
+              "effect": "The main HTTP/JNAP service is started and its listening port is awaited.",
+              "steps": [
+                {
+                  "kind": "copy_host_file",
+                  "args": {
+                    "src": "qemu-arm-static",
+                    "dst": "/qemu-arm-static"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "tmp"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "var"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "dev"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "tmp/etc"
+                  }
+                },
+                {
+                  "kind": "symlink",
+                  "args": {
+                    "link": "home",
+                    "target": "tmp/home"
+                  }
+                },
+                {
+                  "kind": "symlink",
+                  "args": {
+                    "link": "root",
+                    "target": "tmp/home/root"
+                  }
+                },
+                {
+                  "kind": "symlink",
+                  "args": {
+                    "link": "tmp/etc/passwd",
+                    "target": "/var/passwd"
+                  }
+                },
+                {
+                  "kind": "symlink",
+                  "args": {
+                    "link": "tmp/etc/group",
+                    "target": "/var/group"
+                  }
+                },
+                {
+                  "kind": "symlink",
+                  "args": {
+                    "link": "tmp/etc/resolv.conf",
+                    "target": "/var/fyi/sys/dns"
+                  }
+                },
+                {
+                  "kind": "symlink",
+                  "args": {
+                    "link": "tmp/etc/mtab",
+                    "target": "/var/mtab"
+                  }
+                },
+                {
+                  "kind": "start_process",
+                  "args": {
+                    "argv": [
+                      "sbin/rc"
+                    ],
+                    "env": {}
+                  }
+                },
+                {
+                  "kind": "wait_port",
+                  "args": {
+                    "port": 80,
+                    "host": "127.0.0.1"
+                  }
+                }
+              ],
+              "evidence": [
+                "sbin/rc",
+                "usr/sbin/httpd",
+                "usr/sbin/httpds",
+                "usr/sbin/lighttpd",
+                "lib/libhttpdshared.so",
+                "sbin/asus_lp"
+              ]
+            },
+            {
+              "name": "reach_authenticated_http_request",
+              "description": "Send a GET request to the root HTTP endpoint after the HTTP/JNAP service is listening.",
+              "preconditions": [
+                "The main HTTP service is listening on port 80"
+              ],
+              "effect": "An HTTP response is obtained from the root endpoint.",
+              "steps": [
+                {
+                  "kind": "http_request",
+                  "args": {
+                    "method": "GET",
+                    "path": "/",
+                    "port": 80,
+                    "headers": {},
+                    "body": "",
+                    "auth": null
+                  }
+                }
+              ],
+              "evidence": [
+                "usr/sbin/httpd",
+                "usr/sbin/httpds",
+                "lib/libhttpdshared.so",
+                "sbin/rc"
+              ]
+            }
+          ],
+          "other": {},
+          "acceptance": [
+            {
+              "kind": "http_last_status",
+              "status": 200
+            }
+          ]
+        },
+        "result": {
+          "status": "step_failed",
+          "elapsed_s": 10.7,
+          "failed_action": "bootstrap_main_http_service",
+          "history": [
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 0,
+              "step": {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              },
+              "result": {
+                "ok": true,
+                "src": "qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 1,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "tmp"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 2,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "var"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "var"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 3,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "dev"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "dev"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 4,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/etc"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "tmp/etc"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 5,
+              "step": {
+                "kind": "symlink",
+                "args": {
+                  "link": "home",
+                  "target": "tmp/home"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "home",
+                "noop": true
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 6,
+              "step": {
+                "kind": "symlink",
+                "args": {
+                  "link": "root",
+                  "target": "tmp/home/root"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "root",
+                "noop": true
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 7,
+              "step": {
+                "kind": "symlink",
+                "args": {
+                  "link": "tmp/etc/passwd",
+                  "target": "/var/passwd"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "tmp/etc/passwd",
+                "noop": true
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 8,
+              "step": {
+                "kind": "symlink",
+                "args": {
+                  "link": "tmp/etc/group",
+                  "target": "/var/group"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "tmp/etc/group",
+                "noop": true
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 9,
+              "step": {
+                "kind": "symlink",
+                "args": {
+                  "link": "tmp/etc/resolv.conf",
+                  "target": "/var/fyi/sys/dns"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "tmp/etc/resolv.conf",
+                "noop": true
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 10,
+              "step": {
+                "kind": "symlink",
+                "args": {
+                  "link": "tmp/etc/mtab",
+                  "target": "/var/mtab"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "tmp/etc/mtab",
+                "noop": true
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 11,
+              "step": {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "sbin/rc"
+                  ],
+                  "env": {}
+                }
+              },
+              "result": {
+                "ok": true,
+                "pid": 338695,
+                "returncode": 0,
+                "daemonized": true,
+                "output": "_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 12,
+              "step": {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1"
+                }
+              },
+              "result": {
+                "ok": false,
+                "port": 80,
+                "error": "port timed out"
+              }
+            }
+          ],
+          "runtime": {
+            "schema": "mango-runtime-snapshot/1",
+            "rootfs": "/home/vboxuser/asus-fresh-llm/rootfs",
+            "supported": true,
+            "processes": [],
+            "listeners": [],
+            "mounts": [],
+            "children": {},
+            "blockers": [],
+            "summary": {
+              "process_count": 0,
+              "listener_count": 0,
+              "zombie_count": 0,
+              "blocker_count": 0,
+              "mount_count": 0
+            },
+            "truncated": false
+          },
+          "process_tails": [
+            {
+              "pid": 338695,
+              "returncode": 0,
+              "output": "_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n"
+            }
+          ],
+          "cleaned_shm": [],
+          "rolled_back": true
+        },
+        "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"bootstrap_main_http_service\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+        "repeated_signature": false,
+        "runtime_probe": {
+          "status": "profile_proposed",
+          "id": "probe-e0101da9ca",
+          "source": "runtime_probe_agent_v0",
+          "trigger": {
+            "fault_types": [
+              "waiting_port"
+            ],
+            "specialist": "NetworkExpert",
+            "blockers": [
+              {
+                "kind": "waiting_port",
+                "resource": "tcp:127.0.0.1:80",
+                "evidence": "port timed out"
+              }
+            ]
+          },
+          "evidence": [
+            "ELF arch qemu hint: /usr/bin/qemu-arm-static",
+            "LAN address evidence: 192.168.1.1",
+            "ELF dependency audit: 33 nodes, 0 missing, 0 internal symlink replay steps"
+          ],
+          "probe_steps": [
+            {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br1",
+                "cidr": "192.168.1.1/24"
+              }
+            },
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/httpd"
+                ]
+              }
+            },
+            {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.1.1"
+              }
+            },
+            {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "host": "192.168.1.1"
+              }
+            }
+          ],
+          "notes": [
+            "ELF arch qemu hint: /usr/bin/qemu-arm-static",
+            "LAN address evidence: 192.168.1.1",
+            "ELF dependency audit: 33 nodes, 0 missing, 0 internal symlink replay steps",
+            "Copy the matching host qemu static into the rootfs: /usr/bin/qemu-arm-static -> /qemu-arm-static.",
+            "HTTP server listens on 192.168.1.1; wait_port/http_request need host=192.168.1.1."
+          ],
+          "host_assets": [],
+          "caveat": "deterministic rootfs-derived candidates; not verified ground truth",
+          "missing_critical_steps": [
+            {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br1",
+                "cidr": "192.168.1.1/24"
+              }
+            },
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/httpd"
+                ]
+              }
+            },
+            {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.1.1"
+              }
+            }
+          ]
+        },
+        "repair_change": {
+          "changed_fields": [
+            "actions",
+            "probe"
+          ],
+          "changed_actions": [
+            "bootstrap_main_http_service",
+            "reach_authenticated_http_request"
+          ],
+          "single_point": false
+        },
+        "httpd_args_fallback": {
+          "applied": 1,
+          "strategy": "httpd_start_args",
+          "changes": [
+            {
+              "action": "bootstrap_main_http_service",
+              "argv": [
+                "/usr/sbin/httpd",
+                "-h",
+                "/www",
+                "-p",
+                "80"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "round": 2,
+        "adapter": {
+          "name": "mango_http_jnap_bootstrap",
+          "goal": "Start the main HTTP/JNAP service and reach an authenticated request",
+          "probe": [
+            {
+              "name": "root_http_probe",
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "host": "192.168.1.1",
+                "headers": {},
+                "body": "",
+                "auth": null
+              }
+            },
+            {
+              "name": "httpd_binary_check",
+              "kind": "wait_path",
+              "args": {
+                "path": "usr/sbin/httpd",
+                "timeout": 30000
+              }
+            },
+            {
+              "name": "httpds_binary_check",
+              "kind": "wait_path",
+              "args": {
+                "path": "usr/sbin/httpds",
+                "timeout": 30000
+              }
+            },
+            {
+              "name": "rc_startup_check",
+              "kind": "wait_path",
+              "args": {
+                "path": "sbin/rc",
+                "timeout": 30000
+              }
+            }
+          ],
+          "actions": [
+            {
+              "name": "bootstrap_main_http_service",
+              "description": "Stage the observed runtime layout, copy an ARM qemu helper, create the LAN interface, start the primary init rc entry and the observed HTTP daemon, then await the HTTP listener on the LAN address.",
+              "preconditions": [
+                "sbin/rc exists in the firmware root",
+                "usr/sbin/httpd exists in the firmware root"
+              ],
+              "effect": "The main HTTP/JNAP service is started and its listening port is awaited on 192.168.1.1:80.",
+              "steps": [
+                {
+                  "kind": "copy_host_file",
+                  "args": {
+                    "src": "/usr/bin/qemu-arm-static",
+                    "dst": "/qemu-arm-static"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "tmp"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "var"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "dev"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "tmp/etc"
+                  }
+                },
+                {
+                  "kind": "symlink",
+                  "args": {
+                    "link": "home",
+                    "target": "tmp/home"
+                  }
+                },
+                {
+                  "kind": "symlink",
+                  "args": {
+                    "link": "root",
+                    "target": "tmp/home/root"
+                  }
+                },
+                {
+                  "kind": "symlink",
+                  "args": {
+                    "link": "tmp/etc/passwd",
+                    "target": "/var/passwd"
+                  }
+                },
+                {
+                  "kind": "symlink",
+                  "args": {
+                    "link": "tmp/etc/group",
+                    "target": "/var/group"
+                  }
+                },
+                {
+                  "kind": "symlink",
+                  "args": {
+                    "link": "tmp/etc/resolv.conf",
+                    "target": "/var/fyi/sys/dns"
+                  }
+                },
+                {
+                  "kind": "symlink",
+                  "args": {
+                    "link": "tmp/etc/mtab",
+                    "target": "/var/mtab"
+                  }
+                },
+                {
+                  "kind": "ensure_dummy_interface",
+                  "args": {
+                    "name": "br1",
+                    "cidr": "192.168.1.1/24"
+                  }
+                },
+                {
+                  "kind": "start_process",
+                  "args": {
+                    "argv": [
+                      "sbin/rc"
+                    ],
+                    "env": {}
+                  }
+                },
+                {
+                  "kind": "start_process",
+                  "args": {
+                    "argv": [
+                      "/usr/sbin/httpd",
+                      "-h",
+                      "/www",
+                      "-p",
+                      "80"
+                    ],
+                    "env": {}
+                  }
+                },
+                {
+                  "kind": "wait_port",
+                  "args": {
+                    "port": 80,
+                    "host": "192.168.1.1"
+                  }
+                }
+              ],
+              "evidence": [
+                "sbin/rc",
+                "usr/sbin/httpd",
+                "usr/sbin/httpds",
+                "usr/sbin/lighttpd",
+                "lib/libhttpdshared.so",
+                "sbin/asus_lp"
+              ]
+            },
+            {
+              "name": "reach_authenticated_http_request",
+              "description": "Send a GET request to the root HTTP endpoint on the observed LAN address after the HTTP/JNAP service is listening.",
+              "preconditions": [
+                "The main HTTP service is listening on 192.168.1.1:80"
+              ],
+              "effect": "An HTTP response is obtained from the root endpoint.",
+              "steps": [
+                {
+                  "kind": "http_request",
+                  "args": {
+                    "method": "GET",
+                    "path": "/",
+                    "port": 80,
+                    "host": "192.168.1.1",
+                    "headers": {},
+                    "body": "",
+                    "auth": null
+                  }
+                }
+              ],
+              "evidence": [
+                "usr/sbin/httpd",
+                "usr/sbin/httpds",
+                "lib/libhttpdshared.so",
+                "sbin/rc"
+              ]
+            }
+          ],
+          "acceptance": [
+            {
+              "kind": "http_last_status",
+              "status": 200
+            }
+          ]
+        },
+        "result": {
+          "status": "step_failed",
+          "elapsed_s": 1.1,
+          "failed_action": "bootstrap_main_http_service",
+          "history": [
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 0,
+              "step": {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              },
+              "result": {
+                "ok": true,
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 1,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "tmp"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 2,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "var"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "var"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 3,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "dev"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "dev"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 4,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "tmp/etc"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "tmp/etc"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 5,
+              "step": {
+                "kind": "symlink",
+                "args": {
+                  "link": "home",
+                  "target": "tmp/home"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "home",
+                "noop": true
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 6,
+              "step": {
+                "kind": "symlink",
+                "args": {
+                  "link": "root",
+                  "target": "tmp/home/root"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "root",
+                "noop": true
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 7,
+              "step": {
+                "kind": "symlink",
+                "args": {
+                  "link": "tmp/etc/passwd",
+                  "target": "/var/passwd"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "tmp/etc/passwd",
+                "noop": true
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 8,
+              "step": {
+                "kind": "symlink",
+                "args": {
+                  "link": "tmp/etc/group",
+                  "target": "/var/group"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "tmp/etc/group",
+                "noop": true
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 9,
+              "step": {
+                "kind": "symlink",
+                "args": {
+                  "link": "tmp/etc/resolv.conf",
+                  "target": "/var/fyi/sys/dns"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "tmp/etc/resolv.conf",
+                "noop": true
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 10,
+              "step": {
+                "kind": "symlink",
+                "args": {
+                  "link": "tmp/etc/mtab",
+                  "target": "/var/mtab"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "tmp/etc/mtab",
+                "noop": true
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 11,
+              "step": {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br1",
+                  "cidr": "192.168.1.1/24"
+                }
+              },
+              "result": {
+                "ok": true,
+                "interface": "br1",
+                "cidr": "192.168.1.1/24",
+                "created": true
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 12,
+              "step": {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "sbin/rc"
+                  ],
+                  "env": {}
+                }
+              },
+              "result": {
+                "ok": true,
+                "pid": 338712,
+                "returncode": 0,
+                "daemonized": true,
+                "output": "_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap_main_http_service",
+              "step_index": 13,
+              "step": {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/sbin/httpd",
+                    "-h",
+                    "/www",
+                    "-p",
+                    "80"
+                  ],
+                  "env": {}
+                }
+              },
+              "result": {
+                "ok": false,
+                "pid": 338721,
+                "returncode": 2,
+                "daemonized": false,
+                "output": "etlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n/usr/sbin/httpd: invalid option -- 'h'\nERROR: unknown option ?\n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n/var/run/httpd.pid: No such file or directory\n"
+              }
+            }
+          ],
+          "runtime": {
+            "schema": "mango-runtime-snapshot/1",
+            "rootfs": "/home/vboxuser/asus-fresh-llm/rootfs",
+            "supported": true,
+            "processes": [],
+            "listeners": [],
+            "mounts": [],
+            "children": {},
+            "blockers": [],
+            "summary": {
+              "process_count": 0,
+              "listener_count": 0,
+              "zombie_count": 0,
+              "blocker_count": 0,
+              "mount_count": 0
+            },
+            "truncated": false
+          },
+          "process_tails": [
+            {
+              "pid": 338712,
+              "returncode": 0,
+              "output": "_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n"
+            },
+            {
+              "pid": 338721,
+              "returncode": 2,
+              "output": "etlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n/usr/sbin/httpd: invalid option -- 'h'\nERROR: unknown option ?\n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \n/var/run/httpd.pid: No such file or directory\n"
+            }
+          ],
+          "cleaned_shm": [],
+          "rolled_back": true
+        },
+        "failure_signature": "{\"detail\": \"etlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \\n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \\n_netlink_recv_mesg:197  return NULL from rec, why socke is not initialized? \\n/usr/sbin/httpd: invalid option -- 'h'\\nERROR: unknown option ?\\n_netlink\", \"failed_action\": \"bootstrap_main_http_service\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+        "repeated_signature": false,
+        "runtime_probe": {
+          "status": "profile_proposed",
+          "id": "probe-e0101da9ca",
+          "source": "runtime_probe_agent_v0",
+          "trigger": {
+            "fault_types": [
+              "missing_path"
+            ],
+            "specialist": "FileExpert",
+            "blockers": [
+              {
+                "kind": "missing_path",
+                "resource": "/var/run/httpd.pid",
+                "evidence": "/var/run/httpd.pid: No such file or directory"
+              }
+            ]
+          },
+          "evidence": [
+            "ELF arch qemu hint: /usr/bin/qemu-arm-static",
+            "LAN address evidence: 192.168.1.1",
+            "ELF dependency audit: 33 nodes, 0 missing, 0 internal symlink replay steps"
+          ],
+          "probe_steps": [
+            {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br1",
+                "cidr": "192.168.1.1/24"
+              }
+            },
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/httpd"
+                ]
+              }
+            },
+            {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.1.1"
+              }
+            },
+            {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "host": "192.168.1.1"
+              }
+            }
+          ],
+          "notes": [
+            "ELF arch qemu hint: /usr/bin/qemu-arm-static",
+            "LAN address evidence: 192.168.1.1",
+            "ELF dependency audit: 33 nodes, 0 missing, 0 internal symlink replay steps",
+            "Copy the matching host qemu static into the rootfs: /usr/bin/qemu-arm-static -> /qemu-arm-static.",
+            "HTTP server listens on 192.168.1.1; wait_port/http_request need host=192.168.1.1."
+          ],
+          "host_assets": [],
+          "caveat": "deterministic rootfs-derived candidates; not verified ground truth",
+          "missing_critical_steps": [
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/httpd"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "round": 2,
+        "repair_error": "RuntimeAgentError: adapter.name is required"
+      }
+    ]
+  },
+  "pipeline": {
+    "schema": "mango-new-firmware-pipeline/1",
+    "mode": "local",
+    "discovery_status": "adapter_proposed",
+    "proposed_actions": 2,
+    "hints": 0,
+    "hints_source": null,
+    "budget": {
+      "calls": 2,
+      "total_tokens": 74924
+    },
+    "support_profile_used": false,
+    "runtime_profiles_used": 0,
+    "profile_assisted": false,
+    "dynamic_support_profile_enabled": null,
+    "dynamic_profiles_used": [],
+    "coverage_feedback": {
+      "enabled": false
+    },
+    "runtime_assisted": false,
+    "runtime_assistance": {
+      "source": "accepted_adapter",
+      "assets": [],
+      "env_overrides": []
+    },
+    "auto_hints_used": false,
+    "init_runtime_probe_enabled": false
+  },
+  "rootfs_preflight": {
+    "schema": "mango-rootfs-preflight/1",
+    "rootfs": "/home/vboxuser/asus-fresh-llm/rootfs",
+    "status": "warnings",
+    "summary": {
+      "entries": 3790,
+      "files": 2794,
+      "directories": 250,
+      "symlinks": 746,
+      "error": 0,
+      "warning": 49,
+      "findings_total": 49
+    },
+    "findings": [
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "home",
+        "detail": "target is absent from this rootfs: tmp/home"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "root",
+        "detail": "target is absent from this rootfs: tmp/home/root"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/client.ovpn",
+        "detail": "target is absent from this rootfs: ../etc/openvpn/server1/client.ovpn"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/fb_data.tgz.gz.part.c",
+        "detail": "target is absent from this rootfs: /tmp/fb_data.tgz.gz.part.c"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/wpad.dat",
+        "detail": "target is absent from this rootfs: /www/ext/proxy.pac"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/fb_data.tgz.gz.part.a",
+        "detail": "target is absent from this rootfs: /tmp/fb_data.tgz.gz.part.a"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/proxy.pac",
+        "detail": "target is absent from this rootfs: /www/ext/proxy.pac"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/fb_data.tgz.gz",
+        "detail": "target is absent from this rootfs: /tmp/fb_data.tgz.gz"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/fb_data.tgz.gz.part.d",
+        "detail": "target is absent from this rootfs: /tmp/fb_data.tgz.gz.part.d"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/ext",
+        "detail": "target is absent from this rootfs: /tmp/var/wwwext"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/fb_data.tgz.gz.part.b",
+        "detail": "target is absent from this rootfs: /tmp/fb_data.tgz.gz.part.b"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/user",
+        "detail": "target is absent from this rootfs: /tmp/var/wwwext"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "var/var",
+        "detail": "target is absent from this rootfs: tmp/var"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "usr/share/share",
+        "detail": "target is absent from this rootfs: /tmp/share"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "usr/lib/libmnl.so.0.2.0",
+        "detail": "target is absent from this rootfs: /repo/asuswrt/release/src-rt-5.04axhnd.675x/targets/94912GW/fs.install/libmnl-1.0.4/usr/lib/libmnl.so.0"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "usr/lib/libmnl.so",
+        "detail": "target is absent from this rootfs: /repo/asuswrt/release/src-rt-5.04axhnd.675x/targets/94912GW/fs.install/libmnl-1.0.4/usr/lib/libmnl.so.0"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "usr/local/share",
+        "detail": "target is absent from this rootfs: /tmp/share"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "usr/sbin/lld2d.conf",
+        "detail": "target is absent from this rootfs: /tmp/lld2d.conf"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/include",
+        "detail": "target is absent from this rootfs: /tmp/opt/include"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/tmp",
+        "detail": "target is absent from this rootfs: /tmp/opt/tmp"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/sbin",
+        "detail": "target is absent from this rootfs: /tmp/opt/sbin"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/etc",
+        "detail": "target is absent from this rootfs: /tmp/opt/etc"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/opt",
+        "detail": "target is absent from this rootfs: tmp/opt"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/lib",
+        "detail": "target is absent from this rootfs: /tmp/opt/lib"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/share",
+        "detail": "target is absent from this rootfs: /tmp/opt/share"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/doc",
+        "detail": "target is absent from this rootfs: /tmp/opt/doc"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/usr",
+        "detail": "target is absent from this rootfs: /tmp/opt/usr"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/bin",
+        "detail": "target is absent from this rootfs: /tmp/opt/bin"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "rom/etc/rc3.d/S50ssl",
+        "detail": "target is absent from this rootfs: ../init.d/ssl.sh"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/mnt/mnt",
+        "detail": "target is absent from this rootfs: tmp/mnt"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/ld.so.cache",
+        "detail": "target is absent from this rootfs: /rom/etc/ld.so.cache"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/psk.txt",
+        "detail": "target is absent from this rootfs: /var/ipsec/psk.txt"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/udhcpd.conf",
+        "detail": "target is absent from this rootfs: /var/udhcpd/udhcpd.conf"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/udhcpd.leases",
+        "detail": "target is absent from this rootfs: /var/udhcpd/udhcpd.leases"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/sysmsg",
+        "detail": "target is absent from this rootfs: /var/sysmsg"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/TZ",
+        "detail": "target is absent from this rootfs: /var/TZ"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/cms_entity_info.d",
+        "detail": "target is absent from this rootfs: /rom/etc/cms_entity_info.d"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/dms.conf",
+        "detail": "target is absent from this rootfs: /var/dms.conf"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/passwd",
+        "detail": "target is absent from this rootfs: /var/passwd"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/samba",
+        "detail": "target is absent from this rootfs: /var/samba"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/localtime",
+        "detail": "target is absent from this rootfs: /var/localtime"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/pppmsg",
+        "detail": "target is absent from this rootfs: /var/ppp/pppmsg"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/resolv.conf",
+        "detail": "target is absent from this rootfs: /var/fyi/sys/dns"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/timezone",
+        "detail": "target is absent from this rootfs: /var/timezone"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/ipsec.conf",
+        "detail": "target is absent from this rootfs: /var/ipsec/ipsec.conf"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/group",
+        "detail": "target is absent from this rootfs: /var/group"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/racoon.conf",
+        "detail": "target is absent from this rootfs: /var/ipsec/racoon.conf"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/mtab",
+        "detail": "target is absent from this rootfs: /var/mtab"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/gateway.conf",
+        "detail": "target is absent from this rootfs: /var/fyi/sys/gateway"
+      }
+    ],
+    "truncated": false,
+    "checks_supported": {
+      "zero_byte": true,
+      "symlinks": true,
+      "execute_bits": true,
+      "elf_header": true
+    },
+    "elapsed_s": 0.095
+  }
+}

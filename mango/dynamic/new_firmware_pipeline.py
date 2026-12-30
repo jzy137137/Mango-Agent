@@ -1064,7 +1064,7 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
                   "init_runtime_probe": runner._latest_init_probe(repaired),
                   "runtime_repair": {k: repaired.get(k) for k in
                                      ("status", "rounds", "elapsed_s",
-                                      "repair_history")}}
+                                      "repair_history", "trace")}}
         _write_json(outdir / "result.json", result)
         return result
 

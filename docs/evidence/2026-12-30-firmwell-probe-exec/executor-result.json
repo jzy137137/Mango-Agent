@@ -1,0 +1,216 @@
+{
+  "status": "executed",
+  "elapsed_s": 0.5,
+  "actions": 1,
+  "history": [
+    {
+      "action_index": 0,
+      "action": "runtime_probe_profile",
+      "step_index": 0,
+      "step": {
+        "kind": "ensure_dummy_interface",
+        "args": {
+          "name": "br0",
+          "cidr": "192.168.0.50/24"
+        }
+      },
+      "result": {
+        "ok": true,
+        "interface": "br0",
+        "cidr": "192.168.0.50/24",
+        "created": false
+      }
+    },
+    {
+      "action_index": 0,
+      "action": "runtime_probe_profile",
+      "step_index": 1,
+      "step": {
+        "kind": "symlink",
+        "args": {
+          "link": "/lib/libnvram.so",
+          "target": "/opt/lib/libnvram.so"
+        }
+      },
+      "result": {
+        "ok": true,
+        "path": "/lib/libnvram.so",
+        "target": "/opt/lib/libnvram.so"
+      }
+    },
+    {
+      "action_index": 0,
+      "action": "runtime_probe_profile",
+      "step_index": 2,
+      "step": {
+        "kind": "start_process",
+        "args": {
+          "argv": [
+            "/sbin/httpd"
+          ]
+        }
+      },
+      "result": {
+        "ok": true,
+        "pid": 332487,
+        "log": "/tmp/adapter-proc-rp0kbsxt.log"
+      }
+    },
+    {
+      "action_index": 0,
+      "action": "runtime_probe_profile",
+      "step_index": 3,
+      "step": {
+        "kind": "wait_port",
+        "args": {
+          "port": 80,
+          "host": "192.168.0.50"
+        }
+      },
+      "result": {
+        "ok": true,
+        "host": "192.168.0.50",
+        "port": 80
+      }
+    },
+    {
+      "action_index": 0,
+      "action": "runtime_probe_profile",
+      "step_index": 4,
+      "step": {
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "host": "192.168.0.50"
+        }
+      },
+      "result": {
+        "ok": true,
+        "status": 200,
+        "body": "<html>\n<head>\n<link rel=\"STYLESHEET\" type=\"text/css\" href=\"css_router.css\">\n<title>D-LINK CORPORATION, INC | WIRELESS ROUTER | LOGIN</title>\n<meta http-equiv=Content-Type content=\"text/html; charset=UTF-8\">\n<script language=\"Javascript\" src=\"public.js\"></script>\n<script language=\"JavaScript\">\nvar submit_button_flag = true;\nfunction encode_base64(psstr) {\nreturn encode(psstr,psstr.length); \n}\nfunction encode (psstrs, iLen) {\nvar map1=\"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/\";\nvar oDataLen = (iLen*4+2)/3;\nvar oLen = ((iLen+2)/3)*4;\nvar out='';\nvar ip = 0;\nvar op = 0;\nwhile (ip < iLen) {\nvar xx = psstrs.charCodeAt(ip++);\nvar yy = ip < iLen ? psstrs.charCodeAt(ip++) : 0;\nvar zz = ip < iLen ? psstrs.charCodeAt(ip++) : 0;\nvar aa = xx >>> 2;\nvar bb = ((xx & 3) << 4) | (yy >>> 4);\nvar cc = ((yy & 0xf) << 2) | (zz >>> 6);\nvar dd = zz & 0x3F;\nout += map1.charAt(aa);\nop++;\nout += map1.charAt(bb);\nop++;\nout += op < oDataLen ? map1.charAt(cc) : '='; \nop++;\nout += op < oDataLen ? map1.charAt(dd) : '='; \nop++; \n}\nreturn out; \n}\nfunction check()\n{\nvar pwd=get_by_id(\"log_pass\").value;\nif(submit_button_flag){\nget_by_id(\"login_name\").value=encode_base64(get_by_id(\"login_n\").value);\nget_by_id(\"login_pass\").value=encode_base64(pwd);\nget_by_id(\"login_n\").value=get_by_id(\"login_name\").value; \nget_by_id(\"log_pass\").value=get_by_id(\"login_pass\").value; \nvar auth = \"0\";\nif (auth == 1){\nget_by_id(\"graph_id\").value=encode_base64(get_by_id(\"graph_id\").value);\nget_by_id(\"graph_code\").value=encode_base64(get_by_id(\"graph_code\").value);\n}\nsubmit_button_flag = false;\n}\nreturn true;\n}\nfunction chk_KeyValue(e){\nvar salt = \"34e5cfe2\"\nif(browserName == \"Netscape\") { \nvar pKey=e.which; \n} \nif(browserName==\"Microsoft Internet Explorer\") { \nvar pKey=event.keyCode; \n} \nif(pKey==13){\nif(check()){\nsend_submit(\"form1\");\n}\n}\n}\nfunction AuthShow(){\nget_by_id(\"show_graph\").style.display = \"none\";\t\nget_by_id(\"show_graph2\").style.display = \"none\";\t\nvar auth = \"0\";\nif (auth == 1){\nget_by_id(\"show_graph\").style.display = \"\";\t\nget_by_id(\"show_graph2\").style.display = \"\";\t\n}\n}\nfunction ReLogin_Auth(){\nsend_submit(\"form2\");\n}\nfunction OnPageLoad(){\nvar check_login = get_by_id(\"alert_id\").value;\nif(check_login == 1){\nalert(li_alert_3);\nReLogin_Auth();\n}else if(check_login == 2){\nalert(li_alert_4);\nReLogin_Auth();\n}else{\n}\n}\t\nvar browserName = navigator.appName;\ndocument.onkeyup=chk_KeyValue;\n</script>\n</head>\n<body topmargin=\"1\" leftmargin=\"0\" rightmargin=\"0\" bgcolor=\"#757575\" onLoad=\"document.form1.log_pass.focus();\">\n<table border=0 cellspacing=0 cellpadding=0 align=center width=30>\n<tr>\n<td></td>\n</tr>\n<tr>\n<td>\n<div align=left>\n<table width=836 border=0 cellspacing=0 cellpadding=0 align=center>\n<tr>\n<td align=\"center\" valign=\"baseline\" bgcolor=\"#FFFFFF\">\n<table id=\"header_container\" border=\"0\" cellpadding=\"5\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td width=\"100%\">&nbsp;&nbsp;Product Page: <a href=\"http://support.dlink.com.tw/\">DIR-615</a></td>\n<td align=\"right\" nowrap>Hardware Version: C2 &nbsp;</td>\n<td align=\"right\" nowrap>Firmware Version: 3.03RU</td>\n<td>&nbsp;</td>\n<td>&nbsp;</td>\n</tr>\n</table></td>\n</tr>\n<tr>\n<td align=\"center\" valign=\"baseline\" bgcolor=\"#FFFFFF\">\n<div align=center>\n<table id=\"topnav_container\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"838\" align=\"center\">\n<tr>\n<td align=\"center\" valign=\"middle\"><img src=\"wlan_masthead.gif\" width=\"836\" height=\"92\"></td>\n</tr>\n</table>\n<br><br>\n<table width=\"650\" border=\"0\">\n<tr>\n<td height=\"10\">\n<div id=box_header>\n<H1 align=\"left\">Login</H1>\n<div align=\"left\">\nLog in to the router<p>\n<form name=\"form1\" id=\"form1\" action=\"login.cgi\" method=\"post\" onSubmit=\"return check();\">\n<input type=\"hidden\" id=\"html_response_page\" name=\"html_response_page\" value=\"login.asp\">\n<input type=\"hidden\" id=\"login_name\" name=\"login_name\">\n<input type=\"hidden\" id=\"login_pass\" name=\"login_pass\">\n<input type=\"hidden\" id=\"graph_id\" name=\"graph_id\" value=\"81527\">\n<input type=\"hidden\" id=\"alert_id\" name=\"alert_id\" value=\"\"> \n<div align=\"center\"></div>\n<div align=\"center\"></div>\n<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\">\n<tr height=\"24\">\n<td width=\"30%\"></td>\n<td colspan=\"2\" width=\"160\"><b>User Name :&nbsp;</b>\n<select id=\"login_n\" name=\"login_n\">\n<option value=\"admin\">Admin</option>\n<option value=\"user\">User</option>\n</select></td>\n</tr>\n<tr height=\"24\">\n<td width=\"30%\"></td>\n<td colspan=\"2\"><b>Password&nbsp;: &nbsp;</b>\n<input type=\"password\" id=\"log_pass\" name=\"log_pass\" value=\"\" tabindex=\"100\" /></td>\n</tr>\n<tr height=\"54\" id=\"show_graph\" style=\"display:yes\">\n<td width=\"30%\"></td>\n<td colspan=\"2\" width=\"250\"><b>Enter the correct password above and<br>\nthen type the characters you see in the<br>\npicture below.&nbsp;</b>\n<input type=\"password\" id=\"graph_code\" name=\"graph_code\" value=\"\" maxlength=\"8\" /></td>\n</tr>\n<tr id=\"show_graph2\" style=\"display:yes\">\n<td width=\"30%\"></td>\n<td width=\"90\" height=\"40\"><img src=\"auth.bmp\"></td>\n<td><input class=\"button_submit_padleft\" type=\"button\" name=Refresh id=Refresh value=\"Regenerate\" onClick=\"ReLogin_Auth()\"></td>\n</tr>\n</table>\t\n<table border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\">\n<tr>\n<td width=\"25%\"></td>\n<td width=\"90\"></td>\n<td><br>\n<input class=\"button_submit_padleft\" type=\"submit\" name=\"Login\" value=\"&nbsp; &nbsp; &nbsp; Log In &nbsp; &nbsp; &nbsp;\"></td>\n</tr>\n</table>\n<p>&nbsp;</p>\n</form>\n</div>\n</div></td>\n</tr>\n</table>\n<form name=\"form2\" id=\"form2\" action=\"relogin_auth.cgi\" method=\"post\"> \n<input type=\"hidden\" id=\"html_response_page\" name=\"html_response_page\" value=\"login.asp\">\n</form>\n<p>&nbsp;</p>\n</div></td>\n</tr>\n</table>\n</div>\n</td>\n</tr>\n<tr>\n<td bgcolor=\"#FFFFFF\"><table id=\"footer_container\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"836\" align=\"center\">\n<tr>\n<td width=\"125\" align=\"center\">&nbsp;&nbsp;<img src=\"wireless_tail.gif\" width=\"114\" height=\"35\"></td>\n<td width=\"10\">&nbsp;</td>\n<td>&nbsp;</td>\n<td>&nbsp;</td>\n</tr>\n</table></td>\n</tr>\n</table>\n<script>\nAuthShow();\nOnPageLoad();\n</script>\n<br>\n<div id=\"copyright\">Copyright &copy; 2004-2008 D-Link Corporation, Inc.</div>\n</body>\n</html>\n",
+        "headers": {
+          "Server": "httpd",
+          "Date": "Wed, 30 Dec 2026 13:51:37 GMT",
+          "Cache-Control": "no-cache",
+          "Pragma": "no-cache",
+          "Expires": "0",
+          "Content-Type": "text/html",
+          "Connection": "close"
+        },
+        "redirects": []
+      }
+    }
+  ],
+  "acceptance": {
+    "present": false,
+    "passed": null,
+    "checks": []
+  },
+  "runtime": {
+    "schema": "mango-runtime-snapshot/1",
+    "rootfs": "/home/vboxuser/firmwell-probe-exec/rootfs",
+    "supported": true,
+    "processes": [
+      {
+        "pid": 332487,
+        "ppid": 332483,
+        "pgid": 332487,
+        "session": 332487,
+        "state": "S",
+        "name": "qemu-mips-stati",
+        "cmdline": [
+          "/qemu-mips-static",
+          "/sbin/httpd"
+        ],
+        "target_argv": [
+          "/sbin/httpd"
+        ],
+        "target_binary": "/sbin/httpd",
+        "binary_path": "/sbin/httpd",
+        "binary_sha256": "2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519",
+        "start_time": 1798638696.29,
+        "start_ticks": 3520329,
+        "threads": 2,
+        "wchan": "do_select",
+        "open_files": [
+          "pipe:[1424872]",
+          "/tmp/adapter-proc-rp0kbsxt.log",
+          "/tmp/adapter-proc-rp0kbsxt.log",
+          "socket:[1424333]",
+          "socket:[1424334]"
+        ],
+        "socket_inodes": [
+          "1424333",
+          "1424334"
+        ]
+      }
+    ],
+    "listeners": [
+      {
+        "protocol": "tcp",
+        "address": "0.0.0.0",
+        "port": 80,
+        "state": "0A",
+        "inode": "1424333",
+        "owner_pids": [
+          332487
+        ],
+        "owners": [
+          {
+            "pid": 332487,
+            "ppid": 332483,
+            "state": "S",
+            "start_time": 1798638696.29,
+            "cmdline": [
+              "/qemu-mips-static",
+              "/sbin/httpd"
+            ],
+            "target_binary": "/sbin/httpd",
+            "binary_sha256": "2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519"
+          }
+        ]
+      },
+      {
+        "protocol": "tcp",
+        "address": "::",
+        "port": 80,
+        "state": "0A",
+        "inode": "1424334",
+        "owner_pids": [
+          332487
+        ],
+        "owners": [
+          {
+            "pid": 332487,
+            "ppid": 332483,
+            "state": "S",
+            "start_time": 1798638696.29,
+            "cmdline": [
+              "/qemu-mips-static",
+              "/sbin/httpd"
+            ],
+            "target_binary": "/sbin/httpd",
+            "binary_sha256": "2bc18062ab4555d2523c66f32237eed302655a6ebb7273051bf992e3065ec519"
+          }
+        ]
+      }
+    ],
+    "mounts": [],
+    "children": {
+      "332483": [
+        332487
+      ]
+    },
+    "blockers": [],
+    "summary": {
+      "process_count": 1,
+      "listener_count": 2,
+      "zombie_count": 0,
+      "blocker_count": 0,
+      "mount_count": 0
+    },
+    "truncated": false
+  }
+}

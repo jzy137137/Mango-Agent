@@ -1,0 +1,117 @@
+{
+  "name": "mango_http_bootstrap_auth",
+  "goal": "Start the main HTTP/JNAP service, satisfy runtime/admin prerequisites enough to reach an authenticated HTTP request, without inventing a full exploit.",
+  "probe": [
+    {
+      "name": "probe_http_root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the runtime directory targets needed by observed dangling tmp/etc and tmp/mnt symlinks before service startup.",
+      "preconditions": [
+        "The firmware rootfs exposes dangling tmp/etc links to /var and /rom paths."
+      ],
+      "effect": "Ensures /var, /rom, /tmp/mnt targets and key runtime directories can be resolved before launch.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "pathhoek": "var"
+          }
+        }
+      ],
+      "evidence": [
+        "tmp/etc/ld.so.cache",
+        "tmp/etc/passwd",
+        "tmp/etc/group",
+        "tmp/etc/resolv.conf",
+        "tmp/etc/mtab",
+        "tmp/mnt/mnt"
+      ]
+    },
+    {
+      "name": "start_rc_service",
+      "description": "Start the highest-scoring primary-init candidate sbin/rc, which is the observed startup entry for this rootfs.",
+      "preconditions": [
+        "Runtime directories are present.",
+        "A matching qemu-*-static host binary is copied to the rootfs."
+      ],
+      "effect": "Launches the primary init/service script so the firmware can bring up the main HTTP/JNAP service.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/sh",
+              "sbin/rc"
+            ],
+            "env": {
+              "PATH": "/sbin:/bin:/usr/sbin:/usr/bin"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "169.254.0.0",
+            "timeout": 60
+          }
+        }
+      ],
+      "evidence": [
+        "sbin/rc",
+        "lib/libhttpdshared.so",
+        "usr/sbin/httpd",
+        "usr/sbin/httpds"
+      ]
+    },
+    {
+      "name": "reach_authenticated_http",
+      "description": "Issue a conservative GET to the HTTP root after the service is listening; do not assume plaintext auth or POST empty credentials.",
+      "preconditions": [
+        "HTTP port 80 is listening.",
+        "No deterministic login form or login submission hint is present."
+      ],
+      "effect": "Confirms the HTTP service is reachable and provides the initial surface for later authenticated requests once credentials/form logic are observed.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "usr/sbin/httpds",
+        "bin/nvram",
+        "sbin/asus_lp"
+      ]
+    }
+  ],
+  "other": {}
+}

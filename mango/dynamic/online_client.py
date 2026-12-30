@@ -8,10 +8,12 @@ only as an Authorization header (never printed).
 from __future__ import annotations
 
 import json
-from pathlib import Path
+import os
+import shutil
 import subprocess
 import tempfile
 import time
+from pathlib import Path
 
 
 class OnlineBudgetExceeded(RuntimeError):
@@ -64,8 +66,9 @@ class OnlineChatClient:
             "model": model,
             "messages": messages,
             "temperature": 0 if temperature is None else temperature,
-            "max_tokens": int(max_tokens or 1200),
         }
+        payload.update(self.config.get("llm_options") or {})
+        payload["max_tokens"] = int(max_tokens or 1200)
         # Windows command lines are capped; long transcripts must go through
         # a temp file rather than a giant --data-binary argument.
         with tempfile.NamedTemporaryFile(
@@ -73,14 +76,21 @@ class OnlineChatClient:
                 prefix="dsh_online_", delete=False) as fh:
             fh.write(json.dumps(payload, ensure_ascii=False))
             payload_file = fh.name
+        curl = (shutil.which("curl.exe") if os.name == "nt"
+                else shutil.which("curl"))
+        if not curl:
+            curl = "curl.exe" if os.name == "nt" else "curl"
         cmd = [
-            "curl.exe", "-sS", "--ipv4",
+            curl, "-sS", "--ipv4",
             "--max-time", str(self.timeout_seconds),
             "-H", "Authorization: Bearer " + key,
             "-H", "Content-Type: application/json",
             "--data-binary", "@" + payload_file,
             self._endpoint(base),
         ]
+        proxy = str(self.config.get("llm_proxy") or "").strip()
+        if proxy:
+            cmd.extend(["--proxy", proxy])
         started = time.time()
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True,

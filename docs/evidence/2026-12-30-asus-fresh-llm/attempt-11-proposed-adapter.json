@@ -1,0 +1,244 @@
+{
+  "name": "mango_httpd_bootstrap_reachability",
+  "goal": "Start the main HTTP service and reach the observed login submit route (reachability, not authenticated access; login requires runtime hidden fields/captcha).",
+  "probe": [
+    {
+      "name": "http_get_root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "bootstrap_httpd",
+      "description": "Copy host ARM-static QEMU into rootfs, prepare runtime dirs from dangling symlinks, and start the rc init / httpd service then probe the observed login submit endpoint.",
+      "preconditions": [
+        "rootfs extracted at chroot root",
+        "host qemu-arm-static available"
+      ],
+      "effect": "HTTP service reachable on port 80",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src_profiles": [
+              "qemu-arm-static"
+            ],
+            "dst": "/qemu-arm-static"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/home"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/home/root"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ipsec"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/udhcpd"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/fyi/sys"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/samba"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ppp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/sysmsg"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/fuse"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/dms.conf"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/passwd"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/group"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/localtime"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/timezone"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/mtab"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/TZ"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/gateway.conf"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/udhcpd/udhcpd.conf"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/udhcpd/udhcpd.leases"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ipsec/psk.txt"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ipsec/ipsec.conf"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ipsec/racoon.conf"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/fyi/sys/dns"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/fyi/sys/gateway"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/sbin/rc"
+            ],
+            "env": {
+              "PATH": "/sbin:/usr/sbin:/bin:/usr/bin"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1",
+            "timeout": 30
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login_v2.cgi",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "login_username=&login_passwd=&login_captcha=&captcha_text=",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "sbin/rc",
+        "usr/sbin/httpd",
+        "www/Main_Login.asp",
+        "login_v2.cgi"
+      ]
+    }
+  ],
+  "other": {
+    "probe_names_ok": true
+  }
+}

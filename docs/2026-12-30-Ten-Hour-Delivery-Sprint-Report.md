@@ -10,6 +10,7 @@ caveat 的结果写成“完全通用”或“fresh discovery 全链路完成”
 | AC15 认证前置请求重放修复 | 12 positive、18 crash、0 unverified；238/238 identity verified；19 次重启 | **runtime-assisted，非 strict**；同一 accepted adapter 的 A/B |
 | AC15 缓存 discovery/repair 完整 pipeline 回放 | 32 records / 12 positive；18 crash、0 unverified；19 次重启；238/238 identity；1566.0s | 最终代码重新执行确定性 asset 尝试、repair、acceptance、dynamic；`network_llm_calls=0`、`replayed_chat_calls=1`；**runtime-assisted，非 strict，非 fresh LLM** |
 | ASUS RT-AX86U Pro 动态只读验收 | 1 dynamic record / 1 positive；control 与 crash 请求 identity 2/2 verified；6.1s | **strict profile-less 动态阶段**；**adapter 复用**此前 blind accepted，不是本轮 fresh discovery |
+| ASUS RT-AX86U Pro fresh LLM（Round 40） | 真实 LLM discovery → 1 次 LLM repair → accepted → `dynamic_done`；1 record、`dynamic_unverified=1`、positive=0；repair ledger 1 call / 33,768 tokens；24.6s | **strict profile-less fresh LLM**；无 auto hints/support/runtime profile/init probe/FirmAgent；HTTP 可达性 acceptance，不是已认证会话，不是 truth/漏洞结论 |
 | 6 case 最终回归 | 第二次完整串行运行 **21/22（95.45%）**，6 个 case 均在本次首轮完成，仅漏 `sub_40f700`；首次完整运行 16/22 | **非 strict**；首次 DIR-816L 0/6 no-listener，清理后单 case 重跑 5/6；首次 flake 保留披露 |
 | 最终代码 6 case 复验（Round 36） | 在 guard-field corpus 与内部 NVRAM 改动后用最终代码重跑：**21/22（95.45%）**，无 per-case retry；DIR-816L 171.2s 未复现 no-listener，仅漏 `sub_40f700` | **非 strict**；DIR-615/DIR-816L/Edimax 仍用 support profile；历史首次 flake 仍未定位 |
 | 最终代码 6 case 复验（Round 39） | 在 edge coverage、ELF/RPATH 依赖改动后用最终代码重跑：**21/22（95.45%）**，无 per-case retry；DIR-816L 153.9s、Edimax 589.8s，均未复现 no-listener，仅漏 `sub_40f700` | **非 strict**；DIR-615/DIR-816L/Edimax 仍用 support profile；历史首次 flake 仍未定位 |
@@ -22,7 +23,8 @@ caveat 的结果写成“完全通用”或“fresh discovery 全链路完成”
 | FirmAgent edge coverage（Round 37） | 真实 trace：732 PCs / 893 edges；AC15 guard-field corpus：base 1918 PCs / 2794 edges，crash 1949 PCs / 2844 edges，+41 PCs / +71 new edges，positive=true，5.4s | edge 是 QEMU trace 连续 PC transition proxy，不是完整 branch table；runtime-assisted，非 strict，不是新漏洞 |
 | Firmwell 依赖感知重放（Round 38） | 纯 Python ELF interpreter/DT_NEEDED 闭包审计；M32 13 ELF nodes/DIR-615 10 ELF nodes 均 0 missing；受控移库 `/opt/lib/libnvram.so` 后真实 qemu rc 16→加载成功运行、loader 报错消失 | 只在同一 rootfs 有同名库时 symlink replay；无 host 库复制；不是服务验收或漏洞结论 |
 | Firmwell RPATH/RUNPATH + probe 主动重放（Round 39） | 解析 `DT_RPATH`/`DT_RUNPATH` 与 `$ORIGIN`；真实 M32 13 / DIR-615 10 ELF nodes 仍 0 missing；移库 DIR-615 副本的真实 runtime probe 主动生成 `/lib/libnvram.so -> /opt/lib/libnvram.so` symlink，evidence 10 nodes/1 missing/1 replay | 简化 loader 搜索模型，不是完整 dynamic linker；probe 只验证生成步骤，未重新组成 adapter 跑 HTTP acceptance |
-| 自动化测试 | Windows `Ran 908 tests / OK (skipped=8)`；VM `Ran 908 tests / OK (skipped=2)` | 两台环境全量通过；VM 的 2 个 skip 含 Windows-only DPAPI 测试 |
+| Firmwell probe profile 端到端执行（Round 40） | 把 Round 39 的 5 步 probe profile 交给 AdapterExecutor 真实执行：symlink → start httpd → wait_port 全部 ok，HTTP GET `/` 返回 **200**、DIR-615 登录页（6131 bytes），0.5s | 受控移库 DIR-615 case rootfs 副本；不是 formal acceptance、不是 strict profile-less、无 LLM repair loop；不是漏洞/truth 结论 |
+| 自动化测试 | Windows `Ran 918 tests / OK (skipped=9)`；VM `Ran 918 tests / OK (skipped=3)` | 两台环境全量通过；VM 的 skip 含 Windows-only DPAPI 测试 |
 
 ## 1. AC15：认证前置请求重放修复
 
@@ -365,19 +367,82 @@ verdict，不等于已确认可利用漏洞。
   DIR-816L no-listener flake 仍未定位根因；
 - 证据：`docs/evidence/2026-12-30-six-case-round39/`。
 
+## 4o. Firmwell probe profile 端到端执行
+
+- 在临时 DIR-615 rootfs 副本（既有 case rootfs，非全新镜像）中把
+  `/lib/libnvram.so` 移到 `/opt/lib/libnvram.so`；
+- 真实 runtime probe 生成 5 步 profile：`ensure_dummy_interface br0
+  192.168.0.50/24`、symlink、start `/sbin/httpd`、wait_port 80、GET `/`；
+- 把 `probe_steps` 作为 action 交给真实 `AdapterExecutor` 执行：
+  - `status=executed`，0.5s，`failed_action=null`；
+  - symlink、start_process、wait_port、http_request 全部 ok；
+  - HTTP GET 返回 **200**，body 6131 bytes，标题
+    `D-LINK CORPORATION, INC | WIRELESS ROUTER | LOGIN`，含登录表单；
+- 这证明 probe 生成的依赖 symlink replay 不只是文本计划，而是能经真实
+  qemu/chroot 启动服务并返回真实 HTTP 响应；
+- **不是 formal acceptance**：没有 acceptance 断言、认证请求、service
+  identity gate/record 或 adapter 语义验收；rootfs 是已有 case rootfs 副本，
+  不是 strict profile-less；不是漏洞或 truth/precision 结论；
+- Firmwell probe profile 本身没有修改生产代码；Round 40 后续的真实 fresh
+  LLM 修复引入了通用生产代码改动，最终测试基线为 **918 tests OK**；
+- 详见 `docs/2026-12-30-Firmwell-Probe-Profile-EndToEnd.md` 与
+  `docs/evidence/2026-12-30-firmwell-probe-exec/`。
+
+## 4p. ASUS fresh LLM accepted → dynamic_done（Round 40）
+
+- 用真实 `deepseek/deepseek-v4.1-flash` 在干净 ASUS RT-AX86U Pro 3.0.0.6
+  rootfs 上执行 **fresh fact extraction → adapter compose → LLM repair →
+  accepted → dynamic**；没有复用此前 `accepted_adapter.json`；
+- 严格 flags：`use_support_profile=false`、`use_runtime_profiles=false`、
+  `auto_hints_enabled=false`、`coverage_feedback=false`、
+  `init_runtime_probe=false`、`firmagent_assist=false`、
+  `service_identity_gate=false`、`truth_supplied=false`；runtime assets 为空；
+- 第 11 次真实 LLM 尝试成功：
+  - 24.6s；discovery proposal 为本轮新生成；
+  - repair loop `accepted`、rounds=2；repair ledger **1 call / 33,768
+    tokens**（prompt 32,863、completion 905、reasoning 0、8.0s）；
+  - proposal 到 accepted 的真实修复包括：无效 `src_profiles` 改为
+    `src=/usr/bin/qemu-arm-static`；增加 `br1 192.168.1.1/24`；把
+    `/sbin/rc` 启动改为直接 `/usr/sbin/httpd`；等待与请求 host 改为
+    `192.168.1.1`；保留已观察到的 `POST /login_v2.cgi`；
+  - accepted acceptance 为 `http_last_status=200`；目标明确声明是
+    **reachability, not authenticated access**，没有伪造登录凭据；
+  - 动态：1 report `8bcc0`/`sub_8BCC0`，`dynamic_ran=true`；
+    `dynamic_unverified=1`、confirmed/crash/no_crash=0、positive=0；
+  - service identity `verified=true`（`/usr/sbin/httpd`，监听 0.0.0.0:80）；
+- 这是**全新 LLM discovery/repair 产生的 strict profile-less accepted →
+  dynamic_done**；不是 Round 30 的 adapter 复用结果，也不是认证会话、truth
+  recall/precision 或漏洞确认；仅单个 ASUS report，不代表多固件泛化；
+- 过程中修复的通用问题：
+  - `runtime_agent` / `OnlineChatClient` 代理与 provider User-Agent；
+    `OnlineChatClient` 按 POSIX/Windows 选 curl 并透传 `llm_options`；
+  - `DiscoveryWorkspace` rootfs-aware 符号链接解析；
+  - 登录候选从“文件名以 login 开头”扩大为“文件名含 login”，使
+    `Main_Login.asp` 的观察表单 action `login_v2.cgi` 进入 composer prompt；
+  - HTTP path 规范化（无前导 `/` 的模型输出在 adapter 校验收为根相对）；
+  - composer 输出截断时扩大预算重试；无静态凭据/运行时 nonce 时不虚构认证；
+  - repair 输出非法/缺失字段时重试并反馈；拒绝丢弃已成功的核心
+    service-start/readiness/http-request 步骤；继承初始 acceptance；
+  - 真实 HTTP 请求触发服务进程崩溃时给出通用“保持启动、修改请求面”诊断；
+  - 失败结果保留 repair trace，httpd 参数 fallback 不覆盖其他 service start；
+- 证据：`docs/evidence/2026-12-30-asus-fresh-llm/`（`attempt-11-*` 为成功
+  运行，`attempt-1..10-*` 为失败轨迹）；
+- 详细报告：`docs/2026-12-30-ASUS-RT-AX86U-Pro-Fresh-LLM-Accepted-Dynamic.md`。
+
 ## 5. 测试与关键提交
 
-- Windows 全量：`Ran 908 tests / OK (skipped=8)`；
-- VM 全量：`Ran 908 tests / OK (skipped=2)`（Round 26 补齐 VM 测试资产后为
+- Windows 全量：`Ran 918 tests / OK (skipped=9)`；
+- VM 全量：`Ran 918 tests / OK (skipped=3)`（Round 26 补齐 VM 测试资产后为
   880；Round 28 新增两个 conditions 测试后为 882；Round 29 新增 CLI 测试后为
   884；Round 31 新增参考板入口测试后为 885；Round 34 新增 3 个 guard-field
   corpus 测试后为 888；Round 35 新增 6 个内部 NVRAM / 步骤测试后为 894；
   Round 36 新增 3 个 capture_log 测试后为 897；Round 37 新增 3 个 edge
   coverage 测试后为 900；Round 38 新增 5 个 ELF 依赖测试后为 905；Round 39
-  新增 3 个 RPATH/probe 测试后为 908）；
+  新增 3 个 RPATH/probe 测试后为 908；Round 40 新增 10 个 LLM/代理/
+  discovery/repair 回归测试后为 918）；
   Windows-only DPAPI 测试在非 Windows 平台显式 skip；
-- 日志：`docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round39.log`、
-  `.../vm-full-tests-round39.log`（历史 round26–38 与 `vm-final-tests.log` 保留）；
+- 日志：`docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round40.log`、
+  `.../vm-full-tests-round40.log`（Round 39 与历史 round26–38、`vm-final-tests.log` 保留）；
 - 冲刺期间关键提交（截至本报告生成前）：
   - `4ee37b9` fix: restart accepted service in local dynamic loop
   - `3df823a` feat: verify AC15 full pipeline and audit runtime assistance
@@ -398,6 +463,7 @@ verdict，不等于已确认可利用漏洞。
   - `ba31373` feat: close capture_log condition gap and rerun final six cases
   - `1d2bc5e` feat: add QEMU edge coverage to corpus feedback
   - `11e7b80` feat: add rootfs ELF dependency audit and symlink replay
+  - `f5bdcf1` feat: add RPATH dependency probe replay and rerun final six cases
   - Round 26/27 的测试、FirmAgent corpus 脚本、报告与证据随本报告一并提交；
     Round 28/29/30 的条件等价性改动、Round 31 的参考板入口与 Round 32 的
     FirmCure 负向证据随本报告一并提交；Round 33 的 seed 搜索/coverage 复验
@@ -406,13 +472,16 @@ verdict，不等于已确认可利用漏洞。
     条件闭合与最终代码 6 case 复验随本报告一并提交；Round 37 的 edge
     coverage 解析与真实 AC15 验证随本报告一并提交；Round 38 的 Firmwell
     ELF 依赖审计与内部 symlink replay 随本报告一并提交；Round 39 的 RPATH/
-    RUNPATH 与 runtime probe 主动依赖重放随本报告一并提交。
+    RUNPATH 与 runtime probe 主动依赖重放随本报告一并提交；Round 40 的
+    probe profile 端到端执行证据、真实 LLM 客户端/修复通用性改动与 ASUS
+    fresh LLM accepted→dynamic 证据随本报告一并提交。
 
 ## 仍待完成
 
-- 取得可用模型/余额后，完成 ASUS 或其他新固件的 **fresh discovery → repair →
-  accepted → dynamic** 完整 strict profile-less pipeline；当前 ASUS 动态验收
-  依赖复用的 accepted adapter；
+- ASUS 已取得真实 **fresh LLM discovery → repair → accepted →
+  dynamic_done** strict profile-less 结果（1 dynamic_unverified、0 positive）；
+  仍需扩展到其他新固件、重复运行并取得实际 dynamic positive，不能把单机
+  可达性 acceptance 当作泛化/漏洞结论；
 - 已用最终代码完成 AC15 的缓存 discovery/repair 完整 pipeline 回放（32
   records / 12 positive）；仍需在可用模型条件下做 fresh LLM discovery/
   repair 重跑，确认同一 12 positive 结果；
@@ -425,9 +494,10 @@ verdict，不等于已确认可利用漏洞。
   LLM taint/PoC 闭环；
 - fwmap conditions 已记录 init probe 四参数、SSH wrapper timeout 与
   `capture_log`；legacy 结果仍需新代码重跑才能 same_verified；
-- Firmwell 已增加 ELF interpreter/DT_NEEDED 与 RPATH/RUNPATH 审计、runtime
-  probe 主动 replay；仍需 ld.so.cache、dlopen 插件、真正缺失库的处理，以及
-  真实 LLM repair loop 端到端案例；
+- Firmwell 已增加 ELF interpreter/DT_NEEDED + RPATH/RUNPATH 审计、runtime
+  probe 主动 replay，并在受控 DIR-615 副本上端到端执行 probe profile 得到
+  HTTP 200 登录页；仍需 formal acceptance、ld.so.cache、dlopen 插件、真正
+  缺失库处理，以及真实 LLM repair loop 的天然缺库端到端案例；
 - FirmCure 内部 NVRAM 生成已在 AC15 上成立（默认配置 + 3 个合成 MAC 键，
   全量 32 records / 12 positive）；仍需扩展到其他固件，并如实保留 shim/
   LD_PRELOAD 与合成 MAC 的 runtime-assisted 限制；

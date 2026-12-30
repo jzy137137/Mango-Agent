@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,6 +41,18 @@ class TestDiscoveryWorkspace(unittest.TestCase):
     def test_path_escape_is_rejected(self):
         with self.assertRaises(RuntimeAgentError):
             self.ws.stat_path("../../etc/passwd")
+
+    def test_absolute_symlink_resolves_inside_rootfs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tmp/etc").mkdir(parents=True)
+            (root / "tmp/etc/setup.lua").write_text("inside", encoding="utf-8")
+            try:
+                os.symlink("/tmp/etc", root / "etc")
+            except OSError:
+                self.skipTest("symlink privilege unavailable on this host")
+            ws = DiscoveryWorkspace(root)
+            self.assertEqual(ws.read_text("/etc/setup.lua")["text"], "inside")
 
     def test_search_strings_in_binary(self):
         (self.root / "sbin").mkdir(exist_ok=True)
@@ -98,6 +111,20 @@ class TestDiscoveryWorkspace(unittest.TestCase):
         briefing = build_rootfs_briefing(self.ws)
         self.assertEqual(briefing["login_form_hints"][0]["path"],
                          "www/login.asp")
+
+    def test_login_candidates_include_main_login_filename(self):
+        (self.root / "www").mkdir()
+        (self.root / "www/Main_Login.asp").write_text(
+            '<form action="login_v2.cgi" method="post">'
+            '<input type="text" name="login_username">'
+            '<input type="password" name="login_passwd">'
+            '</form>', encoding="utf-8")
+        briefing = build_rootfs_briefing(self.ws)
+        self.assertIn("www/Main_Login.asp",
+                      briefing["login_page_candidates"])
+        self.assertEqual(
+            briefing["login_form_hints"][0]["forms"][0]["action"],
+            "login_v2.cgi")
 
     def test_login_request_hints_extract_ajax_fields_and_defaults(self):
         (self.root / "www/js").mkdir(parents=True)
@@ -193,6 +220,16 @@ class TestDiscoveryAgent(unittest.TestCase):
     def test_validate_adapter_requires_probe_and_actions(self):
         with self.assertRaises(RuntimeAgentError):
             validate_adapter({"name": "x", "goal": "g", "probe": [], "actions": []})
+
+    def test_validate_adapter_normalizes_http_request_path(self):
+        adapter = validate_adapter({
+            "name": "x", "goal": "g", "probe": [{"name": "p"}],
+            "actions": [{"name": "a", "steps": [
+                {"kind": "http_request",
+                 "args": {"method": "POST", "path": "login_v2.cgi"}}]}]})
+        self.assertEqual(
+            adapter["actions"][0]["steps"][0]["args"]["path"],
+            "/login_v2.cgi")
 
     def test_duplicate_tool_call_is_flagged(self):
         replies = [

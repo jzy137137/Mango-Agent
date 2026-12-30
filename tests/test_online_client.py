@@ -48,6 +48,24 @@ class TestOnlineChatClient(unittest.TestCase):
         self.assertEqual(client._endpoint("https://api.deepseek.com/v1"),
                          "https://api.deepseek.com/v1/chat/completions")
 
+    def test_uses_configured_proxy_and_os_curl(self):
+        client = OnlineChatClient({
+            "llm_base_url": "https://api.deepseek.com",
+            "llm_model": "deepseek-chat",
+            "llm_proxy": "http://127.0.0.1:7897",
+        }, max_calls=1, max_total_tokens=100)
+        fake = SimpleNamespace(returncode=0, stdout=json.dumps(self._reply()),
+                               stderr="")
+        with patch("agent.model_settings",
+                   return_value=("https://api.deepseek.com", "deepseek-chat", "k")), \
+                patch("subprocess.run", return_value=fake) as run:
+            client({}, [{"role": "user", "content": "hi"}], max_tokens=30)
+        command = run.call_args.args[0]
+        self.assertIn("curl", command[0])
+        self.assertIn("--proxy", command)
+        self.assertEqual(command[command.index("--proxy") + 1],
+                         "http://127.0.0.1:7897")
+
     def test_truncated_call_still_records_usage_and_partial(self):
         reply = {"choices": [{"finish_reason": "length",
                               "message": {"content": '{"partial": true'}}],
@@ -64,6 +82,31 @@ class TestOnlineChatClient(unittest.TestCase):
         self.assertEqual(client.calls, 1)
         self.assertEqual(client.total_tokens, 30)
         self.assertEqual(client.last_truncated_content, '{"partial": true')
+
+    def test_forwards_configured_llm_options(self):
+        client = OnlineChatClient({
+            "llm_base_url": "https://api.deepseek.com",
+            "llm_options": {
+                "response_format": {"type": "json_object"},
+                "thinking": {"type": "disabled"},
+            },
+        }, max_calls=1, max_total_tokens=100)
+        fake = SimpleNamespace(returncode=0, stdout=json.dumps(self._reply()),
+                               stderr="")
+        captured = {}
+
+        def run(command, **kwargs):
+            payload_path = command[command.index("--data-binary") + 1].lstrip("@")
+            captured.update(json.loads(open(payload_path, encoding="utf-8").read()))
+            return fake
+
+        with patch("agent.model_settings",
+                   return_value=("https://api.deepseek.com", "deepseek-chat", "k")), \
+                patch("subprocess.run", side_effect=run):
+            client({}, [{"role": "user", "content": "hi"}], max_tokens=30)
+        self.assertEqual(captured["response_format"], {"type": "json_object"})
+        self.assertEqual(captured["thinking"], {"type": "disabled"})
+        self.assertEqual(captured["max_tokens"], 30)
 
     def test_ledger_persists_budget_across_clients(self):
         reply = {"choices": [{"finish_reason": "stop",

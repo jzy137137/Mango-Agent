@@ -57,6 +57,15 @@ SYSTEM_PROMPT = (
     "JS/HTML observations of a login submission: use their endpoint, method, "
     "fields and transforms (for example md5) and page-declared defaults; do "
     "not POST an empty body to a login page when a submit endpoint is observed. "
+    "If a login form/submit hint exists but no credential_hints or "
+    "page-declared defaults are available, and the observed form requires "
+    "runtime values (nonce/captcha/hash) that cannot be derived statically, "
+    "do NOT fabricate credentials and do NOT claim authentication. In that "
+    "case emit exactly one conservative http_request to the single observed "
+    "login route (prefer the submit action) as a reachability probe, and "
+    "describe the goal as reachability rather than authenticated access. Do "
+    "not include both a login-page GET and a login submit in that initial "
+    "adapter; a later repair round may add auth only from observed evidence. "
     "If nvram_network_lines show "
     "lan_ipaddr/lan_netmask and br0 is referenced, use ensure_dummy_interface "
     "with that CIDR before starting the HTTP server."
@@ -147,15 +156,23 @@ class AdapterComposer:
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ]
-        try:
-            reply = self.chat(self.config, messages,
-                              max_tokens=int(self.config.get(
-                                  "adapter_composer_max_tokens", 2000)))
-            raw = extract_json_object(reply)
-            adapter = validate_adapter(raw)
-        except Exception as exc:
-            return {"status": "adapter_invalid",
-                    "error": f"{type(exc).__name__}: {exc}"}
+        base_tokens = int(self.config.get(
+            "adapter_composer_max_tokens", 2000))
+        adapter = None
+        for attempt in range(3):
+            try:
+                reply = self.chat(
+                    self.config, messages,
+                    max_tokens=base_tokens * (attempt + 1))
+                raw = extract_json_object(reply)
+                adapter = validate_adapter(raw)
+                break
+            except Exception as exc:
+                if (attempt < 2
+                        and "truncated" in f"{type(exc).__name__}: {exc}".lower()):
+                    continue
+                return {"status": "adapter_invalid",
+                        "error": f"{type(exc).__name__}: {exc}"}
         warnings = self.grounding_warnings(adapter)
         return {"status": "adapter_proposed", "adapter": adapter,
                 "warnings": warnings, "accepted": not warnings}

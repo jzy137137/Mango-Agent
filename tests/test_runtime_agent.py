@@ -1,17 +1,51 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from mango.dynamic.runtime_agent import (
     DirectorySnapshot,
     RuntimeAction,
     RuntimeAgent,
     RuntimeAgentError,
+    chat_completion,
     extract_json_object,
 )
 
 
 class TestRuntimeAgent(unittest.TestCase):
+    def test_chat_completion_uses_configured_proxy(self):
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                return (
+                    '{"choices":[{"finish_reason":"stop",'
+                    '"message":{"content":"OK"}}]}'
+                ).encode("utf-8")
+
+        opener = Mock()
+        opener.open.return_value = Response()
+        with patch("mango.dynamic.runtime_agent.urllib.request.build_opener",
+                   return_value=opener) as build, \
+                patch("mango.dynamic.runtime_agent.urllib.request.urlopen") as direct:
+            content = chat_completion({
+                "llm_base_url": "https://example.test/v1",
+                "llm_model": "deepseek-chat",
+                "llm_proxy": "http://127.0.0.1:7897",
+                "api_key_env": "UNSET_TEST_KEY",
+            }, [{"role": "user", "content": "hi"}], timeout=1)
+        self.assertEqual(content, "OK")
+        build.assert_called_once()
+        opener.open.assert_called_once()
+        request = opener.open.call_args.args[0]
+        self.assertEqual(request.get_header("User-agent"), "Mango-Agent/1.0")
+        direct.assert_not_called()
+
     def test_extract_json_from_fence_and_prose(self):
         self.assertEqual(
             extract_json_object('```json\n{"action":"fix","reason":"missing dir"}\n```'),

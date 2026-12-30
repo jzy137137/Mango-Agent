@@ -534,6 +534,93 @@ class TestAutoRepairLoop(unittest.TestCase):
                 adapter, root, {"status": "accepted", "history": []})
             self.assertEqual(meta["applied"], 0)
 
+    def test_invalid_repair_response_is_retried_with_feedback(self):
+        initial = {"name": "bad", "goal": "g", "probe": [{"name": "p"}],
+                   "actions": [{"name": "a", "steps": []}]}
+        fixed = {"name": "fixed", "goal": "g", "probe": [{"name": "p"}],
+                 "actions": [{"name": "a", "steps": []}]}
+        seen = []
+
+        def chat(config, messages, max_tokens=None):
+            seen.append(messages)
+            if len(seen) == 1:
+                return '{"actions":[]}'
+            return json.dumps(fixed)
+
+        def attempt(adapter):
+            if adapter.get("name") == "fixed":
+                return {"status": "accepted", "history": []}
+            return {"status": "step_failed", "failed_action": "a",
+                    "history": []}
+
+        result = AutoRepairLoop(
+            Path(tempfile.gettempdir()), {}, initial, chat,
+            max_rounds=3, attempt_fn=attempt).run()
+        self.assertEqual(result["status"], "accepted")
+        self.assertEqual(len(seen), 2)
+        self.assertIn("adapter.name is required", seen[1][-1]["content"])
+
+    def test_repair_dropping_working_steps_is_retried_with_feedback(self):
+        initial = {"name": "bad", "goal": "g", "probe": [{"name": "p"}],
+                   "actions": [{"name": "a", "steps": [
+                       {"kind": "mkdir", "args": {"path": "var/run"}}]}]}
+        regressed = {"name": "regressed", "goal": "g",
+                     "probe": [{"name": "p"}],
+                     "actions": [{"name": "dirs", "steps": [
+                         {"kind": "mkdir", "args": {"path": "var/other"}}]}]}
+        fixed = {"name": "fixed", "goal": "g", "probe": [{"name": "p"}],
+                 "actions": [{"name": "a", "steps": [
+                     {"kind": "start_process", "args": {"argv": ["httpd"]}},
+                     {"kind": "wait_port", "args": {"port": 80}},
+                     {"kind": "http_request",
+                      "args": {"method": "POST", "path": "/login"}}]}]}
+        seen = []
+
+        def chat(config, messages, max_tokens=None):
+            seen.append(messages)
+            if len(seen) == 1:
+                return json.dumps(regressed)
+            return json.dumps(fixed)
+
+        def attempt(adapter):
+            if adapter.get("name") == "fixed":
+                return {"status": "accepted", "history": []}
+            return {
+                "status": "acceptance_failed",
+                "history": [
+                    {"step": {"kind": "start_process"},
+                     "result": {"ok": True}},
+                    {"step": {"kind": "wait_port"},
+                     "result": {"ok": True}},
+                    {"step": {"kind": "http_request"},
+                     "result": {"ok": True, "status": 200}},
+                ],
+            }
+
+        result = AutoRepairLoop(
+            Path(tempfile.gettempdir()), {}, initial, chat,
+            max_rounds=3, attempt_fn=attempt).run()
+        self.assertEqual(result["status"], "accepted")
+        self.assertEqual(len(seen), 2)
+        self.assertIn("dropped successful core step group", seen[1][-1]["content"])
+
+    def test_httpd_start_args_fallback_skips_competing_service_start(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root"
+            (root / "www").mkdir(parents=True)
+            adapter = {"actions": [{"name": "start", "steps": [
+                {"kind": "start_process",
+                 "args": {"argv": ["/bin/sh", "sbin/rc"]}},
+                {"kind": "start_process", "args": {"argv": ["/sbin/httpd"]}},
+                {"kind": "wait_port", "args": {"port": 80}}]}]}
+            result = {"status": "step_failed",
+                      "history": [{"step": {"kind": "wait_port"},
+                                   "result": {"ok": False}}]}
+            updated, meta = apply_httpd_start_args_fallback(
+                adapter, root, result)
+            self.assertEqual(meta["applied"], 0)
+            self.assertEqual(updated, adapter)
+
     def test_init_runtime_probe_enters_repair_prompt_once(self):
         failure = {"status": "step_failed", "failed_action": "start",
                    "history": [{"step": {"kind": "wait_port"},

@@ -1,0 +1,179 @@
+{
+  "name": "mango_http_jnap_bootstrap",
+  "goal": "Start the main HTTP/JNAP service and reach an authenticated request",
+  "probe": [
+    {
+      "name": "root_http_probe",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    },
+    {
+      "name": "httpd_binary_check",
+      "kind": "wait_path",
+      "args": {
+        "path": "usr/sbin/httpd",
+        "timeout": 30000
+      }
+    },
+    {
+      "name": "httpds_binary_check",
+      "kind": "wait_path",
+      "args": {
+        "path": "usr/sbin/httpds",
+        "timeout": 30000
+      }
+    },
+    {
+      "name": "rc_startup_check",
+      "kind": "wait_path",
+      "args": {
+        "path": "sbin/rc",
+        "timeout": 30000
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "bootstrap_main_http_service",
+      "description": "Stage the observed runtime layout, copy an ARM qemu helper, and start the primary init rc entry that launches the main HTTP/JNAP service.",
+      "preconditions": [
+        "sbin/rc exists in the firmware root"
+      ],
+      "effect": "The main HTTP/JNAP service is started and its listening port is awaited.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "var"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "dev"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/etc"
+          }
+        },
+        {
+          "kind": "symlink",
+          "args": {
+            "link": "home",
+            "target": "tmp/home"
+          }
+        },
+        {
+          "kind": "symlink",
+          "args": {
+            "link": "root",
+            "target": "tmp/home/root"
+          }
+        },
+        {
+          "kind": "symlink",
+          "args": {
+            "link": "tmp/etc/passwd",
+            "target": "/var/passwd"
+          }
+        },
+        {
+          "kind": "symlink",
+          "args": {
+            "link": "tmp/etc/group",
+            "target": "/var/group"
+          }
+        },
+        {
+          "kind": "symlink",
+          "args": {
+            "link": "tmp/etc/resolv.conf",
+            "target": "/var/fyi/sys/dns"
+          }
+        },
+        {
+          "kind": "symlink",
+          "args": {
+            "link": "tmp/etc/mtab",
+            "target": "/var/mtab"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "sbin/rc"
+            ],
+            "env": {}
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "sbin/rc",
+        "usr/sbin/httpd",
+        "usr/sbin/httpds",
+        "usr/sbin/lighttpd",
+        "lib/libhttpdshared.so",
+        "sbin/asus_lp"
+      ]
+    },
+    {
+      "name": "reach_authenticated_http_request",
+      "description": "Send a GET request to the root HTTP endpoint after the HTTP/JNAP service is listening.",
+      "preconditions": [
+        "The main HTTP service is listening on port 80"
+      ],
+      "effect": "An HTTP response is obtained from the root endpoint.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "usr/sbin/httpds",
+        "lib/libhttpdshared.so",
+        "sbin/rc"
+      ]
+    }
+  ],
+  "other": {}
+}

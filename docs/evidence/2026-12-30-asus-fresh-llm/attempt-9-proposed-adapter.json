@@ -1,0 +1,195 @@
+{
+  "name": "mango_http_bootstrap_auth",
+  "goal": "Start the main HTTP service with required runtime setup and admin auth bootstrap, then reach an authenticated HTTP request using observed form semantics",
+  "probe": [
+    {
+      "name": "check_httpd_binary",
+      "kind": "wait_path",
+      "args": {
+        "path": "usr/sbin/httpd",
+        "timeout": 5
+      }
+    },
+    {
+      "name": "check_rc_entry",
+      "kind": "wait_path",
+      "args": {
+        "path": "sbin/rc",
+        "timeout": 5
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create observed runtime directories needed by dynamic linker and HTTP startup",
+      "preconditions": [
+        "rootfs present"
+      ],
+      "effect": "runtime dirs exist",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "tmp/www"
+          }
+        }
+      ],
+      "evidence": [
+        "lib/libhttpdshared.so",
+        "usr/sbin/httpd"
+      ]
+    },
+    {
+      "name": "restore_runtime_links",
+      "description": "Restore dangling symlink targets referenced by observed firmware paths",
+      "preconditions": [
+        "runtime dirs prepared"
+      ],
+      "effect": "critical /tmp/etc and device paths resolve",
+      "steps": [
+        {
+          "kind": "symlink",
+          "args": {
+            "link": "tmp/etc/passwd",
+            "target": "/var/passwd"
+          }
+        },
+        {
+          "kind": "symlink",
+          "args": {
+            "link": "tmp/etc/group",
+            "target": "/var/group"
+          }
+        },
+        {
+          "kind": "symlink",
+          "args": {
+            "link": "tmp/etc/resolv.conf",
+            "target": "/var/fyi/sys/dns"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "var/fyi/sys"
+          }
+        }
+      ],
+      "evidence": [
+        "tmp/etc/passwd",
+        "tmp/etc/group",
+        "tmp/etc/resolv.conf"
+      ]
+    },
+    {
+      "name": "install_qemu_and_start_rc",
+      "description": "Copy matching ARM qemu static helper and start observed rc startup entry",
+      "preconditions": [
+        "rootfs present",
+        "ELF target is ARM-32-little-endian"
+      ],
+      "effect": "target startup logic can execute and HTTP service can be launched",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/sbin/rc"
+            ],
+            "env": {
+              "PATH": "/bin:/sbin:/usr/bin:/usr/sbin"
+            }
+          }
+        }
+      ],
+      "evidence": [
+        "sbin/rc",
+        "usr/sbin/httpd",
+        "lib/libhttpdshared.so"
+      ]
+    },
+    {
+      "name": "wait_httpd_port",
+      "description": "Wait for HTTP service port after rc starts",
+      "preconditions": [
+        "rc started"
+      ],
+      "effect": "HTTP endpoint ready",
+      "steps": [
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "usr/sbin/httpds"
+      ]
+    },
+    {
+      "name": "submit_observed_login",
+      "description": "Submit observed login_v2.cgi form fields from Main_Login.asp, base64 encoding captcha_text into login_captcha",
+      "preconditions": [
+        "HTTP service ready",
+        "login page reachable"
+      ],
+      "effect": "authenticated session request attempted",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/Main_Login.asp",
+            "port": 80,
+            "headers": {
+              "Host": "127.0.0.1"
+            },
+            "body": "",
+            "auth": ""
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login_v2.cgi",
+            "port": 80,
+            "headers": {
+              "Host": "127.0.0.1",
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "group_id=&action_mode=&action_script=&action_wait=&current_page=&next_page=&login_authorization=&id=&cnonce=&login_captcha=&login_username=admin&login_passwd=&captcha_text=",
+            "auth": ""
+          }
+        }
+      ],
+      "evidence": [
+        "www/Main_Login.asp"
+      ]
+    }
+  ],
+  "other": {}
+}

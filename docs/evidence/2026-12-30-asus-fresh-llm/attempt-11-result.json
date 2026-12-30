@@ -1,0 +1,748 @@
+{
+  "schema": "mango-new-firmware/1",
+  "stage": "dynamic_done",
+  "status": "dynamic_done",
+  "runtime_repair": {
+    "status": "accepted",
+    "rounds": 2,
+    "elapsed_s": 10.2
+  },
+  "accepted_adapter": {
+    "name": "mango_httpd_bootstrap_reachability_v2",
+    "goal": "Start the main HTTP service on 192.168.1.1 and reach the observed login submit route for reachability (no fabricated credentials; login requires runtime hidden fields/captcha).",
+    "probe": [
+      {
+        "name": "http_get_root",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "host": "192.168.1.1",
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "bootstrap_httpd",
+        "description": "Copy host ARM-static QEMU into rootfs, prepare runtime dirs from dangling symlinks, bring up the LAN dummy interface, start the HTTP service, then probe the observed login submit endpoint.",
+        "preconditions": [
+          "rootfs extracted at chroot root",
+          "host qemu-arm-static available at /usr/bin/qemu-arm-static"
+        ],
+        "effect": "HTTP service reachable on port 80 at 192.168.1.1",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/home"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/home/root"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/ipsec"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/udhcpd"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/fyi/sys"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/samba"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/ppp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/sysmsg"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/fuse"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/dms.conf"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/passwd"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/group"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/localtime"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/timezone"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/mtab"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/TZ"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/gateway.conf"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/udhcpd/udhcpd.conf"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/udhcpd/udhcpd.leases"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/ipsec/psk.txt"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/ipsec/ipsec.conf"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/ipsec/racoon.conf"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/fyi/sys/dns"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/fyi/sys/gateway"
+            }
+          },
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br1",
+              "cidr": "192.168.1.1/24"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/httpd"
+              ],
+              "env": {
+                "PATH": "/sbin:/usr/sbin:/bin:/usr/bin"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.1.1",
+              "timeout": 30
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/login_v2.cgi",
+              "port": 80,
+              "host": "192.168.1.1",
+              "headers": {
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              "body": "login_username=&login_passwd=&login_captcha=&captcha_text=",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "www/Main_Login.asp",
+          "sbin/rc"
+        ]
+      }
+    ],
+    "other": {
+      "acceptance": [
+        {
+          "kind": "http_last_status",
+          "status": 200
+        }
+      ]
+    },
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      }
+    ]
+  },
+  "rootfs": "/home/vboxuser/asus-fresh-llm/rootfs",
+  "reports": "/home/vboxuser/asus-fresh-llm/reports",
+  "auto_endpoint": true,
+  "records": [
+    {
+      "folder": "8bcc0",
+      "function": "sub_8BCC0",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    }
+  ],
+  "positive_functions": [],
+  "record_count": 1,
+  "positive_count": 0,
+  "dynamic_support_profile_enabled": false,
+  "dynamic_profiles_used": [],
+  "coverage_feedback": {
+    "enabled": false
+  },
+  "init_runtime_probe": null,
+  "service_identity": {
+    "schema": "mango-service-identity/1",
+    "host": "192.168.1.1",
+    "port": 80,
+    "verified": true,
+    "expected_binaries": [
+      "/usr/sbin/httpd"
+    ],
+    "expected_binary_sha256": [
+      "6fc4777807a68229712aeb3b128660ea03063de8ab0e0a73f0835aa029ad0e0a"
+    ],
+    "matched": [
+      {
+        "protocol": "tcp",
+        "address": "0.0.0.0",
+        "port": 80,
+        "state": "0A",
+        "inode": "1456312",
+        "owner_pids": [
+          342527
+        ],
+        "owners": [
+          {
+            "pid": 342527,
+            "ppid": 342513,
+            "state": "S",
+            "start_time": 1798641953.0,
+            "cmdline": [
+              "/qemu-arm-static",
+              "/usr/sbin/httpd"
+            ],
+            "target_binary": "/usr/sbin/httpd",
+            "binary_sha256": "6fc4777807a68229712aeb3b128660ea03063de8ab0e0a73f0835aa029ad0e0a"
+          }
+        ]
+      }
+    ],
+    "snapshot_summary": {
+      "process_count": 1,
+      "listener_count": 1,
+      "zombie_count": 0,
+      "blocker_count": 0,
+      "mount_count": 0
+    }
+  },
+  "service_restarts": [],
+  "service_identity_gate": false,
+  "service_identity_record": true,
+  "elapsed_s": 12.7,
+  "note": "No truth supplied: this is a discovery verdict, not recall.",
+  "run_conditions": {
+    "schema": "mango-run-conditions/1",
+    "canonical": {
+      "tier": "qemu-user-chroot",
+      "arch": "armel",
+      "binary_sha256": "6fc4777807a68229712aeb3b128660ea03063de8ab0e0a73f0835aa029ad0e0a",
+      "adapter_sha256": "796c2585df69c36fcdadd7072a4edf6d99b69291ba779bc5dbfb2b3a4c895bb0",
+      "service": {
+        "host": "192.168.1.1",
+        "port": 80
+      },
+      "dynamic": {
+        "support_profile_enabled": false,
+        "profiles_used": [],
+        "coverage_feedback_enabled": false,
+        "auto_endpoint": true,
+        "service_identity_gate": false,
+        "service_identity_record": true,
+        "capture_log_enabled": false,
+        "capture_log_path": null
+      },
+      "auth": {
+        "pre_requests_count": 0,
+        "pre_requests_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "runtime": {
+        "qemu_versions": [
+          "qemu-arm version 6.2.0 (Debian 1:6.2+dfsg-2ubuntu6.31)"
+        ],
+        "timeout": 4.0,
+        "max_payloads": 6
+      },
+      "init_probe": {
+        "timeout": 8.0,
+        "settle": 2.0,
+        "max_commands": 8,
+        "wait_timeout": 20.0
+      },
+      "inputs": {
+        "hints_used": false,
+        "hints_source": null,
+        "support_profile_used": false,
+        "runtime_profiles_used": 0,
+        "profile_assisted": false,
+        "init_runtime_probe_enabled": false,
+        "runtime_assisted": false
+      }
+    },
+    "digest": "d7c15f1386b412297dd5801605451cbf959d0405a1799df2d9376bdd245ed1ea",
+    "missing": []
+  },
+  "pipeline": {
+    "schema": "mango-new-firmware-pipeline/1",
+    "mode": "local",
+    "discovery_status": "adapter_proposed",
+    "proposed_actions": 1,
+    "hints": 0,
+    "hints_source": null,
+    "budget": {
+      "calls": 1,
+      "total_tokens": 33768
+    },
+    "support_profile_used": false,
+    "runtime_profiles_used": 0,
+    "profile_assisted": false,
+    "dynamic_support_profile_enabled": false,
+    "dynamic_profiles_used": [],
+    "coverage_feedback": {
+      "enabled": false
+    },
+    "runtime_assisted": false,
+    "runtime_assistance": {
+      "source": "accepted_adapter",
+      "assets": [],
+      "env_overrides": []
+    },
+    "auto_hints_used": false,
+    "init_runtime_probe_enabled": false
+  },
+  "rootfs_preflight": {
+    "schema": "mango-rootfs-preflight/1",
+    "rootfs": "/home/vboxuser/asus-fresh-llm/rootfs",
+    "status": "warnings",
+    "summary": {
+      "entries": 3790,
+      "files": 2794,
+      "directories": 250,
+      "symlinks": 746,
+      "error": 0,
+      "warning": 49,
+      "findings_total": 49
+    },
+    "findings": [
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "home",
+        "detail": "target is absent from this rootfs: tmp/home"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "root",
+        "detail": "target is absent from this rootfs: tmp/home/root"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/client.ovpn",
+        "detail": "target is absent from this rootfs: ../etc/openvpn/server1/client.ovpn"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/fb_data.tgz.gz.part.c",
+        "detail": "target is absent from this rootfs: /tmp/fb_data.tgz.gz.part.c"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/wpad.dat",
+        "detail": "target is absent from this rootfs: /www/ext/proxy.pac"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/fb_data.tgz.gz.part.a",
+        "detail": "target is absent from this rootfs: /tmp/fb_data.tgz.gz.part.a"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/proxy.pac",
+        "detail": "target is absent from this rootfs: /www/ext/proxy.pac"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/fb_data.tgz.gz",
+        "detail": "target is absent from this rootfs: /tmp/fb_data.tgz.gz"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/fb_data.tgz.gz.part.d",
+        "detail": "target is absent from this rootfs: /tmp/fb_data.tgz.gz.part.d"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/ext",
+        "detail": "target is absent from this rootfs: /tmp/var/wwwext"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/fb_data.tgz.gz.part.b",
+        "detail": "target is absent from this rootfs: /tmp/fb_data.tgz.gz.part.b"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "www/user",
+        "detail": "target is absent from this rootfs: /tmp/var/wwwext"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "var/var",
+        "detail": "target is absent from this rootfs: tmp/var"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "usr/share/share",
+        "detail": "target is absent from this rootfs: /tmp/share"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "usr/lib/libmnl.so.0.2.0",
+        "detail": "target is absent from this rootfs: /repo/asuswrt/release/src-rt-5.04axhnd.675x/targets/94912GW/fs.install/libmnl-1.0.4/usr/lib/libmnl.so.0"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "usr/lib/libmnl.so",
+        "detail": "target is absent from this rootfs: /repo/asuswrt/release/src-rt-5.04axhnd.675x/targets/94912GW/fs.install/libmnl-1.0.4/usr/lib/libmnl.so.0"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "usr/local/share",
+        "detail": "target is absent from this rootfs: /tmp/share"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "usr/sbin/lld2d.conf",
+        "detail": "target is absent from this rootfs: /tmp/lld2d.conf"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/include",
+        "detail": "target is absent from this rootfs: /tmp/opt/include"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/tmp",
+        "detail": "target is absent from this rootfs: /tmp/opt/tmp"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/sbin",
+        "detail": "target is absent from this rootfs: /tmp/opt/sbin"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/etc",
+        "detail": "target is absent from this rootfs: /tmp/opt/etc"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/opt",
+        "detail": "target is absent from this rootfs: tmp/opt"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/lib",
+        "detail": "target is absent from this rootfs: /tmp/opt/lib"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/share",
+        "detail": "target is absent from this rootfs: /tmp/opt/share"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/doc",
+        "detail": "target is absent from this rootfs: /tmp/opt/doc"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/usr",
+        "detail": "target is absent from this rootfs: /tmp/opt/usr"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "opt/bin",
+        "detail": "target is absent from this rootfs: /tmp/opt/bin"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "rom/etc/rc3.d/S50ssl",
+        "detail": "target is absent from this rootfs: ../init.d/ssl.sh"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/mnt/mnt",
+        "detail": "target is absent from this rootfs: tmp/mnt"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/ld.so.cache",
+        "detail": "target is absent from this rootfs: /rom/etc/ld.so.cache"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/psk.txt",
+        "detail": "target is absent from this rootfs: /var/ipsec/psk.txt"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/udhcpd.conf",
+        "detail": "target is absent from this rootfs: /var/udhcpd/udhcpd.conf"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/udhcpd.leases",
+        "detail": "target is absent from this rootfs: /var/udhcpd/udhcpd.leases"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/sysmsg",
+        "detail": "target is absent from this rootfs: /var/sysmsg"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/TZ",
+        "detail": "target is absent from this rootfs: /var/TZ"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/cms_entity_info.d",
+        "detail": "target is absent from this rootfs: /rom/etc/cms_entity_info.d"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/dms.conf",
+        "detail": "target is absent from this rootfs: /var/dms.conf"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/passwd",
+        "detail": "target is absent from this rootfs: /var/passwd"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/samba",
+        "detail": "target is absent from this rootfs: /var/samba"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/localtime",
+        "detail": "target is absent from this rootfs: /var/localtime"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/pppmsg",
+        "detail": "target is absent from this rootfs: /var/ppp/pppmsg"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/resolv.conf",
+        "detail": "target is absent from this rootfs: /var/fyi/sys/dns"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/timezone",
+        "detail": "target is absent from this rootfs: /var/timezone"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/ipsec.conf",
+        "detail": "target is absent from this rootfs: /var/ipsec/ipsec.conf"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/group",
+        "detail": "target is absent from this rootfs: /var/group"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/racoon.conf",
+        "detail": "target is absent from this rootfs: /var/ipsec/racoon.conf"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/mtab",
+        "detail": "target is absent from this rootfs: /var/mtab"
+      },
+      {
+        "kind": "broken_symlink",
+        "severity": "warning",
+        "path": "tmp/etc/gateway.conf",
+        "detail": "target is absent from this rootfs: /var/fyi/sys/gateway"
+      }
+    ],
+    "truncated": false,
+    "checks_supported": {
+      "zero_byte": true,
+      "symlinks": true,
+      "execute_bits": true,
+      "elf_header": true
+    },
+    "elapsed_s": 0.066
+  }
+}

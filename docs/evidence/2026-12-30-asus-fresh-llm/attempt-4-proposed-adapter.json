@@ -1,0 +1,82 @@
+{
+  "name": "mango_http_bootstrap_auth",
+  "goal": "Start the ARM HTTP service via the observed primary init path and reach an authenticated request using only evidence-backed behavior.",
+  "probe": [
+    {
+      "name": "probe_http_root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_arm_qemu_and_httpd",
+      "description": "Install a host ARM static QEMU into the rootfs and start the observed HTTP daemon (/usr/sbin/httpd), which is the main HTTP service binary in this ARM-32 little-endian firmware.",
+      "preconditions": [
+        "rootfs contains usr/sbin/httpd and lib/ld-linux.so.3",
+        "host provides an ARM-32 qemu-*-static binary"
+      ],
+      "effect": "The HTTP daemon can be launched inside the firmware rootfs with its dynamic loader present.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/httpd"
+            ]
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "lib/ld-linux.so.3"
+      ]
+    },
+    {
+      "name": "wait_and_probe_httpd",
+      "description": "Wait for TCP port 80 to become reachable and issue an HTTP request to the root page. A 200 response establishes reachability only; it is not treated as authenticated acceptance without an observed login form/request.",
+      "preconditions": [
+        "/usr/sbin/httpd has been started"
+      ],
+      "effect": "Confirms the main HTTP service is listening and reachable.",
+      "steps": [
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd"
+      ]
+    }
+  ],
+  "other": {}
+}

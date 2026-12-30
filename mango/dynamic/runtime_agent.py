@@ -93,7 +93,10 @@ def chat_completion(config: dict, messages: list[dict], *,
     payload.update(config.get("llm_options") or {})
     if max_tokens is not None:
         payload["max_tokens"] = max_tokens
-    headers = {"Content-Type": "application/json"}
+    headers = {
+        "Content-Type": "application/json",
+        "User-Agent": "Mango-Agent/1.0",
+    }
     key_env = config.get("api_key_env") or ""
     key = os.environ.get(key_env) if key_env else None
     if key:
@@ -104,10 +107,20 @@ def chat_completion(config: dict, messages: list[dict], *,
         headers=headers,
         method="POST",
     )
+    proxy = str(config.get("llm_proxy") or "").strip()
+    opener = (
+        urllib.request.build_opener(
+            urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
+        if proxy else None
+    )
     try:
-        with urllib.request.urlopen(
-            request, timeout=timeout or config.get("timeout_seconds", 300)
-        ) as response:
+        timeout_value = timeout or config.get("timeout_seconds", 300)
+        if opener is not None:
+            response_context = opener.open(request, timeout=timeout_value)
+        else:
+            response_context = urllib.request.urlopen(
+                request, timeout=timeout_value)
+        with response_context as response:
             reply = json.loads(response.read().decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         raise RuntimeAgentError(f"local model request failed: {exc}") from exc

@@ -13,6 +13,7 @@ RuntimeAgent); this module does not execute its proposed actions.
 from __future__ import annotations
 
 import argparse
+import copy
 import fnmatch
 import json
 import os
@@ -45,12 +46,14 @@ class DiscoveryWorkspace:
         # Treat a leading slash as rootfs-relative, never as the host root.
         # `..`/symlinks that escape the rootfs are still rejected below.
         text = rel.replace("\\", "/").lstrip("/") or "."
-        p = Path(text)
-        candidate = self.root / p
-        resolved = candidate.resolve(strict=False)
+        from mango.dynamic.adapter_executor import resolve_in_rootfs
+        try:
+            resolved = resolve_in_rootfs(self.root, "/" + text)
+        except Exception as exc:                           # noqa: BLE001
+            raise RuntimeAgentError("path escapes rootfs") from exc
         if resolved != self.root and self.root not in resolved.parents:
             raise RuntimeAgentError("path escapes rootfs")
-        return candidate
+        return resolved
 
     def _entry(self, path: Path, rel: str) -> dict:
         try:
@@ -208,6 +211,17 @@ def validate_adapter(adapter: dict) -> dict:
         raise RuntimeAgentError("adapter.probe must be a non-empty list")
     if not isinstance(actions, list) or not actions:
         raise RuntimeAgentError("adapter.actions must be a non-empty list")
+    actions = copy.deepcopy(actions)
+    for action in actions:
+        for step in action.get("steps") or []:
+            if step.get("kind") != "http_request":
+                continue
+            args = dict(step.get("args") or {})
+            path = str(args.get("path") or "/")
+            if not path.startswith("/"):
+                path = "/" + path
+            args["path"] = path
+            step["args"] = args
     names = []
     for action in actions:
         if not isinstance(action, dict) or not isinstance(action.get("name"), str):
@@ -755,7 +769,7 @@ def build_rootfs_briefing(workspace: DiscoveryWorkspace) -> dict:
         except OSError:
             pass
     login_page_candidates = [p.relative_to(root).as_posix() for p in all_files
-                             if p.name.lower().startswith("login") and
+                             if "login" in p.name.lower() and
                              p.suffix.lower() in (".asp", ".html", ".htm", ".php",
                                                   ".cgi", ".js")][:20]
     candidate_sources: dict[str, list[str]] = {}

@@ -640,6 +640,8 @@ class AdapterExecutor:
         host = args.get("host", self.http_host)
         method = args.get("method", "GET")
         path = args.get("path", "/")
+        if not str(path).startswith("/"):
+            path = "/" + str(path)
         headers = dict(args.get("headers") or {})
         auth = args.get("auth")
         if isinstance(auth, str) and auth:

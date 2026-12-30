@@ -1,0 +1,75 @@
+{
+  "name": "mango_httpd_bootstrap_probe",
+  "goal": "Start the ARM-32 main HTTP daemon from usr/sbin/httpd, wait for its HTTP listener, and issue a non-authenticated root probe; no admin-auth or login-form evidence is present, so no credential submission is fabricated.",
+  "probe": [
+    {
+      "name": "http_root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "host": "127.0.0.1",
+        "headers": {},
+        "body": "",
+        "auth": "none"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "bootstrap_httpd_and_probe",
+      "description": "Copy the matching ARM qemu static helper, start the observed HTTP daemon, wait for port 80, and probe the root path without inventing credentials.",
+      "preconditions": [
+        "ARM-32-little-endian rootfs",
+        "usr/sbin/httpd present",
+        "lib/libhttpdshared.so present"
+      ],
+      "effect": "HTTP daemon is started and a root HTTP request is attempted; authenticated access remains unproven because no auth evidence exists.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/httpd"
+            ]
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {},
+            "body": "",
+            "auth": "none"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "lib/libhttpdshared.so",
+        "bin/busybox",
+        "sbin/asus_lp",
+        "rom/etc/init.d/hndmfg.sh"
+      ]
+    }
+  ],
+  "other": {}
+}

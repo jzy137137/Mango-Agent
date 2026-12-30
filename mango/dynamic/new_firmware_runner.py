@@ -947,7 +947,8 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
             "status": "runtime_repair_failed",
             "init_runtime_probe": _latest_init_probe(repaired),
             "runtime_repair": {k: repaired.get(k) for k in
-                               ("status", "rounds", "elapsed_s", "repair_history")},
+                               ("status", "rounds", "elapsed_s",
+                                "repair_history", "trace")},
         }
     accepted_adapter = repaired.get("adapter") or adapter
     if host is None:
