@@ -14,6 +14,8 @@ caveat 的结果写成“完全通用”或“fresh discovery 全链路完成”
 | 6 case 最终回归 | 第二次完整串行运行 **21/22（95.45%）**，6 个 case 均在本次首轮完成，仅漏 `sub_40f700`；首次完整运行 16/22 | **非 strict**；首次 DIR-816L 0/6 no-listener，清理后单 case 重跑 5/6；首次 flake 保留披露 |
 | 最终代码 6 case 复验（Round 36） | 在 guard-field corpus 与内部 NVRAM 改动后用最终代码重跑：**21/22（95.45%）**，无 per-case retry；DIR-816L 171.2s 未复现 no-listener，仅漏 `sub_40f700` | **非 strict**；DIR-615/DIR-816L/Edimax 仍用 support profile；历史首次 flake 仍未定位 |
 | 最终代码 6 case 复验（Round 39） | 在 edge coverage、ELF/RPATH 依赖改动后用最终代码重跑：**21/22（95.45%）**，无 per-case retry；DIR-816L 153.9s、Edimax 589.8s，均未复现 no-listener，仅漏 `sub_40f700` | **非 strict**；DIR-615/DIR-816L/Edimax 仍用 support profile；历史首次 flake 仍未定位 |
+| 最终代码 6 case 复验（Round 40） | 两次完整串行：run1 **20/22**（M60 `sub_9af70` 一次 no-crash），run2 **21/22**（仅漏 `sub_40f700`），sum elapsed 903.6s / 1030.7s；M60 单 case 连续 3 次均 3/3 | **非 strict**；两次完整运行与全部重复保留，不以单点重试拼结果；M60 flake 详见回归报告 |
+| AC15 最终代码 cached replay（Round 40，重建输入） | `dynamic_done`、validation ok；32 records / 12 positive；18 crash、**2 unverified**、34 no_crash；21 restarts；1623.7s；`network_llm_calls=0` | **runtime-assisted，cached discovery/repair，非 strict/fresh**；reports 用 `ac15-auto-batch-full` 重建，2 unverified 与旧 0 基线不一致，fixture 批次差异尚未闭合，不能声称同输入复现 0 unverified |
 | FirmAgent 真实 qemu 多代 corpus | AC15 `formSetCfm` 2048B 真实 seed：base no-crash、36 次尝试（gen1=32、gen2=4）、36/36 ok、corpus=2、gen1 `type:array` 新增 14 PCs；positive=false | **runtime-assisted（shim/NVRAM/cfmd）非 strict**；真实 multi-generation 已跑通，但无新的 crash/positive |
 | fwmap 条件等价性 | init probe 四参数、SSH `wrapper_timeout`、`capture_log` 全部进入 canonical；runner/pipeline/auto_loop 本地与 SSH 可配置并透传；`capture_log_enabled`/`capture_log_path` 缺失或 path 缺失报 unknown | 条件可比性缺口闭合；legacy 结果仍需重跑才能 same_verified |
 | TinyEMU 参考板产品入口 | `agent.py reference-board` 实跑两次 verified；三阶段 observed；conditions digest `d9d18a34…` 相同、execution_id 不同 | 固定 RISC-V 参考板控制组，不是目标固件 tier B；不改变 dynamic verdict/recall |
@@ -429,6 +431,28 @@ verdict，不等于已确认可利用漏洞。
   运行，`attempt-1..10-*` 为失败轨迹）；
 - 详细报告：`docs/2026-12-30-ASUS-RT-AX86U-Pro-Fresh-LLM-Accepted-Dynamic.md`。
 
+## 4q. Round 40 最终代码回归（6 case + AC15）
+
+- 6 case 两次完整串行运行：
+  - run1 20/22：M60 `sub_9af70` 为 no-crash；其余五 case 与 Round 39 相同；
+  - run2 21/22：M60 恢复 3/3，仍只漏 DIR-816L `sub_40f700`；
+  - M60 `m60_harness` 未在 Round 40 修改；单 case 连续三次均 3/3，Round 39
+    则观察到 prefix=6 时服务崩溃；保留全部结果，不隐藏 flake；
+- AC15 最终代码 cached replay（使用重建的 32 reports）：
+  - `stage=dynamic_done`、validation ok；32 records / 12 positive；
+  - verdicts：18 crash、2 unverified、34 no_crash；
+  - restarts 21（report 14、chain 7）；elapsed 1623.7s；
+  - unverified 为 C0054 `formSetSambaConf`、C0061 `formSetFirewallCfg`，
+    都在 pre-request 序列前无共享 service session；
+  - 旧 cached 基线为 0 unverified、19 restarts、238 identity rows；本轮重建
+    使用 `ac15-auto-batch-full/reports` 得到 228 rows。该批次 C0054/C0061
+    的 report.json hash 与 `ac15-auto-batch-work` 不同，因此无法把 2 个
+    unverified 归因为代码回归，也不能声称已同输入复现 0 unverified；
+  - 改用 `ac15-auto-batch-work/reports` 的附加重跑已取消，未产生结果；
+- 证据：`docs/evidence/2026-12-30-six-case-round40/`、
+  `docs/evidence/2026-12-30-ac15-cached-discovery-pipeline-round40/`；
+- 详细报告：`docs/2026-12-30-Final-Code-Regression-Round40.md`。
+
 ## 5. 测试与关键提交
 
 - Windows 全量：`Ran 918 tests / OK (skipped=9)`；
@@ -482,12 +506,14 @@ verdict，不等于已确认可利用漏洞。
   dynamic_done** strict profile-less 结果（1 dynamic_unverified、0 positive）；
   仍需扩展到其他新固件、重复运行并取得实际 dynamic positive，不能把单机
   可达性 acceptance 当作泛化/漏洞结论；
-- 已用最终代码完成 AC15 的缓存 discovery/repair 完整 pipeline 回放（32
-  records / 12 positive）；仍需在可用模型条件下做 fresh LLM discovery/
-  repair 重跑，确认同一 12 positive 结果；
-- 最终代码 6 case 复验（Round 36 与 Round 39 两次）均为 21/22，无 per-case
-  retry，DIR-816L 均未复现 no-listener；仍需定位历史首次 flake 根因，并继续
-  处理 `sub_40f700` 漏报；
+- AC15 在重建输入上的 Round 40 cached replay 仍为 32 records / 12 positive、
+  validation ok，但出现 2 个 pre-request session unverified（旧基线 0）和
+  21 restarts（旧基线 19）；reports fixture 批次差异尚未用同输入重跑闭合，
+  不能把它写成 clean 0 unverified 最终代码闭环；仍需保留原始 reports
+  fixture 后重跑，并另行做 fresh LLM discovery/repair 确认同一 12 positive；
+- 最终代码 6 case 复验（Round 36/39/40）第二次完整运行均为 21/22；Round 40
+  run1 为 20/22（M60 `sub_9af70` 波动），三次 M60 重复与 run2 均 3/3；仍需
+  定位 M60 前缀枚举 flake 根因，并继续处理 `sub_40f700` 漏报；
 - FirmAgent guard-field corpus 已在真实 AC15 命中 generation 1 positive；
   edge coverage 已补齐真实 trace 解析与 corpus 保留；仍需源字段-only
   corpus crash、多代 guard-field 组合、协议变异扩展、完整 edge table 与
