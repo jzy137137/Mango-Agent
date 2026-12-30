@@ -517,7 +517,8 @@ class TestRunner(unittest.TestCase):
     def runtime(self):
         return {"label": "fake", "prefix": [], "exe": "/bin/true", "env": {}, "cwd": "."}
 
-    def _two_chain_external_run(self, first_api, *, chain_restart=None):
+    def _two_chain_external_run(self, first_api, *, chain_restart=None,
+                                control_request=None):
         report = self.report()
         report["flow"]["chains"] = [
             chain(source_api=first_api), chain(source_api="ok")]
@@ -551,7 +552,8 @@ class TestRunner(unittest.TestCase):
                 patch.object(dynamic_runner, "_port_open", return_value=True):
             result = dynamic_runner.run_queue(
                 report, str(self.binary), external_service=True,
-                chain_restart=chain_restart, log=lambda *_: None)
+                chain_restart=chain_restart,
+                control_request=control_request, log=lambda *_: None)
         return result
 
     def test_external_chain_restart_after_crash_before_next_chain(self):
@@ -597,6 +599,26 @@ class TestRunner(unittest.TestCase):
             [item["verdict"] for item in result["results"]],
             ["dynamic_no_crash", "dynamic_no_crash"])
         self.assertNotIn("chain_service_restarts", result)
+
+    def test_external_control_request_override_uses_accepted_get(self):
+        control = {
+            "method": "GET", "path": "/login.cgi",
+            "headers": {"Authorization": "Basic YWRtaW46YWRtaW4="},
+        }
+        result = self._two_chain_external_run(
+            "ok", control_request=control)
+        first = ExternalChainSession.instances[0].seen[0]
+        self.assertEqual(first["method"], "GET")
+        self.assertEqual(first["path"], "/login.cgi")
+        self.assertEqual(first["host"], "127.0.0.1")
+        self.assertEqual(first["port"], 80)
+        self.assertEqual(
+            first["headers"].get("Authorization"),
+            "Basic YWRtaW46YWRtaW4=")
+        self.assertEqual(result["control"]["status"], "no-crash")
+        self.assertEqual(
+            result["measurements"]["control_request"],
+            {"method": "GET", "path": "/login.cgi"})
 
     def test_dry_run_generates_poc_without_execution(self):
         with patch.object(dynamic_runner, "find_runtime", return_value=self.runtime()):
@@ -1643,6 +1665,41 @@ class TestQueueRefresh(unittest.TestCase):
         self.assertEqual(skipped, [])
         report["endpoints"][0]["mapping_status"] = "candidate"
         self.assertFalse(dynamic_runner._review_endpoint(report))
+
+    def test_review_only_representative_chain_selects_queue(self):
+        source = {"api": "sub_8B1E4", "kind": "controllability_unverified",
+                  "source_param": None}
+        chain = {
+            "source": source,
+            "sink": {"api": "fprintf", "arguments": ["a2", "\"%s\""],
+                     "via": "v6", "argument_index": 1,
+                     "sink_category": "bof"},
+            "guard": "", "memory_write": {},
+        }
+        report = {
+            "function": "sub_8BCC0", "address": "0x8bcc0",
+            "flow": {"chains": [chain]}, "dynamic_queue": [],
+            "keep": {
+                "function": "sub_8BCC0", "address": "0x8bcc0",
+                "decision": "review", "keep_count": 0,
+                "review_count": 1, "representative_chain": 0,
+                "representative": {
+                    "source_api": "sub_8B1E4", "sink": "fprintf",
+                    "sink_args": ["a2", "\"%s\""], "via": "v6"},
+                "chains": [{"chain_index": 0, "decision": "review"}],
+            },
+            "endpoints": [{
+                "endpoint": "/create_sdn_profile.cgi",
+                "handler": "sub_8BCC0",
+                "handler_address": "0x8bcc0",
+                "mapping_status": "found"}],
+        }
+        selected, skipped = dynamic_runner._queue_chains(
+            report, None, allow_review=True)
+        self.assertEqual(len(selected), 1)
+        self.assertEqual(selected[0]["queue"]["function"], "sub_8BCC0")
+        self.assertEqual(selected[0]["queue"]["chain_index"], 0)
+        self.assertEqual(skipped, [])
 
     def test_filtered_helper_with_caller_endpoint_selects_ranked_chains(self):
         source = {

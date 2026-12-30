@@ -1156,7 +1156,8 @@ def _queue_chains(report: dict, only: str | None,
                 queue = refreshed
     if (not queue and allow_review
             and keep.get("decision") == "review"
-            and keep.get("keep_count") and _review_endpoint(report)):
+            and (keep.get("keep_count") or keep.get("review_count"))
+            and _review_endpoint(report)):
         # Study keeps wrapper-mediated chains at function-level "review" when
         # the overflow is not confirmed statically; dynamic validation is how
         # such a candidate gets confirmed.  Require an explicit mapped
@@ -1316,6 +1317,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
               review_queue: bool = False,
               caller_queue: bool = False,
               chain_restart=None,
+              control_request=None,
               firmware_endpoints=None,
               service_identity_expected=None,
               service_identity_gate: bool = False,
@@ -1465,10 +1467,34 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
         except Exception as exc:                        # noqa: BLE001
             log(f"    [!] 会话启动失败：{exc}")
             session = None
-        log("    对照组（无害 GET /）… ")
+        control_label = "无害 GET /"
+        if isinstance(control_request, dict):
+            control_label = ("accepted adapter 健康请求 "
+                             + str(control_request.get("method") or "GET")
+                             + " " + str(control_request.get("path") or ""))
+        log(f"    对照组（{control_label}）… ")
         if session is not None:
-            control = session.request(_with_auth(poc_build.control_request(session.port, host=host),
-                                                 auth), timeout=timeout)
+            control_probe = poc_build.control_request(session.port, host=host)
+            if isinstance(control_request, dict):
+                control_probe = dict(control_request)
+                control_probe["host"] = host
+                control_probe["port"] = session.port
+                control_probe.setdefault("method", "GET")
+                control_probe.setdefault("body", "")
+                headers = dict(control_probe.get("headers") or {})
+                host_header = (host if session.port == 80
+                               else f"{host}:{session.port}")
+                headers["Host"] = host_header
+                headers.setdefault("Connection", "close")
+                control_probe["headers"] = headers
+                control_probe.setdefault(
+                    "desc", "对照组：来自 accepted adapter 的健康请求")
+                measurements["control_request"] = {
+                    "method": control_probe["method"],
+                    "path": str(control_probe.get("path") or ""),
+                }
+            control = session.request(_with_auth(control_probe, auth),
+                                      timeout=timeout)
         else:
             control = {"status": "no-listener", "detail": "服务没起来"}
         log(f"      {control['status']}")

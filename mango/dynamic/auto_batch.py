@@ -16,15 +16,19 @@ def review_candidate(report: dict) -> bool:
 
     Study 会把 wrapper 介导、静态尚未确认溢出的链保留在函数级 ``review``，
     而不是 ``keep``。动态验证正是确认这类候选的手段，但前提是有明确映射
-    到该 handler 的 HTTP endpoint，且至少一条 kept 链的源可被请求控制。
+    到该 handler 的 HTTP endpoint，且至少一条 keep/review 链的源可被请求
+    控制。纯 review 函数可能没有 kept 链，但有可用的 representative chain；
+    这类候选同样值得进入动态验证，而不是被静态 keep_count 永久挡在门外。
     """
     keep = report.get("keep") or {}
-    if keep.get("decision") != "review" or not keep.get("keep_count"):
+    if keep.get("decision") != "review":
+        return False
+    if not (keep.get("keep_count") or keep.get("review_count")):
         return False
     chains = (report.get("flow") or {}).get("chains") or []
     controllable = False
     for item in keep.get("chains") or []:
-        if item.get("decision") != "keep":
+        if item.get("decision") not in ("keep", "review"):
             continue
         index = item.get("chain_index")
         if not isinstance(index, int) or not 0 <= index < len(chains):

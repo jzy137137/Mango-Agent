@@ -205,12 +205,12 @@ def _accepted_auth_pre_requests(adapter):
     Only adapters with a POST to a login/auth-looking path are considered an
     authentication flow.  A service that merely GETs a login page (or a
     firmware whose known crashes need no login) keeps the old behavior.
-    The adapter's probe and action HTTP sequences are combined when both carry
-    a login POST.  The probe may include the prerequisite GET that the action
-    list omits, while some services answer the first login POST with a
-    challenge cookie and only accept the second POST.  Replaying both accepted
-    observations makes the authenticated state deterministic without a
-    firmware-specific bootstrap path.
+    The adapter's probe HTTP checks are replayed as a preamble (they may set
+    the session cookie even when the probe has no login POST), followed by
+    action HTTP steps through the login POST.  Some services answer the first
+    login POST with a challenge and only accept a second POST; some append a
+    GET / to complete authentication.  Consecutive GETs after the login POST
+    in the same action are retained, while unrelated mutating steps are not.
     """
     def login_index(items):
         last = -1
@@ -254,13 +254,26 @@ def _accepted_auth_pre_requests(adapter):
     probes = probe_steps()
     probe_login = login_index(probes)
     action_login = login_index(http_steps)
-    chosen = []
-    if probe_login >= 0:
-        chosen.extend(probes[:probe_login + 1])
+    if probe_login < 0 and action_login < 0:
+        return None
+    # The accepted probe sequence may establish the login page/session before
+    # the login POST even when the probe itself has no login POST (for example
+    # Tenda's GET / and GET /login.html probes).  These are already known
+    # healthy requests, so replay them as the preamble instead of dropping
+    # them just because probe_login is absent.
+    chosen = list(probes)
     if action_login >= 0:
         chosen.extend(http_steps[:action_login + 1])
-    if not chosen:
-        return None
+        login_action, _method, _path, _args = http_steps[action_login]
+        # Some accepted adapters add a GET / after the login POST to finish
+        # authentication.  Keep only consecutive GET probes from the same
+        # action; do not replay unrelated mutating requests.
+        for entry in http_steps[action_login + 1:]:
+            if entry[0] != login_action:
+                break
+            if entry[1] != "GET":
+                break
+            chosen.append(entry)
     steps = []
     for action_name, method, path, args in chosen:
         headers = {str(k): str(v)
@@ -290,6 +303,80 @@ def _accepted_auth_pre_requests(adapter):
         })
     except Exception:                                       # noqa: BLE001
         return None
+
+
+def _accepted_auth_credential(adapter):
+    """Recover Basic credentials from the accepted adapter's evidence.
+
+    Some services authenticate with an Authorization header that is already
+    present on the accepted adapter's final HTTP request (for example a GET
+    /login.cgi).  Dynamic requests still need that header.  This is derived
+    from the accepted evidence, not firmware-specific knowledge.
+    """
+    credentials = None
+    for action in adapter.get("actions") or []:
+        for step in action.get("steps") or []:
+            if step.get("kind") != "http_request":
+                continue
+            args = step.get("args") or {}
+            auth = args.get("auth")
+            if isinstance(auth, dict) and str(
+                    auth.get("type", "basic")).lower() == "basic":
+                credentials = f"{auth.get('username', '')}:" \
+                              f"{auth.get('password', '')}"
+            elif isinstance(auth, str) and ":" in auth:
+                credentials = auth
+            for key, value in (args.get("headers") or {}).items():
+                if str(key).lower() != "authorization":
+                    continue
+                text = str(value or "")
+                if not text.lower().startswith("basic "):
+                    continue
+                try:
+                    decoded = base64.b64decode(text.split(None, 1)[1]).decode(
+                        "utf-8")
+                except Exception:                           # noqa: BLE001
+                    continue
+                if ":" in decoded:
+                    credentials = decoded
+    return credentials
+
+
+def _accepted_control_request(adapter):
+    """Use the accepted adapter's last successful GET as a healthy control.
+
+    GET / is not healthy on every firmware (some services crash on the root
+    page before a login route is hit).  The accepted adapter has already
+    proven one HTTP GET works.  Reusing its method/path/headers as the dynamic
+    control is generic and auditable.  POST/login flows are intentionally not
+    used here; they keep the original harmless GET / control.
+    """
+    selected = None
+    for action in adapter.get("actions") or []:
+        for step in action.get("steps") or []:
+            if step.get("kind") != "http_request":
+                continue
+            args = step.get("args") or {}
+            if str(args.get("method") or "GET").upper() != "GET":
+                continue
+            path = str(args.get("path") or "")
+            if not path:
+                continue
+            headers = {}
+            for key, value in (args.get("headers") or {}).items():
+                if str(key).lower() in ("host", "content-length"):
+                    continue
+                headers[str(key)] = str(value)
+            auth_header = _auth_header_value(args.get("auth"))
+            if auth_header:
+                headers.setdefault("Authorization", auth_header)
+            selected = {
+                "function": "<control>", "sink": "", "sink_category": "",
+                "param": "", "value": "", "path": path, "method": "GET",
+                "headers": headers, "body": "",
+                "desc": "accepted adapter 健康请求",
+            }
+    return selected
 
 
 def _dynamic_marker(function: str) -> str:
@@ -432,11 +519,59 @@ def _restart_safe_adapter(adapter: dict, port: int = 80) -> dict:
     return {"actions": [{"name": "restart_after_crash", "steps": steps}]}
 
 
+def _terminate_rootfs_service_processes(rootfs, names, log=print) -> list[int]:
+    """Kill stale qemu/chroot service processes for one rootfs before restart.
+
+    Accepted adapters may start a daemon plus the HTTP server.  Re-starting
+    the adapter without clearing those old processes leaves cfmd/qemu workers
+    alive across every report/chain restart and slowly starves the VM.  Only
+    process names that the restart action itself starts are cleared.
+    """
+    if os.name != "posix" or not Path("/proc").is_dir():
+        return []
+    target = os.path.realpath(str(rootfs))
+    wanted = {Path(str(name)).name for name in (names or []) if name}
+    if not wanted:
+        return []
+    killed = []
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit() or int(entry.name) == os.getpid():
+            continue
+        try:
+            if os.path.realpath(str(entry / "root")) != target:
+                continue
+            raw = (entry / "cmdline").read_bytes()
+        except OSError:
+            continue
+        argv = [part.decode("utf-8", "replace")
+                for part in raw.split(b"\0") if part]
+        if not any(Path(arg).name in wanted for arg in argv):
+            continue
+        try:
+            os.kill(int(entry.name), 9)
+            killed.append(int(entry.name))
+        except OSError:
+            continue
+    if killed:
+        log(f"[new-firmware] cleared old service processes: {killed}")
+        time.sleep(0.2)
+    return killed
+
+
 def _restart_accepted_service(adapter: dict, rootfs, host: str, port: int,
                               timeout: float, log=print) -> dict:
     restart_adapter = _restart_safe_adapter(adapter, port=port)
     if not restart_adapter.get("actions"):
         return {"ok": False, "status": "no_restart_steps"}
+    service_names = []
+    for action in restart_adapter.get("actions") or []:
+        for step in action.get("steps") or []:
+            if step.get("kind") != "start_process":
+                continue
+            argv = (step.get("args") or {}).get("argv") or []
+            if argv:
+                service_names.append(Path(str(argv[0])).name)
+    _terminate_rootfs_service_processes(rootfs, service_names, log=log)
     try:
         from mango.dynamic import runtime_env
         runtime_env.ensure_proc_mounts(rootfs, log=log)
@@ -517,6 +652,8 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
         rootfs, host, port, binary, adapter,
         snapshot=exe_res.get("runtime"))
     auth_pre = _accepted_auth_pre_requests(adapter)
+    accepted_auth = _accepted_auth_credential(adapter)
+    control_request = _accepted_control_request(adapter)
     firmware_endpoints = auto_batch.firmware_endpoints(
         auto_batch.load_reports(Path(reports)))
     records = []
@@ -563,6 +700,9 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                     "check": _dynamic_marker(function),
                     "check_search": True,
                     "short_check": _short_dynamic_marker(function, rootfs),
+                    **({"auth": accepted_auth} if accepted_auth else {}),
+                    **({"control_request": control_request}
+                       if control_request else {}),
                     **({"pre_requests": auth_pre} if auth_pre else {}),
                     **_identity_dynamic_kwargs(
                         rootfs, binary, adapter,
@@ -799,6 +939,8 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
     service_identity = _service_identity_for(
         rootfs, host, port, binary, accepted_adapter)
     auth_pre = _accepted_auth_pre_requests(accepted_adapter)
+    accepted_auth = _accepted_auth_credential(accepted_adapter)
+    control_request = _accepted_control_request(accepted_adapter)
     firmware_endpoints = auto_batch.firmware_endpoints(
         auto_batch.load_reports(Path(reports)))
     records = []
@@ -845,6 +987,9 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                     "check": _dynamic_marker(function),
                     "check_search": True,
                     "short_check": _short_dynamic_marker(function, rootfs),
+                    **({"auth": accepted_auth} if accepted_auth else {}),
+                    **({"control_request": control_request}
+                       if control_request else {}),
                     **({"pre_requests": auth_pre} if auth_pre else {}),
                     **_identity_dynamic_kwargs(
                         rootfs, binary, accepted_adapter,
@@ -941,6 +1086,8 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
         rootfs, host, port, binary, adapter)
     started = time.monotonic()
     auth_pre = _accepted_auth_pre_requests(adapter)
+    accepted_auth = _accepted_auth_credential(adapter)
+    control_request = _accepted_control_request(adapter)
     firmware_endpoints = auto_batch.firmware_endpoints(
         auto_batch.load_reports(Path(reports)))
     records = []
@@ -991,6 +1138,9 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                     "check": _dynamic_marker(function),
                     "check_search": True,
                     "short_check": _short_dynamic_marker(function, rootfs),
+                    **({"auth": accepted_auth} if accepted_auth else {}),
+                    **({"control_request": control_request}
+                       if control_request else {}),
                     **({"pre_requests": auth_pre} if auth_pre else {}),
                     **_identity_dynamic_kwargs(
                         rootfs, binary, adapter,

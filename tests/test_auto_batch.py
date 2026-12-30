@@ -103,12 +103,32 @@ class TestAutoBatch(unittest.TestCase):
             "dynamic_queue": [],
         }
 
+    def _review_only_report(self, source_kind="external_direct"):
+        report = self._review_report()
+        report["flow"]["chains"][0]["source"]["kind"] = source_kind
+        report["keep"].update({
+            "keep_count": 0,
+            "review_count": 1,
+            "representative_chain": 0,
+            "chains": [{"chain_index": 0, "decision": "review"}],
+        })
+        return report
+
     def test_review_candidate_requires_found_endpoint(self):
         self.assertTrue(auto_batch.review_candidate(self._review_report()))
         self.assertFalse(auto_batch.review_candidate(
             self._review_report(mapping_status="candidate")))
         report = self._review_report()
         report["keep"]["decision"] = "keep"
+        self.assertFalse(auto_batch.review_candidate(report))
+
+    def test_review_only_chain_with_found_endpoint_is_dynamic_candidate(self):
+        self.assertTrue(auto_batch.review_candidate(
+            self._review_only_report()))
+        self.assertFalse(auto_batch.review_candidate(
+            self._review_only_report("configuration_unverified")))
+        report = self._review_only_report()
+        report["endpoints"][0]["mapping_status"] = "candidate"
         self.assertFalse(auto_batch.review_candidate(report))
 
     def test_review_candidate_without_endpoint_does_not_run(self):

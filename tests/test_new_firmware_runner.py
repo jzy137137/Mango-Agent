@@ -29,6 +29,31 @@ class TestNewFirmwareRunner(unittest.TestCase):
         self.assertEqual(
             expected, ["/bin/httpd", "/usr/sbin/cfmd", "/usr/sbin/httpd"])
 
+    def test_queued_folders_includes_review_only_mapped_candidate(self):
+        with tempfile.TemporaryDirectory() as td:
+            reports = Path(td) / "reports"
+            folder = reports / "8bcc0"
+            folder.mkdir(parents=True)
+            (folder / "report.json").write_text(json.dumps({
+                "function": "sub_8BCC0", "address": "0x8bcc0",
+                "flow": {"chains": [{
+                    "source": {"api": "sub_8B1E4",
+                               "kind": "controllability_unverified"},
+                    "sink": {"api": "fprintf"}}]},
+                "keep": {"function": "sub_8BCC0", "address": "0x8bcc0",
+                         "decision": "review", "keep_count": 0,
+                         "review_count": 1,
+                         "chains": [{"chain_index": 0,
+                                     "decision": "review"}]},
+                "endpoints": [{
+                    "endpoint": "/create_sdn_profile.cgi",
+                    "handler": "sub_8BCC0",
+                    "handler_address": "0x8bcc0",
+                    "mapping_status": "found"}],
+            }), encoding="utf-8")
+            folders = new_firmware_runner._queued_folders(reports)
+        self.assertEqual([item.name for item in folders], ["8bcc0"])
+
     def test_queued_folders_skips_reports_without_queue(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -187,6 +212,41 @@ class TestRepairRunnerDynamicLifecycle(unittest.TestCase):
             captured[0]["dynamic_kwargs"].get("chain_restart")))
 
 
+class TestAcceptedAdapterReuse(unittest.TestCase):
+    def test_recovers_basic_auth_and_get_control_from_accepted_adapter(self):
+        adapter = {"actions": [{"name": "session", "steps": [
+            {"kind": "http_request", "args": {
+                "method": "GET", "path": "/login.cgi",
+                "headers": {"Authorization": "Basic YWRtaW46YWRtaW4="}}},
+            {"kind": "http_request", "args": {
+                "method": "POST", "path": "/login/Auth",
+                "headers": {"Authorization": "Basic YWRtaW46YWRtaW4="},
+                "body": "username=admin"}},
+        ]}]}
+        self.assertEqual(
+            new_firmware_runner._accepted_auth_credential(adapter),
+            "admin:admin")
+        control = new_firmware_runner._accepted_control_request(adapter)
+        self.assertEqual(control["method"], "GET")
+        self.assertEqual(control["path"], "/login.cgi")
+        self.assertEqual(
+            control["headers"].get("Authorization"),
+            "Basic YWRtaW46YWRtaW4=")
+
+    def test_post_only_adapter_keeps_default_get_root_control(self):
+        adapter = {"actions": [{"name": "login", "steps": [
+            {"kind": "http_request", "args": {
+                "method": "POST", "path": "/login/Auth",
+                "headers": {"Authorization": "Basic YWRtaW46YWRtaW4="},
+                "body": "username=admin"}},
+        ]}]}
+        self.assertIsNone(
+            new_firmware_runner._accepted_control_request(adapter))
+        self.assertEqual(
+            new_firmware_runner._accepted_auth_credential(adapter),
+            "admin:admin")
+
+
 class TestLiveRunner(unittest.TestCase):
     def test_live_runner_sets_one_shot_false_for_external_service(self):
         with tempfile.TemporaryDirectory() as td:
@@ -299,6 +359,51 @@ class TestLiveRunner(unittest.TestCase):
                              ["/login.asp", "/login.cgi"])
             self.assertEqual(auth["steps"][1]["body"],
                              "login_name=admin&login_pass=")
+
+    def test_live_runner_passes_accepted_basic_auth_and_control(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root = tmp / "rootfs"
+            root.mkdir()
+            reports = tmp / "reports"
+            (reports / "f").mkdir(parents=True)
+            (reports / "f" / "report.json").write_text(json.dumps(
+                {"function": "f", "dynamic_queue": [{}]}), encoding="utf-8")
+            adapter = tmp / "adapter.json"
+            adapter.write_text(json.dumps({"actions": [{
+                "name": "authenticated_request", "steps": [{
+                    "kind": "http_request", "args": {
+                        "method": "GET", "path": "/login.cgi",
+                        "headers": {
+                            "Authorization": "Basic YWRtaW46YWRtaW4="}}}]}]}),
+                encoding="utf-8")
+            captured = {}
+
+            def fake_run_for_folder(folder, **kw):
+                captured.update(kw)
+                return {"status": "no_positive", "dynamic_verdicts": {},
+                        "positive_chains": [], "dynamic_ran": True}
+
+            with patch.object(new_firmware_runner.auto_loop, "run_for_folder",
+                              fake_run_for_folder), \
+                    patch.object(new_firmware_runner, "_service_reachable",
+                                 return_value=True), \
+                    patch.object(new_firmware_runner,
+                                 "_service_identity_for",
+                                 return_value={"verified": False}), \
+                    patch.object(new_firmware_runner,
+                                 "_cleanup_repaired_service"), \
+                    patch.object(new_firmware_runner, "_cleanup_rootfs_mounts"):
+                result = new_firmware_runner.run_new_firmware_live(
+                    str(root), str(reports), str(root / "httpd"), str(adapter),
+                    log=lambda *a: None)
+        self.assertEqual(result["stage"], "dynamic_done")
+        dynamic = captured["dynamic_kwargs"]
+        self.assertEqual(dynamic["auth"], "admin:admin")
+        self.assertEqual(dynamic["control_request"]["path"], "/login.cgi")
+        self.assertEqual(
+            dynamic["control_request"]["headers"]["Authorization"],
+            "Basic YWRtaW46YWRtaW4=")
 
     def test_live_runner_restarts_service_between_reports(self):
         with tempfile.TemporaryDirectory() as td:
@@ -554,10 +659,16 @@ class TestAdapterHostPort(unittest.TestCase):
             {"kind": "wait_port", "args": {"port": 80, "host": "127.0.0.1"}},
         ]}]}
         with tempfile.TemporaryDirectory() as tmp:
-            with patch.object(new_firmware_runner, "AdapterExecutor") as executor:
+            with patch.object(new_firmware_runner, "AdapterExecutor") as executor, \
+                    patch.object(
+                        new_firmware_runner,
+                        "_terminate_rootfs_service_processes") as cleanup:
                 executor.return_value.run.return_value = {"status": "executed"}
                 result = new_firmware_runner._restart_accepted_service(
                     adapter, tmp, "127.0.0.1", 80, 4.0, log=lambda *a: None)
+                cleanup_args = cleanup.call_args
+        self.assertEqual(cleanup_args.args[0], tmp)
+        self.assertEqual(cleanup_args.args[1], ["httpd"])
         self.assertTrue(result["ok"])
         self.assertEqual(result["status"], "executed")
         passed = executor.return_value.run.call_args.args[0]
@@ -660,6 +771,31 @@ class TestAdapterHostPort(unittest.TestCase):
         self.assertEqual(pre["steps"][1]["method"], "POST")
         self.assertEqual(pre["steps"][2]["method"], "POST")
         self.assertIn("probe", pre["steps"][0]["note"])
+
+    def test_auth_pre_requests_keep_probe_preamble_and_post_login_get(self):
+        adapter = {
+            "probe": [
+                {"kind": "http_request",
+                 "args": {"method": "GET", "path": "/"}},
+                {"kind": "http_request",
+                 "args": {"method": "GET", "path": "/login.html"}},
+            ],
+            "actions": [{"name": "authenticate_http_request", "steps": [
+                {"kind": "http_request", "args": {
+                    "method": "POST", "path": "/login/Auth",
+                    "body": "username=admin&password=x"}},
+                {"kind": "http_request", "args": {
+                    "method": "GET", "path": "/"}},
+                {"kind": "http_request", "args": {
+                    "method": "POST", "path": "/setWan"}},
+            ]}],
+        }
+        pre = new_firmware_runner._accepted_auth_pre_requests(adapter)
+        self.assertEqual([step["path"] for step in pre["steps"]],
+                         ["/", "/login.html", "/login/Auth", "/"])
+        self.assertEqual(
+            [step["method"] for step in pre["steps"]],
+            ["GET", "GET", "POST", "GET"])
 
     def test_wait_port_wins(self):
         adapter = {"actions": [
