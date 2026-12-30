@@ -101,6 +101,87 @@ class TestNewFirmwareRunner(unittest.TestCase):
             match.assert_not_called()
 
 
+class TestRepairRunnerDynamicLifecycle(unittest.TestCase):
+    def test_repair_pipeline_restarts_service_after_crash_before_next_report(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            rootfs = tmp / "rootfs"
+            (rootfs / "bin").mkdir(parents=True)
+            (rootfs / "bin/httpd").write_bytes(b"httpd")
+            reports = tmp / "reports"
+            for name, function in (("a", "A"), ("b", "B")):
+                folder = reports / name
+                folder.mkdir(parents=True)
+                (folder / "report.json").write_text(
+                    json.dumps({"function": function}), encoding="utf-8")
+            adapter = {"name": "accepted", "actions": []}
+            adapter_path = tmp / "adapter.json"
+            staged_path = tmp / "staged.json"
+            adapter_path.write_text(json.dumps(adapter), encoding="utf-8")
+            staged_path.write_text("{}", encoding="utf-8")
+            seen = []
+
+            class FakeLoop:
+                def __init__(self, *args, **kwargs):
+                    pass
+
+                def run(self):
+                    return {"status": "accepted", "adapter": adapter,
+                            "rounds": 1, "elapsed_s": 0.1,
+                            "trace": [], "repair_history": []}
+
+            def fake_run_for_folder(folder, **kwargs):
+                seen.append(folder.name)
+                if folder.name == "a":
+                    return {"status": "positive", "dynamic_ran": True,
+                            "environment": {},
+                            "dynamic_verdicts": {"dynamic_crash": 1},
+                            "positive_chains": [{"chain_index": 0}]}
+                return {"status": "no_positive", "dynamic_ran": True,
+                        "environment": {},
+                        "dynamic_verdicts": {"dynamic_no_crash": 1},
+                        "positive_chains": []}
+
+            with patch(
+                    "mango.dynamic.repair_loop.AutoRepairLoop", FakeLoop), \
+                    patch.object(new_firmware_runner, "_queued_folders",
+                                 return_value=[reports / "a", reports / "b"]), \
+                    patch.object(new_firmware_runner.auto_batch,
+                                 "load_reports", return_value=[]), \
+                    patch.object(new_firmware_runner.auto_loop,
+                                 "run_for_folder", fake_run_for_folder), \
+                    patch.object(new_firmware_runner, "_service_reachable",
+                                 return_value=True), \
+                    patch.object(new_firmware_runner,
+                                 "_restart_accepted_service",
+                                 return_value={"ok": True,
+                                               "status": "executed"}) as restart, \
+                    patch.object(new_firmware_runner, "_service_identity_for",
+                                 return_value={"verified": True,
+                                               "marker": "identity"}), \
+                    patch.object(new_firmware_runner,
+                                 "_cleanup_repaired_service"), \
+                    patch.object(new_firmware_runner,
+                                 "_terminate_rootfs_processes"), \
+                    patch.object(new_firmware_runner, "_cleanup_rootfs_mounts"):
+                result = new_firmware_runner.run_new_firmware_with_repair(
+                    str(rootfs), str(reports), str(rootfs / "bin/httpd"),
+                    str(staged_path), str(adapter_path),
+                    host="192.168.0.1", port=80, arch="arm",
+                    auto_endpoint=False, chat=lambda *a, **k: "{}",
+                    max_rounds=1, acceptance=[], use_support_profile=False,
+                    coverage_feedback=False, init_runtime_probe=False,
+                    log=lambda *a: None)
+        self.assertEqual(seen, ["a", "b"])
+        self.assertEqual(restart.call_count, 1)
+        self.assertEqual(result["record_count"], 2)
+        self.assertEqual(result["positive_count"], 1)
+        self.assertEqual(result["service_restarts"][0]["before_folder"], "b")
+        self.assertEqual(
+            result["service_restarts"][0]["service_identity"]["marker"],
+            "identity")
+
+
 class TestLiveRunner(unittest.TestCase):
     def test_live_runner_sets_one_shot_false_for_external_service(self):
         with tempfile.TemporaryDirectory() as td:

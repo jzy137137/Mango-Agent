@@ -53,13 +53,14 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | 当前代码（Round 12 重跑） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`。该 6 case 路径不是 strict：DIR-615、DIR-816L、Edimax 的记录仍有 support profile |
-| 全量测试（runtime asset intervention 后） | `Ran 862 tests / OK (skipped=8)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 174 个 init-runtime / repair / runtime-probe / pipeline / blocker / adapter / fuzzer / PoC / taint / conditions / reference-board 定向测试全部通过） |
+| 全量测试（local restart fix 后） | `Ran 863 tests / OK (skipped=8)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 175 个 init-runtime / repair / runtime-probe / pipeline / blocker / adapter / fuzzer / PoC / taint / conditions / reference-board 定向测试全部通过） |
 | tier B 参考板控制 | TinyEMU RV64 真实启动 2/2，三阶段均 verified；两次运行 conditions digest 相同，execution_id 不同 |
 | AC15 strict wait 控制 | v4 最终 adapter 在干净副本上 30s/60s 仍在 `wait_port` 失败；cfmd 反复 segv/reboot；无新 accepted/dynamic verdict |
 | AC15 NVRAM runtime 注入 | 仅 shim/NVRAM 数据/LD_PRELOAD 为 runtime-assisted；三变体中只有 shim+非空 NVRAM 数据 accepted（1.96s），不是 strict profile-less |
 | AC15 自动 runtime asset 修复 | v4 最终 adapter 第 1 轮失败，runtime probe 后确定性注入并第 2 轮 accepted（25.6s，未调用 LLM）；runtime-assisted |
 | AC15 runtime-assisted dynamic | 32 records / 8 positive；140/140 请求 identity 收据 verified；truth 32 tested / 8 found（25%，仅上下文）；不是 strict benchmark |
 | AC15 完整 local pipeline | 真实 LLM discovery/repair + runtime assets：accepted → dynamic_done；32 records / 1 positive；37 no-listener，0 次重启；runtime-assisted |
+| AC15 local pipeline restart fix | local dynamic 循环支持 crash/不可达逐 report 重启；真实 accepted adapter + 32 reports：8 positive、8 次重启均 executed、140/140 identity verified；runtime-assisted |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Round12.md`（当前重跑）和
 `docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`（上次基线）。M32 case 初次失败是
@@ -428,6 +429,31 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 
 详见 `docs/2026-12-30-AC15-Full-Pipeline-Runtime-Assisted.md`。
 
+## 2026-12-30 AC15：local pipeline 动态重启修复
+
+- 修复 `run_new_firmware_with_repair` 的动态循环：从第二个 report 开始，
+  若前一 record 含 `dynamic_crash` 或 `_service_reachable` 失败，在下一
+  report 前调用 `_restart_accepted_service`；记录 `before_folder` 并重新
+  采集 `service_identity`；结果新增 `service_restarts`；与 live 路径一致；
+- 自动化：新增 `TestRepairRunnerDynamicLifecycle`；Windows 全量
+  `Ran 863 tests / OK (skipped=8)`，VM POSIX 定向 `175 / OK`；
+- 真实验证：使用 Round 19 已 accepted 的 adapter（max_rounds=1，不调用 LLM）
+  对 32 个 AC15 reports 直接运行 local dynamic：
+  - 32 records / 8 positive（`setSmartPowerManagement`、`GetParentControlInfo`、
+    `saveParentControlInfo`、`fromDhcpListClient`、`formSetVirtualSer`、
+    `fromSetRouteStatic`、`formWifiWpsOOB`、`formExpandDlnaFile`）；
+  - 8 次重启全部 `status=executed`、`ok=true`、service identity `verified=true`；
+  - 140 行请求：103 no-crash、28 auth-required、8 crash、1 env-broken；
+    140/140 请求带 `service_identity` 且全部 `verified=true`；
+  - chain verdict：8 crash、29 unverified、17 no-crash、0 confirmed；
+  - 与 Round 18 live 路径结果一致；`dynamic_support_profile_enabled=false`；
+- 这是 **runtime-assisted**（NVRAM shim/NVRAM 数据资产），不是 strict；
+  本轮直接复用 accepted adapter，未重跑 discovery/LLM 修复；truth 对照仍为
+  32 tested / 8 found / 25% recall（仅上下文），precision null；
+- 6 case 仍未重跑；Round 12 实测 21/22。
+
+详见 `docs/2026-12-30-Local-Pipeline-Restart-Fix.md`。
+
 ## 仍未完成
 
 - 用当前严格代码重新验证 AC20、DIR-615、DIR-825、M32，恢复或撤回其 strict
@@ -435,8 +461,8 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 - true-strict AC18 仍比旧 profile-assisted baseline 少 3 个 truth；这 3 个和
   其余漏报需要继续做通用静态/动态增强；
 - 负例 truth 集 → 实际 precision；
-- 把 runtime-assisted AC15 的接受与 dynamic 纳入完整 pipeline 复现，并继续
-  推进最终 strict 新固件验收；
+- 用重启修复后的代码完整重跑 AC15 local pipeline（discovery → repair →
+  accepted → 32 reports / 8 positive），并继续推进最终 strict 新固件验收；
 - M60 等需要专门认证/服务 harness 的固件通用化；
 - 把 TinyEMU 参考板接入产品入口，并扩展到目标固件的 tier B 内核/设备层；
 - 更多架构的 caller/字段采集和更多完全未分析的固件。

@@ -4,6 +4,12 @@
 自动接受和 live dynamic；这一轮首次从**新的 discovery/composer** 开始，用真实
 LLM 跑完整 `run_local_pipeline`。
 
+> 后续更新（Round 20）：已修复 local `run_new_firmware_with_repair` 动态循环
+> 缺少逐 report 服务重启的问题。用本轮 accepted adapter 直接重跑 32 个 reports
+> 后得到 32 records / 8 positive、8 次重启均 executed、140/140 请求 identity
+> verified；仍是 runtime-assisted，不是 strict。见
+> `docs/2026-12-30-Local-Pipeline-Restart-Fix.md`。
+
 ## 配置
 
 - rootfs：`/home/vboxuser/ac15-rootfs-clean-round39` 的独立副本；

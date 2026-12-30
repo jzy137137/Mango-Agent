@@ -751,8 +751,24 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
         auto_batch.load_reports(Path(reports)))
     records = []
     coverage_summary = {"enabled": False}
+    service_restarts = []
+    previous_crash = False
     try:
         for folder in _queued_folders(Path(reports)):
+            if records and (previous_crash or not _service_reachable(
+                    host, port, timeout=max(1.0, float(timeout)))):
+                reason = ("previous result crashed" if previous_crash
+                          else "service unreachable")
+                log(f"[new-firmware] {reason} before {folder.name}; "
+                    "restarting accepted adapter")
+                restart = _restart_accepted_service(
+                    accepted_adapter, rootfs, host, port, timeout, log=log)
+                restart["before_folder"] = folder.name
+                restart["service_identity"] = _service_identity_for(
+                    rootfs, host, port, binary, accepted_adapter)
+                service_restarts.append(restart)
+                log(f"[new-firmware] restart: {restart.get('status')} "
+                    f"{restart.get('failed_action') or ''}")
             report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
             function = report.get("function") or folder.name
             log(f"[new-firmware] {function}")
@@ -778,9 +794,12 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                         gate=service_identity_gate,
                         record=service_identity_record),
                 }, log=log)
-            records.append(_record_from_loop(
+            record = _record_from_loop(
                 folder, function, result,
-                use_support_profile=use_support_profile))
+                use_support_profile=use_support_profile)
+            records.append(record)
+            previous_crash = bool(
+                (record.get("dynamic_verdicts") or {}).get("dynamic_crash"))
         if coverage_feedback:
             try:
                 coverage_summary = _run_coverage_pass(
@@ -824,6 +843,7 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
         "coverage_feedback": coverage_summary,
         "init_runtime_probe": _latest_init_probe(repaired),
         "service_identity": service_identity,
+        "service_restarts": service_restarts,
         "service_identity_gate": bool(service_identity_gate),
         "service_identity_record": bool(service_identity_record),
         "elapsed_s": round(time.monotonic() - started, 1),
