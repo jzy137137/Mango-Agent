@@ -1,0 +1,250 @@
+{
+  "name": "mango-http-bootstrap-auth",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_http_root",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    },
+    {
+      "name": "check_login_page",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/login.html",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dirs",
+      "description": "Create the runtime directories required by the startup script and HTTP service.",
+      "preconditions": [],
+      "effect": "Runtime directories exist under /var and /dev.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/media"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/webroot"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/iproute"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/upan"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/dev/pts"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ppp"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc/mdev.conf",
+        "/etc/nginx/conf/nginx_init.sh"
+      ]
+    },
+    {
+      "name": "copy_runtime_trees",
+      "description": "Copy read-only etc and webroot trees into runtime locations as performed by rcS.",
+      "preconditions": [
+        "prepare_runtime_dirs"
+      ],
+      "effect": "/etc and /webroot contain the firmware runtime files.",
+      "steps": [
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/etc_ro",
+            "dst": "/etc"
+          }
+        },
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/webroot_ro",
+            "dst": "/webroot"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc/mdev.conf",
+        "/etc/nginx/conf/nginx_init.sh"
+      ]
+    },
+    {
+      "name": "runtime_probe_assets",
+      "description": "Apply audited runtime-probe host assets and the matching ARM qemu static binary before the main service starts.",
+      "preconditions": [],
+      "effect": "runtime-probe host assets and qemu-arm-static copied",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/ac15-shim-assets/libnvram_shim.so",
+            "dst": "/lib/libnvram_shim.so"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/ac15-shim-assets/nvram",
+            "dst": "/dev/nvram"
+          }
+        }
+      ],
+      "evidence": []
+    },
+    {
+      "name": "start_http_service",
+      "description": "Start the main HTTP service using the observed startup entrypoint.",
+      "preconditions": [
+        "prepare_runtime_dirs",
+        "copy_runtime_trees",
+        "runtime_probe_assets"
+      ],
+      "effect": "The HTTP service process is started and its port is awaited.",
+      "steps": [
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.0.1/24"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/cfmd"
+            ],
+            "env": {
+              "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+            }
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/var/cfm_socket",
+            "timeout": 20
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/httpd"
+            ],
+            "env": {
+              "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "/etc/nginx/conf/nginx_init.sh"
+      ]
+    },
+    {
+      "name": "authenticate_http",
+      "description": "Submit the observed login form request using the page-declared default credentials and md5 password transform.",
+      "preconditions": [
+        "start_http_service"
+      ],
+      "effect": "An authenticated HTTP request is attempted against the observed login endpoint.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login/Auth",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "/etc/nginx/conf/nginx_init.sh"
+      ]
+    }
+  ],
+  "other": {},
+  "acceptance": [
+    {
+      "kind": "http_last_status",
+      "status": 200
+    }
+  ]
+}

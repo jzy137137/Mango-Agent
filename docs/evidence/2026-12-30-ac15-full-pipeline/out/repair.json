@@ -1,0 +1,968 @@
+{
+  "schema": "mango-new-firmware/1",
+  "stage": "dynamic_done",
+  "status": "dynamic_done",
+  "runtime_repair": {
+    "status": "accepted",
+    "rounds": 4,
+    "elapsed_s": 10.7
+  },
+  "accepted_adapter": {
+    "name": "mango-http-bootstrap-auth",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_http_root",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "host": "192.168.0.1",
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      },
+      {
+        "name": "check_login_page",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/login.html",
+          "port": 80,
+          "host": "192.168.0.1",
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create the runtime directories required by the startup script and HTTP service.",
+        "preconditions": [],
+        "effect": "Runtime directories exist under /var and /dev.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/media"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/upan"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/dev/pts"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/ppp"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/mdev.conf",
+          "/etc/nginx/conf/nginx_init.sh"
+        ]
+      },
+      {
+        "name": "copy_runtime_trees",
+        "description": "Copy read-only etc and webroot trees into runtime locations as performed by rcS.",
+        "preconditions": [
+          "prepare_runtime_dirs"
+        ],
+        "effect": "/etc and /webroot contain the firmware runtime files.",
+        "steps": [
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc_ro",
+              "dst": "/etc"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/webroot_ro",
+              "dst": "/webroot"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/mdev.conf",
+          "/etc/nginx/conf/nginx_init.sh"
+        ]
+      },
+      {
+        "name": "runtime_probe_assets",
+        "description": "Apply audited runtime-probe host assets and the matching ARM qemu static binary before the main service starts.",
+        "preconditions": [],
+        "effect": "runtime-probe host assets and qemu-arm-static copied",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/ac15-shim-assets/libnvram_shim.so",
+              "dst": "/lib/libnvram_shim.so"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/ac15-shim-assets/nvram",
+              "dst": "/dev/nvram"
+            }
+          }
+        ],
+        "evidence": []
+      },
+      {
+        "name": "start_http_service",
+        "description": "Start the main HTTP service using the observed startup entrypoint.",
+        "preconditions": [
+          "prepare_runtime_dirs",
+          "copy_runtime_trees",
+          "runtime_probe_assets"
+        ],
+        "effect": "The HTTP service process is started and its port is awaited.",
+        "steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.1/24"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/cfmd"
+              ],
+              "env": {
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+              }
+            }
+          },
+          {
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/cfm_socket",
+              "timeout": 20
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/httpd"
+              ],
+              "env": {
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/nginx/conf/nginx_init.sh"
+        ]
+      },
+      {
+        "name": "authenticate_http",
+        "description": "Submit the observed login form request using the page-declared default credentials and md5 password transform.",
+        "preconditions": [
+          "start_http_service"
+        ],
+        "effect": "An authenticated HTTP request is attempted against the observed login endpoint.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/login/Auth",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/nginx/conf/nginx_init.sh"
+        ]
+      }
+    ],
+    "other": {},
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      }
+    ]
+  },
+  "rootfs": "/home/vboxuser/ac15-full-pipeline-run/rootfs",
+  "reports": "/home/vboxuser/ac15-full-pipeline-run/reports",
+  "auto_endpoint": true,
+  "records": [
+    {
+      "folder": "C0022-a0",
+      "function": "formWriteFacMac",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0027-a0",
+      "function": "formSetClientState",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0028-a0",
+      "function": "formSetSpeedWan",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0029-a0",
+      "function": "formSetQosBand",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0045-a0",
+      "function": "formWifiBasicSet",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0052-a0",
+      "function": "fromSetWirelessRepeat",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0054-a0",
+      "function": "formSetSambaConf",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0055-a0",
+      "function": "formsetUsbUnload",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0061-a0",
+      "function": "formSetFirewallCfg",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0066-a0",
+      "function": "formSetIptv",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0067-a0",
+      "function": "setSmartPowerManagement",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 2,
+          "function": "setSmartPowerManagement",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0079-a0",
+      "function": "R7WebsSecurityHandler",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0104-a0",
+      "function": "form_fast_setting_wifi_set",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0120-a0",
+      "function": "GetParentControlInfo",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0122-a0",
+      "function": "saveParentControlInfo",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0124-a0",
+      "function": "fromDhcpListClient",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0126-a0",
+      "function": "fromSetIpMacBind",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0127-a0",
+      "function": "fromSetSysTime",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0130-a0",
+      "function": "setSchedWifi",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0141-a0",
+      "function": "formSetPPTPUserList",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0179-a0",
+      "function": "formSetCfm",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0187-a0",
+      "function": "fromAdvSetLanip",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0200-a0",
+      "function": "formSetDeviceName",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0222-a0",
+      "function": "formSetVirtualSer",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0224-a0",
+      "function": "fromNatStaticSetting",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0229-a0",
+      "function": "fromSetRouteStatic",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0231-a0",
+      "function": "fromAddressNat",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0266-a0",
+      "function": "addWifiMacFilter",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0273-a0",
+      "function": "formWifiWpsStart",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0274-a0",
+      "function": "formWifiWpsOOB",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0295-a0",
+      "function": "formExpandDlnaFile",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0300-a0",
+      "function": "formSetPPTPServer",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    }
+  ],
+  "positive_functions": [
+    "setSmartPowerManagement"
+  ],
+  "record_count": 32,
+  "positive_count": 1,
+  "dynamic_support_profile_enabled": false,
+  "dynamic_profiles_used": [],
+  "coverage_feedback": {
+    "enabled": false
+  },
+  "init_runtime_probe": null,
+  "service_identity": {
+    "schema": "mango-service-identity/1",
+    "host": "192.168.0.1",
+    "port": 80,
+    "verified": true,
+    "expected_binaries": [
+      "/bin/cfmd",
+      "/bin/httpd"
+    ],
+    "expected_binary_sha256": [
+      "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+      "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+    ],
+    "matched": [
+      {
+        "protocol": "tcp",
+        "address": "192.168.0.1",
+        "port": 80,
+        "state": "0A",
+        "inode": "61531",
+        "owner_pids": [
+          12097
+        ],
+        "owners": [
+          {
+            "pid": 12097,
+            "ppid": 11954,
+            "state": "S",
+            "start_time": 1798605553.64,
+            "cmdline": [
+              "/qemu-arm-static",
+              "/bin/httpd"
+            ],
+            "target_binary": "/bin/httpd",
+            "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+          }
+        ]
+      }
+    ],
+    "snapshot_summary": {
+      "process_count": 2,
+      "listener_count": 1,
+      "zombie_count": 0,
+      "blocker_count": 0,
+      "mount_count": 0
+    }
+  },
+  "service_identity_gate": false,
+  "service_identity_record": true,
+  "elapsed_s": 739.0,
+  "note": "No truth supplied: this is a discovery verdict, not recall.",
+  "run_conditions": {
+    "schema": "mango-run-conditions/1",
+    "canonical": {
+      "tier": "qemu-user-chroot",
+      "arch": "armel",
+      "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d",
+      "adapter_sha256": "2bd14469e064860c9ee5171b77afa82133d0319c24b90382771a37dda3aadce6",
+      "service": {
+        "host": "192.168.0.1",
+        "port": 80
+      },
+      "dynamic": {
+        "support_profile_enabled": false,
+        "profiles_used": [],
+        "coverage_feedback_enabled": false,
+        "auto_endpoint": true,
+        "service_identity_gate": false,
+        "service_identity_record": true
+      },
+      "auth": {
+        "pre_requests_count": 0,
+        "pre_requests_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "runtime": {
+        "qemu_versions": [],
+        "timeout": 4.0,
+        "max_payloads": 6
+      },
+      "inputs": {
+        "hints_used": false,
+        "hints_source": null,
+        "support_profile_used": false,
+        "runtime_profiles_used": 0,
+        "profile_assisted": false,
+        "init_runtime_probe_enabled": false
+      }
+    },
+    "digest": "d52fe2ffeea9076f31367100bef02f12a84cda1736936764c79e44999f9dc12b",
+    "missing": [
+      "runtime.qemu_versions"
+    ]
+  },
+  "pipeline": {
+    "schema": "mango-new-firmware-pipeline/1",
+    "mode": "local",
+    "discovery_status": "adapter_proposed",
+    "proposed_actions": 4,
+    "hints": 0,
+    "hints_source": null,
+    "budget": {},
+    "support_profile_used": false,
+    "runtime_profiles_used": 0,
+    "profile_assisted": false,
+    "dynamic_support_profile_enabled": false,
+    "dynamic_profiles_used": [],
+    "coverage_feedback": {
+      "enabled": false
+    },
+    "auto_hints_used": false,
+    "init_runtime_probe_enabled": false
+  },
+  "rootfs_preflight": {
+    "schema": "mango-rootfs-preflight/1",
+    "rootfs": "/home/vboxuser/ac15-full-pipeline-run/rootfs",
+    "status": "warnings",
+    "summary": {
+      "entries": 754,
+      "files": 680,
+      "directories": 74,
+      "symlinks": 0,
+      "error": 0,
+      "warning": 1,
+      "findings_total": 1
+    },
+    "findings": [
+      {
+        "kind": "missing_standard_path",
+        "severity": "warning",
+        "path": "etc",
+        "detail": "expected rootfs directory is missing"
+      }
+    ],
+    "truncated": false,
+    "checks_supported": {
+      "zero_byte": true,
+      "symlinks": true,
+      "execute_bits": true,
+      "elf_header": true
+    },
+    "elapsed_s": 0.008
+  }
+}

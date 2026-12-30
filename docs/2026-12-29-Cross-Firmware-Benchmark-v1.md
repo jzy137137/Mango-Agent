@@ -59,6 +59,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | AC15 NVRAM runtime 注入 | 仅 shim/NVRAM 数据/LD_PRELOAD 为 runtime-assisted；三变体中只有 shim+非空 NVRAM 数据 accepted（1.96s），不是 strict profile-less |
 | AC15 自动 runtime asset 修复 | v4 最终 adapter 第 1 轮失败，runtime probe 后确定性注入并第 2 轮 accepted（25.6s，未调用 LLM）；runtime-assisted |
 | AC15 runtime-assisted dynamic | 32 records / 8 positive；140/140 请求 identity 收据 verified；truth 32 tested / 8 found（25%，仅上下文）；不是 strict benchmark |
+| AC15 完整 local pipeline | 真实 LLM discovery/repair + runtime assets：accepted → dynamic_done；32 records / 1 positive；37 no-listener，0 次重启；runtime-assisted |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Round12.md`（当前重跑）和
 `docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`（上次基线）。M32 case 初次失败是
@@ -399,6 +400,33 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 - 6 case 仍是 Round 12 的 21/22；全量测试仍为 862/OK，VM 定向 174/OK。
 
 详见 `docs/2026-12-30-AC15-Runtime-Assisted-Dynamic.md`。
+
+## 2026-12-30 AC15：完整 local pipeline（真实 LLM + runtime assets）
+
+- 从新的 discovery/composer 开始运行 `run_local_pipeline`，使用真实 DeepSeek
+  API（key 通过 stdin 进入环境，不写入文件/日志）；
+- support profile/runtime profile/auto hints/coverage/init probe/firmagent
+  assist 全部关闭；`MANGO_PROBE_ASSET_ROOTS` 提供 AC15 NVRAM 资产；
+- repair 序列：attempt1 失败 → 确定性复制 shim/nvram → attempt2 失败 →
+  LLM multi-point repair(actions, probe) → attempt3 失败 → LLM
+  multi-point repair(actions) → attempt4 accepted；最终 dynamic_done；
+- pipeline metadata：`profile_assisted=false`、`support_profile_used=false`、
+  `runtime_profiles_used=0`、`auto_hints_used=false`；但使用了 runtime
+  assets，因此整体是 **runtime-assisted**，不是 strict；
+- dynamic：32 records / 1 positive（`setSmartPowerManagement`）；
+  verdicts 1 crash / 48 unverified / 5 no-crash / 0 confirmed；76 行中
+  37 no-listener、11 auth-required、27 no-crash、1 crash；
+- 39 条发送请求带 service identity 收据且全部 verified；37 条 no-listener
+  没有身份收据；`service_restarts=0`；
+- 根因：local `run_new_firmware_with_repair` 的 dynamic 循环没有在 crash 后
+  per-report 重启 accepted service（live 路径有），所以服务死亡后后续
+  report 全部 no-listener；Round 18 live 路径（8 次重启）得到 8 positive；
+- truth 对照仅上下文：32 tested / 1 found；受服务生命周期 bug 影响，不是
+  adapter 的真实检测能力；precision null；
+- 本轮没有改产品代码；全量仍 862/OK，VM 定向 174/OK；6 case 仍未重跑，
+  Round 12 实测 21/22。
+
+详见 `docs/2026-12-30-AC15-Full-Pipeline-Runtime-Assisted.md`。
 
 ## 仍未完成
 

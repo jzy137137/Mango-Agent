@@ -3,6 +3,11 @@
 日期：2026-12-30。Round 17 已得到 AC15 的 runtime-assisted accepted adapter；
 这一轮用它在真实固件上跑动态验证，验证启动、认证、请求、崩溃和重启链路。
 
+> 后续更新（Round 19）：完整 local pipeline 已从 discovery/repair 自动得到
+> runtime-assisted accepted，但其 dynamic 循环没有 per-report 重启服务，只得到
+> 1 positive 和 37 条 no-listener；本页的 live 路径有 8 次重启，因此得到 8。见
+> `docs/2026-12-30-AC15-Full-Pipeline-Runtime-Assisted.md`。
+
 ## 运行方式
 
 - rootfs：`/home/vboxuser/ac15-rootfs-clean-round39` 的独立副本；
@@ -114,8 +119,8 @@ fromWizardHandle
 
 ## 仍未完成
 
-- 通过当前完整 `new_firmware_pipeline` 自动产生并审计 runtime-assisted AC15
-  accepted；
+- Round 19 已通过完整 local pipeline 自动产生 runtime-assisted AC15 accepted；
+  但 local dynamic 循环缺 per-report 服务重启，需要修复后重跑；
 - strict profile-less 新固件只读验收；
 - 目标固件 tier B / 真实内核设备层；
 - negative truth 与 precision；
