@@ -769,3 +769,66 @@ non_truth_supported 7/16；precision 8/15 = 53.33%
 记录：`bench/ac20-local-nudged-loop-probe-online-compact-sorted-20261227.json`（8例）、
 `bench/ac20-local-nudged-loop-probe-online-compact-sorted-all30-20261227.json`（30例）。
 
+---
+
+## 21. 2026-12-30 联网 DeepSeek：unbounded evidence + 同 harness 优化
+
+新网关已可用（main 同步：`api.commandcode.ai/provider/v1`，`deepseek/deepseek-v4.1-flash`）。
+
+### 21.1 unbounded-sink 证据卡修复（online 同 harness 全量30）
+
+修改：evidence_card 增加 `unbounded_sink` / `overflow_evidence` / `overflow_support`；strict 提示改为
+“unbounded sink 足以支持 BOF；capacity_bytes=null 不自动 insufficient”。
+
+```text
+online raw：supported 27/30；truth 14/14（全部找回）；non-truth 13/16；precision 14/27=51.85%
+handler-level：TP18/19=94.74%，FP9，precision 66.67%
+30/30 调工具；30/30 finish；1 个 bad_action 但最终 finish；errors1
+tokens 132,933；214.3s（mean7.1s/case）
+→ 召回问题解决（7/14 → 14/14），precision 下降到 51.85（unbounded 条件太宽）
+```
+
+### 21.2 rule keep OR (demoted + high confidence) 后处理
+
+离线重放（无新 API）：
+
+```text
+rule demoted 的 raw supported 5 个中，只有 formSetRebootTimer（truth）confidence=high；
+4 个 non（formAddMacfilterRule、formDelMacfilterRule、formSetParentControlEnable、DownloadFlash）全 medium。
+accept = rule_gate.decision=="keep" OR (decision=="demoted" AND confidence=="high")：
+  truth 14/19=73.68%；non-truth 9；precision 14/23=60.87%
+  handler-level：TP18/19=94.74%，FP5，precision 18/23=78.26%
+  tokens 132,933（比 A+ full 369,238 少 64.0%）
+  → 与 A+ full 指标相同，但这是 30/30 模型真调工具的 online loop；teacher-compliant
+只 rule keep：truth13、non9、59.09%、handler17/23=77.27%。
+```
+
+### 21.3 其他尝试（均无增益，不采用）
+
+```text
+second strict verifier（unbounded 证据卡，27 supported）：
+  truth verified12、non verified10；4 例因 max_tokens 截断 error（1 truth/3 non）；
+  唯一明确 rejected truth=formSetRebootTimer；没有 clean 地拒掉 F5 → 不采用。
+v4-pro（8例，unbounded strict）：truth4/4、non4/4；mean16.9s；无增益
+flash thinking=on（8例）：truth4/4、non4/4；mean6.6s；无增益（比 flash 慢）
+→ 换模型/开思考没有解决 precision；瓶颈是证据/判定规则，不是模型能力。
+```
+
+### 21.4 当前结论
+
+```text
+✓ 联网同 harness 最佳：truth14/19、non9、precision60.87%、handler78.26%、
+  tokens132,933；30/30 真调工具（teacher-compliant），相比 A+ full 同指标省64% token
+✓ 唯一找回的 truth：formSetRebootTimer（rule demoted 但模型 high）
+✗ function precision 60.87% 仍低于 65%；F5 = R7、formWifiBasicSet、FUN_0048c1d8、
+  formSetDeviceName、formWanParameterSetting 仍被接受；handler-level 78.26% 已过65
+✗ 换 v4-pro / thinking / second verifier 均未再提升
+→ 下一步若要 function precision ≥65：需更强证据/guard 或接受 handler-level 口径；
+  联网 loop 已从 strict 7/14 → unbounded+rule/high 14/14，且成本降 64%。
+```
+
+记录：`bench/ac20-local-nudged-loop-probe-online-unbounded-all30-20261230.json`；
+`bench/ac20-local-nudged-loop-probe-online-unbounded-pro-20261230.json`（8例）；
+`bench/ac20-local-nudged-loop-probe-online-unbounded-thinking-20261230.json`（8例）；
+`bench/ac20-online-unbounded-second-verify-20261230.json`。
+

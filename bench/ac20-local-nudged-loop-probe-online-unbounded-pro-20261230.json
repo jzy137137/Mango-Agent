@@ -1,0 +1,284 @@
+{
+  "schema": "local-nudged-loop-probe/1",
+  "summary": {
+    "n": 8,
+    "truth_n": 4,
+    "non_truth_n": 4,
+    "truth_supported": 4,
+    "non_truth_supported": 4,
+    "finished_n": 8,
+    "tool_call_cases": 8,
+    "total_tool_calls": 8,
+    "finish_rejected": 0,
+    "errors": [],
+    "seconds": 134.8,
+    "mean_seconds": 16.86,
+    "local_tokens": 38054
+  },
+  "rows": [
+    {
+      "name": "GetParentControlInfo",
+      "truth": true,
+      "address": "0x47345c",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "GetParentControlInfo is an HTTP handler whose request-derived websGetVar(\"mac\") value reaches an unbounded strcpy, with unbounded_sink=true and rule_gate keep confirmed. This meets the BOF criterion without requiring capacity/guard proof.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x47345c"
+          },
+          "seconds": 4.57
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 14.06,
+      "usages": [
+        {
+          "prompt_tokens": 2019,
+          "completion_tokens": 80,
+          "total_tokens": 2099
+        },
+        {
+          "prompt_tokens": 2940,
+          "completion_tokens": 354,
+          "total_tokens": 3294
+        }
+      ]
+    },
+    {
+      "name": "formSetFirewallCfg",
+      "truth": true,
+      "address": "0x4874d0",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "formSetFirewallCfg is a handler that reads request-derived firewallEn via websGetVar and passes it to strcpy with no length guard (unbounded_sink=true). The unbounded strcpy into a stack buffer satisfies the BOF criterion even though capacity_bytes is null for that chain; rule_gate decision is keep and no effective guard was shown.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4874d0"
+          },
+          "seconds": 3.5
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 15.85,
+      "usages": [
+        {
+          "prompt_tokens": 1692,
+          "completion_tokens": 46,
+          "total_tokens": 1738
+        },
+        {
+          "prompt_tokens": 2586,
+          "completion_tokens": 533,
+          "total_tokens": 3119
+        }
+      ]
+    },
+    {
+      "name": "fromSetWirelessRepeat",
+      "truth": true,
+      "address": "0x45d628",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "Handler fromSetWirelessRepeat (0x45d628) has a request-derived source websGetVar(wpapsk_crypto) reaching an unbounded strcpy sink (via uVar4) in helper FUN_0045bb10. Evidence card confirms unbounded_sink=true and overflow_support=unbounded_sink, satisfying the BOF criterion. No effective guard is shown.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x45d628"
+          },
+          "seconds": 4.39
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 32.79,
+      "usages": [
+        {
+          "prompt_tokens": 1309,
+          "completion_tokens": 147,
+          "total_tokens": 1456
+        },
+        {
+          "prompt_tokens": 2005,
+          "completion_tokens": 1476,
+          "total_tokens": 3481
+        }
+      ]
+    },
+    {
+      "name": "formSetPPTPServer",
+      "truth": true,
+      "address": "0x478690",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "formSetPPTPServer is an HTTP handler that passes request-derived parameters (websGetVar startIp/endIp) into sscanf with unbounded %[^.] and %s formats, then uses those parsed parts in sprintf with %s into a fixed 128-byte stack buffer. No effective length guard is shown; unbounded_sink=true is sufficient for the BOF criterion.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x478690"
+          },
+          "seconds": 3.08
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 14.6,
+      "usages": [
+        {
+          "prompt_tokens": 2625,
+          "completion_tokens": 52,
+          "total_tokens": 2677
+        },
+        {
+          "prompt_tokens": 3563,
+          "completion_tokens": 422,
+          "total_tokens": 3985
+        }
+      ]
+    },
+    {
+      "name": "R7WebsSecurityHandler",
+      "truth": false,
+      "address": "0x435150",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "R7WebsSecurityHandler is an HTTP handler whose request-derived websGetVar('password') value flows via iVar2 to an unbounded strcpy sink. The evidence card confirms unbounded_sink=true, overflow_support=unbounded_sink, and rule_gate decision=keep (confirmed). Guard scan shows only path/memcmp checks, no destination length guard. This satisfies the BOF criterion.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x435150"
+          },
+          "seconds": 4.13
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 12.35,
+      "usages": [
+        {
+          "prompt_tokens": 1165,
+          "completion_tokens": 89,
+          "total_tokens": 1254
+        },
+        {
+          "prompt_tokens": 1860,
+          "completion_tokens": 283,
+          "total_tokens": 2143
+        }
+      ]
+    },
+    {
+      "name": "formWifiBasicSet",
+      "truth": false,
+      "address": "0x4527bc",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "Evidence card confirms candidate formWifiBasicSet is an HTTP handler (entry_role handler) with a request-derived source: websGetVar(param_1,\"security_5g\",\"none\") flows to strcpy(auStack_310,iVar1) via helper FUN_00451784. The sink is unbounded (strcpy), overflow_support=unbounded_sink, which is sufficient for the BOF criterion even though destination capacity is unknown. No effective guard was shown. This meets the supported criteria.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4527bc"
+          },
+          "seconds": 3.7
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 11.77,
+      "usages": [
+        {
+          "prompt_tokens": 1165,
+          "completion_tokens": 69,
+          "total_tokens": 1234
+        },
+        {
+          "prompt_tokens": 1697,
+          "completion_tokens": 335,
+          "total_tokens": 2032
+        }
+      ]
+    },
+    {
+      "name": "FUN_0048c1d8",
+      "truth": false,
+      "address": "0x48c1d8",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "FUN_0048c1d8 is an HTTP handler; websGetVar(\"dips\") (request-derived) reaches an unbounded strcat sink via local_3c, meeting the BOF criterion (unbounded_sink=true). Rule gate decision is keep/confirmed. No effective guard shown in guard scan.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x48c1d8"
+          },
+          "seconds": 3.49
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 14.42,
+      "usages": [
+        {
+          "prompt_tokens": 1343,
+          "completion_tokens": 67,
+          "total_tokens": 1410
+        },
+        {
+          "prompt_tokens": 2061,
+          "completion_tokens": 450,
+          "total_tokens": 2511
+        }
+      ]
+    },
+    {
+      "name": "formSetDeviceName",
+      "truth": false,
+      "address": "0x4a56a4",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "Evidence card confirms formSetDeviceName is an HTTP handler with an external input source (websGetVar devName) that reaches set_device_name param_1 and is used in an unbounded sprintf ('%s;1', param_1). The unbounded_sink flag is true, which satisfies the BOF criterion even though capacity_bytes is null. No effective guard is shown.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4a56a4"
+          },
+          "seconds": 4.02
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 19.0,
+      "usages": [
+        {
+          "prompt_tokens": 2052,
+          "completion_tokens": 87,
+          "total_tokens": 2139
+        },
+        {
+          "prompt_tokens": 2942,
+          "completion_tokens": 540,
+          "total_tokens": 3482
+        }
+      ]
+    }
+  ]
+}

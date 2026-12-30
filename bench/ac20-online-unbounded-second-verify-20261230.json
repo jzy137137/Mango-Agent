@@ -1,0 +1,441 @@
+{
+  "schema": "online-unbounded-second-verify/1",
+  "summary": {
+    "n": 27,
+    "truth_n": 14,
+    "non_n": 13,
+    "truth_verified": 12,
+    "non_verified": 10,
+    "truth_rejected": [
+      "fromSetWifiGusetBasic",
+      "formSetRebootTimer"
+    ],
+    "non_rejected": [
+      "FUN_0048c1d8",
+      "fromSetIpMacBind",
+      "formWanParameterSetting"
+    ],
+    "tokens": 29076,
+    "seconds": 114.6,
+    "errors": [
+      "fromSetWifiGusetBasic",
+      "FUN_0048c1d8",
+      "fromSetIpMacBind",
+      "formWanParameterSetting"
+    ]
+  },
+  "rows": [
+    {
+      "name": "setSchedWifi",
+      "truth": true,
+      "confidence": "high",
+      "verified": true,
+      "reason": "setSchedWifi is identified as an HTTP handler, and the evidence shows request-derived websGetVar input (schedStartTime) flowing via uVar2/iVar6 into strcpy within setSchedWifi. The sink is marked unbounded_sink=true, satisfying the buffer-overflow criterion; capacity_bytes=null is not disqualifying.",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 1109,
+        "completion_tokens": 208,
+        "total_tokens": 1317
+      },
+      "seconds": 4.63,
+      "error": null
+    },
+    {
+      "name": "formSetFirewallCfg",
+      "truth": true,
+      "confidence": "high",
+      "verified": true,
+      "reason": "Candidate formSetFirewallCfg is a reachable HTTP handler. websGetVar('firewallEn') returns a request-derived value that flows to strcpy(&local_98, uVar1) within the handler itself, with unbounded_sink=true (strcpy) — sufficient overflow evidence. capacity_bytes=null does not undermine this since unbounded_sink is true. Additional sprintf chains into a 64-byte buffer exist as corroborating evidence.",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 1113,
+        "completion_tokens": 114,
+        "total_tokens": 1227
+      },
+      "seconds": 3.23,
+      "error": null
+    },
+    {
+      "name": "R7WebsSecurityHandler",
+      "truth": false,
+      "confidence": "medium",
+      "verified": true,
+      "reason": "Reachable HTTP handler R7WebsSecurityHandler: external input websGetVar(password) flows via iVar2 into strcpy(auStack_5ac, iVar2) with unbounded_sink=true, satisfying the BOF criterion. Evidence card shows a direct source-to-sink relation within the candidate handler, not a detached helper chain.",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 916,
+        "completion_tokens": 88,
+        "total_tokens": 1004
+      },
+      "seconds": 3.91,
+      "error": null
+    },
+    {
+      "name": "fromSetWifiGusetBasic",
+      "truth": true,
+      "confidence": "medium",
+      "verified": null,
+      "reason": "",
+      "missing": null,
+      "usage": {},
+      "seconds": 5.38,
+      "error": "RuntimeError: 模型输出被截断，请增加输出 token 限制或关闭思考模式"
+    },
+    {
+      "name": "formAddMacfilterRule",
+      "truth": false,
+      "confidence": "medium",
+      "verified": true,
+      "reason": "Candidate formAddMacfilterRule is an HTTP handler. Top chain shows request/external input via websGetVar param 'mac' reaching the candidate, and chain 1 shows GetValue-derived data flowing into an sscanf(\"%s\", ...) into a 128-byte auStack_dc buffer (unbounded_sink=true), which is sufficient overflow evidence per the criterion. Chain 2 additionally shows strncpy(0x80) into a 128-byte buffer with known capacity. Although chain 3's printf sink itself is not an overflow, the unbounded sscanf %s and ",
+      "missing": [
+        "guard_scan is empty, so runtime length/guard confirmation is absent, but not required",
+        "printf chain (top_chain 3) does not itself show an overflowable write; reliance is on the sscanf %s chain"
+      ],
+      "usage": {
+        "prompt_tokens": 1136,
+        "completion_tokens": 200,
+        "total_tokens": 1336
+      },
+      "seconds": 4.16,
+      "error": null
+    },
+    {
+      "name": "formDelMacfilterRule",
+      "truth": false,
+      "confidence": "medium",
+      "verified": true,
+      "reason": "Candidate formDelMacfilterRule is an HTTP handler (address 0x46f094). The evidence shows a request-derived value reaching a sink: GetValue configuration source flows via auStack_1d8 into sscanf(...,\"%s\",&local_58) in attributed helper FUN_0046fd94, with unbounded_sink=true (sscanf %s) and a 256-byte stack buffer memset to 0x100; the snippet also shows snprintf building 'macfilter.%s.list%d' from a parameter, linking the handler's mac parameter to the same helper path. Although capacity_bytes is ",
+      "missing": [
+        "explicit confirmation that the handler directly calls FUN_0046fd94 with the request-derived buffer",
+        "concrete length/guard analysis of the sscanf %s write into the 256-byte auStack_1d8"
+      ],
+      "usage": {
+        "prompt_tokens": 1125,
+        "completion_tokens": 231,
+        "total_tokens": 1356
+      },
+      "seconds": 4.44,
+      "error": null
+    },
+    {
+      "name": "GetParentControlInfo",
+      "truth": true,
+      "confidence": "medium",
+      "verified": true,
+      "reason": "Candidate is a handler (entry_role=handler, address 0x47345c) with 9 chains. Top chain shows websGetVar(param_1,\"mac\") assigned to uVar2 then passed directly into strcpy(puVar3 + 2, uVar2) within GetParentControlInfo, with unbounded_sink=true and overflow_evidence=unbounded_sink. Rule gate keeps 8 chains confirmed. This satisfies request-derived source -> buffer-write sink in the candidate; no runtime bound proof needed.",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 1139,
+        "completion_tokens": 128,
+        "total_tokens": 1267
+      },
+      "seconds": 3.43,
+      "error": null
+    },
+    {
+      "name": "formSetParentControlEnable",
+      "truth": false,
+      "confidence": "medium",
+      "verified": true,
+      "reason": "Candidate formSetParentControlEnable is an HTTP handler (entry_role=handler) at 0x47760c. The evidence shows a request-derived value reaching the handler's own stack buffer via sscanf: acStack_880 is a 1024-byte buffer (memset 0x400) and sscanf format \"%d;%d;%[^;];%s\" includes an unbounded %s whose destination is in the same 1024-byte stack frame, with unbounded_sink=true and capacity known. Even though some sprintf chains are not unbounded, the sscanf %s chain itself satisfies the BOF criterion",
+      "missing": [
+        "length_expression for the sscanf %s source so exact overflow margin is not shown",
+        "guard facts absent, though guard_scan empty is not proof"
+      ],
+      "usage": {
+        "prompt_tokens": 1131,
+        "completion_tokens": 224,
+        "total_tokens": 1355
+      },
+      "seconds": 4.9,
+      "error": null
+    },
+    {
+      "name": "setSmartPowerManagement",
+      "truth": true,
+      "confidence": "high",
+      "verified": true,
+      "reason": "The candidate setSmartPowerManagement is an HTTP handler (entry_role=handler). The evidence shows request-derived input from websGetVar(\"time\") flowing into sscanf with unbounded %s/%[...] conversions and into sprintf(\"%s:%s\", ...) writes to 128-byte stack buffers, all within the candidate itself. The evidence card marks unbounded_sink=true and capacity_known=true, satisfying the buffer-overflow criterion; no runtime exploit is asserted.",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 1141,
+        "completion_tokens": 240,
+        "total_tokens": 1381
+      },
+      "seconds": 4.06,
+      "error": null
+    },
+    {
+      "name": "formSetQosBand",
+      "truth": false,
+      "confidence": "medium",
+      "verified": true,
+      "reason": "Candidate formSetQosBand is a handler. Top chains show request-derived websGetVar('list') reaching strcpy/sscanf sinks in attributed helper set_qosMib_list with unbounded_sink=true and destination capacity 256 bytes, and a GetValue-derived value reaching strcpy in the handler itself, with overflow evidence unbounded_sink. This satisfies source->sink and overflow criteria; runtime proof not required.",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 1088,
+        "completion_tokens": 105,
+        "total_tokens": 1193
+      },
+      "seconds": 2.94,
+      "error": null
+    },
+    {
+      "name": "form_fast_setting_wifi_set",
+      "truth": true,
+      "confidence": "medium",
+      "verified": true,
+      "reason": "The candidate is an HTTP handler (entry_role=handler). The evidence shows request-derived input from websGetVar(\"timeZone\") reaching an attributed helper FUN_00441f30, where it is parsed with sscanf(\"%[^:]:%s\", ...) into a 4-byte stack buffer auStack_c and then copied with strcpy(&local_14, auStack_c). The card marks unbounded_sink=true and capacity_known=true, satisfying the buffer-overflow evidence criterion. This supports the finding without proving a confirmed exploit.",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 1104,
+        "completion_tokens": 276,
+        "total_tokens": 1380
+      },
+      "seconds": 5.32,
+      "error": null
+    },
+    {
+      "name": "fromAdvSetMacMtuWan",
+      "truth": true,
+      "confidence": "medium",
+      "verified": true,
+      "reason": "Candidate fromAdvSetMacMtuWan is a handler; evidence shows websGetVar-sourced request parameter wanMTU reaching strcpy in the attributed helper FUN_0044c7a8 with unbounded_sink=true (strcpy writes into param_3+0x10/+0x18/+0x24), satisfying the source-to-sink/BOF criterion even though capacity_bytes is null.",
+      "missing": null,
+      "usage": {
+        "prompt_tokens": 1155,
+        "completion_tokens": 97,
+        "total_tokens": 1252
+      },
+      "seconds": 2.64,
+      "error": null
+    },
+    {
+      "name": "formWifiBasicSet",
+      "truth": false,
+      "confidence": "high",
+      "verified": true,
+      "reason": "formWifiBasicSet is identified as a reachable HTTP handler. The evidence card shows request-derived input from websGetVar(\"security_5g\") flowing via iVar1 into strcpy in attributed helper FUN_00451784, writing into a 256-byte stack buffer auStack_310. The sink is marked unbounded_sink=true, which satisfies the buffer-overflow criterion without needing a known capacity value. This supports the finding but does not by itself confirm an exploit.",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 729,
+        "completion_tokens": 333,
+        "total_tokens": 1062
+      },
+      "seconds": 3.94,
+      "error": null
+    },
+    {
+      "name": "fromSetWirelessRepeat",
+      "truth": true,
+      "confidence": "medium",
+      "verified": true,
+      "reason": "Candidate fromSetWirelessRepeat is a reachable HTTP handler. Chain 1 traces request-derived websGetVar param 'wpapsk_crypto' via uVar4 into strcpy with unbounded_sink=true (destination auStack_1c only 20 bytes), satisfying the BOF criterion. Chain 2 is a bounded sprintf into a 256-byte buffer using a constant/local value, which is not itself overflow evidence, but chain 1 suffices. Note the sink is in attributed helper FUN_0045bb10; the snippet shows the helper copying uVar4. Capacity is null bu",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 915,
+        "completion_tokens": 158,
+        "total_tokens": 1073
+      },
+      "seconds": 4.2,
+      "error": null
+    },
+    {
+      "name": "saveParentControlInfo",
+      "truth": true,
+      "confidence": "high",
+      "verified": true,
+      "reason": "saveParentControlInfo is an HTTP handler that reads request parameter deviceId via websGetVar and passes it to strcpy in the handler itself and in helper get_parentControl_list_Info; evidence shows unbounded_sink=true and sink is a memory write, so source->sink chain is supported.",
+      "missing": [
+        "destination buffer capacity not shown",
+        "no exact length/bounds analysis of the strcpy destination offsets"
+      ],
+      "usage": {
+        "prompt_tokens": 1126,
+        "completion_tokens": 97,
+        "total_tokens": 1223
+      },
+      "seconds": 3.4,
+      "error": null
+    },
+    {
+      "name": "formSetPPTPServer",
+      "truth": true,
+      "confidence": "high",
+      "verified": true,
+      "reason": "Candidate is an HTTP handler (formSetPPTPServer). Chains show request-derived websGetVar values (startIp/endIp) flowing into helper FUN_00478164, reaching sscanf with %s (unbounded_sink=true) and sprintf %s into a 128-byte destination. This satisfies the BOF criterion: source->sink/helper relation is shown and unbounded_sink=true, so capacity_bytes=null on sscanf chains is not grounds to reject.",
+      "missing": [
+        "No guard-scan lines confirming absence of bounds checks in the handler; runtime length limits are unproven but not required."
+      ],
+      "usage": {
+        "prompt_tokens": 1158,
+        "completion_tokens": 142,
+        "total_tokens": 1300
+      },
+      "seconds": 3.67,
+      "error": null
+    },
+    {
+      "name": "formSetPPTPUserList",
+      "truth": true,
+      "confidence": "medium",
+      "verified": true,
+      "reason": "Reachable handler formSetPPTPUserList receives websGetVar external input (param 'list') which flows via pcVar1 into helper set_pptpuser_list, reaching an unbounded sprintf sink (unbounded_sink=true). The evidence card also documents a strncpy destination of 511 bytes with length 0x200 (512), so the write can exceed capacity. Capacity null on the first chain is irrelevant since unbounded_sink is true and other top chains provide known capacity.",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 1161,
+        "completion_tokens": 119,
+        "total_tokens": 1280
+      },
+      "seconds": 2.75,
+      "error": null
+    },
+    {
+      "name": "formSetVirtualSer",
+      "truth": false,
+      "confidence": "high",
+      "verified": true,
+      "reason": "formSetVirtualSer is an HTTP handler, and the evidence shows request-derived websGetVar input (param 'list') reaching save_virtualser_data, where it is passed to sscanf with an unbounded %s conversion and to sprintf into a 256-byte buffer. The brief marks unbounded_sink=true and capacity_known=true, satisfying the buffer-overflow criterion.",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 1130,
+        "completion_tokens": 303,
+        "total_tokens": 1433
+      },
+      "seconds": 4.84,
+      "error": null
+    },
+    {
+      "name": "fromSetRouteStatic",
+      "truth": true,
+      "confidence": "high",
+      "verified": true,
+      "reason": "fromSetRouteStatic is marked as a handler, and the evidence shows a websGetVar request-derived value (param 'list') flowing via local_698 into save_staticroute_data's sscanf with an unbounded %s conversion, with unbounded_sink=true. Additional chains reach unbounded sprintf sinks into known 256-byte stack buffers, so the source-to-sink and overflow criteria are satisfied without needing runtime proof.",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 1098,
+        "completion_tokens": 668,
+        "total_tokens": 1766
+      },
+      "seconds": 6.34,
+      "error": null
+    },
+    {
+      "name": "FUN_0048c1d8",
+      "truth": false,
+      "confidence": "medium",
+      "verified": null,
+      "reason": "",
+      "missing": null,
+      "usage": {},
+      "seconds": 5.81,
+      "error": "RuntimeError: 模型输出被截断，请增加输出 token 限制或关闭思考模式"
+    },
+    {
+      "name": "fromSetIpMacBind",
+      "truth": false,
+      "confidence": "medium",
+      "verified": null,
+      "reason": "",
+      "missing": null,
+      "usage": {},
+      "seconds": 5.78,
+      "error": "RuntimeError: 模型输出被截断，请增加输出 token 限制或关闭思考模式"
+    },
+    {
+      "name": "DownloadFlash",
+      "truth": false,
+      "confidence": "medium",
+      "verified": true,
+      "reason": "Candidate DownloadFlash is an HTTP handler at 0x49575c; the single top chain ties request/input-derived fgets data through iVar2 into strcpy in attributed helper upload_all_flash. The sink is unbounded (strcpy) and the destination buffer acStack_168 is declared 319 bytes, with copied data coming from acStack_29 (33 bytes) via acStack_29+1; unbounded_sink=true plus capacity_known satisfy the BOF criterion. No guard evidence lines are shown, and sink/helper is clearly related to the candidate.",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 757,
+        "completion_tokens": 140,
+        "total_tokens": 897
+      },
+      "seconds": 3.7,
+      "error": null
+    },
+    {
+      "name": "formSetDeviceName",
+      "truth": false,
+      "confidence": "medium",
+      "verified": true,
+      "reason": "formSetDeviceName is a reachable HTTP handler; evidence shows websGetVar(devName) reaching set_device_name(param_1), which builds commands/strings via sprintf with unbounded %s writes (unbounded_sink=true). The source-to-sink/helper chain is present and the BOF criterion is met by unbounded_sink, independent of capacity_bytes being null.",
+      "missing": [
+        "Explicit decompiled snippet tying devName directly into set_device_name's sprintf destination buffers and their sizes is limited; helper attribution is by name/param, not full call-site proof.",
+        "No guard-scan lines provided; runtime length/auth checks not required but would raise confidence."
+      ],
+      "usage": {
+        "prompt_tokens": 1106,
+        "completion_tokens": 152,
+        "total_tokens": 1258
+      },
+      "seconds": 4.37,
+      "error": null
+    },
+    {
+      "name": "formWanParameterSetting",
+      "truth": false,
+      "confidence": "high",
+      "verified": null,
+      "reason": "",
+      "missing": null,
+      "usage": {},
+      "seconds": 5.77,
+      "error": "RuntimeError: 模型输出被截断，请增加输出 token 限制或关闭思考模式"
+    },
+    {
+      "name": "formSetMacFilterCfg",
+      "truth": false,
+      "confidence": "medium",
+      "verified": true,
+      "reason": "Candidate formSetMacFilterCfg is an HTTP handler (entry_role=handler, address 0x468f10). Evidence shows request-derived source websGetVar (deviceList) reaching strcpy sinks in attributed helper FUN_0046bc10 via param_1/param_2/puVar1, with unbounded_sink=true satisfying the BOF criterion; capacity_bytes=null is not disqualifying per criteria.",
+      "missing": [
+        "Explicit decompiled trace linking handler 0x468f10 call sites to websGetVar and FUN_0046bc10 beyond the summary snippets",
+        "Concrete destination buffer sizes in FUN_0046bc10 to quantify overflow beyond unbounded strcpy"
+      ],
+      "usage": {
+        "prompt_tokens": 1058,
+        "completion_tokens": 155,
+        "total_tokens": 1213
+      },
+      "seconds": 3.77,
+      "error": null
+    },
+    {
+      "name": "fromSetSysTime",
+      "truth": true,
+      "confidence": "medium",
+      "verified": true,
+      "reason": "Candidate fromSetSysTime (0x496834) is an HTTP handler. Evidence shows request-derived input from websGetVar(\"timeZone\") reaching unbounded sinks strcpy and sscanf %[^:]:%s in attributed helper FUN_004960c4, both flagged unbounded_sink=true. This satisfies the source->sink/helper and overflow criteria without needing capacity_bytes.",
+      "missing": [],
+      "usage": {
+        "prompt_tokens": 1111,
+        "completion_tokens": 99,
+        "total_tokens": 1210
+      },
+      "seconds": 3.33,
+      "error": null
+    },
+    {
+      "name": "formSetRebootTimer",
+      "truth": true,
+      "confidence": "high",
+      "verified": false,
+      "reason": "The sink sprintf builds \"%d%d:%d\" from integer locals (local_18/10, local_18%10, local_14) into an 8-byte buffer. The inputs are numeric and the format width is bounded by integer magnitudes, so the write cannot realistically exceed 8 bytes. The brief lists unbounded_sink=false and overflow_support is only capacity_known with an empty length_expression and no stated reason the write could exceed capacity. Additionally, the sprintf happens in helper FUN_00497114, not the handler, and no argument/",
+      "missing": [
+        "a reason the write can exceed the 8-byte capacity (e.g., unbounded %s format or attacker-controlled large integer values)",
+        "explicit source-to-local transformation linking websGetVar rebootTime string to local_18/local_14"
+      ],
+      "usage": {
+        "prompt_tokens": 1084,
+        "completion_tokens": 209,
+        "total_tokens": 1293
+      },
+      "seconds": 3.92,
+      "error": null
+    }
+  ]
+}

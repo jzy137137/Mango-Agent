@@ -222,6 +222,10 @@ def main():
     cfg = json.loads((ROOT / 'config.ghidra.ac20.json').read_text(encoding='utf-8-sig'))
     ida = agent.create_ida(cfg)
     online_cfg = cfg if backend == 'online' else None
+    if backend == 'online' and os.environ.get('PROBE_MODEL'):
+        online_cfg['llm_model'] = os.environ['PROBE_MODEL']
+    if backend == 'online' and os.environ.get('PROBE_THINKING') == '1':
+        online_cfg.setdefault('llm_options', {})['thinking'] = {'type': 'enabled'}
     rows = []
     for name in names:
         r = by[name]
@@ -351,8 +355,9 @@ def main():
                             for x in rows for u in x['usages']),
     }
     suffix = ('-' + tag) if tag else ''
-    out = ('ac20-local-nudged-loop-probe' + suffix + '-all30-20261227.json' if all_cases
-           else 'ac20-local-nudged-loop-probe' + suffix + '-20261227.json')
+    date_tag = os.environ.get('PROBE_DATE') or time.strftime('%Y%m%d')
+    out = ('ac20-local-nudged-loop-probe' + suffix + '-all30-' + date_tag + '.json' if all_cases
+           else 'ac20-local-nudged-loop-probe' + suffix + '-' + date_tag + '.json')
     (ROOT / 'bench' / out).write_text(json.dumps({'schema': 'local-nudged-loop-probe/1', 'summary': summary, 'rows': rows}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 
