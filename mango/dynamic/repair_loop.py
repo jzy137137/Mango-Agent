@@ -1050,7 +1050,8 @@ class AutoRepairLoop:
             if (init_probe and not self._init_intervention_applied
                     and round_no + 1 < self.max_rounds):
                 steps = deterministic_init_steps(
-                    init_probe.get("blockers") or [], adapter)
+                    init_probe.get("blockers") or [], adapter,
+                    rootfs=self.rootfs, limit=4)
                 if steps:
                     fallback, meta = apply_probe_critical_steps(adapter, steps)
                     if meta.get("applied"):
@@ -1059,7 +1060,7 @@ class AutoRepairLoop:
                             **meta,
                             "source": "init_runtime.blockers",
                             "steps": steps,
-                            "note": ("deterministic device placeholder "
+                            "note": ("deterministic device/dependency replay "
                                      "attempted before the next LLM repair"),
                         }
                         self.log(

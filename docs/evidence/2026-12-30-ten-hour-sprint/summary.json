@@ -541,20 +541,57 @@
       "not_strict": true,
       "not_new_vulnerability": true,
       "not_full_branch_table": true
+    },
+    "firmwell_elf_dependency_replay": {
+      "status": "real_verified",
+      "real_audits": {
+        "m32": {
+          "target": "/usr/bin/httpd",
+          "inspected_elf_nodes": 13,
+          "missing": 0,
+          "unresolved": 0
+        },
+        "dir615": {
+          "target": "/sbin/httpd",
+          "inspected_elf_nodes": 10,
+          "missing": 0,
+          "unresolved": 0
+        }
+      },
+      "controlled_replay": {
+        "rootfs": "temporary DIR-615 rootfs copy",
+        "moved_library": "/lib/libnvram.so -> /opt/lib/libnvram.so",
+        "audit_missing": {
+          "name": "libnvram.so",
+          "expected": "/lib/libnvram.so",
+          "alternatives": [
+            "/opt/lib/libnvram.so"
+          ]
+        },
+        "generated_step": "symlink /lib/libnvram.so -> /opt/lib/libnvram.so",
+        "qemu_before_rc": 16,
+        "qemu_before_error": "/sbin/httpd: can't load library 'libnvram.so'",
+        "qemu_after_rc": 124,
+        "qemu_after_loader_error": false
+      },
+      "init_blocker_replay_integrated": true,
+      "not_complete_dependency_graph": true,
+      "not_service_acceptance": true,
+      "not_natural_firmware_defect": true
     }
   },
   "tests": {
     "windows_full": {
-      "ran": 900,
+      "ran": 905,
       "result": "OK",
       "skipped": 8,
-      "log": "docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round37.log"
+      "log": "docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round38.log"
     },
     "vm_full": {
-      "ran": 900,
+      "ran": 905,
       "result": "OK",
       "skipped": 2,
-      "log": "docs/evidence/2026-12-30-ten-hour-sprint/vm-full-tests-round37.log"
+      "log": "docs/evidence/2026-12-30-ten-hour-sprint/vm-full-tests-round38.log"
     },
     "vm_targeted_historical": {
       "ran": 216,
@@ -608,6 +645,10 @@
     "edge_coverage": "docs/evidence/2026-12-30-edge-coverage/",
     "edge_coverage_report": "docs/2026-12-30-Edge-Coverage-Parser-And-Corpus.md",
     "windows_full_tests_round37": "docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round37.log",
-    "vm_full_tests_round37": "docs/evidence/2026-12-30-ten-hour-sprint/vm-full-tests-round37.log"
+    "vm_full_tests_round37": "docs/evidence/2026-12-30-ten-hour-sprint/vm-full-tests-round37.log",
+    "firmwell_elf_dependencies": "docs/evidence/2026-12-30-firmwell-elf-dependencies/",
+    "firmwell_elf_dependencies_report": "docs/2026-12-30-Firmwell-ELF-Dependency-Replay.md",
+    "windows_full_tests_round38": "docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round38.log",
+    "vm_full_tests_round38": "docs/evidence/2026-12-30-ten-hour-sprint/vm-full-tests-round38.log"
   }
 }

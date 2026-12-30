@@ -275,13 +275,14 @@ def suggest_init_interventions(blockers: list[dict]) -> list[dict]:
 
 
 def deterministic_init_steps(blockers: list[dict], adapter=None,
-                             *, limit: int = 1) -> list[dict]:
+                             *, rootfs=None, limit: int = 1) -> list[dict]:
     """Return one safe, reversible user-space step for an init blocker.
 
-    Only device placeholders under ``/dev/mtd*`` and ``/dev/mf_*`` are
-    generated automatically.  They are the categories where a zero-byte file
-    is an established rehosting shim and not a guessed credential/config
-    fix.  Everything else stays a prompt candidate.
+    Device placeholders under ``/dev/mtd*`` and ``/dev/mf_*`` are generated
+    automatically.  When ``rootfs`` is supplied, missing loader/library
+    blockers are also resolved by a symlink to an existing copy inside the
+    same rootfs.  No host library of another architecture is copied and no
+    missing library is invented.  Everything else stays a prompt candidate.
     """
     existing = set()
     for action in (adapter or {}).get("actions") or []:
@@ -292,23 +293,49 @@ def deterministic_init_steps(blockers: list[dict], adapter=None,
                 continue
             if step.get("kind") not in ("write_text", "copy_file",
                                          "copy_host_file"):
+                if step.get("kind") == "symlink":
+                    link = (step.get("args") or {}).get("link")
+                    if link:
+                        existing.add(str(link))
                 continue
             path = (step.get("args") or {}).get("path")
             if path:
                 existing.add(str(path))
     out = []
     for item in blockers or []:
-        if item.get("kind") != "missing_path":
-            continue
         path = str(item.get("resource") or "")
-        if not path.startswith(("/dev/mtd", "/dev/mf_")):
+        if item.get("kind") == "missing_path":
+            if not path.startswith(("/dev/mtd", "/dev/mf_")):
+                if not rootfs or ".so" not in path.rsplit("/", 1)[-1]:
+                    continue
+            else:
+                if ".." in path.split("/") or path in existing:
+                    continue
+                out.append({
+                    "kind": "write_text",
+                    "args": {"path": path, "text": ""},
+                })
+                existing.add(path)
+                if len(out) >= limit:
+                    break
+                continue
+        elif item.get("kind") != "missing_loader":
+            continue
+        if not rootfs:
             continue
         if ".." in path.split("/") or path in existing:
             continue
-        out.append({
-            "kind": "write_text",
-            "args": {"path": path, "text": ""},
-        })
+        from mango.dynamic import elf_dependencies
+        steps = elf_dependencies.missing_dependency_steps(
+            rootfs, [path], limit=max(1, int(limit) - len(out)))
+        for step in steps:
+            link = str((step.get("args") or {}).get("link") or "")
+            if not link or link in existing:
+                continue
+            out.append(step)
+            existing.add(link)
+            if len(out) >= limit:
+                break
         if len(out) >= limit:
             break
     return out

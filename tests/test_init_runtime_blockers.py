@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 from mango.dynamic.init_runtime_blockers import (
     deterministic_init_steps, extract_init_runtime_blockers,
@@ -130,6 +132,27 @@ class TestInitRuntimeBlockers(unittest.TestCase):
         self.assertEqual(deterministic_init_steps(blockers, existing), [
             {"kind": "write_text",
              "args": {"path": "/dev/mf_dev", "text": ""}}])
+
+    def test_missing_loader_resolves_symlink_to_rootfs_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "opt/lib").mkdir(parents=True)
+            (root / "opt/lib/ld-uClibc.so.0").write_bytes(b"ELF")
+            blockers = [{
+                "kind": "missing_loader",
+                "resource": "/lib/ld-uClibc.so.0",
+                "roadblock": "missing_library",
+            }]
+            steps = deterministic_init_steps(
+                blockers, {"actions": []}, rootfs=root)
+            self.assertEqual(steps, [{
+                "kind": "symlink",
+                "args": {"link": "/lib/ld-uClibc.so.0",
+                         "target": "/opt/lib/ld-uClibc.so.0"},
+            }])
+            existing = {"actions": [{"name": "start", "steps": [steps[0]]}]}
+            self.assertEqual(deterministic_init_steps(
+                blockers, existing, rootfs=root), [])
 
 
 if __name__ == "__main__":

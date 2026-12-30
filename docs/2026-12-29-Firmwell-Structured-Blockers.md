@@ -142,3 +142,21 @@ qemu-system/参考板或专门设备层。
 下一轮应优先把 blocker 与 runtime_probe 的确定性候选合并，尝试一个可回滚的
 单点 user-space 干预并复验；对于 tier B，明确切换到整机/参考板路线，而不是
 继续堆 adapter 步骤。
+
+## 后续更新（Round 38，2026-12-30）
+
+`missing_loader` / `missing_library` 不再只有分类：
+
+- 新增纯 Python ELF interpreter/DT_NEEDED 依赖闭包审计
+  (`mango/dynamic/elf_dependencies.py`)；
+- 当所需库存在于同一 rootfs 的其他目录时，`deterministic_init_steps` 可生成
+  symlink replay 步骤，并由 `repair_loop` 传入 rootfs/limit 自动尝试；
+- 真实 M32/DIR-615 rootfs 闭包审计均为 0 missing；受控把 DIR-615 的
+  `libnvram.so` 移到 `/opt/lib` 后，真实 qemu loader 从
+  `can't load library`（rc=16）变为加载后运行到 timeout（rc=124），
+  loader 报错消失；
+- 仍不覆盖 RPATH/RUNPATH、`ld.so.cache`、`LD_PRELOAD`、dlopen 插件、真正
+  缺失库的跨 rootfs 注入，也没有真实 LLM repair loop 的天然缺库案例。
+
+详见 `docs/2026-12-30-Firmwell-ELF-Dependency-Replay.md` 与
+`docs/evidence/2026-12-30-firmwell-elf-dependencies/`。

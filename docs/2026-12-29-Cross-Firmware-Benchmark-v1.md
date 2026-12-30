@@ -54,7 +54,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 |---|---|
 | Round 25 最终（非 strict） | 第二次完整串行运行 **21/22（95.45%）**，6 个 case 均在本次首轮完成（仅漏 `sub_40f700`）；同代码首次完整运行 16/22，DIR-816L 0/6 no-listener，单 case 重跑 5/6 的合并结果为 21/22。首次 flake 保留披露。DIR-615、DIR-816L、Edimax 的记录仍有 support profile |
 | 最终代码 6 case 复验（Round 36） | 在 guard-field corpus 与内部 NVRAM 改动之后用最终代码重跑：**21/22（95.45%）**，无 per-case retry；DIR-816L 171.2s 未复现 no-listener，仅漏 `sub_40f700`；sum(case elapsed)=754.3s。非 strict，DIR-615/DIR-816L/Edimax 仍用 support profile |
-| 全量测试（Round 37 最终） | Windows `Ran 900 tests / OK (skipped=8)`（设置 `MANGO_AC20_BINARY`）；VM 全量 `Ran 900 tests / OK (skipped=2)`（补齐测试映射/plugins/launcher/config.json 后 full discover；Windows-only DPAPI 测试在 Linux skip） |
+| 全量测试（Round 38 最终） | Windows `Ran 905 tests / OK (skipped=8)`（设置 `MANGO_AC20_BINARY`）；VM 全量 `Ran 905 tests / OK (skipped=2)`（补齐测试映射/plugins/launcher/config.json 后 full discover；Windows-only DPAPI 测试在 Linux skip） |
 | tier B 参考板控制 | TinyEMU RV64 真实启动 2/2，三阶段均 verified；两次运行 conditions digest 相同，execution_id 不同 |
 | AC15 strict wait 控制 | v4 最终 adapter 在干净副本上 30s/60s 仍在 `wait_port` 失败；cfmd 反复 segv/reboot；无新 accepted/dynamic verdict |
 | AC15 NVRAM runtime 注入 | 仅 shim/NVRAM 数据/LD_PRELOAD 为 runtime-assisted；三变体中只有 shim+非空 NVRAM 数据 accepted（1.96s），不是 strict profile-less |
@@ -74,6 +74,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | AC15 corpus seed 搜索 / field-guard coverage positive | 64/200/512/1024/2048B 五个 seed 均 positive=false（generations [1,2]，corpus 2–3）；最终代码 field_guard 在 chain 3/4 均命中 crash positive（1949 PCs，+41，10.0s） | 源字段-only corpus 未找到 positive；field_guard coverage positive 已复验；仍为 runtime-assisted |
 | AC15 guard-field / 多字段 corpus positive | 同 seed A/B：guard limit=0 时 36 次尝试、两代、positive=false；limit=8 时 generation 1 第一个 guard-field 候选 crash（1949 PCs，+41，SIGSEGV，5.4s） | runtime-assisted，非 strict；corpus 路径可命中，但与既有 field-guard crash 同类，不是新漏洞发现 |
 | FirmAgent edge coverage（Round 37） | 真实 trace：732 PCs / 893 edges；AC15 guard-field corpus base 1918 PCs / 2794 edges，crash 1949 PCs / 2844 edges，+41 PCs / +71 new edges，positive=true，5.4s | edge 是 QEMU trace 连续 PC transition proxy，不是完整 branch table；runtime-assisted，非 strict，不是新漏洞 |
+| Firmwell ELF 依赖审计/重放（Round 38） | 纯 Python ELF interpreter/DT_NEEDED 闭包；M32 13 ELF nodes、DIR-615 10 ELF nodes 均 0 missing；受控移库 `/opt/lib/libnvram.so` 后真实 qemu rc 16→加载成功运行，loader 报错消失 | 仅在同一 rootfs 有同名库时生成 symlink，不复制 host 库/不伪造缺失库；不是服务验收或漏洞结论 |
 | ASUS RT-AX86U Pro strict 动态只读验收（adapter 复用） | 1 dynamic record / 1 positive（`sub_8BCC0`，`dynamic_crash=1`）；control 与 crash 请求 identity 2/2 verified；`service_identity_gate=true`、`runtime_assisted=false`、support/runtime profile 与 auto hints 全关；adapter 复用此前 blind accepted，非 fresh discovery；无 truth |
 
 证据：`docs/2026-12-30-Six-Case-Final-Round25.md`（Round 25；含首次 16/22、
@@ -595,10 +596,10 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
   保留披露；
 - DIR-615、DIR-816L、Edimax 仍有 support profile，故两次运行都不是 strict
   profile-less；
-- Windows 全量 `Ran 900 tests / OK (skipped=8)`；VM 全量
-  `Ran 900 tests / OK (skipped=2)`；日志见
-  `docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round37.log`、
-  `.../vm-full-tests-round37.log`。
+- Windows 全量 `Ran 905 tests / OK (skipped=8)`；VM 全量
+  `Ran 905 tests / OK (skipped=2)`；日志见
+  `docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round38.log`、
+  `.../vm-full-tests-round38.log`。
 
 详见 `docs/2026-12-30-Six-Case-Final-Round25.md`。
 
@@ -659,8 +660,8 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
 - 新增测试验证：不同配置 digest 不同且 compare 为 `conditions_differ`；
   显式缺失值进入 missing 且 compare 为 `unknown_conditions`；runner/pipeline
   透传四个值；
-- 最终测试 Windows `Ran 900 tests / OK (skipped=8)`、VM
-  `Ran 900 tests / OK (skipped=2)`；
+- 最终测试 Windows `Ran 905 tests / OK (skipped=8)`、VM
+  `Ran 905 tests / OK (skipped=2)`；
 - SSH 的 `init_probe.wrapper_timeout` 已作为 SSH-only 字段进入 canonical；
   `capture_log` 当前不是独立可配置参数，未进入 canonical。详见
   `docs/2026-12-30-Conditions-InitProbe-Equivalence.md`。
@@ -733,8 +734,8 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
 - 这是 runtime-assisted（shim/NVRAM/cfmd）的 guard-field corpus positive，
   不是 strict，也不是新漏洞发现；与 Round 33 `field_guard` 阶段命中同类；
 - 新增 3 个 request_fuzzer 测试后当时 Windows/VM 全量为 **888 tests OK**；
-  Round 35 为 **894 tests OK**，Round 36 为 **897 tests OK**，Round 37 当前
-  基线为 **900 tests OK**；
+  Round 35 为 **894 tests OK**，Round 36 为 **897 tests OK**，Round 37 为
+  **900 tests OK**，Round 38 当前基线为 **905 tests OK**；
 - 详见 `docs/2026-12-30-AC15-Guard-Field-Corpus-Positive.md` 和
   `docs/evidence/2026-12-30-guard-field-corpus/`。
 
@@ -771,7 +772,8 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
   复用 accepted adapter；MAC 为合成占位；没有 fresh LLM discovery、truth 或
   precision 结论；
 - 新增 6 个测试后当时 Windows/VM 全量为 **894 tests OK**；Round 36 为
-  **897 tests OK**，Round 37 当前基线为 **900 tests OK**；
+  **897 tests OK**，Round 37 为 **900 tests OK**，Round 38 当前基线为
+  **905 tests OK**；
 - 详见 `docs/2026-12-30-AC15-Internal-NVRAM-Generation.md` 和
   `docs/evidence/2026-12-30-internal-nvram-macs/`，键级实验见
   `docs/evidence/2026-12-30-internal-nvram-vlan/`。
@@ -789,7 +791,7 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
   但 path 缺失也报 missing；legacy 结果保持 unknown；
 - 新增 3 个测试（两个条件测试 + 一个 dynamic 转发测试），并扩展
   runner/pipeline/CLI 测试；Round 36 时 Windows/VM 全量为 **897 tests OK**，
-  Round 37 当前基线为 **900 tests OK**；
+  Round 37 为 **900 tests OK**，Round 38 当前基线为 **905 tests OK**；
 - 详见 `docs/2026-12-30-CaptureLog-Condition-Equivalence.md`。
 
 ### 最终代码 6 case
@@ -822,9 +824,32 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
 - 这是 QEMU exec trace 的 block-transition 代理，不是完整 branch table/
   compiler edge coverage，也不是 taint proof；与 Round 34 同一真实 crash，
   不是新漏洞或 truth/precision 结论；
-- 新增 3 个测试后 Windows/VM 全量均为 **900 tests OK**；
+- 新增 3 个测试后当时 Windows/VM 全量为 **900 tests OK**；Round 38 当前
+  基线为 **905 tests OK**；
 - 详见 `docs/2026-12-30-Edge-Coverage-Parser-And-Corpus.md` 与
   `docs/evidence/2026-12-30-edge-coverage/`。
+
+## 2026-12-30 Round 38：Firmwell ELF 依赖审计与内部 symlink replay
+
+- 新增 `mango/dynamic/elf_dependencies.py`：纯 Python 解析 32/64-bit、
+  little/big-endian ELF 的 `PT_INTERP` 与 `DT_NEEDED`，递归遍历 rootfs 内
+  依赖闭包；标准搜索目录找不到时按 basename 检查 rootfs 内候选；
+- `missing_dependency_steps` 只在同一 rootfs 存在同名库时生成 symlink 步骤，
+  不复制 host 不同架构库，不伪造缺失库；
+- `deterministic_init_steps` 接受 `rootfs`，处理 `missing_loader` 及名称含
+  `.so` 的 `missing_path` blocker；`repair_loop` 传入 `rootfs` 并允许一次
+  最多 4 个 deterministic init steps；
+- 真实 M32 `/usr/bin/httpd` 闭包：13 个 ELF 节点、0 missing、0 unresolved；
+  DIR-615 `/sbin/httpd` 闭包：10 个 ELF 节点、0 missing、0 unresolved；
+- 受控真实 qemu 重放：把 DIR-615 rootfs 的 `libnvram.so` 移到 `/opt/lib`，
+  审计发现 `/lib/libnvram.so` 缺失、alternative `/opt/lib/libnvram.so`；
+  应用 symlink 前 qemu rc=16 且报 `can't load library 'libnvram.so'`，应用后
+  rc=124（运行到 3s timeout），loader 报错消失；
+- 仍不覆盖 RPATH/RUNPATH、ld.so.cache、LD_PRELOAD、dlopen 插件；没有真实
+  LLM repair loop 的天然缺库端到端案例；不是服务验收或漏洞结果；
+- 新增 5 个测试后 Windows/VM 全量均为 **905 tests OK**；
+- 详见 `docs/2026-12-30-Firmwell-ELF-Dependency-Replay.md` 与
+  `docs/evidence/2026-12-30-firmwell-elf-dependencies/`。
 
 ## 仍未完成
 
@@ -846,6 +871,9 @@ patch（SHA `7cb5…`），从审核过的 `rootfs.clean-restored-20261228` 恢�
   table 和 LLM taint/PoC 闭环；
 - fwmap conditions 已记录 init probe 四参数、SSH wrapper timeout 与
   `capture_log`；legacy 结果仍需重跑才能 same_verified；
+- Firmwell 已增加 ELF interpreter/DT_NEEDED 审计与 rootfs 内部 symlink
+  dependency replay；仍需 RPATH/RUNPATH、ld.so.cache、dlopen 插件、真正缺失
+  库的处理，以及真实 LLM repair loop 端到端案例；
 - FirmCure 内部 NVRAM 生成已在 AC15 上成立（默认配置 + 3 个合成 MAC 键，
   全量 32 records / 12 positive，positive 函数与既有结果相同）；仍需扩展到
   其他固件，并保留 shim/LD_PRELOAD 与合成 MAC 的 runtime-assisted 限制；
