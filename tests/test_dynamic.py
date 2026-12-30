@@ -448,6 +448,42 @@ class FakeSession:
         return {"status": "no-crash", "exit": 0, "signal": "", "resp": "OK"}
 
 
+class ExternalChainSession:
+    instances = []
+
+    def __init__(self, runtime, port=80, ready_timeout=8.0, log=None,
+                 host="127.0.0.1", bootstrap_path=None,
+                 external_service=False, child_signal_monitor=False,
+                 identity_verifier=None, identity_gate=False):
+        self.runtime = runtime
+        self.port = port
+        self.host = host
+        self.external_service = external_service
+        self.seen = []
+        self.stopped = False
+        self.identity_verifier = identity_verifier
+        self.identity_gate = identity_gate
+        ExternalChainSession.instances.append(self)
+
+    def start(self):
+        return True
+
+    def stop(self):
+        self.stopped = True
+
+    def request(self, request, timeout=8.0):
+        self.seen.append(request)
+        path = request.get("path")
+        if path == "/":
+            return {"status": "no-crash", "exit": 0, "signal": "",
+                    "resp": "", "resp_len": 0}
+        if path == "/crash":
+            return {"status": "crash", "exit": -11, "signal": "SIGSEGV",
+                    "child_crash": True, "resp": "", "resp_len": 0}
+        return {"status": "no-crash", "exit": 0, "signal": "",
+                "resp": "OK", "resp_len": 2}
+
+
 class TestRunner(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -480,6 +516,87 @@ class TestRunner(unittest.TestCase):
 
     def runtime(self):
         return {"label": "fake", "prefix": [], "exe": "/bin/true", "env": {}, "cwd": "."}
+
+    def _two_chain_external_run(self, first_api, *, chain_restart=None):
+        report = self.report()
+        report["flow"]["chains"] = [
+            chain(source_api=first_api), chain(source_api="ok")]
+        report["dynamic_queue"] = [
+            {"function": "formX", "address": "0x1000", "chain_index": 0,
+             "source": "websGetVar", "sink": "strcpy", "via": "x"},
+            {"function": "formX", "address": "0x1000", "chain_index": 1,
+             "source": "websGetVar", "sink": "strcpy", "via": "x"},
+        ]
+        report["keep"]["chains"] = [
+            {"chain_index": 0, "decision": "keep"},
+            {"chain_index": 1, "decision": "keep"},
+        ]
+        ExternalChainSession.instances = []
+
+        def fake_build(adapted, endpoint=None, **kwargs):
+            path = ("/crash" if adapted.get("source_api") == "crash"
+                    else "/ok")
+            return [{
+                "method": "GET", "path": path, "host": "127.0.0.1",
+                "port": 80, "param": "x", "value": "1",
+                "function": adapted.get("function"),
+            }]
+
+        with patch.object(dynamic_runner, "find_runtime",
+                          return_value=self.runtime()), \
+                patch.object(dynamic_runner, "ServiceSession",
+                             ExternalChainSession), \
+                patch.object(dynamic_runner.poc_build, "build_requests",
+                             side_effect=fake_build), \
+                patch.object(dynamic_runner, "_port_open", return_value=True):
+            result = dynamic_runner.run_queue(
+                report, str(self.binary), external_service=True,
+                chain_restart=chain_restart, log=lambda *_: None)
+        return result
+
+    def test_external_chain_restart_after_crash_before_next_chain(self):
+        calls = []
+
+        def restart(*, before_chain_index=None, function=None):
+            calls.append((before_chain_index, function))
+            return {"ok": True, "status": "executed"}
+
+        result = self._two_chain_external_run(
+            "crash", chain_restart=restart)
+        self.assertEqual(calls, [(1, "formX")])
+        self.assertEqual(
+            [item["verdict"] for item in result["results"]],
+            ["dynamic_crash", "dynamic_no_crash"])
+        self.assertEqual(len(ExternalChainSession.instances), 2)
+        self.assertEqual(
+            [request["path"] for request in
+             ExternalChainSession.instances[0].seen],
+            ["/", "/crash"])
+        self.assertEqual(
+            [request["path"] for request in
+             ExternalChainSession.instances[1].seen],
+            ["/ok"])
+        self.assertEqual(
+            result["chain_service_restarts"][0]["before_chain_index"], 1)
+        self.assertEqual(
+            result["chain_service_restarts"][0]["status"], "executed")
+        self.assertTrue(ExternalChainSession.instances[0].stopped)
+
+    def test_external_chain_restart_not_called_without_crash(self):
+        calls = []
+
+        def restart(*, before_chain_index=None, function=None):
+            calls.append((before_chain_index, function))
+            return {"ok": True, "status": "executed"}
+
+        result = self._two_chain_external_run(
+            "ok", chain_restart=restart)
+        self.assertEqual(calls, [])
+        self.assertEqual(len(ExternalChainSession.instances), 1)
+        self.assertEqual(
+            [item["verdict"] for item in result["results"]],
+            ["dynamic_no_crash", "dynamic_no_crash"])
+        self.assertNotIn("chain_service_restarts", result)
 
     def test_dry_run_generates_poc_without_execution(self):
         with patch.object(dynamic_runner, "find_runtime", return_value=self.runtime()):

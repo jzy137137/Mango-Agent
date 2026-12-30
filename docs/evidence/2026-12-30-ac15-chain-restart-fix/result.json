@@ -1,0 +1,2152 @@
+{
+  "schema": "mango-new-firmware/1",
+  "stage": "dynamic_done",
+  "status": "dynamic_done",
+  "runtime_repair": {
+    "status": "accepted",
+    "rounds": 1,
+    "elapsed_s": 2.9
+  },
+  "accepted_adapter": {
+    "name": "mango-http-bootstrap-auth",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_http_root",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "host": "192.168.0.1",
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      },
+      {
+        "name": "check_login_auth",
+        "kind": "http_request",
+        "args": {
+          "method": "POST",
+          "path": "/login/Auth",
+          "port": 80,
+          "host": "192.168.0.1",
+          "headers": {
+            "Content-Type": "application/x-www-form-urlencoded"
+          },
+          "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create the runtime directories required by the startup script and HTTP service.",
+        "preconditions": [],
+        "effect": "Runtime directories exist under /var and /dev/pts.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/media"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/upan"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/dev/pts"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/ppp"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/mdev.conf",
+          "/etc/nginx/conf/nginx_init.sh"
+        ]
+      },
+      {
+        "name": "copy_runtime_trees",
+        "description": "Copy the read-only etc and webroot trees into their runtime locations as performed by the startup script.",
+        "preconditions": [
+          "Runtime directories have been created."
+        ],
+        "effect": "/etc and /webroot contain the firmware runtime files.",
+        "steps": [
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc_ro",
+              "dst": "/etc"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/webroot_ro",
+              "dst": "/webroot"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/mdev.conf",
+          "/etc/nginx/conf/nginx_init.sh"
+        ]
+      },
+      {
+        "name": "install_qemu_arm_static",
+        "description": "Install the matching ARM static QEMU binary for chroot execution.",
+        "preconditions": [
+          "Target architecture is ARM-32-little-endian."
+        ],
+        "effect": "/qemu-arm-static is available for chroot execution.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          }
+        ],
+        "evidence": [
+          "bin/busybox",
+          "bin/httpd",
+          "bin/dhttpd"
+        ]
+      },
+      {
+        "name": "runtime_probe_assets",
+        "description": "Apply audited runtime-probe host assets before the main service starts.",
+        "preconditions": [],
+        "effect": "runtime-probe host assets copied",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/ac15-shim-assets/libnvram_shim.so",
+              "dst": "/lib/libnvram_shim.so"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/ac15-shim-assets/nvram",
+              "dst": "/dev/nvram"
+            }
+          }
+        ],
+        "evidence": []
+      },
+      {
+        "name": "start_http_service",
+        "description": "Start the main HTTP service using the observed service entrypoint.",
+        "preconditions": [
+          "Runtime directories and copied trees are present.",
+          "The ARM static QEMU binary is installed."
+        ],
+        "effect": "The HTTP service is started and listens on port 80.",
+        "steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.1/24"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/cfmd"
+              ],
+              "env": {
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+              }
+            }
+          },
+          {
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/cfm_socket",
+              "timeout": 20
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/httpd"
+              ],
+              "env": {
+                "PATH": "/sbin:/bin:/usr/sbin:/usr/bin/",
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/nginx/conf/nginx_init.sh",
+          "bin/httpd",
+          "bin/cfmd"
+        ]
+      },
+      {
+        "name": "authenticate_http",
+        "description": "Submit the observed login form request to reach an authenticated HTTP session.",
+        "preconditions": [
+          "The HTTP service is listening on port 80."
+        ],
+        "effect": "An authenticated request is sent to /login/Auth using the observed form fields and MD5 password transform.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/login/Auth",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "webroot_ro/js/login.js",
+          "webroot_ro/login.html",
+          "webroot_ro/loginerr.html"
+        ]
+      }
+    ],
+    "other": {},
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      }
+    ]
+  },
+  "rootfs": "/home/vboxuser/ac15-chain-restart-run/rootfs",
+  "reports": "/home/vboxuser/ac15-chain-restart-run/reports",
+  "auto_endpoint": true,
+  "records": [
+    {
+      "folder": "C0022-a0",
+      "function": "formWriteFacMac",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0027-a0",
+      "function": "formSetClientState",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0028-a0",
+      "function": "formSetSpeedWan",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "formSetSpeedWan",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0029-a0",
+      "function": "formSetQosBand",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0045-a0",
+      "function": "formWifiBasicSet",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0052-a0",
+      "function": "fromSetWirelessRepeat",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0054-a0",
+      "function": "formSetSambaConf",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0055-a0",
+      "function": "formsetUsbUnload",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0061-a0",
+      "function": "formSetFirewallCfg",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0066-a0",
+      "function": "formSetIptv",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0067-a0",
+      "function": "setSmartPowerManagement",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 2,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "setSmartPowerManagement",
+          "verdict": "dynamic_crash"
+        },
+        {
+          "chain_index": 2,
+          "function": "setSmartPowerManagement",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0079-a0",
+      "function": "R7WebsSecurityHandler",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0104-a0",
+      "function": "form_fast_setting_wifi_set",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0120-a0",
+      "function": "GetParentControlInfo",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 2,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "GetParentControlInfo",
+          "verdict": "dynamic_crash"
+        },
+        {
+          "chain_index": 1,
+          "function": "GetParentControlInfo",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0122-a0",
+      "function": "saveParentControlInfo",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [
+        {
+          "chain_index": 5,
+          "function": "saveParentControlInfo",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0124-a0",
+      "function": "fromDhcpListClient",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "fromDhcpListClient",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0126-a0",
+      "function": "fromSetIpMacBind",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0127-a0",
+      "function": "fromSetSysTime",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0130-a0",
+      "function": "setSchedWifi",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0141-a0",
+      "function": "formSetPPTPUserList",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "formSetPPTPUserList",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0179-a0",
+      "function": "formSetCfm",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0187-a0",
+      "function": "fromAdvSetLanip",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 19,
+          "function": "fromAdvSetLanip",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0200-a0",
+      "function": "formSetDeviceName",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0222-a0",
+      "function": "formSetVirtualSer",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 2,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "formSetVirtualSer",
+          "verdict": "dynamic_crash"
+        },
+        {
+          "chain_index": 2,
+          "function": "formSetVirtualSer",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0224-a0",
+      "function": "fromNatStaticSetting",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0229-a0",
+      "function": "fromSetRouteStatic",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 2,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "fromSetRouteStatic",
+          "verdict": "dynamic_crash"
+        },
+        {
+          "chain_index": 2,
+          "function": "fromSetRouteStatic",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0231-a0",
+      "function": "fromAddressNat",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0266-a0",
+      "function": "addWifiMacFilter",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "addWifiMacFilter",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0273-a0",
+      "function": "formWifiWpsStart",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0274-a0",
+      "function": "formWifiWpsOOB",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 2,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 2,
+          "function": "formWifiWpsOOB",
+          "verdict": "dynamic_crash"
+        },
+        {
+          "chain_index": 3,
+          "function": "formWifiWpsOOB",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0295-a0",
+      "function": "formExpandDlnaFile",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 2,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "formExpandDlnaFile",
+          "verdict": "dynamic_crash"
+        },
+        {
+          "chain_index": 5,
+          "function": "formExpandDlnaFile",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "C0300-a0",
+      "function": "formSetPPTPServer",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    }
+  ],
+  "positive_functions": [
+    "formSetSpeedWan",
+    "setSmartPowerManagement",
+    "GetParentControlInfo",
+    "saveParentControlInfo",
+    "fromDhcpListClient",
+    "formSetPPTPUserList",
+    "fromAdvSetLanip",
+    "formSetVirtualSer",
+    "fromSetRouteStatic",
+    "addWifiMacFilter",
+    "formWifiWpsOOB",
+    "formExpandDlnaFile"
+  ],
+  "record_count": 32,
+  "positive_count": 12,
+  "dynamic_support_profile_enabled": false,
+  "dynamic_profiles_used": [],
+  "coverage_feedback": {
+    "enabled": false
+  },
+  "init_runtime_probe": null,
+  "service_identity": {
+    "schema": "mango-service-identity/1",
+    "host": "192.168.0.1",
+    "port": 80,
+    "verified": true,
+    "expected_binaries": [
+      "/bin/cfmd",
+      "/bin/httpd"
+    ],
+    "expected_binary_sha256": [
+      "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+      "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+    ],
+    "matched": [
+      {
+        "protocol": "tcp",
+        "address": "192.168.0.1",
+        "port": 80,
+        "state": "0A",
+        "inode": "131293",
+        "owner_pids": [
+          30201
+        ],
+        "owners": [
+          {
+            "pid": 30201,
+            "ppid": 30074,
+            "state": "S",
+            "start_time": 1798609753.07,
+            "cmdline": [
+              "/qemu-arm-static",
+              "/bin/httpd"
+            ],
+            "target_binary": "/bin/httpd",
+            "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+          }
+        ]
+      }
+    ],
+    "snapshot_summary": {
+      "process_count": 2,
+      "listener_count": 1,
+      "zombie_count": 0,
+      "blocker_count": 0,
+      "mount_count": 0
+    }
+  },
+  "service_restarts": [
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "report",
+      "before_folder": "C0029-a0",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "131974",
+            "owner_pids": [
+              30559
+            ],
+            "owners": [
+              {
+                "pid": 30559,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798609861.37,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 3,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "chain",
+      "before_folder": "C0067-a0",
+      "before_chain_index": 2,
+      "function": "setSmartPowerManagement",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "137580",
+            "owner_pids": [
+              31814
+            ],
+            "owners": [
+              {
+                "pid": 31814,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798610300.53,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 4,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "report",
+      "before_folder": "C0079-a0",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "137674",
+            "owner_pids": [
+              31938
+            ],
+            "owners": [
+              {
+                "pid": 31938,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798610308.84,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 5,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "chain",
+      "before_folder": "C0120-a0",
+      "before_chain_index": 1,
+      "function": "GetParentControlInfo",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "140759",
+            "owner_pids": [
+              32501
+            ],
+            "owners": [
+              {
+                "pid": 32501,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798610449.75,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 6,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "report",
+      "before_folder": "C0122-a0",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "140848",
+            "owner_pids": [
+              32625
+            ],
+            "owners": [
+              {
+                "pid": 32625,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798610466.27,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 7,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "report",
+      "before_folder": "C0124-a0",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "141084",
+            "owner_pids": [
+              32818
+            ],
+            "owners": [
+              {
+                "pid": 32818,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798610499.95,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 8,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "report",
+      "before_folder": "C0126-a0",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "141321",
+            "owner_pids": [
+              33014
+            ],
+            "owners": [
+              {
+                "pid": 33014,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798610531.01,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 9,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "report",
+      "before_folder": "C0179-a0",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "143342",
+            "owner_pids": [
+              33497
+            ],
+            "owners": [
+              {
+                "pid": 33497,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798610686.82,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 10,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "report",
+      "before_folder": "C0200-a0",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "144549",
+            "owner_pids": [
+              33636
+            ],
+            "owners": [
+              {
+                "pid": 33636,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798610775.17,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 11,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "chain",
+      "before_folder": "C0222-a0",
+      "before_chain_index": 2,
+      "function": "formSetVirtualSer",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "144830",
+            "owner_pids": [
+              33849
+            ],
+            "owners": [
+              {
+                "pid": 33849,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798610806.8,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 12,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "report",
+      "before_folder": "C0224-a0",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "144929",
+            "owner_pids": [
+              33976
+            ],
+            "owners": [
+              {
+                "pid": 33976,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798610819.71,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 13,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "chain",
+      "before_folder": "C0229-a0",
+      "before_chain_index": 2,
+      "function": "fromSetRouteStatic",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "144229",
+            "owner_pids": [
+              34219
+            ],
+            "owners": [
+              {
+                "pid": 34219,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798610886.69,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 14,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "report",
+      "before_folder": "C0231-a0",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "145503",
+            "owner_pids": [
+              34345
+            ],
+            "owners": [
+              {
+                "pid": 34345,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798610899.66,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 15,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "chain",
+      "before_folder": "C0266-a0",
+      "before_chain_index": 2,
+      "function": "addWifiMacFilter",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "147632",
+            "owner_pids": [
+              34790
+            ],
+            "owners": [
+              {
+                "pid": 34790,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798610994.81,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 16,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.0,
+      "scope": "report",
+      "before_folder": "C0273-a0",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "147632",
+            "owner_pids": [
+              34790
+            ],
+            "owners": [
+              {
+                "pid": 34790,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798610994.81,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 18,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "chain",
+      "before_folder": "C0274-a0",
+      "before_chain_index": 3,
+      "function": "formWifiWpsOOB",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "148927",
+            "owner_pids": [
+              35277
+            ],
+            "owners": [
+              {
+                "pid": 35277,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798611076.01,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 18,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "report",
+      "before_folder": "C0295-a0",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "148997",
+            "owner_pids": [
+              35403
+            ],
+            "owners": [
+              {
+                "pid": 35403,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798611084.18,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 19,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "chain",
+      "before_folder": "C0295-a0",
+      "before_chain_index": 5,
+      "function": "formExpandDlnaFile",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "149615",
+            "owner_pids": [
+              35529
+            ],
+            "owners": [
+              {
+                "pid": 35529,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798611102.71,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 20,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 1.6,
+      "scope": "report",
+      "before_folder": "C0300-a0",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "425aeef54069718512020499c0d01f6f8b8b76f9fd6ef85beaf882c8fe116099",
+          "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "149814",
+            "owner_pids": [
+              35757
+            ],
+            "owners": [
+              {
+                "pid": 35757,
+                "ppid": 30074,
+                "state": "S",
+                "start_time": 1798611118.98,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 21,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    }
+  ],
+  "service_identity_gate": false,
+  "service_identity_record": true,
+  "elapsed_s": 1423.5,
+  "note": "No truth supplied: this is a discovery verdict, not recall.",
+  "run_conditions": {
+    "schema": "mango-run-conditions/1",
+    "canonical": {
+      "tier": "qemu-user-chroot",
+      "arch": "armel",
+      "binary_sha256": "e9d1b92527c57f24d141fa10a7377237de66a9c4f9c1b83223adfa8f1f1db11d",
+      "adapter_sha256": "03a8464ccaa0b22d40d7b29116f3093d29b1c768e6fbab94af4545dd0d4aa368",
+      "service": {
+        "host": "192.168.0.1",
+        "port": 80
+      },
+      "dynamic": {
+        "support_profile_enabled": false,
+        "profiles_used": [],
+        "coverage_feedback_enabled": false,
+        "auto_endpoint": true,
+        "service_identity_gate": false,
+        "service_identity_record": true
+      },
+      "auth": {
+        "pre_requests_count": 0,
+        "pre_requests_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "runtime": {
+        "qemu_versions": [],
+        "timeout": 4.0,
+        "max_payloads": 6
+      },
+      "inputs": {
+        "hints_used": null,
+        "hints_source": null,
+        "support_profile_used": null,
+        "runtime_profiles_used": null,
+        "profile_assisted": null,
+        "init_runtime_probe_enabled": null,
+        "runtime_assisted": null
+      }
+    },
+    "digest": "b9119ca24bd09f0d5029803e63b682a852b836854df1736bac3935f4e090274e",
+    "missing": [
+      "inputs.hints_used",
+      "inputs.init_runtime_probe_enabled",
+      "inputs.profile_assisted",
+      "inputs.runtime_assisted",
+      "inputs.runtime_profiles_used",
+      "inputs.support_profile_used",
+      "runtime.qemu_versions"
+    ]
+  },
+  "runtime_assisted": true,
+  "runtime_assistance": {
+    "source": "Round 21 accepted adapter runtime_probe assets",
+    "host_assets": [
+      {
+        "src": "/home/vboxuser/ac15-shim-assets/libnvram_shim.so",
+        "dst": "/lib/libnvram_shim.so"
+      },
+      {
+        "src": "/home/vboxuser/ac15-shim-assets/nvram",
+        "dst": "/dev/nvram"
+      }
+    ],
+    "env": {
+      "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+    },
+    "not_strict_profile_less": true
+  }
+}

@@ -461,6 +461,32 @@ def _restart_accepted_service(adapter: dict, rootfs, host: str, port: int,
     }
 
 
+def _chain_restart_callback(adapter: dict, rootfs, host: str, port: int,
+                            timeout: float, binary, service_restarts: list,
+                            folder, log=print):
+    """Return the callback passed to dynamic_runner for chain-boundary recovery."""
+    folder_name = Path(folder).name
+
+    def restart(*, before_chain_index=None, function=None):
+        record = _restart_accepted_service(
+            adapter, rootfs, host, port, timeout, log=log)
+        record.update({
+            "scope": "chain",
+            "before_folder": folder_name,
+            "before_chain_index": before_chain_index,
+            "function": function,
+        })
+        record["service_identity"] = _service_identity_for(
+            rootfs, host, port, binary, adapter)
+        service_restarts.append(record)
+        log(f"[new-firmware] chain restart before {folder_name} "
+            f"chain {before_chain_index} {function or ''}: "
+            f"{record.get('status')} {record.get('failed_action') or ''}")
+        return record
+
+    return restart
+
+
 def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                      port=80, arch="mips", timeout=4.0, max_payloads=6,
                      auto_endpoint=True, use_support_profile=True,
@@ -495,11 +521,31 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
         auto_batch.load_reports(Path(reports)))
     records = []
     coverage_summary = {"enabled": False}
+    service_restarts = []
+    previous_crash = False
     try:
         for folder in _queued_folders(reports):
+            if records and (previous_crash or not _service_reachable(
+                    host, port, timeout=max(1.0, float(timeout)))):
+                reason = ("previous result crashed" if previous_crash
+                          else "service unreachable")
+                log(f"[new-firmware] {reason} before {folder.name}; "
+                    "restarting accepted adapter")
+                restart = _restart_accepted_service(
+                    adapter, rootfs, host, port, timeout, log=log)
+                restart.update({"scope": "report",
+                                "before_folder": folder.name})
+                restart["service_identity"] = _service_identity_for(
+                    rootfs, host, port, binary, adapter)
+                service_restarts.append(restart)
+                log(f"[new-firmware] restart: {restart.get('status')} "
+                    f"{restart.get('failed_action') or ''}")
             report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
             function = report.get("function") or folder.name
             log(f"[new-firmware] {function}")
+            chain_restart = _chain_restart_callback(
+                adapter, rootfs, host, port, timeout, binary,
+                service_restarts, folder, log=log)
             result = auto_loop.run_for_folder(
                 folder, rootfs=rootfs, host=host, port=port,
                 run_dynamic=True, auto_endpoint=auto_endpoint,
@@ -512,6 +558,7 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
+                    "chain_restart": chain_restart,
                     "cmd": _dynamic_marker_command(function, rootfs),
                     "check": _dynamic_marker(function),
                     "check_search": True,
@@ -522,9 +569,12 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                         gate=service_identity_gate,
                         record=service_identity_record),
                 }, log=log)
-            records.append(_record_from_loop(
+            record = _record_from_loop(
                 folder, function, result,
-                use_support_profile=use_support_profile))
+                use_support_profile=use_support_profile)
+            records.append(record)
+            previous_crash = bool(
+                (record.get("dynamic_verdicts") or {}).get("dynamic_crash"))
         if coverage_feedback:
             try:
                 coverage_summary = _run_coverage_pass(
@@ -534,6 +584,7 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                                     "error": f"{type(exc).__name__}: {exc}"}
                 log(f"[new-firmware][coverage] failed: {coverage_summary['error']}")
     finally:
+        _cleanup_repaired_service(port, log=log)
         exe.terminate_children()
         exe.cleanup_interfaces()
         _terminate_rootfs_processes(rootfs)
@@ -558,6 +609,7 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
             if r.get("dynamic_profile")}),
         "coverage_feedback": coverage_summary,
         "service_identity": service_identity,
+        "service_restarts": service_restarts,
         "service_identity_gate": bool(service_identity_gate),
         "service_identity_record": bool(service_identity_record),
         "elapsed_s": round(time.monotonic() - started, 1),
@@ -763,7 +815,8 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                     "restarting accepted adapter")
                 restart = _restart_accepted_service(
                     accepted_adapter, rootfs, host, port, timeout, log=log)
-                restart["before_folder"] = folder.name
+                restart.update({"scope": "report",
+                                "before_folder": folder.name})
                 restart["service_identity"] = _service_identity_for(
                     rootfs, host, port, binary, accepted_adapter)
                 service_restarts.append(restart)
@@ -772,6 +825,9 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
             report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
             function = report.get("function") or folder.name
             log(f"[new-firmware] {function}")
+            chain_restart = _chain_restart_callback(
+                accepted_adapter, rootfs, host, port, timeout, binary,
+                service_restarts, folder, log=log)
             result = auto_loop.run_for_folder(
                 folder, rootfs=str(Path(rootfs).resolve()), host=host, port=port,
                 run_dynamic=True, auto_endpoint=auto_endpoint,
@@ -784,6 +840,7 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
+                    "chain_restart": chain_restart,
                     "cmd": _dynamic_marker_command(function, rootfs),
                     "check": _dynamic_marker(function),
                     "check_search": True,
@@ -904,7 +961,8 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                     "restarting accepted adapter")
                 restart = _restart_accepted_service(
                     adapter, rootfs, host, port, timeout, log=log)
-                restart["before_folder"] = folder.name
+                restart.update({"scope": "report",
+                                "before_folder": folder.name})
                 restart["service_identity"] = _service_identity_for(
                     rootfs, host, port, binary, adapter)
                 service_restarts.append(restart)
@@ -913,6 +971,9 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
             report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
             function = report.get("function") or folder.name
             log(f"[new-firmware] {function}")
+            chain_restart = _chain_restart_callback(
+                adapter, rootfs, host, port, timeout, binary,
+                service_restarts, folder, log=log)
             result = auto_loop.run_for_folder(
                 folder, rootfs=rootfs, host=host, port=port,
                 run_dynamic=True, auto_endpoint=auto_endpoint,
@@ -925,6 +986,7 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                     "external_service": True, "one_shot": False,
                     "child_signal_monitor": True, "timeout": timeout,
                     "max_payloads": max_payloads,
+                    "chain_restart": chain_restart,
                     "cmd": _dynamic_marker_command(function, rootfs),
                     "check": _dynamic_marker(function),
                     "check_search": True,

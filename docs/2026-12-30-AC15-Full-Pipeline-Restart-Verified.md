@@ -5,6 +5,12 @@
 重新运行完整 `run_local_pipeline`，同时把 runtime assistance 写入产品结果、
 run_conditions 和证据校验器。
 
+> 后续更新（Round 22）：已修复同一 report 内后续 chain 的服务生命周期。用本轮
+> accepted adapter 与 32 reports 做动态 A/B，19 次重启（12 report + 7 chain）
+> 全部 executed，238/238 请求 identity verified，5 条 false 降为 0；12 个
+> positive 不变，chain unverified 7→0、crash 12→18。见
+> `docs/2026-12-30-AC15-Chain-Restart-Fix.md`。
+
 ## 配置
 
 - rootfs：`/home/vboxuser/ac15-rootfs-clean-round39` 的独立副本（源 rootfs

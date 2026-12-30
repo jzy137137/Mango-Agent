@@ -1258,6 +1258,47 @@ def _companion_fields_for(forms_by_endpoint: dict, endpoint_uri: str,
     return {}
 
 
+def _restart_external_session(*, session, runtime, session_kwargs,
+                              chain_restart, before_chain_index, function,
+                              log):
+    """Call a caller restart hook and reconnect a shared external session.
+
+    The restart mechanism belongs to the accepted-adapter layer (it knows the
+    service start steps).  This helper only invokes that hook, tears down the
+    old external session monitor, and reconnects.  If reconnecting fails, the
+    old session is returned so requests still honestly report no-listener
+    instead of falling back to a locally started service.
+    """
+    try:
+        record = chain_restart(before_chain_index=before_chain_index,
+                               function=function)
+    except Exception as exc:                               # noqa: BLE001
+        record = {"ok": False, "status": "chain_restart_error",
+                  "error": f"{type(exc).__name__}: {exc}"}
+    if isinstance(record, dict):
+        record = dict(record)
+    else:
+        record = {"ok": False, "status": "chain_restart_invalid_result"}
+    record.setdefault("before_chain_index", before_chain_index)
+    record.setdefault("function", function)
+    try:
+        if session is not None:
+            session.stop()
+    except Exception:                                      # noqa: BLE001
+        pass
+    new_session = None
+    if session_kwargs is not None:
+        try:
+            candidate = ServiceSession(runtime, **session_kwargs)
+            if candidate.start():
+                new_session = candidate
+            else:
+                log(f"    [!] 重启后服务没起来：{candidate.error}")
+        except Exception as exc:                           # noqa: BLE001
+            log(f"    [!] 重启后会话失败：{exc}")
+    return record, new_session if new_session is not None else session
+
+
 def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
               port: int = 80, arch: str | None = None, cmd: str | None = None,
               check: str | None = None, check_search: bool = False,
@@ -1274,6 +1315,7 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
               child_signal_monitor: bool = False,
               review_queue: bool = False,
               caller_queue: bool = False,
+              chain_restart=None,
               firmware_endpoints=None,
               service_identity_expected=None,
               service_identity_gate: bool = False,
@@ -1399,6 +1441,9 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
     control = None
     env_broken = False
     session = None
+    session_kwargs = None
+    chain_restarts = []
+    previous_chain_crashed = False
     if lua_only:
         control = {"status": "no-crash",
                    "detail": "Lua function harness; no HTTP service required"}
@@ -1498,6 +1543,24 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
         for item in selected:
             chain = item["chain"]
             function = str(item["queue"].get("function") or report.get("function") or "")
+            chain_index = item["queue"].get("chain_index")
+            if (external_service and not env_broken and session is not None
+                    and chain_restart is not None
+                    and (previous_chain_crashed or not _port_open(
+                        session.port, session.host))):
+                reason = ("previous chain crashed" if previous_chain_crashed
+                          else "service unreachable")
+                log(f"    [chain] {reason} before chain {chain_index}; "
+                    "restarting external service")
+                restart, session = _restart_external_session(
+                    session=session, runtime=runtime,
+                    session_kwargs=session_kwargs,
+                    chain_restart=chain_restart,
+                    before_chain_index=chain_index, function=function, log=log)
+                chain_restarts.append(restart)
+                previous_chain_crashed = False
+                log(f"    [chain] restart: {restart.get('status')} "
+                    f"{restart.get('failed_action') or ''}")
             address = str(item["queue"].get("address") or report.get("address") or "")
             endpoint = poc_build.endpoint_for(endpoints,
                                               function, address)
@@ -1884,6 +1947,9 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                 "verdict": verdict,
                 "rows": rows,
             })
+            previous_chain_crashed = any(
+                (row.get("result") or {}).get("status") == "crash"
+                for row in rows)
     finally:
         if session is not None:
             try:
@@ -1898,6 +1964,8 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                   generated_at=time.time(), binary=binary)
     if identity_checks:
         result["service_identity_checks"] = identity_checks
+    if chain_restarts:
+        result["chain_service_restarts"] = chain_restarts
     return result
 
 

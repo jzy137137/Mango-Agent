@@ -120,6 +120,7 @@ class TestRepairRunnerDynamicLifecycle(unittest.TestCase):
             adapter_path.write_text(json.dumps(adapter), encoding="utf-8")
             staged_path.write_text("{}", encoding="utf-8")
             seen = []
+            captured = []
 
             class FakeLoop:
                 def __init__(self, *args, **kwargs):
@@ -131,6 +132,7 @@ class TestRepairRunnerDynamicLifecycle(unittest.TestCase):
                             "trace": [], "repair_history": []}
 
             def fake_run_for_folder(folder, **kwargs):
+                captured.append(kwargs)
                 seen.append(folder.name)
                 if folder.name == "a":
                     return {"status": "positive", "dynamic_ran": True,
@@ -177,9 +179,12 @@ class TestRepairRunnerDynamicLifecycle(unittest.TestCase):
         self.assertEqual(result["record_count"], 2)
         self.assertEqual(result["positive_count"], 1)
         self.assertEqual(result["service_restarts"][0]["before_folder"], "b")
+        self.assertEqual(result["service_restarts"][0]["scope"], "report")
         self.assertEqual(
             result["service_restarts"][0]["service_identity"]["marker"],
             "identity")
+        self.assertTrue(callable(
+            captured[0]["dynamic_kwargs"].get("chain_restart")))
 
 
 class TestLiveRunner(unittest.TestCase):
@@ -376,6 +381,54 @@ class TestLiveRunner(unittest.TestCase):
         self.assertEqual(result["record_count"], 2)
         self.assertEqual(restart.call_count, 1)
         self.assertEqual(result["service_restarts"][0]["before_folder"], "b")
+
+    def test_live_runner_passes_chain_restart_callback_and_records_restart(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            root = tmp / "rootfs"
+            root.mkdir()
+            reports = tmp / "reports"
+            (reports / "f").mkdir(parents=True)
+            (reports / "f" / "report.json").write_text(json.dumps(
+                {"function": "f", "dynamic_queue": [{}]}), encoding="utf-8")
+            adapter = tmp / "adapter.json"
+            adapter.write_text('{"actions": []}', encoding="utf-8")
+            captured = {}
+
+            def fake_run_for_folder(folder, **kw):
+                callback = kw["dynamic_kwargs"].get("chain_restart")
+                self.assertTrue(callable(callback))
+                captured["record"] = callback(
+                    before_chain_index=7, function="f")
+                return {"status": "no_positive", "dynamic_verdicts": {},
+                        "positive_chains": [], "dynamic_ran": True}
+
+            with patch.object(new_firmware_runner.auto_loop, "run_for_folder",
+                              fake_run_for_folder), \
+                    patch.object(new_firmware_runner, "_service_reachable",
+                                 return_value=True), \
+                    patch.object(new_firmware_runner,
+                                 "_restart_accepted_service",
+                                 return_value={"ok": True,
+                                               "status": "executed"}) as restart, \
+                    patch.object(new_firmware_runner, "_service_identity_for",
+                                 return_value={"verified": True,
+                                               "marker": "identity"}), \
+                    patch.object(new_firmware_runner,
+                                 "_cleanup_repaired_service"), \
+                    patch.object(new_firmware_runner, "_cleanup_rootfs_mounts"):
+                result = new_firmware_runner.run_new_firmware_live(
+                    str(root), str(reports), str(root / "httpd"), str(adapter),
+                    host="127.0.0.1", log=lambda *a: None)
+        self.assertEqual(restart.call_count, 1)
+        record = result["service_restarts"][0]
+        self.assertEqual(record["scope"], "chain")
+        self.assertEqual(record["before_folder"], "f")
+        self.assertEqual(record["before_chain_index"], 7)
+        self.assertEqual(record["function"], "f")
+        self.assertEqual(record["status"], "executed")
+        self.assertEqual(record["service_identity"]["marker"], "identity")
+        self.assertEqual(captured["record"]["scope"], "chain")
 
     def test_live_runner_passes_profile_disable_into_auto_loop(self):
         with tempfile.TemporaryDirectory() as td:

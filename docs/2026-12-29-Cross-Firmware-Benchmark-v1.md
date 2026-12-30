@@ -53,7 +53,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | 回归 | 结果 |
 |---|---|
 | 当前代码（Round 12 重跑） | **21/22**，6 个 `case_runner rc=0`；仅 DIR-816L `sub_40f700`。该 6 case 路径不是 strict：DIR-615、DIR-816L、Edimax 的记录仍有 support profile |
-| 全量测试（runtime audit 后） | `Ran 867 tests / OK (skipped=8)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 178 个 init-runtime / repair / runtime-probe / pipeline / blocker / adapter / fuzzer / PoC / taint / conditions / reference-board 定向测试全部通过；另有 evidence validator 18/OK） |
+| 全量测试（chain restart fix 后） | `Ran 870 tests / OK (skipped=8)`（Windows，设置 `MANGO_AC20_BINARY`；VM 上 179 个 init-runtime / repair / runtime-probe / pipeline / blocker / adapter / fuzzer / PoC / taint / conditions / reference-board 定向测试全部通过；VM runner 专项 26/OK；evidence validator 18/OK） |
 | tier B 参考板控制 | TinyEMU RV64 真实启动 2/2，三阶段均 verified；两次运行 conditions digest 相同，execution_id 不同 |
 | AC15 strict wait 控制 | v4 最终 adapter 在干净副本上 30s/60s 仍在 `wait_port` 失败；cfmd 反复 segv/reboot；无新 accepted/dynamic verdict |
 | AC15 NVRAM runtime 注入 | 仅 shim/NVRAM 数据/LD_PRELOAD 为 runtime-assisted；三变体中只有 shim+非空 NVRAM 数据 accepted（1.96s），不是 strict profile-less |
@@ -62,6 +62,7 @@ strict 标签。审计见 `docs/2026-12-29-Strict-Profile-Audit-Correction.md`�
 | AC15 完整 local pipeline | 真实 LLM discovery/repair + runtime assets：accepted → dynamic_done；32 records / 1 positive；37 no-listener，0 次重启；runtime-assisted |
 | AC15 local pipeline restart fix | local dynamic 循环支持 crash/不可达逐 report 重启；真实 accepted adapter + 32 reports：8 positive、8 次重启均 executed、140/140 identity verified；runtime-assisted |
 | AC15 完整 local pipeline（重启修复） | 真实 LLM discovery/repair + runtime assets：3 轮 accepted → dynamic_done；32 records / 12 positive；12 次重启均 executed；224 行请求 219 verified/5 false（同 report 后续 chain）；runtime-assisted |
+| AC15 逐 chain 重启修复 | 同一 Round 21 adapter + 32 reports 的动态 A/B：12 positive 不变，19 次重启（12 report + 7 chain）全部 executed/identity verified；238/238 identity true；chain unverified 7→0，no-listener 4→0；runtime-assisted |
 
 证据：`docs/2026-12-29-Six-Case-Regression-Round12.md`（当前重跑）和
 `docs/2026-12-29-Six-Case-Regression-Strict-Audit.md`（上次基线）。M32 case 初次失败是
@@ -493,6 +494,40 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 
 详见 `docs/2026-12-30-AC15-Full-Pipeline-Restart-Verified.md`。
 
+## 2026-12-30 AC15：逐 chain 服务重启修复（Round 22）
+
+- `dynamic_runner.run_queue` 新增可选 `chain_restart` 回调；在 external service
+  模式下，进入某个 chain 前若上一 chain 出现 crash 行或端口不可达（且不是
+  env_broken），调用回调并重建 `ServiceSession`；新增
+  `chain_service_restarts` 记录；重建失败时保留旧 session 如实报
+  no-listener，不退回本地启动服务；
+- `new_firmware_runner` 新增 `_chain_restart_callback`：调用
+  `_restart_accepted_service`、重新采集 `service_identity`，记录
+  `scope=chain`、`before_folder`、`before_chain_index`、`function`；接入
+  `run_new_firmware`、`run_new_firmware_with_repair`、`run_new_firmware_live`
+  三个入口；report 边界重启记录补充 `scope=report`；
+- 自动化：新增 dynamic_runner 外部 chain 回调单测（crash 后重启/不 crash 不
+  重启）和 new_firmware_runner wiring 单测；Windows 全量
+  `Ran 870 tests / OK (skipped=8)`；VM POSIX 定向 179/OK；VM runner 专项 26/OK；
+- 真实 A/B：同一 Round 21 accepted adapter（同一 JSON，规范 SHA-256
+  `fb7a72f3…`）、同一 32 个 reports、干净 rootfs，直接运行 local dynamic，
+  `max_rounds=1`，不调用 LLM：
+  - 32 records / 12 positive（与 Round 21 完全相同）；
+  - 19 次重启：12 report + 7 chain，全部 `executed`、`ok=true`、identity
+    `verified=true`；
+  - 请求行 224→238；crash 12→18、no-crash 205→220、no-listener 4→0、
+    env-broken 3→0；
+  - identity verified 219→238，false 5→0；
+  - chain verdict：crash 12→18、unverified 7→0、no-crash 35→36、
+    confirmed 0；
+  - 结论：此前被已死服务遮蔽的 7 条 chain 真正执行（6 crash + 1 no-crash）；
+    positive record 数未变，未放宽判定；仍是 **runtime-assisted**；
+- truth 上下文：35 truth / tested 32 / found 12 / recall 0.375；precision null；
+- 本轮是动态 A/B，不是从 discovery 重新调 LLM；仍需用最终代码完整重跑
+  AC15 local pipeline；6 case 仍未重跑，最近真实结果仍为 Round 12 的 21/22。
+
+详见 `docs/2026-12-30-AC15-Chain-Restart-Fix.md`。
+
 ## 仍未完成
 
 - 用当前严格代码重新验证 AC20、DIR-615、DIR-825、M32，恢复或撤回其 strict
@@ -500,8 +535,8 @@ rootfs 里留有上一轮 harness 中断的模式 patch（SHA `7cb5…`），从
 - true-strict AC18 仍比旧 profile-assisted baseline 少 3 个 truth；这 3 个和
   其余漏报需要继续做通用静态/动态增强；
 - 负例 truth 集 → 实际 precision；
-- 在 dynamic chain 边界加入服务健康检查/重启，修复同一 report 内后续 chain
-  的 no-listener（本轮 5 条 `verified=false` 行），并重跑 AC15 完整 pipeline；
+- 用逐 chain 修复后的代码从 discovery 完整重跑 AC15 local pipeline（真实 LLM
+  repair → accepted → dynamic），确认 32 records / 12 positive 的端到端组合；
 - 继续推进最终 strict profile-less 新固件只读验收；
 - M60 等需要专门认证/服务 harness 的固件通用化；
 - 把 TinyEMU 参考板接入产品入口，并扩展到目标固件的 tier B 内核/设备层；

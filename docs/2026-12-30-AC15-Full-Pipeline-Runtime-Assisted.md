@@ -13,8 +13,13 @@ LLM 跑完整 `run_local_pipeline`。
 > 后续更新（Round 21）：用修复后的代码从 discovery 再次完整运行 local
 > pipeline，真实 LLM 修复 3 轮 accepted 后得到 32 records / 12 positive、
 > 12 次重启均 executed；产品结果与 run_conditions 已自动标记
-> `runtime_assisted=true`。同一 report 内后续 chain 的 no-listener 仍待修复。
+> `runtime_assisted=true`。当时同一 report 内后续 chain 的 no-listener 仍待修复。
 > 见 `docs/2026-12-30-AC15-Full-Pipeline-Restart-Verified.md`。
+>
+> 后续更新（Round 22）：逐 chain 服务重启已修复；同一 accepted adapter 的动态
+> A/B 得到 19 次重启（12 report + 7 chain）全部 executed、238/238 identity
+> verified、5 条 false 降为 0；12 个 positive 不变。见
+> `docs/2026-12-30-AC15-Chain-Restart-Fix.md`。
 
 ## 配置
 
