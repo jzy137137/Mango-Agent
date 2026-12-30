@@ -23,7 +23,8 @@ max_commands 和 wait_timeout。这样两次除 probe 参数外完全相同的�
   - `--init-probe-wait-timeout`
 - `new_firmware_pipeline` CLI 本地与 SSH 模式都支持四个参数；SSH 额外把这
   四个值写入最终 `run_conditions.canonical.init_probe`，`--init-probe-timeout`
-  作为 remote `init_runtime --timeout`，外层 wrapper timeout 单独保留 180s；
+  作为 remote `init_runtime --timeout`，外层 wrapper timeout 保留 180s 并
+  作为 SSH canonical 的 `init_probe.wrapper_timeout` 记录；
 - 未改动动态 verdict、6 case、ASUS/AC15 结果；这是条件可比性修复，不是漏洞
   结果。
 
@@ -41,14 +42,13 @@ max_commands 和 wait_timeout。这样两次除 probe 参数外完全相同的�
   实际值；remote init probe 测试验证 `--timeout/--settle/--max-commands` 透传；
 - 最终测试：Windows `Ran 885 tests / OK (skipped=8)`；VM
   `Ran 885 tests / OK (skipped=2)`；
-  - `docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round31.log`
-  - `docs/evidence/2026-12-30-ten-hour-sprint/vm-full-tests-round31.log`
+  - `docs/evidence/2026-12-30-ten-hour-sprint/windows-full-tests-round32.log`
+  - `docs/evidence/2026-12-30-ten-hour-sprint/vm-full-tests-round32.log`
 
 ## 仍有限制
 
-- SSH 的 `init_probe_wrapper_timeout=180` 是外层 wrapper 超时，本轮未暴露为
-  CLI 参数，也未进入 canonical；canonical 记录的是传给 remote
-  `init_runtime` 的 `--timeout` 以及其余三项；
+- SSH 的 `init_probe.wrapper_timeout` 是 SSH-only 可选字段；local 条件没有该
+  字段，因此 local 与 SSH 条件比较时会报告差异；
 - `capture_log` 在 `AutoRepairLoop` / `InitRuntimeRunner` 当前不是独立可配置
   参数，因此没有伪造成一个可比较字段；后续若增加日志捕获配置，应同时加入
   canonical 与 `missing_fields`；

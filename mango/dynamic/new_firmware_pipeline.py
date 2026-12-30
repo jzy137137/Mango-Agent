@@ -1115,6 +1115,7 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
             "settle": init_probe_settle,
             "max_commands": init_probe_max_commands,
             "wait_timeout": init_probe_wait_timeout,
+            "wrapper_timeout": init_probe_wrapper_timeout,
         }
     _finalize_conditions(result)
     result["rootfs_preflight"] = preflight

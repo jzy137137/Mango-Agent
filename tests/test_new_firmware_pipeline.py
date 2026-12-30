@@ -515,7 +515,8 @@ class TestSSHPipeline(unittest.TestCase):
                     remote_repo="/remote/repo", sudo_password="pw",
                     acceptance=acceptance, hints=[], chat=object(),
                     init_probe_timeout=3.5, init_probe_settle=0.25,
-                    init_probe_max_commands=3, init_probe_wait_timeout=7.0)
+                    init_probe_max_commands=3, init_probe_wait_timeout=7.0,
+                    init_probe_wrapper_timeout=90.0)
 
             self.assertEqual(result["stage"], "dynamic_done")
             self.assertEqual(result["pipeline"]["mode"], "ssh")
@@ -539,6 +540,7 @@ class TestSSHPipeline(unittest.TestCase):
                     "settle": 0.25,
                     "max_commands": 3,
                     "wait_timeout": 7.0,
+                    "wrapper_timeout": 90.0,
                 })
             self.assertTrue(any(
                 "mango.dynamic.new_firmware_runner" in s and
