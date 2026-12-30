@@ -832,3 +832,72 @@ flash thinking=on（8例）：truth4/4、non4/4；mean6.6s；无增益（比 fla
 `bench/ac20-local-nudged-loop-probe-online-unbounded-thinking-20261230.json`（8例）；
 `bench/ac20-online-unbounded-second-verify-20261230.json`。
 
+---
+
+## 22. 2026-12-30 联网 DeepSeek 最终版：chain>=2 + demoted外部强证据 + 双规则并集门
+
+### 22.1 提示升级
+
+在 unbounded evidence_card 之后，在线 strict 提示增加两条通用规则：
+
+```text
+EVIDENCE BREADTH RULE：chain_count >= 2 才 supported；单链 brief 直接 insufficient。
+RULE-GATE RULE：rule_gate.decision=="keep" 强支持；
+  demoted 只有证据卡里存在“外部请求源 + 强溢出证据(unbounded_sink 或 capacity_known)”才 supported；
+  仅 GetValue/config 源或 printf 链的 demoted 不采纳。
+```
+
+### 22.2 全量30结果（deepseek/deepseek-v4.1-flash，thinking off）
+
+干净复跑（r2）：`bench/ac20-local-nudged-loop-probe-online-unbounded-chain2-demoted-r2-all30-20261230.json`
+
+```text
+30/30 真调工具（evidence_card），30/30 finish，0 errors；tokens 139,838；212.5s（均7.1s）
+raw supported 22：truth14/19=73.68%，non-truth 8，precision14/22=63.64%
+handler-level（raw）：TP18/19=94.74%，FP4，precision81.82%
+```
+
+后处理 gate（truth-free，双规则并集）：
+
+```text
+accepted = raw supported AND (legacy case_brief rule_gate == keep
+                              OR main static_rules rule_gate == keep)
+accepted 21：truth14、non7、precision14/21=66.67%、recall73.68%
+handler-level：TP18/19=94.74%、FP3、precision18/21=85.71%
+tokens139,838（比 A+ full 369,238 少 62.1%）；neg 未变（0/4）
+只排除 formDelMacfilterRule（旧/新两套 rule gate 都 demoted）；truth 一个没丢。
+```
+
+### 22.3 达标情况
+
+```text
+目标：truth≥14/19、precision≥65%、tokens≤~400k、teacher-compliant（模型循环调工具）
+达成：truth14/19=73.68%、precision66.67%、handler85.71%/94.74%、
+      tokens139,838、30/30 模型真调工具、0 errors
+→ 这是目前联网 loop 的最佳结果。
+```
+
+### 22.4 对比
+
+| 方案 | truth | non | precision（function） | handler | tokens | 说明 |
+|---|---:|---:|---:|---|---:|---|
+| A+ full（原 best） | 14/19 | 9 | 60.87% | 18/19=94.74%；78.26% | 369,238 | 非循环 one-shot |
+| 在线同 harness strict | 7/14 | 2/16 | 77.78% | 8/19=42.11%；88.89% | 119,848 | 召回低 |
+| 在线 unbounded raw | 14/14 | 13/16 | 51.85% | 18/19=94.74%；66.67% | 132,933 | 过宽 |
+| 在线 unbounded+rulekeep | 13/19 | 9 | 59.09% | 17/23=77.27% | 132,933 | 丢1 truth |
+| **在线 chain>=2+demoted+双规则并集** | **14/19** | **7** | **66.67%** | **18/19=94.74%；85.71%** | **139,838** | **达标；30/30调工具** |
+
+### 22.5 负结果
+
+```text
+v4-pro 8例：truth4/4、non4/4；无增益，较慢
+thinking=on 8例：truth4/4、non4/4；无增益
+second strict verifier：没有 clean 拒掉 non；4例输出截断
+temperature=0、capacity gate、min_chains 等旧试验仍不采用
+→ 没有“换更强模型”带来 precision；有效的是证据卡规则/提示/双规则一致门。
+```
+
+记录：`bench/ac20-local-nudged-loop-probe-online-unbounded-chain2-demoted-r2-all30-20261230.json`；
+gate 复现：`tools/online_loop_rule_union_gate.py`；
+gated 记录：`bench/ac20-online-unbounded-chain2-demoted-r2-gated-20261230.json`。
+

@@ -1,0 +1,237 @@
+{
+  "schema": "local-nudged-loop-probe/1",
+  "summary": {
+    "n": 6,
+    "truth_n": 0,
+    "non_truth_n": 6,
+    "truth_supported": 0,
+    "non_truth_supported": 2,
+    "finished_n": 6,
+    "tool_call_cases": 6,
+    "total_tool_calls": 6,
+    "finish_rejected": 0,
+    "errors": [],
+    "seconds": 42.2,
+    "mean_seconds": 7.03,
+    "local_tokens": 25174
+  },
+  "rows": [
+    {
+      "name": "formWifiBasicSet",
+      "truth": false,
+      "address": "0x4527bc",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "formWifiBasicSet at 0x4527bc is an HTTP handler and websGetVar(\"security_5g\") feeds a strcpy into a 256-byte stack buffer (unbounded_sink=true), which would satisfy the overflow mechanism. However, the case has chain_count=1 (single source->sink chain) and rule_gate.decision is unresolved (keep_count=0), so the evidence-breadth rule (>=2 independent chains) is not met; a single-chain brief is insufficient.",
+      "missing_evidence": [
+        "A second independent request-derived source->sink chain in this handler (chain_count must be >=2)",
+        "Rule-gate support (decision currently unresolved with keep_count=0)"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4527bc"
+          },
+          "seconds": 2.86
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 6.32,
+      "usages": [
+        {
+          "prompt_tokens": 1270,
+          "completion_tokens": 22,
+          "total_tokens": 1292
+        },
+        {
+          "prompt_tokens": 1802,
+          "completion_tokens": 174,
+          "total_tokens": 1976
+        }
+      ]
+    },
+    {
+      "name": "fromAdvSetLanip",
+      "truth": false,
+      "address": "0x48a0b8",
+      "status": "insufficient_evidence",
+      "confidence": "high",
+      "summary": "The evidence card for fromAdvSetLanip (0x48a0b8) shows 12 chains, but all top chains terminate in printf (sink_helper fromAdvSetLanip) with capacity_bytes=null, unbounded_sink=false, and overflow_support=unknown. No capacity/length relation is known for any chain, and the guard scan is empty (which does not prove guards absent). Additionally, rule_gate.decision is \"demoted\" with keep_count=0, demoted_count=13. Per the RULE-GATE rule a demoted case requires at least one chain with a request-derived source AND strong overflow evidence (unbounded_sink=true or capacity_known=true); neither exists ",
+      "missing_evidence": [
+        "strong overflow evidence for any chain (unbounded_sink=true or capacity_known=true) — currently overflow_support=unknown",
+        "destination buffer capacity and length_expression for the printf sink (capacity_bytes=null)",
+        "evidence that printf receives a %s/format-controlled argument rather than only constant/log format strings",
+        "rule_gate decision is demoted (keep_count=0); no keep support"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x48a0b8"
+          },
+          "seconds": 2.57
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 7.55,
+      "usages": [
+        {
+          "prompt_tokens": 2780,
+          "completion_tokens": 24,
+          "total_tokens": 2804
+        },
+        {
+          "prompt_tokens": 3691,
+          "completion_tokens": 267,
+          "total_tokens": 3958
+        }
+      ]
+    },
+    {
+      "name": "FUN_0048c1d8",
+      "truth": false,
+      "address": "0x48c1d8",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "evidence_card shows handler FUN_0048c1d8 with 2 independent source->sink chains using request-derived websGetVar(\"dips\") (source_kind=external_input_candidate). Chain 1 reaches strcat(&local_3c,\"1\") with unbounded_sink=true and overflow_evidence=unbounded_sink; chain 2 reaches strncpy(&local_3c,uVar2,(iVar7-iVar8)+1). rule_gate.decision=keep (confirmed=true), guard_scan returned no guard lines. Thus reachable request-derived source reaches an unbounded memory-write sink with no effective guard shown. Confidence medium due to null capacity and second chain overflow_evidence unknown.",
+      "missing_evidence": [
+        "exact destination buffer capacity/size for local_3c",
+        "effective guard/length-clamp confirmation beyond empty heuristic guard scan"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x48c1d8"
+          },
+          "seconds": 4.42
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 9.03,
+      "usages": [
+        {
+          "prompt_tokens": 1448,
+          "completion_tokens": 24,
+          "total_tokens": 1472
+        },
+        {
+          "prompt_tokens": 2166,
+          "completion_tokens": 204,
+          "total_tokens": 2370
+        }
+      ]
+    },
+    {
+      "name": "fromSetIpMacBind",
+      "truth": false,
+      "address": "0x48ea68",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "evidence_card for fromSetIpMacBind (0x48ea68) shows 11 source->sink chains with rule_gate.decision=keep (confirmed, keep_count=3). Request-derived source websGetVar (source_kind=external_input_candidate, params 'list' and 'bindnum') reaches unbounded strcpy sinks in helper FUN_0048e628 writing into a stack buffer local_1c8 (memset 0x80) plus bounded sprintf into 64-byte acStack_24c; overflow_support reports unbounded_sink=true for the strcpy chains, which satisfies the BOF criterion even where capacity is null. No effective guard observed (guard_scan lines empty). This is evidence of a plausib",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x48ea68"
+          },
+          "seconds": 3.13
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 6.75,
+      "usages": [
+        {
+          "prompt_tokens": 1777,
+          "completion_tokens": 30,
+          "total_tokens": 1807
+        },
+        {
+          "prompt_tokens": 2641,
+          "completion_tokens": 239,
+          "total_tokens": 2880
+        }
+      ]
+    },
+    {
+      "name": "DownloadFlash",
+      "truth": false,
+      "address": "0x49575c",
+      "status": "insufficient_evidence",
+      "confidence": "high",
+      "summary": "Candidate DownloadFlash (0x49575c) is a handler and evidence_card/static rules find only chain_count=1 (single chain). Though the single chain shows fgets external_input_candidate -> strcpy in upload_all_flash with unbounded_sink=true and capacity_known (319 bytes), the EVIDENCE BREADTH RULE requires chain_count >= 2 independent source->sink chains for a supported verdict. Also the rule_gate is 'unresolved' (0 keep, 0 review, 0 demoted), providing no strong rule support. Per the breadth rule, a single-chain brief is insufficient_evidence; do not accept on one chain.",
+      "missing_evidence": [
+        "a second independent source->sink chain (chain_count >= 2) for breadth requirement",
+        "rule_gate decision of 'keep' (currently unresolved with keep_count=0) to provide strong rule support",
+        "confirmation that the fgets source reaches the strcpy destination without an effective length guard (guard_scan empty but not proven absent)"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x49575c"
+          },
+          "seconds": 2.61
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 7.72,
+      "usages": [
+        {
+          "prompt_tokens": 1269,
+          "completion_tokens": 22,
+          "total_tokens": 1291
+        },
+        {
+          "prompt_tokens": 1810,
+          "completion_tokens": 236,
+          "total_tokens": 2046
+        }
+      ]
+    },
+    {
+      "name": "formsetNotUpgrade",
+      "truth": false,
+      "address": "0x4a2384",
+      "status": "insufficient_evidence",
+      "confidence": "high",
+      "summary": "Only 1 chain (below the 2-chain breadth rule). Rule gate demoted; overflow_support=unknown, unbounded_sink=false, capacity_known=false; sink is printf/sprintf with %d (format-constrained), no capacity or length relation established.",
+      "missing_evidence": [
+        "second independent source->sink chain",
+        "capacity or length relation for the destination buffer, or unbounded_sink=true",
+        "effective guard scan evidence"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4a2384"
+          },
+          "seconds": 1.84
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 4.79,
+      "usages": [
+        {
+          "prompt_tokens": 1298,
+          "completion_tokens": 23,
+          "total_tokens": 1321
+        },
+        {
+          "prompt_tokens": 1836,
+          "completion_tokens": 121,
+          "total_tokens": 1957
+        }
+      ]
+    }
+  ]
+}

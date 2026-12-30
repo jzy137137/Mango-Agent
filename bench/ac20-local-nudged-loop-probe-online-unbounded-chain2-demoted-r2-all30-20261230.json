@@ -1,0 +1,1055 @@
+{
+  "schema": "local-nudged-loop-probe/1",
+  "summary": {
+    "n": 30,
+    "truth_n": 14,
+    "non_truth_n": 16,
+    "truth_supported": 14,
+    "non_truth_supported": 8,
+    "finished_n": 30,
+    "tool_call_cases": 30,
+    "total_tool_calls": 30,
+    "finish_rejected": 0,
+    "errors": [],
+    "seconds": 212.5,
+    "mean_seconds": 7.08,
+    "local_tokens": 139838
+  },
+  "rows": [
+    {
+      "name": "setSchedWifi",
+      "truth": true,
+      "address": "0x461ee8",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "setSchedWifi (0x461ee8) is an HTTP handler with 14 source->sink chains. Request-derived websGetVar values (schedStartTime, schedEndTime) flow into strcpy(iVar6+2, uVar2) and strcpy(iVar6+10, uVar3) with no length bound; evidence_card reports unbounded_sink=true / overflow_support=unbounded_sink, capacity_known=false (acceptable per capacity rule). rule_gate decision=keep (confirmed=true, keep_count=9) and the heuristic guard scan found no guard lines. Multiple independent request-derived chains satisfy the breadth rule, so the BOF criterion is met.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x461ee8"
+          },
+          "seconds": 2.49
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 6.09,
+      "usages": [
+        {
+          "prompt_tokens": 1750,
+          "completion_tokens": 23,
+          "total_tokens": 1773
+        },
+        {
+          "prompt_tokens": 2640,
+          "completion_tokens": 214,
+          "total_tokens": 2854
+        }
+      ]
+    },
+    {
+      "name": "formSetFirewallCfg",
+      "truth": true,
+      "address": "0x4874d0",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "formSetFirewallCfg (0x4874d0) is a reachable HTTP handler. Request-derived firewallEn from websGetVar flows into strcpy(&local_98,uVar1) with unbounded_sink=true (overflow_evidence=unbounded_sink), giving four source->sink chains including sprintf into 64-byte buffers. rule_gate=keep, no guard lines found.",
+      "missing_evidence": [
+        "exact destination buffer size for local_98 in strcpy path not required since unbounded sink",
+        "absence of guard not proven, only no guard lines in heuristic scan"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4874d0"
+          },
+          "seconds": 2.67
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 8.0,
+      "usages": [
+        {
+          "prompt_tokens": 1797,
+          "completion_tokens": 23,
+          "total_tokens": 1820
+        },
+        {
+          "prompt_tokens": 2691,
+          "completion_tokens": 143,
+          "total_tokens": 2834
+        }
+      ]
+    },
+    {
+      "name": "R7WebsSecurityHandler",
+      "truth": false,
+      "address": "0x435150",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "R7WebsSecurityHandler shows one source->sink chain (websGetVar password -> strcpy, unbounded_sink=true, rule_gate keep/confirmed) with no guard on the write path. However chain_count=1 fails the evidence-breadth rule (requires >=2 independent request-derived source->sink chains); capacity_bytes remains unknown. Not enough to support.",
+      "missing_evidence": [
+        "chain_count is 1; need >=2 independent request-derived source->sink chains",
+        "destination buffer capacity/length relation for strcpy (acStack_514 is 256 bytes, but capacity bytes not linked to source length)",
+        "guard scan only covers URL memcmp branches, not confirmation of absence of a length check on password"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x435150"
+          },
+          "seconds": 3.07
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 8.02,
+      "usages": [
+        {
+          "prompt_tokens": 1270,
+          "completion_tokens": 21,
+          "total_tokens": 1291
+        },
+        {
+          "prompt_tokens": 1965,
+          "completion_tokens": 172,
+          "total_tokens": 2137
+        }
+      ]
+    },
+    {
+      "name": "fromSetWifiGusetBasic",
+      "truth": true,
+      "address": "0x464708",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "Handler fromSetWifiGusetBasic (0x464708) has 2 independent source->sink chains with request-derived sources (websGetVar). Chain 1: websGetVar(shareSpeed) -> strcpy(&local_124, uVar1) with unbounded_sink=true (overflow_support=unbounded_sink), satisfying the BOF criterion despite unknown capacity. Chain 2: websGetVar(effectiveTime) -> snprintf/printf path in helper FUN_0046400c. rule_gate.decision=keep (confirmed=true, keep_count=1, demoted_count=0) and guard_scan shows no guard lines. Evidence supports a reachable handler with request-derived input reaching an unbounded memory-write sink witho",
+      "missing_evidence": null,
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x464708"
+          },
+          "seconds": 3.07
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 7.53,
+      "usages": [
+        {
+          "prompt_tokens": 1447,
+          "completion_tokens": 22,
+          "total_tokens": 1469
+        },
+        {
+          "prompt_tokens": 2151,
+          "completion_tokens": 219,
+          "total_tokens": 2370
+        }
+      ]
+    },
+    {
+      "name": "formAddMacfilterRule",
+      "truth": false,
+      "address": "0x46d4ec",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "Handler formAddMacfilterRule with chain_count 14, but rule_gate decision is demoted (0 keep). Per rule-gate: demoted cases require at least one chain with request-derived source (external_input_candidate/request_api/request_getter) AND strong overflow evidence. Request-derived chain (websGetVar 'mac' -> printf) has overflow_evidence unknown/unbounded false. The chains with strong overflow evidence (sscanf unbounded, strncpy capacity 128/len 128) are sourced from GetValue/FUN_0046e57c which are configuration_unverified, not request-derived. No chain satisfies both conditions.",
+      "missing_evidence": [
+        "request-derived source chain with unbounded_sink=true or capacity_known=true overflow evidence",
+        "rule_gate keep decision not present (all chains demoted)"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x46d4ec"
+          },
+          "seconds": 2.75
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 7.04,
+      "usages": [
+        {
+          "prompt_tokens": 2273,
+          "completion_tokens": 23,
+          "total_tokens": 2296
+        },
+        {
+          "prompt_tokens": 3191,
+          "completion_tokens": 194,
+          "total_tokens": 3385
+        }
+      ]
+    },
+    {
+      "name": "formDelMacfilterRule",
+      "truth": false,
+      "address": "0x46f094",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "formDelMacfilterRule handler (0x46f094) has 5 chains; the websGetVar('mac') request-derived source reaches printf sinks, and FUN_0046fd94 performs sscanf(auStack_1d8,\"%s\",&local_58) on a 256-byte buffer with no width and no guard found, giving unbounded_sink=true overflow evidence. Chain_count>=2. rule_gate is demoted with keep_count=0, but evidence card shows a request-derived (external_input_candidate) source and unbounded_sink=true, satisfying the demoted-case acceptance rule. Not a confirmed exploit.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x46f094"
+          },
+          "seconds": 2.35
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 6.32,
+      "usages": [
+        {
+          "prompt_tokens": 2410,
+          "completion_tokens": 22,
+          "total_tokens": 2432
+        },
+        {
+          "prompt_tokens": 3316,
+          "completion_tokens": 157,
+          "total_tokens": 3473
+        }
+      ]
+    },
+    {
+      "name": "GetParentControlInfo",
+      "truth": true,
+      "address": "0x47345c",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "GetParentControlInfo (0x47345c) is an HTTP handler that reads request parameter \"mac\" via websGetVar and passes it to strcpy(puVar3+2, uVar2) into a malloc(0x254) buffer with no length check (unbounded_sink=true, overflow_evidence=unbounded_sink). Evidence card shows chain_count=9 with multiple independent websGetVar->strcpy/sprintf chains, rule_gate decision=keep (confirmed=true, keep_count=8), capacity_known=true (16-byte local_20 for sprintf chains), and an empty guard scan. Request-derived source + unbounded memory-write sink with no effective guard satisfies the BOF criterion.",
+      "missing_evidence": null,
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x47345c"
+          },
+          "seconds": 3.07
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 7.89,
+      "usages": [
+        {
+          "prompt_tokens": 2124,
+          "completion_tokens": 23,
+          "total_tokens": 2147
+        },
+        {
+          "prompt_tokens": 3045,
+          "completion_tokens": 282,
+          "total_tokens": 3327
+        }
+      ]
+    },
+    {
+      "name": "formSetParentControlEnable",
+      "truth": false,
+      "address": "0x47760c",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "The brief has chain_count 10 but every chain resolves demoted (keep_count 0, demoted_count 10/3). Only sources are GetValue (configuration_unverified) and one websGetVar 'isControled' feeding sprintf, which supplies at most a format-string argument (%d for iVar3) into an already-sized buffer — no request-derived input is shown flowing into the unbounded sscanf (%s target acStack_440/acStack_480). The single externally-derived chain is a printf-family chain whose sink is bounded/capacity-marked (unbounded_sink=false for sprintf), and per rule-gate criteria a demoted case requires a request-deri",
+      "missing_evidence": [
+        "request-derived (external_input_candidate/request_api) source reaching the unbounded sscanf %s sink or another unbounded memory write",
+        "confirmation that the sprintf path can exceed the 1024-byte capacity via request-controlled input rather than a %d configuration value",
+        "rule_gate keep support (currently demoted, keep_count=0)"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x47760c"
+          },
+          "seconds": 3.26
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 8.33,
+      "usages": [
+        {
+          "prompt_tokens": 1877,
+          "completion_tokens": 22,
+          "total_tokens": 1899
+        },
+        {
+          "prompt_tokens": 2789,
+          "completion_tokens": 305,
+          "total_tokens": 3094
+        }
+      ]
+    },
+    {
+      "name": "setSmartPowerManagement",
+      "truth": true,
+      "address": "0x486024",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "setSmartPowerManagement is a request handler sourcing 'time' via websGetVar and feeding it directly into sscanf with unbounded %[^...] conversions into 8-byte buffers (local_24c, local_23c) and %s into local_234, then into sprintf with %s into 128-byte stacks; 5 chains (>=2 independent), unbounded_sink=true and capacity_known=true, rule_gate=keep, no guard lines found.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x486024"
+          },
+          "seconds": 2.32
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 5.63,
+      "usages": [
+        {
+          "prompt_tokens": 1996,
+          "completion_tokens": 21,
+          "total_tokens": 2017
+        },
+        {
+          "prompt_tokens": 2918,
+          "completion_tokens": 124,
+          "total_tokens": 3042
+        }
+      ]
+    },
+    {
+      "name": "formSetQosBand",
+      "truth": false,
+      "address": "0x4a71c4",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "Reachable HTTP handler formSetQosBand (0x4a71c4) with chain_count=8 (>=2 independent chains). Evidence card: websGetVar request-derived source 'list' flows into set_qosMib_list, where strcpy(local_264,local_274) copies into char local_264[256] with unbounded_sink=true (capacity_known=256), and sscanf into fixed-size stack buffers with unbounded %[...] conversions. overflow_support=unbounded_sink, no guard lines found. Brief rule_gate was keep; card rule_gate unresolved, but the chains satisfy the supported criteria on request-derived source plus strong overflow evidence.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4a71c4"
+          },
+          "seconds": 2.82
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 6.51,
+      "usages": [
+        {
+          "prompt_tokens": 1860,
+          "completion_tokens": 24,
+          "total_tokens": 1884
+        },
+        {
+          "prompt_tokens": 2731,
+          "completion_tokens": 168,
+          "total_tokens": 2899
+        }
+      ]
+    },
+    {
+      "name": "form_fast_setting_wifi_set",
+      "truth": true,
+      "address": "0x442148",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "Handler form_fast_setting_wifi_set (0x442148) has 7 chains. Evidence card shows chain_count>=2 with request-derived websGetVar(\"timeZone\") feeding unbounded sinks (strcpy/sscanf %s with unbounded_sink=true, overflow_evidence=unbounded_sink) and a bounded 4-byte sprintf with capacity_known=true; no guard lines found. Chain count >=2 and unbounded sink satisfies BOF criterion. Note rule_gate on card is unresolved and brief was keep; confidence medium.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x442148"
+          },
+          "seconds": 3.64
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 7.4,
+      "usages": [
+        {
+          "prompt_tokens": 1794,
+          "completion_tokens": 21,
+          "total_tokens": 1815
+        },
+        {
+          "prompt_tokens": 2675,
+          "completion_tokens": 141,
+          "total_tokens": 2816
+        }
+      ]
+    },
+    {
+      "name": "fromAdvSetMacMtuWan",
+      "truth": true,
+      "address": "0x44deec",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "Handler fromAdvSetMacMtuWan (0x44deec) has 14 source->sink chains. Evidence card shows request-derived sources websGetVar (wanMTU, wanSpeed; source_kind=external_input_candidate) reaching strcpy into param_3+0x10/+0x18/+0x24 via uVar2/param_3 in helper FUN_0044c7a8, with unbounded_sink=true (overflow_support=unbounded_sink) and no guard lines found in the heuristic scan. Although rule_gate is demoted, the card satisfies the demoted-case exception: at least one chain has a request-derived source AND strong unbounded_sink overflow evidence. Capacity is unknown but that is not insufficient when t",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x44deec"
+          },
+          "seconds": 2.53
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 6.5,
+      "usages": [
+        {
+          "prompt_tokens": 1785,
+          "completion_tokens": 30,
+          "total_tokens": 1815
+        },
+        {
+          "prompt_tokens": 2718,
+          "completion_tokens": 339,
+          "total_tokens": 3057
+        }
+      ]
+    },
+    {
+      "name": "formWifiBasicSet",
+      "truth": false,
+      "address": "0x4527bc",
+      "status": "insufficient_evidence",
+      "confidence": "high",
+      "summary": "Evidence card shows only chain_count=1 independent source->sink chain (websGetVar security_5g -> strcpy into 256-byte stack buffer via FUN_00451784). Although the sink is marked unbounded_sink=true with request-derived source, the breadth rule requires >=2 independent chains for supported; a single-chain brief must be marked insufficient_evidence. Also rule_gate.decision is 'unresolved' (keep_count=0), providing no additional rule support. No guard scan lines were found, but that does not elevate a single chain to threshold.",
+      "missing_evidence": [
+        "second independent source->sink chain (chain_count >= 2)",
+        "rule_gate keep confirmation (currently unresolved with keep_count=0)"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4527bc"
+          },
+          "seconds": 2.51
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 7.28,
+      "usages": [
+        {
+          "prompt_tokens": 1270,
+          "completion_tokens": 22,
+          "total_tokens": 1292
+        },
+        {
+          "prompt_tokens": 1802,
+          "completion_tokens": 175,
+          "total_tokens": 1977
+        }
+      ]
+    },
+    {
+      "name": "fromSetWirelessRepeat",
+      "truth": true,
+      "address": "0x45d628",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "Handler fromSetWirelessRepeat has 2 independent chains: websGetVar-sourced wpapsk_crypto reaches strcpy (unbounded_sink=true) into 20-byte stack buffer auStack_1c via FUN_0045bb10, and websGetVar-sourced wl_mode reaches sprintf into 256-byte buffer. Unbounded sink evidence present, no guard shown, rule_gate=review.",
+      "missing_evidence": [
+        "No effective length guard verified in decompiled helper FUN_0045bb10"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x45d628"
+          },
+          "seconds": 3.17
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 6.47,
+      "usages": [
+        {
+          "prompt_tokens": 1414,
+          "completion_tokens": 22,
+          "total_tokens": 1436
+        },
+        {
+          "prompt_tokens": 2110,
+          "completion_tokens": 128,
+          "total_tokens": 2238
+        }
+      ]
+    },
+    {
+      "name": "formSetWifiWps",
+      "truth": false,
+      "address": "0x45f7ac",
+      "status": "insufficient_evidence",
+      "confidence": "medium",
+      "summary": "chain_count=1 < 2, so insufficient under evidence-breadth rule. Also single chain is bounded: sprintf(acStack_264[64], \"{\"errCode\":%d}\", local_26c) where local_26c is a boolean cast from iVar3 (not the raw request buffer) — constant length, no unbounded write; no length_expression. rule_gate is review (no keep); no guard found but overflow evidence is weak/format-limited.",
+      "missing_evidence": [
+        "at least 2 independent source->sink chains",
+        "evidence that wpsEn-derived data reaches a bounded sink with length_expression exceeding capacity or an unbounded sink (strcpy/strcat/sprintf %s/sscanf %s)",
+        "rule_gate keep decision"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x45f7ac"
+          },
+          "seconds": 2.63
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 6.89,
+      "usages": [
+        {
+          "prompt_tokens": 1289,
+          "completion_tokens": 23,
+          "total_tokens": 1312
+        },
+        {
+          "prompt_tokens": 1832,
+          "completion_tokens": 186,
+          "total_tokens": 2018
+        }
+      ]
+    },
+    {
+      "name": "saveParentControlInfo",
+      "truth": true,
+      "address": "0x475860",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "Reachable handler saveParentControlInfo at 0x475860 receives request-derived websGetVar values (deviceId etc.) and passes them to strcpy sinks with unbounded writes. Multiple independent chains (49 total; e.g., strcpy(iVar3+2,uVar1) and strcpy(param_2+2,uVar1) in helper get_parentControl_list_Info) have unbounded_sink=true, overflow_evidence=unbounded_sink, and rule_gate decision=keep. No guard evident in the guard scan. This establishes request-derived source -> unbounded memory write through candidate/attributed helpers with breadth >= 2 chains.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x475860"
+          },
+          "seconds": 3.49
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 7.43,
+      "usages": [
+        {
+          "prompt_tokens": 1793,
+          "completion_tokens": 21,
+          "total_tokens": 1814
+        },
+        {
+          "prompt_tokens": 2700,
+          "completion_tokens": 159,
+          "total_tokens": 2859
+        }
+      ]
+    },
+    {
+      "name": "formSetPPTPServer",
+      "truth": true,
+      "address": "0x478690",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "formSetPPTPServer is a reachable HTTP handler (websGetVar on startIp/endIp). Evidence card shows 10 chains; request-derived sources (websGetVar, external_input_candidate) reach unbounded sinks: sscanf with %[^.]/%s without width into stack buffers (acStack_5c etc., unbounded_sink=true) and sprintf %s writes into 128-byte stack buffer acStack_1ac (capacity 128, unbounded_sink=true). overflow_support=unbounded_sink, capacity_known=true. Multiple independent chains (startIp and endIp) satisfy breadth; guard scan empty (no effective guard shown). No confirmed exploit claimed.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x478690"
+          },
+          "seconds": 2.52
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 7.48,
+      "usages": [
+        {
+          "prompt_tokens": 2730,
+          "completion_tokens": 21,
+          "total_tokens": 2751
+        },
+        {
+          "prompt_tokens": 3668,
+          "completion_tokens": 169,
+          "total_tokens": 3837
+        }
+      ]
+    },
+    {
+      "name": "formSetPPTPUserList",
+      "truth": true,
+      "address": "0x479714",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "This HTTP handler has 4 chains where websGetVar-derived 'list' parameter reaches memory-write sinks in the set_pptpuser_list helper. The card reports unbounded_sink=true via sprintf (fill-in format) and capacity_known=true via strncpy into a 511-byte local buffer with a 0x200 (512) byte length—one byte over the declared capacity. Both qualify as BOF evidence under the criteria, and the guard scan shows no effective guards. Note: the card's rule_gate is unresolved, not 'keep' as in the brief, so I treat the unbounded/capacity evidence itself as sufficient.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x479714"
+          },
+          "seconds": 2.93
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 7.21,
+      "usages": [
+        {
+          "prompt_tokens": 1884,
+          "completion_tokens": 21,
+          "total_tokens": 1905
+        },
+        {
+          "prompt_tokens": 2824,
+          "completion_tokens": 158,
+          "total_tokens": 2982
+        }
+      ]
+    },
+    {
+      "name": "formSetVirtualSer",
+      "truth": false,
+      "address": "0x481b1c",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "Handler formSetVirtualSer at 0x481b1c has 11 chains, rule_gate keep (8 keep, 0 review, 2 demoted). Evidence card shows request-derived sources (websGetVar 'list', external_input_candidate) reaching unbounded sinks in helper save_virtualser_data: sscanf with %[^,] / %s unbounded conversions into stack buffers (capacity null, unbounded_sink=true) and sprintf into 256-byte stack buffer acStack_17c (capacity_known=true, unbounded_sink=true). No effective guard lines detected. Chain_count >= 2 and rule gate kept, so BOF criterion is satisfied.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x481b1c"
+          },
+          "seconds": 2.03
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 5.28,
+      "usages": [
+        {
+          "prompt_tokens": 1959,
+          "completion_tokens": 23,
+          "total_tokens": 1982
+        },
+        {
+          "prompt_tokens": 2872,
+          "completion_tokens": 164,
+          "total_tokens": 3036
+        }
+      ]
+    },
+    {
+      "name": "fromSetRouteStatic",
+      "truth": true,
+      "address": "0x482e70",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "Handler fromSetRouteStatic (0x482e70) has 16 source->sink chains with rule_gate=keep (12 keep). Request-derived websGetVar(\"list\") flows via local_698 into sscanf(local_698,\"%[^,],%[^,],%[^,],%s\",...) in save_staticroute_data, where %s and %[...] have no width specifier (unbounded_sink=true) writing into fixed stack buffers (e.g. char local_50[16]); additional websGetVar-derived sprintf chains into 256-byte buffers are also flagged unbounded. No guard lines found in the heuristic scan. Unbounded write/parse evidence satisfies the BOF criterion.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x482e70"
+          },
+          "seconds": 3.67
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 7.69,
+      "usages": [
+        {
+          "prompt_tokens": 1914,
+          "completion_tokens": 23,
+          "total_tokens": 1937
+        },
+        {
+          "prompt_tokens": 2816,
+          "completion_tokens": 221,
+          "total_tokens": 3037
+        }
+      ]
+    },
+    {
+      "name": "fromAdvSetLanip",
+      "truth": false,
+      "address": "0x48a0b8",
+      "status": "insufficient_evidence",
+      "confidence": "high",
+      "summary": "Evidence card shows 12 chains all from websGetVar(request-derived) to printf/sink_category bof, but sink is printf (a logging/format sink, not an unbounded memory-write/parse), capacity_bytes=null, capacity_known=false, unbounded_sink=false, overflow_support=unknown. rule_gate decision is demoted (keep_count=0, demoted_count=13). Per RULE-GATE and capacity rules, a demoted case requires at least one chain with request-derived source AND strong overflow evidence (unbounded_sink=true or capacity_known=true); neither is present. No length/capacity relation or unbounded write evidence exists, so B",
+      "missing_evidence": [
+        "overflow_support=unknown: no unbounded_sink=true or capacity_known=true",
+        "sink is printf (format/output) rather than a proven unchecked memory-write or unbounded parse",
+        "no destination buffer capacity or length/guard relation for any chain",
+        "rule_gate demoted with keep_count=0; no strong rule support"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x48a0b8"
+          },
+          "seconds": 2.45
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 7.14,
+      "usages": [
+        {
+          "prompt_tokens": 2780,
+          "completion_tokens": 24,
+          "total_tokens": 2804
+        },
+        {
+          "prompt_tokens": 3691,
+          "completion_tokens": 242,
+          "total_tokens": 3933
+        }
+      ]
+    },
+    {
+      "name": "FUN_0048c1d8",
+      "truth": false,
+      "address": "0x48c1d8",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "FUN_0048c1d8 is an entry_role=handler with 2 independent source->sink chains from request-derived websGetVar(\"dips\") (source_kind=external_input_candidate). Chain 1 reaches strcat(&local_3c,\"1\") with unbounded_sink=true; chain 2 reaches strncpy(&local_3c,uVar2,...) with unknown overflow evidence. evidence_card shows overflow_support=unbounded_sink, capacity_known=false, and rule_gate decision=keep with confirmed=true. Guard scan shows no effective guard lines. Per criteria, unbounded_sink=true is sufficient for the BOF criterion and chain_count>=2, so supported. Note: strcat target local_3c is",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x48c1d8"
+          },
+          "seconds": 2.55
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 6.38,
+      "usages": [
+        {
+          "prompt_tokens": 1448,
+          "completion_tokens": 24,
+          "total_tokens": 1472
+        },
+        {
+          "prompt_tokens": 2166,
+          "completion_tokens": 207,
+          "total_tokens": 2373
+        }
+      ]
+    },
+    {
+      "name": "fromSetIpMacBind",
+      "truth": false,
+      "address": "0x48ea68",
+      "status": "supported",
+      "confidence": "high",
+      "summary": "evidence_card confirms 11 source->sink chains with rule_gate.decision=keep (confirmed=true, keep_count=3). Request-derived websGetVar inputs (params 'list' and 'bindnum', source_kind=external_input_candidate) reach a strcpy sink in helper FUN_0048e628 (via param_2 and via local_1c8, a 0x80-byte buffer) with unbounded_sink=true (overflow_support=unbounded_sink) and no capacity/length restriction; additional chains show sprintf into a 64-byte stack buffer with capacity_known=true. Guard scan returned no effective guard lines. Multiple independent chains (>=2) plus rule-gate keep and strong unbou",
+      "missing_evidence": null,
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x48ea68"
+          },
+          "seconds": 3.26
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 7.14,
+      "usages": [
+        {
+          "prompt_tokens": 1777,
+          "completion_tokens": 30,
+          "total_tokens": 1807
+        },
+        {
+          "prompt_tokens": 2641,
+          "completion_tokens": 283,
+          "total_tokens": 2924
+        }
+      ]
+    },
+    {
+      "name": "DownloadFlash",
+      "truth": false,
+      "address": "0x49575c",
+      "status": "insufficient_evidence",
+      "confidence": "high",
+      "summary": "The evidence shows only one source->sink chain: an external-input candidate fgets -> strcpy in upload_all_flash writing into an acStack_168 319-byte buffer, with unbounded_sink=true (so the sink is risky). The rule gate is unresolved (keep_count=0, demoted=1) and there is only one chain, which does not meet the required breadth of at least two independent source->sink chains. Thus, insufficient evidence.",
+      "missing_evidence": [
+        "second independent source->sink chain (chain_count=1 < 2)",
+        "confirmation of an effective length guard or absence thereof via decompile",
+        "rule-gate confirmation (currently unresolved)"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x49575c"
+          },
+          "seconds": 2.2
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 6.69,
+      "usages": [
+        {
+          "prompt_tokens": 1269,
+          "completion_tokens": 22,
+          "total_tokens": 1291
+        },
+        {
+          "prompt_tokens": 1810,
+          "completion_tokens": 164,
+          "total_tokens": 1974
+        }
+      ]
+    },
+    {
+      "name": "formsetNotUpgrade",
+      "truth": false,
+      "address": "0x4a2384",
+      "status": "insufficient_evidence",
+      "confidence": "high",
+      "summary": "Evidence card shows only 1 source->sink chain (chain_count=1 < 2 required), rule_gate decision is 'demoted' (keep_count=0), overflow_support='unknown', unbounded_sink=false, and capacity_bytes=null with no length expression. The sink is a printf logging call using request-derived newVersion; no unbounded write/parse or capacity/length relation is established. Fails both the evidence breadth rule and the overflow evidence requirement.",
+      "missing_evidence": [
+        "second independent source->sink chain (chain_count>=2)",
+        "capacity/length relation or unbounded_sink=true",
+        "rule_gate keep decision or non-demoted strong overflow evidence",
+        "effective guard scan evidence"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4a2384"
+          },
+          "seconds": 2.2
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 5.53,
+      "usages": [
+        {
+          "prompt_tokens": 1298,
+          "completion_tokens": 23,
+          "total_tokens": 1321
+        },
+        {
+          "prompt_tokens": 1836,
+          "completion_tokens": 168,
+          "total_tokens": 2004
+        }
+      ]
+    },
+    {
+      "name": "formSetDeviceName",
+      "truth": false,
+      "address": "0x4a56a4",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "formSetDeviceName (0x4a56a4) is a web handler; websGetVar request parameter devName flows via param_1 into set_device_name, where an unbounded sprintf (\"%s;1\", param_1) and a second sprintf into a fixed 128-byte stack buffer (acStack_1dc) create a stack buffer overflow. chain_count=4 (>=2), request-derived source, unbounded_sink=true, no guard lines in decompile, rule_gate keep in brief (card unresolved).",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4a56a4"
+          },
+          "seconds": 2.0
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 6.39,
+      "usages": [
+        {
+          "prompt_tokens": 2157,
+          "completion_tokens": 24,
+          "total_tokens": 2181
+        },
+        {
+          "prompt_tokens": 3047,
+          "completion_tokens": 136,
+          "total_tokens": 3183
+        }
+      ]
+    },
+    {
+      "name": "formWanParameterSetting",
+      "truth": false,
+      "address": "0x447978",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "Handler formWanParameterSetting has 3 chains; primary chain is websGetVar(\"multiWanEn\") request-derived external input flowing via strlen(uVar3) to doSystemCmd (command injection sink, sink_category ci), with rule_gate decision=\"keep\" (confirmed). Evidence card shows unbounded_sink=true, overflow_support=unbounded_sink, capacity_known=false, and the heuristic guard scan found no guard lines. Chain count >=2 satisfies breadth. Secondary GetValue->memcpy chains are configuration_unverified, but the kept chain is request-derived.",
+      "missing_evidence": [
+        "overflow_evidence for the two GetValue->memcpy chains is unknown (capacity_bytes null), but not needed since the kept chain has unbounded sink and request-derived source"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x447978"
+          },
+          "seconds": 2.5
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 9.04,
+      "usages": [
+        {
+          "prompt_tokens": 1504,
+          "completion_tokens": 21,
+          "total_tokens": 1525
+        },
+        {
+          "prompt_tokens": 2300,
+          "completion_tokens": 180,
+          "total_tokens": 2480
+        }
+      ]
+    },
+    {
+      "name": "formSetMacFilterCfg",
+      "truth": false,
+      "address": "0x468f10",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "formSetMacFilterCfg (0x468f10) is an HTTP handler whose websGetVar('deviceList') request input (external_input_candidate) flows into helper FUN_0046bc10, which performs strcpy(param_2+0x20, param_1) and strcpy(param_2, puVar1+1) — unbounded copies with no length check. Evidence card confirms chain_count=32, unbounded_sink=true, overflow_support=unbounded_sink, capacity_known=false, with 3 top chains all sourced from the request parameter deviceList; the guard scan returned no clamping/validation lines. Per the capacity rule, an unbounded strcpy sink is sufficient for the BOF criterion even wit",
+      "missing_evidence": [
+        "rule_gate decision remains 'unresolved' (not 'keep'); no statement-level keep confirmation",
+        "destination buffer size of the strcpy targets (param_2 + 0x20 / param_2) not resolved — not required given unbounded_sink=true"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x468f10"
+          },
+          "seconds": 2.04
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 7.26,
+      "usages": [
+        {
+          "prompt_tokens": 1647,
+          "completion_tokens": 23,
+          "total_tokens": 1670
+        },
+        {
+          "prompt_tokens": 2485,
+          "completion_tokens": 591,
+          "total_tokens": 3076
+        }
+      ]
+    },
+    {
+      "name": "fromSetSysTime",
+      "truth": true,
+      "address": "0x496834",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "Handler fromSetSysTime (0x496834) reads request parameters via websGetVar (timeZone, time) and passes them to unbounded sinks: strcpy(&local_44,uVar1) and sscanf with %[^:]:%s / %[^-]-%[^-]-%[^ ] %[^:]:%[^:]:%s without field widths, writing into stack locals (local_44, local_34, local_88...local_4c). Evidence card shows chain_count=4 independent source->sink chains, all with source_kind=external_input_candidate, unbounded_sink=true, overflow_support=unbounded_sink, capacity_known=false (acceptable per capacity rule), and an empty guard scan. Note: rule_gate in the evidence card is 'unresolved'",
+      "missing_evidence": [
+        "rule_gate confirmation (card reports unresolved vs brief keep)",
+        "explicit destination buffer sizes for local_44/local_34 (not required given unbounded_sink=true)"
+      ],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x496834"
+          },
+          "seconds": 2.89
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 9.56,
+      "usages": [
+        {
+          "prompt_tokens": 1822,
+          "completion_tokens": 22,
+          "total_tokens": 1844
+        },
+        {
+          "prompt_tokens": 2714,
+          "completion_tokens": 416,
+          "total_tokens": 3130
+        }
+      ]
+    },
+    {
+      "name": "formSetRebootTimer",
+      "truth": true,
+      "address": "0x4972dc",
+      "status": "supported",
+      "confidence": "medium",
+      "summary": "Handler formSetRebootTimer (0x4972dc) has 4 chains from request-derived websGetVar(\"rebootTime\") to sprintf into char local_10[8] with known capacity 8 and unbounded_sink=false; evidence_card shows capacity_known=true (8 bytes) and rule_gate=keep (confirmed=true, keep_count=3). No guard was found in the decompile scan. The percentile values via local_18/local_14 can reach wider decimal digits than the 8-byte buffer, supporting a bounded-capacity overflow. Note: a short format could also fit, but the rule gate and capacity evidence support the finding.",
+      "missing_evidence": [],
+      "tool_calls": [
+        {
+          "tool": "evidence_card",
+          "args": {
+            "address": "0x4972dc"
+          },
+          "seconds": 2.3
+        }
+      ],
+      "finish_rejected": 0,
+      "errors": [],
+      "seconds": 6.38,
+      "usages": [
+        {
+          "prompt_tokens": 1715,
+          "completion_tokens": 22,
+          "total_tokens": 1737
+        },
+        {
+          "prompt_tokens": 2580,
+          "completion_tokens": 170,
+          "total_tokens": 2750
+        }
+      ]
+    }
+  ]
+}
