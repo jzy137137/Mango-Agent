@@ -137,7 +137,8 @@ MANGO-RV64-a1b2c3d4e5f60718
 - 这不是目标路由器固件的整机 rehosting；
 - 不是 MIPS/ARM/实际内核/NVRAM/MTD 的 qemu-system 层；
 - 不改变 dynamic verdict、6 case、recall/precision 或漏洞结论；
-- 尚未接入 `new_firmware_pipeline` 或 `agent.py` 产品入口；
+- 尚未接入 `new_firmware_pipeline`；`agent.py` 产品入口已在后续轮次通过
+  `reference-board` 子命令接入（见 `docs/2026-12-30-Reference-Board-Product-Entry.md`）；
 - 自编译 TinyEMU SHA 与 fwmap 已知 prebuilt SHA 不同。
 
 ## 证据

@@ -1,11 +1,15 @@
+import contextlib
 import hashlib
+import io
 import json
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
+import agent
 from mango.dynamic import reference_board
 
 
@@ -167,6 +171,25 @@ class TestReferenceBoardExecution(unittest.TestCase):
             self.assertEqual(document["status"], "verified")
             self.assertEqual(document["execution_id"], "c11e1234")
             self.assertTrue(serial_out.is_file())
+
+
+class TestAgentReferenceBoardEntry(unittest.TestCase):
+    def test_agent_cli_forwards_reference_board_arguments(self):
+        expected = [
+            "--temu", "/temu", "--assets", "/assets",
+            "--out", "/receipt.json", "--timeout", "12.5",
+            "--serial-out", "/serial.log",
+            "--execution-id", "abcdef12",
+            "--expect-emulator-sha256", "a" * 64,
+        ]
+        argv = ["agent.py", "reference-board"] + expected
+        with mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(reference_board, "main", return_value=0) as run, \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit) as caught:
+                agent.main()
+        self.assertEqual(caught.exception.code, 0)
+        run.assert_called_once_with(expected)
 
 
 if __name__ == "__main__":

@@ -74,8 +74,8 @@ profile-less 新 pipeline。按 case result 记录：
 
 ## 测试与证据
 
-- Windows 全量：`Ran 884 tests / OK (skipped=8)`；
-- VM 全量：`Ran 884 tests / OK (skipped=2)`；
+- Windows 全量：`Ran 885 tests / OK (skipped=8)`；
+- VM 全量：`Ran 885 tests / OK (skipped=2)`；
 - 证据目录：`docs/evidence/2026-12-30-six-case-final/`
   - `summary.json`：最终合并结果（DIR-816L 来源为 retry）；
   - `first-run-summary.json`：首轮 16/22；

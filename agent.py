@@ -953,6 +953,17 @@ def main():
     analyze.add_argument("binary")
     analyze.add_argument("--category", choices=["cmdi", "overflow"], default="cmdi")
     analyze.add_argument("--timeout", type=int, help='默认使用本地 mango_timeout_seconds')
+    refboard = sub.add_parser(
+        'reference-board',
+        help='TinyEMU RV64 固定上游参考板控制组（非目标固件、非漏洞/recall 结论）')
+    refboard.add_argument('--temu', required=True, help='TinyEMU executable')
+    refboard.add_argument('--assets', required=True,
+                          help='directory with bbl64/kernel/root RISC-V images')
+    refboard.add_argument('--out', required=True, help='receipt JSON path')
+    refboard.add_argument('--serial-out', help='optional serial log path')
+    refboard.add_argument('--timeout', type=float, default=60.0)
+    refboard.add_argument('--execution-id')
+    refboard.add_argument('--expect-emulator-sha256')
     args = p.parse_args()
     if args.command in {'tools', 'plugin'}:
         from mango.tools.plugin_system import PluginRegistry, write_template
@@ -970,6 +981,19 @@ def main():
         from mango.tools.firmware_scan import scan_firmware
         scan_firmware(args.rootfs, args.top, args.max_size, args.interactive, args.config)
         return
+    if args.command == 'reference-board':
+        from mango.dynamic import reference_board
+        ref_argv = [
+            '--temu', args.temu, '--assets', args.assets, '--out', args.out,
+            '--timeout', str(args.timeout),
+        ]
+        if args.serial_out:
+            ref_argv += ['--serial-out', args.serial_out]
+        if args.execution_id:
+            ref_argv += ['--execution-id', args.execution_id]
+        if args.expect_emulator_sha256:
+            ref_argv += ['--expect-emulator-sha256', args.expect_emulator_sha256]
+        raise SystemExit(reference_board.main(ref_argv))
     config = read_json(args.config)
     if args.command == 'study':
         from mango.tools.study_pipeline import Pipeline
