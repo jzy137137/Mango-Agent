@@ -50,14 +50,20 @@ def _qemu_versions(arch: str, rootfs="") -> list[str]:
     names = []
     if arch:
         names = [f"qemu-{arch}-static", f"qemu-{arch}"]
+        aliases = {
+            "armel": ("qemu-arm-static", "qemu-arm"),
+            "armeb": ("qemu-armeb-static", "qemu-armeb"),
+        }
+        names.extend(aliases.get(str(arch), ()))
     seen: set[str] = set()
     for name in names:
         path = shutil.which(name)
         if path:
             seen.add(str(Path(path).resolve()))
         if rootfs:
-            for sub in ("usr/bin", "bin", "usr/local/bin"):
-                candidate = Path(str(rootfs)) / sub / name
+            for sub in ("", "usr/bin", "bin", "usr/local/bin"):
+                base = Path(str(rootfs))
+                candidate = base / sub / name if sub else base / name
                 if candidate.is_file():
                     seen.add(str(candidate.resolve()))
     for path in sorted(seen):

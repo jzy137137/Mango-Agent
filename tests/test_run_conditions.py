@@ -1,6 +1,8 @@
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from mango.dynamic import run_conditions
 
@@ -140,6 +142,19 @@ class TestRunConditions(unittest.TestCase):
         compared = run_conditions.compare_conditions(base, assisted)
         self.assertEqual(compared["status"], run_conditions.CONDITIONS_DIFFER)
         self.assertIn("inputs.runtime_assisted", compared["differences"])
+
+    def test_detects_qemu_installed_at_rootfs_root(self):
+        rootfs = self.root / "rootfs"
+        qemu = rootfs / "qemu-arm-static"
+        qemu.write_bytes(b"fake qemu")
+        with patch.object(run_conditions.shutil, "which", return_value=None), \
+                patch.object(run_conditions.subprocess, "run",
+                             return_value=SimpleNamespace(
+                                 stdout="QEMU emulator version 8.2.0\n",
+                                 stderr="", returncode=0)):
+            versions = run_conditions._qemu_versions(
+                "armel", str(rootfs))
+        self.assertEqual(versions, ["QEMU emulator version 8.2.0"])
 
 
 if __name__ == "__main__":
