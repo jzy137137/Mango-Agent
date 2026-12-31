@@ -1,0 +1,155 @@
+{
+  "schema": "mango-firmware-agent/1",
+  "created_at": 1798722707.381562,
+  "status": "completed",
+  "outdir": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-pilot-v2",
+  "stages": {
+    "unpack": {
+      "status": "completed",
+      "updated_at": 1798722716.184761,
+      "mode": "vm_binwalk",
+      "remote_rootfs": "/home/vboxuser/mango-autopilot/pilot-edimax-v2/firmware/_BR6478ACV2_v1.23.bin.extracted/squashfs-root",
+      "local_rootfs": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-pilot-v2\\rootfs",
+      "files_extracted": 815,
+      "files_skipped": 105,
+      "remote_firmware": "firmware/BR6478ACV2_v1.23.bin"
+    },
+    "binary": {
+      "status": "completed",
+      "updated_at": 1798722716.1972213,
+      "binary": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-pilot-v2\\rootfs\\bin\\webs",
+      "sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+    },
+    "static_scan": {
+      "status": "completed",
+      "updated_at": 1798722720.6411004,
+      "output": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-pilot-v2\\multi-scan.json",
+      "candidates": 141
+    },
+    "cve_mapping": {
+      "status": "completed",
+      "updated_at": 1798722723.53282,
+      "cve": "CVE-2026-12806",
+      "mapping": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-pilot-v2\\cve-mapping.json",
+      "function_address": "0x48b538"
+    },
+    "study": {
+      "status": "completed",
+      "updated_at": 1798722768.5545702,
+      "folder": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-pilot-v2\\static\\48b538",
+      "function": "formWlSiteSurvey",
+      "address": "0x48b538",
+      "analysis_status": "chains_extracted",
+      "decision": "keep",
+      "chains": 10,
+      "dynamic_queue": 2,
+      "model_requests": 5,
+      "model_fallback": null,
+      "state_status": "completed"
+    },
+    "probe": {
+      "status": "completed",
+      "updated_at": 1798722772.5872488,
+      "path": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-pilot-v2\\probe.json",
+      "path_value": "/goform/formWlSiteSurvey",
+      "expected": "crash",
+      "trigger_body_bytes": 2073
+    },
+    "dynamic": {
+      "status": "completed",
+      "updated_at": 1798722787.6149702,
+      "verdict": "dynamic_crash_confirmed",
+      "reason": "3/3 trigger cases crashed; control healthy",
+      "results": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-pilot-v2\\dynamic\\results.json"
+    }
+  },
+  "rootfs": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-pilot-v2\\rootfs",
+  "rootfs_source": "firmware",
+  "firmware": "D:\\chatgpt\\cross-fw\\edimax\\BR6478ACV2_v1.23.zip",
+  "remote_workdir": "/home/vboxuser/mango-autopilot/pilot-edimax-v2",
+  "remote_rootfs": "/home/vboxuser/mango-autopilot/pilot-edimax-v2/firmware/_BR6478ACV2_v1.23.bin.extracted/squashfs-root",
+  "updated_at": 1798722787.6168988,
+  "binary": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-pilot-v2\\rootfs\\bin\\webs",
+  "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958",
+  "static_scan": {
+    "output": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-pilot-v2\\multi-scan.json",
+    "candidates": 141,
+    "classes": [
+      "sink",
+      "credentials"
+    ]
+  },
+  "cve_mapping": {
+    "cve_id": "CVE-2026-12806",
+    "function": "formWlSiteSurvey",
+    "function_address": "0x48b538",
+    "endpoint": "/goform/formWlSiteSurvey",
+    "parameters": [
+      "selSSID"
+    ],
+    "vulnerability_type": "buffer_overflow",
+    "parameters_in_binary": {
+      "selSSID": true
+    },
+    "endpoint_literal_in_binary": false,
+    "confidence": "high"
+  },
+  "study": {
+    "folder": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-pilot-v2\\static\\48b538",
+    "function": "formWlSiteSurvey",
+    "address": "0x48b538",
+    "analysis_status": "chains_extracted",
+    "decision": "keep",
+    "chains": 10,
+    "dynamic_queue": 2,
+    "model_requests": 5,
+    "model_fallback": null,
+    "state_status": "completed"
+  },
+  "probe": {
+    "path": "/goform/formWlSiteSurvey",
+    "method": "POST",
+    "trigger_body_bytes": 2073,
+    "payload_kind": "long_a",
+    "expected": "crash"
+  },
+  "dynamic": {
+    "results": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-pilot-v2\\dynamic\\results.json",
+    "summary": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-pilot-v2\\dynamic\\summary.json",
+    "verdict": "dynamic_crash_confirmed",
+    "reason": "3/3 trigger cases crashed; control healthy",
+    "cases": [
+      {
+        "name": "trigger-1",
+        "verdict": "dynamic_crash",
+        "server_status": "accepted",
+        "response_bytes": 0,
+        "health_after_error": "ConnectionRefusedError: [Errno 111] Connection refused",
+        "markers_present": {},
+        "crash_log": true
+      },
+      {
+        "name": "trigger-2",
+        "verdict": "dynamic_crash",
+        "server_status": "accepted",
+        "response_bytes": 0,
+        "health_after_error": "ConnectionRefusedError: [Errno 111] Connection refused",
+        "markers_present": {},
+        "crash_log": true
+      },
+      {
+        "name": "trigger-3",
+        "verdict": "dynamic_crash",
+        "server_status": "accepted",
+        "response_bytes": 0,
+        "health_after_error": "ConnectionRefusedError: [Errno 111] Connection refused",
+        "markers_present": {},
+        "crash_log": true
+      }
+    ],
+    "adapter": "D:\\chatgpt\\mango-agent\\runs\\edimax-20261231\\edimax-accepted-adapter.json",
+    "auth_used": true
+  },
+  "result": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-pilot-v2\\result.json",
+  "report": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-pilot-v2\\report.md"
+}

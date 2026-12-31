@@ -617,6 +617,10 @@ def main():
                        help='静态/动态完成后运行确定性 planner，自动调用 dyn/bof')
     study.add_argument('--plan-offset', action='store_true',
                        help='配合 --plan：BOF 阈值完成后继续自动做 gdb 精确偏移')
+    autopilot = sub.add_parser(
+        'autopilot', help='API 驱动固件自动分析：解包→静态→CVE 映射→Study→probe→动态→报告')
+    from mango.tools.firmware_agent import add_arguments as add_autopilot_arguments
+    add_autopilot_arguments(autopilot)
     dynamic = sub.add_parser('dyn', help='动态验证：把 Study 的 keep 链打成 PoC，在 qemu 里起服务验证')
     dynamic.add_argument('run_dir', help='study-* 运行目录')
     dynamic.add_argument('--binary', help='目标 ELF（默认用报告里记录的路径）')
@@ -1002,6 +1006,17 @@ def main():
             ref_argv += ['--expect-emulator-sha256', args.expect_emulator_sha256]
         raise SystemExit(reference_board.main(ref_argv))
     config = read_json(args.config)
+    if args.command == 'autopilot':
+        from mango.tools.firmware_agent import run_from_args
+        result = run_from_args(args, config)
+        print(json.dumps({
+            'status': result.get('status'),
+            'cve': result.get('cve'),
+            'overall_verdict': result.get('overall_verdict'),
+            'result': str(Path(args.outdir).resolve() / 'result.json'),
+            'report': str(Path(args.outdir).resolve() / 'report.md'),
+        }, ensure_ascii=False, indent=2))
+        return
     if args.command == 'study':
         from mango.tools.study_pipeline import Pipeline
         folder = Path(args.run_dir).resolve() if args.run_dir else ROOT / 'runs' / ('study-' + uuid.uuid4().hex[:12])

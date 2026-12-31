@@ -1,0 +1,188 @@
+"""Unit tests for the API-driven firmware orchestrator (no VM/API access)."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from mango.tools.firmware_agent import (
+    FirmwareAgent,
+    allow_host_sources,
+    auth_from_adapter,
+    classify_dynamic,
+    detect_web_binary,
+    validate_cve_mapping,
+    validate_probe,
+)
+
+
+MAPPING = {
+    'cve_id': 'CVE-2026-12806',
+    'vendor': 'Edimax',
+    'product': 'BR-6478AC V2',
+    'version': '1.23',
+    'function': 'formWlSiteSurvey',
+    'endpoint': '/goform/formWlSiteSurvey',
+    'parameters': ['selSSID'],
+    'vulnerability_type': 'buffer_overflow',
+    'authentication': 'unknown',
+    'confidence': 'high',
+    'evidence': ['Edimax BR-6478AC V2 1.23', 'function formWlSiteSurvey'],
+}
+
+PROBE = {
+    'method': 'POST',
+    'path': '/goform/formWlSiteSurvey',
+    'body_template': 'done=1&selChan=1&submit-url=&selSSID={payload}',
+    'payload_kind': 'long_a',
+    'payload_length': 2048,
+    'payload': '',
+    'control_body': 'done=1&selChan=1&submit-url=&selSSID=safeSSID',
+    'markers': [],
+    'expected': 'crash',
+    'confidence': 'medium',
+    'reason': 'guard field done=1 reaches the vulnerable branch',
+}
+
+
+def case(name, *, server='accepted', hb=1402, ha=1402, logs='', markers=None, error=''):
+    return {
+        'name': name,
+        'path': '/goform/formWlSiteSurvey',
+        'method': 'POST',
+        'body': '',
+        'markers': [],
+        'server_status': server,
+        'health_before': {'bytes': hb, 'error': ''},
+        'response': {'bytes': 0, 'error': ''},
+        'health_after': {'bytes': ha, 'error': error},
+        'markers_present': markers or {},
+        'process_logs': logs,
+    }
+
+
+class TestCveMappingValidation(unittest.TestCase):
+    def test_valid_mapping(self):
+        result = validate_cve_mapping(MAPPING, 'CVE-2026-12806')
+        self.assertEqual(result['function'], 'formWlSiteSurvey')
+        self.assertEqual(result['parameters'], ['selSSID'])
+        self.assertEqual(result['vulnerability_type'], 'buffer_overflow')
+
+    def test_missing_or_invalid_fields_are_rejected(self):
+        broken = dict(MAPPING)
+        broken.pop('endpoint')
+        with self.assertRaises(ValueError):
+            validate_cve_mapping(broken)
+        broken = dict(MAPPING, endpoint='http://evil.example/goform')
+        with self.assertRaises(ValueError):
+            validate_cve_mapping(broken)
+        broken = dict(MAPPING, parameters=[])
+        with self.assertRaises(ValueError):
+            validate_cve_mapping(broken)
+        with self.assertRaises(ValueError):
+            validate_cve_mapping(MAPPING, 'CVE-2026-12807')
+
+
+class TestProbeValidation(unittest.TestCase):
+    def test_long_a_probe_materializes_trigger_and_keeps_control(self):
+        probe = validate_probe(PROBE, MAPPING)
+        self.assertEqual(len(probe['payload']), 2048)
+        self.assertTrue(probe['trigger_body'].endswith('A' * 2048))
+        self.assertEqual(probe['control_body'], PROBE['control_body'])
+        self.assertNotIn('{payload}', probe['trigger_body'])
+        self.assertEqual(probe['expected'], 'crash')
+
+    def test_payload_and_control_constraints(self):
+        with self.assertRaises(ValueError):
+            validate_probe(dict(PROBE, payload_length=0), MAPPING)
+        with self.assertRaises(ValueError):
+            validate_probe(dict(PROBE, control_body='done=1&selSSID={payload}'), MAPPING)
+        with self.assertRaises(ValueError):
+            validate_probe(dict(PROBE, expected='marker'), MAPPING)
+        with self.assertRaises(ValueError):
+            validate_probe(dict(PROBE, markers=['/etc/passwd']), MAPPING)
+        self.assertTrue(validate_probe(
+            dict(PROBE, payload_kind='command_substitution', payload='x; id;',
+                 expected='marker', markers=['/tmp/pilot_marker']), MAPPING)['markers'])
+
+    def test_control_marker_and_literal_probe(self):
+        marker_probe = validate_probe(
+            dict(PROBE, payload_kind='literal', payload='A' * 512,
+                 expected='unknown'), MAPPING)
+        self.assertEqual(len(marker_probe['payload']), 512)
+        self.assertEqual(marker_probe['trigger_body'].count('A' * 512), 1)
+
+
+class TestDynamicClassification(unittest.TestCase):
+    def test_three_crashes_with_healthy_control(self):
+        doc = {'results': [
+            case('control'),
+            case('trigger-1', ha=0, logs='caught SIGSEGV, dumping core\nqemu: uncaught target signal 6 (Aborted)', error='Connection refused'),
+            case('trigger-2', ha=0, logs='caught SIGSEGV, dumping core', error='Connection refused'),
+            case('trigger-3', ha=0, logs='caught SIGSEGV, dumping core', error='Connection refused'),
+        ]}
+        result = classify_dynamic(doc)
+        self.assertEqual(result['verdict'], 'dynamic_crash_confirmed')
+        self.assertEqual(result['trigger_crashes'], 3)
+        self.assertTrue(result['control_ok'])
+
+    def test_control_failure_is_unverified(self):
+        doc = {'results': [
+            case('control', ha=0, error='Connection refused'),
+            case('trigger-1', ha=0, logs='caught SIGSEGV', error='Connection refused'),
+        ]}
+        self.assertEqual(classify_dynamic(doc)['verdict'], 'dynamic_unverified')
+
+    def test_marker_is_confirmed_without_crash(self):
+        doc = {'results': [
+            case('control'),
+            case('trigger-1', markers={'/tmp/marker': True}),
+        ]}
+        self.assertEqual(classify_dynamic(doc)['verdict'], 'dynamic_marker_confirmed')
+
+    def test_healthy_trigger_is_no_crash(self):
+        doc = {'results': [case('control'), case('trigger-1'), case('trigger-2')]}
+        self.assertEqual(classify_dynamic(doc)['verdict'], 'dynamic_no_crash')
+
+    def test_missing_or_failed_server_is_unverified(self):
+        doc = {'results': [case('control', server='missing_result'), case('trigger-1', server='missing_result')]}
+        self.assertEqual(classify_dynamic(doc)['verdict'], 'dynamic_unverified')
+        self.assertEqual(classify_dynamic({})['verdict'], 'dynamic_unverified')
+
+
+class TestBinaryAndAdapterHelpers(unittest.TestCase):
+    def test_detect_web_binary_prefers_known_name_and_accepts_requested(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'bin').mkdir()
+            (root / 'usr' / 'sbin').mkdir(parents=True)
+            (root / 'bin' / 'webs').write_bytes(b'\x7fELFSYNTHETIC')
+            (root / 'usr' / 'sbin' / 'httpd').write_bytes(b'\x7fELFSYNTHETIC')
+            self.assertEqual(detect_web_binary(root).name, 'webs')
+            self.assertEqual(detect_web_binary(root, 'usr/sbin/httpd').name, 'httpd')
+            (root / 'bin' / 'webs').write_bytes(b'not an elf')
+            with self.assertRaises(FileNotFoundError):
+                detect_web_binary(root / 'missing')
+
+    def test_adapter_auth_and_host_sources(self):
+        adapter = {
+            'actions': [
+                {'steps': [{'kind': 'copy_host_file',
+                            'args': {'src': '/home/vboxuser/fw/dev/mtdblock0', 'dst': '/dev/mtdblock0'}},
+                           {'kind': 'http_request',
+                            'args': {'auth': {'type': 'basic', 'username': 'admin', 'password': '1234'}}}]},
+                {'steps': [{'kind': 'copy_host_file',
+                            'args': {'src': '/usr/bin/qemu-mipsel-static', 'dst': '/qemu-mipsel-static'}}]},
+            ]
+        }
+        self.assertEqual(auth_from_adapter(adapter), 'admin:1234')
+        self.assertEqual(allow_host_sources(adapter), ['/home/vboxuser/fw/dev/'])
+
+    def test_orchestrator_can_be_constructed_without_side_effects(self):
+        with tempfile.TemporaryDirectory() as temp:
+            agent_run = FirmwareAgent({}, Path(temp) / 'out', no_dynamic=True)
+            self.assertEqual(agent_run.job['status'], 'running')
+            self.assertFalse((Path(temp) / 'out' / 'job.json').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

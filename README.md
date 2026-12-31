@@ -64,6 +64,32 @@ flowchart LR
 `max_evidence_chars`）可覆盖。`--model` 仍用于已有链的模型事实复核；无链回退不需要 `--model`。
 引用未出现的语句时回退会失败并记录，不会中断静态报告。
 
+### API 驱动固件分析（autopilot）
+
+`autopilot` 把现有零件串成一个有状态的闭环：
+
+```text
+固件归档 → VM binwalk 解包 → 自动识别 web ELF → multi-scanner
+→ NVD CVE 映射（模型）→ Study（含无链模型回退）→ probe（模型）
+→ accepted adapter + VM 动态验证 → result.json / report.md
+```
+
+```powershell
+$env:MANGO_VM_SUDO_PASSWORD = '<VM sudo password>'
+python -X utf8 agent.py --config config.json autopilot `
+  --outdir runs\autopilot-edimax-pilot `
+  --firmware D:\chatgpt\cross-fw\edimax\BR6478ACV2_v1.23.zip `
+  --ssh-target vboxuser@192.168.56.101 --ssh-key runs\pilot-vm\id_ed25519 `
+  --cve CVE-2026-12806 --adapter runs\edimax-20261231\edimax-accepted-adapter.json `
+  --chain-engine auto
+```
+
+前提：目标 `.idb` 已在 IDA 中打开且 MCP 已启动（`Ctrl+Alt+M`），IDA metadata 的 SHA-256
+必须与自动识别出的 ELF 一致；动态阶段需要 SSH key、VM、`MANGO_VM_SUDO_PASSWORD` 和
+accepted runtime adapter JSON。模型只提出 CVE 映射和 probe；执行、崩溃日志和判定由工具完成。
+首次 Edimax pilot 结果与证据见
+[`docs/2026-12-31-API-Driven-Firmware-Agent-Pilot.md`](docs/2026-12-31-API-Driven-Firmware-Agent-Pilot.md)。
+
 ## 本地工具插件
 
 可通过 `python -X utf8 agent.py plugin init <name>` 创建插件模板，使用

@@ -1,0 +1,13 @@
+{
+  "field": "reachable",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You answer exactly one evidence question. Return JSON only."
+    },
+    {
+      "role": "user",
+      "content": "只回答一个事实问题，不要输出漏洞结论。\n问题：这个 handler 是否通过端点/入口可达？\n链：source=websGetVar via=a1 sink=strncpy\n证据目录（只能引用这些编号）：\n[E0001:0] char *Var\n[E0001:1] // $s5 char *v3\n[E0001:2] // $s0 int v4\n[E0001:3] // $s1 char *v5\n[E0001:4] // $a3 const char *v6\n[E0001:5] // $a2 int v7\n[E0001:6] // $v0 int v8\n[E0001:7] // $v1 int v9\n[E0001:8] // $a0 int v10\n[E0001:9] // $a1 char *v11\n[E0001:10] // $a3 const char *v12\n[E0001:11] // $a2 int v13\n[E0001:12] // $v0 int v14\n[E0001:13] // $v1 int v15\n[E0001:14] // $a0 int v16\n[E0001:15] // $a1 int v17\n[E0001:16] // $v1 int v18\n[E0001:17] // $a0 int v19\n[E0001:18] // $a1 _BYTE *v20\n[E0001:19] // $a1 int v21\n[E0001:20] // $s0 int result\n[E0001:22] // $v0 int v24\n[E0001:23] // $a2 int v25\n[E0001:24] // $a3 int v26\n[E0001:25] // [sp+14h] [-4074h] char v27[104]\n[E0001:26] // [sp+18h] [-4070h] BYREF char v28[16384]\n[E0001:27] // [sp+80h] [-4008h] BYREF int v29\n[E0001:28] // [sp+4080h] [-8h] BYREF int v30\n[E0001:29] // [sp+4084h] [-4h] BYREF v30 = 1\n[E0001:30] v27[0] = 0\n[E0001:31] Var = (char *)websGetVar(a1, (int)\"submit-url\", (int)\"\")\n[E0001:32] if ( *(_BYTE *)websGetVar(a1, (int)\"done\", (int)\"\") )\n[E0001:33] v3 = (char *)websGetVar(a1, (int)\"selSSID\", (int)\"\")\n[E0001:34] v4 = websGetVar(a1, (int)\"selChan\", (int)\"\")\n[E0001:35] printf(\"siteform ssid=%s\\n\", v3)\n[E0001:36] if ( *v3 )\n[E0001:37] v29 = 0\n[E0001:38] CharFilter2((int)v3)\n[E0001:39] if ( !apmib_set(358, (unsigned __int8 *)v3) )\n[E0001:40] v5 = v27\n[E0001:41] v6 = \"<script>document.write(showText(aspFormWlSiteSurvey13))</script>\"\n[E0001:42] do\n[E0001:43] v7 = *(_DWORD *)v6\n[E0001:44] v8 = *((_DWORD *)v6 + 1)\n[E0001:45] v9 = *((_DWORD *)v6 + 2)\n[E0001:decl] int v26; // [sp+14h] [-4074h]; char v27[104]; // [sp+18h] [-4070h] BYREF; char v28[16384]; // [sp+80h] [-4008h] BYREF; int v29; // [sp+4080h] [-8h] BYREF; int v30; // [sp+4084h] [-4h] BYREF\n[endpoint] formWlanSetup -> formWlanSetup (candidate); formAdvManagement -> formAdvManagement (candidate); formJQueryData -> formJQueryData (candidate); formWdsEncrypt -> formWdsEncrypt (candidate); formTcpipSetup -> formTcpipSetup (candidate); formPasswordSetup -> formPasswordSetup (candidate); formUploadIE -> formUploadIE (candidate); formUpload -> formUpload (candidate)\n输出严格 JSON：{\"answer\":\"yes|no|unknown\",\"citations\":[{\"evidence_id\":\"E0001\",\"statement\":0}],\"missing\":[\"还缺什么\"]}\n规则：definite answer 必须有 citations；没有证据只能 unknown。"
+    }
+  ]
+}
