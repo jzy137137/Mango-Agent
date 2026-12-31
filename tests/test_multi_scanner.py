@@ -24,6 +24,26 @@ class TestMultiScanner(unittest.TestCase):
             (root / "etc" / "readme.txt").write_text("hello world", encoding="utf-8")
             self.assertEqual(multi_scanner.scan_credentials(root), [])
 
+    def test_optional_lua_class_reports_script_candidates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "usr" / "local" / "lib" / "lua" / "5.1").mkdir(parents=True)
+            (root / "usr" / "local" / "lib" / "lua" / "5.1" / "setup.lua").write_text(
+                "function _M.stopBlinkingNodeLed(sc, input)\n"
+                "  local delayTimer = input.delayTimer\n"
+                "  os.execute('run '..delayTimer)\n"
+                "end\n", encoding="utf-8")
+            binary = root / "bin" / "jnap"
+            binary.parent.mkdir(parents=True)
+            binary.write_bytes(b"\x7fELF")
+            out = root / "multi-scan.json"
+            result = multi_scanner.scan({}, binary, root, out, classes=["lua"])
+            lua = result["results"]["lua-script"]
+            self.assertEqual(lua["class"], "lua-script")
+            self.assertEqual(lua["candidate_count"], 1)
+            self.assertEqual(lua["candidates"][0]["sink"], "os.execute")
+            self.assertTrue(out.is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,3482 @@
+{
+  "schema": "mango-new-firmware/1",
+  "stage": "dynamic_done",
+  "status": "dynamic_done",
+  "runtime_repair": {
+    "status": "accepted",
+    "rounds": 1,
+    "elapsed_s": 1.4
+  },
+  "accepted_adapter": {
+    "name": "mips-webs-bootstrap",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_webs_binary",
+        "kind": "chroot_exec",
+        "args": {
+          "argv": [
+            "/bin/ls",
+            "-l",
+            "/bin/webs",
+            "/bin/busybox"
+          ]
+        }
+      },
+      {
+        "name": "check_etc_tmp",
+        "kind": "chroot_exec",
+        "args": {
+          "argv": [
+            "/bin/ls",
+            "-l",
+            "/etc.tmp",
+            "/etc.tmp/init.d/rcS"
+          ]
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_qemu",
+        "description": "Copy the matching MIPS static QEMU binary into the rootfs so chroot_exec/start_process can run target binaries.",
+        "preconditions": [],
+        "effect": "Rootfs contains /qemu-mipsel-static.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "bin/busybox",
+          "bin/axhttpd"
+        ]
+      },
+      {
+        "name": "restore_runtime_tree",
+        "description": "Restore the firmware runtime tree from /etc.tmp to /etc as required by the runtime profile.",
+        "preconditions": [
+          "prepare_qemu"
+        ],
+        "effect": "Runtime configuration tree is present under /etc.",
+        "steps": [
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc.tmp",
+              "dst": "/etc"
+            }
+          }
+        ],
+        "evidence": [
+          "etc.tmp/init.d/rcS"
+        ]
+      },
+      {
+        "name": "restore_mtdblock_assets",
+        "description": "Restore the mtdblock hardware data donor files required by the runtime profile.",
+        "preconditions": [
+          "prepare_qemu"
+        ],
+        "effect": "Required /dev/mtdblock* files exist.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+              "dst": "/dev/mtdblock0"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+              "dst": "/dev/mtdblock3"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+              "dst": "/dev/mtdblock6"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+              "dst": "/dev/mtdblock7"
+            }
+          }
+        ],
+        "evidence": [
+          "etc.tmp/init.d/rcS"
+        ]
+      },
+      {
+        "name": "start_webs",
+        "description": "Start the observed /bin/webs HTTP service and wait for port 80.",
+        "preconditions": [
+          "prepare_qemu",
+          "restore_runtime_tree",
+          "restore_mtdblock_assets"
+        ],
+        "effect": "HTTP service listens on port 80.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/webs"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "etc.tmp/init.d/rcS"
+        ]
+      },
+      {
+        "name": "authenticated_request",
+        "description": "Reach the main HTTP service with an authenticated request.",
+        "preconditions": [
+          "start_webs"
+        ],
+        "effect": "Authenticated request to the main HTTP service is attempted.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": {
+                "type": "basic",
+                "username": "admin",
+                "password": "1234"
+              }
+            }
+          }
+        ],
+        "evidence": [
+          "etc.tmp/init.d/rcS"
+        ]
+      }
+    ],
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      }
+    ]
+  },
+  "rootfs": "/home/vboxuser/edimax-run-rootfs",
+  "reports": "/home/vboxuser/edimax-dynamic-reports",
+  "auto_endpoint": true,
+  "records": [
+    {
+      "folder": "4482f8",
+      "function": "formiNICAdvanceSetup",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "44a7ac",
+      "function": "formiNICEncrypt",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "44c7dc",
+      "function": "formiNICAc",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "44fd18",
+      "function": "formiNICSiteSurvey",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "450b40",
+      "function": "formiNICWpsEnable",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 2,
+          "function": "formiNICWpsEnable",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "450e18",
+      "function": "formiNICWpsStart",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "451204",
+      "function": "formiNICWdsEncrypt",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "454028",
+      "function": "formiNICbasic",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "45c2ac",
+      "function": "formTcpipSetup",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "45e378",
+      "function": "formPreventionSetup",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "460338",
+      "function": "formDDNSSetup",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "4617e8",
+      "function": "formL2TPSetup",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [
+        {
+          "chain_index": 3,
+          "function": "formL2TPSetup",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "46331c",
+      "function": "formPPPoESetup",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "464128",
+      "function": "formPPTPSetup",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [
+        {
+          "chain_index": 3,
+          "function": "formPPTPSetup",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "465d88",
+      "function": "formWanTcpipSetup",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "46880c",
+      "function": "saveAndReboot",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "46a618",
+      "function": "setWifi",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "46a9dc",
+      "function": "setWAN",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "46bc10",
+      "function": "chkLink",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "46c200",
+      "function": "wiz_5in1_redirect",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "46d744",
+      "function": "formDNSProxyrules",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "46e7a4",
+      "function": "formVPNsetup",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "46fc28",
+      "function": "formVPNuser",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "47223c",
+      "function": "formAccept",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 1,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "formAccept",
+          "verdict": "dynamic_confirmed"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "4722d8",
+      "function": "formReboot",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "4728b8",
+      "function": "formApply",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "4730ac",
+      "function": "formConnect",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "473b58",
+      "function": "formSysLog",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "473dac",
+      "function": "formSecLog",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "475d74",
+      "function": "formUpload",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "476ac8",
+      "function": "formPasswordSetup",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "477314",
+      "function": "stainfo",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 1,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 2,
+          "function": "stainfo",
+          "verdict": "dynamic_confirmed"
+        },
+        {
+          "chain_index": 1,
+          "function": "stainfo",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "4775ec",
+      "function": "mp",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [
+        {
+          "chain_index": 3,
+          "function": "mp",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "4793fc",
+      "function": "formAutoFWupgrade",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "47d0f4",
+      "function": "formAdvManagement",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "47d384",
+      "function": "formUploadIE",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "47eaec",
+      "function": "formAutoFWupgradeIE",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "480878",
+      "function": "formWpsEnable",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "480e08",
+      "function": "formWpsStart",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "481454",
+      "function": "formALGSetup",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "481fd4",
+      "function": "formAPModeSwitch",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "formAPModeSwitch",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "484158",
+      "function": "formWlEncrypt",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "4869b0",
+      "function": "formWlAc",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "4872f0",
+      "function": "formTimeZoneSetup",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "487eb4",
+      "function": "formReManagementSetup",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "488400",
+      "function": "formAdvanceSetup",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "48b538",
+      "function": "formWlSiteSurvey",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "48e338",
+      "function": "formWdsEncrypt",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "4914e8",
+      "function": "formStaDrvSetup",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [
+        {
+          "chain_index": 21,
+          "function": "formStaDrvSetup",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "4930d8",
+      "function": "formWlbasic",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "497744",
+      "function": "formWlEnableSwitch",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "497a8c",
+      "function": "formUSBdevice",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "498828",
+      "function": "formUSBmanage",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "499a90",
+      "function": "formWIRESch",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "49c168",
+      "function": "formPOWERSch",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "49f3f4",
+      "function": "formUSBFolder",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "49fbc4",
+      "function": "formUSBAccount",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "4a0108",
+      "function": "formQoS",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "4a3afc",
+      "function": "formVirtualSv",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "4a4e3c",
+      "function": "formPortFw",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "4a5d28",
+      "function": "formUrlb",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "4a65a4",
+      "function": "formFilter",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "4a8c2c",
+      "function": "formTriggerPort",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    }
+  ],
+  "positive_functions": [
+    "formiNICWpsEnable",
+    "formL2TPSetup",
+    "formPPTPSetup",
+    "formAccept",
+    "stainfo",
+    "mp",
+    "formAPModeSwitch",
+    "formStaDrvSetup"
+  ],
+  "record_count": 63,
+  "positive_count": 8,
+  "dynamic_support_profile_enabled": false,
+  "dynamic_profiles_used": [],
+  "coverage_feedback": {
+    "enabled": true,
+    "folders_planned": 55,
+    "folders_skipped_positive": 8,
+    "folders_attempted": 55,
+    "positive_functions": [],
+    "errors": [],
+    "firmagent_candidates": 4,
+    "firmagent_generations": 2
+  },
+  "init_runtime_probe": null,
+  "service_identity": {
+    "schema": "mango-service-identity/1",
+    "host": "127.0.0.1",
+    "port": 80,
+    "verified": true,
+    "expected_binaries": [
+      "/bin/webs"
+    ],
+    "expected_binary_sha256": [
+      "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+    ],
+    "matched": [
+      {
+        "protocol": "tcp",
+        "address": "0.0.0.0",
+        "port": 80,
+        "state": "0A",
+        "inode": "151122",
+        "owner_pids": [
+          28804
+        ],
+        "owners": [
+          {
+            "pid": 28804,
+            "ppid": 1,
+            "state": "S",
+            "start_time": 1798708989.78,
+            "cmdline": [
+              "/qemu-mipsel-static",
+              "/bin/webs"
+            ],
+            "target_binary": "/bin/webs",
+            "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+          }
+        ]
+      }
+    ],
+    "snapshot_summary": {
+      "process_count": 1,
+      "listener_count": 1,
+      "zombie_count": 0,
+      "blocker_count": 0,
+      "mount_count": 2
+    }
+  },
+  "service_restarts": [
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "44a7ac",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "152254",
+            "owner_pids": [
+              28872
+            ],
+            "owners": [
+              {
+                "pid": 28872,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709017.23,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "44c7dc",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "151402",
+            "owner_pids": [
+              28887
+            ],
+            "owners": [
+              {
+                "pid": 28887,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709040.78,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "450b40",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "152470",
+            "owner_pids": [
+              28935
+            ],
+            "owners": [
+              {
+                "pid": 28935,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709089.48,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "450e18",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "153732",
+            "owner_pids": [
+              29169
+            ],
+            "owners": [
+              {
+                "pid": 29169,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709105.03,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "454028",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "152901",
+            "owner_pids": [
+              29204
+            ],
+            "owners": [
+              {
+                "pid": 29204,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709152.14,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "45e378",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "155151",
+            "owner_pids": [
+              29602
+            ],
+            "owners": [
+              {
+                "pid": 29602,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709233.88,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "4617e8",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "155946",
+            "owner_pids": [
+              29665
+            ],
+            "owners": [
+              {
+                "pid": 29665,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709281.92,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "chain",
+      "before_folder": "4617e8",
+      "before_chain_index": 0,
+      "function": "formL2TPSetup",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "155437",
+            "owner_pids": [
+              29681
+            ],
+            "owners": [
+              {
+                "pid": 29681,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709291.16,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "46331c",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "156095",
+            "owner_pids": [
+              29708
+            ],
+            "owners": [
+              {
+                "pid": 29708,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709302.98,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "chain",
+      "before_folder": "464128",
+      "before_chain_index": 0,
+      "function": "formPPTPSetup",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "155613",
+            "owner_pids": [
+              29730
+            ],
+            "owners": [
+              {
+                "pid": 29730,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709360.26,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "465d88",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "156284",
+            "owner_pids": [
+              29757
+            ],
+            "owners": [
+              {
+                "pid": 29757,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709372.09,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.6,
+      "scope": "report",
+      "before_folder": "46a618",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "156400",
+            "owner_pids": [
+              29806
+            ],
+            "owners": [
+              {
+                "pid": 29806,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709420.03,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "46bc10",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "158349",
+            "owner_pids": [
+              31100
+            ],
+            "owners": [
+              {
+                "pid": 31100,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709519.15,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "46d744",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "159122",
+            "owner_pids": [
+              31314
+            ],
+            "owners": [
+              {
+                "pid": 31314,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709601.56,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "46fc28",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "160617",
+            "owner_pids": [
+              32164
+            ],
+            "owners": [
+              {
+                "pid": 32164,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709689.46,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "473b58",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "165257",
+            "owner_pids": [
+              35254
+            ],
+            "owners": [
+              {
+                "pid": 35254,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709781.36,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "473dac",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "165346",
+            "owner_pids": [
+              35267
+            ],
+            "owners": [
+              {
+                "pid": 35267,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709794.78,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "475d74",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "166396",
+            "owner_pids": [
+              35282
+            ],
+            "owners": [
+              {
+                "pid": 35282,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709808.18,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "476ac8",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "166492",
+            "owner_pids": [
+              35326
+            ],
+            "owners": [
+              {
+                "pid": 35326,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709823.79,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "477314",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "166574",
+            "owner_pids": [
+              35339
+            ],
+            "owners": [
+              {
+                "pid": 35339,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709847.35,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "4775ec",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "165746",
+            "owner_pids": [
+              35449
+            ],
+            "owners": [
+              {
+                "pid": 35449,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709884.73,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "4793fc",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "166929",
+            "owner_pids": [
+              35622
+            ],
+            "owners": [
+              {
+                "pid": 35622,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709942.87,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "47eaec",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "167096",
+            "owner_pids": [
+              35645
+            ],
+            "owners": [
+              {
+                "pid": 35645,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798709991.8,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "481454",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "168327",
+            "owner_pids": [
+              35826
+            ],
+            "owners": [
+              {
+                "pid": 35826,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798710052.65,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "484158",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "167811",
+            "owner_pids": [
+              35953
+            ],
+            "owners": [
+              {
+                "pid": 35953,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798710089.2,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "4869b0",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "167909",
+            "owner_pids": [
+              35968
+            ],
+            "owners": [
+              {
+                "pid": 35968,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798710112.82,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "487eb4",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "170101",
+            "owner_pids": [
+              36018
+            ],
+            "owners": [
+              {
+                "pid": 36018,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798710161.0,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "488400",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "169186",
+            "owner_pids": [
+              36032
+            ],
+            "owners": [
+              {
+                "pid": 36032,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798710184.6,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "48b538",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "169274",
+            "owner_pids": [
+              36045
+            ],
+            "owners": [
+              {
+                "pid": 36045,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798710208.24,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "48e338",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "169361",
+            "owner_pids": [
+              36058
+            ],
+            "owners": [
+              {
+                "pid": 36058,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798710231.76,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "4914e8",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "169468",
+            "owner_pids": [
+              36088
+            ],
+            "owners": [
+              {
+                "pid": 36088,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798710256.53,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "chain",
+      "before_folder": "4914e8",
+      "before_chain_index": 19,
+      "function": "formStaDrvSetup",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "169697",
+            "owner_pids": [
+              36405
+            ],
+            "owners": [
+              {
+                "pid": 36405,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798710278.44,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "4930d8",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "169817",
+            "owner_pids": [
+              36619
+            ],
+            "owners": [
+              {
+                "pid": 36619,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798710318.46,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 4,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "499a90",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "175435",
+            "owner_pids": [
+              38885
+            ],
+            "owners": [
+              {
+                "pid": 38885,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798710441.55,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 13,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "49fbc4",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "176319",
+            "owner_pids": [
+              39307
+            ],
+            "owners": [
+              {
+                "pid": 39307,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798710533.61,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 2,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "4a0108",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "127.0.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/webs"
+        ],
+        "expected_binary_sha256": [
+          "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "175884",
+            "owner_pids": [
+              39323
+            ],
+            "owners": [
+              {
+                "pid": 39323,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798710577.14,
+                "cmdline": [
+                  "/qemu-mipsel-static",
+                  "/bin/webs"
+                ],
+                "target_binary": "/bin/webs",
+                "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    }
+  ],
+  "service_identity_gate": false,
+  "service_identity_record": false,
+  "elapsed_s": 1759.9,
+  "note": "No truth supplied: this is a discovery verdict, not recall.",
+  "run_conditions": {
+    "schema": "mango-run-conditions/1",
+    "canonical": {
+      "tier": "qemu-user-chroot",
+      "arch": "mipsel",
+      "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958",
+      "adapter_sha256": "8da320a4f2e19d0b3703b5d76af3159598fcfe9d85196f4f89bc4d9178173b95",
+      "service": {
+        "host": "127.0.0.1",
+        "port": 80
+      },
+      "dynamic": {
+        "support_profile_enabled": false,
+        "profiles_used": [],
+        "coverage_feedback_enabled": true,
+        "auto_endpoint": true,
+        "service_identity_gate": false,
+        "service_identity_record": false,
+        "capture_log_enabled": false,
+        "capture_log_path": null
+      },
+      "auth": {
+        "pre_requests_count": 0,
+        "pre_requests_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "runtime": {
+        "qemu_versions": [
+          "qemu-mipsel version 6.2.0 (Debian 1:6.2+dfsg-2ubuntu6.31)"
+        ],
+        "timeout": 4.0,
+        "max_payloads": 6
+      },
+      "init_probe": {
+        "timeout": 8.0,
+        "settle": 2.0,
+        "max_commands": 8,
+        "wait_timeout": 20.0
+      },
+      "inputs": {
+        "hints_used": null,
+        "hints_source": null,
+        "support_profile_used": null,
+        "runtime_profiles_used": null,
+        "profile_assisted": null,
+        "init_runtime_probe_enabled": null,
+        "runtime_assisted": null
+      }
+    },
+    "digest": "8759ee6936436b9255c03e838beaecdeb076e6654288b637bc7caedf5553b748",
+    "missing": [
+      "inputs.hints_used",
+      "inputs.init_runtime_probe_enabled",
+      "inputs.profile_assisted",
+      "inputs.runtime_assisted",
+      "inputs.runtime_profiles_used",
+      "inputs.support_profile_used"
+    ]
+  },
+  "final_test": {
+    "schema": "mango-edimax-final-fulltest/1",
+    "target": "Edimax BR-6478AC V2",
+    "firmware_version": "1.23",
+    "rootfs": "/home/vboxuser/edimax-run-rootfs",
+    "reports": "/home/vboxuser/edimax-dynamic-reports",
+    "binary": "/home/vboxuser/edimax-run-rootfs/bin/webs",
+    "arch": "mipsel",
+    "static_reused": true,
+    "static_corpus": "2026-12-20 full-static reports reused for dynamic replay while fresh 2026-12-31 static is separately running",
+    "static_reports_count": 138,
+    "static_decisions": {
+      "unresolved": 71,
+      "review": 34,
+      "keep": 32,
+      "demoted": 1
+    },
+    "static_dynamic_queue_total": 63,
+    "adapter_source": "2026-12-26 solved Edimax adapter with Basic admin:1234 auth added and http_last_status acceptance",
+    "fresh_discovery_performed": false,
+    "llm_calls_in_this_run": 0,
+    "support_profile_enabled": false,
+    "coverage_feedback_enabled": true,
+    "init_runtime_probe_enabled": false,
+    "runtime_assisted": true,
+    "runtime_assistance_note": "Edimax MIPS rootfs uses the historical qemu-mipsel harness, /etc.tmp runtime restore and mtdblock donor files."
+  }
+}

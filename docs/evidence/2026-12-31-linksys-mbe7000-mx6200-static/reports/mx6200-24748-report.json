@@ -1,0 +1,1421 @@
+{
+  "schema": "firmware-study/1",
+  "analysis_status": "chains_extracted",
+  "chain_engine": {
+    "requested": "auto",
+    "used": "statement"
+  },
+  "function": "proc_open",
+  "address": "0x24748",
+  "entry_xrefs": 2,
+  "auth_evidence": null,
+  "flow": {
+    "schema": "ida-candidate-flow/1",
+    "chains": [
+      {
+        "source": {
+          "api": "getenv",
+          "kind": "external_direct",
+          "index": 15,
+          "code": "",
+          "source_param": "SHELL",
+          "weak": false,
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "location": {
+            "function_address": "0x24748",
+            "evidence_id": "E0001",
+            "index": null
+          }
+        },
+        "sink": {
+          "api": "fprintf",
+          "arguments": [
+            "stream",
+            "\"failed to execute shell: %s -c %s: %s\\n\"",
+            "v4",
+            "a2",
+            "v11"
+          ],
+          "argument_index": 2,
+          "via": "v4",
+          "index": 56,
+          "sink_category": "bof",
+          "code": "",
+          "wrapper": "",
+          "induced_sink": false,
+          "helper": null,
+          "deep_verified": false,
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "location": {
+            "function_address": "0x24748",
+            "evidence_id": "E0001",
+            "index": null
+          }
+        },
+        "induced_source": false,
+        "numeric_narrowed": false,
+        "taint_killed": false,
+        "bounded_source": null,
+        "sink_verified": null,
+        "propagation": [
+          {
+            "via": "v4"
+          }
+        ],
+        "guard": "if ( !v4 )\u0000v4 = \"/bin/sh\";\u0000if ( pipe(pipedes) )\u0000{\u0000v5 = stderr;\u0000LABEL_5:\u0000fputs(\"can't open pipe\", v5);\u0000return -1;\u0000}\u0000v8 = pipedes[1];\u0000a1[2] = 0;\u0000*a1 = v8;\u0000a1[1] = pipedes[0];\u0000if ( pipe(pipedes) )\u0000{\u0000v5 = stderr;\u0000goto LABEL_5;\u0000}\u0000a1[3] = pipedes[0];\u0000a1[4] = pipedes[1];\u0000a1[5] = 1;\u0000v6 = pipe(pipedes);\u0000if ( v6 )\u0000{\u0000v5 = stderr;\u0000goto LABEL_5;\u0000}\u0000a1[6] = pipedes[0];\u0000a1[7] = pipedes[1];\u0000a1[8] = 2;\u0000v9 = fork();\u0000if ( !v9 )\u0000{\u0000sub_16958(a1);\u0000sub_16958(a1 + 3);\u0000sub_16958(a1 + 6);\u0000execl(v4, v4, \"-c\", a2, 0);\u0000stream = stderr;\u0000v10 = _errno_location();\u0000v11 = strerror(*v10);",
+        "memory_write": {
+          "destination": {
+            "name": "stream"
+          }
+        },
+        "chain_engine": "statement",
+        "outer_parameter_index": null,
+        "validated": null,
+        "missing_evidence": [
+          "endpoint-unmapped"
+        ]
+      }
+    ],
+    "breakpoints": [
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 11,
+          "code": "// [sp+Ch] [bp-2Ch]\n                 int pipedes[2]",
+          "line": 13,
+          "offset": 457,
+          "end_offset": 509
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0001"
+      },
+      {
+        "reason": "environment_controllability_unverified",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 12,
+          "code": "// [sp+10h] [bp-28h] BYREF\n               \n                 v4 = getenv(\"SHELL\")",
+          "line": 14,
+          "offset": 510,
+          "end_offset": 591
+        },
+        "detail": "",
+        "severity": "background",
+        "id": "G0002"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 13,
+          "code": "if ( !v4 )\n                   v4 = \"/bin/sh\"",
+          "line": 16,
+          "offset": 592,
+          "end_offset": 654
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0003"
+      },
+      {
+        "reason": "reassignment_may_kill_taint",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 13,
+          "code": "if ( !v4 )\n                   v4 = \"/bin/sh\"",
+          "line": 16,
+          "offset": 592,
+          "end_offset": 654
+        },
+        "detail": "v4",
+        "severity": "blocking",
+        "id": "G0004"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 14,
+          "code": "if ( pipe(pipedes) )",
+          "line": 18,
+          "offset": 655,
+          "end_offset": 711
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0005"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "pipe",
+          "function_address": "0x166dc",
+          "evidence_id": "E0006",
+          "index": 0,
+          "code": "return __imp_pipe(pipedes)",
+          "line": 3,
+          "offset": 107,
+          "end_offset": 150
+        },
+        "detail": "__imp_pipe",
+        "severity": "background",
+        "id": "G0006"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "fputs",
+          "function_address": "0x16148",
+          "evidence_id": "E0008",
+          "index": 0,
+          "code": "return __imp_fputs(s, stream)",
+          "line": 3,
+          "offset": 121,
+          "end_offset": 167
+        },
+        "detail": "__imp_fputs",
+        "severity": "background",
+        "id": "G0007"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 18,
+          "code": "v8 = pipedes[1]",
+          "line": 25,
+          "offset": 866,
+          "end_offset": 899
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0008"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 19,
+          "code": "a1[2] = 0",
+          "line": 26,
+          "offset": 900,
+          "end_offset": 927
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0009"
+      },
+      {
+        "reason": "pointer_write_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 20,
+          "code": "*a1 = v8",
+          "line": 27,
+          "offset": 928,
+          "end_offset": 954
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0010"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 20,
+          "code": "*a1 = v8",
+          "line": 27,
+          "offset": 928,
+          "end_offset": 954
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0011"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 21,
+          "code": "a1[1] = pipedes[0]",
+          "line": 28,
+          "offset": 955,
+          "end_offset": 991
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0012"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 22,
+          "code": "if ( pipe(pipedes) )",
+          "line": 29,
+          "offset": 992,
+          "end_offset": 1048
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0013"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 24,
+          "code": "goto LABEL_5",
+          "line": 32,
+          "offset": 1081,
+          "end_offset": 1113
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0014"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 25,
+          "code": "a1[3] = pipedes[0]",
+          "line": 34,
+          "offset": 1133,
+          "end_offset": 1169
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0015"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 26,
+          "code": "a1[4] = pipedes[1]",
+          "line": 35,
+          "offset": 1170,
+          "end_offset": 1206
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0016"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 27,
+          "code": "a1[5] = 1",
+          "line": 36,
+          "offset": 1207,
+          "end_offset": 1234
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0017"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 29,
+          "code": "if ( v6 )",
+          "line": 38,
+          "offset": 1272,
+          "end_offset": 1317
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0018"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 31,
+          "code": "goto LABEL_5",
+          "line": 41,
+          "offset": 1350,
+          "end_offset": 1382
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0019"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 32,
+          "code": "a1[6] = pipedes[0]",
+          "line": 43,
+          "offset": 1402,
+          "end_offset": 1438
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0020"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 33,
+          "code": "a1[7] = pipedes[1]",
+          "line": 44,
+          "offset": 1439,
+          "end_offset": 1475
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0021"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 34,
+          "code": "a1[8] = 2",
+          "line": 45,
+          "offset": 1476,
+          "end_offset": 1503
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0022"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "fork",
+          "function_address": "0x1628c",
+          "evidence_id": "E0010",
+          "index": 0,
+          "code": "return __imp_fork()",
+          "line": 3,
+          "offset": 101,
+          "end_offset": 137
+        },
+        "detail": "__imp_fork",
+        "severity": "background",
+        "id": "G0023"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 36,
+          "code": "if ( !v9 )",
+          "line": 47,
+          "offset": 1534,
+          "end_offset": 1580
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0024"
+      },
+      {
+        "reason": "private_source_inference_budget",
+        "location": {
+          "function_address": "0x16958",
+          "function": "sub_16958"
+        },
+        "detail": "Need up to 17 IDA queries; 12 remain",
+        "severity": "background",
+        "id": "G0025"
+      },
+      {
+        "reason": "indirect_call_untainted",
+        "location": {
+          "function": "sub_16958",
+          "function_address": "0x16958",
+          "evidence_id": "E0012",
+          "index": 0,
+          "code": "close(*a1)",
+          "line": 2,
+          "offset": 82,
+          "end_offset": 109
+        },
+        "detail": "",
+        "severity": "background",
+        "id": "G0026"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_16958",
+          "function_address": "0x16958",
+          "evidence_id": "E0012",
+          "index": 0,
+          "code": "close(*a1)",
+          "line": 2,
+          "offset": 82,
+          "end_offset": 109
+        },
+        "detail": "close",
+        "severity": "background",
+        "id": "G0027"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_16958",
+          "function_address": "0x16958",
+          "evidence_id": "E0012",
+          "index": 1,
+          "code": "if ( dup2(a1[1], a1[2]) == a1[2] )",
+          "line": 3,
+          "offset": 110,
+          "end_offset": 178
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0028"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "dup2",
+          "function_address": "0x161cc",
+          "evidence_id": "E0014",
+          "index": 0,
+          "code": "return __imp_dup2(fd, fd2)",
+          "line": 3,
+          "offset": 108,
+          "end_offset": 151
+        },
+        "detail": "__imp_dup2",
+        "severity": "background",
+        "id": "G0029"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_16958",
+          "function_address": "0x16958",
+          "evidence_id": "E0012",
+          "index": 1,
+          "code": "if ( dup2(a1[1], a1[2]) == a1[2] )",
+          "line": 3,
+          "offset": 110,
+          "end_offset": 178
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0030"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_16958",
+          "function_address": "0x16958",
+          "evidence_id": "E0012",
+          "index": 2,
+          "code": "close(a1[1])",
+          "line": 5,
+          "offset": 179,
+          "end_offset": 210
+        },
+        "detail": "close",
+        "severity": "background",
+        "id": "G0031"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_16958",
+          "function_address": "0x16958",
+          "evidence_id": "E0012",
+          "index": 2,
+          "code": "close(a1[1])",
+          "line": 5,
+          "offset": 179,
+          "end_offset": 210
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0032"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_16958",
+          "function_address": "0x16958",
+          "evidence_id": "E0012",
+          "index": 3,
+          "code": "a1[1] = a1[2]",
+          "line": 6,
+          "offset": 211,
+          "end_offset": 243
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0033"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_16958",
+          "function_address": "0x16958",
+          "evidence_id": "E0012",
+          "index": 4,
+          "code": "else",
+          "line": 8,
+          "offset": 262,
+          "end_offset": 300
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0034"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_16958",
+          "function_address": "0x16958",
+          "evidence_id": "E0012",
+          "index": 5,
+          "code": "perror(\"pipe_child dup2\")",
+          "line": 10,
+          "offset": 301,
+          "end_offset": 346
+        },
+        "detail": "perror",
+        "severity": "background",
+        "id": "G0035"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "execl",
+          "function_address": "0x16508",
+          "evidence_id": "E0016",
+          "index": 0,
+          "code": "return __imp_execl(path, arg)",
+          "line": 3,
+          "offset": 132,
+          "end_offset": 178
+        },
+        "detail": "__imp_execl",
+        "severity": "background",
+        "id": "G0036"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 42,
+          "code": "v10 = _errno_location()",
+          "line": 54,
+          "offset": 1774,
+          "end_offset": 1817
+        },
+        "detail": "_errno_location: {'code': -32000, 'message': 'No function found with name _errno_location'}",
+        "severity": "fatal",
+        "id": "G0037"
+      },
+      {
+        "reason": "indirect_call_untainted",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 43,
+          "code": "v11 = strerror(*v10)",
+          "line": 55,
+          "offset": 1818,
+          "end_offset": 1858
+        },
+        "detail": "",
+        "severity": "background",
+        "id": "G0038"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "strerror",
+          "function_address": "0x1610c",
+          "evidence_id": "E0019",
+          "index": 0,
+          "code": "return __imp_strerror(errnum)",
+          "line": 3,
+          "offset": 109,
+          "end_offset": 155
+        },
+        "detail": "__imp_strerror",
+        "severity": "background",
+        "id": "G0039"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "exit",
+          "function_address": "0x15f8c",
+          "evidence_id": "E0021",
+          "index": 0,
+          "code": "__imp_exit(status)",
+          "line": 3,
+          "offset": 115,
+          "end_offset": 150
+        },
+        "detail": "__imp_exit",
+        "severity": "background",
+        "id": "G0040"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 46,
+          "code": "if ( v9 >= 0 )",
+          "line": 59,
+          "offset": 2000,
+          "end_offset": 2050
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0041"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 47,
+          "code": "a1[9] = v9",
+          "line": 61,
+          "offset": 2051,
+          "end_offset": 2081
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0042"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 48,
+          "code": "close(a1[1])",
+          "line": 62,
+          "offset": 2082,
+          "end_offset": 2114
+        },
+        "detail": "close",
+        "severity": "background",
+        "id": "G0043"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 48,
+          "code": "close(a1[1])",
+          "line": 62,
+          "offset": 2082,
+          "end_offset": 2114
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0044"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 49,
+          "code": "v13 = a1[4]",
+          "line": 63,
+          "offset": 2115,
+          "end_offset": 2146
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0045"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 50,
+          "code": "a1[2] = *a1",
+          "line": 64,
+          "offset": 2147,
+          "end_offset": 2178
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0046"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 51,
+          "code": "close(v13)",
+          "line": 65,
+          "offset": 2179,
+          "end_offset": 2209
+        },
+        "detail": "close",
+        "severity": "background",
+        "id": "G0047"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 52,
+          "code": "v14 = a1[7]",
+          "line": 66,
+          "offset": 2210,
+          "end_offset": 2241
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0048"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 53,
+          "code": "a1[5] = a1[3]",
+          "line": 67,
+          "offset": 2242,
+          "end_offset": 2275
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0049"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 54,
+          "code": "close(v14)",
+          "line": 68,
+          "offset": 2276,
+          "end_offset": 2306
+        },
+        "detail": "close",
+        "severity": "background",
+        "id": "G0050"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_open",
+          "function_address": "0x24748",
+          "evidence_id": "E0001",
+          "index": 55,
+          "code": "a1[8] = a1[6]",
+          "line": 69,
+          "offset": 2307,
+          "end_offset": 2340
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0051"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "proc_close",
+          "function_address": "0x246d4",
+          "evidence_id": "E0023",
+          "index": 3,
+          "code": "v3 = a1[9]",
+          "line": 6,
+          "offset": 214,
+          "end_offset": 241
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0052"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "proc_close",
+          "function_address": "0x246d4",
+          "evidence_id": "E0023",
+          "index": 4,
+          "code": "sub_24658(a1)",
+          "line": 7,
+          "offset": 242,
+          "end_offset": 272
+        },
+        "detail": "sub_24658: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0053"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "proc_close",
+          "function_address": "0x246d4",
+          "evidence_id": "E0023",
+          "index": 5,
+          "code": "sub_24658(a1 + 3)",
+          "line": 8,
+          "offset": 273,
+          "end_offset": 307
+        },
+        "detail": "sub_24658: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0054"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "proc_close",
+          "function_address": "0x246d4",
+          "evidence_id": "E0023",
+          "index": 6,
+          "code": "sub_24658(a1 + 6)",
+          "line": 9,
+          "offset": 308,
+          "end_offset": 342
+        },
+        "detail": "sub_24658: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0055"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "proc_close",
+          "function_address": "0x246d4",
+          "evidence_id": "E0023",
+          "index": 7,
+          "code": "while ( waitpid(v3, &v5, 0) == -1 )",
+          "line": 10,
+          "offset": 343,
+          "end_offset": 414
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0056"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "proc_close",
+          "function_address": "0x246d4",
+          "evidence_id": "E0023",
+          "index": 7,
+          "code": "while ( waitpid(v3, &v5, 0) == -1 )",
+          "line": 10,
+          "offset": 343,
+          "end_offset": 414
+        },
+        "detail": "waitpid: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0057"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "proc_close",
+          "function_address": "0x246d4",
+          "evidence_id": "E0023",
+          "index": 8,
+          "code": "if ( *_errno_location() != 4 )\n                     return -1",
+          "line": 12,
+          "offset": 415,
+          "end_offset": 496
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0058"
+      },
+      {
+        "reason": "indirect_call_untainted",
+        "location": {
+          "function": "proc_close",
+          "function_address": "0x246d4",
+          "evidence_id": "E0023",
+          "index": 8,
+          "code": "if ( *_errno_location() != 4 )\n                     return -1",
+          "line": 12,
+          "offset": 415,
+          "end_offset": 496
+        },
+        "detail": "",
+        "severity": "background",
+        "id": "G0059"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "proc_close",
+          "function_address": "0x246d4",
+          "evidence_id": "E0023",
+          "index": 8,
+          "code": "if ( *_errno_location() != 4 )\n                     return -1",
+          "line": 12,
+          "offset": 415,
+          "end_offset": 496
+        },
+        "detail": "_errno_location: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0060"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "proc_close",
+          "function_address": "0x246d4",
+          "evidence_id": "E0023",
+          "index": 9,
+          "code": "if ( (v5 & 0x7F) == 0 )\n                   return BYTE1(v5)",
+          "line": 15,
+          "offset": 516,
+          "end_offset": 593
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0061"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "proc_close",
+          "function_address": "0x246d4",
+          "evidence_id": "E0023",
+          "index": 9,
+          "code": "if ( (v5 & 0x7F) == 0 )\n                   return BYTE1(v5)",
+          "line": 15,
+          "offset": 516,
+          "end_offset": 593
+        },
+        "detail": "BYTE1: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0062"
+      },
+      {
+        "reason": "caller_function_unresolved",
+        "location": {
+          "function_address": "0x24748",
+          "reference": "0x24970"
+        },
+        "detail": "tool_budget_exhausted",
+        "severity": "background",
+        "id": "G0063"
+      }
+    ],
+    "functions": [
+      {
+        "function": "proc_open",
+        "function_address": "0x24748",
+        "evidence_id": "E0001"
+      },
+      {
+        "function": "pipe",
+        "function_address": "0x166dc",
+        "evidence_id": "E0006"
+      },
+      {
+        "function": "fputs",
+        "function_address": "0x16148",
+        "evidence_id": "E0008"
+      },
+      {
+        "function": "pipe",
+        "function_address": "0x166dc",
+        "evidence_id": "E0006"
+      },
+      {
+        "function": "pipe",
+        "function_address": "0x166dc",
+        "evidence_id": "E0006"
+      },
+      {
+        "function": "fork",
+        "function_address": "0x1628c",
+        "evidence_id": "E0010"
+      },
+      {
+        "function": "sub_16958",
+        "function_address": "0x16958",
+        "evidence_id": "E0012"
+      },
+      {
+        "function": "dup2",
+        "function_address": "0x161cc",
+        "evidence_id": "E0014"
+      },
+      {
+        "function": "sub_16958",
+        "function_address": "0x16958",
+        "evidence_id": "E0012"
+      },
+      {
+        "function": "dup2",
+        "function_address": "0x161cc",
+        "evidence_id": "E0014"
+      },
+      {
+        "function": "sub_16958",
+        "function_address": "0x16958",
+        "evidence_id": "E0012"
+      },
+      {
+        "function": "dup2",
+        "function_address": "0x161cc",
+        "evidence_id": "E0014"
+      },
+      {
+        "function": "execl",
+        "function_address": "0x16508",
+        "evidence_id": "E0016"
+      },
+      {
+        "function": "strerror",
+        "function_address": "0x1610c",
+        "evidence_id": "E0019"
+      },
+      {
+        "function": "exit",
+        "function_address": "0x15f8c",
+        "evidence_id": "E0021"
+      },
+      {
+        "function": "fputs",
+        "function_address": "0x16148",
+        "evidence_id": "E0008"
+      },
+      {
+        "function": "proc_close",
+        "function_address": "0x246d4",
+        "evidence_id": "E0023"
+      }
+    ],
+    "method": "bounded may-flow over pseudocode text",
+    "limitations": [
+      "not CFG/path sensitive",
+      "no full pointer/heap alias analysis",
+      "no vulnerability or sanitization verdict",
+      "configuration writers not linked"
+    ],
+    "coverage_complete": false
+  },
+  "endpoints": [],
+  "inferred_apis": [],
+  "api_profile_scan": null,
+  "api_profile_path": "",
+  "api_profile_selection": "builtin",
+  "api_profile_identity": null,
+  "mapping_gaps": [
+    "Data reference/callback table needs pointer-layout verification: 0x13408"
+  ],
+  "reviews": [
+    {
+      "chain_index": 0,
+      "review": {
+        "status": "insufficient_evidence",
+        "execution_status": "not_analyzed",
+        "reason": "Model facts not requested",
+        "manual_verification": "pending"
+      }
+    }
+  ],
+  "review_counts": {
+    "completed": 0,
+    "budget_exhausted": 0,
+    "failed": 0,
+    "not_analyzed": 1,
+    "unrecorded": 0,
+    "total": 1,
+    "pending": 0,
+    "judged_insufficient": 0
+  },
+  "priority_summary": {
+    "counts": {
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "top_chain": null,
+    "aggregation": "最高链分；优先级是人工核验顺序，不是漏洞结论"
+  },
+  "manual_verification": "pending",
+  "dynamic_validation": "not_performed",
+  "keep": {
+    "function": "proc_open",
+    "address": "0x24748",
+    "decision": "demoted",
+    "chain_count": 1,
+    "keep_count": 0,
+    "demoted_count": 1,
+    "unresolved_count": 0,
+    "review_count": 0,
+    "representative_chain": 0,
+    "representative": {
+      "source_api": "getenv",
+      "source_kind": "external_direct",
+      "sink": "fprintf",
+      "sink_args": [
+        "stream",
+        "\"failed to execute shell: %s -c %s: %s\\n\"",
+        "v4",
+        "a2",
+        "v11"
+      ],
+      "via": "v4"
+    },
+    "chains": [
+      {
+        "chain_index": 0,
+        "decision": "demoted",
+        "reason": "taint-not-in-format"
+      }
+    ],
+    "review_status": "insufficient_evidence",
+    "features": {
+      "endpoint_mapped": false,
+      "endpoint_count": 0,
+      "entry_xrefs": 2,
+      "auth_status": "unknown",
+      "source_provenance": "unknown",
+      "guard_with_via": false,
+      "guard_present": true
+    },
+    "chain_view": {
+      "kept": [],
+      "refuted": [],
+      "demoted": [
+        {
+          "chain_index": 0,
+          "verdict": "demoted",
+          "reason": "taint-not-in-format",
+          "source_api": "getenv",
+          "source_kind": "external_direct",
+          "source_param": "SHELL",
+          "sink": "fprintf",
+          "sink_args": [
+            "stream",
+            "\"failed to execute shell: %s -c %s: %s\\n\"",
+            "v4",
+            "a2",
+            "v11"
+          ],
+          "argument_index": 2,
+          "via": "v4",
+          "review_status": "insufficient_evidence",
+          "memory_write": {
+            "destination": {
+              "name": "stream"
+            }
+          },
+          "missing_evidence": [
+            "endpoint-unmapped"
+          ]
+        }
+      ],
+      "unresolved": [],
+      "review": []
+    },
+    "kept_chain_indices": [],
+    "retained_chain_indices": [
+      0
+    ],
+    "confirmed": false,
+    "judge": {
+      "decision": "demoted",
+      "score": 0,
+      "reasons": [
+        "no-kept-chain"
+      ]
+    }
+  },
+  "dynamic_queue": [],
+  "firmware_health": {
+    "entry_available": false,
+    "route_strings": 0,
+    "entry_strategy": null,
+    "entry_confidence": null,
+    "entry_filter_skipped": false,
+    "induced_sinks": 2,
+    "source_kinds": {
+      "external_direct": 1
+    },
+    "unknown_ratio": 0.0,
+    "adaptation_note": "未找到足够的端点字符串：入口过滤已跳过"
+  },
+  "triage": {
+    "schema": "firmware-study-triage/1",
+    "chains": 1,
+    "sites": 1,
+    "groups": 1,
+    "compression": 1.0,
+    "bucket_counts": {
+      "A": 0,
+      "B": 0,
+      "C": 1,
+      "D": 0
+    },
+    "bucket_labels": {
+      "A": "必看：外部/推断源 + 命令执行或无界拷贝",
+      "B": "快看：弱/配置来源 + 危险调用，或外部输入 + 有界写入",
+      "C": "低优先：有界/常量/重复路径",
+      "D": "查漏：0 链但存在危险调用线索"
+    },
+    "sites_view": [
+      {
+        "site_id": "S001",
+        "function": "0x24748",
+        "address": "0x24748",
+        "sink": "fprintf",
+        "code": "",
+        "bucket": "C",
+        "paths": 1,
+        "sources": [
+          {
+            "api": "getenv",
+            "kind": "external_direct"
+          }
+        ],
+        "chain_indices": [
+          0
+        ],
+        "memory_write": {
+          "destination": {
+            "name": "stream"
+          }
+        },
+        "endpoint_status": "unknown",
+        "endpoints": [],
+        "reachability": "referenced",
+        "auth_status": "none",
+        "auth_evidence": null,
+        "cve": [],
+        "dynamic_verdicts": [],
+        "group_id": "G001"
+      }
+    ],
+    "groups_view": [
+      {
+        "group_id": "G001",
+        "function": "0x24748",
+        "address": "0x24748",
+        "sink": "fprintf",
+        "site_ids": [
+          "S001"
+        ],
+        "paths": 1,
+        "buckets": [
+          "C"
+        ],
+        "sources": [
+          {
+            "api": "getenv",
+            "kind": "external_direct"
+          }
+        ],
+        "endpoints": [],
+        "reachability": "referenced",
+        "auth_status": "none",
+        "dynamic_verdicts": []
+      }
+    ],
+    "functions": [
+      {
+        "function": "0x24748",
+        "address": "0x24748",
+        "sites": 1,
+        "paths": 1,
+        "buckets": {
+          "A": 0,
+          "B": 0,
+          "C": 1
+        },
+        "site_ids": [
+          "S001"
+        ],
+        "endpoint_status": "unknown",
+        "endpoints": [],
+        "reachability": "referenced",
+        "auth_status": "none",
+        "auth_evidence": null,
+        "cve": false,
+        "dynamic_verdicts": []
+      }
+    ],
+    "no_chain": [],
+    "dynamic": null,
+    "meaning": "分诊只是减少人工入口；原始链与证据不变，分桶不代表漏洞结论"
+  }
+}

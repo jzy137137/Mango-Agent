@@ -1,0 +1,177 @@
+{
+  "name": "mips-webs-bootstrap",
+  "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+  "probe": [
+    {
+      "name": "check_webs_binary",
+      "kind": "chroot_exec",
+      "args": {
+        "argv": [
+          "/bin/ls",
+          "-l",
+          "/bin/webs",
+          "/bin/busybox"
+        ]
+      }
+    },
+    {
+      "name": "check_etc_tmp",
+      "kind": "chroot_exec",
+      "args": {
+        "argv": [
+          "/bin/ls",
+          "-l",
+          "/etc.tmp",
+          "/etc.tmp/init.d/rcS"
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_qemu",
+      "description": "Copy the matching MIPS static QEMU binary into the rootfs so chroot_exec/start_process can run target binaries.",
+      "preconditions": [],
+      "effect": "Rootfs contains /qemu-mipsel-static.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-mipsel-static",
+            "dst": "/qemu-mipsel-static"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "bin/busybox",
+        "bin/axhttpd"
+      ]
+    },
+    {
+      "name": "restore_runtime_tree",
+      "description": "Restore the firmware runtime tree from /etc.tmp to /etc as required by the runtime profile.",
+      "preconditions": [
+        "prepare_qemu"
+      ],
+      "effect": "Runtime configuration tree is present under /etc.",
+      "steps": [
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/etc.tmp",
+            "dst": "/etc"
+          }
+        }
+      ],
+      "evidence": [
+        "etc.tmp/init.d/rcS"
+      ]
+    },
+    {
+      "name": "restore_mtdblock_assets",
+      "description": "Restore the mtdblock hardware data donor files required by the runtime profile.",
+      "preconditions": [
+        "prepare_qemu"
+      ],
+      "effect": "Required /dev/mtdblock* files exist.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+            "dst": "/dev/mtdblock0"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+            "dst": "/dev/mtdblock3"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+            "dst": "/dev/mtdblock6"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+            "dst": "/dev/mtdblock7"
+          }
+        }
+      ],
+      "evidence": [
+        "etc.tmp/init.d/rcS"
+      ]
+    },
+    {
+      "name": "start_webs",
+      "description": "Start the observed /bin/webs HTTP service and wait for port 80.",
+      "preconditions": [
+        "prepare_qemu",
+        "restore_runtime_tree",
+        "restore_mtdblock_assets"
+      ],
+      "effect": "HTTP service listens on port 80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/webs"
+            ]
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "etc.tmp/init.d/rcS"
+      ]
+    },
+    {
+      "name": "authenticated_request",
+      "description": "Reach the main HTTP service with an authenticated request.",
+      "preconditions": [
+        "start_webs"
+      ],
+      "effect": "Authenticated request to the main HTTP service is attempted.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "headers": {},
+            "body": "",
+            "auth": {
+              "type": "basic",
+              "username": "admin",
+              "password": "1234"
+            }
+          }
+        }
+      ],
+      "evidence": [
+        "etc.tmp/init.d/rcS"
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "http_last_status",
+      "status": 200
+    }
+  ]
+}
