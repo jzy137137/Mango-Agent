@@ -63,6 +63,15 @@ def run_for_folder(folder, *, binary=None, rootfs=None, arch=None, host=None,
     folder = Path(folder)
     dynamic = json.loads((folder / "dynamic.json").read_text(encoding="utf-8"))
     report = json.loads((folder / "report.json").read_text(encoding="utf-8"))
+    pseudocode = ""
+    state_path = folder / "state.json"
+    if state_path.is_file():
+        try:
+            pseudocode = guard_fields.pseudocode_from_state(
+                state_path, str(report.get("function") or ""),
+                str(report.get("address") or ""))
+        except Exception:  # noqa: BLE001
+            pseudocode = ""
     m = dynamic.get("measurements") or {}
     binary = str(binary or m.get("binary") or "")
     rootfs = str(rootfs or m.get("rootfs") or "")
@@ -108,7 +117,8 @@ def run_for_folder(folder, *, binary=None, rootfs=None, arch=None, host=None,
         for payload in payloads:
             for fields in guard_fields.field_candidates(
                     report, payload, source_param=source,
-                    max_candidates=max_field_variants):
+                    max_candidates=max_field_variants,
+                    pseudocode=pseudocode or None):
                 if set(fields) == {source}:
                     continue
                 candidates.append((payload, fields))

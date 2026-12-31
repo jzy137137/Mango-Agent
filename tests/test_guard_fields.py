@@ -1,5 +1,8 @@
 """Synthetic tests for guard-derived form field candidates."""
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from mango.dynamic import guard_fields as gf
 
@@ -145,6 +148,53 @@ class TestGuardFields(unittest.TestCase):
                                     max_candidates=8)
         self.assertEqual([c["wanMode"] for c in cands], ["2", "3", "6"])
         self.assertTrue(all(c["pppUserName"] == "P" for c in cands))
+
+    def test_full_pseudocode_recovers_alias_truthy_add_folder(self):
+        pseudo = (
+            'Var = (_BYTE *)websGetVar(a1, (int)"addFolder", (int)"");\x00'
+            'if ( *Var )\x00{\x00'
+            'v3 = (const char *)websGetVar(a1, (int)"UserName", (int)"");\x00'
+            'strcpy(v15, v3);\x00}\x00'
+        )
+        report = {"flow": {"chains": [{
+            "source": {"api": "websGetVar",
+                       "source_param": "UserName"},
+            "guard": ""}]}}
+        hints = gf.report_field_hints(report, pseudocode=pseudo)
+        self.assertIn("addFolder", hints["fields"])
+        cands = gf.field_candidates(report, "A" * 256, source_param="UserName",
+                                    pseudocode=pseudo)
+        self.assertTrue(cands[0]["addFolder"])
+        self.assertEqual(cands[0]["UserName"], "A" * 256)
+
+    def test_full_pseudocode_recovers_do_connect_test_literal(self):
+        pseudo = (
+            'v432 = (_BYTE *)websGetVar(a1, (int)"doConnectTest", '
+            '(int)"");\x00'
+            'if ( *v432 && !strcmp(v432, "1") )\x00{\x00'
+            'v433 = (const char *)websGetVar(a1, (int)"rootAPmac", '
+            '(int)"");\x00}\x00'
+        )
+        hints = gf.guard_field_hints({"guard": pseudo})
+        self.assertIn("doConnectTest", hints["fields"])
+        self.assertEqual(hints["literals"].get("doConnectTest"), ["1"])
+
+    def test_pseudocode_from_state_selects_handler(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "state.json"
+            handler = (
+                '/* line: 0, address: 0x49fbc4 */ int __fastcall '
+                'formUSBAccount(_DWORD *a1)\n{\n'
+                'Var = (_BYTE *)websGetVar(a1, (int)"addFolder", (int)"");\n'
+                'if ( *Var ) { strcpy(v15, UserName); }\n}\n'
+            )
+            state.write_text(json.dumps({"evidence": [
+                {"result": "short"},
+                {"result": handler},
+                {"result": "/* address: 0x49fbc4 */ other short text"},
+            ]}), encoding="utf-8")
+            got = gf.pseudocode_from_state(state, "formUSBAccount", "0x49fbc4")
+            self.assertEqual(got, handler)
 
 
 if __name__ == "__main__":

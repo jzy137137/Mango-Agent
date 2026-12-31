@@ -15,7 +15,9 @@ These best-effort candidates are only hints; they still need dynamic execution.
 from __future__ import annotations
 
 import itertools
+import json
 import re
+from pathlib import Path
 
 _GETTER = re.compile(
     r'(\w+)\s*=\s*(?:[A-Za-z_]\w*\s*\()?'
@@ -26,9 +28,10 @@ _WEBGETVAR_IF = re.compile(
     r'websGetVar\s*\(\s*[^,]+,\s*(?:\(\s*(?:int|char\s*\*)\s*\)\s*)?'
     r'"([^"]+)"')
 _WEBGETVAR_ASSIGN = re.compile(
-    r'(\w+)\s*=\s*(?:\(\s*char\s*\*\s*\)\s*)?'
+    r'(\w+)\s*=\s*(?:\(\s*(?:_BYTE|char|const\s+char)\s*\*\s*\)\s*)?'
     r'websGetVar\s*\(\s*[^,]+,\s*(?:\(\s*(?:int|char\s*\*)\s*\)\s*)?'
     r'"([^"]+)"')
+_ALIAS_IF = re.compile(r'if\s*\(\s*!?\s*\*?\s*(\w+)\s*(?:\)|&&|\|\|)')
 _ATOI_ASSIGN = re.compile(r'(\w+)\s*=\s*atoi\s*\(\s*(\w+)\s*\)')
 _NUM_CMP = re.compile(r'\b(\w+)\s*(==|!=|<=|>=|<|>)\s*(\d+)\b')
 _STRCMP = re.compile(
@@ -55,6 +58,10 @@ def guard_field_hints(chain: dict) -> dict:
             order.append(field)
     for variable, field in _WEBGETVAR_ASSIGN.findall(guard):
         aliases.setdefault(variable, field)
+    for variable in _ALIAS_IF.findall(guard):
+        field = aliases.get(variable)
+        if field and field not in order:
+            order.append(field)
     literals: dict[str, list[str]] = {}
     for variable, literal in _STRCMP.findall(guard):
         field = aliases.get(variable)
@@ -87,7 +94,7 @@ def guard_field_hints(chain: dict) -> dict:
             "aliases": aliases}
 
 
-def report_field_hints(report: dict) -> dict:
+def report_field_hints(report: dict, pseudocode: str | None = None) -> dict:
     """Aggregate field hints across all flow chains of one handler."""
     fields: list[str] = []
     literals: dict[str, list[str]] = {}
@@ -154,13 +161,28 @@ def report_field_hints(report: dict) -> dict:
             for value in values:
                 if value not in bucket:
                     bucket.append(value)
+    # A full function pseudocode (e.g. state.json evidence) can contain guards
+    # that never made it into the shortened report chain/breakpoint snippets.
+    if pseudocode:
+        hint = guard_field_hints({"guard": str(pseudocode)})
+        for field in hint["fields"]:
+            if field not in fields:
+                fields.append(field)
+        for field, values in hint["literals"].items():
+            bucket = literals.setdefault(field, [])
+            for value in values:
+                if value not in bucket:
+                    bucket.append(value)
+        for field, number in hint["lengths"].items():
+            lengths[field] = max(lengths.get(field, 0), number)
     return {"fields": fields, "literals": literals, "lengths": lengths}
 
 
 def field_candidates(report: dict, payload: str, *, source_param: str | None = None,
-                     default_value: str = "AAAAA", max_candidates: int = 16) -> list[dict[str, str]]:
+                     default_value: str = "AAAAA", max_candidates: int = 16,
+                     pseudocode: str | None = None) -> list[dict[str, str]]:
     """Enumerate bounded form-field candidates using report-wide guard hints."""
-    hints = report_field_hints(report)
+    hints = report_field_hints(report, pseudocode=pseudocode)
     source = source_param or str((report.get("source") or {}).get("source_param") or "")
     fields = list(hints["fields"])
     if source and source not in fields:
@@ -188,4 +210,30 @@ def field_candidates(report: dict, payload: str, *, source_param: str | None = N
     return out
 
 
-__all__ = ["guard_field_hints", "report_field_hints", "field_candidates"]
+def pseudocode_from_state(state_path, function: str = "",
+                          address: str = "") -> str:
+    """Return the full pseudocode string for one handler from a state.json."""
+    data = json.loads(Path(state_path).read_text(encoding="utf-8-sig"))
+    want_addr = str(address or "").lower().replace("0x", "").strip()
+    found: list[str] = []
+
+    def walk(obj):
+        if isinstance(obj, dict):
+            for value in obj.values():
+                walk(value)
+        elif isinstance(obj, list):
+            for value in obj:
+                walk(value)
+        elif isinstance(obj, str) and len(obj) > 80:
+            low = obj.lower()
+            if want_addr and f"address: 0x{want_addr}" in low:
+                found.append(obj)
+            elif function and f" {function}(" in obj:
+                found.append(obj)
+
+    walk(data)
+    return max(found, key=len) if found else ""
+
+
+__all__ = ["guard_field_hints", "report_field_hints", "field_candidates",
+           "pseudocode_from_state"]

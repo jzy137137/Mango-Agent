@@ -20,9 +20,10 @@
 - TEW818 轮：多段 ELF 镜像、ARM32 路由调用追踪、页面数据表端点、stripped 哈希 getter、格式字符串变量匹配、动态无 HTTP 响应降为 unverified、错误页重打保留认证、unverified 后重启服务。
 - 上轮：`multi_scanner` 新增可选 `lua` 类，将 `lua_script_scan` 结果接入统一扫描输出；新增单元测试。Linksys JNAP 动态阶段未改源码，完成的是最小运行时/认证 bootstrap 与 schema 行为验证。
 - 本轮：`guard_fields` 扩展支持 `websGetVar` 布尔/数值 selector、`atoi` 数值比较、`source_param` 无 `arguments`、以及 `flow.breakpoints` 中的条件代码；在真实 Edimax report 上恢复出 `done`、`wanMode`（含 2/3/6）和 `updateLogInPw_page`；新增单元测试。
+- 继续扩展：`guard_fields` 增加 `if (*alias)` / `if (!*alias || ...)`、`_BYTE *` 赋值别名，以及 `pseudocode_from_state()` 从 `state.json` 完整伪代码恢复 selector；`dynamic_guard_probe` 自动加载 `state.json`。真实 Edimax report+state 上恢复出 `addFolder`/`editFolder`、`doConnectTest`；新增 3 个测试，全量 **935 tests OK（skipped=10）**。
 
 ## 待办
 
-1. Edimax：对两个新候选做精确边界/内存布局/可利用性确认；V2 6 条及关联 13 条 CVE 已有动态证据，继续处理 `formQoS`（CVE-2026-10126）；2025 `sub_*` 三条属于 BR-6478AC V3 1.0.15，需另取 V3 固件才能覆盖；把 `addFolder`、`doConnectTest` 等完整伪代码 selector 恢复并重跑 guard probe/主 replay；如要求严格 fresh，重跑 141 候选 full Study。
+1. Edimax：继续处理 `formQoS`（CVE-2026-10126）；2025 `sub_*` 三条属于 BR-6478AC V3 1.0.15，需另取 V3 固件才能覆盖；`addFolder`/`doConnectTest` 等完整伪代码 selector 已可自动恢复，后续实际运行 guard probe/主 replay 回归；如要求严格 fresh，重跑 141 候选 full Study。
 2. Linksys：最小 JNAP 运行时、认证、22 条 Lua 候选 action 映射与非破坏性 disposition 已完成；继续处理 5 个破坏性/状态依赖路径（需真实 master/WAN 或受控状态）并检查 `jnap` 0-chain 静态缺口。
 3. 如要求严格 fresh：Edimax 需用当前代码重新完成 141 候选 full Study；当前 Edimax 动态复验使用历史 full-static reports。

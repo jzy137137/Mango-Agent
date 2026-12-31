@@ -256,7 +256,16 @@ system(v3);
 - `flow.breakpoints[*].location.code` 中记录、未出现在 chain `guard` 中的 `updateLogInPw_page` 条件；
 - 只有 `source_param`、没有 `source.arguments` 的 getter 字段。
 
-本轮扩展了 `guard_fields.py`，并增加 [tests/test_guard_fields.py](../tests/test_guard_fields.py) 用例；在真实旧 report 上重新生成候选字段，已得到 `done`、`wanMode`（含 2/3/6）和 `updateLogInPw_page`，见 [guard-field-candidates-after-fix.json](evidence/2026-12-31-edimax-dynamic-replay/guard-field-candidates-after-fix.json)。`test_guard_fields` 10 tests OK，全量测试 **932 tests OK（skipped=10）**；日志见 [test-guard-fields-round3.log](evidence/2026-12-31-edimax-dynamic-replay/test-guard-fields-round3.log)、[full-test-suite-round3.log](evidence/2026-12-31-edimax-dynamic-replay/full-test-suite-round3.log)。该修复让动态 guard/coverage feedback 路径能够合成 selector 字段；完整动态端到端回归仍需在后续轮次重跑。
+本轮扩展了 `guard_fields.py`，并增加 [tests/test_guard_fields.py](../tests/test_guard_fields.py) 用例；在真实旧 report 上重新生成候选字段，已得到 `done`、`wanMode`（含 2/3/6）和 `updateLogInPw_page`，见 [guard-field-candidates-after-fix.json](evidence/2026-12-31-edimax-dynamic-replay/guard-field-candidates-after-fix.json)。
+
+进一步发现 `addFolder`、`doConnectTest` 等 selector 根本不在 `report.json` 的 chain guard/breakpoint 片段中（只存在于完整伪代码里）；因此又增加了：
+
+- `if ( *alias )` / `if ( !*alias || ... )` 的 alias-truthy 识别；
+- `_BYTE *`/`const char *` 形式 websGetVar 赋值别名；
+- `pseudocode_from_state()`：从 `state.json` 的完整 handler 伪代码提取 hints；
+- `report_field_hints(..., pseudocode=...)` / `field_candidates(..., pseudocode=...)` 参数，`dynamic_guard_probe` 在存在 `state.json` 时自动加载并传入。
+
+在真实旧 report + state 上重新生成候选字段，已恢复 `addFolder`/`editFolder`、`doConnectTest` 等，见 [guard-field-candidates-from-pseudocode.json](evidence/2026-12-31-edimax-dynamic-replay/guard-field-candidates-from-pseudocode.json)。`test_guard_fields` 13 tests OK，`test_dynamic_guard_probe` + `test_guard_fields` 15 tests OK，全量测试 **935 tests OK（skipped=10）**；日志见 [test-guard-probe-round9.log](evidence/2026-12-31-edimax-dynamic-replay/test-guard-probe-round9.log)、[full-test-suite-round9.log](evidence/2026-12-31-edimax-dynamic-replay/full-test-suite-round9.log)。完整动态端到端回归仍需在后续轮次重跑。
 
 静态 CVE report 副本：
 - [formWlSiteSurvey-48b538-report.json](evidence/2026-12-31-edimax-dynamic-replay/known-cve-reports/formWlSiteSurvey-48b538-report.json)
@@ -304,7 +313,7 @@ NVD 中还有一批产品字符串为 `Edimax BR-6478AC 1.23`（而非 V2）的�
 
 ### 5.4 工具状态
 
-本轮新增的路由/selector（`addFolder`、`doConnectTest`、`ipMode=ppp`、`pppMTU`、`method=2` 等）部分来自对伪代码的人工复核；其中 `addFolder` / `doConnectTest` 属于 `if ( *alias )` 形式的 getter truthy 条件，`guard_fields` 目前还不能自动完整恢复这一类条件。下一轮可继续扩展该规则并把这些探测并入 guard probe 的自动流程。
+本轮新增的路由/selector（`addFolder`、`doConnectTest`、`ipMode=ppp`、`pppMTU`、`method=2` 等）部分来自对伪代码的人工复核；其中 `addFolder`/`editFolder`/`doConnectTest` 现已由 `guard_fields` 从 `state.json` 完整伪代码自动恢复，guard probe 也已接入该路径（见 4.5 节）。个别字面量（例如 `method=2`）仍需从网页/伪代码人工确认；完整动态端到端重跑尚未执行。
 
 ## 6. CVE / truth 核对
 
@@ -350,6 +359,7 @@ truth 评分：[truth-score.json](evidence/2026-12-31-edimax-dynamic-replay/trut
   - [edimax_probe_ppp_setwan.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_probe_ppp_setwan.py)、[ppp/setWAN probe](evidence/2026-12-31-edimax-dynamic-replay/edimax-ppp-setwan-probe.json)、[extra repeats](evidence/2026-12-31-edimax-dynamic-replay/edimax-extra-cve-repeats.json)
   - [edimax_probe_pskvalue.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_probe_pskvalue.py)、[pskValue probe](evidence/2026-12-31-edimax-dynamic-replay/edimax-pskvalue-probe.json)、[pskValue repeats](evidence/2026-12-31-edimax-dynamic-replay/edimax-pskvalue-repeats.json)
 - 修复后字段候选生成结果：[guard-field-candidates-after-fix.json](evidence/2026-12-31-edimax-dynamic-replay/guard-field-candidates-after-fix.json)
+- 完整伪代码 selector 恢复结果：[guard-field-candidates-from-pseudocode.json](evidence/2026-12-31-edimax-dynamic-replay/guard-field-candidates-from-pseudocode.json)
 - fresh multi-scanner：[multi-scan.json](evidence/2026-12-31-edimax-dynamic-replay/multi-scan.json)
 - accepted adapter / staged / 动态脚本：[edimax-accepted-adapter.json](evidence/2026-12-31-edimax-dynamic-replay/edimax-accepted-adapter.json)、[edimax-staged.json](evidence/2026-12-31-edimax-dynamic-replay/edimax-staged.json)、[edimax_final_fulltest.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_final_fulltest.py)
 
@@ -357,5 +367,5 @@ truth 评分：[truth-score.json](evidence/2026-12-31-edimax-dynamic-replay/trut
 
 1. 对共享 `websRedirect`/`send_r_moved_perm` 溢出做 `send_r_moved_perm` 反汇编与栈/堆布局分析，扩展其他 `websRedirect` 调用点，判断可利用性及是否构成新的未分配 CVE。
 2. 继续补齐 `formQoS`（CVE-2026-10126 `selSSID`，V2 二进制中未定位到可达分支）；2025 `sub_416898` / `sub_416990` / `sub_44CCE4` 属于 BR-6478AC V3 1.0.15，如需覆盖需另取 V3 固件。
-3. `guard_fields` 已能恢复 `done`、`wanMode`、`updateLogInPw_page` 等 selector；`addFolder`、`doConnectTest` 这类 `if ( *alias )` 条件仍依赖人工复核，后续扩展后把 guard probe/重跑结果并入主 replay（当前补充结果独立于原始 63-record result）。
+3. `guard_fields` 已能恢复 `done`、`wanMode`、`updateLogInPw_page` 以及 `addFolder`、`doConnectTest` 等 selector（含完整伪代码路径）；后续需要实际运行 guard probe/主 replay 回归，把补充结果并入主 replay（当前补充结果独立于原始 63-record result）。
 4. 如要求严格 fresh 全量，重跑 Edimax 141 候选 Study；当前动态使用的是历史 full-static 报告。
