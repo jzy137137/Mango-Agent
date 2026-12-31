@@ -265,7 +265,9 @@ system(v3);
 - `pseudocode_from_state()`：从 `state.json` 的完整 handler 伪代码提取 hints；
 - `report_field_hints(..., pseudocode=...)` / `field_candidates(..., pseudocode=...)` 参数，`dynamic_guard_probe` 在存在 `state.json` 时自动加载并传入。
 
-在真实旧 report + state 上重新生成候选字段，已恢复 `addFolder`/`editFolder`、`doConnectTest` 等，见 [guard-field-candidates-from-pseudocode.json](evidence/2026-12-31-edimax-dynamic-replay/guard-field-candidates-from-pseudocode.json)。`test_guard_fields` 13 tests OK，`test_dynamic_guard_probe` + `test_guard_fields` 15 tests OK，全量测试 **935 tests OK（skipped=10）**；日志见 [test-guard-probe-round9.log](evidence/2026-12-31-edimax-dynamic-replay/test-guard-probe-round9.log)、[full-test-suite-round9.log](evidence/2026-12-31-edimax-dynamic-replay/full-test-suite-round9.log)。完整动态端到端回归仍需在后续轮次重跑。
+在真实旧 report + state 上重新生成候选字段，已恢复 `addFolder`/`editFolder`、`doConnectTest` 等，见 [guard-field-candidates-from-pseudocode.json](evidence/2026-12-31-edimax-dynamic-replay/guard-field-candidates-from-pseudocode.json)。`test_guard_fields` 13 tests OK，`test_dynamic_guard_probe` + `test_guard_fields` 15 tests OK，全量测试 **935 tests OK（skipped=10）**；日志见 [test-guard-probe-round9.log](evidence/2026-12-31-edimax-dynamic-replay/test-guard-probe-round9.log)、[full-test-suite-round9.log](evidence/2026-12-31-edimax-dynamic-replay/full-test-suite-round9.log)。
+
+**端到端 guard probe 回归**：用 `formUSBAccount` 的 `report.json` + `state.json` + `dynamic.json` 构造测试目录并调用 `run_for_folder`。guard probe 自动从 `state.json` 恢复 `addFolder`/`editFolder`，对 chain 4（`UserName -> strcpy`）从原始 `dynamic_unverified` 得到 **`dynamic_crash`**：64B no-crash，200B SIGSEGV；发送字段包含 `addFolder`、`editFolder`、`UserName` 等。结果见 [formUSBAccount-guard-probe.json](evidence/2026-12-31-edimax-dynamic-replay/formUSBAccount-guard-probe.json)、[formUSBAccount-guard-probe.out](evidence/2026-12-31-edimax-dynamic-replay/formUSBAccount-guard-probe.out)。完整主 replay 尚未重跑。
 
 静态 CVE report 副本：
 - [formWlSiteSurvey-48b538-report.json](evidence/2026-12-31-edimax-dynamic-replay/known-cve-reports/formWlSiteSurvey-48b538-report.json)
@@ -313,7 +315,7 @@ NVD 中还有一批产品字符串为 `Edimax BR-6478AC 1.23`（而非 V2）的�
 
 ### 5.4 工具状态
 
-本轮新增的路由/selector（`addFolder`、`doConnectTest`、`ipMode=ppp`、`pppMTU`、`method=2` 等）部分来自对伪代码的人工复核；其中 `addFolder`/`editFolder`/`doConnectTest` 现已由 `guard_fields` 从 `state.json` 完整伪代码自动恢复，guard probe 也已接入该路径（见 4.5 节）。个别字面量（例如 `method=2`）仍需从网页/伪代码人工确认；完整动态端到端重跑尚未执行。
+本轮新增的路由/selector（`addFolder`、`doConnectTest`、`ipMode=ppp`、`pppMTU`、`method=2` 等）部分来自对伪代码的人工复核；其中 `addFolder`/`editFolder`/`doConnectTest` 现已由 `guard_fields` 从 `state.json` 完整伪代码自动恢复，guard probe 也已接入该路径（见 4.5 节），并在 `formUSBAccount` 上取得端到端 `dynamic_crash` positive。个别字面量（例如 `method=2`）仍需从网页/伪代码人工确认；完整主 replay 尚未重跑。
 
 ## 6. CVE / truth 核对
 
@@ -360,6 +362,7 @@ truth 评分：[truth-score.json](evidence/2026-12-31-edimax-dynamic-replay/trut
   - [edimax_probe_pskvalue.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_probe_pskvalue.py)、[pskValue probe](evidence/2026-12-31-edimax-dynamic-replay/edimax-pskvalue-probe.json)、[pskValue repeats](evidence/2026-12-31-edimax-dynamic-replay/edimax-pskvalue-repeats.json)
 - 修复后字段候选生成结果：[guard-field-candidates-after-fix.json](evidence/2026-12-31-edimax-dynamic-replay/guard-field-candidates-after-fix.json)
 - 完整伪代码 selector 恢复结果：[guard-field-candidates-from-pseudocode.json](evidence/2026-12-31-edimax-dynamic-replay/guard-field-candidates-from-pseudocode.json)
+- 端到端 guard probe 结果：[formUSBAccount-guard-probe.json](evidence/2026-12-31-edimax-dynamic-replay/formUSBAccount-guard-probe.json)、[输出](evidence/2026-12-31-edimax-dynamic-replay/formUSBAccount-guard-probe.out)
 - fresh multi-scanner：[multi-scan.json](evidence/2026-12-31-edimax-dynamic-replay/multi-scan.json)
 - accepted adapter / staged / 动态脚本：[edimax-accepted-adapter.json](evidence/2026-12-31-edimax-dynamic-replay/edimax-accepted-adapter.json)、[edimax-staged.json](evidence/2026-12-31-edimax-dynamic-replay/edimax-staged.json)、[edimax_final_fulltest.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_final_fulltest.py)
 
