@@ -103,6 +103,8 @@ D-Link AQUILA PRO AI M60 1.20.B02 / CVE-2026-152164 的 AArch64 multipart autopi
 [`docs/2026-12-31-M60-CVE-2026-152164-Autopilot.md`](docs/2026-12-31-M60-CVE-2026-152164-Autopilot.md)。
 Linksys MX6200 1.0.14.216738 的 8086 端口与认证 seed 适配闭环见
 [`docs/2027-01-01-MX6200-JNAP-Autopilot-Pass.md`](docs/2027-01-01-MX6200-JNAP-Autopilot-Pass.md)。
+Tenda AC18 V15.03.05.19(6318) / CVE-2025-5606 的会话认证、安全 control 与命令注入闭环见
+[`docs/2027-01-01-Tenda-AC18-CVE-2025-5606-Autopilot.md`](docs/2027-01-01-Tenda-AC18-CVE-2025-5606-Autopilot.md)。
 
 ## 本地工具插件
 

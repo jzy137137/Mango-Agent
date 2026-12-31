@@ -192,6 +192,23 @@ class TestProbeValidation(unittest.TestCase):
         self.assertEqual(len(marker_probe['payload']), 512)
         self.assertEqual(marker_probe['trigger_body'].count('A' * 512), 1)
 
+    def test_empty_command_payload_uses_marker_fallback(self):
+        probe = validate_probe(
+            dict(PROBE, payload_kind='command_substitution', payload='',
+                 markers=['/tmp/fallback_marker'], expected='marker'),
+            MAPPING)
+        self.assertEqual(probe['payload'], '$(touch /tmp/fallback_marker)')
+        self.assertIn('$(touch /tmp/fallback_marker)', probe['trigger_body'])
+
+    def test_control_can_use_a_safe_health_path(self):
+        probe = validate_probe(
+            dict(PROBE, control_path='/main.html', control_method='GET',
+                 control_body=''), MAPPING)
+        self.assertEqual(probe['control_path'], '/main.html')
+        self.assertEqual(probe['control_method'], 'GET')
+        with self.assertRaises(ValueError):
+            validate_probe(dict(PROBE, control_path='http://evil.example/'), MAPPING)
+
     def test_jnap_probe_materializes_json_body(self):
         probe = validate_probe(JNAP_PROBE, JNAP_MAPPING)
         self.assertEqual(probe['mode'], 'jnap')

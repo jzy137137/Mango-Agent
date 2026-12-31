@@ -173,6 +173,35 @@ class TestAdapterExecutor(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_http_session_cookies_are_exported_for_probes(self):
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.send_response(200)
+                self.send_header("Set-Cookie", "password=session-value; path=/")
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"ok")
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            adapter = {"actions": [{"name": "login", "steps": [
+                {"kind": "http_request", "args": {
+                    "method": "POST", "path": "/login", "host": "127.0.0.1",
+                    "port": server.server_address[1], "body": "user=admin",
+                }}]}]}
+            result = AdapterExecutor(self.root).run(adapter)
+            self.assertEqual(result["status"], "executed")
+            self.assertEqual(result["cookies"],
+                             {"password": "session-value"})
+        finally:
+            server.shutdown()
+            server.server_close()
+
     def test_copy_host_file(self):
         host = self.root.parent / "host_qemu_fake"
         host.write_bytes(b"QEMU")

@@ -116,7 +116,8 @@ def start_server(rootfs: str, adapter: str, repo: str, timeout: float,
 
 
 def raw_request(host: str, port: int, path: str, body: str,
-                method: str = "POST", auth: str = "", timeout: float = 8.0) -> dict:
+                method: str = "POST", auth: str = "", timeout: float = 8.0,
+                cookies=None) -> dict:
     data = (body or "").encode("utf-8")
     headers = [
         f"Host: {host}",
@@ -125,6 +126,9 @@ def raw_request(host: str, port: int, path: str, body: str,
     if auth:
         token = base64.b64encode(auth.encode("utf-8")).decode("ascii")
         headers.append(f"Authorization: Basic {token}")
+    if cookies:
+        headers.append("Cookie: " + "; ".join(
+            f"{name}={value}" for name, value in cookies.items()))
     if method.upper() == "POST":
         headers.extend([
             "Content-Type: application/x-www-form-urlencoded",
@@ -336,6 +340,9 @@ def main(argv=None) -> int:
         try:
             item["health_before"] = raw_request(args.host, args.port, "/", "", "GET",
                                                 args.auth, args.timeout)
+            adapter_cookies = server.get("cookies") or {}
+            if adapter_cookies:
+                item["adapter_cookies"] = sorted(adapter_cookies)
             pre_requests = case.get("pre_requests") or []
             cookies = {}
             if pre_requests:
@@ -386,9 +393,11 @@ def main(argv=None) -> int:
             elif kind == "multipart":
                 content_type = case.get("content_type") or ""
                 headers = {"Content-Type": content_type}
-                if cookies:
+                all_cookies = dict(adapter_cookies)
+                all_cookies.update(cookies)
+                if all_cookies:
                     headers["Cookie"] = "; ".join(
-                        f"{name}={value}" for name, value in cookies.items())
+                        f"{name}={value}" for name, value in all_cookies.items())
                 item.update({"kind": "multipart", "content_type": content_type})
                 item["response"] = header_request(
                     args.host, args.port, item["method"], item["path"], item["body"],
@@ -429,7 +438,7 @@ def main(argv=None) -> int:
             else:
                 item["response"] = raw_request(args.host, args.port, item["path"],
                                                item["body"], item["method"], args.auth,
-                                               args.timeout)
+                                               args.timeout, cookies=adapter_cookies)
                 time.sleep(1.0)
                 item["health_after"] = raw_request(args.host, args.port, "/", "", "GET",
                                                    args.auth, args.timeout)

@@ -797,6 +797,7 @@ class AdapterExecutor:
             "elapsed_s": round(time.time() - started, 1),
             "actions": len(adapter.get("actions") or []),
             "history": self.history,
+            "cookies": dict(self._cookies),
             "acceptance": evaluate_acceptance(
                 adapter, self.history, self.root)})
 

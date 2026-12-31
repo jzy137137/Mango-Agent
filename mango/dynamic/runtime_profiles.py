@@ -20,7 +20,7 @@ def detect_runtime_profiles(root) -> list[dict]:
             "id": "tenda_cfmd_nvram",
             "evidence": ["bin/cfmd", "etc_ro/init.d/rcS", "webroot_ro"],
             "host_assets": [
-                {"src": "/home/vboxuser/ac15-rootfs/lib/libnvram_shim.so",
+                {"src": "/home/vboxuser/ac15-shim-assets/libnvram_shim.so",
                  "dst": "/lib/libnvram_shim.so"},
                 {"src": "/home/vboxuser/ab-parity/nvram-clean.bin",
                  "dst": "/dev/nvram"},

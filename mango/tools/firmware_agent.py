@@ -413,7 +413,13 @@ def _validate_jnap_probe(data, mapping):
     else:
         payload = data.get('payload')
         if not isinstance(payload, str) or not payload:
-            raise ValueError('literal/command payload must be non-empty')
+            marker_candidates = data.get('markers') or []
+            if (marker_candidates
+                    and all(isinstance(item, str) and item.startswith('/tmp/')
+                            for item in marker_candidates)):
+                payload = '$(touch ' + marker_candidates[0] + ')'
+            else:
+                raise ValueError('literal/command payload must be non-empty')
         if len(payload) > 2048:
             raise ValueError('literal/command payload too long')
         # Models sometimes wrap a JSON string value in its own double quotes
@@ -552,7 +558,13 @@ def _validate_multipart_probe(data, mapping):
     else:
         payload = data.get('payload')
         if not isinstance(payload, str) or not payload:
-            raise ValueError('literal/command payload must be non-empty')
+            marker_candidates = data.get('markers') or []
+            if (marker_candidates
+                    and all(isinstance(item, str) and item.startswith('/tmp/')
+                            for item in marker_candidates)):
+                payload = '$(touch ' + marker_candidates[0] + ')'
+            else:
+                raise ValueError('literal/command payload must be non-empty')
         if len(payload) > 2048:
             raise ValueError('literal/command payload too long')
     control = data.get('control_body')
@@ -624,12 +636,24 @@ def validate_probe(data, mapping):
     else:
         payload = data.get('payload')
         if not isinstance(payload, str) or not payload:
-            raise ValueError('literal/command payload must be non-empty')
+            marker_candidates = data.get('markers') or []
+            if (marker_candidates
+                    and all(isinstance(item, str) and item.startswith('/tmp/')
+                            for item in marker_candidates)):
+                payload = '$(touch ' + marker_candidates[0] + ')'
+            else:
+                raise ValueError('literal/command payload must be non-empty')
         if len(payload) > 2048:
             raise ValueError('literal/command payload too long')
     control = data.get('control_body')
     if not isinstance(control, str) or '{payload}' in control:
         raise ValueError('probe control_body must be a concrete string without {payload}')
+    control_path = str(data.get('control_path') or path).strip()
+    if not control_path.startswith('/') or '://' in control_path or '..' in control_path:
+        raise ValueError('probe control_path must be a local absolute path')
+    control_method = str(data.get('control_method') or method).upper()
+    if control_method not in {'GET', 'POST'}:
+        raise ValueError('probe control_method must be GET or POST')
     markers = []
     for item in data.get('markers') or []:
         if not isinstance(item, str):
@@ -657,6 +681,8 @@ def validate_probe(data, mapping):
         'payload': payload[:8192],
         'trigger_body': trigger_body[:16000],
         'control_body': control[:4000],
+        'control_path': control_path[:300],
+        'control_method': control_method,
         'markers': markers,
         'expected': expected,
         'confidence': confidence,
@@ -1408,6 +1434,8 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
             'payload_length': 2048,
             'payload': '',
             'control_body': '...',
+            'control_path': '(optional) safe path for the control request',
+            'control_method': 'GET|POST (optional; defaults to trigger method)',
             'markers': ['/tmp/...'],
             'expected': 'crash|marker|unknown',
             'confidence': 'high|medium|low',
@@ -1448,6 +1476,10 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
                 'payload_kind=command_substitution and give a marker path under /tmp; obey '
                 'filters documented in the reference notes. The harness fills {payload} into '
                 'body_template. '
+                'If the vulnerable handler can block or hang after processing, set '
+                'control_method="GET" and control_path to a safe page such as /main.html or /, '
+                'with a concrete control_body (an empty string is allowed), so the control '
+                'checks service health without hitting the vulnerable handler. '
                 + ('An authenticated admin session is available to the harness. ' if auth_available else '') +
                 '\n\nOUTPUT SCHEMA:\n' + json.dumps(schema, ensure_ascii=False, indent=2) +
                 '\n\nReturn one JSON object only.'},
@@ -1534,7 +1566,8 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
             content_type = self.probe.get('content_type') or ''
             cases = [{
                 'name': 'control', 'kind': probe_mode or 'http',
-                'method': self.probe['method'], 'path': self.probe['path'],
+                'method': self.probe.get('control_method') or self.probe['method'],
+                'path': self.probe.get('control_path') or self.probe['path'],
                 'body': self.probe['control_body'], 'markers': [],
                 'content_type': content_type, 'pre_requests': pre_requests,
             }]
@@ -1704,7 +1737,8 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
                     'mode', 'method', 'path', 'body_template', 'payload_kind', 'payload',
                     'trigger_body', 'control_body', 'markers', 'expected', 'confidence',
                     'reason', 'raw_request', 'health_path', 'hold_seconds', 'reference_files',
-                    'action', 'action_path', 'headers', 'content_type', 'pre_requests')
+                    'action', 'action_path', 'headers', 'content_type', 'pre_requests',
+                    'control_path', 'control_method')
             } if probe else None,
             'dynamic': dynamic,
             'overall_verdict': verdict,
