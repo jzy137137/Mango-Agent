@@ -23,6 +23,6 @@
 
 ## 待办
 
-1. Edimax：对两个新候选做精确边界/内存布局/可利用性确认；V2 6 条及关联 13 条 CVE 已有动态证据，继续处理 `formQoS`（CVE-2026-10126）和 2025 `sub_*` 覆盖；把 `if (*alias)` 条件（`addFolder`、`doConnectTest` 等）并入 `guard_fields` 并重跑 guard probe/主 replay；如要求严格 fresh，重跑 141 候选 full Study。
+1. Edimax：对两个新候选做精确边界/内存布局/可利用性确认；V2 6 条及关联 13 条 CVE 已有动态证据，继续处理 `formQoS`（CVE-2026-10126）；2025 `sub_*` 三条属于 BR-6478AC V3 1.0.15，需另取 V3 固件才能覆盖；把 `addFolder`、`doConnectTest` 等完整伪代码 selector 恢复并重跑 guard probe/主 replay；如要求严格 fresh，重跑 141 候选 full Study。
 2. Linksys：最小 JNAP 运行时和认证已打通，选定 action 已测；继续补 Lua 候选 → JNAP action/schema 映射，测试其余非破坏性候选，并检查 `jnap` 0-chain 静态缺口；当前动态结果不覆盖 22 个候选全集。
 3. 如要求严格 fresh：Edimax 需用当前代码重新完成 141 候选 full Study；当前 Edimax 动态复验使用历史 full-static reports。

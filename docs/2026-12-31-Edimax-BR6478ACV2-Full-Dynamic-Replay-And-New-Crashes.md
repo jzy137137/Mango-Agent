@@ -293,7 +293,7 @@ NVD 中还有一批产品字符串为 `Edimax BR-6478AC 1.23`（而非 V2）的�
 ### 5.3 尚未动态验证的 NVD 关联项
 
 - `CVE-2026-10126`：`formQoS`，参数 `selSSID`（本轮在 `formQoS` 伪代码和二进制字符串中未定位到可达的 `selSSID` 分支；二进制中的唯一 `selSSID` 字符串属于 site-survey 处理）。
-- `CVE-2025-14092`（`sub_416898`）、`CVE-2025-14093`（`sub_416990`）、`CVE-2025-14094`（`sub_44CCE4`）：这三个函数不在当前 141 候选/full-static 语料中，尚未动态验证。
+- 另：`CVE-2025-14092`（`sub_416898`）、`CVE-2025-14093`（`sub_416990`）、`CVE-2025-14094`（`sub_44CCE4`）的 NVD 描述对应 **Edimax BR-6478AC V3 1.0.15**（`/boafrm/...` 端点），不属于 V2 1.23 目标，未纳入本轮 V2 验证范围。
 
 ### 5.4 工具状态
 
@@ -315,7 +315,7 @@ NVD 中还有一批产品字符串为 `Edimax BR-6478AC 1.23`（而非 V2）的�
   - `formL2TPSetup` → `CVE-2026-9443`（BR-6478AC 1.23；相关型号/版本）
   - `formStaDrvSetup` → `CVE-2026-10127`（BR-6478AC 1.23；相关型号/版本）
 - 已知 V2 CVE 的补充动态验证：原始 replay 中 `CVE-2026-12806`（`formWlSiteSurvey`）、`CVE-2026-12807`（`setWAN`）、`CVE-2026-12809`（`wiz_5in1_redirect`）为 unverified；补齐 selector 字段后已分别复现为 `dynamic_crash`（12806）和 `dynamic_confirmed` 命令注入（12807、12809），见第 4 节。加上原 replay 的 12808/12810/129250，V2 产品字符串相关的 6 个 CVE 现均有动态证据。
-- 关联 CVE：NVD `Edimax BR-6478AC 1.23` 的 13 条跨型号条目在本轮 V2 目标上动态复现（第 5 节）；连同 V2 的 6 条，共 **19 条 CVE、18 个 positive 函数**有动态证据。剩余 `formQoS`（CVE-2026-10126）和 3 个不在语料中的 2025 `sub_*` 条目尚未动态验证。
+- 关联 CVE：NVD `Edimax BR-6478AC 1.23` 的 13 条跨型号条目在本轮 V2 目标上动态复现（第 5 节）；连同 V2 的 6 条，共 **19 条 CVE、18 个 positive 函数**有动态证据。剩余 `formQoS`（CVE-2026-10126）尚未动态验证；3 个 2025 `sub_*` 条目属于 BR-6478AC V3 1.0.15，超出本 V2 目标范围。
 - `CVE-2024-40750` 涉及 MX6200 1.0.8 的安装期 Wi-Fi 密码明文传输，与本固件 1.23 及本轮本地动态测试无关。
 
 CVE 核对文件：[cve-crosscheck.json](evidence/2026-12-31-edimax-dynamic-replay/cve-crosscheck.json)
@@ -347,6 +347,6 @@ truth 评分：[truth-score.json](evidence/2026-12-31-edimax-dynamic-replay/trut
 ## 8. 后续
 
 1. 对 `formiNICWpsEnable` / `formAPModeSwitch` 做精确边界和内存布局分析（确认栈溢出/容量、可利用性），再判断是否属于新 CVE。
-2. 继续补齐跨型号关联项：`formQoS`（CVE-2026-10126 `selSSID`，V2 二进制中未定位到可达分支）以及 2025 `sub_416898` / `sub_416990` / `sub_44CCE4` 的静态覆盖。
+2. 继续补齐 `formQoS`（CVE-2026-10126 `selSSID`，V2 二进制中未定位到可达分支）；2025 `sub_416898` / `sub_416990` / `sub_44CCE4` 属于 BR-6478AC V3 1.0.15，如需覆盖需另取 V3 固件。
 3. `guard_fields` 已能恢复 `done`、`wanMode`、`updateLogInPw_page` 等 selector；`addFolder`、`doConnectTest` 这类 `if ( *alias )` 条件仍依赖人工复核，后续扩展后把 guard probe/重跑结果并入主 replay（当前补充结果独立于原始 63-record result）。
 4. 如要求严格 fresh 全量，重跑 Edimax 141 候选 Study；当前动态使用的是历史 full-static 报告。
