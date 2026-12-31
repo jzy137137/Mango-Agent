@@ -77,6 +77,26 @@ class TestRuntimeProfiles(unittest.TestCase):
             profiles = {x["id"]: x for x in detect_runtime_profiles(root)}
             self.assertEqual(profiles["linksys_jnap_lighttpd"]["port"], 8086)
 
+    def test_dlink_m60_profile_signature(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "usr/bin").mkdir(parents=True)
+            (root / "usr/sbin").mkdir()
+            (root / "boot").mkdir()
+            (root / "usr/bin/httpd").write_text("x", encoding="utf-8")
+            (root / "usr/sbin/csmanuds").write_text("x", encoding="utf-8")
+            (root / "boot/www.tgz").write_text("x", encoding="utf-8")
+            profiles = {x["id"]: x for x in detect_runtime_profiles(root)}
+            self.assertIn("dlink_m60_aarch64_csman", profiles)
+            profile = profiles["dlink_m60_aarch64_csman"]
+            self.assertTrue(profile["host_assets"])
+            self.assertTrue(any("www.tgz" in step
+                                for step in profile["required_steps"]))
+            self.assertTrue(any("csmanuds" in step
+                                for step in profile["required_steps"]))
+            self.assertTrue(any("192.168.0.1" in step
+                                for step in profile["required_steps"]))
+
 
 if __name__ == "__main__":
     unittest.main()

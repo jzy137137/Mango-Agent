@@ -1,0 +1,912 @@
+{
+  "status": "accepted",
+  "rounds": 1,
+  "elapsed_s": 3.2,
+  "adapter": {
+    "name": "dlink_m60_http_bootstrap_reachability",
+    "goal": "Start csmanuds and httpd with the stock webroot and dummy br0, then verify HTTP reachability on / (no authenticated login claimed).",
+    "probe": [
+      {
+        "name": "http_root_reachability",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "host": "192.168.0.1",
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "bootstrap_csman_httpd_and_probe",
+        "description": "Install the AArch64 qemu helper, extract the stock webroot, prepare csman runtime files, create br0, start csmanuds then httpd, and perform a conservative GET / reachability request.",
+        "preconditions": [
+          "AArch64 rootfs containing /usr/bin/httpd and /usr/sbin/csmanuds",
+          "Host qemu-aarch64-static available at /usr/bin/qemu-aarch64-static",
+          "Stock /boot/www.tgz present"
+        ],
+        "effect": "csmanuds and httpd are started and GET / on 192.168.0.1:80 is reachable.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-aarch64-static",
+              "dst": "/qemu-aarch64-static"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/www3"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/csman"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/usb"
+            }
+          },
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/bin/sh",
+                "-c",
+                "tar -xzf /boot/www.tgz -C /tmp/www3 && cp /tmp/www3/reset.dat /tmp/www3/pre4.dat /tmp/www3/pre7.dat /tmp/csman/"
+              ]
+            }
+          },
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/bin/sh",
+                "-c",
+                "rm -f /tmp/csman/s /tmp/csman/socket_type /var/run/csman.pid"
+              ]
+            }
+          },
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.1/24"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/csmanuds",
+                "-p",
+                "/var/run/csman.pid"
+              ]
+            }
+          },
+          {
+            "kind": "wait_path",
+            "args": {
+              "path": "/tmp/csman/s",
+              "timeout": 10
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/bin/httpd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "usr/bin/httpd",
+          "usr/sbin/csmanuds",
+          "boot/www.tgz",
+          "usr/etc/rcS",
+          "etc/init.d/rcS"
+        ]
+      }
+    ],
+    "other": {},
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "dlink_m60_http_bootstrap_reachability",
+        "goal": "Start csmanuds and httpd with the stock webroot and dummy br0, then verify HTTP reachability on / (no authenticated login claimed).",
+        "probe": [
+          {
+            "name": "http_root_reachability",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "bootstrap_csman_httpd_and_probe",
+            "description": "Install the AArch64 qemu helper, extract the stock webroot, prepare csman runtime files, create br0, start csmanuds then httpd, and perform a conservative GET / reachability request.",
+            "preconditions": [
+              "AArch64 rootfs containing /usr/bin/httpd and /usr/sbin/csmanuds",
+              "Host qemu-aarch64-static available at /usr/bin/qemu-aarch64-static",
+              "Stock /boot/www.tgz present"
+            ],
+            "effect": "csmanuds and httpd are started and GET / on 192.168.0.1:80 is reachable.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-aarch64-static",
+                  "dst": "/qemu-aarch64-static"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/www3"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/csman"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/usb"
+                }
+              },
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "/bin/sh",
+                    "-c",
+                    "tar -xzf /boot/www.tgz -C /tmp/www3 && cp /tmp/www3/reset.dat /tmp/www3/pre4.dat /tmp/www3/pre7.dat /tmp/csman/"
+                  ]
+                }
+              },
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "/bin/sh",
+                    "-c",
+                    "rm -f /tmp/csman/s /tmp/csman/socket_type /var/run/csman.pid"
+                  ]
+                }
+              },
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.0.1/24"
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/sbin/csmanuds",
+                    "-p",
+                    "/var/run/csman.pid"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_path",
+                "args": {
+                  "path": "/tmp/csman/s",
+                  "timeout": 10
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/bin/httpd"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.0.1"
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "host": "192.168.0.1",
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "usr/bin/httpd",
+              "usr/sbin/csmanuds",
+              "boot/www.tgz",
+              "usr/etc/rcS",
+              "etc/init.d/rcS"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "accepted",
+        "elapsed_s": 1.8,
+        "actions": 1,
+        "history": [
+          {
+            "action_index": 0,
+            "action": "bootstrap_csman_httpd_and_probe",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-aarch64-static",
+                "dst": "/qemu-aarch64-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-aarch64-static",
+              "dst": "/qemu-aarch64-static"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_csman_httpd_and_probe",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_csman_httpd_and_probe",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/www3"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/www3"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_csman_httpd_and_probe",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/csman"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/csman"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_csman_httpd_and_probe",
+            "step_index": 4,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/usb"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/usb"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_csman_httpd_and_probe",
+            "step_index": 5,
+            "step": {
+              "kind": "chroot_exec",
+              "args": {
+                "argv": [
+                  "/bin/sh",
+                  "-c",
+                  "tar -xzf /boot/www.tgz -C /tmp/www3 && cp /tmp/www3/reset.dat /tmp/www3/pre4.dat /tmp/www3/pre7.dat /tmp/csman/"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "",
+              "stderr": ""
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_csman_httpd_and_probe",
+            "step_index": 6,
+            "step": {
+              "kind": "chroot_exec",
+              "args": {
+                "argv": [
+                  "/bin/sh",
+                  "-c",
+                  "rm -f /tmp/csman/s /tmp/csman/socket_type /var/run/csman.pid"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "",
+              "stderr": ""
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_csman_httpd_and_probe",
+            "step_index": 7,
+            "step": {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br0",
+                "cidr": "192.168.0.1/24"
+              }
+            },
+            "result": {
+              "ok": true,
+              "interface": "br0",
+              "cidr": "192.168.0.1/24",
+              "created": true
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_csman_httpd_and_probe",
+            "step_index": 8,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/csmanuds",
+                  "-p",
+                  "/var/run/csman.pid"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 92607,
+              "returncode": 0,
+              "daemonized": true,
+              "output": "Cannot open /dev/mtd2: No such file or directory\n"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_csman_httpd_and_probe",
+            "step_index": 9,
+            "step": {
+              "kind": "wait_path",
+              "args": {
+                "path": "/tmp/csman/s",
+                "timeout": 10
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/csman/s"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_csman_httpd_and_probe",
+            "step_index": 10,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/bin/httpd"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 92628,
+              "returncode": 0,
+              "daemonized": true,
+              "output": ""
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_csman_httpd_and_probe",
+            "step_index": 11,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.0.1"
+              }
+            },
+            "result": {
+              "ok": true,
+              "host": "192.168.0.1",
+              "port": 80
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_csman_httpd_and_probe",
+            "step_index": 12,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "host": "192.168.0.1",
+                "headers": {},
+                "body": "",
+                "auth": null
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<!DOCTYPE HTML PUBLIC \"-//W3C//DTD XHTML 1.0 Strict//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd\"><html xmlns=\"http://www.w3c.org/1999/xhtml\"><head><title>D-LINK</title><meta http-equiv=\"cache-control\" content=\"no-cache\"><meta http-equiv=\"expires\" content=\"0\"><link rel=\"icon\" href=\"/image/dlink-favicon.ico?v=1075792207\"><link rel=\"shortcut icon\" href=\"/image/favicon.ico?v=1075792207\" type=\"image/x-icon\"><meta http-equiv=\"X-UA-Compatible\" content=\"IE=9\"><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\"><meta http-equiv=\"Content-Type\" content=\"text/css\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self' 'unsafe-inline' 'unsafe-eval'\"><meta name=\"viewport\" content=\"width=device-width\"></head><body><iframe class=\"login_frame\" id=\"defaultframe\" src=\"\" frameborder=\"0\" width=\"100%\" height=\"100%\" style=\"overflow:auto;-webkit-overflow-scrolling:touch\"></iframe><script type=\"text/javascript\">top!=self&&(top.location=self.location)</script><script type=\"text/javascript\">location.replace(\"/info/Login.html?\"+window.location.search.substring(1))</script></body></html><!-- gitbranch:azure_planC_AMIT_Aquila $ Revision:d46ca0e $ Date:2025-05-09_09:46:03 $ -->",
+              "headers": {
+                "Content-Type": "text/html",
+                "Retry-After": "0",
+                "Content-Length": "1208",
+                "Cache-Control": "max-age=60",
+                "Keep-Alive": "timeout=10, max=32",
+                "X-Content-Type-Options": "nosniff",
+                "X-Frame-Options": "SAMEORIGIN",
+                "X-XSS-Protection": "1; mode=block",
+                "Connection": "Keep-Alive"
+              },
+              "redirects": []
+            }
+          }
+        ],
+        "acceptance": {
+          "present": true,
+          "passed": true,
+          "checks": [
+            {
+              "kind": "http_last_status",
+              "ok": true,
+              "detail": ""
+            }
+          ]
+        },
+        "runtime": {
+          "schema": "mango-runtime-snapshot/1",
+          "rootfs": "/home/vboxuser/m60-autopilot-rootfs",
+          "supported": true,
+          "processes": [
+            {
+              "pid": 92623,
+              "ppid": 1,
+              "pgid": 92621,
+              "session": 92621,
+              "state": "S",
+              "name": "qemu-aarch64-st",
+              "cmdline": [
+                "/qemu-aarch64-static",
+                "/usr/sbin/csmanuds",
+                "-p",
+                "/var/run/csman.pid"
+              ],
+              "target_argv": [
+                "/usr/sbin/csmanuds",
+                "-p",
+                "/var/run/csman.pid"
+              ],
+              "target_binary": "/usr/sbin/csmanuds",
+              "binary_path": "/usr/sbin/csmanuds",
+              "binary_sha256": "c6fa4a0b3c6b95d98dd3bc9f70dcacb003a79c2d1aaf9d98fd1f5aa7246d3747",
+              "start_time": 1798730872.93,
+              "start_ticks": 3219593,
+              "threads": 2,
+              "wchan": "do_select",
+              "open_files": [
+                "pipe:[527769]",
+                "/tmp/adapter-proc-d7mognvm.log",
+                "/tmp/adapter-proc-d7mognvm.log",
+                "socket:[541873]",
+                "socket:[541877]"
+              ],
+              "socket_inodes": [
+                "541873",
+                "541877"
+              ]
+            },
+            {
+              "pid": 92632,
+              "ppid": 1,
+              "pgid": 92630,
+              "session": 92630,
+              "state": "S",
+              "name": "qemu-aarch64-st",
+              "cmdline": [
+                "/qemu-aarch64-static",
+                "/usr/bin/httpd"
+              ],
+              "target_argv": [
+                "/usr/bin/httpd"
+              ],
+              "target_binary": "/usr/bin/httpd",
+              "binary_path": "/usr/bin/httpd",
+              "binary_sha256": "a9062879a448dc756ca6319ef6f1432e0b41c83dd693fce4ef369c1f1ad69f9d",
+              "start_time": 1798730873.31,
+              "start_ticks": 3219631,
+              "threads": 2,
+              "wchan": "do_select",
+              "open_files": [
+                "pipe:[527769]",
+                "/tmp/adapter-proc-f9o543jw.log",
+                "socket:[541908]",
+                "socket:[541909]",
+                "socket:[541910]",
+                "/tmp/adapter-proc-f9o543jw.log",
+                "socket:[541891]",
+                "socket:[541893]",
+                "socket:[541902]",
+                "socket:[541903]",
+                "socket:[541904]",
+                "socket:[541905]",
+                "socket:[541907]"
+              ],
+              "socket_inodes": [
+                "541908",
+                "541909",
+                "541910",
+                "541891",
+                "541893",
+                "541902",
+                "541903",
+                "541904",
+                "541905",
+                "541907"
+              ]
+            }
+          ],
+          "listeners": [
+            {
+              "protocol": "tcp",
+              "address": "::",
+              "port": 80,
+              "state": "0A",
+              "inode": "541893",
+              "owner_pids": [
+                92632
+              ],
+              "owners": [
+                {
+                  "pid": 92632,
+                  "ppid": 1,
+                  "state": "S",
+                  "start_time": 1798730873.31,
+                  "cmdline": [
+                    "/qemu-aarch64-static",
+                    "/usr/bin/httpd"
+                  ],
+                  "target_binary": "/usr/bin/httpd",
+                  "binary_sha256": "a9062879a448dc756ca6319ef6f1432e0b41c83dd693fce4ef369c1f1ad69f9d"
+                }
+              ]
+            },
+            {
+              "protocol": "tcp",
+              "address": "127.0.0.1",
+              "port": 85,
+              "state": "0A",
+              "inode": "541902",
+              "owner_pids": [
+                92632
+              ],
+              "owners": [
+                {
+                  "pid": 92632,
+                  "ppid": 1,
+                  "state": "S",
+                  "start_time": 1798730873.31,
+                  "cmdline": [
+                    "/qemu-aarch64-static",
+                    "/usr/bin/httpd"
+                  ],
+                  "target_binary": "/usr/bin/httpd",
+                  "binary_sha256": "a9062879a448dc756ca6319ef6f1432e0b41c83dd693fce4ef369c1f1ad69f9d"
+                }
+              ]
+            },
+            {
+              "protocol": "tcp",
+              "address": "127.0.0.1",
+              "port": 86,
+              "state": "0A",
+              "inode": "541903",
+              "owner_pids": [
+                92632
+              ],
+              "owners": [
+                {
+                  "pid": 92632,
+                  "ppid": 1,
+                  "state": "S",
+                  "start_time": 1798730873.31,
+                  "cmdline": [
+                    "/qemu-aarch64-static",
+                    "/usr/bin/httpd"
+                  ],
+                  "target_binary": "/usr/bin/httpd",
+                  "binary_sha256": "a9062879a448dc756ca6319ef6f1432e0b41c83dd693fce4ef369c1f1ad69f9d"
+                }
+              ]
+            },
+            {
+              "protocol": "tcp",
+              "address": "127.0.0.1",
+              "port": 87,
+              "state": "0A",
+              "inode": "541904",
+              "owner_pids": [
+                92632
+              ],
+              "owners": [
+                {
+                  "pid": 92632,
+                  "ppid": 1,
+                  "state": "S",
+                  "start_time": 1798730873.31,
+                  "cmdline": [
+                    "/qemu-aarch64-static",
+                    "/usr/bin/httpd"
+                  ],
+                  "target_binary": "/usr/bin/httpd",
+                  "binary_sha256": "a9062879a448dc756ca6319ef6f1432e0b41c83dd693fce4ef369c1f1ad69f9d"
+                }
+              ]
+            },
+            {
+              "protocol": "tcp",
+              "address": "127.0.0.1",
+              "port": 88,
+              "state": "0A",
+              "inode": "541905",
+              "owner_pids": [
+                92632
+              ],
+              "owners": [
+                {
+                  "pid": 92632,
+                  "ppid": 1,
+                  "state": "S",
+                  "start_time": 1798730873.31,
+                  "cmdline": [
+                    "/qemu-aarch64-static",
+                    "/usr/bin/httpd"
+                  ],
+                  "target_binary": "/usr/bin/httpd",
+                  "binary_sha256": "a9062879a448dc756ca6319ef6f1432e0b41c83dd693fce4ef369c1f1ad69f9d"
+                }
+              ]
+            },
+            {
+              "protocol": "tcp",
+              "address": "127.0.0.1",
+              "port": 89,
+              "state": "0A",
+              "inode": "541907",
+              "owner_pids": [
+                92632
+              ],
+              "owners": [
+                {
+                  "pid": 92632,
+                  "ppid": 1,
+                  "state": "S",
+                  "start_time": 1798730873.31,
+                  "cmdline": [
+                    "/qemu-aarch64-static",
+                    "/usr/bin/httpd"
+                  ],
+                  "target_binary": "/usr/bin/httpd",
+                  "binary_sha256": "a9062879a448dc756ca6319ef6f1432e0b41c83dd693fce4ef369c1f1ad69f9d"
+                }
+              ]
+            },
+            {
+              "protocol": "tcp",
+              "address": "127.0.0.1",
+              "port": 90,
+              "state": "0A",
+              "inode": "541908",
+              "owner_pids": [
+                92632
+              ],
+              "owners": [
+                {
+                  "pid": 92632,
+                  "ppid": 1,
+                  "state": "S",
+                  "start_time": 1798730873.31,
+                  "cmdline": [
+                    "/qemu-aarch64-static",
+                    "/usr/bin/httpd"
+                  ],
+                  "target_binary": "/usr/bin/httpd",
+                  "binary_sha256": "a9062879a448dc756ca6319ef6f1432e0b41c83dd693fce4ef369c1f1ad69f9d"
+                }
+              ]
+            },
+            {
+              "protocol": "tcp",
+              "address": "127.0.0.1",
+              "port": 91,
+              "state": "0A",
+              "inode": "541909",
+              "owner_pids": [
+                92632
+              ],
+              "owners": [
+                {
+                  "pid": 92632,
+                  "ppid": 1,
+                  "state": "S",
+                  "start_time": 1798730873.31,
+                  "cmdline": [
+                    "/qemu-aarch64-static",
+                    "/usr/bin/httpd"
+                  ],
+                  "target_binary": "/usr/bin/httpd",
+                  "binary_sha256": "a9062879a448dc756ca6319ef6f1432e0b41c83dd693fce4ef369c1f1ad69f9d"
+                }
+              ]
+            },
+            {
+              "protocol": "tcp",
+              "address": "127.0.0.1",
+              "port": 92,
+              "state": "0A",
+              "inode": "541910",
+              "owner_pids": [
+                92632
+              ],
+              "owners": [
+                {
+                  "pid": 92632,
+                  "ppid": 1,
+                  "state": "S",
+                  "start_time": 1798730873.31,
+                  "cmdline": [
+                    "/qemu-aarch64-static",
+                    "/usr/bin/httpd"
+                  ],
+                  "target_binary": "/usr/bin/httpd",
+                  "binary_sha256": "a9062879a448dc756ca6319ef6f1432e0b41c83dd693fce4ef369c1f1ad69f9d"
+                }
+              ]
+            }
+          ],
+          "mounts": [
+            {
+              "mountpoint": "/home/vboxuser/m60-autopilot-rootfs/proc",
+              "fstype": "proc",
+              "source": "proc"
+            },
+            {
+              "mountpoint": "/home/vboxuser/m60-autopilot-rootfs/sys",
+              "fstype": "sysfs",
+              "source": "sysfs"
+            }
+          ],
+          "children": {
+            "1": [
+              92623,
+              92632
+            ]
+          },
+          "blockers": [],
+          "summary": {
+            "process_count": 2,
+            "listener_count": 9,
+            "zombie_count": 0,
+            "blocker_count": 0,
+            "mount_count": 2
+          },
+          "truncated": false
+        },
+        "_remote_rc": 0
+      }
+    }
+  ],
+  "repair_history": []
+}

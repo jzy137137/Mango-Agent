@@ -665,6 +665,11 @@ class AdapterExecutor:
         body = args.get("body")
         if isinstance(body, (dict, list)):
             body = json.dumps(body)
+        if str(method).upper() in {"GET", "HEAD"} and body == "":
+            # Some embedded HTTP servers reject GET with Content-Length: 0
+            # (D-Link M60 httpd returns 501).  Do not materialize an empty
+            # request body for methods that normally have none.
+            body = None
         redirects = []
         max_redirects = int(args.get("follow_redirects", 3))
         reply = None

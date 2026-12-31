@@ -13,6 +13,7 @@ import base64
 import http.client
 import json
 import os
+import re
 import signal
 import shutil
 import socket
@@ -143,6 +144,12 @@ def raw_request(host: str, port: int, path: str, body: str,
             if not chunk:
                 break
             out += chunk
+            header_end = out.find(b"\r\n\r\n")
+            if header_end >= 0:
+                head = out[:header_end].decode("latin-1", "replace")
+                match = re.search(r"(?im)^Content-Length:\s*(\d+)\s*$", head)
+                if match and len(out) - (header_end + 4) >= int(match.group(1)):
+                    break
         sock.close()
     except Exception as exc:  # noqa: BLE001
         err = f"{type(exc).__name__}: {exc}"
@@ -195,6 +202,82 @@ def jnap_request(host: str, port: int, action: str, body: str,
         "first": ((f"HTTP {status}\n" if status else "") + text[:400]),
         "error": err,
     }
+
+
+def header_request(host: str, port: int, method: str, path: str, body: str,
+                   headers=None, auth: str = "", timeout: float = 8.0) -> dict:
+    """Send one request with caller-provided headers and capture headers/body."""
+    data = (body or "").encode("utf-8")
+    hdrs = {str(k): str(v) for k, v in (headers or {}).items()}
+    hdrs.setdefault("Host", f"{host}:{port}")
+    hdrs.setdefault("Connection", "close")
+    if method.upper() == "POST" and not any(k.lower() == "content-length" for k in hdrs):
+        hdrs["Content-Length"] = str(len(data))
+    if auth and not any(k.lower() == "authorization" for k in hdrs):
+        token = base64.b64encode(auth.encode("utf-8")).decode("ascii")
+        hdrs["Authorization"] = f"Basic {token}"
+    started = time.time()
+    status = None
+    out = b""
+    set_cookie = []
+    err = ""
+    conn = None
+    try:
+        conn = http.client.HTTPConnection(host, int(port), timeout=timeout)
+        conn.request(method.upper(), path, body=data if method.upper() == "POST" else None,
+                     headers=hdrs)
+        reply = conn.getresponse()
+        status = reply.status
+        out = reply.read(8000)
+        set_cookie = reply.headers.get_all("Set-Cookie") or []
+    except Exception as exc:  # noqa: BLE001
+        err = f"{type(exc).__name__}: {exc}"
+    finally:
+        if conn is not None:
+            conn.close()
+    text = out.decode("utf-8", "replace")
+    return {
+        "elapsed": round(time.time() - started, 2),
+        "status": status,
+        "bytes": len(out),
+        "body": text[:8000],
+        "set_cookie": set_cookie,
+        "first": ((f"HTTP {status}\n" if status else "") + text[:400]),
+        "error": err,
+    }
+
+
+def run_pre_requests(host: str, port: int, pre_requests, timeout: float = 8.0):
+    """Execute probe pre-requests and return a small cookie jar plus evidence."""
+    cookies = {}
+    evidence = []
+    for request in pre_requests or []:
+        headers = dict(request.get("headers") or {})
+        if cookies:
+            existing = headers.get("Cookie", "")
+            value = "; ".join(f"{name}={value}" for name, value in cookies.items())
+            headers["Cookie"] = f"{existing}; {value}" if existing else value
+        result = header_request(
+            host, port, str(request.get("method") or "POST"),
+            str(request.get("path") or "/"), str(request.get("body") or ""),
+            headers, timeout=timeout)
+        for raw in result.get("set_cookie") or []:
+            first = raw.split(";", 1)[0]
+            if "=" in first:
+                name, value = first.split("=", 1)
+                cookies[name.strip()] = value.strip()
+        regex = request.get("cookie_from_body")
+        name = request.get("cookie_name")
+        if regex and name:
+            match = re.search(regex, result.get("body") or "")
+            if match:
+                cookies[name] = match.group(1)
+        evidence.append({
+            "method": request.get("method"), "path": request.get("path"),
+            "status": result.get("status"), "bytes": result.get("bytes"),
+            "error": result.get("error"),
+        })
+    return cookies, evidence
 
 
 def resolve_marker(rootfs: str, marker: str) -> str:
@@ -253,6 +336,13 @@ def main(argv=None) -> int:
         try:
             item["health_before"] = raw_request(args.host, args.port, "/", "", "GET",
                                                 args.auth, args.timeout)
+            pre_requests = case.get("pre_requests") or []
+            cookies = {}
+            if pre_requests:
+                cookies, pre_evidence = run_pre_requests(
+                    args.host, args.port, pre_requests, args.timeout)
+                item["pre_requests"] = pre_evidence
+                item["cookies_obtained"] = sorted(cookies)
             kind = case.get("kind", "http")
             if kind == "blocking_dos":
                 raw_text = case.get("raw_request") or ""
@@ -290,6 +380,19 @@ def main(argv=None) -> int:
                 item.update({"kind": "jnap", "action": action})
                 item["response"] = jnap_request(
                     args.host, args.port, action, item["body"], args.auth, args.timeout)
+                time.sleep(0.8)
+                item["health_after"] = raw_request(
+                    args.host, args.port, "/", "", "GET", args.auth, args.timeout)
+            elif kind == "multipart":
+                content_type = case.get("content_type") or ""
+                headers = {"Content-Type": content_type}
+                if cookies:
+                    headers["Cookie"] = "; ".join(
+                        f"{name}={value}" for name, value in cookies.items())
+                item.update({"kind": "multipart", "content_type": content_type})
+                item["response"] = header_request(
+                    args.host, args.port, item["method"], item["path"], item["body"],
+                    headers, auth=args.auth, timeout=args.timeout)
                 time.sleep(0.8)
                 item["health_after"] = raw_request(
                     args.host, args.port, "/", "", "GET", args.auth, args.timeout)

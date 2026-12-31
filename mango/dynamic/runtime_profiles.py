@@ -160,6 +160,41 @@ def detect_runtime_profiles(root) -> list[dict]:
             "model": model_name,
             "port": port,
         })
+    if ((root / "usr/bin/httpd").is_file()
+            and (root / "usr/sbin/csmanuds").is_file()
+            and (root / "boot/www.tgz").is_file()):
+        profiles.append({
+            "id": "dlink_m60_aarch64_csman",
+            "evidence": ["usr/bin/httpd", "usr/sbin/csmanuds", "boot/www.tgz"],
+            "host_assets": [
+                {"src": "/usr/bin/qemu-aarch64-static", "dst": "/qemu-aarch64-static"},
+            ],
+            "required_steps": [
+                "copy_host_file /usr/bin/qemu-aarch64-static -> /qemu-aarch64-static",
+                "mkdir /run /tmp/www3 /tmp/csman /tmp/usb",
+                "chroot_exec /bin/sh -c 'tar -xzf /boot/www.tgz -C /tmp/www3 && "
+                "cp /tmp/www3/reset.dat /tmp/www3/pre4.dat /tmp/www3/pre7.dat /tmp/csman/'",
+                "chroot_exec /bin/sh -c 'rm -f /tmp/csman/s /tmp/csman/socket_type "
+                "/var/run/csman.pid'",
+                "ensure_dummy_interface br0 192.168.0.1/24",
+                "start_process /usr/sbin/csmanuds -p /var/run/csman.pid",
+                "wait_path /tmp/csman/s timeout=10",
+                "start_process /usr/bin/httpd",
+                "wait_port host=192.168.0.1 port=80",
+                "http_request GET / host=192.168.0.1 port=80",
+            ],
+            "notes": [
+                "M60 requires stock /boot/www.tgz webroot extraction to /tmp/www3 and "
+                "reset.dat/pre4.dat/pre7.dat copied into /tmp/csman before starting csmanuds.",
+                "Start csmanuds before httpd and use host 192.168.0.1; csmanuds may log a "
+                "missing /dev/mtd2 but still creates /tmp/csman/s.",
+                "Run httpd under AArch64 qemu in chroot; IDA64 is required for static Study.",
+                "/flupl/restore requires a uid cookie; the stock-state DHMAPI Login challenge "
+                "returns a 24-char cookie and is handled by the probe pre_requests, not the adapter.",
+                "The shell cwd after the stock webroot restore is /tmp/www3; marker checks should "
+                "use paths under /tmp/www3.",
+            ],
+        })
     try:
         from mango.dynamic.runtime_profile_learning import matching_learned_profiles
         for learned in matching_learned_profiles(root):

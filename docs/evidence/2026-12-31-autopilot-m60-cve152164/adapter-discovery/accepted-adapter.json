@@ -1,0 +1,149 @@
+{
+  "name": "dlink_m60_http_bootstrap_reachability",
+  "goal": "Start csmanuds and httpd with the stock webroot and dummy br0, then verify HTTP reachability on / (no authenticated login claimed).",
+  "probe": [
+    {
+      "name": "http_root_reachability",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "bootstrap_csman_httpd_and_probe",
+      "description": "Install the AArch64 qemu helper, extract the stock webroot, prepare csman runtime files, create br0, start csmanuds then httpd, and perform a conservative GET / reachability request.",
+      "preconditions": [
+        "AArch64 rootfs containing /usr/bin/httpd and /usr/sbin/csmanuds",
+        "Host qemu-aarch64-static available at /usr/bin/qemu-aarch64-static",
+        "Stock /boot/www.tgz present"
+      ],
+      "effect": "csmanuds and httpd are started and GET / on 192.168.0.1:80 is reachable.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-aarch64-static",
+            "dst": "/qemu-aarch64-static"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/www3"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/csman"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/usb"
+          }
+        },
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/bin/sh",
+              "-c",
+              "tar -xzf /boot/www.tgz -C /tmp/www3 && cp /tmp/www3/reset.dat /tmp/www3/pre4.dat /tmp/www3/pre7.dat /tmp/csman/"
+            ]
+          }
+        },
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/bin/sh",
+              "-c",
+              "rm -f /tmp/csman/s /tmp/csman/socket_type /var/run/csman.pid"
+            ]
+          }
+        },
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.0.1/24"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/csmanuds",
+              "-p",
+              "/var/run/csman.pid"
+            ]
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/tmp/csman/s",
+            "timeout": 10
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/bin/httpd"
+            ]
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.0.1"
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "usr/bin/httpd",
+        "usr/sbin/csmanuds",
+        "boot/www.tgz",
+        "usr/etc/rcS",
+        "etc/init.d/rcS"
+      ]
+    }
+  ],
+  "other": {},
+  "acceptance": [
+    {
+      "kind": "http_last_status",
+      "status": 200
+    }
+  ]
+}
