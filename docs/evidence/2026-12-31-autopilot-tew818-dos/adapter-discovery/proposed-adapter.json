@@ -1,0 +1,154 @@
+{
+  "name": "tew818_httpd_reachability",
+  "goal": "Start the TEW818 main HTTP service with the NVRAM shim and reach the observed login form submit route; authentication is not claimed because no credential hints or derivable hidden token values are available.",
+  "probe": [
+    {
+      "name": "httpd_listen",
+      "kind": "wait_port",
+      "args": {
+        "host": "192.168.10.1",
+        "port": 80
+      }
+    },
+    {
+      "name": "login_submit_reachability",
+      "kind": "http_request",
+      "args": {
+        "method": "POST",
+        "path": "/autoLang.cgi",
+        "port": 80,
+        "host": "192.168.10.1",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        "body": "token=&langSelectionOnly=",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_and_network",
+      "description": "Create the dummy LAN interface and install the ARM qemu helper plus NVRAM shim assets required by httpd.",
+      "preconditions": [
+        "Rootfs contains usr/sbin/httpd and sbin/rc; ELF hints indicate ARM-32-little-endian."
+      ],
+      "effect": "Runtime dependencies and LAN address 192.168.10.1/24 are present for httpd.",
+      "steps": [
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.10.1/24"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so",
+            "dst": "/lib/libnvram_shim.so"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/tew818-run-rootfs/usr/lib/libnvram.so",
+            "dst": "/usr/lib/libnvram.so"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/tew818-run-rootfs/etc/nvram_defaults.txt",
+            "dst": "/etc/nvram_defaults.txt"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "sbin/rc",
+        "usr/lib/libnvram.so",
+        "bin/busybox",
+        "/var/run/httpd.pid",
+        "/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so",
+        "/home/vboxuser/tew818-run-rootfs/usr/lib/libnvram.so",
+        "/home/vboxuser/tew818-run-rootfs/etc/nvram_defaults.txt"
+      ]
+    },
+    {
+      "name": "start_httpd",
+      "description": "Start /usr/sbin/httpd with the NVRAM shim preloaded and wait for the LAN HTTP port.",
+      "preconditions": [
+        "Dummy interface br0 192.168.10.1/24 exists and NVRAM shim assets are installed."
+      ],
+      "effect": "httpd is running and listening on 192.168.10.1:80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/httpd"
+            ],
+            "env": {
+              "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.10.1"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "sbin/rc",
+        "usr/lib/libnvram.so"
+      ]
+    },
+    {
+      "name": "reach_login_submit_route",
+      "description": "Send one conservative POST to the observed login form submit action /autoLang.cgi as a reachability probe; no authentication is claimed.",
+      "preconditions": [
+        "httpd is listening on 192.168.10.1:80."
+      ],
+      "effect": "Reachability of the observed login form submit route is tested without fabricating credentials.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/autoLang.cgi",
+            "port": 80,
+            "host": "192.168.10.1",
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "token=&langSelectionOnly=",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "www/login.asp",
+        "usr/sbin/httpd"
+      ]
+    }
+  ],
+  "other": {}
+}

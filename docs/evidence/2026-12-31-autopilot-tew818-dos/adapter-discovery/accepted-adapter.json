@@ -1,0 +1,143 @@
+{
+  "name": "tew818_httpd_login_page_reachability",
+  "goal": "Start the TEW818 main HTTP service with the NVRAM shim already present in the rootfs and reach the observed login page route; authentication is not claimed because no credential hints or derivable hidden token values are available.",
+  "probe": [
+    {
+      "name": "httpd_listen",
+      "kind": "wait_port",
+      "args": {
+        "host": "192.168.10.1",
+        "port": 80
+      }
+    },
+    {
+      "name": "login_page_reachability",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/login.asp",
+        "port": 80,
+        "host": "192.168.10.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_and_network",
+      "description": "Create the dummy LAN interface, the /var/run directory and install the ARM qemu helper. The NVRAM shim assets are already present inside the rootfs at the required destinations, so no copy is needed.",
+      "preconditions": [
+        "Rootfs contains usr/sbin/httpd and sbin/rc; ELF hints indicate ARM-32-little-endian.",
+        "NVRAM shim assets already exist in the rootfs at /lib/libnvram_shim.so, /usr/lib/libnvram.so and /etc/nvram_defaults.txt."
+      ],
+      "effect": "Runtime dependencies and LAN address 192.168.10.1/24 are present for httpd.",
+      "steps": [
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.10.1/24"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "sbin/rc",
+        "usr/lib/libnvram.so",
+        "bin/busybox",
+        "/var/run/httpd.pid",
+        "/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so",
+        "/home/vboxuser/tew818-run-rootfs/usr/lib/libnvram.so",
+        "/home/vboxuser/tew818-run-rootfs/etc/nvram_defaults.txt"
+      ]
+    },
+    {
+      "name": "start_httpd",
+      "description": "Start /usr/sbin/httpd with the NVRAM shim preloaded and wait for the LAN HTTP port.",
+      "preconditions": [
+        "Dummy interface br0 192.168.10.1/24 exists and NVRAM shim assets are present in the rootfs."
+      ],
+      "effect": "httpd is running and listening on 192.168.10.1:80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/httpd"
+            ],
+            "env": {
+              "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.10.1"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "sbin/rc",
+        "usr/lib/libnvram.so"
+      ]
+    },
+    {
+      "name": "reach_login_page",
+      "description": "Send one conservative GET to the observed login page candidate /login.asp as a reachability probe; no authentication is claimed.",
+      "preconditions": [
+        "httpd is listening on 192.168.10.1:80."
+      ],
+      "effect": "Reachability of the observed login page route is tested without fabricating credentials.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.asp",
+            "port": 80,
+            "host": "192.168.10.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "www/login.asp",
+        "usr/sbin/httpd"
+      ]
+    }
+  ],
+  "other": {
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      }
+    ]
+  },
+  "acceptance": [
+    {
+      "kind": "http_last_status",
+      "status": 200
+    }
+  ]
+}

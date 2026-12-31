@@ -21,19 +21,23 @@ import uuid
 from pathlib import Path
 
 
-def cleanup(rootfs: str, port: int) -> None:
+def cleanup(rootfs: str, port: int, interfaces=()) -> None:
     subprocess.run(["fuser", "-k", f"{port}/tcp"], stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
     for mount in ("proc", "sys"):
         subprocess.run(["umount", "-l", f"{rootfs}/{mount}"],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     shutil.rmtree(rootfs + ".snapshot", ignore_errors=True)
+    for name in interfaces or ():
+        if name:
+            subprocess.run(["ip", "link", "del", str(name)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.3)
 
 
 def start_server(rootfs: str, adapter: str, repo: str, timeout: float,
-                 allow_host_sources: list[str], result_path: str):
-    cleanup(rootfs, 80)
+                 allow_host_sources: list[str], result_path: str, interfaces=()):
+    cleanup(rootfs, 80, interfaces)
     try:
         os.unlink(result_path)
     except OSError:
@@ -122,6 +126,17 @@ def main(argv=None) -> int:
     cases = json.loads(Path(args.cases).read_text(encoding="utf-8-sig"))
     if not isinstance(cases, list):
         raise ValueError("cases must be a JSON list")
+    try:
+        adapter_data = json.loads(Path(args.adapter).read_text(encoding="utf-8-sig"))
+        interfaces = sorted({
+            str((step.get("args") or {}).get("name"))
+            for action in (adapter_data.get("actions") or [])
+            for step in (action.get("steps") or [])
+            if step.get("kind") == "ensure_dummy_interface"
+            and (step.get("args") or {}).get("name")
+        })
+    except Exception:
+        interfaces = []
     rootfs = str(Path(args.rootfs))
     results = []
     for index, case in enumerate(cases):
@@ -131,23 +146,86 @@ def main(argv=None) -> int:
         result_path = f"/tmp/mango-http-probe-adapter-{uuid.uuid4().hex}.json"
         server, logs, proc = start_server(
             rootfs, args.adapter, args.repo, args.adapter_timeout,
-            args.allow_host_source, result_path)
+            args.allow_host_source, result_path, interfaces)
         item["server_status"] = server.get("status")
         if server.get("status") != "accepted":
             item["error"] = "server not accepted"
             item["server_result"] = str(server)[:2000]
             results.append(item)
-            cleanup(rootfs, args.port)
+            cleanup(rootfs, args.port, interfaces)
             continue
         try:
             item["health_before"] = raw_request(args.host, args.port, "/", "", "GET",
                                                 args.auth, args.timeout)
-            item["response"] = raw_request(args.host, args.port, item["path"],
-                                           item["body"], item["method"], args.auth,
-                                           args.timeout)
-            time.sleep(1.0)
-            item["health_after"] = raw_request(args.host, args.port, "/", "", "GET",
-                                               args.auth, args.timeout)
+            kind = case.get("kind", "http")
+            if kind == "blocking_dos":
+                raw_text = case.get("raw_request") or ""
+                raw_bytes = raw_text.encode("latin-1", "replace")
+                hold = float(case.get("hold_seconds") or 1.5)
+                health_path = case.get("health_path") or "/"
+                item.update({"kind": "blocking_dos", "health_path": health_path,
+                             "raw_request_bytes": len(raw_bytes),
+                             "hold_seconds": hold})
+                sock = None
+                try:
+                    sock = socket.create_connection((args.host, int(args.port)),
+                                                    timeout=args.timeout)
+                    sock.settimeout(args.timeout)
+                    sock.sendall(raw_bytes)
+                    time.sleep(hold)
+                    item["health_during"] = raw_request(
+                        args.host, args.port, health_path, "", "GET", args.auth,
+                        float(case.get("health_timeout") or 3.0))
+                    sock.close()
+                    sock = None
+                    time.sleep(0.8)
+                    item["health_after"] = raw_request(
+                        args.host, args.port, health_path, "", "GET", args.auth,
+                        args.timeout)
+                except Exception as exc:  # noqa: BLE001
+                    item["raw_error"] = f"{type(exc).__name__}: {exc}"
+                    if sock is not None:
+                        try:
+                            sock.close()
+                        except OSError:
+                            pass
+            elif kind == "raw_http":
+                raw_text = case.get("raw_request") or ""
+                raw_bytes = raw_text.encode("latin-1", "replace")
+                item.update({"kind": "raw_http", "raw_request_bytes": len(raw_bytes)})
+                out = b""
+                err = ""
+                sock = None
+                try:
+                    sock = socket.create_connection((args.host, int(args.port)),
+                                                    timeout=args.timeout)
+                    sock.settimeout(args.timeout)
+                    sock.sendall(raw_bytes)
+                    while True:
+                        chunk = sock.recv(4096)
+                        if not chunk:
+                            break
+                        out += chunk
+                except Exception as exc:  # noqa: BLE001
+                    err = f"{type(exc).__name__}: {exc}"
+                finally:
+                    if sock is not None:
+                        sock.close()
+                item["response"] = {
+                    "elapsed": 0.0, "bytes": len(out),
+                    "first": out[:400].decode("latin-1", "replace"),
+                    "error": err,
+                }
+                time.sleep(0.8)
+                item["health_after"] = raw_request(args.host, args.port, "/", "", "GET",
+                                                   args.auth, args.timeout)
+            else:
+                item["response"] = raw_request(args.host, args.port, item["path"],
+                                               item["body"], item["method"], args.auth,
+                                               args.timeout)
+                time.sleep(1.0)
+                item["health_after"] = raw_request(args.host, args.port, "/", "", "GET",
+                                                   args.auth, args.timeout)
             marker_paths = {m: resolve_marker(rootfs, m) for m in item["markers"]}
             item["markers_present"] = {m: os.path.exists(p) for m, p in marker_paths.items()}
             log_texts = []
@@ -158,7 +236,7 @@ def main(argv=None) -> int:
                     pass
             item["process_logs"] = "\n---\n".join(log_texts)[-4000:]
         finally:
-            cleanup(rootfs, args.port)
+            cleanup(rootfs, args.port, interfaces)
         results.append(item)
         try:
             os.unlink(result_path)

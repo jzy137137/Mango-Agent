@@ -11,8 +11,10 @@ from mango.tools.firmware_agent import (
     auth_from_adapter,
     classify_dynamic,
     detect_web_binary,
+    load_cve_references,
     validate_cve_mapping,
     validate_probe,
+    validate_raw_cve_mapping,
 )
 from mango.dynamic.new_firmware_pipeline import _host_source_allowlist
 
@@ -149,6 +151,69 @@ class TestDynamicClassification(unittest.TestCase):
         doc = {'results': [case('control', server='missing_result'), case('trigger-1', server='missing_result')]}
         self.assertEqual(classify_dynamic(doc)['verdict'], 'dynamic_unverified')
         self.assertEqual(classify_dynamic({})['verdict'], 'dynamic_unverified')
+
+    def test_blocking_dos_confirmed_with_recovery(self):
+        results = [{
+            'name': f'blocking-dos-{index}', 'kind': 'blocking_dos',
+            'server_status': 'accepted', 'health_before': {'bytes': 200},
+            'health_during': {'bytes': 0, 'error': 'TimeoutError: timed out'},
+            'health_after': {'bytes': 200}, 'raw_request_bytes': 90,
+            'hold_seconds': 1.5, 'process_logs': '',
+        } for index in (1, 2, 3)]
+        result = classify_dynamic({'results': results})
+        self.assertEqual(result['verdict'], 'dynamic_dos_confirmed')
+        self.assertEqual(result['recovered_cases'], 3)
+
+    def test_blocking_dos_without_recovery_is_unverified(self):
+        results = [{
+            'name': f'blocking-dos-{index}', 'kind': 'blocking_dos',
+            'server_status': 'accepted', 'health_before': {'bytes': 200},
+            'health_during': {'bytes': 0, 'error': 'TimeoutError: timed out'},
+            'health_after': {'bytes': 0, 'error': 'ConnectionRefusedError'},
+            'raw_request_bytes': 90, 'hold_seconds': 1.5,
+        } for index in (1, 2, 3)]
+        result = classify_dynamic({'results': results})
+        self.assertEqual(result['verdict'], 'dynamic_unverified')
+
+    def test_blocking_dos_not_observed(self):
+        results = [{
+            'name': 'blocking-dos-1', 'kind': 'blocking_dos',
+            'server_status': 'accepted', 'health_before': {'bytes': 200},
+            'health_during': {'bytes': 200}, 'health_after': {'bytes': 200},
+        }]
+        self.assertEqual(classify_dynamic({'results': results})['verdict'],
+                         'dynamic_no_crash')
+
+
+class TestRawCveMapping(unittest.TestCase):
+    RAW = {
+        'cve_id': 'CVE-2025-2958', 'vendor': 'TRENDnet', 'product': 'TEW-818DRU',
+        'version': '1.0.14.6', 'mode': 'blocking_dos',
+        'endpoint': '/b000000000000000.00000000',
+        'vulnerability_type': 'denial_of_service', 'authentication': 'not_required',
+        'expected': 'blocking_dos', 'health_path': '/login.asp', 'hold_seconds': 1.5,
+        'confidence': 'high', 'evidence': ['GET /b000000000000000.00000000'],
+    }
+
+    def test_reference_loader_and_raw_mapping(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'CVE-2025-2958.txt').write_text(
+                'GET /b000000000000000.00000000\nsecond GET /login.asp times out', encoding='utf-8')
+            (root / 'CVE-2025-2958.poc').write_bytes(b'GET /b000000000000000.00000000\r\n\r\n')
+            reference = load_cve_references('CVE-2025-2958', root)
+            self.assertIn('CVE-2025-2958.poc', reference['files'])
+            self.assertEqual(reference['poc_text'], 'GET /b000000000000000.00000000\r\n\r\n')
+            mapping = validate_raw_cve_mapping(self.RAW, 'CVE-2025-2958', reference)
+            self.assertEqual(mapping['mode'], 'blocking_dos')
+            self.assertEqual(mapping['raw_request'], reference['poc_text'])
+            self.assertEqual(mapping['hold_seconds'], 1.5)
+
+    def test_reference_loader_ignores_other_cves(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / 'CVE-2025-9999.txt').write_text('other', encoding='utf-8')
+            self.assertEqual(load_cve_references('CVE-2025-2958', root)['files'], [])
 
 
 class TestBinaryAndAdapterHelpers(unittest.TestCase):

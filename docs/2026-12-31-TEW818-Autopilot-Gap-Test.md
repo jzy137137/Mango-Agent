@@ -2,7 +2,7 @@
 
 日期：2026-12-31  
 目的：用与 Edimax 不同厂商、不同运行时的 TEW818 测试当前 `agent.py autopilot`，找出还缺哪些能力。  
-结论：**自动 adapter 发现可以工作（需 runtime profile 和足够 token 预算）；但完整 CVE 自动闭环尚未打通。**
+结论：**缺口测试后，已补上稀疏 CVE 映射、raw HTTP/DoS probe 和阻塞型 DoS 判定；TEW818 CVE-2025-2958 已完成完整 autopilot 闭环（`dynamic_dos_confirmed`）。**
 
 ## 1. 执行了什么
 
@@ -69,19 +69,21 @@ v4 accepted adapter：`tew818_httpd_nvram_bootstrap`
 4. 测试：
    - `tests/test_runtime_profiles.py` 增加 TEW818 profile 识别测试；
    - `tests/test_firmware_agent.py` 增加 host/port 推导断言。
-   - 全量测试：**954 tests OK（skipped=10）**。
+   - 全量测试：**959 tests OK（skipped=10）**。
 
-## 3. 还需要的能力
+## 3. 缺口测试当时仍缺的能力（1–3 已补，见第 5 节）
 
-1. **稀疏 NVD 描述的映射回退**
+以下记录的是缺口测试当时的发现；补齐后的结果和证据见第 5 节。
+
+1. **稀疏 NVD 描述的映射回退（已补）**
    - CVE-2025-2958 的 NVD 文本没有函数/端点/参数；
    - 需要：读取 NVD 引用（VulDB、Google Doc、PoC）、抓取/解析公告或 PoC，或允许
      `--mapping-file`/人工种子；不能要求每个 CVE 都有结构化函数映射。
-2. **原始 HTTP 请求/PoC 支持**
+2. **原始 HTTP 请求/PoC 支持（已补）**
    - 该类 PoC 是畸形原始请求（`GET /b000...`），不是表单映射；
    - 当前 `validate_probe` 只允许 POST + `{payload}` 表单模板；
    - 需要 raw request/PoC ingestion、socket-level probe、非标准 method/path 支持。
-3. **阻塞型 DoS 的动态判定**
+3. **阻塞型 DoS 的动态判定（已补）**
    - CVE-2025-2958 不是 SIGSEGV/marker，而是持有一个连接后服务阻塞；
    - 当前 `classify_dynamic` 只识别 `dynamic_crash`、`dynamic_marker`、`dynamic_no_crash`；
    - 需要并发连接/超时/恢复检测，例如 `dynamic_blocked` 或 `dynamic_dos_confirmed`。
@@ -103,3 +105,49 @@ v4 accepted adapter：`tew818_httpd_nvram_bootstrap`
    raw request，再逐步自动化映射；
 3. 用原始 TEW818 rootfs 验证 NVRAM shim host assets 的冷启动方案；
 4. 把 TEW818 runtime profile 纳入后续回归，但继续探索无 profile 的自动学习。
+
+## 5. 补齐后的完整验证
+
+补齐后执行：
+
+```powershell
+$env:MANGO_VM_SUDO_PASSWORD = '<VM sudo password>'
+python -X utf8 agent.py autopilot `
+  --outdir runs\autopilot-tew818-v3 `
+  --rootfs D:\chatgpt\cross-fw\tew818\rootfs `
+  --ssh-target vboxuser@192.168.56.101 --ssh-key runs\pilot-vm\id_ed25519 `
+  --remote-rootfs /home/vboxuser/tew818-run-rootfs `
+  --remote-workdir /home/vboxuser/mango-autopilot/pilot-tew818-v3 `
+  --cve CVE-2025-2958 --chain-engine auto
+```
+
+结果：
+
+| 阶段 | 结果 |
+|---|---|
+| 多扫描 | 181 候选（160 overflow + 41 cmdi） |
+| 稀疏 NVD 映射 | 第一次结构化映射失败；回退读取本地 `CVE-2025-2958.txt` + 90B `.poc`，模型产出 `blocking_dos`、endpoint `/b000000000000000.00000000`、`health_path=/`、`hold_seconds=3.0`、高置信度 |
+| Study | `skipped`（raw/DoS CVE 没有映射的函数地址） |
+| probe | raw request 90 字节，`mode=blocking_dos` |
+| adapter 自动发现 | `tew818_httpd_login_page_reachability`，**3 轮、53.9s、accepted**；`auto_hints_used=false`；runtime profile 辅助 |
+| 动态验证 | 3/3 用例：`health_before` 200；持有原始连接期间并发健康请求 **TimeoutError**；关闭连接后 `health_after` 恢复 200；**`dynamic_dos_confirmed`** |
+
+补齐内容：
+
+1. `load_cve_references()` + `validate_raw_cve_mapping()`；
+2. 本地 `data/cve-references/`（TEW818 公开参考文本 + 90B PoC）；
+3. `stage_cve_mapping` 稀疏 NVD 回退，`stage_probe` raw probe 物化；
+4. `http_probe_runner` 增加 `blocking_dos` / `raw_http` 模式；
+5. `classify_dynamic` 增加 `dynamic_dos_confirmed`；
+6. 测试：raw 映射、参考加载、阻塞 DoS 判定；**959 tests OK（skipped=10）**。
+
+证据：
+- [result.json](evidence/2026-12-31-autopilot-tew818-dos/result.json)
+- [report.md](evidence/2026-12-31-autopilot-tew818-dos/report.md)
+- [raw probe.json](evidence/2026-12-31-autopilot-tew818-dos/probe.json)
+- [CVE-2025-2958 mapping](evidence/2026-12-31-autopilot-tew818-dos/cve-mapping.json)
+- [dynamic results](evidence/2026-12-31-autopilot-tew818-dos/dynamic/results.json)
+- [accepted adapter](evidence/2026-12-31-autopilot-tew818-dos/adapter-discovery/accepted-adapter.json)
+
+剩余限制：IDA MCP 仍需人工启动；TEW818 runtime profile 与远端预装 NVRAM shim 仍依赖环境；
+完全无 runtime profile、未准备 rootfs 的冷启动仍待后续验证。

@@ -1,0 +1,181 @@
+{
+  "schema": "mango-firmware-agent/1",
+  "created_at": 1798726192.1036208,
+  "status": "completed",
+  "outdir": "D:\\chatgpt\\mango-agent\\runs\\autopilot-tew818-v3",
+  "stages": {
+    "unpack": {
+      "status": "completed",
+      "updated_at": 1798726192.1036208,
+      "mode": "local_rootfs",
+      "rootfs": "D:\\chatgpt\\cross-fw\\tew818\\rootfs"
+    },
+    "binary": {
+      "status": "completed",
+      "updated_at": 1798726192.1055725,
+      "binary": "D:\\chatgpt\\cross-fw\\tew818\\rootfs\\usr\\sbin\\httpd",
+      "sha256": "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4"
+    },
+    "static_scan": {
+      "status": "completed",
+      "updated_at": 1798726194.3782854,
+      "output": "D:\\chatgpt\\mango-agent\\runs\\autopilot-tew818-v3\\multi-scan.json",
+      "candidates": 181
+    },
+    "cve_mapping": {
+      "status": "completed",
+      "updated_at": 1798726202.0360205,
+      "cve": "CVE-2025-2958",
+      "mapping": "D:\\chatgpt\\mango-agent\\runs\\autopilot-tew818-v3\\cve-mapping.json",
+      "mode": "blocking_dos",
+      "function_address": null
+    },
+    "study": {
+      "status": "skipped",
+      "updated_at": 1798726202.0360205,
+      "reason": "no mapped function address"
+    },
+    "probe": {
+      "status": "completed",
+      "updated_at": 1798726202.0370016,
+      "mode": "blocking_dos",
+      "path": "D:\\chatgpt\\mango-agent\\runs\\autopilot-tew818-v3\\probe.json",
+      "path_value": "/b000000000000000.00000000",
+      "expected": "blocking_dos",
+      "raw_request_bytes": 90
+    },
+    "adapter": {
+      "status": "accepted",
+      "updated_at": 1798726296.0733054,
+      "mode": "auto",
+      "path": "D:\\chatgpt\\mango-agent\\runs\\autopilot-tew818-v3\\adapter-discovery\\accepted-adapter.json",
+      "runtime_repair": {
+        "status": "accepted",
+        "rounds": 3,
+        "elapsed_s": 53.9
+      }
+    },
+    "dynamic": {
+      "status": "completed",
+      "updated_at": 1798726325.2826374,
+      "verdict": "dynamic_dos_confirmed",
+      "reason": "3/3 cases blocked a concurrent health probe and recovered after closing the raw connection",
+      "results": "D:\\chatgpt\\mango-agent\\runs\\autopilot-tew818-v3\\dynamic\\results.json"
+    }
+  },
+  "rootfs": "D:\\chatgpt\\cross-fw\\tew818\\rootfs",
+  "rootfs_source": "local",
+  "updated_at": 1798726325.2836158,
+  "binary": "D:\\chatgpt\\cross-fw\\tew818\\rootfs\\usr\\sbin\\httpd",
+  "binary_sha256": "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4",
+  "static_scan": {
+    "output": "D:\\chatgpt\\mango-agent\\runs\\autopilot-tew818-v3\\multi-scan.json",
+    "candidates": 181,
+    "classes": [
+      "sink",
+      "credentials"
+    ]
+  },
+  "cve_mapping": {
+    "cve_id": "CVE-2025-2958",
+    "mode": "blocking_dos",
+    "function": "accept",
+    "function_address": null,
+    "endpoint": "/b000000000000000.00000000",
+    "parameters": [],
+    "vulnerability_type": "denial_of_service",
+    "parameters_in_binary": {},
+    "endpoint_literal_in_binary": false,
+    "confidence": "high",
+    "raw_request_bytes": 90,
+    "health_path": "/",
+    "hold_seconds": 3.0
+  },
+  "probe": {
+    "mode": "blocking_dos",
+    "path": "/b000000000000000.00000000",
+    "method": "RAW",
+    "raw_request_bytes": 90,
+    "health_path": "/",
+    "hold_seconds": 3.0,
+    "expected": "blocking_dos"
+  },
+  "adapter": {
+    "mode": "auto",
+    "status": "accepted",
+    "path": "D:\\chatgpt\\mango-agent\\runs\\autopilot-tew818-v3\\adapter-discovery\\accepted-adapter.json",
+    "discovery_outdir": "D:\\chatgpt\\mango-agent\\runs\\autopilot-tew818-v3\\adapter-discovery",
+    "result": "D:\\chatgpt\\mango-agent\\runs\\autopilot-tew818-v3\\adapter-discovery\\result.json",
+    "runtime_repair": {
+      "status": "accepted",
+      "rounds": 3,
+      "elapsed_s": 53.9
+    },
+    "pipeline": {
+      "discovery_status": "adapter_proposed",
+      "proposed_actions": 3,
+      "hints": 0,
+      "hints_source": null,
+      "budget": {
+        "calls": 2,
+        "total_tokens": 65981
+      },
+      "support_profile_used": false,
+      "runtime_profiles_used": 1,
+      "profile_assisted": true,
+      "auto_hints_used": false,
+      "stop_after_adapter": true
+    }
+  },
+  "dynamic": {
+    "results": "D:\\chatgpt\\mango-agent\\runs\\autopilot-tew818-v3\\dynamic\\results.json",
+    "summary": "D:\\chatgpt\\mango-agent\\runs\\autopilot-tew818-v3\\dynamic\\summary.json",
+    "verdict": "dynamic_dos_confirmed",
+    "reason": "3/3 cases blocked a concurrent health probe and recovered after closing the raw connection",
+    "cases": [
+      {
+        "name": "blocking-dos-1",
+        "verdict": "dynamic_dos_blocked",
+        "server_status": "accepted",
+        "blocked": true,
+        "recovered": true,
+        "health_before_error": "",
+        "health_during_error": "TimeoutError: timed out",
+        "health_after_error": "",
+        "raw_request_bytes": 90,
+        "hold_seconds": 3.0,
+        "process_logs": ""
+      },
+      {
+        "name": "blocking-dos-2",
+        "verdict": "dynamic_dos_blocked",
+        "server_status": "accepted",
+        "blocked": true,
+        "recovered": true,
+        "health_before_error": "",
+        "health_during_error": "TimeoutError: timed out",
+        "health_after_error": "",
+        "raw_request_bytes": 90,
+        "hold_seconds": 3.0,
+        "process_logs": ""
+      },
+      {
+        "name": "blocking-dos-3",
+        "verdict": "dynamic_dos_blocked",
+        "server_status": "accepted",
+        "blocked": true,
+        "recovered": true,
+        "health_before_error": "",
+        "health_during_error": "TimeoutError: timed out",
+        "health_after_error": "",
+        "raw_request_bytes": 90,
+        "hold_seconds": 3.0,
+        "process_logs": ""
+      }
+    ],
+    "adapter": "D:\\chatgpt\\mango-agent\\runs\\autopilot-tew818-v3\\adapter-discovery\\accepted-adapter.json",
+    "auth_used": false
+  },
+  "result": "D:\\chatgpt\\mango-agent\\runs\\autopilot-tew818-v3\\result.json",
+  "report": "D:\\chatgpt\\mango-agent\\runs\\autopilot-tew818-v3\\report.md"
+}

@@ -1,0 +1,1493 @@
+{
+  "status": "accepted",
+  "rounds": 3,
+  "elapsed_s": 53.9,
+  "adapter": {
+    "name": "tew818_httpd_login_page_reachability",
+    "goal": "Start the TEW818 main HTTP service with the NVRAM shim already present in the rootfs and reach the observed login page route; authentication is not claimed because no credential hints or derivable hidden token values are available.",
+    "probe": [
+      {
+        "name": "httpd_listen",
+        "kind": "wait_port",
+        "args": {
+          "host": "192.168.10.1",
+          "port": 80
+        }
+      },
+      {
+        "name": "login_page_reachability",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/login.asp",
+          "port": 80,
+          "host": "192.168.10.1",
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_and_network",
+        "description": "Create the dummy LAN interface, the /var/run directory and install the ARM qemu helper. The NVRAM shim assets are already present inside the rootfs at the required destinations, so no copy is needed.",
+        "preconditions": [
+          "Rootfs contains usr/sbin/httpd and sbin/rc; ELF hints indicate ARM-32-little-endian.",
+          "NVRAM shim assets already exist in the rootfs at /lib/libnvram_shim.so, /usr/lib/libnvram.so and /etc/nvram_defaults.txt."
+        ],
+        "effect": "Runtime dependencies and LAN address 192.168.10.1/24 are present for httpd.",
+        "steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.10.1/24"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "sbin/rc",
+          "usr/lib/libnvram.so",
+          "bin/busybox",
+          "/var/run/httpd.pid",
+          "/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so",
+          "/home/vboxuser/tew818-run-rootfs/usr/lib/libnvram.so",
+          "/home/vboxuser/tew818-run-rootfs/etc/nvram_defaults.txt"
+        ]
+      },
+      {
+        "name": "start_httpd",
+        "description": "Start /usr/sbin/httpd with the NVRAM shim preloaded and wait for the LAN HTTP port.",
+        "preconditions": [
+          "Dummy interface br0 192.168.10.1/24 exists and NVRAM shim assets are present in the rootfs."
+        ],
+        "effect": "httpd is running and listening on 192.168.10.1:80.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/httpd"
+              ],
+              "env": {
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.10.1"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "sbin/rc",
+          "usr/lib/libnvram.so"
+        ]
+      },
+      {
+        "name": "reach_login_page",
+        "description": "Send one conservative GET to the observed login page candidate /login.asp as a reachability probe; no authentication is claimed.",
+        "preconditions": [
+          "httpd is listening on 192.168.10.1:80."
+        ],
+        "effect": "Reachability of the observed login page route is tested without fabricating credentials.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.asp",
+              "port": 80,
+              "host": "192.168.10.1",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "www/login.asp",
+          "usr/sbin/httpd"
+        ]
+      }
+    ],
+    "other": {
+      "acceptance": [
+        {
+          "kind": "http_last_status",
+          "status": 200
+        }
+      ]
+    },
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "tew818_httpd_reachability",
+        "goal": "Start the TEW818 main HTTP service with the NVRAM shim and reach the observed login form submit route; authentication is not claimed because no credential hints or derivable hidden token values are available.",
+        "probe": [
+          {
+            "name": "httpd_listen",
+            "kind": "wait_port",
+            "args": {
+              "host": "192.168.10.1",
+              "port": 80
+            }
+          },
+          {
+            "name": "login_submit_reachability",
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/autoLang.cgi",
+              "port": 80,
+              "host": "192.168.10.1",
+              "headers": {
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              "body": "token=&langSelectionOnly=",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_and_network",
+            "description": "Create the dummy LAN interface and install the ARM qemu helper plus NVRAM shim assets required by httpd.",
+            "preconditions": [
+              "Rootfs contains usr/sbin/httpd and sbin/rc; ELF hints indicate ARM-32-little-endian."
+            ],
+            "effect": "Runtime dependencies and LAN address 192.168.10.1/24 are present for httpd.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.10.1/24"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so",
+                  "dst": "/lib/libnvram_shim.so"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/tew818-run-rootfs/usr/lib/libnvram.so",
+                  "dst": "/usr/lib/libnvram.so"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/tew818-run-rootfs/etc/nvram_defaults.txt",
+                  "dst": "/etc/nvram_defaults.txt"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "sbin/rc",
+              "usr/lib/libnvram.so",
+              "bin/busybox",
+              "/var/run/httpd.pid",
+              "/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so",
+              "/home/vboxuser/tew818-run-rootfs/usr/lib/libnvram.so",
+              "/home/vboxuser/tew818-run-rootfs/etc/nvram_defaults.txt"
+            ]
+          },
+          {
+            "name": "start_httpd",
+            "description": "Start /usr/sbin/httpd with the NVRAM shim preloaded and wait for the LAN HTTP port.",
+            "preconditions": [
+              "Dummy interface br0 192.168.10.1/24 exists and NVRAM shim assets are installed."
+            ],
+            "effect": "httpd is running and listening on 192.168.10.1:80.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/sbin/httpd"
+                  ],
+                  "env": {
+                    "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.10.1"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "sbin/rc",
+              "usr/lib/libnvram.so"
+            ]
+          },
+          {
+            "name": "reach_login_submit_route",
+            "description": "Send one conservative POST to the observed login form submit action /autoLang.cgi as a reachability probe; no authentication is claimed.",
+            "preconditions": [
+              "httpd is listening on 192.168.10.1:80."
+            ],
+            "effect": "Reachability of the observed login form submit route is tested without fabricating credentials.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/autoLang.cgi",
+                  "port": 80,
+                  "host": "192.168.10.1",
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "token=&langSelectionOnly=",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "www/login.asp",
+              "usr/sbin/httpd"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.1,
+        "failed_action": "prepare_runtime_and_network",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_and_network",
+            "step_index": 0,
+            "step": {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br0",
+                "cidr": "192.168.10.1/24"
+              }
+            },
+            "result": {
+              "ok": true,
+              "interface": "br0",
+              "cidr": "192.168.10.1/24",
+              "created": true
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_and_network",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_and_network",
+            "step_index": 2,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_and_network",
+            "step_index": 3,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so",
+                "dst": "/lib/libnvram_shim.so"
+              }
+            },
+            "error": "SameFileError: PosixPath('/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so') and PosixPath('/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so') are the same file"
+          }
+        ],
+        "runtime": {
+          "schema": "mango-runtime-snapshot/1",
+          "rootfs": "/home/vboxuser/tew818-run-rootfs",
+          "supported": true,
+          "processes": [],
+          "listeners": [],
+          "mounts": [
+            {
+              "mountpoint": "/home/vboxuser/tew818-run-rootfs/proc",
+              "fstype": "proc",
+              "source": "proc"
+            },
+            {
+              "mountpoint": "/home/vboxuser/tew818-run-rootfs/sys",
+              "fstype": "sysfs",
+              "source": "sysfs"
+            }
+          ],
+          "children": {},
+          "blockers": [],
+          "summary": {
+            "process_count": 0,
+            "listener_count": 0,
+            "zombie_count": 0,
+            "blocker_count": 0,
+            "mount_count": 2
+          },
+          "truncated": false
+        },
+        "process_tails": [],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"SameFileError: PosixPath('/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so') and PosixPath('/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so') are the same file\", \"failed_action\": \"prepare_runtime_and_network\", \"status\": \"step_failed\", \"step_kind\": \"copy_host_file\"}",
+      "repeated_signature": false,
+      "runtime_probe": {
+        "status": "profile_proposed",
+        "id": "probe-e0101da9ca",
+        "source": "runtime_probe_agent_v0",
+        "trigger": {
+          "fault_types": [
+            "unclassified"
+          ],
+          "specialist": "GenericExpert",
+          "blockers": [
+            {
+              "kind": "unclassified",
+              "resource": "copy_host_file",
+              "evidence": "SameFileError: PosixPath('/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so') and PosixPath('/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so') are the same file"
+            }
+          ]
+        },
+        "evidence": [
+          "ELF dependency audit: 7 nodes, 0 missing, 0 internal symlink replay steps"
+        ],
+        "probe_steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/httpd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80
+            }
+          }
+        ],
+        "notes": [
+          "ELF dependency audit: 7 nodes, 0 missing, 0 internal symlink replay steps"
+        ],
+        "host_assets": [],
+        "caveat": "deterministic rootfs-derived candidates; not verified ground truth",
+        "missing_critical_steps": [
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          }
+        ]
+      },
+      "init_runtime": {
+        "schema": "mango-init-runtime/1",
+        "status": "observed",
+        "mode": "primary-init",
+        "source": "sbin/init",
+        "warnings": [],
+        "started_steps": 1,
+        "failed_steps": 0,
+        "cleanup": "terminated",
+        "elapsed_s": 22.8,
+        "steps": [
+          {
+            "index": 0,
+            "kind": "init_daemon",
+            "source": "primary-init",
+            "argv": [
+              "/sbin/init"
+            ],
+            "command": null,
+            "script": null,
+            "executor_status": "step_failed",
+            "executor_error": null,
+            "direct_process": {
+              "pid": 74379,
+              "alive": false,
+              "returncode": 22,
+              "log_tail": ""
+            },
+            "new_pids": [],
+            "new_listeners": []
+          }
+        ],
+        "processes": [],
+        "listeners": [],
+        "blockers": [
+          {
+            "kind": "wait_timeout",
+            "resource": "tcp:192.168.10.1:80",
+            "evidence": "init runtime wait not satisfied after 20.3s (41 polls)",
+            "source": "wait",
+            "layer": "runtime",
+            "tier_hint": "A",
+            "roadblock": null,
+            "requires_tier_b": false
+          }
+        ],
+        "blocker_summary": {
+          "total": 1,
+          "by_layer": {
+            "runtime": 1
+          },
+          "by_tier": {
+            "A": 1
+          },
+          "requires_tier_b": 0,
+          "by_kind": {
+            "wait_timeout": 1
+          }
+        },
+        "intervention_candidates": [],
+        "mounts": [
+          {
+            "mountpoint": "/home/vboxuser/tew818-run-rootfs/proc",
+            "fstype": "proc"
+          },
+          {
+            "mountpoint": "/home/vboxuser/tew818-run-rootfs/sys",
+            "fstype": "sysfs"
+          }
+        ],
+        "summary": {
+          "process_count": 0,
+          "listener_count": 0,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        },
+        "mount_cleanup": [
+          {
+            "mountpoint": "/home/vboxuser/tew818-run-rootfs/proc",
+            "released": true
+          },
+          {
+            "mountpoint": "/home/vboxuser/tew818-run-rootfs/sys",
+            "released": true
+          }
+        ],
+        "snapshot": {
+          "created": true,
+          "restored": true,
+          "path": "/tmp/mango-init-snapshot-bar_udk4/rootfs.snapshot"
+        },
+        "wait": {
+          "schema": "mango-init-wait/1",
+          "requested": true,
+          "satisfied": false,
+          "match": "any",
+          "conditions": [
+            {
+              "kind": "port",
+              "port": 80,
+              "host": "192.168.10.1",
+              "expected_binaries": [
+                "/usr/sbin/httpd"
+              ],
+              "fresh_listener": true,
+              "expected_binary_sha256": [
+                "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4"
+              ],
+              "matched_listeners": [],
+              "satisfied": false
+            }
+          ],
+          "polls": 41,
+          "elapsed_s": 20.3
+        },
+        "error": null
+      },
+      "repair_change": {
+        "changed_fields": [
+          "actions",
+          "goal"
+        ],
+        "changed_actions": [
+          "prepare_runtime_and_network",
+          "start_httpd"
+        ],
+        "single_point": false
+      }
+    },
+    {
+      "round": 2,
+      "adapter": {
+        "name": "tew818_httpd_reachability",
+        "goal": "Start the TEW818 main HTTP service with the NVRAM shim already present in the rootfs and reach the observed login form submit route; authentication is not claimed because no credential hints or derivable hidden token values are available.",
+        "probe": [
+          {
+            "name": "httpd_listen",
+            "kind": "wait_port",
+            "args": {
+              "host": "192.168.10.1",
+              "port": 80
+            }
+          },
+          {
+            "name": "login_submit_reachability",
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/autoLang.cgi",
+              "port": 80,
+              "host": "192.168.10.1",
+              "headers": {
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              "body": "token=&langSelectionOnly=",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_and_network",
+            "description": "Create the dummy LAN interface, the /var/run directory and install the ARM qemu helper. The NVRAM shim assets are already present inside the rootfs at the required destinations, so no copy is needed.",
+            "preconditions": [
+              "Rootfs contains usr/sbin/httpd and sbin/rc; ELF hints indicate ARM-32-little-endian.",
+              "NVRAM shim assets already exist in the rootfs at /lib/libnvram_shim.so, /usr/lib/libnvram.so and /etc/nvram_defaults.txt."
+            ],
+            "effect": "Runtime dependencies and LAN address 192.168.10.1/24 are present for httpd.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.10.1/24"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "sbin/rc",
+              "usr/lib/libnvram.so",
+              "bin/busybox",
+              "/var/run/httpd.pid",
+              "/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so",
+              "/home/vboxuser/tew818-run-rootfs/usr/lib/libnvram.so",
+              "/home/vboxuser/tew818-run-rootfs/etc/nvram_defaults.txt"
+            ]
+          },
+          {
+            "name": "start_httpd",
+            "description": "Start /usr/sbin/httpd with the NVRAM shim preloaded and wait for the LAN HTTP port.",
+            "preconditions": [
+              "Dummy interface br0 192.168.10.1/24 exists and NVRAM shim assets are present in the rootfs."
+            ],
+            "effect": "httpd is running and listening on 192.168.10.1:80.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/sbin/httpd"
+                  ],
+                  "env": {
+                    "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.10.1"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "sbin/rc",
+              "usr/lib/libnvram.so"
+            ]
+          },
+          {
+            "name": "reach_login_submit_route",
+            "description": "Send one conservative POST to the observed login form submit action /autoLang.cgi as a reachability probe; no authentication is claimed.",
+            "preconditions": [
+              "httpd is listening on 192.168.10.1:80."
+            ],
+            "effect": "Reachability of the observed login form submit route is tested without fabricating credentials.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/autoLang.cgi",
+                  "port": 80,
+                  "host": "192.168.10.1",
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "token=&langSelectionOnly=",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "www/login.asp",
+              "usr/sbin/httpd"
+            ]
+          }
+        ],
+        "other": {
+          "other": {},
+          "acceptance": [
+            {
+              "kind": "http_last_status",
+              "status": 200
+            }
+          ]
+        },
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.8,
+        "failed_action": "reach_login_submit_route",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_and_network",
+            "step_index": 0,
+            "step": {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br0",
+                "cidr": "192.168.10.1/24"
+              }
+            },
+            "result": {
+              "ok": true,
+              "interface": "br0",
+              "cidr": "192.168.10.1/24",
+              "created": true
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_and_network",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_and_network",
+            "step_index": 2,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "start_httpd",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/httpd"
+                ],
+                "env": {
+                  "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                }
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 74563,
+              "returncode": 0,
+              "daemonized": true,
+              "output": ""
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "start_httpd",
+            "step_index": 1,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.10.1"
+              }
+            },
+            "result": {
+              "ok": true,
+              "host": "192.168.10.1",
+              "port": 80
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "reach_login_submit_route",
+            "step_index": 0,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "POST",
+                "path": "/autoLang.cgi",
+                "port": 80,
+                "host": "192.168.10.1",
+                "headers": {
+                  "Content-Type": "application/x-www-form-urlencoded"
+                },
+                "body": "token=&langSelectionOnly=",
+                "auth": null
+              }
+            },
+            "error": "RemoteDisconnected: Remote end closed connection without response"
+          }
+        ],
+        "runtime": {
+          "schema": "mango-runtime-snapshot/1",
+          "rootfs": "/home/vboxuser/tew818-run-rootfs",
+          "supported": true,
+          "processes": [
+            {
+              "pid": 74570,
+              "ppid": 1,
+              "pgid": 74570,
+              "session": 74570,
+              "state": "S",
+              "name": "qemu-arm-static",
+              "cmdline": [
+                "/qemu-arm-static",
+                "/usr/sbin/httpd"
+              ],
+              "target_argv": [
+                "/usr/sbin/httpd"
+              ],
+              "target_binary": "/usr/sbin/httpd",
+              "binary_path": "/usr/sbin/httpd",
+              "binary_sha256": "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4",
+              "start_time": 1798726231.18,
+              "start_ticks": 2756018,
+              "threads": 2,
+              "wchan": "inet_csk_accept",
+              "open_files": [
+                "pipe:[351541]",
+                "/tmp/adapter-proc-206q3oq3.log",
+                "/tmp/adapter-proc-206q3oq3.log",
+                "socket:[351672]"
+              ],
+              "socket_inodes": [
+                "351672"
+              ]
+            }
+          ],
+          "listeners": [
+            {
+              "protocol": "tcp",
+              "address": "0.0.0.0",
+              "port": 80,
+              "state": "0A",
+              "inode": "351672",
+              "owner_pids": [
+                74570
+              ],
+              "owners": [
+                {
+                  "pid": 74570,
+                  "ppid": 1,
+                  "state": "S",
+                  "start_time": 1798726231.18,
+                  "cmdline": [
+                    "/qemu-arm-static",
+                    "/usr/sbin/httpd"
+                  ],
+                  "target_binary": "/usr/sbin/httpd",
+                  "binary_sha256": "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4"
+                }
+              ]
+            }
+          ],
+          "mounts": [
+            {
+              "mountpoint": "/home/vboxuser/tew818-run-rootfs/proc",
+              "fstype": "proc",
+              "source": "proc"
+            },
+            {
+              "mountpoint": "/home/vboxuser/tew818-run-rootfs/sys",
+              "fstype": "sysfs",
+              "source": "sysfs"
+            }
+          ],
+          "children": {
+            "1": [
+              74570
+            ]
+          },
+          "blockers": [],
+          "summary": {
+            "process_count": 1,
+            "listener_count": 1,
+            "zombie_count": 0,
+            "blocker_count": 0,
+            "mount_count": 2
+          },
+          "truncated": false
+        },
+        "process_tails": [
+          {
+            "pid": 74563,
+            "returncode": 0,
+            "output": ""
+          }
+        ],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"RemoteDisconnected: Remote end closed connection without response\", \"failed_action\": \"reach_login_submit_route\", \"status\": \"step_failed\", \"step_kind\": \"http_request\"}",
+      "repeated_signature": false,
+      "runtime_probe": {
+        "status": "profile_proposed",
+        "id": "probe-e0101da9ca",
+        "source": "runtime_probe_agent_v0",
+        "trigger": {
+          "fault_types": [
+            "unclassified"
+          ],
+          "specialist": "GenericExpert",
+          "blockers": [
+            {
+              "kind": "unclassified",
+              "resource": "http_request",
+              "evidence": "RemoteDisconnected: Remote end closed connection without response"
+            }
+          ]
+        },
+        "evidence": [
+          "ELF dependency audit: 7 nodes, 0 missing, 0 internal symlink replay steps"
+        ],
+        "probe_steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/httpd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80
+            }
+          }
+        ],
+        "notes": [
+          "ELF dependency audit: 7 nodes, 0 missing, 0 internal symlink replay steps"
+        ],
+        "host_assets": [],
+        "caveat": "deterministic rootfs-derived candidates; not verified ground truth",
+        "missing_critical_steps": [
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          }
+        ]
+      },
+      "repair_change": {
+        "changed_fields": [
+          "actions",
+          "goal",
+          "name",
+          "probe"
+        ],
+        "changed_actions": [
+          "reach_login_page",
+          "reach_login_submit_route"
+        ],
+        "single_point": false
+      }
+    },
+    {
+      "round": 3,
+      "adapter": {
+        "name": "tew818_httpd_login_page_reachability",
+        "goal": "Start the TEW818 main HTTP service with the NVRAM shim already present in the rootfs and reach the observed login page route; authentication is not claimed because no credential hints or derivable hidden token values are available.",
+        "probe": [
+          {
+            "name": "httpd_listen",
+            "kind": "wait_port",
+            "args": {
+              "host": "192.168.10.1",
+              "port": 80
+            }
+          },
+          {
+            "name": "login_page_reachability",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.asp",
+              "port": 80,
+              "host": "192.168.10.1",
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_runtime_and_network",
+            "description": "Create the dummy LAN interface, the /var/run directory and install the ARM qemu helper. The NVRAM shim assets are already present inside the rootfs at the required destinations, so no copy is needed.",
+            "preconditions": [
+              "Rootfs contains usr/sbin/httpd and sbin/rc; ELF hints indicate ARM-32-little-endian.",
+              "NVRAM shim assets already exist in the rootfs at /lib/libnvram_shim.so, /usr/lib/libnvram.so and /etc/nvram_defaults.txt."
+            ],
+            "effect": "Runtime dependencies and LAN address 192.168.10.1/24 are present for httpd.",
+            "steps": [
+              {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.10.1/24"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "sbin/rc",
+              "usr/lib/libnvram.so",
+              "bin/busybox",
+              "/var/run/httpd.pid",
+              "/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so",
+              "/home/vboxuser/tew818-run-rootfs/usr/lib/libnvram.so",
+              "/home/vboxuser/tew818-run-rootfs/etc/nvram_defaults.txt"
+            ]
+          },
+          {
+            "name": "start_httpd",
+            "description": "Start /usr/sbin/httpd with the NVRAM shim preloaded and wait for the LAN HTTP port.",
+            "preconditions": [
+              "Dummy interface br0 192.168.10.1/24 exists and NVRAM shim assets are present in the rootfs."
+            ],
+            "effect": "httpd is running and listening on 192.168.10.1:80.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/sbin/httpd"
+                  ],
+                  "env": {
+                    "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.10.1"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/httpd",
+              "sbin/rc",
+              "usr/lib/libnvram.so"
+            ]
+          },
+          {
+            "name": "reach_login_page",
+            "description": "Send one conservative GET to the observed login page candidate /login.asp as a reachability probe; no authentication is claimed.",
+            "preconditions": [
+              "httpd is listening on 192.168.10.1:80."
+            ],
+            "effect": "Reachability of the observed login page route is tested without fabricating credentials.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/login.asp",
+                  "port": 80,
+                  "host": "192.168.10.1",
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "www/login.asp",
+              "usr/sbin/httpd"
+            ]
+          }
+        ],
+        "other": {
+          "acceptance": [
+            {
+              "kind": "http_last_status",
+              "status": 200
+            }
+          ]
+        },
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "accepted",
+        "elapsed_s": 0.8,
+        "actions": 3,
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_and_network",
+            "step_index": 0,
+            "step": {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br0",
+                "cidr": "192.168.10.1/24"
+              }
+            },
+            "result": {
+              "ok": true,
+              "interface": "br0",
+              "cidr": "192.168.10.1/24",
+              "created": true
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_and_network",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "prepare_runtime_and_network",
+            "step_index": 2,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "start_httpd",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/httpd"
+                ],
+                "env": {
+                  "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+                }
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 74723,
+              "returncode": 0,
+              "daemonized": true,
+              "output": ""
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "start_httpd",
+            "step_index": 1,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.10.1"
+              }
+            },
+            "result": {
+              "ok": true,
+              "host": "192.168.10.1",
+              "port": 80
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "reach_login_page",
+            "step_index": 0,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/login.asp",
+                "port": 80,
+                "host": "192.168.10.1",
+                "headers": {},
+                "body": "",
+                "auth": null
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "",
+              "headers": {
+                "Server": "httpd",
+                "Date": "Thu, 31 Dec 2026 14:10:48 GMT",
+                "Cache-Control": "no-cache",
+                "Pragma": "no-cache",
+                "Expires": "0",
+                "Content-Type": "text/html",
+                "Connection": "close"
+              },
+              "redirects": []
+            }
+          }
+        ],
+        "acceptance": {
+          "present": true,
+          "passed": true,
+          "checks": [
+            {
+              "kind": "http_last_status",
+              "ok": true,
+              "detail": ""
+            }
+          ]
+        },
+        "runtime": {
+          "schema": "mango-runtime-snapshot/1",
+          "rootfs": "/home/vboxuser/tew818-run-rootfs",
+          "supported": true,
+          "processes": [
+            {
+              "pid": 74727,
+              "ppid": 1,
+              "pgid": 74727,
+              "session": 74727,
+              "state": "S",
+              "name": "qemu-arm-static",
+              "cmdline": [
+                "/qemu-arm-static",
+                "/usr/sbin/httpd"
+              ],
+              "target_argv": [
+                "/usr/sbin/httpd"
+              ],
+              "target_binary": "/usr/sbin/httpd",
+              "binary_path": "/usr/sbin/httpd",
+              "binary_sha256": "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4",
+              "start_time": 1798726247.66,
+              "start_ticks": 2757666,
+              "threads": 2,
+              "wchan": "inet_csk_accept",
+              "open_files": [
+                "pipe:[351871]",
+                "/tmp/adapter-proc-dsidow0l.log",
+                "/tmp/adapter-proc-dsidow0l.log",
+                "socket:[352638]"
+              ],
+              "socket_inodes": [
+                "352638"
+              ]
+            }
+          ],
+          "listeners": [
+            {
+              "protocol": "tcp",
+              "address": "0.0.0.0",
+              "port": 80,
+              "state": "0A",
+              "inode": "352638",
+              "owner_pids": [
+                74727
+              ],
+              "owners": [
+                {
+                  "pid": 74727,
+                  "ppid": 1,
+                  "state": "S",
+                  "start_time": 1798726247.66,
+                  "cmdline": [
+                    "/qemu-arm-static",
+                    "/usr/sbin/httpd"
+                  ],
+                  "target_binary": "/usr/sbin/httpd",
+                  "binary_sha256": "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4"
+                }
+              ]
+            }
+          ],
+          "mounts": [
+            {
+              "mountpoint": "/home/vboxuser/tew818-run-rootfs/proc",
+              "fstype": "proc",
+              "source": "proc"
+            },
+            {
+              "mountpoint": "/home/vboxuser/tew818-run-rootfs/sys",
+              "fstype": "sysfs",
+              "source": "sysfs"
+            }
+          ],
+          "children": {
+            "1": [
+              74727
+            ]
+          },
+          "blockers": [],
+          "summary": {
+            "process_count": 1,
+            "listener_count": 1,
+            "zombie_count": 0,
+            "blocker_count": 0,
+            "mount_count": 2
+          },
+          "truncated": false
+        },
+        "_remote_rc": 0
+      }
+    }
+  ],
+  "repair_history": [
+    {
+      "round": 1,
+      "failure_signature": "{\"detail\": \"SameFileError: PosixPath('/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so') and PosixPath('/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so') are the same file\", \"failed_action\": \"prepare_runtime_and_network\", \"status\": \"step_failed\", \"step_kind\": \"copy_host_file\"}",
+      "failed_action": "prepare_runtime_and_network",
+      "status": "step_failed",
+      "repeated": false,
+      "runtime_probe": {
+        "id": "probe-e0101da9ca",
+        "fault_types": [
+          "unclassified"
+        ],
+        "step_count": 3,
+        "missing_critical": 1,
+        "evidence": [
+          "ELF dependency audit: 7 nodes, 0 missing, 0 internal symlink replay steps"
+        ]
+      },
+      "init_runtime": {
+        "status": "observed",
+        "mode": "primary-init",
+        "started_steps": 1,
+        "failed_steps": 0,
+        "listeners": 0,
+        "blockers": 1
+      },
+      "repair_change": {
+        "changed_fields": [
+          "actions",
+          "goal"
+        ],
+        "changed_actions": [
+          "prepare_runtime_and_network",
+          "start_httpd"
+        ],
+        "single_point": false
+      }
+    },
+    {
+      "round": 2,
+      "failure_signature": "{\"detail\": \"RemoteDisconnected: Remote end closed connection without response\", \"failed_action\": \"reach_login_submit_route\", \"status\": \"step_failed\", \"step_kind\": \"http_request\"}",
+      "failed_action": "reach_login_submit_route",
+      "status": "step_failed",
+      "repeated": false,
+      "runtime_probe": {
+        "id": "probe-e0101da9ca",
+        "fault_types": [
+          "unclassified"
+        ],
+        "step_count": 3,
+        "missing_critical": 1,
+        "evidence": [
+          "ELF dependency audit: 7 nodes, 0 missing, 0 internal symlink replay steps"
+        ]
+      },
+      "repair_change": {
+        "changed_fields": [
+          "actions",
+          "goal",
+          "name",
+          "probe"
+        ],
+        "changed_actions": [
+          "reach_login_page",
+          "reach_login_submit_route"
+        ],
+        "single_point": false
+      }
+    }
+  ]
+}
