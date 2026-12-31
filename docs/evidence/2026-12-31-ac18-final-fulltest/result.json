@@ -1,0 +1,1943 @@
+{
+  "schema": "mango-new-firmware/1",
+  "stage": "dynamic_done",
+  "status": "dynamic_done",
+  "runtime_repair": {
+    "status": "accepted",
+    "rounds": 1,
+    "elapsed_s": -852014243.7
+  },
+  "accepted_adapter": {
+    "name": "mango_http_auth_bootstrap",
+    "goal": "Start the main HTTP service, satisfy its runtime dependencies/admin auth, then reach an authenticated request.",
+    "probe": [
+      {
+        "name": "check_http_root",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "host": "192.168.0.1",
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      },
+      {
+        "name": "check_login_auth",
+        "kind": "http_request",
+        "args": {
+          "method": "POST",
+          "path": "/login/Auth",
+          "port": 80,
+          "host": "192.168.0.1",
+          "headers": {
+            "Content-Type": "application/x-www-form-urlencoded"
+          },
+          "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dirs",
+        "description": "Create the runtime directories required by the startup script and HTTP service.",
+        "preconditions": [],
+        "effect": "Runtime directories exist under /var and /dev.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/media"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/webroot"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/iproute"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc/upan"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/dev/pts"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/ppp"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/mdev.conf",
+          "/etc/nginx/conf/nginx_init.sh"
+        ]
+      },
+      {
+        "name": "install_qemu_arm_static",
+        "description": "Install the matching ARM static QEMU binary for chroot execution.",
+        "preconditions": [],
+        "effect": "/qemu-arm-static is available in the rootfs.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          }
+        ],
+        "evidence": [
+          "bin/busybox",
+          "bin/dhttpd",
+          "bin/httpd"
+        ]
+      },
+      {
+        "name": "copy_ro_runtime_files",
+        "description": "Populate /etc and /webroot from the read-only firmware trees as performed by rcS.",
+        "preconditions": [
+          "prepare_runtime_dirs"
+        ],
+        "effect": "Runtime configuration and webroot files are present.",
+        "steps": [
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc_ro",
+              "dst": "/etc"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/webroot_ro",
+              "dst": "/webroot"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/mdev.conf",
+          "/etc/nginx/conf/nginx_init.sh"
+        ]
+      },
+      {
+        "name": "start_http_service",
+        "description": "Create the LAN interface, start the required cfmd dependency, then start the main HTTP service and await its listening port.",
+        "preconditions": [
+          "prepare_runtime_dirs",
+          "install_qemu_arm_static",
+          "copy_ro_runtime_files"
+        ],
+        "effect": "The HTTP service is started on 192.168.0.1 and its listening port is awaited.",
+        "steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.0.1/24"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/cfmd"
+              ],
+              "env": {
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+              }
+            }
+          },
+          {
+            "kind": "wait_path",
+            "args": {
+              "path": "/var/cfm_socket",
+              "timeout": 20
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/httpd"
+              ],
+              "env": {
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.0.1"
+            }
+          }
+        ],
+        "evidence": [
+          "/etc/nginx/conf/nginx_init.sh",
+          "bin/httpd",
+          "bin/cfmd"
+        ]
+      },
+      {
+        "name": "authenticate_admin",
+        "description": "Submit the observed login form using the page-declared admin defaults and MD5 password transform.",
+        "preconditions": [
+          "start_http_service"
+        ],
+        "effect": "An authenticated HTTP request is attempted against /login/Auth.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/login/Auth",
+              "port": 80,
+              "host": "192.168.0.1",
+              "headers": {
+                "Content-Type": "application/x-www-form-urlencoded"
+              },
+              "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "var/webroot/js/login.js",
+          "var/webroot/login.html",
+          "var/webroot/loginerr.html",
+          "webroot/login.html",
+          "webroot/loginerr.html"
+        ]
+      }
+    ],
+    "other": {},
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      }
+    ]
+  },
+  "rootfs": "/home/vboxuser/cross-fw/tenda-ac18-blind/rootfs",
+  "reports": "/home/vboxuser/ac18-final-reports",
+  "auto_endpoint": true,
+  "records": [
+    {
+      "folder": "GetParentControlInfo",
+      "function": "GetParentControlInfo",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 2,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "GetParentControlInfo",
+          "verdict": "dynamic_crash"
+        },
+        {
+          "chain_index": 1,
+          "function": "GetParentControlInfo",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "R7WebsSecurityHandler",
+      "function": "R7WebsSecurityHandler",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "addWifiMacFilter",
+      "function": "addWifiMacFilter",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [
+        {
+          "chain_index": 2,
+          "function": "addWifiMacFilter",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "formDLNAserver",
+      "function": "formDLNAserver",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formExpandDlnaFile",
+      "function": "formExpandDlnaFile",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "formExpandDlnaFile",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 5,
+          "function": "formExpandDlnaFile",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "formExpandDlnaFile",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 5,
+          "function": "formExpandDlnaFile",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formGetSysToolDDNS",
+      "function": "formGetSysToolDDNS",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formSetCfm",
+      "function": "formSetCfm",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [
+        {
+          "chain_index": 3,
+          "function": "formSetCfm",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 4,
+          "function": "formSetCfm",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 3,
+          "function": "formSetCfm",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 4,
+          "function": "formSetCfm",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formSetClientState",
+      "function": "formSetClientState",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formSetDeviceName",
+      "function": "formSetDeviceName",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formSetFirewallCfg",
+      "function": "formSetFirewallCfg",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "formSetFirewallCfg",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "formSetFirewallCfg",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formSetIptv",
+      "function": "formSetIptv",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formSetPPTPServer",
+      "function": "formSetPPTPServer",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [
+        {
+          "chain_index": 2,
+          "function": "formSetPPTPServer",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 3,
+          "function": "formSetPPTPServer",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 2,
+          "function": "formSetPPTPServer",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 3,
+          "function": "formSetPPTPServer",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formSetPPTPUserList",
+      "function": "formSetPPTPUserList",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "formSetPPTPUserList",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "formSetPPTPUserList",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formSetQosBand",
+      "function": "formSetQosBand",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [
+        {
+          "chain_index": 3,
+          "function": "formSetQosBand",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "formSetSambaConf",
+      "function": "formSetSambaConf",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formSetSpeedWan",
+      "function": "formSetSpeedWan",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "formSetSpeedWan",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "formSetSpeedWan",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formSetVirtualSer",
+      "function": "formSetVirtualSer",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "formSetVirtualSer",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 2,
+          "function": "formSetVirtualSer",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "formSetVirtualSer",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 2,
+          "function": "formSetVirtualSer",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formWifiBasicSet",
+      "function": "formWifiBasicSet",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [
+        {
+          "chain_index": 3,
+          "function": "formWifiBasicSet",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 5,
+          "function": "formWifiBasicSet",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 3,
+          "function": "formWifiBasicSet",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 5,
+          "function": "formWifiBasicSet",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formWifiWpsOOB",
+      "function": "formWifiWpsOOB",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [
+        {
+          "chain_index": 2,
+          "function": "formWifiWpsOOB",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 3,
+          "function": "formWifiWpsOOB",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 2,
+          "function": "formWifiWpsOOB",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 3,
+          "function": "formWifiWpsOOB",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formWifiWpsStart",
+      "function": "formWifiWpsStart",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formWriteFacMac",
+      "function": "formWriteFacMac",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "form_fast_setting_wifi_set",
+      "function": "form_fast_setting_wifi_set",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 2,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "form_fast_setting_wifi_set",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 1,
+          "function": "form_fast_setting_wifi_set",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "form_fast_setting_wifi_set",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 1,
+          "function": "form_fast_setting_wifi_set",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "formsetUsbUnload",
+      "function": "formsetUsbUnload",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "fromAddressNat",
+      "function": "fromAddressNat",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "fromAddressNat",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 3,
+          "function": "fromAddressNat",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "fromAddressNat",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 3,
+          "function": "fromAddressNat",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "fromAdvSetLanip",
+      "function": "fromAdvSetLanip",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 19,
+          "function": "fromAdvSetLanip",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 19,
+          "function": "fromAdvSetLanip",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "fromAdvSetMacMtuWan",
+      "function": "fromAdvSetMacMtuWan",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "fromDhcpListClient",
+      "function": "fromDhcpListClient",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "fromDhcpListClient",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "fromDhcpListClient",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "fromNatStaticSetting",
+      "function": "fromNatStaticSetting",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "fromNatStaticSetting",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "fromNatStaticSetting",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "fromSetIpMacBind",
+      "function": "fromSetIpMacBind",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "fromSetRouteStatic",
+      "function": "fromSetRouteStatic",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "fromSetRouteStatic",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "fromSetRouteStatic",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "fromSetSysTime",
+      "function": "fromSetSysTime",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "fromSetSysTime",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "fromSetSysTime",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "fromSetWirelessRepeat",
+      "function": "fromSetWirelessRepeat",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [
+        {
+          "chain_index": 5,
+          "function": "fromSetWirelessRepeat",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "saveParentControlInfo",
+      "function": "saveParentControlInfo",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [
+        {
+          "chain_index": 5,
+          "function": "saveParentControlInfo",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 5,
+          "function": "saveParentControlInfo",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "setSchedWifi",
+      "function": "setSchedWifi",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "setSmartPowerManagement",
+      "function": "setSmartPowerManagement",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "setSmartPowerManagement",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 2,
+          "function": "setSmartPowerManagement",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [
+        {
+          "chain_index": 1,
+          "function": "setSmartPowerManagement",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        },
+        {
+          "chain_index": 2,
+          "function": "setSmartPowerManagement",
+          "verdict": "coverage_crash",
+          "source": "coverage_feedback"
+        }
+      ],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "sub_7343C",
+      "function": "sub_7343C",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    }
+  ],
+  "positive_functions": [
+    "GetParentControlInfo",
+    "addWifiMacFilter",
+    "formExpandDlnaFile",
+    "formSetCfm",
+    "formSetFirewallCfg",
+    "formSetPPTPServer",
+    "formSetPPTPUserList",
+    "formSetQosBand",
+    "formSetSpeedWan",
+    "formSetVirtualSer",
+    "formWifiBasicSet",
+    "formWifiWpsOOB",
+    "form_fast_setting_wifi_set",
+    "fromAddressNat",
+    "fromAdvSetLanip",
+    "fromDhcpListClient",
+    "fromNatStaticSetting",
+    "fromSetRouteStatic",
+    "fromSetSysTime",
+    "fromSetWirelessRepeat",
+    "saveParentControlInfo",
+    "setSmartPowerManagement"
+  ],
+  "record_count": 36,
+  "positive_count": 22,
+  "dynamic_support_profile_enabled": false,
+  "dynamic_profiles_used": [],
+  "coverage_feedback": {
+    "enabled": true,
+    "folders_planned": 32,
+    "folders_skipped_positive": 4,
+    "folders_attempted": 32,
+    "positive_functions": [
+      "formExpandDlnaFile",
+      "formSetCfm",
+      "formSetFirewallCfg",
+      "formSetPPTPServer",
+      "formSetPPTPUserList",
+      "formSetSpeedWan",
+      "formSetVirtualSer",
+      "formWifiBasicSet",
+      "formWifiWpsOOB",
+      "form_fast_setting_wifi_set",
+      "fromAddressNat",
+      "fromAdvSetLanip",
+      "fromDhcpListClient",
+      "fromNatStaticSetting",
+      "fromSetRouteStatic",
+      "fromSetSysTime",
+      "saveParentControlInfo",
+      "setSmartPowerManagement"
+    ],
+    "errors": [],
+    "firmagent_candidates": 4,
+    "firmagent_generations": 2
+  },
+  "init_runtime_probe": null,
+  "service_identity": {
+    "schema": "mango-service-identity/1",
+    "host": "192.168.0.1",
+    "port": 80,
+    "verified": true,
+    "expected_binaries": [
+      "/bin/cfmd",
+      "/bin/httpd"
+    ],
+    "expected_binary_sha256": [
+      "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+      "fc2c5bd4888b4ea0f3008d39d1e8472dfdb227c269dfa56bba3f01027579f4e6"
+    ],
+    "matched": [
+      {
+        "protocol": "tcp",
+        "address": "192.168.0.1",
+        "port": 80,
+        "state": "0A",
+        "inode": "37115",
+        "owner_pids": [
+          5467
+        ],
+        "owners": [
+          {
+            "pid": 5467,
+            "ppid": 5398,
+            "state": "S",
+            "start_time": 946684797.41,
+            "cmdline": [
+              "/qemu-arm-static",
+              "/bin/httpd"
+            ],
+            "target_binary": "/bin/httpd",
+            "binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388"
+          }
+        ]
+      }
+    ],
+    "snapshot_summary": {
+      "process_count": 2,
+      "listener_count": 1,
+      "zombie_count": 0,
+      "blocker_count": 0,
+      "mount_count": 2
+    }
+  },
+  "service_restarts": [
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 3.1,
+      "scope": "chain",
+      "before_folder": "GetParentControlInfo",
+      "before_chain_index": 1,
+      "function": "GetParentControlInfo",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+          "fc2c5bd4888b4ea0f3008d39d1e8472dfdb227c269dfa56bba3f01027579f4e6"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "37444",
+            "owner_pids": [
+              5845
+            ],
+            "owners": [
+              {
+                "pid": 5845,
+                "ppid": 5398,
+                "state": "S",
+                "start_time": 946684797.85,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 2,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 3.1,
+      "scope": "report",
+      "before_folder": "R7WebsSecurityHandler",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+          "fc2c5bd4888b4ea0f3008d39d1e8472dfdb227c269dfa56bba3f01027579f4e6"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "39301",
+            "owner_pids": [
+              6217
+            ],
+            "owners": [
+              {
+                "pid": 6217,
+                "ppid": 5398,
+                "state": "S",
+                "start_time": 946684797.08,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 2,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 3.1,
+      "scope": "report",
+      "before_folder": "formDLNAserver",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+          "fc2c5bd4888b4ea0f3008d39d1e8472dfdb227c269dfa56bba3f01027579f4e6"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "40159",
+            "owner_pids": [
+              6609
+            ],
+            "owners": [
+              {
+                "pid": 6609,
+                "ppid": 5398,
+                "state": "S",
+                "start_time": 946684796.93,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 2,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 3.1,
+      "scope": "report",
+      "before_folder": "formSetSambaConf",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+          "fc2c5bd4888b4ea0f3008d39d1e8472dfdb227c269dfa56bba3f01027579f4e6"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "43458",
+            "owner_pids": [
+              7437
+            ],
+            "owners": [
+              {
+                "pid": 7437,
+                "ppid": 5398,
+                "state": "S",
+                "start_time": 946684797.32,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 2,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 2.9,
+      "scope": "report",
+      "before_folder": "formsetUsbUnload",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+          "fc2c5bd4888b4ea0f3008d39d1e8472dfdb227c269dfa56bba3f01027579f4e6"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "46194",
+            "owner_pids": [
+              7967
+            ],
+            "owners": [
+              {
+                "pid": 7967,
+                "ppid": 5398,
+                "state": "S",
+                "start_time": 946684797.36,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 2,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 3.1,
+      "scope": "report",
+      "before_folder": "fromSetRouteStatic",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+          "fc2c5bd4888b4ea0f3008d39d1e8472dfdb227c269dfa56bba3f01027579f4e6"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "47780",
+            "owner_pids": [
+              8736
+            ],
+            "owners": [
+              {
+                "pid": 8736,
+                "ppid": 5398,
+                "state": "S",
+                "start_time": 946684796.94,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 2,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 2.9,
+      "scope": "report",
+      "before_folder": "fromSetSysTime",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+          "fc2c5bd4888b4ea0f3008d39d1e8472dfdb227c269dfa56bba3f01027579f4e6"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "49927",
+            "owner_pids": [
+              9181
+            ],
+            "owners": [
+              {
+                "pid": 9181,
+                "ppid": 5398,
+                "state": "S",
+                "start_time": 946684797.06,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 2,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 2.9,
+      "scope": "report",
+      "before_folder": "saveParentControlInfo",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+          "fc2c5bd4888b4ea0f3008d39d1e8472dfdb227c269dfa56bba3f01027579f4e6"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "52000",
+            "owner_pids": [
+              9655
+            ],
+            "owners": [
+              {
+                "pid": 9655,
+                "ppid": 5398,
+                "state": "S",
+                "start_time": 946684797.75,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 2,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    }
+  ],
+  "service_identity_gate": false,
+  "service_identity_record": false,
+  "elapsed_s": 3326.4,
+  "note": "No truth supplied: this is a discovery verdict, not recall.",
+  "run_conditions": {
+    "schema": "mango-run-conditions/1",
+    "canonical": {
+      "tier": "qemu-user-chroot",
+      "arch": "armel",
+      "binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+      "adapter_sha256": "59f813b8356bc18d875068c80669c867d55e502a556bf3a36cc859c9cd2b8370",
+      "service": {
+        "host": "192.168.0.1",
+        "port": 80
+      },
+      "dynamic": {
+        "support_profile_enabled": false,
+        "profiles_used": [],
+        "coverage_feedback_enabled": true,
+        "auto_endpoint": true,
+        "service_identity_gate": false,
+        "service_identity_record": false,
+        "capture_log_enabled": false,
+        "capture_log_path": null
+      },
+      "auth": {
+        "pre_requests_count": 0,
+        "pre_requests_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "runtime": {
+        "qemu_versions": [
+          "qemu-arm version 6.2.0 (Debian 1:6.2+dfsg-2ubuntu6.31)"
+        ],
+        "timeout": 4.0,
+        "max_payloads": 6
+      },
+      "init_probe": {
+        "timeout": 8.0,
+        "settle": 2.0,
+        "max_commands": 8,
+        "wait_timeout": 20.0
+      },
+      "inputs": {
+        "hints_used": null,
+        "hints_source": null,
+        "support_profile_used": null,
+        "runtime_profiles_used": null,
+        "profile_assisted": null,
+        "init_runtime_probe_enabled": null,
+        "runtime_assisted": null
+      }
+    },
+    "digest": "298158133e9af729a5d07ba8456c25caf9492ca03241a038ae577bc3428d9ccb",
+    "missing": [
+      "inputs.hints_used",
+      "inputs.init_runtime_probe_enabled",
+      "inputs.profile_assisted",
+      "inputs.runtime_assisted",
+      "inputs.runtime_profiles_used",
+      "inputs.support_profile_used"
+    ]
+  },
+  "final_test": {
+    "schema": "mango-ac18-final-fulltest/1",
+    "target": "Tenda AC18",
+    "rootfs": "/home/vboxuser/cross-fw/tenda-ac18-blind/rootfs",
+    "reports": "/home/vboxuser/ac18-final-reports",
+    "binary": "/home/vboxuser/cross-fw/tenda-ac18-blind/rootfs/bin/httpd",
+    "arch": "armel",
+    "static_reused": true,
+    "static_reports_count": 36,
+    "static_decisions": {
+      "keep": 36
+    },
+    "static_dynamic_queue_total": 61,
+    "static_reports_source": "/home/vboxuser/ac18-strict-v2-reports (copied to ac18-final-reports)",
+    "adapter_reused": true,
+    "adapter_reused_from": "docs/evidence/2026-12-29-ac18-truestrict-v1/accepted-adapter.json",
+    "fresh_discovery_performed": false,
+    "llm_calls_in_this_run": 0,
+    "support_profile_enabled": false,
+    "runtime_profiles_enabled": false,
+    "auto_hints_enabled": false,
+    "coverage_feedback_enabled": true,
+    "init_runtime_probe_enabled": false,
+    "service_identity_record_enabled": false,
+    "service_identity_gate_enabled": false,
+    "runtime_assisted": true,
+    "runtime_assistance_note": "Uses the historical AC18 accepted adapter and pre-existing /lib/libnvram_shim.so in the blind rootfs; LD_PRELOAD is active. This is runtime-assisted, not strict/runtime-independent."
+  }
+}
