@@ -911,7 +911,8 @@ class FirmwareAgent:
                  sudo_password_env='MANGO_VM_SUDO_PASSWORD', chain_engine=None,
                  no_dynamic=False, no_model_fallback=False, nvd_db=None,
                  remote_repo='/home/vboxuser/mango-agent', force=False,
-                 no_adapter_discovery=False, cve_reference_dir=None):
+                 no_adapter_discovery=False, cve_reference_dir=None,
+                 static_cache=None):
         self.config = dict(config)
         self.outdir = Path(outdir).resolve()
         self.outdir.mkdir(parents=True, exist_ok=True)
@@ -937,6 +938,7 @@ class FirmwareAgent:
         self.nvd_db = Path(nvd_db).resolve() if nvd_db else ROOT / 'data' / 'nvd.sqlite3'
         self.cve_reference_dir = (Path(cve_reference_dir).resolve()
                                   if cve_reference_dir else CVE_REFERENCE_DIR)
+        self.static_cache = Path(static_cache).resolve() if static_cache else None
         self.force = force
         self.no_adapter_discovery = no_adapter_discovery
         self.remote = (SshRemote(ssh_target, ssh_key, self.sudo_password)
@@ -1061,13 +1063,45 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
         self._stage_done('binary', binary=str(self.binary), sha256=sha)
 
     def stage_static_scan(self):
+        output = self.outdir / 'multi-scan.json'
+        cached = (self.static_cache / 'multi-scan.json'
+                  if self.static_cache else None)
+        if cached and cached.is_file():
+            shutil.copy2(cached, output)
+            for name in ('multi-scan_lua.json',):
+                source = self.static_cache / name
+                if source.is_file():
+                    shutil.copy2(source, self.outdir / name)
+            sink_source = self.static_cache / 'multi-scan_sink'
+            if sink_source.is_dir():
+                shutil.copytree(sink_source, self.outdir / 'multi-scan_sink',
+                                dirs_exist_ok=True)
+            result = json.loads(output.read_text(encoding='utf-8-sig'))
+            candidates = 0
+            for item in (result.get('results') or {}).values():
+                if item.get('class') == 'source-sink':
+                    candidates = item.get('candidates', 0)
+            lua = (result.get('results') or {}).get('lua-script') or {}
+            lua_candidates = lua.get('candidates') or []
+            lua_output = self.outdir / 'multi-scan_lua.json'
+            self.job['static_scan'] = {
+                'output': str(output),
+                'candidates': candidates,
+                'classes': result.get('classes'),
+                'lua_candidates': len(lua_candidates),
+                'lua_output': str(lua_output) if lua_output.is_file() else None,
+                'cache_source': str(self.static_cache),
+            }
+            self._stage_done('static_scan', output=str(output), candidates=candidates,
+                             lua_candidates=len(lua_candidates), cached=True,
+                             cache_source=str(self.static_cache))
+            return
         ida = self._ida()
         metadata = ida.metadata()
         if str(metadata.get('sha256', '')).lower() != self.job['binary_sha256'].lower():
             raise RuntimeError(
                 'IDA database SHA256 does not match target ELF. Open the matching IDB '
                 'and start IDA MCP (Ctrl+Alt+M) before running autopilot.')
-        output = self.outdir / 'multi-scan.json'
         result = multi_scanner.scan(self.config, self.binary, self.rootfs, output,
                                     classes=['sink', 'credentials', 'lua'])
         candidates = 0
@@ -1859,12 +1893,158 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
             raise
 
 
+CVE_ID_RE = re.compile(r'^CVE-\d{4}-\d{4,}$', re.I)
+
+
+def parse_cve_list(cve=None, cves=None, cve_file=None):
+    values = []
+    for value in (cve, cves):
+        if value:
+            values.extend(re.split(r'[,\s]+', str(value)))
+    if cve_file:
+        text = Path(cve_file).read_text(encoding='utf-8-sig')
+        for line in text.splitlines():
+            line = line.split('#', 1)[0].strip()
+            if line:
+                values.extend(re.split(r'[,\s]+', line))
+    result = []
+    for value in values:
+        item = str(value).strip().upper()
+        if not item or item in result:
+            continue
+        if not CVE_ID_RE.match(item):
+            raise ValueError(f'invalid CVE id: {value}')
+        result.append(item)
+    return result
+
+
+def batch_requested(args, command=None):
+    if command == 'autopilot-batch':
+        return True
+    if getattr(args, 'cves', None) or getattr(args, 'cve_file', None):
+        return True
+    try:
+        return len(parse_cve_list(getattr(args, 'cve', None))) > 1
+    except ValueError:
+        return False
+
+
+def _batch_agent_kwargs(args, cve, outdir, adapter, static_cache):
+    remote_workdir = args.remote_workdir
+    if remote_workdir:
+        remote_workdir = posixpath.join(remote_workdir, cve)
+    return {
+        'firmware': args.firmware,
+        'rootfs': args.rootfs,
+        'binary': args.binary,
+        'cve': cve,
+        'ssh_target': args.ssh_target,
+        'ssh_key': args.ssh_key,
+        'remote_workdir': remote_workdir,
+        'remote_rootfs': args.remote_rootfs,
+        'adapter': adapter,
+        'auth': args.auth,
+        'sudo_password_env': args.sudo_password_env,
+        'chain_engine': args.chain_engine,
+        'no_dynamic': args.no_dynamic,
+        'no_model_fallback': args.no_model_fallback,
+        'nvd_db': args.nvd_db,
+        'cve_reference_dir': args.cve_reference_dir,
+        'remote_repo': args.remote_repo,
+        'force': args.force,
+        'no_adapter_discovery': args.no_adapter_discovery,
+        'static_cache': static_cache,
+    }
+
+
+def run_batch_from_args(args, config):
+    """Run autopilot for multiple CVEs, reusing static scan and accepted adapter."""
+    cves = parse_cve_list(getattr(args, 'cve', None), getattr(args, 'cves', None),
+                          getattr(args, 'cve_file', None))
+    if not cves:
+        raise ValueError('no CVE supplied; use --cve, --cves or --cve-file')
+    outdir = Path(args.outdir).resolve()
+    outdir.mkdir(parents=True, exist_ok=True)
+    shared_adapter = Path(args.adapter).resolve() if args.adapter else None
+    shared_static = None
+    rows = []
+    for cve in cves:
+        cve_dir = outdir / 'cves' / cve
+        try:
+            agent_run = FirmwareAgent(
+                config, cve_dir,
+                **_batch_agent_kwargs(args, cve, cve_dir, shared_adapter,
+                                      shared_static))
+            result = agent_run.run()
+            row = {
+                'cve': cve,
+                'status': 'completed',
+                'overall_verdict': result.get('overall_verdict'),
+                'outdir': str(cve_dir),
+                'result': str(cve_dir / 'result.json'),
+                'report': str(cve_dir / 'report.md'),
+                'adapter': str(agent_run.adapter) if agent_run.adapter else None,
+            }
+        except Exception as exc:
+            row = {
+                'cve': cve,
+                'status': 'error',
+                'error': f'{type(exc).__name__}: {exc}'[:1000],
+                'outdir': str(cve_dir),
+                'result': str(cve_dir / 'result.json')
+                if (cve_dir / 'result.json').is_file() else None,
+                'report': str(cve_dir / 'report.md')
+                if (cve_dir / 'report.md').is_file() else None,
+                'adapter': None,
+            }
+        rows.append(row)
+        if shared_static is None and (cve_dir / 'multi-scan.json').is_file():
+            shared_static = cve_dir
+        accepted = cve_dir / 'adapter-discovery' / 'accepted-adapter.json'
+        if shared_adapter is None and accepted.is_file():
+            shared_adapter = accepted
+    completed = sum(1 for row in rows if row['status'] == 'completed')
+    summary = {
+        'schema': 'mango-autopilot-batch/1',
+        'created_at': time.time(),
+        'status': 'completed' if completed == len(rows) else 'completed_with_errors',
+        'cve_count': len(cves),
+        'completed': completed,
+        'failed': len(rows) - completed,
+        'outdir': str(outdir),
+        'result': str(outdir / 'batch-result.json'),
+        'report': str(outdir / 'batch-report.md'),
+        'shared_static_cache': str(shared_static) if shared_static else None,
+        'shared_adapter': str(shared_adapter) if shared_adapter else None,
+        'cves': rows,
+    }
+    agent.save_json(outdir / 'batch-result.json', summary)
+    lines = [
+        '# Autopilot batch report', '',
+        f"- CVE count: {len(cves)}",
+        f"- Completed: {completed}",
+        f"- Failed: {len(rows) - completed}",
+        f"- Shared static cache: `{shared_static}`" if shared_static else '- Shared static cache: none',
+        f"- Shared adapter: `{shared_adapter}`" if shared_adapter else '- Shared adapter: none',
+        '', '| CVE | Status | Verdict | Result |', '|---|---|---|---|',
+    ]
+    for row in rows:
+        result_link = row.get('result') or ''
+        lines.append(
+            f"| {row['cve']} | {row['status']} | "
+            f"{row.get('overall_verdict') or row.get('error', '')} | {result_link} |")
+    (outdir / 'batch-report.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    return summary
+
+
 def add_arguments(parser):
     parser.add_argument('--outdir', required=True)
     parser.add_argument('--firmware', help='本地固件压缩包/镜像；在 Linux VM 上用 binwalk 解包')
     parser.add_argument('--rootfs', help='本地已解包 rootfs；提供后跳过解包')
     parser.add_argument('--binary', help='目标 ELF；默认自动识别 webs/httpd/lighttpd/jnap 等')
     parser.add_argument('--cve', help='要映射和动态验证的 CVE，例如 CVE-2026-12806')
+    parser.add_argument('--cves', help='批量 CVE，逗号或空格分隔；设置后走 batch')
+    parser.add_argument('--cve-file', help='批量 CVE 文件，每行或逗号分隔，# 注释可行')
     parser.add_argument('--ssh-target', help='VM SSH 目标，如 vboxuser@192.168.56.101')
     parser.add_argument('--ssh-key', help='VM SSH 私钥路径（BatchMode）')
     parser.add_argument('--remote-workdir', help='VM 工作目录；默认 /home/vboxuser/mango-autopilot/<outdir>')
@@ -1922,6 +2102,17 @@ def module_main(argv=None):
     add_arguments(parser)
     args = parser.parse_args(argv)
     config = agent.read_json(args.config)
+    if batch_requested(args):
+        result = run_batch_from_args(args, config)
+        print(json.dumps({
+            'status': result.get('status'),
+            'cve_count': result.get('cve_count'),
+            'completed': result.get('completed'),
+            'failed': result.get('failed'),
+            'result': result.get('result'),
+            'report': result.get('report'),
+        }, ensure_ascii=False, indent=2))
+        return 0
     result = run_from_args(args, config)
     print(json.dumps({
         'status': result.get('status'),

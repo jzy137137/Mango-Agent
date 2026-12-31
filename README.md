@@ -106,6 +106,24 @@ Linksys MX6200 1.0.14.216738 的 8086 端口与认证 seed 适配闭环见
 Tenda AC18 V15.03.05.19(6318) / CVE-2025-5606 的会话认证、安全 control 与命令注入闭环见
 [`docs/2027-01-01-Tenda-AC18-CVE-2025-5606-Autopilot.md`](docs/2027-01-01-Tenda-AC18-CVE-2025-5606-Autopilot.md)。
 
+### 批量 CVE（autopilot-batch）
+
+同一固件需要按多个 CVE 运行时，可用批量入口：
+
+```powershell
+python -X utf8 agent.py autopilot-batch `
+  --outdir runs\autopilot-batch `
+  --rootfs D:\path\to\rootfs --binary D:\path\to\rootfs\bin\httpd `
+  --cves CVE-2026-155219,CVE-2025-5606 `
+  --ssh-target vboxuser@192.168.56.101 --ssh-key runs\pilot-vm\id_ed25519 `
+  --remote-rootfs /home/vboxuser/run-rootfs
+```
+
+也可以用 `--cve-file cves.txt`（每行一个 CVE，或用逗号分隔）。每个 CVE 的输出在
+`cves/<CVE>/`，批量总表写入 `batch-result.json` 和 `batch-report.md`。
+首个 CVE 成功后，后续 CVE 会复用已经接受的 adapter 和静态扫描结果；某个 CVE
+失败会记录在 batch 结果里并继续后面的 CVE。
+
 ## 本地工具插件
 
 可通过 `python -X utf8 agent.py plugin init <name>` 创建插件模板，使用

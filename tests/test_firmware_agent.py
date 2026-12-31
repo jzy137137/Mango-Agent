@@ -10,10 +10,12 @@ from mango.tools.firmware_agent import (
     adapter_host_port,
     allow_host_sources,
     auth_from_adapter,
+    batch_requested,
     classify_dynamic,
     detect_web_binary,
     function_lookup_name,
     load_cve_references,
+    parse_cve_list,
     validate_cve_mapping,
     validate_probe,
     validate_raw_cve_mapping,
@@ -496,6 +498,54 @@ class TestBinaryAndAdapterHelpers(unittest.TestCase):
             self.assertEqual(agent_run.job['status'], 'running')
             self.assertFalse((Path(temp) / 'out' / 'job.json').exists())
 
+
+class TestAutopilotBatch(unittest.TestCase):
+    def test_parse_cve_list_dedupes_and_supports_files(self):
+        self.assertEqual(
+            parse_cve_list('CVE-2026-155219,CVE-2025-5606', 'CVE-2026-155219'),
+            ['CVE-2026-155219', 'CVE-2025-5606'])
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'cves.txt'
+            path.write_text('# batch\nCVE-2025-5606\nCVE-2026-155219, CVE-2025-5606\n',
+                            encoding='utf-8')
+            self.assertEqual(parse_cve_list(cve_file=path),
+                             ['CVE-2025-5606', 'CVE-2026-155219'])
+        with self.assertRaises(ValueError):
+            parse_cve_list('not-a-cve')
+
+    def test_batch_requested_detection(self):
+        class Args:
+            cve = None
+            cves = None
+            cve_file = None
+
+        args = Args()
+        self.assertFalse(batch_requested(args))
+        args.cves = 'CVE-2026-155219,CVE-2025-5606'
+        self.assertTrue(batch_requested(args))
+        self.assertTrue(batch_requested(args, 'autopilot-batch'))
+
+    def test_static_cache_reuses_scan_artifacts(self):
+        with tempfile.TemporaryDirectory() as temp:
+            cache = Path(temp) / 'cache'
+            cache.mkdir()
+            (cache / 'multi-scan.json').write_text(json.dumps({
+                'classes': ['sink', 'lua'],
+                'results': {
+                    'source-sink': {'class': 'source-sink', 'candidates': 3},
+                    'lua-script': {'class': 'lua-script',
+                                   'candidates': [{'file': 'a.lua'}]},
+                },
+            }), encoding='utf-8')
+            (cache / 'multi-scan_lua.json').write_text('{"candidates": []}',
+                                                       encoding='utf-8')
+            agent = FirmwareAgent({}, Path(temp) / 'out', static_cache=cache)
+            agent.stage_static_scan()
+            stage = agent.job['stages']['static_scan']
+            self.assertTrue(stage.get('cached'))
+            self.assertEqual(agent.job['static_scan']['candidates'], 3)
+            self.assertEqual(agent.job['static_scan']['lua_candidates'], 1)
+            self.assertTrue((Path(temp) / 'out' / 'multi-scan_lua.json').is_file())
 
 if __name__ == '__main__':
     unittest.main()

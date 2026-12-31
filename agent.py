@@ -621,6 +621,10 @@ def main():
         'autopilot', help='API 驱动固件自动分析：解包→静态→CVE 映射→Study→probe→动态→报告')
     from mango.tools.firmware_agent import add_arguments as add_autopilot_arguments
     add_autopilot_arguments(autopilot)
+    autopilot_batch = sub.add_parser(
+        'autopilot-batch',
+        help='批量 API 驱动固件分析：一次运行多个 CVE，复用静态结果和 accepted adapter')
+    add_autopilot_arguments(autopilot_batch)
     dynamic = sub.add_parser('dyn', help='动态验证：把 Study 的 keep 链打成 PoC，在 qemu 里起服务验证')
     dynamic.add_argument('run_dir', help='study-* 运行目录')
     dynamic.add_argument('--binary', help='目标 ELF（默认用报告里记录的路径）')
@@ -1006,8 +1010,21 @@ def main():
             ref_argv += ['--expect-emulator-sha256', args.expect_emulator_sha256]
         raise SystemExit(reference_board.main(ref_argv))
     config = read_json(args.config)
-    if args.command == 'autopilot':
-        from mango.tools.firmware_agent import run_from_args
+    if args.command in ('autopilot', 'autopilot-batch'):
+        from mango.tools.firmware_agent import (
+            batch_requested, run_batch_from_args, run_from_args,
+        )
+        if batch_requested(args, args.command):
+            result = run_batch_from_args(args, config)
+            print(json.dumps({
+                'status': result.get('status'),
+                'cve_count': result.get('cve_count'),
+                'completed': result.get('completed'),
+                'failed': result.get('failed'),
+                'result': result.get('result'),
+                'report': result.get('report'),
+            }, ensure_ascii=False, indent=2))
+            return
         result = run_from_args(args, config)
         print(json.dumps({
             'status': result.get('status'),
