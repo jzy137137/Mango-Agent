@@ -14,6 +14,7 @@
 - [TEW818 完整报告](2026-12-31-TEW818-Full-Static-Dynamic-And-New-Crash.md)
 - [Edimax 动态复验报告](2026-12-31-Edimax-BR6478ACV2-Full-Dynamic-Replay-And-New-Crashes.md)
 - [Linksys MBE7000/MX6200 静态、Lua 与 JNAP 动态报告](2026-12-31-Linksys-MBE7000-MX6200-Static-And-Lua-Report.md)
+- [多固件最终汇总报告](2026-12-31-Multi-Firmware-Final-Report.md)
 
 ## 工具修复
 
