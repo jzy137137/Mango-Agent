@@ -1,4 +1,4 @@
-# Edimax BR-6478AC V2 1.23：全量动态复验、17 条 CVE 动态证据与两个新崩溃候选
+# Edimax BR-6478AC V2 1.23：全量动态复验、19 条 CVE 动态证据与两个新崩溃候选
 
 日期：2026-12-31
 目标：Edimax BR-6478AC V2，firmware **1.23**
@@ -18,8 +18,8 @@
    - 6 个 truth positive 中，`stainfo`、`mp` 直接对应 NVD 的 BR-6478AC V2 1.23 CVE；`formPPTPSetup` 对应 `CVE-2026-129250`（BR6478ACV2 1.23）；`formAccept`、`formL2TPSetup`、`formStaDrvSetup` 有 BR-6478AC 1.23 相关 CVE（非 V2 产品字符串）。
    - 新候选 `formiNICWpsEnable`、`formAPModeSwitch` 的 NVD keyword 查询均为 0 命中；暂按新崩溃候选处理，尚未确认 CVE。
    - NVD `BR-6478AC V2` 产品字符串相关共 **6 个 CVE**：`CVE-2026-12806`（formWlSiteSurvey）、`CVE-2026-12807`（setWAN）、`CVE-2026-12808`（stainfo）、`CVE-2026-12809`（wiz_5in1_redirect）、`CVE-2026-12810`（mp），以及 `CVE-2026-129250`（formPPTPSetup，NVD 描述为 BR6478ACV2 1.23）。**6/6 均有动态证据**：原 replay 的 12808/12810/129250，本轮补充的 12806/12807/12809（详见第 4 节）。
-   - 另有 **11 条 NVD `Edimax BR-6478AC 1.23` 关联 CVE**在本轮 V2 目标上动态复现（同函数/同端点；V2 产品字符串未在 NVD 列出）：`CVE-2026-9440`、`9441`、`9442`、`9443`、`10125`、`10127`、`10163`、`10164`、`10165`、`10166`、`147356`（详见第 5 节）。
-   - 合计 **17 条 CVE、18 个有动态证据的 positive 函数**（原 replay 8 个 + 补充定向探测 10 个）；原始 63-record replay 的 8 个 positive 与 truth 6/6 保持不变。
+   - 另有 **13 条 NVD `Edimax BR-6478AC 1.23` 关联 CVE**在本轮 V2 目标上动态复现（同函数/同端点；V2 产品字符串未在 NVD 列出）：`CVE-2026-9440`、`9441`、`9442`、`9443`、`10125`、`10127`、`10163`、`10164`、`10165`、`10166`、`147356`、`147357`、`147358`（详见第 5 节）。
+   - 合计 **19 条 CVE、18 个有动态证据的 positive 函数**（原 replay 8 个 + 补充定向探测 10 个）；原始 63-record replay 的 8 个 positive 与 truth 6/6 保持不变。
 4. **口径**：动态复验使用已有的 138 份 full-static reports（历史 full-static 语料），不是重新完成 141 候选的新 Study；fresh multi-scanner 已单独跑了 141 候选。运行时使用历史 Edimax qemu-mipsel / `/etc.tmp` / mtdblock harness，属于 runtime-assisted。
 
 ## 1. 静态与运行输入
@@ -268,6 +268,7 @@ NVD 中还有一批产品字符串为 `Edimax BR-6478AC 1.23`（而非 V2）的�
 - `formPPPoESetup`：`pppMTU` 为空时走 `pppUserName -> strcat(&v246, ...)` 分支。
 - `formWanTcpipSetup`：`ipMode=ppp` 才进入 `pppUserName -> strcat` 分支。
 - `setWAN`：`pptpIpMode=1` / `L2TPIpMode=1` 时，`pptpIPAddr` / `L2TPIPAddr` 等地址参数被 `strcpy` 到 `v73[128]`。
+- `formWlbasic` / `formiNICbasic` 的 `pskValue`：`method=2`（WPA-PSK）时读取 `pskValue` 并进入后续拷贝路径；原静态链因参数名通过变量传递而未进入 dynamic queue。
 
 ### 5.2 新增确认结果
 
@@ -284,19 +285,19 @@ NVD 中还有一批产品字符串为 `Edimax BR-6478AC 1.23`（而非 V2）的�
 | `CVE-2026-10125` | `formPPPoESetup` | `pppUserName` | `pppMTU` 为空 | `dynamic_crash`：256/512/1024/2048B SIGSEGV；512B 3/3；正常输入健康 | [ppp/setWAN probe](evidence/2026-12-31-edimax-dynamic-replay/edimax-ppp-setwan-probe.json)、[repeats](evidence/2026-12-31-edimax-dynamic-replay/edimax-extra-cve-repeats.json) |
 | `CVE-2026-10165` | `formWanTcpipSetup` | `pppUserName` | `ipMode=ppp` | `dynamic_crash`：256/512B 正常，1024/2048B SIGSEGV；1024B 3/3；正常输入健康 | [ppp/setWAN probe](evidence/2026-12-31-edimax-dynamic-replay/edimax-ppp-setwan-probe.json)、[repeats](evidence/2026-12-31-edimax-dynamic-replay/edimax-extra-cve-repeats.json) |
 | `CVE-2026-147356` | `setWAN` | `pptpIPAddr` / `L2TPIPAddr` 等 | `wanMode=3&pptpIpMode=1` 或 `wanMode=6&L2TPIpMode=1` | `dynamic_crash`：256B 正常，512B+ SIGSEGV；`pptpIPAddr` 512B 3/3；正常 IPv4 对照健康 | [ppp/setWAN probe](evidence/2026-12-31-edimax-dynamic-replay/edimax-ppp-setwan-probe.json)、[repeats](evidence/2026-12-31-edimax-dynamic-replay/edimax-extra-cve-repeats.json) |
+| `CVE-2026-147357` | `formWlbasic` | `pskValue` | `method=2` | `dynamic_crash`：256/512B 正常，1024/2048B SIGSEGV；1024B 3/3；正常 pskValue 对照健康 | [pskValue probe](evidence/2026-12-31-edimax-dynamic-replay/edimax-pskvalue-probe.json)、[repeats](evidence/2026-12-31-edimax-dynamic-replay/edimax-pskvalue-repeats.json) |
+| `CVE-2026-147358` | `formiNICbasic` | `pskValue` | `method=2` | `dynamic_crash`：256/512B 正常，1024/2048B SIGSEGV；1024B 3/3；正常 pskValue 对照健康 | [pskValue probe](evidence/2026-12-31-edimax-dynamic-replay/edimax-pskvalue-probe.json)、[repeats](evidence/2026-12-31-edimax-dynamic-replay/edimax-pskvalue-repeats.json) |
 
 探测驱动脚本位于证据目录：`edimax_probe_*.py`；原始 JSON 输出覆盖了各长度、对照和重复用例。上述阈值中的“→”表示在已测的两个长度之间首次观察到稳定崩溃；例如 UserName 128B 不崩溃、144B 崩溃，未声称已定位精确到 1 字节的边界。
 
 ### 5.3 尚未动态验证的 NVD 关联项
 
-- `CVE-2026-10126`：`formQoS`，参数 `selSSID`（本轮未定位到可达的 `selSSID` 分支）。
-- `CVE-2026-147357`：`formWlbasic`，参数 `pskValue`（stack-based overflow）。
-- `CVE-2026-147358`：`formiNICbasic`，参数 `pskValue`（stack-based overflow）。
+- `CVE-2026-10126`：`formQoS`，参数 `selSSID`（本轮在 `formQoS` 伪代码和二进制字符串中未定位到可达的 `selSSID` 分支；二进制中的唯一 `selSSID` 字符串属于 site-survey 处理）。
 - `CVE-2025-14092`（`sub_416898`）、`CVE-2025-14093`（`sub_416990`）、`CVE-2025-14094`（`sub_44CCE4`）：这三个函数不在当前 141 候选/full-static 语料中，尚未动态验证。
 
 ### 5.4 工具状态
 
-本轮新增的路由/selector（`addFolder`、`doConnectTest`、`ipMode=ppp`、`pppMTU` 等）部分来自对伪代码的人工复核；其中 `addFolder` / `doConnectTest` 属于 `if ( *alias )` 形式的 getter truthy 条件，`guard_fields` 目前还不能自动完整恢复这一类条件。下一轮可继续扩展该规则并把这些探测并入 guard probe 的自动流程。
+本轮新增的路由/selector（`addFolder`、`doConnectTest`、`ipMode=ppp`、`pppMTU`、`method=2` 等）部分来自对伪代码的人工复核；其中 `addFolder` / `doConnectTest` 属于 `if ( *alias )` 形式的 getter truthy 条件，`guard_fields` 目前还不能自动完整恢复这一类条件。下一轮可继续扩展该规则并把这些探测并入 guard probe 的自动流程。
 
 ## 6. CVE / truth 核对
 
@@ -314,7 +315,7 @@ NVD 中还有一批产品字符串为 `Edimax BR-6478AC 1.23`（而非 V2）的�
   - `formL2TPSetup` → `CVE-2026-9443`（BR-6478AC 1.23；相关型号/版本）
   - `formStaDrvSetup` → `CVE-2026-10127`（BR-6478AC 1.23；相关型号/版本）
 - 已知 V2 CVE 的补充动态验证：原始 replay 中 `CVE-2026-12806`（`formWlSiteSurvey`）、`CVE-2026-12807`（`setWAN`）、`CVE-2026-12809`（`wiz_5in1_redirect`）为 unverified；补齐 selector 字段后已分别复现为 `dynamic_crash`（12806）和 `dynamic_confirmed` 命令注入（12807、12809），见第 4 节。加上原 replay 的 12808/12810/129250，V2 产品字符串相关的 6 个 CVE 现均有动态证据。
-- 关联 CVE：NVD `Edimax BR-6478AC 1.23` 的 11 条跨型号条目在本轮 V2 目标上动态复现（第 5 节）；连同 V2 的 6 条，共 **17 条 CVE、18 个 positive 函数**有动态证据。剩余 `formQoS`、`pskValue` 两个 cross-family 路径和 3 个不在语料中的 2025 `sub_*` 条目尚未动态验证。
+- 关联 CVE：NVD `Edimax BR-6478AC 1.23` 的 13 条跨型号条目在本轮 V2 目标上动态复现（第 5 节）；连同 V2 的 6 条，共 **19 条 CVE、18 个 positive 函数**有动态证据。剩余 `formQoS`（CVE-2026-10126）和 3 个不在语料中的 2025 `sub_*` 条目尚未动态验证。
 - `CVE-2024-40750` 涉及 MX6200 1.0.8 的安装期 Wi-Fi 密码明文传输，与本固件 1.23 及本轮本地动态测试无关。
 
 CVE 核对文件：[cve-crosscheck.json](evidence/2026-12-31-edimax-dynamic-replay/cve-crosscheck.json)
@@ -338,6 +339,7 @@ truth 评分：[truth-score.json](evidence/2026-12-31-edimax-dynamic-replay/trut
   - [edimax_probe_usb.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_probe_usb.py)、[usb probe](evidence/2026-12-31-edimax-dynamic-replay/edimax-usb-probe.json)、[usb probe2](evidence/2026-12-31-edimax-dynamic-replay/edimax-usb-probe2.json)、[usb probe3](evidence/2026-12-31-edimax-dynamic-replay/edimax-usb-probe3.json)
   - [edimax_probe_rootmac2.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_probe_rootmac2.py)、[rootAPmac probe](evidence/2026-12-31-edimax-dynamic-replay/edimax-basic-rootmac-probe2.json)
   - [edimax_probe_ppp_setwan.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_probe_ppp_setwan.py)、[ppp/setWAN probe](evidence/2026-12-31-edimax-dynamic-replay/edimax-ppp-setwan-probe.json)、[extra repeats](evidence/2026-12-31-edimax-dynamic-replay/edimax-extra-cve-repeats.json)
+  - [edimax_probe_pskvalue.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_probe_pskvalue.py)、[pskValue probe](evidence/2026-12-31-edimax-dynamic-replay/edimax-pskvalue-probe.json)、[pskValue repeats](evidence/2026-12-31-edimax-dynamic-replay/edimax-pskvalue-repeats.json)
 - 修复后字段候选生成结果：[guard-field-candidates-after-fix.json](evidence/2026-12-31-edimax-dynamic-replay/guard-field-candidates-after-fix.json)
 - fresh multi-scanner：[multi-scan.json](evidence/2026-12-31-edimax-dynamic-replay/multi-scan.json)
 - accepted adapter / staged / 动态脚本：[edimax-accepted-adapter.json](evidence/2026-12-31-edimax-dynamic-replay/edimax-accepted-adapter.json)、[edimax-staged.json](evidence/2026-12-31-edimax-dynamic-replay/edimax-staged.json)、[edimax_final_fulltest.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_final_fulltest.py)
@@ -345,6 +347,6 @@ truth 评分：[truth-score.json](evidence/2026-12-31-edimax-dynamic-replay/trut
 ## 8. 后续
 
 1. 对 `formiNICWpsEnable` / `formAPModeSwitch` 做精确边界和内存布局分析（确认栈溢出/容量、可利用性），再判断是否属于新 CVE。
-2. 继续补齐跨型号关联项：`formQoS`（CVE-2026-10126 `selSSID`）、`formWlbasic` / `formiNICbasic` 的 `pskValue`（CVE-2026-147357 / 147358），以及 2025 `sub_416898` / `sub_416990` / `sub_44CCE4` 的静态覆盖。
+2. 继续补齐跨型号关联项：`formQoS`（CVE-2026-10126 `selSSID`，V2 二进制中未定位到可达分支）以及 2025 `sub_416898` / `sub_416990` / `sub_44CCE4` 的静态覆盖。
 3. `guard_fields` 已能恢复 `done`、`wanMode`、`updateLogInPw_page` 等 selector；`addFolder`、`doConnectTest` 这类 `if ( *alias )` 条件仍依赖人工复核，后续扩展后把 guard probe/重跑结果并入主 replay（当前补充结果独立于原始 63-record result）。
 4. 如要求严格 fresh 全量，重跑 Edimax 141 候选 Study；当前动态使用的是历史 full-static 报告。
