@@ -601,6 +601,9 @@ def main():
                  'upload_filename', 'action_param'),
         help='覆盖配置中的静态链引擎；auto = statement → hybrid → upload_filename → action_param')
     study.add_argument('--model', action='store_true', help='显式调用配置的外部模型提取事实')
+    study.add_argument(
+        '--no-model-fallback', action='store_true',
+        help='关闭无链候选自动回退模型分析（默认在模型已配置时启用）')
     study.add_argument('--dynamic', action='store_true', help='静态完成后接着做动态验证（需 Linux+qemu）')
     study.add_argument('--rootfs', help='动态验证用的解包 rootfs')
     study.add_argument('--port', type=int, default=80, help='动态验证的服务端口')
@@ -1010,7 +1013,8 @@ def main():
         if args.retry_failed:
             pipeline.retry_failed(args.add_questions, args.add_tools)
         print('Run directory:', folder, flush=True)
-        pipeline.run(args.endpoint, args.model)
+        pipeline.run(args.endpoint, args.model,
+                     model_fallback=False if args.no_model_fallback else None)
         print('Status:', pipeline.state['status'])
         if args.dynamic:
             from mango.dynamic.dynamic_runner import run_for_folder

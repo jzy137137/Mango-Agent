@@ -356,5 +356,136 @@ class TestModelScope(unittest.TestCase):
             self.assertIn('A 桶', pipeline.reviews[0]['review']['reason'])
 
 
+class TestModelFallback(unittest.TestCase):
+    """No-chain candidates get a cited model fallback without changing keep."""
+
+    MODEL_CONFIG = {
+        'llm_base_url': 'https://api.example.test',
+        'llm_model': 'deepseek-chat',
+        'api_key_env': 'MANGO_AGENT_API_KEY',
+        'max_evidence_chars': 12000,
+    }
+
+    def make_pipeline(self, root, config=None, code=None):
+        binary = root / 'fixture'
+        binary.write_bytes(b'\x7fELFSYNTHETIC')
+        sha = hashlib.sha256(binary.read_bytes()).hexdigest()
+        code = code or 'void handler(int a1){ char *x = unknown_getter(a1); }'
+
+        class FakeIDA:
+            def metadata(self):
+                return {'sha256': sha}
+
+            def execute(self, tool, args):
+                if tool == 'decompile':
+                    return code
+                if tool in {'xrefs', 'callers'}:
+                    return []
+                raise ValueError('No function')
+
+        settings = {'max_evidence_chars': 12000}
+        settings.update(config or {})
+        return Pipeline(binary, '0x1000', settings, FakeIDA(), root / 'out', 8, 1, 4), root / 'out'
+
+    @staticmethod
+    def reply(statement=0, confidence='low', evidence=True):
+        item = {
+            'title': 'Unresolved getter value',
+            'source': 'unknown_getter',
+            'sink': 'unknown',
+            'parameter': 'a1',
+            'endpoint': 'unknown',
+            'confidence': confidence,
+            'next_step': 'manual review and targeted dynamic probe',
+        }
+        if evidence:
+            item['evidence'] = [{'evidence_id': 'E0001', 'statement': statement}]
+        else:
+            item['evidence'] = []
+        return json.dumps({
+            'summary': 'Static extraction produced no chain; the getter path still needs review.',
+            'function_role': 'helper',
+            'candidate_hypotheses': [item],
+            'missing_evidence': ['no sink statement visible'],
+            'notes': 'hypothesis only, not a confirmed vulnerability',
+        })
+
+    def test_no_chain_falls_back_to_model_and_stays_unresolved(self):
+        with tempfile.TemporaryDirectory(dir=agent.ROOT) as temp:
+            root = Path(temp)
+            pipeline, out = self.make_pipeline(root, self.MODEL_CONFIG)
+            with patch.object(agent, 'model_settings',
+                              return_value=('https://api.example.test', 'deepseek-chat', 'test-key')), \
+                    patch.object(agent, 'model_request', return_value=self.reply()) as mocked:
+                report = pipeline.run()
+            self.assertEqual(mocked.call_count, 1)
+            self.assertEqual(pipeline.state['model_requests'], 1)
+            self.assertEqual(report['analysis_status'], 'no_chain_extracted')
+            self.assertEqual(report['model_fallback']['status'], 'completed')
+            self.assertEqual(report['model_fallback']['function_role'], 'helper')
+            self.assertEqual(report['model_fallback']['candidate_hypotheses'][0]['title'],
+                             'Unresolved getter value')
+            self.assertNotIn(report['keep'].get('decision'), {'keep', 'review'})
+            self.assertEqual(pipeline.state['model_fallback']['status'], 'completed')
+            self.assertIn('模型回退分析', pipeline.state['review']['summary'])
+            self.assertTrue((out / 'model-fallback-request-1.json').is_file())
+            self.assertTrue((out / 'model-fallback-response-1.json').is_file())
+            self.assertTrue((out / 'model-fallback-validated-1.json').is_file())
+            markdown = (out / 'report.md').read_text(encoding='utf-8')
+            self.assertIn('模型回退分析', markdown)
+            self.assertIn('H1. Unresolved getter value', markdown)
+            self.assertIn('no sink statement visible', markdown)
+
+    def test_no_chain_fallback_skipped_without_model_config(self):
+        with tempfile.TemporaryDirectory(dir=agent.ROOT) as temp:
+            root = Path(temp)
+            pipeline, out = self.make_pipeline(root)
+            with patch.object(agent, 'model_request', side_effect=AssertionError('model called')):
+                report = pipeline.run()
+            self.assertEqual(pipeline.state['model_requests'], 0)
+            self.assertEqual(report['model_fallback']['status'], 'skipped')
+            self.assertEqual(report['model_fallback']['reason'], 'model_not_configured')
+            self.assertIn('模型回退未完成', (out / 'report.md').read_text(encoding='utf-8'))
+
+    def test_no_chain_fallback_can_be_disabled(self):
+        with tempfile.TemporaryDirectory(dir=agent.ROOT) as temp:
+            root = Path(temp)
+            pipeline, out = self.make_pipeline(root, self.MODEL_CONFIG)
+            with patch.object(agent, 'model_request', side_effect=AssertionError('model called')):
+                report = pipeline.run(model_fallback=False)
+            self.assertEqual(pipeline.state['model_requests'], 0)
+            self.assertEqual(report['model_fallback']['status'], 'disabled')
+            self.assertIn('模型回退未完成', (out / 'report.md').read_text(encoding='utf-8'))
+
+    def test_fallback_rejects_unobserved_citation_without_crashing(self):
+        with tempfile.TemporaryDirectory(dir=agent.ROOT) as temp:
+            root = Path(temp)
+            pipeline, out = self.make_pipeline(root, self.MODEL_CONFIG)
+            with patch.object(agent, 'model_settings',
+                              return_value=('https://api.example.test', 'deepseek-chat', 'test-key')), \
+                    patch.object(agent, 'model_request',
+                                 return_value=self.reply(statement=99, confidence='medium')):
+                report = pipeline.run()
+            self.assertEqual(pipeline.state['status'], 'completed')
+            self.assertEqual(report['model_fallback']['status'], 'failed')
+            self.assertIn('unobserved evidence', report['model_fallback']['reason'])
+            self.assertTrue((out / 'model-fallback-error-1.json').is_file())
+            self.assertIn('模型回退未完成', (out / 'report.md').read_text(encoding='utf-8'))
+
+    def test_fallback_balance_error_sets_model_block(self):
+        with tempfile.TemporaryDirectory(dir=agent.ROOT) as temp:
+            root = Path(temp)
+            pipeline, _ = self.make_pipeline(root, self.MODEL_CONFIG)
+            with patch.object(agent, 'model_settings',
+                              return_value=('https://api.example.test', 'deepseek-chat', 'test-key')), \
+                    patch.object(agent, 'model_request',
+                                 side_effect=agent.ModelBalanceError('HTTP 402: synthetic')):
+                report = pipeline.run()
+            self.assertEqual(pipeline.state['status'], agent.MODEL_BALANCE_BLOCKED)
+            self.assertEqual(report['model_fallback']['status'], 'blocked_model_balance')
+            self.assertEqual(pipeline.state['model_block']['stage'], 'model_fallback')
+            self.assertEqual(report['model_block']['stage'], 'model_fallback')
+
+
 if __name__ == '__main__':
     unittest.main()

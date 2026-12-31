@@ -32,19 +32,37 @@ flowchart LR
 
 | 线 | 谁驱动 | 看什么 | 入口 |
 |---|---|---|---|
-| ① 规则线 | 确定性规则，无模型也可跑 | 链是否达到 keep / review / demoted / filtered | `study`、`batch --method study` |
+| ① 规则线 | 确定性规则，无模型也可跑；无链时可回退模型 | 链是否达到 keep / review / demoted / filtered/无链候选假设 | `study`、`batch --method study` |
 | ② 大工具线 | 外部完整工具，可选联网/外部检索 | 一次性给出候选、链或报告 | `review`、`explore --allow-mango`、`analyze`、插件、CVE 核对 |
 | ③ 小工具线 | LLM Agent 按证据缺口选工具 | 某个函数的输入、传播、校验、可达性证据 | `review`、`explore`、`batch` |
 
 说明：
 
 - “大工具”在当前 main 中对应 Mango 外部工具、插件完整工具和离线 CVE 名称核对；**独立在线 Web 搜索尚未内置**，如果通过外部插件接入，只能作为线索，不能单独当代码证据。
-- 三条线可以单独使用，也可以组合；规则线的 keep 不依赖模型。
+- 三条线可以单独使用，也可以组合；规则线的 keep 不依赖模型。无链回退模型只生成候选假设，不改变 keep/dynamic_queue 的确定性判定。
 - 更详细的 Mermaid 流程图、代码位置和命令对照见 [`docs/STATIC_THREE_LINES.md`](docs/STATIC_THREE_LINES.md)。
 
 规则线的链引擎可用 `--chain-engine auto` 做证据门控升级：
 `statement` 有链就保持，无链才回退 `hybrid`。说明见
 [`docs/2026-12-19-链引擎自动路由.md`](docs/2026-12-19-链引擎自动路由.md)。
+
+### 无链模型回退
+
+当 `study` 的确定性链提取得到 **0 条链**，且配置了 `llm_base_url`、`llm_model`
+和可用 API key 时，会在 `keep` 判定之后自动调用一次模型回退分析：
+
+- 模型只读取本次 Study 已收集的伪代码、端点、认证和断点证据；
+- 输出 `function_role`、带语句引用的 `candidate_hypotheses` 与 `missing_evidence`；
+- 写入 `report.json` 的 `model_fallback` 和 `report.md` 的「模型回退分析」章节；
+- 每次回退计一次 `model_requests`，审计文件为
+  `model-fallback-request-*.json`、`model-fallback-response-*.json`、
+  `model-fallback-validated-*.json`、`model-fallback-error-*.json`；
+- **不会改变** `keep`、`dynamic_queue` 或 `review` 的确定性结论；模型输出仍是待人工/动态验证的候选假设。
+
+开关：默认在模型已配置时启用，未配置则自动 `skipped`；`--no-model-fallback` 可关闭；
+配置项 `model_fallback`（默认 `true`）和 `model_fallback_max_chars`（默认沿用
+`max_evidence_chars`）可覆盖。`--model` 仍用于已有链的模型事实复核；无链回退不需要 `--model`。
+引用未出现的语句时回退会失败并记录，不会中断静态报告。
 
 ## 本地工具插件
 
