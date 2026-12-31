@@ -53,7 +53,7 @@
 
 结论：
 - C 源-汇管线在这两个目标上没有产生 keep 或 dynamic queue；`proc_open` 的 `execl` 来自 lighttpd 配置/日志文件行为，被 `taint-not-in-format` 降级。
-- `jnap` 的 2 个 candidate 没有提取到 source→sink 链（0 chains），是值得进一步修的工具缺口：候选函数含 `system`/`strcpy`，但 Study 当前未能解析出参数流或控制流。后续应检查 `jnap` 的调用约定/间接调用/IDA 反编译失败，而不是直接把这些函数当作漏洞。
+- `jnap` 的 2 个 candidate 没有提取到 source→sink 链（0 chains）；本轮进一步核查完整伪代码后确认它们不是 JNAP action handler：`sub_11B3C`/`sub_11A90` 是 `void __noreturn` CGI 主入口（加载模块并调用 `HDK_SRV_HandleRequestEx3`），`sub_12C40`/`sub_12B94` 是管理员认证/固定 `/usr/bin/cryptpw` 辅助例程；没有 HTTP 请求 source 直接进入其 `system`/`strcpy`/`execv`。详见 [jnap-c-static-zero-chain-analysis.md](evidence/2026-12-31-linksys-mbe7000-mx6200-static/jnap-c-static-zero-chain-analysis.md)。工具后续应在候选阶段做 handler 角色标注/降级，而不是把这些主入口当作漏洞。
 
 ## 2. Lua/JNAP 扫描
 
@@ -190,7 +190,7 @@ MX6200 认证 bootstrap 注意点：
 ## 5. 剩余缺口与后续
 
 1. **破坏性/状态依赖路径**：`core/Reboot2`、`core/FactoryReset/FactoryReset2`、`diagnostics/RestorePreviousFirmware` 未运行；`UploadSysinfoData`、backhaul、discover 等依赖 WAN/master 状态，需受控状态或真实设备重测。
-2. **C 静态缺口**：`jnap` 的 `sub_11B3C`/`sub_11A90` 等含危险 sink 但 0 chains，需要调查反编译参数、间接调用和函数边界，避免误以为“没有候选就没有漏洞”。
+2. **C 静态缺口**：已核查 `jnap` 的 0-chain 候选：主入口与认证辅助例程均非 HTTP handler，无可路由请求 source；未发现直接 C 漏洞。后续工具应在候选生成阶段标注/降级 `__noreturn` main、认证 helper 和固定路径 `execv` 模式。
 3. **工具增强**：把 22 条候选的 action 映射/disposition 接入统一报告；保留 schema 拒绝、白名单、模式阻断和破坏性未测的区别。
 
 ## 6. 证据文件
@@ -217,3 +217,4 @@ MX6200 认证 bootstrap 注意点：
   - [MBE7000](evidence/2026-12-31-linksys-mbe7000-mx6200-static/mbe7000-lua-scan-normalized.json)
   - [MX6200](evidence/2026-12-31-linksys-mbe7000-mx6200-static/mx6200-lua-scan-normalized.json)
 - 静态 Study report 副本：[reports/](evidence/2026-12-31-linksys-mbe7000-mx6200-static/reports)
+- `jnap` C 0-chain 候选分析：[jnap-c-static-zero-chain-analysis.md](evidence/2026-12-31-linksys-mbe7000-mx6200-static/jnap-c-static-zero-chain-analysis.md)
