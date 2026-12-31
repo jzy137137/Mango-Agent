@@ -6,8 +6,8 @@
 |---|---|---|---|---|
 | TRENDnet TEW-818DRU | 1.0.14.6 | fresh multi-scanner + 181/181 full Study，**4 keep / 6 queue** | 13 records，**1 positive (`sub_3FF50` dynamic_crash)** | TEW818 认证后缺 `WPSTimeout` NULL 解引用崩溃候选；已知 CVE-2025-2958 单独复现 |
 | Edimax BR-6478AC V2 | 1.23 | fresh multi-scanner 141 候选；动态使用历史 138 份 full-static（32 keep / 63 queue） | 63 records，**8 positive**，truth **6/6**；补充定向探测再确认 10 个 positive 函数，union **18 positive / 19 CVE** | 共享 `websRedirect -> send_r_moved_perm (0x41051c)` URL 溢出（201B 正常、202B+ 崩溃）至少由 `formiNICWpsEnable`、`formAPModeSwitch`、`wiz_5in1_redirect`、`formTriggerPort` 触发；NVD V2 相关 **6/6 CVE** 均有动态证据；另 13 条 `BR-6478AC 1.23` 关联 CVE 在 V2 上复现（site survey、USB 两函数、`formWlbasic`/`formiNICbasic` 命令注入与 `pskValue` 溢出、`formPPPoESetup`、`formWanTcpipSetup`、`setWAN` 地址溢出等） |
-| Linksys MBE7000 | 1.0.14.216607 | fresh multi-scanner jnap/lighttpd + Lua；各 2 C 候选，0 keep | **partial**：runtime-assisted JNAP，原版 `jnap`；认证与 CVE action 已测 | Lua 22 候选；CVE-2026-155219 字符串/注入被 HDK schema 拒绝，未复现；额外候选注入也被拒绝；C 静态 `jnap` 0 chains 缺口 |
-| Linksys MX6200 | 1.0.14.216738 | fresh multi-scanner jnap/lighttpd + Lua；各 2 C 候选，0 keep | **partial**：runtime-assisted JNAP，原版 `jnap`（seed `admin_auth_failed_limit`）；认证与 CVE action 已测 | 同 MBE7000：整数 `delayTimer` OK，字符串/注入被 schema 拒绝，未复现 CVE-2026-155219；未穷尽 22 个 Lua 候选 |
+| Linksys MBE7000 | 1.0.14.216607 | fresh multi-scanner jnap/lighttpd + Lua；各 2 C 候选，0 keep | **partial**：runtime-assisted JNAP，原版 `jnap`；认证、CVE action 与 22 候选 disposition 已完成 | **22/22 Lua 候选有 action 映射/disposition**（10 schema 拒绝、3 shellEscape 安全、1 sysinfo 白名单、2 master-mode 阻断、1 CVE schema 阻断、5 破坏性未运行）；无新增 RCE；CVE-2026-155219 字符串/注入被 HDK schema 拒绝，未复现；C 静态 `jnap` 0 chains 缺口 |
+| Linksys MX6200 | 1.0.14.216738 | fresh multi-scanner jnap/lighttpd + Lua；各 2 C 候选，0 keep | **partial**：runtime-assisted JNAP，原版 `jnap`（seed `admin_auth_failed_limit`）；认证、CVE action 与候选探测已完成 | 同 MBE7000：整数 `delayTimer` OK，字符串/注入被 schema 拒绝，未复现 CVE-2026-155219；22 候选 disposition 以 MBE7000 为主（同源 Lua/lib），MX6200 额外验证同族关键 action |
 
 ## 报告
 
@@ -24,5 +24,5 @@
 ## 待办
 
 1. Edimax：对两个新候选做精确边界/内存布局/可利用性确认；V2 6 条及关联 13 条 CVE 已有动态证据，继续处理 `formQoS`（CVE-2026-10126）；2025 `sub_*` 三条属于 BR-6478AC V3 1.0.15，需另取 V3 固件才能覆盖；把 `addFolder`、`doConnectTest` 等完整伪代码 selector 恢复并重跑 guard probe/主 replay；如要求严格 fresh，重跑 141 候选 full Study。
-2. Linksys：最小 JNAP 运行时和认证已打通，选定 action 已测；继续补 Lua 候选 → JNAP action/schema 映射，测试其余非破坏性候选，并检查 `jnap` 0-chain 静态缺口；当前动态结果不覆盖 22 个候选全集。
+2. Linksys：最小 JNAP 运行时、认证、22 条 Lua 候选 action 映射与非破坏性 disposition 已完成；继续处理 5 个破坏性/状态依赖路径（需真实 master/WAN 或受控状态）并检查 `jnap` 0-chain 静态缺口。
 3. 如要求严格 fresh：Edimax 需用当前代码重新完成 141 候选 full Study；当前 Edimax 动态复验使用历史 full-static reports。

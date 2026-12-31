@@ -1,0 +1,112 @@
+{
+  "target": "Linksys MBE7000",
+  "firmware_version": "1.0.14.216607",
+  "note": "supplemental JNAP action probes for remaining Lua candidates",
+  "timestamp": "2026-12-31T10:56:59+0000",
+  "requests": {
+    "CheckAdminPassword3": {
+      "action": "core/CheckAdminPassword3",
+      "body": "{\n\"result\": \"OK\",\n\"output\": {\n\"isPasswordValid\": true\n}\n}",
+      "status": 200
+    },
+    "GetSupportedSysinfoSections": {
+      "action": "diagnostics/GetSupportedSysinfoSections",
+      "body": "{\n\"result\": \"OK\",\n\"output\": {\n\"supportedSysinfoSections\": []\n}\n}",
+      "status": 200
+    },
+    "GetBackhaulInfo": {
+      "action": "nodes/diagnostics/GetBackhaulInfo",
+      "body": "{\n\"result\": \"ErrorDeviceNotInMasterMode\"\n}",
+      "status": 200
+    },
+    "GetBackhaulInfo2": {
+      "action": "nodes/diagnostics/GetBackhaulInfo2",
+      "body": "{\n\"result\": \"ErrorDeviceNotInMasterMode\"\n}",
+      "status": 200
+    },
+    "RefreshSlaveBackhaulData_empty": {
+      "action": "nodes/diagnostics/RefreshSlaveBackhaulData",
+      "body": "{\n\"result\": \"ErrorDeviceNotInMasterMode\"\n}",
+      "status": 200
+    },
+    "RefreshSlaveBackhaulData_inject": {
+      "action": "nodes/diagnostics/RefreshSlaveBackhaulData",
+      "body": "{\n\"result\": \"_ErrorInvalidInput\",\n\"error\": \"Failed to deserialize value \\\"x; touch /tmp/mx_backhaul_pwn; #\\\" into element \\\"deviceUUID\\\"\"\n}",
+      "status": 200
+    },
+    "StartDiscoverUnconfiguredWirelessNodes": {
+      "action": "nodes/setup/StartDiscoverUnconfiguredWirelessNodes",
+      "body": "{\n\"result\": \"ErrorDeviceNotInMasterMode\"\n}",
+      "status": 200
+    },
+    "StartWiredBlinkingNode_inject": {
+      "action": "nodes/setup/StartWiredBlinkingNode",
+      "body": "{\n\"result\": \"_ErrorInvalidInput\",\n\"error\": \"Failed to deserialize value \\\"X; touch /tmp/mx_wired_pwn; #\\\" into element \\\"deviceID\\\"\"\n}",
+      "status": 200
+    },
+    "StartWiredBlinkingNode_normal": {
+      "action": "nodes/setup/StartWiredBlinkingNode",
+      "body": "{\n\"result\": \"ErrorDeviceNotInMasterMode\"\n}",
+      "status": 200
+    },
+    "StartBlinkingNodeLed_inject": {
+      "action": "nodes/setup/StartBlinkingNodeLed",
+      "body": "{\n\"result\": \"_ErrorInvalidInput\",\n\"error\": \"Failed to deserialize value \\\"X; touch /tmp/mx_blink_pwn; #\\\" into element \\\"deviceID\\\"\"\n}",
+      "status": 200
+    },
+    "StartBlinkingNodeLed_empty": {
+      "action": "nodes/setup/StartBlinkingNodeLed",
+      "body": "{\n\"result\": \"OK\"\n}",
+      "status": 200
+    },
+    "GetOnboardingStatus_empty": {
+      "action": "nodes/smartconnect/GetOnboardingStatus",
+      "body": "{\n\"result\": \"_ErrorInvalidInput\",\n\"error\": \"Validation of element \\\"GetOnboardingStatus\\\" failed due to unexpected count (0) of child element \\\"deviceID\\\"\"\n}",
+      "status": 200
+    },
+    "GetOnboardingStatus_inject": {
+      "action": "nodes/smartconnect/GetOnboardingStatus",
+      "body": "{\n\"result\": \"_ErrorInvalidInput\",\n\"error\": \"Failed to deserialize value \\\"x; touch /tmp/mx_onboard_pwn; #\\\" into element \\\"deviceID\\\"\"\n}",
+      "status": 200
+    },
+    "UploadSysinfoData_normal": {
+      "action": "nodes/diagnostics/UploadSysinfoData",
+      "body": "{\n\"result\": \"ErrorNoWANConnection\"\n}",
+      "status": 200
+    },
+    "UploadSysinfoData_inject": {
+      "action": "nodes/diagnostics/UploadSysinfoData",
+      "body": "{\n\"result\": \"_ErrorInvalidInput\",\n\"error\": \"Failed to deserialize value \\\"x; touch /tmp/mx_sysinfo_pwn; #\\\" into element \\\"uploadRequestUUID\\\"\"\n}",
+      "status": 200
+    },
+    "SmartConnectConfigure_empty": {
+      "action": "nodes/smartconnect/SmartConnectConfigure",
+      "body": "{\n\"result\": \"_ErrorInvalidInput\",\n\"error\": \"Validation of element \\\"SmartConnectConfigure\\\" failed due to unexpected count (0) of child element \\\"configApSsid\\\"\"\n}",
+      "status": 200
+    },
+    "RequestSysinfoData2_normal": {
+      "action": "diagnostics/RequestSysinfoData2",
+      "body": "{\n\"result\": \"ErrorInvalidSection\"\n}",
+      "status": 200
+    },
+    "RequestSysinfoData2_inject": {
+      "action": "diagnostics/RequestSysinfoData2",
+      "body": "{\n\"result\": \"ErrorInvalidSection\"\n}",
+      "status": 200
+    },
+    "RequestSysinfoData2_string": {
+      "action": "diagnostics/RequestSysinfoData2",
+      "body": "{\n\"result\": \"_ErrorInvalidInput\",\n\"error\": \"Invalid string member value for element \\\"sections\\\"\"\n}",
+      "status": 200
+    }
+  },
+  "markers": {
+    "/home/vboxuser/mbe7000-run-rootfs/tmp/mx_backhaul_pwn": false,
+    "/home/vboxuser/mbe7000-run-rootfs/tmp/mx_wired_pwn": false,
+    "/home/vboxuser/mbe7000-run-rootfs/tmp/mx_blink_pwn": false,
+    "/home/vboxuser/mbe7000-run-rootfs/tmp/mx_onboard_pwn": false,
+    "/home/vboxuser/mbe7000-run-rootfs/tmp/mx_sysinfo_pwn": false,
+    "/home/vboxuser/mbe7000-run-rootfs/tmp/mx_rsi_pwn": false,
+    "/home/vboxuser/mbe7000-run-rootfs/tmp/mx_rsi2_pwn": false
+  }
+}

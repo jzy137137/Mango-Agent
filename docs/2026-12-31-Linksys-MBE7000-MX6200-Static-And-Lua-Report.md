@@ -24,6 +24,7 @@
    - 未认证请求 → `_ErrorUnauthorized`；所有注入 marker 文件均不存在；
    - 因此 **CVE-2026-155219 的公开字符串命令注入 PoC 在本轮 MBE7000/MX6200 1.0.14 上未复现**，HDK schema 强制 `delayTimer` 为整数。该结果不计为 dynamic RCE positive。
    - 额外非破坏性探测：`BTSelfDisconnect`、`ClientDeauth` 正常输入可用，字符串/注入输入被 schema 拒绝；`UploadSysinfoData`、`StartWiredBlinkingNode` 注入也被拒绝；无 marker。
+   - **22 条 Lua 候选均完成 action 映射与 disposition**：10 条 schema 拒绝、3 条 shellEscape 安全、1 条 sysinfo 白名单、2 条 master-mode 阻断、1 条 CVE schema 阻断、5 条破坏性动作未运行；没有新增命令注入确认（见 4.5 节）。
 4. **CVE 对照**：
    - NVD：`CVE-2026-155219` 影响 Linksys LN1400、MBE7000、MX6200 **1.0.14**，函数 `stopBlinkingNodeLed`，参数 `delayTimer`，导致 OS command injection；
    - 该 Lua 候选在 MBE7000/MX6200 的静态扫描中存在，但动态上被 schema 限制，未复现为 RCE；
@@ -151,26 +152,46 @@ MX6200 认证 bootstrap 注意点：
 |---|---|---|
 | `nodes/bluetooth/BTSelfDisconnect` / `duration` | 整数 1 → `OK` | 字符串 → `_ErrorInvalidInput`（Invalid string member value） |
 | `wirelessap/ClientDeauth` / `macAddress` | `AA:BB:CC:DD:EE:FF` → `OK` | 带 `; touch ...` → `_ErrorInvalidInput`（deserialize macAddress 失败） |
-| `nodes/diagnostics/UploadSysinfoData` / `uploadRequestUUID` | 未测试正常路径（受 WAN 状态影响） | 带 `; touch ...` → `_ErrorInvalidInput` |
-| `nodes/setup/StartWiredBlinkingNode` / `deviceID` | 未测试正常路径（需存在匹配的待配置节点） | 带 `; touch ...` → `_ErrorInvalidInput` |
+| `nodes/diagnostics/UploadSysinfoData` / `uploadRequestUUID` | `ErrorNoWANConnection` | 带 `; touch ...` → `_ErrorInvalidInput` |
+| `nodes/setup/StartWiredBlinkingNode` / `deviceID` | `ErrorDeviceNotInMasterMode` | 带 `; touch ...` → `_ErrorInvalidInput` |
+| `nodes/diagnostics/RefreshSlaveBackhaulData` / `deviceUUID` | `ErrorDeviceNotInMasterMode` | `_ErrorInvalidInput` |
+| `nodes/diagnostics/GetBackhaulInfo` / `GetBackhaulInfo2` | `ErrorDeviceNotInMasterMode` | —（无输入） |
+| `diagnostics/RequestSysinfoData2` / `sections` | 最小运行时 `supportedSysinfoSections=[]` → `ErrorInvalidSection` | 注入元素 → `ErrorInvalidSection`；字符串 `sections` → `_ErrorInvalidInput` |
+| `nodes/smartconnect/GetOnboardingStatus` / `deviceID` | 缺字段 → `_ErrorInvalidInput` | `_ErrorInvalidInput` |
+| `nodes/smartconnect/SmartConnectConfigure` | 正常请求未做完整模式测试 | `configApSsid`/`srpLogin`/`srpPassword` 注入后返回 `OK`（WANInterruption），无 marker；源码使用 `util.shellEscape` |
 
-两个目标均未产生 marker 文件；字符串输入同样在 schema 层被拦截。`BTSelfDisconnect`、`ClientDeauth` 等正常路径可执行，并未出现新的命令注入确认。
+两个目标均未产生 marker 文件；字符串输入同样在 schema 层被拦截。`BTSelfDisconnect`、`ClientDeauth`、`StartBlinkingNodeLed`（空 body）等正常路径可执行，并未出现新的命令注入确认。
 
 额外带 WAN 校验的 `UploadSysinfoData` 在最小运行时通常先返回 `ErrorNoWANConnection`，因此即使 schema 通过也不能据此确认 sink 可达；本轮未伪造 WAN 状态。
+补充 action 原始输出：[jnap-extra-actions.json](evidence/2026-12-31-linksys-mbe7000-mx6200-static/jnap-extra-actions.json)、[jnap-smartconnect-probe.json](evidence/2026-12-31-linksys-mbe7000-mx6200-static/jnap-smartconnect-probe.json)。
 
 ### 4.4 边界
 
-- 本轮只对选定 action 做了动态验证，**没有穷尽 22 个 Lua 候选**；`restoreFactoryDefaults`、`reboot` 等破坏性 action 未测试；
+- 22 条 Lua 候选均已完成 action 映射和 disposition（4.5 节）；`restoreFactoryDefaults`、`restorePreviousFirmware`、`reboot` 等 5 个破坏性动作未运行；
 - 没有真实无线/蓝牙、WAN、backhaul 或云服务，未完整执行启动脚本；
 - `GetDeviceInfo` 等输出为空字段，最小 syscfg/utstate 与真实设备启动后的状态不同；
-- 因此 Linksys 两个目标在本轮**没有动态 RCE positive**；它们是“静态候选 → 动态 schema/认证验证”的结果，不是完整动态覆盖结论。
+- 因此 Linksys 两个目标在本轮**没有动态 RCE positive**；它们是“静态候选 → 动态 schema/认证/白名单验证”的结果，不包含破坏性动作或真实 master/WAN 状态下的验证。
+
+### 4.5 22 条 Lua 候选 disposition
+
+完整逐条映射见 [lua-candidate-disposition.json](evidence/2026-12-31-linksys-mbe7000-mx6200-static/lua-candidate-disposition.json)：
+
+| disposition | 数量 | 说明 |
+|---|---:|---|
+| `dynamic_schema_reject` | 10 | 字符串/UUID 注入被 HDK schema 拒绝，无 marker |
+| `dynamic_shell_escape_safe` | 3 | `SmartConnectConfigure` 四字段注入返回 `OK`，无 marker；源码对四字段使用 `util.shellEscape` |
+| `dynamic_schema_whitelist` | 1 | `RequestSysinfoData2`；sections 需在白名单，最小运行时白名单为空，注入无效 |
+| `dynamic_mode_blocked` | 2 | backhaul/discover 路径在最小运行时返回 `ErrorDeviceNotInMasterMode` |
+| `cve_schema_blocked` | 1 | `StopBlinkingNodeLed`；整数 `delayTimer` 可用，字符串注入被 schema 拒绝（CVE-2026-155219 未复现） |
+| `not_run_destructive` | 5 | `core/Reboot2`、`core/FactoryReset/FactoryReset2`、`diagnostics/RestorePreviousFirmware` 等，主动跳过 |
+
+合计 22/22 条候选已有 action 映射；没有新增已确认的命令注入/RCE。
 
 ## 5. 剩余缺口与后续
 
-1. **Lua/JNAP 动态映射**：建立 Lua 候选 → JNAP action → 输入 schema 的映射；对非破坏性候选补齐动态队列，避免仅靠源码 grep 判断。
+1. **破坏性/状态依赖路径**：`core/Reboot2`、`core/FactoryReset/FactoryReset2`、`diagnostics/RestorePreviousFirmware` 未运行；`UploadSysinfoData`、backhaul、discover 等依赖 WAN/master 状态，需受控状态或真实设备重测。
 2. **C 静态缺口**：`jnap` 的 `sub_11B3C`/`sub_11A90` 等含危险 sink 但 0 chains，需要调查反编译参数、间接调用和函数边界，避免误以为“没有候选就没有漏洞”。
-3. **带状态路径**：`UploadSysinfoData` 等依赖 WAN/master 状态的 action，需要更完整运行时或受控状态构造后重测。
-4. **工具增强**：把 Lua 候选与 JNAP action 路由/动态 queue 接入统一报告；保留 schema 拒绝与未验证的区别。
+3. **工具增强**：把 22 条候选的 action 映射/disposition 接入统一报告；保留 schema 拒绝、白名单、模式阻断和破坏性未测的区别。
 
 ## 6. 证据文件
 
@@ -180,6 +201,9 @@ MX6200 认证 bootstrap 注意点：
   - [MBE7000 JNAP 完整证据](evidence/2026-12-31-linksys-mbe7000-mx6200-static/mbe7000-jnap-full-evidence.json)
   - [MX6200 JNAP CVE 证据](evidence/2026-12-31-linksys-mbe7000-mx6200-static/mx6200-jnap-cve-dynamic-evidence.json)
   - [MX6200 JNAP 额外候选](evidence/2026-12-31-linksys-mbe7000-mx6200-static/mx6200-jnap-extra-candidates.json)
+  - [MBE7000 剩余 action 探测](evidence/2026-12-31-linksys-mbe7000-mx6200-static/jnap-extra-actions.json)
+  - [SmartConnectConfigure 注入探测](evidence/2026-12-31-linksys-mbe7000-mx6200-static/jnap-smartconnect-probe.json)
+  - [22 条 Lua 候选 disposition](evidence/2026-12-31-linksys-mbe7000-mx6200-static/lua-candidate-disposition.json)
   - [JNAP 运行时与复现说明](evidence/2026-12-31-linksys-mbe7000-mx6200-static/jnap-runtime-notes.md)
 - MBE7000 multi-scan：
   - [jnap](evidence/2026-12-31-linksys-mbe7000-mx6200-static/mbe7000-multi-scan-jnap.json)

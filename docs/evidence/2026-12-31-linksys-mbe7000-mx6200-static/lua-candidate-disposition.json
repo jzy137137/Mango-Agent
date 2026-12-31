@@ -1,0 +1,399 @@
+{
+  "schema": "mango-linksys-lua-candidate-disposition/1",
+  "target": "Linksys MBE7000 1.0.14.216607",
+  "note": "All 22 Lua script candidates from the lua_script_scan / multi_scanner --classes lua output, mapped to JNAP actions and dynamic disposition. Destructive actions were intentionally skipped. No candidates were confirmed as command injection on MBE7000/MX6200 1.0.14.",
+  "counts": {
+    "dynamic_schema_reject": 10,
+    "not_run_destructive": 5,
+    "dynamic_schema_whitelist": 1,
+    "dynamic_mode_blocked": 2,
+    "cve_schema_blocked": 1,
+    "dynamic_shell_escape_safe": 3
+  },
+  "candidates": [
+    {
+      "index": 1,
+      "file": "usr/local/lib/lua/5.1/bluetooth.lua",
+      "line": 1141,
+      "function": "_M.btSelfDisconnect",
+      "sink": "os.execute",
+      "fields": [
+        "duration"
+      ],
+      "confidence": "high",
+      "action": "nodes/bluetooth/BTSelfDisconnect",
+      "status": "dynamic_schema_reject",
+      "result": "normal duration=1 -> OK; string injection -> _ErrorInvalidInput; no marker",
+      "evidence": [
+        "mbe7000-jnap-full-evidence.json",
+        "mx6200-jnap-extra-candidates.json"
+      ]
+    },
+    {
+      "index": 2,
+      "file": "usr/local/lib/lua/5.1/device.lua",
+      "line": 527,
+      "function": "_M.reboot",
+      "sink": "os.execute",
+      "fields": [
+        "deviceUUID"
+      ],
+      "confidence": "high",
+      "action": "core/Reboot2",
+      "status": "not_run_destructive",
+      "result": "deviceUUID path calls os.execute(\"pub_req_device_reboot ...\"); skipped to avoid reboot",
+      "evidence": []
+    },
+    {
+      "index": 3,
+      "file": "usr/local/lib/lua/5.1/diagnostics.lua",
+      "line": 529,
+      "function": "_M.requestSysinfoData2",
+      "sink": "io.popen",
+      "fields": [
+        "sections",
+        "uploadWhenFinished"
+      ],
+      "confidence": "review",
+      "action": "diagnostics/RequestSysinfoData2",
+      "status": "dynamic_schema_whitelist",
+      "result": "supportedSysinfoSections empty in minimal runtime; normal/injection -> ErrorInvalidSection; string sections -> _ErrorInvalidInput; no marker",
+      "evidence": [
+        "jnap-extra-actions.json"
+      ]
+    },
+    {
+      "index": 4,
+      "file": "usr/local/lib/lua/5.1/nodes_diagnostics.lua",
+      "line": 50,
+      "function": "_M.uploadSysinfoData",
+      "sink": "os.execute",
+      "fields": [
+        "uploadRequestUUID"
+      ],
+      "confidence": "high",
+      "action": "nodes/diagnostics/UploadSysinfoData",
+      "status": "dynamic_schema_reject",
+      "result": "normal -> ErrorNoWANConnection; uploadRequestUUID injection -> _ErrorInvalidInput; no marker",
+      "evidence": [
+        "mbe7000-jnap-full-evidence.json",
+        "jnap-extra-actions.json"
+      ]
+    },
+    {
+      "index": 5,
+      "file": "usr/local/lib/lua/5.1/nodes_diagnostics.lua",
+      "line": 66,
+      "function": "_M.getBackhaulDeviceInfo",
+      "sink": "io.popen",
+      "fields": [
+        "uploadRequestUUID"
+      ],
+      "confidence": "high",
+      "action": "nodes/diagnostics/GetBackhaulInfo / GetBackhaulInfo2",
+      "status": "dynamic_mode_blocked",
+      "result": "both -> ErrorDeviceNotInMasterMode; no attacker-controlled input path reached",
+      "evidence": [
+        "jnap-extra-actions.json"
+      ]
+    },
+    {
+      "index": 6,
+      "file": "usr/local/lib/lua/5.1/nodes_diagnostics.lua",
+      "line": 262,
+      "function": "_M.refreshSlaveBackhaulData",
+      "sink": "io.popen",
+      "fields": [
+        "deviceUUID"
+      ],
+      "confidence": "high",
+      "action": "nodes/diagnostics/RefreshSlaveBackhaulData",
+      "status": "dynamic_schema_reject",
+      "result": "empty -> ErrorDeviceNotInMasterMode; deviceUUID injection -> _ErrorInvalidInput; no marker",
+      "evidence": [
+        "jnap-extra-actions.json"
+      ]
+    },
+    {
+      "index": 7,
+      "file": "usr/local/lib/lua/5.1/nodes_diagnostics.lua",
+      "line": 268,
+      "function": "_M.refreshSlaveBackhaulData",
+      "sink": "os.execute",
+      "fields": [
+        "deviceUUID"
+      ],
+      "confidence": "high",
+      "action": "nodes/diagnostics/RefreshSlaveBackhaulData",
+      "status": "dynamic_schema_reject",
+      "result": "empty -> ErrorDeviceNotInMasterMode; deviceUUID injection -> _ErrorInvalidInput; no marker",
+      "evidence": [
+        "jnap-extra-actions.json"
+      ]
+    },
+    {
+      "index": 8,
+      "file": "usr/local/lib/lua/5.1/platform.lua",
+      "line": 1637,
+      "function": "_M.restoreFactoryDefaults",
+      "sink": "os.execute",
+      "fields": [
+        "deviceUUID"
+      ],
+      "confidence": "high",
+      "action": "core/FactoryReset / FactoryReset2",
+      "status": "not_run_destructive",
+      "result": "factory-reset path; skipped to avoid destructive state change",
+      "evidence": []
+    },
+    {
+      "index": 9,
+      "file": "usr/local/lib/lua/5.1/platform.lua",
+      "line": 1641,
+      "function": "_M.restoreFactoryDefaults",
+      "sink": "os.execute",
+      "fields": [
+        "deviceUUID"
+      ],
+      "confidence": "high",
+      "action": "core/FactoryReset / FactoryReset2",
+      "status": "not_run_destructive",
+      "result": "factory-reset path; skipped to avoid destructive state change",
+      "evidence": []
+    },
+    {
+      "index": 10,
+      "file": "usr/local/lib/lua/5.1/platform.lua",
+      "line": 1644,
+      "function": "_M.restoreFactoryDefaults",
+      "sink": "os.execute",
+      "fields": [
+        "deviceUUID"
+      ],
+      "confidence": "high",
+      "action": "core/FactoryReset / FactoryReset2",
+      "status": "not_run_destructive",
+      "result": "factory-reset path; skipped to avoid destructive state change",
+      "evidence": []
+    },
+    {
+      "index": 11,
+      "file": "usr/local/lib/lua/5.1/platform.lua",
+      "line": 1653,
+      "function": "_M.restorePreviousFirmware",
+      "sink": "os.execute",
+      "fields": [
+        "deviceUUID"
+      ],
+      "confidence": "high",
+      "action": "diagnostics/RestorePreviousFirmware",
+      "status": "not_run_destructive",
+      "result": "firmware rollback path; skipped",
+      "evidence": []
+    },
+    {
+      "index": 12,
+      "file": "usr/local/lib/lua/5.1/setup.lua",
+      "line": 458,
+      "function": "_M.startWiredBlinkingNode",
+      "sink": "os.execute",
+      "fields": [
+        "macAddress",
+        "deviceID"
+      ],
+      "confidence": "review",
+      "action": "nodes/setup/StartWiredBlinkingNode",
+      "status": "dynamic_schema_reject",
+      "result": "deviceID injection -> _ErrorInvalidInput; normal -> ErrorDeviceNotInMasterMode; no marker",
+      "evidence": [
+        "mbe7000-jnap-full-evidence.json",
+        "jnap-extra-actions.json"
+      ]
+    },
+    {
+      "index": 13,
+      "file": "usr/local/lib/lua/5.1/setup.lua",
+      "line": 496,
+      "function": "_M.startBlinkingNodeLed",
+      "sink": "os.execute",
+      "fields": [
+        "deviceID"
+      ],
+      "confidence": "high",
+      "action": "nodes/setup/StartBlinkingNodeLed",
+      "status": "dynamic_schema_reject",
+      "result": "empty -> OK; deviceID injection -> _ErrorInvalidInput; delayTimer -> unexpected member; no marker",
+      "evidence": [
+        "mbe7000-jnap-full-evidence.json",
+        "jnap-extra-actions.json"
+      ]
+    },
+    {
+      "index": 14,
+      "file": "usr/local/lib/lua/5.1/setup.lua",
+      "line": 506,
+      "function": "_M.startBlinkingNodeLed",
+      "sink": "os.execute",
+      "fields": [
+        "deviceID"
+      ],
+      "confidence": "high",
+      "action": "nodes/setup/StartBlinkingNodeLed",
+      "status": "dynamic_schema_reject",
+      "result": "empty -> OK; deviceID injection -> _ErrorInvalidInput; delayTimer -> unexpected member; no marker",
+      "evidence": [
+        "mbe7000-jnap-full-evidence.json",
+        "jnap-extra-actions.json"
+      ]
+    },
+    {
+      "index": 15,
+      "file": "usr/local/lib/lua/5.1/setup.lua",
+      "line": 516,
+      "function": "_M.startBlinkingNodeLed",
+      "sink": "os.execute",
+      "fields": [
+        "deviceID"
+      ],
+      "confidence": "high",
+      "action": "nodes/setup/StartBlinkingNodeLed",
+      "status": "dynamic_schema_reject",
+      "result": "empty -> OK; deviceID injection -> _ErrorInvalidInput; delayTimer -> unexpected member; no marker",
+      "evidence": [
+        "mbe7000-jnap-full-evidence.json",
+        "jnap-extra-actions.json"
+      ]
+    },
+    {
+      "index": 16,
+      "file": "usr/local/lib/lua/5.1/setup.lua",
+      "line": 535,
+      "function": "_M.stopBlinkingNodeLed",
+      "sink": "os.execute",
+      "fields": [
+        "delayTimer"
+      ],
+      "confidence": "high",
+      "action": "nodes/setup/StopBlinkingNodeLed",
+      "status": "cve_schema_blocked",
+      "result": "integer delayTimer 0/1 -> OK; string/injection -> _ErrorInvalidInput; unauth -> _ErrorUnauthorized; markers absent; CVE-2026-155219 string PoC not reproduced",
+      "evidence": [
+        "mbe7000-jnap-full-evidence.json",
+        "mx6200-jnap-cve-dynamic-evidence.json"
+      ]
+    },
+    {
+      "index": 17,
+      "file": "usr/local/lib/lua/5.1/setup.lua",
+      "line": 552,
+      "function": "_M.startDiscoverUnconfiguredWirelessNodes",
+      "sink": "os.execute",
+      "fields": [
+        "delayTimer"
+      ],
+      "confidence": "high",
+      "action": "nodes/setup/StartDiscoverUnconfiguredWirelessNodes",
+      "status": "dynamic_mode_blocked",
+      "result": "empty body -> ErrorDeviceNotInMasterMode; candidate field delayTimer not read by handler",
+      "evidence": [
+        "jnap-extra-actions.json"
+      ]
+    },
+    {
+      "index": 18,
+      "file": "usr/local/lib/lua/5.1/smartconnect.lua",
+      "line": 571,
+      "function": "_M.smartConnectConfigure",
+      "sink": "os.execute",
+      "fields": [
+        "configApPassphrase",
+        "configApSsid",
+        "srpLogin",
+        "srpPassword"
+      ],
+      "confidence": "review",
+      "action": "nodes/smartconnect/SmartConnectConfigure",
+      "status": "dynamic_shell_escape_safe",
+      "result": "injection in configApSsid/srpLogin/srpPassword with valid passphrase returned OK (WANInterruption side effect); no marker; source applies util.shellEscape to all four fields",
+      "evidence": [
+        "jnap-smartconnect-probe.json"
+      ]
+    },
+    {
+      "index": 19,
+      "file": "usr/local/lib/lua/5.1/smartconnect.lua",
+      "line": 582,
+      "function": "_M.smartConnectConfigure",
+      "sink": "os.execute",
+      "fields": [
+        "configApSsid",
+        "configApPassphrase",
+        "srpLogin",
+        "srpPassword"
+      ],
+      "confidence": "review",
+      "action": "nodes/smartconnect/SmartConnectConfigure",
+      "status": "dynamic_shell_escape_safe",
+      "result": "injection in configApSsid/srpLogin/srpPassword with valid passphrase returned OK (WANInterruption side effect); no marker; source applies util.shellEscape to all four fields",
+      "evidence": [
+        "jnap-smartconnect-probe.json"
+      ]
+    },
+    {
+      "index": 20,
+      "file": "usr/local/lib/lua/5.1/smartconnect.lua",
+      "line": 583,
+      "function": "_M.smartConnectConfigure",
+      "sink": "os.execute",
+      "fields": [
+        "configApSsid",
+        "configApPassphrase",
+        "srpLogin",
+        "srpPassword"
+      ],
+      "confidence": "review",
+      "action": "nodes/smartconnect/SmartConnectConfigure",
+      "status": "dynamic_shell_escape_safe",
+      "result": "injection in configApSsid/srpLogin/srpPassword with valid passphrase returned OK (WANInterruption side effect); no marker; source applies util.shellEscape to all four fields",
+      "evidence": [
+        "jnap-smartconnect-probe.json"
+      ]
+    },
+    {
+      "index": 21,
+      "file": "usr/local/lib/lua/5.1/smartconnect.lua",
+      "line": 618,
+      "function": "_M.getOnboardingStatus",
+      "sink": "io.popen",
+      "fields": [
+        "deviceID"
+      ],
+      "confidence": "high",
+      "action": "nodes/smartconnect/GetOnboardingStatus",
+      "status": "dynamic_schema_reject",
+      "result": "empty body -> _ErrorInvalidInput missing deviceID; deviceID injection -> _ErrorInvalidInput; no marker",
+      "evidence": [
+        "jnap-extra-actions.json"
+      ]
+    },
+    {
+      "index": 22,
+      "file": "usr/local/lib/lua/5.1/wirelessap.lua",
+      "line": 1944,
+      "function": "_M.clientDeauth",
+      "sink": "os.execute",
+      "fields": [
+        "isMLOEnabled",
+        "macAddress"
+      ],
+      "confidence": "review",
+      "action": "wirelessap/ClientDeauth",
+      "status": "dynamic_schema_reject",
+      "result": "normal macAddress -> OK; injection -> _ErrorInvalidInput; no marker",
+      "evidence": [
+        "mbe7000-jnap-full-evidence.json",
+        "mx6200-jnap-extra-candidates.json"
+      ]
+    }
+  ]
+}
