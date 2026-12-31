@@ -2,7 +2,7 @@
 
 日期：2026-12-31
 
-本次目标：验证“工具 + DeepSeek API”能否从**固件解包**开始，经过静态 Study、CVE 映射、模型生成 probe、**accepted adapter 自动发现**、VM 动态验证，独立产出有证据的结论。结论：**pilot 跑通；accepted adapter 自动发现已接入；静态和动态证据完整；IDA MCP 仍作为人工前置条件，VM sudo/运行资产仍需预先准备。**
+本次目标：验证“工具 + DeepSeek API”能否从**固件解包**开始，经过静态 Study、CVE 映射、模型生成 probe、**accepted adapter 自动发现**、VM 动态验证，独立产出有证据的结论。结论：**pilot 跑通；accepted adapter 自动发现已接入；堆溢出崩溃与命令注入 marker 两种路径均验证；IDA MCP 仍作为人工前置条件，VM sudo/运行资产仍需预先准备。**
 
 ## 1. 新增入口和工具
 
@@ -110,3 +110,22 @@ python -X utf8 agent.py --config config.json autopilot `
 2. 扩展到多 CVE / 多候选；无链函数走 `model_fallback`，验证模型回退在真实固件上的产出。
 3. 再试一个没有现成 support/runtime profile 的固件，验证纯 discovery + repair 的 adapter 发现。
 4. 把 TEW818、Linksys MBE7000/MX6200 加入同一 pilot，比较自动化完成率、人工介入次数和耗时。
+
+## 7. 附加测试：CVE-2026-12807（命令注入 marker 路径）
+
+为验证不同漏洞类型，复用已解包的 Edimax rootfs 再跑一次，仍然不提供 `--adapter`：
+
+- CVE：`CVE-2026-12807` → `setWAN` @ `0x46a9dc`，`/goform/setWAN`，参数
+  `pppUserName/pptpUserName/L2TPUserName`，类型 command injection。
+- 静态 Study：`keep`，27 条链，2 条 dynamic queue，6 次模型请求。
+- adapter 自动发现：`edimax_boa_webs_bootstrap_http`，1 轮、1.8s、accepted。
+- 模型 probe：`POST /goform/setWAN`，`wanMode=2&pppUserName={payload}`；
+  payload 为 `$(touch${IFS}/tmp/edimax_cve_2026_12807_marker)`；
+  control 为 `wanMode=2&pppUserName=safe_control_user`；expected=marker。
+- 动态验证：3/3 trigger 创建 marker，control 正常，判定 **`dynamic_marker_confirmed`**。
+
+证据：
+- [CVE-2026-12807 result.json](evidence/2026-12-31-autopilot-edimax-cve12807/result.json)
+- [CVE-2026-12807 report.md](evidence/2026-12-31-autopilot-edimax-cve12807/report.md)
+- [CVE-2026-12807 probe.json](evidence/2026-12-31-autopilot-edimax-cve12807/probe.json)
+- [CVE-2026-12807 dynamic results](evidence/2026-12-31-autopilot-edimax-cve12807/dynamic/results.json)

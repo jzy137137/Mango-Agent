@@ -1,0 +1,142 @@
+{
+  "name": "edimax_boa_webs_bootstrap_http",
+  "goal": "Start Boa/webs on 127.0.0.1:80 with required runtime directories and mtdblock assets, then reach an authenticated GET / using admin:1234.",
+  "probe": [
+    {
+      "name": "http_get_root_authenticated",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "host": "127.0.0.1",
+        "headers": {},
+        "body": "",
+        "auth": "admin:1234"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "bootstrap_and_reach_webs",
+      "description": "Create Boa runtime directories, install /etc from etc.tmp, copy mtdblock host assets, install mipsel qemu static, start /bin/webs, wait for port 80, and make an authenticated GET / request.",
+      "preconditions": [
+        "Rootfs contains bin/webs and etc.tmp/init.d/rcS.",
+        "Host mtdblock assets are available at the runtime profile paths."
+      ],
+      "effect": "Boa webs service is started and an authenticated request to / is attempted.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/etc.tmp",
+            "dst": "/etc"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+            "dst": "/dev/mtdblock0"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+            "dst": "/dev/mtdblock3"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+            "dst": "/dev/mtdblock6"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+            "dst": "/dev/mtdblock7"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-mipsel-static",
+            "dst": "/qemu-mipsel-static"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/webs"
+            ]
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {},
+            "body": "",
+            "auth": "admin:1234"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/webs",
+        "etc.tmp/init.d/rcS",
+        "etc.tmp/boa/boa.conf",
+        "web/index1.asp",
+        "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+        "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+        "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+        "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7"
+      ]
+    }
+  ],
+  "other": {},
+  "acceptance": [
+    {
+      "kind": "http_last_status",
+      "status": 200
+    }
+  ]
+}

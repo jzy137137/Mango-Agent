@@ -1,0 +1,642 @@
+{
+  "status": "accepted",
+  "rounds": 1,
+  "elapsed_s": 1.8,
+  "adapter": {
+    "name": "edimax_boa_webs_bootstrap_http",
+    "goal": "Start Boa/webs on 127.0.0.1:80 with required runtime directories and mtdblock assets, then reach an authenticated GET / using admin:1234.",
+    "probe": [
+      {
+        "name": "http_get_root_authenticated",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "host": "127.0.0.1",
+          "headers": {},
+          "body": "",
+          "auth": "admin:1234"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "bootstrap_and_reach_webs",
+        "description": "Create Boa runtime directories, install /etc from etc.tmp, copy mtdblock host assets, install mipsel qemu static, start /bin/webs, wait for port 80, and make an authenticated GET / request.",
+        "preconditions": [
+          "Rootfs contains bin/webs and etc.tmp/init.d/rcS.",
+          "Host mtdblock assets are available at the runtime profile paths."
+        ],
+        "effect": "Boa webs service is started and an authenticated request to / is attempted.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc.tmp",
+              "dst": "/etc"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+              "dst": "/dev/mtdblock0"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+              "dst": "/dev/mtdblock3"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+              "dst": "/dev/mtdblock6"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+              "dst": "/dev/mtdblock7"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/webs"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1"
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "127.0.0.1",
+              "headers": {},
+              "body": "",
+              "auth": "admin:1234"
+            }
+          }
+        ],
+        "evidence": [
+          "bin/webs",
+          "etc.tmp/init.d/rcS",
+          "etc.tmp/boa/boa.conf",
+          "web/index1.asp",
+          "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+          "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+          "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+          "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7"
+        ]
+      }
+    ],
+    "other": {},
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "edimax_boa_webs_bootstrap_http",
+        "goal": "Start Boa/webs on 127.0.0.1:80 with required runtime directories and mtdblock assets, then reach an authenticated GET / using admin:1234.",
+        "probe": [
+          {
+            "name": "http_get_root_authenticated",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "127.0.0.1",
+              "headers": {},
+              "body": "",
+              "auth": "admin:1234"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "bootstrap_and_reach_webs",
+            "description": "Create Boa runtime directories, install /etc from etc.tmp, copy mtdblock host assets, install mipsel qemu static, start /bin/webs, wait for port 80, and make an authenticated GET / request.",
+            "preconditions": [
+              "Rootfs contains bin/webs and etc.tmp/init.d/rcS.",
+              "Host mtdblock assets are available at the runtime profile paths."
+            ],
+            "effect": "Boa webs service is started and an authenticated request to / is attempted.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/etc.tmp",
+                  "dst": "/etc"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+                  "dst": "/dev/mtdblock0"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+                  "dst": "/dev/mtdblock3"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+                  "dst": "/dev/mtdblock6"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+                  "dst": "/dev/mtdblock7"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-mipsel-static",
+                  "dst": "/qemu-mipsel-static"
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/webs"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1"
+                }
+              },
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "host": "127.0.0.1",
+                  "headers": {},
+                  "body": "",
+                  "auth": "admin:1234"
+                }
+              }
+            ],
+            "evidence": [
+              "bin/webs",
+              "etc.tmp/init.d/rcS",
+              "etc.tmp/boa/boa.conf",
+              "web/index1.asp",
+              "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+              "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+              "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+              "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "accepted",
+        "elapsed_s": 0.7,
+        "actions": 1,
+        "history": [
+          {
+            "action_index": 0,
+            "action": "bootstrap_and_reach_webs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_and_reach_webs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_and_reach_webs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_and_reach_webs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_and_reach_webs",
+            "step_index": 4,
+            "step": {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/etc.tmp",
+                "dst": "/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/etc.tmp",
+              "dst": "/etc",
+              "files_after": 272
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_and_reach_webs",
+            "step_index": 5,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+                "dst": "/dev/mtdblock0"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+              "dst": "/dev/mtdblock0"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_and_reach_webs",
+            "step_index": 6,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+                "dst": "/dev/mtdblock3"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+              "dst": "/dev/mtdblock3"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_and_reach_webs",
+            "step_index": 7,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+                "dst": "/dev/mtdblock6"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+              "dst": "/dev/mtdblock6"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_and_reach_webs",
+            "step_index": 8,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+                "dst": "/dev/mtdblock7"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+              "dst": "/dev/mtdblock7"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_and_reach_webs",
+            "step_index": 9,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-mipsel-static",
+                "dst": "/qemu-mipsel-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_and_reach_webs",
+            "step_index": 10,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/bin/webs"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 70412,
+              "returncode": 0,
+              "daemonized": true,
+              "output": "boa: server version Boa/0.94.14rc21\nboa: server built Apr  6 2022 at 16:11:50.\nboa: starting server pid=70414, port 80\n"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_and_reach_webs",
+            "step_index": 11,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "127.0.0.1"
+              }
+            },
+            "result": {
+              "ok": true,
+              "host": "127.0.0.1",
+              "port": 80
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_and_reach_webs",
+            "step_index": 12,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "host": "127.0.0.1",
+                "headers": {},
+                "body": "",
+                "auth": "admin:1234"
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> \n<html>\n<head>\n<script type=\"text/javascript\" src=\"/file/jquery-1.7.1.min.js?time=202204061609\"></script>\n<script type=\"text/javascript\" src=\"/file/javascript.js?time=202204061609\"></script>\n<!--<link rel=\"stylesheet\" href=\"/set.css?time=202204061609\">-->\n<script type=\"text/javascript\" src=\"/file/multilanguage.var?time=202204061609\"></script>\n<meta http-equiv=\"content-type\" content=\"text/html; charset=utf-8\">\n<meta http-equiv=\"Pragma\" content=\"no-cache\">\n<meta http-equiv=\"cache-control\" content=\"no-cache\">\n<meta http-equiv=\"cache-control\" content=\"no-store\">\n<meta http-equiv=\"Expires\" content=\"-1\">\n<title>EDIMAX Technology</title>\n</head>\n<script>\nvar ipaddr=\"192.168.2.1\";\nvar x = /\\b\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\b/\nvar wizMode = 0;\nvar iqsetup_finish = 0;\nif(iqsetup_finish == 0){\nif( (x.test(location.hostname)) && (location.hostname == ipaddr) ) //if user use DUT IP login DUT, pass iqsetup\nwindow.location.replace(\"/index.asp\");\nelse\nwindow.location.replace(\"/aIndex.asp\");\n}\nelse{\nwindow.location.replace(\"/index.asp\");\n}\n</script>\n<body bgcolor=\"#FFFFFF\" text=\"#000000\" >\n</body>\n</html>\n",
+              "headers": {
+                "Date": "Thu, 31 Dec 2026 13:41:24 GMT",
+                "Server": "Boa/0.94.14rc21",
+                "Accept-Ranges": "bytes",
+                "Connection": "close",
+                "Content-Length": "1231",
+                "Last-Modified": "Thu, 31 Dec 2026 13:41:24 GMT",
+                "Content-Type": "text/html"
+              },
+              "redirects": [
+                {
+                  "status": 302,
+                  "location": "/index1.asp"
+                }
+              ]
+            }
+          }
+        ],
+        "acceptance": {
+          "present": true,
+          "passed": true,
+          "checks": [
+            {
+              "kind": "http_last_status",
+              "ok": true,
+              "detail": ""
+            }
+          ]
+        },
+        "runtime": {
+          "schema": "mango-runtime-snapshot/1",
+          "rootfs": "/home/vboxuser/mango-autopilot/pilot-edimax-v4/firmware/_BR6478ACV2_v1.23.bin.extracted/squashfs-root",
+          "supported": true,
+          "processes": [
+            {
+              "pid": 70414,
+              "ppid": 1,
+              "pgid": 70412,
+              "session": 70412,
+              "state": "S",
+              "name": "qemu-mipsel-sta",
+              "cmdline": [
+                "/qemu-mipsel-static",
+                "/bin/webs"
+              ],
+              "target_argv": [
+                "/bin/webs"
+              ],
+              "target_binary": "/bin/webs",
+              "binary_path": "/bin/webs",
+              "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958",
+              "start_time": 1798724483.05,
+              "start_ticks": 2581205,
+              "threads": 2,
+              "wchan": "do_select",
+              "open_files": [
+                "pipe:[338057]",
+                "/tmp/adapter-proc-_5uv1tv9.log",
+                "/tmp/adapter-proc-_5uv1tv9.log",
+                "socket:[338126]",
+                "/home/vboxuser/mango-autopilot/pilot-edimax-v4/firmware/_BR6478ACV2_v1.23.bin.extracted/squashfs-root/etc/boa/boa.passwd"
+              ],
+              "socket_inodes": [
+                "338126"
+              ]
+            }
+          ],
+          "listeners": [
+            {
+              "protocol": "tcp",
+              "address": "0.0.0.0",
+              "port": 80,
+              "state": "0A",
+              "inode": "338126",
+              "owner_pids": [
+                70414
+              ],
+              "owners": [
+                {
+                  "pid": 70414,
+                  "ppid": 1,
+                  "state": "S",
+                  "start_time": 1798724483.05,
+                  "cmdline": [
+                    "/qemu-mipsel-static",
+                    "/bin/webs"
+                  ],
+                  "target_binary": "/bin/webs",
+                  "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+                }
+              ]
+            }
+          ],
+          "mounts": [
+            {
+              "mountpoint": "/home/vboxuser/mango-autopilot/pilot-edimax-v4/firmware/_BR6478ACV2_v1.23.bin.extracted/squashfs-root/proc",
+              "fstype": "proc",
+              "source": "proc"
+            },
+            {
+              "mountpoint": "/home/vboxuser/mango-autopilot/pilot-edimax-v4/firmware/_BR6478ACV2_v1.23.bin.extracted/squashfs-root/sys",
+              "fstype": "sysfs",
+              "source": "sysfs"
+            }
+          ],
+          "children": {
+            "1": [
+              70414
+            ]
+          },
+          "blockers": [],
+          "summary": {
+            "process_count": 1,
+            "listener_count": 1,
+            "zombie_count": 0,
+            "blocker_count": 0,
+            "mount_count": 2
+          },
+          "truncated": false
+        },
+        "_remote_rc": 0
+      }
+    }
+  ],
+  "repair_history": []
+}

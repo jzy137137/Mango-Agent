@@ -886,7 +886,7 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
             'study': study,
             'probe': {
                 key: probe.get(key) for key in (
-                    'method', 'path', 'payload_kind', 'payload', 'trigger_body',
+                    'method', 'path', 'body_template', 'payload_kind', 'payload', 'trigger_body',
                     'control_body', 'markers', 'expected', 'confidence', 'reason')
             } if probe else None,
             'dynamic': dynamic,
