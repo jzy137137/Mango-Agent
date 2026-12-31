@@ -6,6 +6,7 @@ from pathlib import Path
 
 from mango.tools.firmware_agent import (
     FirmwareAgent,
+    adapter_host_port,
     allow_host_sources,
     auth_from_adapter,
     classify_dynamic,
@@ -184,6 +185,14 @@ class TestBinaryAndAdapterHelpers(unittest.TestCase):
         self.assertEqual(auth_from_adapter(string_auth_adapter), 'admin:1234')
         self.assertEqual(_host_source_allowlist(adapter), ['/home/vboxuser/fw/dev/'])
         self.assertEqual(auth_from_adapter({}), '')
+        tew_adapter = {
+            'actions': [{'steps': [
+                {'kind': 'wait_port', 'args': {'host': '192.168.10.1', 'port': 80}},
+                {'kind': 'http_request', 'args': {'host': '192.168.10.1', 'port': 80}},
+            ]}]
+        }
+        self.assertEqual(adapter_host_port(tew_adapter), ('192.168.10.1', 80))
+        self.assertEqual(adapter_host_port({}), ('127.0.0.1', 80))
 
     def test_orchestrator_can_be_constructed_without_side_effects(self):
         with tempfile.TemporaryDirectory() as temp:

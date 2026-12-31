@@ -34,6 +34,23 @@ class TestRuntimeProfiles(unittest.TestCase):
                 [x["id"] for x in detect_runtime_profiles(root)],
                 ["edimax_boa_webs"])
 
+    def test_tew818_profile_signature(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "usr/sbin").mkdir(parents=True)
+            (root / "usr/lib").mkdir(parents=True)
+            (root / "sbin").mkdir()
+            (root / "wrt54g-linux").mkdir()
+            (root / "usr/sbin/httpd").write_text("x", encoding="utf-8")
+            (root / "sbin/rc").write_text("x", encoding="utf-8")
+            (root / "usr/lib/libnvram.so").write_text("x", encoding="utf-8")
+            profiles = {x["id"]: x for x in detect_runtime_profiles(root)}
+            self.assertIn("tew818_httpd_nvram", profiles)
+            profile = profiles["tew818_httpd_nvram"]
+            self.assertTrue(profile["host_assets"])
+            self.assertIn("ensure_dummy_interface br0 192.168.10.1/24",
+                          profile["required_steps"])
+
 
 if __name__ == "__main__":
     unittest.main()

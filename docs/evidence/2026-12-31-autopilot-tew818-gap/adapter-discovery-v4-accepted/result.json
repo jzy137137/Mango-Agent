@@ -1,0 +1,329 @@
+{
+  "schema": "mango-new-firmware-pipeline/1",
+  "mode": "ssh",
+  "stage": "adapter_accepted",
+  "status": "accepted",
+  "accepted_adapter": {
+    "name": "tew818_httpd_nvram_bootstrap",
+    "goal": "Start /usr/sbin/httpd with the NVRAM shim on dummy LAN address 192.168.10.1, then reach the runtime-profile authenticated HTTP endpoints using admin:admin.",
+    "probe": [
+      {
+        "name": "httpd_port_80",
+        "kind": "wait_port",
+        "args": {
+          "host": "192.168.10.1",
+          "port": 80
+        }
+      },
+      {
+        "name": "login_cgi_lang_selection",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "host": "192.168.10.1",
+          "port": 80,
+          "path": "/login.cgi?langSelection=en",
+          "headers": {},
+          "body": "",
+          "auth": "admin:admin"
+        }
+      },
+      {
+        "name": "lan_asp_authenticated",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "host": "192.168.10.1",
+          "port": 80,
+          "path": "/lan.asp",
+          "headers": {},
+          "body": "",
+          "auth": "admin:admin"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_runtime_dependencies_and_network",
+        "description": "Create runtime directories, configure the dummy LAN interface, and place the matching ARM qemu static helper in the rootfs. The NVRAM shim assets are already present in the rootfs at /lib/libnvram_shim.so, /usr/lib/libnvram.so and /etc/nvram_defaults.txt, so no host copy is needed for them.",
+        "preconditions": [
+          "Runtime profile tew818_httpd_nvram applies to this ARM-32-little-endian firmware.",
+          "The NVRAM shim assets already exist inside the rootfs at the runtime-profile destination paths."
+        ],
+        "effect": "The rootfs has runtime directories, an ARM qemu helper, and the LAN interface required by httpd.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          },
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.10.1/24"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          }
+        ],
+        "evidence": [
+          "sbin/rc",
+          "usr/sbin/httpd",
+          "/lib/libnvram_shim.so",
+          "/usr/lib/libnvram.so",
+          "/etc/nvram_defaults.txt"
+        ]
+      },
+      {
+        "name": "start_httpd_with_nvram_shim",
+        "description": "Start the main httpd service with the NVRAM shim preloaded and wait for port 80 on the dummy LAN address.",
+        "preconditions": [
+          "The NVRAM shim and defaults are present in the rootfs.",
+          "The br0 dummy interface has address 192.168.10.1/24."
+        ],
+        "effect": "The HTTP service is launched and reachable on 192.168.10.1:80.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/httpd"
+              ],
+              "env": {
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "host": "192.168.10.1",
+              "port": 80
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "sbin/rc",
+          "/lib/libnvram_shim.so",
+          "usr/lib/libnvram.so"
+        ]
+      },
+      {
+        "name": "perform_authenticated_http_requests",
+        "description": "Execute the runtime-profile authenticated requests against the TEW818 HTTP service.",
+        "preconditions": [
+          "httpd is listening on 192.168.10.1:80.",
+          "The runtime profile supplies admin:admin as the authenticated request credential."
+        ],
+        "effect": "The authenticated login/lang-selection endpoint and /lan.asp are requested.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "host": "192.168.10.1",
+              "port": 80,
+              "path": "/login.cgi?langSelection=en",
+              "headers": {},
+              "body": "",
+              "auth": "admin:admin"
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "host": "192.168.10.1",
+              "port": 80,
+              "path": "/lan.asp",
+              "headers": {},
+              "body": "",
+              "auth": "admin:admin"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/httpd",
+          "www/login.asp",
+          "sbin/rc"
+        ]
+      }
+    ],
+    "other": {
+      "other": {},
+      "acceptance": [
+        {
+          "kind": "http_last_status",
+          "status": 200
+        },
+        {
+          "kind": "http_last_body_not_contains",
+          "text": "login.cgi?langSelection=en"
+        }
+      ]
+    },
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      },
+      {
+        "kind": "http_last_body_not_contains",
+        "text": "login.cgi?langSelection=en"
+      }
+    ]
+  },
+  "accepted_adapter_path": "D:\\chatgpt\\mango-agent\\runs\\adapter-discovery-tew818-v4\\accepted-adapter.json",
+  "runtime_repair": {
+    "status": "accepted",
+    "rounds": 2,
+    "elapsed_s": 34.5
+  },
+  "init_runtime_probe": {
+    "schema": "mango-init-runtime/1",
+    "status": "observed",
+    "mode": "primary-init",
+    "source": "sbin/init",
+    "warnings": [],
+    "started_steps": 1,
+    "failed_steps": 0,
+    "cleanup": "terminated",
+    "elapsed_s": 22.8,
+    "steps": [
+      {
+        "index": 0,
+        "kind": "init_daemon",
+        "source": "primary-init",
+        "argv": [
+          "/sbin/init"
+        ],
+        "command": null,
+        "script": null,
+        "executor_status": "step_failed",
+        "executor_error": null,
+        "direct_process": {
+          "pid": 72260,
+          "alive": false,
+          "returncode": 22,
+          "log_tail": ""
+        },
+        "new_pids": [],
+        "new_listeners": []
+      }
+    ],
+    "processes": [],
+    "listeners": [],
+    "blockers": [
+      {
+        "kind": "wait_timeout",
+        "resource": "tcp:192.168.10.1:80",
+        "evidence": "init runtime wait not satisfied after 20.2s (40 polls)",
+        "source": "wait",
+        "layer": "runtime",
+        "tier_hint": "A",
+        "roadblock": null,
+        "requires_tier_b": false
+      }
+    ],
+    "blocker_summary": {
+      "total": 1,
+      "by_layer": {
+        "runtime": 1
+      },
+      "by_tier": {
+        "A": 1
+      },
+      "requires_tier_b": 0,
+      "by_kind": {
+        "wait_timeout": 1
+      }
+    },
+    "intervention_candidates": [],
+    "mounts": [
+      {
+        "mountpoint": "/home/vboxuser/tew818-run-rootfs/proc",
+        "fstype": "proc"
+      },
+      {
+        "mountpoint": "/home/vboxuser/tew818-run-rootfs/sys",
+        "fstype": "sysfs"
+      }
+    ],
+    "summary": {
+      "process_count": 0,
+      "listener_count": 0,
+      "zombie_count": 0,
+      "blocker_count": 0,
+      "mount_count": 2
+    },
+    "mount_cleanup": [
+      {
+        "mountpoint": "/home/vboxuser/tew818-run-rootfs/proc",
+        "released": true
+      },
+      {
+        "mountpoint": "/home/vboxuser/tew818-run-rootfs/sys",
+        "released": true
+      }
+    ],
+    "snapshot": {
+      "created": true,
+      "restored": true,
+      "path": "/tmp/mango-init-snapshot-v2qvzxh2/rootfs.snapshot"
+    },
+    "wait": {
+      "schema": "mango-init-wait/1",
+      "requested": true,
+      "satisfied": false,
+      "match": "any",
+      "conditions": [
+        {
+          "kind": "port",
+          "port": 80,
+          "host": "192.168.10.1",
+          "expected_binaries": [
+            "/usr/sbin/httpd"
+          ],
+          "fresh_listener": true,
+          "expected_binary_sha256": [
+            "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4"
+          ],
+          "matched_listeners": [],
+          "satisfied": false
+        }
+      ],
+      "polls": 40,
+      "elapsed_s": 20.2
+    },
+    "error": null
+  },
+  "pipeline": {
+    "discovery_status": "adapter_proposed",
+    "proposed_actions": 3,
+    "hints": 0,
+    "hints_source": null,
+    "budget": {
+      "calls": 1,
+      "total_tokens": 33030
+    },
+    "support_profile_used": false,
+    "runtime_profiles_used": 1,
+    "profile_assisted": true,
+    "auto_hints_used": false,
+    "stop_after_adapter": true
+  }
+}

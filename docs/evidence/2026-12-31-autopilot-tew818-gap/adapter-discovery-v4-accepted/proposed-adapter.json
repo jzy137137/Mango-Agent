@@ -1,0 +1,183 @@
+{
+  "name": "tew818_httpd_nvram_bootstrap",
+  "goal": "Start /usr/sbin/httpd with the NVRAM shim on dummy LAN address 192.168.10.1, then reach the runtime-profile authenticated HTTP endpoints using admin:admin.",
+  "probe": [
+    {
+      "name": "httpd_port_80",
+      "kind": "wait_port",
+      "args": {
+        "host": "192.168.10.1",
+        "port": 80
+      }
+    },
+    {
+      "name": "login_cgi_lang_selection",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "host": "192.168.10.1",
+        "port": 80,
+        "path": "/login.cgi?langSelection=en",
+        "headers": {},
+        "body": "",
+        "auth": "admin:admin"
+      }
+    },
+    {
+      "name": "lan_asp_authenticated",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "host": "192.168.10.1",
+        "port": 80,
+        "path": "/lan.asp",
+        "headers": {},
+        "body": "",
+        "auth": "admin:admin"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_dependencies_and_network",
+      "description": "Create runtime directories, configure the dummy LAN interface, install the NVRAM shim assets, and place the matching ARM qemu static helper in the rootfs.",
+      "preconditions": [
+        "Runtime profile tew818_httpd_nvram applies to this ARM-32-little-endian firmware.",
+        "Host assets are available at the runtime-profile source paths."
+      ],
+      "effect": "The rootfs has runtime directories, NVRAM shim libraries/defaults, an ARM qemu helper, and the LAN interface required by httpd.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        },
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.10.1/24"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so",
+            "dst": "/lib/libnvram_shim.so"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/tew818-run-rootfs/usr/lib/libnvram.so",
+            "dst": "/usr/lib/libnvram.so"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/tew818-run-rootfs/etc/nvram_defaults.txt",
+            "dst": "/etc/nvram_defaults.txt"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        }
+      ],
+      "evidence": [
+        "sbin/rc",
+        "usr/sbin/httpd",
+        "/lib/libnvram_shim.so",
+        "/usr/lib/libnvram.so",
+        "/etc/nvram_defaults.txt"
+      ]
+    },
+    {
+      "name": "start_httpd_with_nvram_shim",
+      "description": "Start the main httpd service with the NVRAM shim preloaded and wait for port 80 on the dummy LAN address.",
+      "preconditions": [
+        "The NVRAM shim and defaults have been installed.",
+        "The br0 dummy interface has address 192.168.10.1/24."
+      ],
+      "effect": "The HTTP service is launched and reachable on 192.168.10.1:80.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/httpd"
+            ],
+            "env": {
+              "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "host": "192.168.10.1",
+            "port": 80
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "sbin/rc",
+        "/lib/libnvram_shim.so",
+        "usr/lib/libnvram.so"
+      ]
+    },
+    {
+      "name": "perform_authenticated_http_requests",
+      "description": "Execute the runtime-profile authenticated requests against the TEW818 HTTP service.",
+      "preconditions": [
+        "httpd is listening on 192.168.10.1:80.",
+        "The runtime profile supplies admin:admin as the authenticated request credential."
+      ],
+      "effect": "The authenticated login/lang-selection endpoint and /lan.asp are requested.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "host": "192.168.10.1",
+            "port": 80,
+            "path": "/login.cgi?langSelection=en",
+            "headers": {},
+            "body": "",
+            "auth": "admin:admin"
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "host": "192.168.10.1",
+            "port": 80,
+            "path": "/lan.asp",
+            "headers": {},
+            "body": "",
+            "auth": "admin:admin"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/httpd",
+        "www/login.asp",
+        "sbin/rc"
+      ]
+    }
+  ],
+  "other": {}
+}

@@ -390,6 +390,28 @@ def allow_host_sources(adapter):
     return sorted(sources)
 
 
+def adapter_host_port(adapter, default_host='127.0.0.1', default_port=80):
+    """Infer the HTTP target from an accepted adapter's wait_port/http_request."""
+    host = default_host
+    port = default_port
+    for action in adapter.get('actions') or []:
+        for step in action.get('steps') or []:
+            kind = step.get('kind')
+            args = step.get('args') or {}
+            if kind == 'wait_port':
+                if args.get('host'):
+                    host = str(args['host'])
+                if args.get('port'):
+                    port = int(args['port'])
+                return host, port
+            if kind == 'http_request':
+                if args.get('host'):
+                    host = str(args['host'])
+                if args.get('port'):
+                    port = int(args['port'])
+    return host, port
+
+
 class FirmwareAgent:
     def __init__(self, config, outdir, *, firmware=None, rootfs=None, binary=None,
                  cve=None, ssh_target=None, ssh_key=None, remote_workdir=None,
@@ -732,6 +754,7 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
             return
         adapter_data = json.loads(self.adapter.read_text(encoding='utf-8-sig'))
         auth = self.auth if self.auth is not None else auth_from_adapter(adapter_data)
+        target_host, target_port = adapter_host_port(adapter_data)
         remote_dynamic = f'{self.remote_workdir}/dynamic'
         self.remote.run(f'mkdir -p {_quote(remote_dynamic)}')
         runner_local = Path(__file__).resolve().parents[1] / 'dynamic' / 'http_probe_runner.py'
@@ -759,6 +782,7 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
             f'{_quote(runner_remote)} --rootfs {_quote(self.remote_rootfs)} '
             f'--adapter {_quote(adapter_remote)} --cases {_quote(cases_remote)} '
             f'--out {_quote(remote_out)} --auth {_quote(auth)} '
+            f'--host {_quote(target_host)} --port {int(target_port)} '
             '--timeout 8 --adapter-timeout 30'
         )
         for source in allow_host_sources(adapter_data):
@@ -812,7 +836,15 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
         discovery_out = self.outdir / 'adapter-discovery'
         discovery_out.mkdir(parents=True, exist_ok=True)
         config_path = self.outdir / 'config-discovery.json'
-        agent.save_json(config_path, self.config)
+        discovery_config = dict(self.config)
+        for key, minimum in (('staged_facts_max_tokens', 8000),
+                             ('adapter_composer_max_tokens', 8000)):
+            try:
+                if int(discovery_config.get(key) or 0) < minimum:
+                    discovery_config[key] = minimum
+            except (TypeError, ValueError):
+                discovery_config[key] = minimum
+        agent.save_json(config_path, discovery_config)
         remote_binary = posixpath.join(
             self.remote_rootfs, self.binary.relative_to(self.rootfs).as_posix())
         remote_reports = posixpath.join(self.remote_workdir, 'reports')

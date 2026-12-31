@@ -1,0 +1,1487 @@
+{
+  "schema": "mango-new-firmware-pipeline/1",
+  "stage": "runtime_repair_failed",
+  "status": "runtime_repair_failed",
+  "init_runtime_probe": {
+    "schema": "mango-init-runtime/1",
+    "status": "observed",
+    "mode": "primary-init",
+    "source": "sbin/init",
+    "warnings": [],
+    "started_steps": 1,
+    "failed_steps": 0,
+    "cleanup": "terminated",
+    "elapsed_s": 22.8,
+    "steps": [
+      {
+        "index": 0,
+        "kind": "init_daemon",
+        "source": "primary-init",
+        "argv": [
+          "/sbin/init"
+        ],
+        "command": null,
+        "script": null,
+        "executor_status": "step_failed",
+        "executor_error": null,
+        "direct_process": {
+          "pid": 71515,
+          "alive": false,
+          "returncode": 22,
+          "log_tail": ""
+        },
+        "new_pids": [],
+        "new_listeners": []
+      }
+    ],
+    "processes": [],
+    "listeners": [],
+    "blockers": [
+      {
+        "kind": "wait_timeout",
+        "resource": "tcp:127.0.0.1:80",
+        "evidence": "init runtime wait not satisfied after 20.2s (41 polls)",
+        "source": "wait",
+        "layer": "runtime",
+        "tier_hint": "A",
+        "roadblock": null,
+        "requires_tier_b": false
+      }
+    ],
+    "blocker_summary": {
+      "total": 1,
+      "by_layer": {
+        "runtime": 1
+      },
+      "by_tier": {
+        "A": 1
+      },
+      "requires_tier_b": 0,
+      "by_kind": {
+        "wait_timeout": 1
+      }
+    },
+    "intervention_candidates": [],
+    "mounts": [
+      {
+        "mountpoint": "/home/vboxuser/tew818-run-rootfs/proc",
+        "fstype": "proc"
+      },
+      {
+        "mountpoint": "/home/vboxuser/tew818-run-rootfs/sys",
+        "fstype": "sysfs"
+      }
+    ],
+    "summary": {
+      "process_count": 0,
+      "listener_count": 0,
+      "zombie_count": 0,
+      "blocker_count": 0,
+      "mount_count": 2
+    },
+    "mount_cleanup": [
+      {
+        "mountpoint": "/home/vboxuser/tew818-run-rootfs/proc",
+        "released": true
+      },
+      {
+        "mountpoint": "/home/vboxuser/tew818-run-rootfs/sys",
+        "released": true
+      }
+    ],
+    "snapshot": {
+      "created": true,
+      "restored": true,
+      "path": "/tmp/mango-init-snapshot-euwpjfbi/rootfs.snapshot"
+    },
+    "wait": {
+      "schema": "mango-init-wait/1",
+      "requested": true,
+      "satisfied": false,
+      "match": "any",
+      "conditions": [
+        {
+          "kind": "port",
+          "port": 80,
+          "host": "127.0.0.1",
+          "expected_binaries": [
+            "/sbin/rc",
+            "/usr/sbin/httpd"
+          ],
+          "fresh_listener": true,
+          "expected_binary_sha256": [
+            "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4",
+            "8642be42adbfde157946605d161ec1fed7957e5d7cbc0a3340d8c92f9d83e605"
+          ],
+          "matched_listeners": [],
+          "satisfied": false
+        }
+      ],
+      "polls": 41,
+      "elapsed_s": 20.2
+    },
+    "error": null
+  },
+  "runtime_repair": {
+    "status": "repair_error",
+    "rounds": 3,
+    "elapsed_s": 109.5,
+    "repair_history": [
+      {
+        "round": 1,
+        "failure_signature": "{\"detail\": \"usage: rc [start|stop|restart|connect|disconnect|update|setLan]\\n\", \"failed_action\": \"bootstrap-http-and-probe-login-submit\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+        "failed_action": "bootstrap-http-and-probe-login-submit",
+        "status": "step_failed",
+        "repeated": false,
+        "runtime_probe": {
+          "id": "probe-e0101da9ca",
+          "fault_types": [
+            "unclassified"
+          ],
+          "step_count": 3,
+          "missing_critical": 2,
+          "evidence": [
+            "ELF dependency audit: 7 nodes, 0 missing, 0 internal symlink replay steps"
+          ]
+        },
+        "init_runtime": {
+          "status": "observed",
+          "mode": "primary-init",
+          "started_steps": 1,
+          "failed_steps": 0,
+          "listeners": 0,
+          "blockers": 1
+        },
+        "repair_change": {
+          "changed_fields": [
+            "actions",
+            "goal",
+            "probe"
+          ],
+          "changed_actions": [
+            "bootstrap-http-and-probe-login-submit"
+          ],
+          "single_point": false
+        }
+      },
+      {
+        "round": 2,
+        "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"bootstrap-http-and-probe-login-submit\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+        "failed_action": "bootstrap-http-and-probe-login-submit",
+        "status": "step_failed",
+        "repeated": false,
+        "runtime_probe": {
+          "id": "probe-e0101da9ca",
+          "fault_types": [
+            "waiting_port"
+          ],
+          "step_count": 3,
+          "missing_critical": 2,
+          "evidence": [
+            "ELF dependency audit: 7 nodes, 0 missing, 0 internal symlink replay steps"
+          ]
+        },
+        "repair_change": {
+          "changed_fields": [
+            "actions",
+            "goal",
+            "name",
+            "probe"
+          ],
+          "changed_actions": [
+            "bootstrap-http-and-probe-login-submit",
+            "bootstrap-lan-http-and-probe-login-submit"
+          ],
+          "single_point": false
+        }
+      },
+      {
+        "round": 3,
+        "failure_signature": "{\"detail\": \"RemoteDisconnected: Remote end closed connection without response\", \"failed_action\": \"bootstrap-lan-http-and-probe-login-submit\", \"status\": \"step_failed\", \"step_kind\": \"http_request\"}",
+        "failed_action": "bootstrap-lan-http-and-probe-login-submit",
+        "status": "step_failed",
+        "repeated": false,
+        "runtime_probe": {
+          "id": "probe-e0101da9ca",
+          "fault_types": [
+            "unclassified"
+          ],
+          "step_count": 3,
+          "missing_critical": 1,
+          "evidence": [
+            "ELF dependency audit: 7 nodes, 0 missing, 0 internal symlink replay steps"
+          ]
+        },
+        "repair_response_errors": [
+          {
+            "attempt": 1,
+            "stage": "chat",
+            "error": "OnlineBudgetExceeded: max_total_tokens=60000 reached"
+          },
+          {
+            "attempt": 2,
+            "stage": "chat",
+            "error": "OnlineBudgetExceeded: max_total_tokens=60000 reached"
+          },
+          {
+            "attempt": 3,
+            "stage": "chat",
+            "error": "OnlineBudgetExceeded: max_total_tokens=60000 reached"
+          }
+        ]
+      }
+    ],
+    "trace": [
+      {
+        "round": 1,
+        "adapter": {
+          "name": "mango-http-reachability-adapter",
+          "goal": "Start the main HTTP service through the primary rc startup path and reach the observed login-submit route (/autoLang.cgi) as a reachability check; no static credentials are available to claim authenticated access.",
+          "probe": [
+            {
+              "name": "start_primary_rc",
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/sbin/rc"
+                ]
+              }
+            },
+            {
+              "name": "wait_for_http",
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "127.0.0.1"
+              }
+            },
+            {
+              "name": "login_submit_reachability",
+              "kind": "http_request",
+              "args": {
+                "method": "POST",
+                "path": "/autoLang.cgi",
+                "port": 80,
+                "host": "127.0.0.1",
+                "headers": {
+                  "Content-Type": "application/x-www-form-urlencoded"
+                },
+                "body": "token=&langSelectionOnly=",
+                "auth": null
+              }
+            }
+          ],
+          "actions": [
+            {
+              "name": "bootstrap-http-and-probe-login-submit",
+              "description": "Install the matching ARM static QEMU helper, create runtime directories referenced by httpd, start the primary rc candidate that references httpd, wait for TCP 80, and send one conservative reachability request to the observed login form action using only observed hidden field names.",
+              "preconditions": "The rootfs contains ARM-32-little-endian ELF binaries /sbin/rc and /usr/sbin/httpd, with libnvram.so and libshared.so present; no static credential material is available.",
+              "effect": "The main HTTP service is started through the primary rc path and the observed /autoLang.cgi submit route is contacted for reachability; authentication is not asserted.",
+              "steps": [
+                {
+                  "kind": "copy_host_file",
+                  "args": {
+                    "src": "qemu-arm-static",
+                    "dst": "/qemu-arm-static"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/tmp"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/run"
+                  }
+                },
+                {
+                  "kind": "start_process",
+                  "args": {
+                    "argv": [
+                      "/sbin/rc"
+                    ]
+                  }
+                },
+                {
+                  "kind": "wait_port",
+                  "args": {
+                    "port": 80,
+                    "host": "127.0.0.1"
+                  }
+                },
+                {
+                  "kind": "http_request",
+                  "args": {
+                    "method": "POST",
+                    "path": "/autoLang.cgi",
+                    "port": 80,
+                    "host": "127.0.0.1",
+                    "headers": {
+                      "Content-Type": "application/x-www-form-urlencoded"
+                    },
+                    "body": "token=&langSelectionOnly=",
+                    "auth": null
+                  }
+                }
+              ],
+              "evidence": [
+                "sbin/rc",
+                "usr/sbin/httpd",
+                "www/login.asp",
+                "libnvram.so",
+                "libshared.so"
+              ]
+            }
+          ],
+          "other": {},
+          "acceptance": [
+            {
+              "kind": "http_last_status",
+              "status": 200
+            }
+          ]
+        },
+        "result": {
+          "status": "step_failed",
+          "elapsed_s": 0.6,
+          "failed_action": "bootstrap-http-and-probe-login-submit",
+          "history": [
+            {
+              "action_index": 0,
+              "action": "bootstrap-http-and-probe-login-submit",
+              "step_index": 0,
+              "step": {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              },
+              "result": {
+                "ok": true,
+                "src": "qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap-http-and-probe-login-submit",
+              "step_index": 1,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/tmp"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap-http-and-probe-login-submit",
+              "step_index": 2,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/var/run"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap-http-and-probe-login-submit",
+              "step_index": 3,
+              "step": {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/sbin/rc"
+                  ]
+                }
+              },
+              "result": {
+                "ok": false,
+                "pid": 71397,
+                "returncode": 22,
+                "daemonized": false,
+                "output": "usage: rc [start|stop|restart|connect|disconnect|update|setLan]\n"
+              }
+            }
+          ],
+          "runtime": {
+            "schema": "mango-runtime-snapshot/1",
+            "rootfs": "/home/vboxuser/tew818-run-rootfs",
+            "supported": true,
+            "processes": [],
+            "listeners": [],
+            "mounts": [
+              {
+                "mountpoint": "/home/vboxuser/tew818-run-rootfs/proc",
+                "fstype": "proc",
+                "source": "proc"
+              },
+              {
+                "mountpoint": "/home/vboxuser/tew818-run-rootfs/sys",
+                "fstype": "sysfs",
+                "source": "sysfs"
+              }
+            ],
+            "children": {},
+            "blockers": [],
+            "summary": {
+              "process_count": 0,
+              "listener_count": 0,
+              "zombie_count": 0,
+              "blocker_count": 0,
+              "mount_count": 2
+            },
+            "truncated": false
+          },
+          "process_tails": [
+            {
+              "pid": 71397,
+              "returncode": 22,
+              "output": "usage: rc [start|stop|restart|connect|disconnect|update|setLan]\n"
+            }
+          ],
+          "cleaned_shm": [],
+          "rolled_back": true,
+          "_remote_rc": 0
+        },
+        "failure_signature": "{\"detail\": \"usage: rc [start|stop|restart|connect|disconnect|update|setLan]\\n\", \"failed_action\": \"bootstrap-http-and-probe-login-submit\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+        "repeated_signature": false,
+        "runtime_probe": {
+          "status": "profile_proposed",
+          "id": "probe-e0101da9ca",
+          "source": "runtime_probe_agent_v0",
+          "trigger": {
+            "fault_types": [
+              "unclassified"
+            ],
+            "specialist": "GenericExpert",
+            "blockers": [
+              {
+                "kind": "unclassified",
+                "resource": "start_process",
+                "evidence": "usage: rc [start|stop|restart|connect|disconnect|update|setLan]\n"
+              }
+            ]
+          },
+          "evidence": [
+            "ELF dependency audit: 7 nodes, 0 missing, 0 internal symlink replay steps"
+          ],
+          "probe_steps": [
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/httpd"
+                ]
+              }
+            },
+            {
+              "kind": "wait_port",
+              "args": {
+                "port": 80
+              }
+            },
+            {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80
+              }
+            }
+          ],
+          "notes": [
+            "ELF dependency audit: 7 nodes, 0 missing, 0 internal symlink replay steps"
+          ],
+          "host_assets": [],
+          "caveat": "deterministic rootfs-derived candidates; not verified ground truth",
+          "missing_critical_steps": [
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/httpd"
+                ]
+              }
+            },
+            {
+              "kind": "wait_port",
+              "args": {
+                "port": 80
+              }
+            }
+          ]
+        },
+        "init_runtime": {
+          "schema": "mango-init-runtime/1",
+          "status": "observed",
+          "mode": "primary-init",
+          "source": "sbin/init",
+          "warnings": [],
+          "started_steps": 1,
+          "failed_steps": 0,
+          "cleanup": "terminated",
+          "elapsed_s": 22.8,
+          "steps": [
+            {
+              "index": 0,
+              "kind": "init_daemon",
+              "source": "primary-init",
+              "argv": [
+                "/sbin/init"
+              ],
+              "command": null,
+              "script": null,
+              "executor_status": "step_failed",
+              "executor_error": null,
+              "direct_process": {
+                "pid": 71515,
+                "alive": false,
+                "returncode": 22,
+                "log_tail": ""
+              },
+              "new_pids": [],
+              "new_listeners": []
+            }
+          ],
+          "processes": [],
+          "listeners": [],
+          "blockers": [
+            {
+              "kind": "wait_timeout",
+              "resource": "tcp:127.0.0.1:80",
+              "evidence": "init runtime wait not satisfied after 20.2s (41 polls)",
+              "source": "wait",
+              "layer": "runtime",
+              "tier_hint": "A",
+              "roadblock": null,
+              "requires_tier_b": false
+            }
+          ],
+          "blocker_summary": {
+            "total": 1,
+            "by_layer": {
+              "runtime": 1
+            },
+            "by_tier": {
+              "A": 1
+            },
+            "requires_tier_b": 0,
+            "by_kind": {
+              "wait_timeout": 1
+            }
+          },
+          "intervention_candidates": [],
+          "mounts": [
+            {
+              "mountpoint": "/home/vboxuser/tew818-run-rootfs/proc",
+              "fstype": "proc"
+            },
+            {
+              "mountpoint": "/home/vboxuser/tew818-run-rootfs/sys",
+              "fstype": "sysfs"
+            }
+          ],
+          "summary": {
+            "process_count": 0,
+            "listener_count": 0,
+            "zombie_count": 0,
+            "blocker_count": 0,
+            "mount_count": 2
+          },
+          "mount_cleanup": [
+            {
+              "mountpoint": "/home/vboxuser/tew818-run-rootfs/proc",
+              "released": true
+            },
+            {
+              "mountpoint": "/home/vboxuser/tew818-run-rootfs/sys",
+              "released": true
+            }
+          ],
+          "snapshot": {
+            "created": true,
+            "restored": true,
+            "path": "/tmp/mango-init-snapshot-euwpjfbi/rootfs.snapshot"
+          },
+          "wait": {
+            "schema": "mango-init-wait/1",
+            "requested": true,
+            "satisfied": false,
+            "match": "any",
+            "conditions": [
+              {
+                "kind": "port",
+                "port": 80,
+                "host": "127.0.0.1",
+                "expected_binaries": [
+                  "/sbin/rc",
+                  "/usr/sbin/httpd"
+                ],
+                "fresh_listener": true,
+                "expected_binary_sha256": [
+                  "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4",
+                  "8642be42adbfde157946605d161ec1fed7957e5d7cbc0a3340d8c92f9d83e605"
+                ],
+                "matched_listeners": [],
+                "satisfied": false
+              }
+            ],
+            "polls": 41,
+            "elapsed_s": 20.2
+          },
+          "error": null
+        },
+        "repair_change": {
+          "changed_fields": [
+            "actions",
+            "goal",
+            "probe"
+          ],
+          "changed_actions": [
+            "bootstrap-http-and-probe-login-submit"
+          ],
+          "single_point": false
+        }
+      },
+      {
+        "round": 2,
+        "adapter": {
+          "name": "mango-http-reachability-adapter",
+          "goal": "Start the main HTTP service through the primary rc startup path (rc start) and reach the observed login-submit route (/autoLang.cgi) as a reachability check; no static credentials are available to claim authenticated access.",
+          "probe": [
+            {
+              "name": "start_primary_rc",
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/sbin/rc",
+                  "start"
+                ]
+              }
+            },
+            {
+              "name": "wait_for_http",
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "127.0.0.1"
+              }
+            },
+            {
+              "name": "login_submit_reachability",
+              "kind": "http_request",
+              "args": {
+                "method": "POST",
+                "path": "/autoLang.cgi",
+                "port": 80,
+                "host": "127.0.0.1",
+                "headers": {
+                  "Content-Type": "application/x-www-form-urlencoded"
+                },
+                "body": "token=&langSelectionOnly=",
+                "auth": null
+              }
+            }
+          ],
+          "actions": [
+            {
+              "name": "bootstrap-http-and-probe-login-submit",
+              "description": "Install the matching ARM static QEMU helper, create runtime directories referenced by httpd, start the primary rc candidate with its required 'start' argument, wait for TCP 80, and send one conservative reachability request to the observed login form action using only observed hidden field names.",
+              "preconditions": "The rootfs contains ARM-32-little-endian ELF binaries /sbin/rc and /usr/sbin/httpd, with libnvram.so and libshared.so present; rc requires a subcommand argument (start|stop|restart|connect|disconnect|update|setLan); no static credential material is available.",
+              "effect": "The main HTTP service is started through the primary rc path and the observed /autoLang.cgi submit route is contacted for reachability; authentication is not asserted.",
+              "steps": [
+                {
+                  "kind": "copy_host_file",
+                  "args": {
+                    "src": "qemu-arm-static",
+                    "dst": "/qemu-arm-static"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/tmp"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/run"
+                  }
+                },
+                {
+                  "kind": "start_process",
+                  "args": {
+                    "argv": [
+                      "/sbin/rc",
+                      "start"
+                    ]
+                  }
+                },
+                {
+                  "kind": "wait_port",
+                  "args": {
+                    "port": 80,
+                    "host": "127.0.0.1"
+                  }
+                },
+                {
+                  "kind": "http_request",
+                  "args": {
+                    "method": "POST",
+                    "path": "/autoLang.cgi",
+                    "port": 80,
+                    "host": "127.0.0.1",
+                    "headers": {
+                      "Content-Type": "application/x-www-form-urlencoded"
+                    },
+                    "body": "token=&langSelectionOnly=",
+                    "auth": null
+                  }
+                }
+              ],
+              "evidence": [
+                "sbin/rc",
+                "usr/sbin/httpd",
+                "www/login.asp",
+                "libnvram.so",
+                "libshared.so"
+              ]
+            }
+          ],
+          "other": {
+            "other": {},
+            "acceptance": [
+              {
+                "kind": "http_last_status",
+                "status": 200
+              }
+            ]
+          },
+          "acceptance": [
+            {
+              "kind": "http_last_status",
+              "status": 200
+            }
+          ]
+        },
+        "result": {
+          "status": "step_failed",
+          "elapsed_s": 30.7,
+          "failed_action": "bootstrap-http-and-probe-login-submit",
+          "history": [
+            {
+              "action_index": 0,
+              "action": "bootstrap-http-and-probe-login-submit",
+              "step_index": 0,
+              "step": {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              },
+              "result": {
+                "ok": true,
+                "src": "qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap-http-and-probe-login-submit",
+              "step_index": 1,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/tmp"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap-http-and-probe-login-submit",
+              "step_index": 2,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/var/run"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap-http-and-probe-login-submit",
+              "step_index": 3,
+              "step": {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/sbin/rc",
+                    "start"
+                  ]
+                }
+              },
+              "result": {
+                "ok": true,
+                "pid": 71690,
+                "returncode": 0,
+                "daemonized": true,
+                "output": ""
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap-http-and-probe-login-submit",
+              "step_index": 4,
+              "step": {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1"
+                }
+              },
+              "result": {
+                "ok": false,
+                "port": 80,
+                "error": "port timed out"
+              }
+            }
+          ],
+          "runtime": {
+            "schema": "mango-runtime-snapshot/1",
+            "rootfs": "/home/vboxuser/tew818-run-rootfs",
+            "supported": true,
+            "processes": [],
+            "listeners": [],
+            "mounts": [
+              {
+                "mountpoint": "/home/vboxuser/tew818-run-rootfs/proc",
+                "fstype": "proc",
+                "source": "proc"
+              },
+              {
+                "mountpoint": "/home/vboxuser/tew818-run-rootfs/sys",
+                "fstype": "sysfs",
+                "source": "sysfs"
+              }
+            ],
+            "children": {},
+            "blockers": [],
+            "summary": {
+              "process_count": 0,
+              "listener_count": 0,
+              "zombie_count": 0,
+              "blocker_count": 0,
+              "mount_count": 2
+            },
+            "truncated": false
+          },
+          "process_tails": [
+            {
+              "pid": 71690,
+              "returncode": 0,
+              "output": ""
+            }
+          ],
+          "cleaned_shm": [],
+          "rolled_back": true,
+          "_remote_rc": 0
+        },
+        "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"bootstrap-http-and-probe-login-submit\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+        "repeated_signature": false,
+        "runtime_probe": {
+          "status": "profile_proposed",
+          "id": "probe-e0101da9ca",
+          "source": "runtime_probe_agent_v0",
+          "trigger": {
+            "fault_types": [
+              "waiting_port"
+            ],
+            "specialist": "NetworkExpert",
+            "blockers": [
+              {
+                "kind": "waiting_port",
+                "resource": "tcp:127.0.0.1:80",
+                "evidence": "port timed out"
+              }
+            ]
+          },
+          "evidence": [
+            "ELF dependency audit: 7 nodes, 0 missing, 0 internal symlink replay steps"
+          ],
+          "probe_steps": [
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/httpd"
+                ]
+              }
+            },
+            {
+              "kind": "wait_port",
+              "args": {
+                "port": 80
+              }
+            },
+            {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80
+              }
+            }
+          ],
+          "notes": [
+            "ELF dependency audit: 7 nodes, 0 missing, 0 internal symlink replay steps"
+          ],
+          "host_assets": [],
+          "caveat": "deterministic rootfs-derived candidates; not verified ground truth",
+          "missing_critical_steps": [
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/httpd"
+                ]
+              }
+            },
+            {
+              "kind": "wait_port",
+              "args": {
+                "port": 80
+              }
+            }
+          ]
+        },
+        "repair_change": {
+          "changed_fields": [
+            "actions",
+            "goal",
+            "name",
+            "probe"
+          ],
+          "changed_actions": [
+            "bootstrap-http-and-probe-login-submit",
+            "bootstrap-lan-http-and-probe-login-submit"
+          ],
+          "single_point": false
+        }
+      },
+      {
+        "round": 3,
+        "adapter": {
+          "name": "mango-http-lan-interface-reachability-adapter",
+          "goal": "Create the conventional LAN interface (br0, 192.168.1.1/24) so a LAN-bound HTTP service can exist, start the HTTP service via the primary rc path and a direct httpd start per the runtime probe, wait for TCP 80 on the LAN address, and contact the single observed login-form submit route (/autoLang.cgi) purely as a reachability check; no static credentials are available to claim authenticated access.",
+          "probe": [
+            {
+              "name": "bootstrap_lan_interface",
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br0",
+                "cidr": "192.168.1.1/24"
+              }
+            },
+            {
+              "name": "start_primary_rc",
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/sbin/rc",
+                  "start"
+                ]
+              }
+            },
+            {
+              "name": "start_httpd_direct",
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/httpd"
+                ]
+              }
+            },
+            {
+              "name": "wait_for_http_on_lan_ip",
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.1.1"
+              }
+            },
+            {
+              "name": "login_submit_reachability",
+              "kind": "http_request",
+              "args": {
+                "method": "POST",
+                "path": "/autoLang.cgi",
+                "port": 80,
+                "host": "192.168.1.1",
+                "headers": {
+                  "Content-Type": "application/x-www-form-urlencoded"
+                },
+                "body": "token=&langSelectionOnly=",
+                "auth": null
+              }
+            }
+          ],
+          "actions": [
+            {
+              "name": "bootstrap-lan-http-and-probe-login-submit",
+              "description": "Install the matching ARM static QEMU helper, create runtime directories referenced by httpd, bring up a dummy LAN interface (br0, 192.168.1.1/24) so LAN-bound httpd can bind, start the primary rc candidate with its required 'start' argument, additionally start /usr/sbin/httpd directly as indicated by the runtime probe missing-critical steps, wait for TCP 80 on the LAN address, and send one conservative reachability request to the observed login form action using only observed hidden field names.",
+              "preconditions": "The rootfs contains ARM-32-little-endian ELF binaries /sbin/rc and /usr/sbin/httpd with libnvram.so and libshared.so present; rc requires a subcommand argument (start|stop|restart|connect|disconnect|update|setLan); httpd emits LAN-IP-related diagnostics and references /tmp/httpd.conf and /var/run/httpd.pid; no static credential material is available.",
+              "effect": "A LAN interface exists for the HTTP service, the main HTTP service is started via rc and via direct httpd execution, TCP 80 is awaited on the LAN address, and the observed /autoLang.cgi submit route is contacted for reachability; authentication is not asserted.",
+              "steps": [
+                {
+                  "kind": "copy_host_file",
+                  "args": {
+                    "src": "qemu-arm-static",
+                    "dst": "/qemu-arm-static"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/tmp"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/run"
+                  }
+                },
+                {
+                  "kind": "ensure_dummy_interface",
+                  "args": {
+                    "name": "br0",
+                    "cidr": "192.168.1.1/24"
+                  }
+                },
+                {
+                  "kind": "start_process",
+                  "args": {
+                    "argv": [
+                      "/sbin/rc",
+                      "start"
+                    ]
+                  }
+                },
+                {
+                  "kind": "start_process",
+                  "args": {
+                    "argv": [
+                      "/usr/sbin/httpd"
+                    ]
+                  }
+                },
+                {
+                  "kind": "wait_port",
+                  "args": {
+                    "port": 80,
+                    "host": "192.168.1.1"
+                  }
+                },
+                {
+                  "kind": "http_request",
+                  "args": {
+                    "method": "POST",
+                    "path": "/autoLang.cgi",
+                    "port": 80,
+                    "host": "192.168.1.1",
+                    "headers": {
+                      "Content-Type": "application/x-www-form-urlencoded"
+                    },
+                    "body": "token=&langSelectionOnly=",
+                    "auth": null
+                  }
+                }
+              ],
+              "evidence": [
+                "sbin/rc",
+                "usr/sbin/httpd",
+                "www/login.asp",
+                "libnvram.so",
+                "libshared.so"
+              ]
+            }
+          ],
+          "other": {
+            "acceptance": [
+              {
+                "kind": "http_last_status",
+                "status": 200
+              }
+            ]
+          },
+          "acceptance": [
+            {
+              "kind": "http_last_status",
+              "status": 200
+            }
+          ]
+        },
+        "result": {
+          "status": "step_failed",
+          "elapsed_s": 2.1,
+          "failed_action": "bootstrap-lan-http-and-probe-login-submit",
+          "history": [
+            {
+              "action_index": 0,
+              "action": "bootstrap-lan-http-and-probe-login-submit",
+              "step_index": 0,
+              "step": {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              },
+              "result": {
+                "ok": true,
+                "src": "qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap-lan-http-and-probe-login-submit",
+              "step_index": 1,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/tmp"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap-lan-http-and-probe-login-submit",
+              "step_index": 2,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/var/run"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap-lan-http-and-probe-login-submit",
+              "step_index": 3,
+              "step": {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.1.1/24"
+                }
+              },
+              "result": {
+                "ok": true,
+                "interface": "br0",
+                "cidr": "192.168.1.1/24",
+                "created": true
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap-lan-http-and-probe-login-submit",
+              "step_index": 4,
+              "step": {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/sbin/rc",
+                    "start"
+                  ]
+                }
+              },
+              "result": {
+                "ok": true,
+                "pid": 71830,
+                "returncode": 0,
+                "daemonized": true,
+                "output": ""
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap-lan-http-and-probe-login-submit",
+              "step_index": 5,
+              "step": {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/sbin/httpd"
+                  ]
+                }
+              },
+              "result": {
+                "ok": true,
+                "pid": 71839,
+                "returncode": 0,
+                "daemonized": true,
+                "output": ""
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap-lan-http-and-probe-login-submit",
+              "step_index": 6,
+              "step": {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              },
+              "result": {
+                "ok": true,
+                "host": "192.168.1.1",
+                "port": 80
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "bootstrap-lan-http-and-probe-login-submit",
+              "step_index": 7,
+              "step": {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/autoLang.cgi",
+                  "port": 80,
+                  "host": "192.168.1.1",
+                  "headers": {
+                    "Content-Type": "application/x-www-form-urlencoded"
+                  },
+                  "body": "token=&langSelectionOnly=",
+                  "auth": null
+                }
+              },
+              "error": "RemoteDisconnected: Remote end closed connection without response"
+            }
+          ],
+          "runtime": {
+            "schema": "mango-runtime-snapshot/1",
+            "rootfs": "/home/vboxuser/tew818-run-rootfs",
+            "supported": true,
+            "processes": [
+              {
+                "pid": 71841,
+                "ppid": 1,
+                "pgid": 71841,
+                "session": 71841,
+                "state": "S",
+                "name": "qemu-arm-static",
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/usr/sbin/httpd"
+                ],
+                "target_argv": [
+                  "/usr/sbin/httpd"
+                ],
+                "target_binary": "/usr/sbin/httpd",
+                "binary_path": "/usr/sbin/httpd",
+                "binary_sha256": "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4",
+                "start_time": 1798725271.71,
+                "start_ticks": 2660071,
+                "threads": 2,
+                "wchan": "inet_csk_accept",
+                "open_files": [
+                  "pipe:[342537]",
+                  "/tmp/adapter-proc-xz36t__7.log",
+                  "/tmp/adapter-proc-xz36t__7.log",
+                  "socket:[342664]"
+                ],
+                "socket_inodes": [
+                  "342664"
+                ]
+              }
+            ],
+            "listeners": [
+              {
+                "protocol": "tcp",
+                "address": "0.0.0.0",
+                "port": 80,
+                "state": "0A",
+                "inode": "342664",
+                "owner_pids": [
+                  71841
+                ],
+                "owners": [
+                  {
+                    "pid": 71841,
+                    "ppid": 1,
+                    "state": "S",
+                    "start_time": 1798725271.71,
+                    "cmdline": [
+                      "/qemu-arm-static",
+                      "/usr/sbin/httpd"
+                    ],
+                    "target_binary": "/usr/sbin/httpd",
+                    "binary_sha256": "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4"
+                  }
+                ]
+              }
+            ],
+            "mounts": [
+              {
+                "mountpoint": "/home/vboxuser/tew818-run-rootfs/proc",
+                "fstype": "proc",
+                "source": "proc"
+              },
+              {
+                "mountpoint": "/home/vboxuser/tew818-run-rootfs/sys",
+                "fstype": "sysfs",
+                "source": "sysfs"
+              }
+            ],
+            "children": {
+              "1": [
+                71841
+              ]
+            },
+            "blockers": [],
+            "summary": {
+              "process_count": 1,
+              "listener_count": 1,
+              "zombie_count": 0,
+              "blocker_count": 0,
+              "mount_count": 2
+            },
+            "truncated": false
+          },
+          "process_tails": [
+            {
+              "pid": 71830,
+              "returncode": 0,
+              "output": ""
+            },
+            {
+              "pid": 71839,
+              "returncode": 0,
+              "output": ""
+            }
+          ],
+          "cleaned_shm": [],
+          "rolled_back": true,
+          "_remote_rc": 0
+        },
+        "failure_signature": "{\"detail\": \"RemoteDisconnected: Remote end closed connection without response\", \"failed_action\": \"bootstrap-lan-http-and-probe-login-submit\", \"status\": \"step_failed\", \"step_kind\": \"http_request\"}",
+        "repeated_signature": false,
+        "runtime_probe": {
+          "status": "profile_proposed",
+          "id": "probe-e0101da9ca",
+          "source": "runtime_probe_agent_v0",
+          "trigger": {
+            "fault_types": [
+              "unclassified"
+            ],
+            "specialist": "GenericExpert",
+            "blockers": [
+              {
+                "kind": "unclassified",
+                "resource": "http_request",
+                "evidence": "RemoteDisconnected: Remote end closed connection without response"
+              }
+            ]
+          },
+          "evidence": [
+            "ELF dependency audit: 7 nodes, 0 missing, 0 internal symlink replay steps"
+          ],
+          "probe_steps": [
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/httpd"
+                ]
+              }
+            },
+            {
+              "kind": "wait_port",
+              "args": {
+                "port": 80
+              }
+            },
+            {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80
+              }
+            }
+          ],
+          "notes": [
+            "ELF dependency audit: 7 nodes, 0 missing, 0 internal symlink replay steps"
+          ],
+          "host_assets": [],
+          "caveat": "deterministic rootfs-derived candidates; not verified ground truth",
+          "missing_critical_steps": [
+            {
+              "kind": "wait_port",
+              "args": {
+                "port": 80
+              }
+            }
+          ]
+        }
+      },
+      {
+        "round": 3,
+        "repair_error": "OnlineBudgetExceeded: max_total_tokens=60000 reached",
+        "repair_response_errors": [
+          {
+            "attempt": 1,
+            "stage": "chat",
+            "error": "OnlineBudgetExceeded: max_total_tokens=60000 reached"
+          },
+          {
+            "attempt": 2,
+            "stage": "chat",
+            "error": "OnlineBudgetExceeded: max_total_tokens=60000 reached"
+          },
+          {
+            "attempt": 3,
+            "stage": "chat",
+            "error": "OnlineBudgetExceeded: max_total_tokens=60000 reached"
+          }
+        ]
+      }
+    ]
+  }
+}

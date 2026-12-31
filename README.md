@@ -93,6 +93,8 @@ python -X utf8 agent.py --config config.json autopilot `
 执行、adapter 修复、崩溃日志和判定由工具完成。
 首次 Edimax pilot 结果与证据见
 [`docs/2026-12-31-API-Driven-Firmware-Agent-Pilot.md`](docs/2026-12-31-API-Driven-Firmware-Agent-Pilot.md)。
+TEW818 新固件缺口测试见
+[`docs/2026-12-31-TEW818-Autopilot-Gap-Test.md`](docs/2026-12-31-TEW818-Autopilot-Gap-Test.md)。
 
 ## 本地工具插件
 

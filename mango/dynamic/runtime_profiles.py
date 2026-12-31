@@ -68,6 +68,36 @@ def detect_runtime_profiles(root) -> list[dict]:
                 "copy_host_file replaces a special file by unlinking it first.",
             ],
         })
+    if ((root / "usr/sbin/httpd").is_file()
+            and (root / "sbin/rc").is_file()
+            and (root / "usr/lib/libnvram.so").is_file()
+            and (root / "wrt54g-linux").is_dir()):
+        profiles.append({
+            "id": "tew818_httpd_nvram",
+            "evidence": ["usr/sbin/httpd", "sbin/rc", "usr/lib/libnvram.so",
+                         "wrt54g-linux"],
+            "host_assets": [
+                {"src": "/home/vboxuser/tew818-run-rootfs/lib/libnvram_shim.so",
+                 "dst": "/lib/libnvram_shim.so"},
+                {"src": "/home/vboxuser/tew818-run-rootfs/usr/lib/libnvram.so",
+                 "dst": "/usr/lib/libnvram.so"},
+                {"src": "/home/vboxuser/tew818-run-rootfs/etc/nvram_defaults.txt",
+                 "dst": "/etc/nvram_defaults.txt"},
+            ],
+            "required_steps": [
+                "ensure_dummy_interface br0 192.168.10.1/24",
+                "copy the NVRAM shim assets into /lib, /usr/lib and /etc",
+                "start_process /usr/sbin/httpd with env QEMU_SET_ENV=LD_PRELOAD=/lib/libnvram_shim.so",
+                "wait_port host=192.168.10.1 port=80",
+                "http_request host=192.168.10.1 path=/login.cgi?langSelection=en auth=admin:admin",
+                "http_request host=192.168.10.1 path=/lan.asp auth=admin:admin",
+            ],
+            "notes": [
+                "Run /usr/sbin/httpd directly; /sbin/rc requires a start/stop argument and configures NVRAM/network.",
+                "TEW818 httpd listens on the dummy LAN address 192.168.10.1, not loopback.",
+                "The NVRAM shim is loaded through QEMU_SET_ENV=LD_PRELOAD=/lib/libnvram_shim.so.",
+            ],
+        })
     try:
         from mango.dynamic.runtime_profile_learning import matching_learned_profiles
         for learned in matching_learned_profiles(root):
