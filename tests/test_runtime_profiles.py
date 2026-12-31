@@ -76,6 +76,14 @@ class TestRuntimeProfiles(unittest.TestCase):
                 "@device_model_name=MX6200\n", encoding="utf-8")
             profiles = {x["id"]: x for x in detect_runtime_profiles(root)}
             self.assertEqual(profiles["linksys_jnap_lighttpd"]["port"], 8086)
+            steps = profiles["linksys_jnap_lighttpd"]["required_steps"]
+            self.assertTrue(any("admin_auth_failed_limit 5" in step for step in steps))
+            self.assertTrue(any("jnap_auth_failed_attempts 0" in step for step in steps))
+            self.assertTrue(any("syseventd.pid" in step for step in steps))
+            self.assertTrue(any("write_text /tmp/linksys_unlock.lua" in step
+                                for step in steps))
+            self.assertTrue(any('cgi.assign = ( ".cgi" => "" )' in step
+                                for step in steps))
 
     def test_dlink_m60_profile_signature(self):
         with tempfile.TemporaryDirectory() as tmp:

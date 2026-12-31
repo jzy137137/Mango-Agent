@@ -101,6 +101,8 @@ Linksys MBE7000/MX6200 的 JNAP/Lua 缺口测试见
 [`docs/2026-12-31-Linksys-JNAP-Autopilot-Pass.md`](docs/2026-12-31-Linksys-JNAP-Autopilot-Pass.md)。
 D-Link AQUILA PRO AI M60 1.20.B02 / CVE-2026-152164 的 AArch64 multipart autopilot 闭环见
 [`docs/2026-12-31-M60-CVE-2026-152164-Autopilot.md`](docs/2026-12-31-M60-CVE-2026-152164-Autopilot.md)。
+Linksys MX6200 1.0.14.216738 的 8086 端口与认证 seed 适配闭环见
+[`docs/2027-01-01-MX6200-JNAP-Autopilot-Pass.md`](docs/2027-01-01-MX6200-JNAP-Autopilot-Pass.md)。
 
 ## 本地工具插件
 

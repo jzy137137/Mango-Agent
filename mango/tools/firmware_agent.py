@@ -1562,7 +1562,7 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
         for source in allow_host_sources(adapter_data):
             command += f' --allow-host-source {_quote(source)}'
         try:
-            self.remote.run(command, sudo=True, timeout=300)
+            self.remote.run(command, sudo=True, timeout=600)
         except Exception as exc:
             self._stage_done('dynamic', status='failed', reason=str(exc)[:1000])
             raise
@@ -1619,7 +1619,7 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
         config_path = self.outdir / 'config-discovery.json'
         discovery_config = dict(self.config)
         for key, minimum in (('staged_facts_max_tokens', 8000),
-                             ('adapter_composer_max_tokens', 8000)):
+                             ('adapter_composer_max_tokens', 12000)):
             try:
                 if int(discovery_config.get(key) or 0) < minimum:
                     discovery_config[key] = minimum
@@ -1636,8 +1636,8 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
                 ssh_target=self.ssh_target, remote_repo=self.remote_repo,
                 sudo_password=self.sudo_password, ssh_key=str(self.ssh_key) if self.ssh_key else None,
                 stop_after_adapter=True, host='127.0.0.1', port=80, arch='mips',
-                max_rounds=4, max_calls=8, max_total_tokens=60000,
-                repair_max_tokens=3000, acceptance=None, hints=None,
+                max_rounds=5, max_calls=10, max_total_tokens=180000,
+                repair_max_tokens=12000, acceptance=None, hints=None,
                 auto_endpoint=False, coverage_feedback=False, firmagent_assist=False,
                 auto_hints_enabled=False,
             )

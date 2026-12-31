@@ -114,3 +114,5 @@ python -X utf8 agent.py autopilot `
 - Lua 扫描：[multi-scan_lua.json](evidence/2026-12-31-autopilot-linksys-jnap/autopilot/multi-scan_lua.json)
 
 上一轮缺口记录见 [Linksys autopilot 缺口测试](2026-12-31-Linksys-Autopilot-Gap-Test.md)。
+同一 CVE 的 MX6200 1.0.14.216738（8086 端口与认证 seed）结果见
+[MX6200 JNAP 闭环](2027-01-01-MX6200-JNAP-Autopilot-Pass.md)。

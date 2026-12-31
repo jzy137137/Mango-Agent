@@ -1,0 +1,345 @@
+{
+  "name": "mx6200_lighttpd_jnap_admin_bootstrap",
+  "goal": "Start the main lighttpd/JNAP HTTP service on 127.0.0.1:8086 after bootstrapping syscfg/admin credentials and clearing the admin lock, then reach a JNAP CheckAdminPassword3 request using the seeded admin credentials.",
+  "probe": [
+    {
+      "name": "jnap_CheckAdminPassword3",
+      "kind": "http_request",
+      "args": {
+        "method": "POST",
+        "path": "/JNAP/",
+        "port": 8086,
+        "host": "127.0.0.1",
+        "headers": {
+          "Content-Type": "application/json",
+          "X-JNAP-ACTION": "http://linksys.com/jnap/core/CheckAdminPassword3",
+          "Authorization": "Basic YWRtaW46YWRtaW4=",
+          "X-JNAP-Authorization": "Basic YWRtaW46YWRtaW4="
+        },
+        "body": "{\"adminPassword\":\"admin\"}",
+        "auth": "admin:admin"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "bootstrap_runtime_libraries_and_dirs",
+      "description": "Install the ARM qemu helper, expose JNAP shared libraries via /usr/sbin/tr069, and create the runtime directories required by the minimal lighttpd/JNAP setup.",
+      "preconditions": [
+        "Target rootfs is ARM 32-bit little-endian and lacks a usable qemu-arm-static helper at /.",
+        "JNAP libraries are expected to be discoverable through /usr/sbin/tr069."
+      ],
+      "effect": "Runtime library search path and needed temporary directories exist before any chroot_exec or daemon start.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/usr/sbin/tr069"
+          }
+        },
+        {
+          "kind": "symlink_glob",
+          "args": {
+            "glob": "/lib/libjnap_*.so",
+            "dest_dir": "/usr/sbin/tr069"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/var"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/var/log"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/var/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/var/config"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/var/config/ipa"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/ipa"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/jnap",
+        "usr/sbin/lighttpd",
+        "usr/local/lib/lua/5.1/setup.lua",
+        "lib/libhdk.so"
+      ]
+    },
+    {
+      "name": "seed_syscfg_and_admin_auth",
+      "description": "Initialize syscfg from system defaults and set the stock admin user, admin password hash, and admin auth failed-attempt limit required by the JNAP auth path.",
+      "preconditions": [
+        "Runtime directories and qemu helper have been created.",
+        "Stock admin values are available from /etc/system_defaults."
+      ],
+      "effect": "syscfg contains the admin username, default password hash, and MX6200 required admin_auth_failed_limit value.",
+      "steps": [
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/sbin/syscfg_create",
+              "-f",
+              "/etc/system_defaults"
+            ]
+          }
+        },
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/sbin/syscfg",
+              "set",
+              "http_admin_user",
+              "admin"
+            ]
+          }
+        },
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/sbin/syscfg",
+              "set",
+              "http_admin_password",
+              "$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA"
+            ]
+          }
+        },
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/sbin/syscfg",
+              "set",
+              "admin_auth_failed_limit",
+              "5"
+            ]
+          }
+        }
+      ],
+      "evidence": [
+        "etc/system_defaults",
+        "usr/sbin/jnap",
+        "etc/init.d/service_httpd/httpd_functions.sh"
+      ]
+    },
+    {
+      "name": "clear_admin_lock_and_seed_sysevent",
+      "description": "Use libsysctxlua to clear the admin account lock and failed-attempt state, then start syseventd, wait for its pid, and reset the JNAP auth failed-attempt counter.",
+      "preconditions": [
+        "syscfg has the admin account initialized.",
+        "syseventd is not already required to be running for the libsysctxlua unlock."
+      ],
+      "effect": "The admin account is unlocked, syseventd is running, and jnap_auth_failed_attempts is set to 0 so the JNAP auth precheck accepts admin:admin.",
+      "steps": [
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "/tmp/linksys_unlock.lua",
+            "text": "local c=require('libsysctxlua'); local sc=c.new(); pcall(function() sc:writelock() end); pcall(function() sc:set_admin_account_locked(false) end); pcall(function() sc:set_admin_auth_failed_attempts(0) end); pcall(function() sc:set_admin_auth_delay_expiration(0) end); pcall(function() sc:commit() end); pcall(function() sc:readlock() end); print(sc:is_admin_account_locked(), sc:isvalidauth('admin','admin'))"
+          }
+        },
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/usr/bin/lua",
+              "/tmp/linksys_unlock.lua"
+            ]
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/sbin/syseventd"
+            ]
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/tmp/var/run/syseventd.pid",
+            "timeout": 10
+          }
+        },
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/sbin/sysevent",
+              "set",
+              "jnap_auth_failed_attempts",
+              "0"
+            ]
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/jnap",
+        "etc/system_defaults",
+        "etc/init.d/service_httpd/httpd_functions.sh"
+      ]
+    },
+    {
+      "name": "write_minimal_lighttpd_config",
+      "description": "Rewrite /tmp/linksys_min.conf in canonical multi-line lighttpd syntax (no semicolons, one array element per line) so the config parser accepts it.",
+      "preconditions": [
+        "Temporary directories and /usr/sbin/tr069 library links exist."
+      ],
+      "effect": "/tmp/linksys_min.conf is a parseable lighttpd config serving /www on loopback port 8086 with .cgi execution and the JNAP module environment.",
+      "steps": [
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "/tmp/linksys_min.conf",
+            "text": "server.modules = (\n  \"mod_cgi\",\n  \"mod_setenv\"\n)\nserver.document-root = \"/www\"\nserver.port = 8086\nserver.bind = \"127.0.0.1\"\nindex-file.names = (\n  \"index.cgi\",\n  \"index.html\"\n)\ncgi.assign = (\n  \".cgi\" => \"\"\n)\nsetenv.add-environment = (\n  \"JNAP_CGI_MODULES_PATH\" => \"/JNAP/modules/lan\",\n  \"LD_LIBRARY_PATH\" => \"/usr/sbin/tr069\"\n)\n"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/lighttpd",
+        "usr/sbin/jnap",
+        "etc/init.d/service_httpd.sh",
+        "etc/init.d/service_httpd/httpd_functions.sh"
+      ]
+    },
+    {
+      "name": "start_lighttpd_and_wait",
+      "description": "Start lighttpd in foreground mode with the minimal JNAP configuration and LD_LIBRARY_PATH pointing at /usr/sbin/tr069, then wait for loopback port 8086.",
+      "preconditions": [
+        "/tmp/linksys_min.conf exists.",
+        "JNAP libraries are linked into /usr/sbin/tr069.",
+        "syseventd and admin lock clearing have completed."
+      ],
+      "effect": "lighttpd is listening on 127.0.0.1:8086 and ready for a JNAP request.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/lighttpd",
+              "-D",
+              "-f",
+              "/tmp/linksys_min.conf"
+            ],
+            "env": {
+              "LD_LIBRARY_PATH": "/usr/sbin/tr069"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "host": "127.0.0.1",
+            "port": 8086
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/lighttpd",
+        "usr/sbin/jnap",
+        "etc/init.d/service_httpd.sh"
+      ]
+    },
+    {
+      "name": "authenticated_jnap_admin_check",
+      "description": "Send the observed JNAP CheckAdminPassword3 request to the minimal lighttpd service using the seeded admin credentials.",
+      "preconditions": [
+        "lighttpd is listening on 127.0.0.1:8086.",
+        "syscfg admin password is the stock hash and the admin lock/failed attempts have been cleared."
+      ],
+      "effect": "Reaches the JNAP Core CheckAdminPassword3 handler with admin:admin and confirms the authenticated JNAP path is operational.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/JNAP/",
+            "port": 8086,
+            "host": "127.0.0.1",
+            "headers": {
+              "Content-Type": "application/json",
+              "X-JNAP-ACTION": "http://linksys.com/jnap/core/CheckAdminPassword3",
+              "Authorization": "Basic YWRtaW46YWRtaW4=",
+              "X-JNAP-Authorization": "Basic YWRtaW46YWRtaW4="
+            },
+            "body": "{\"adminPassword\":\"admin\"}",
+            "auth": "admin:admin"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/jnap",
+        "etc/system_defaults",
+        "www/ui/local/static/js/login.js",
+        "etc/init.d/service_httpd.sh"
+      ]
+    }
+  ],
+  "other": {
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      },
+      {
+        "kind": "http_body_contains",
+        "text": "isPasswordValid"
+      }
+    ]
+  },
+  "acceptance": [
+    {
+      "kind": "http_last_status",
+      "status": 200
+    },
+    {
+      "kind": "http_body_contains",
+      "text": "isPasswordValid"
+    }
+  ]
+}

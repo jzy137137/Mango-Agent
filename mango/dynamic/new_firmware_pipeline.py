@@ -76,6 +76,15 @@ def derive_acceptance(adapter):
     if not http_requests:
         return None
     acceptance = [{"kind": "http_last_status", "status": 200}]
+    last_args = http_requests[-1][1]
+    last_headers = {str(key).lower(): str(value)
+                    for key, value in (last_args.get("headers") or {}).items()}
+    if "checkadminpassword3" in last_headers.get("x-jnap-action", "").lower():
+        # A static file or wrong CGI mapping can still return HTTP 200 (for
+        # example the ELF binary at /JNAP/index.cgi).  Require the JNAP
+        # response shape instead of accepting a bare 200.
+        acceptance.append({"kind": "http_body_contains",
+                           "text": "isPasswordValid"})
     if len(http_requests) > 1:
         first_action, first_args = http_requests[0]
         first_path = str(first_args.get("path") or "")

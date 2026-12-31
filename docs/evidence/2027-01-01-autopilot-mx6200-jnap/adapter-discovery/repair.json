@@ -1,0 +1,2629 @@
+{
+  "status": "accepted",
+  "rounds": 2,
+  "elapsed_s": 66.7,
+  "adapter": {
+    "name": "mx6200_lighttpd_jnap_admin_bootstrap",
+    "goal": "Start the main lighttpd/JNAP HTTP service on 127.0.0.1:8086 after bootstrapping syscfg/admin credentials and clearing the admin lock, then reach a JNAP CheckAdminPassword3 request using the seeded admin credentials.",
+    "probe": [
+      {
+        "name": "jnap_CheckAdminPassword3",
+        "kind": "http_request",
+        "args": {
+          "method": "POST",
+          "path": "/JNAP/",
+          "port": 8086,
+          "host": "127.0.0.1",
+          "headers": {
+            "Content-Type": "application/json",
+            "X-JNAP-ACTION": "http://linksys.com/jnap/core/CheckAdminPassword3",
+            "Authorization": "Basic YWRtaW46YWRtaW4=",
+            "X-JNAP-Authorization": "Basic YWRtaW46YWRtaW4="
+          },
+          "body": "{\"adminPassword\":\"admin\"}",
+          "auth": "admin:admin"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "bootstrap_runtime_libraries_and_dirs",
+        "description": "Install the ARM qemu helper, expose JNAP shared libraries via /usr/sbin/tr069, and create the runtime directories required by the minimal lighttpd/JNAP setup.",
+        "preconditions": [
+          "Target rootfs is ARM 32-bit little-endian and lacks a usable qemu-arm-static helper at /.",
+          "JNAP libraries are expected to be discoverable through /usr/sbin/tr069."
+        ],
+        "effect": "Runtime library search path and needed temporary directories exist before any chroot_exec or daemon start.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/usr/sbin/tr069"
+            }
+          },
+          {
+            "kind": "symlink_glob",
+            "args": {
+              "glob": "/lib/libjnap_*.so",
+              "dest_dir": "/usr/sbin/tr069"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var/log"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var/tmp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var/config"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var/config/ipa"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/ipa"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/jnap",
+          "usr/sbin/lighttpd",
+          "usr/local/lib/lua/5.1/setup.lua",
+          "lib/libhdk.so"
+        ]
+      },
+      {
+        "name": "seed_syscfg_and_admin_auth",
+        "description": "Initialize syscfg from system defaults and set the stock admin user, admin password hash, and admin auth failed-attempt limit required by the JNAP auth path.",
+        "preconditions": [
+          "Runtime directories and qemu helper have been created.",
+          "Stock admin values are available from /etc/system_defaults."
+        ],
+        "effect": "syscfg contains the admin username, default password hash, and MX6200 required admin_auth_failed_limit value.",
+        "steps": [
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/sbin/syscfg_create",
+                "-f",
+                "/etc/system_defaults"
+              ]
+            }
+          },
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/sbin/syscfg",
+                "set",
+                "http_admin_user",
+                "admin"
+              ]
+            }
+          },
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/sbin/syscfg",
+                "set",
+                "http_admin_password",
+                "$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA"
+              ]
+            }
+          },
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/sbin/syscfg",
+                "set",
+                "admin_auth_failed_limit",
+                "5"
+              ]
+            }
+          }
+        ],
+        "evidence": [
+          "etc/system_defaults",
+          "usr/sbin/jnap",
+          "etc/init.d/service_httpd/httpd_functions.sh"
+        ]
+      },
+      {
+        "name": "clear_admin_lock_and_seed_sysevent",
+        "description": "Use libsysctxlua to clear the admin account lock and failed-attempt state, then start syseventd, wait for its pid, and reset the JNAP auth failed-attempt counter.",
+        "preconditions": [
+          "syscfg has the admin account initialized.",
+          "syseventd is not already required to be running for the libsysctxlua unlock."
+        ],
+        "effect": "The admin account is unlocked, syseventd is running, and jnap_auth_failed_attempts is set to 0 so the JNAP auth precheck accepts admin:admin.",
+        "steps": [
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "/tmp/linksys_unlock.lua",
+              "text": "local c=require('libsysctxlua'); local sc=c.new(); pcall(function() sc:writelock() end); pcall(function() sc:set_admin_account_locked(false) end); pcall(function() sc:set_admin_auth_failed_attempts(0) end); pcall(function() sc:set_admin_auth_delay_expiration(0) end); pcall(function() sc:commit() end); pcall(function() sc:readlock() end); print(sc:is_admin_account_locked(), sc:isvalidauth('admin','admin'))"
+            }
+          },
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/usr/bin/lua",
+                "/tmp/linksys_unlock.lua"
+              ]
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/syseventd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_path",
+            "args": {
+              "path": "/tmp/var/run/syseventd.pid",
+              "timeout": 10
+            }
+          },
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/sbin/sysevent",
+                "set",
+                "jnap_auth_failed_attempts",
+                "0"
+              ]
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/jnap",
+          "etc/system_defaults",
+          "etc/init.d/service_httpd/httpd_functions.sh"
+        ]
+      },
+      {
+        "name": "write_minimal_lighttpd_config",
+        "description": "Rewrite /tmp/linksys_min.conf in canonical multi-line lighttpd syntax (no semicolons, one array element per line) so the config parser accepts it.",
+        "preconditions": [
+          "Temporary directories and /usr/sbin/tr069 library links exist."
+        ],
+        "effect": "/tmp/linksys_min.conf is a parseable lighttpd config serving /www on loopback port 8086 with .cgi execution and the JNAP module environment.",
+        "steps": [
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "/tmp/linksys_min.conf",
+              "text": "server.modules = (\n  \"mod_cgi\",\n  \"mod_setenv\"\n)\nserver.document-root = \"/www\"\nserver.port = 8086\nserver.bind = \"127.0.0.1\"\nindex-file.names = (\n  \"index.cgi\",\n  \"index.html\"\n)\ncgi.assign = (\n  \".cgi\" => \"\"\n)\nsetenv.add-environment = (\n  \"JNAP_CGI_MODULES_PATH\" => \"/JNAP/modules/lan\",\n  \"LD_LIBRARY_PATH\" => \"/usr/sbin/tr069\"\n)\n"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/lighttpd",
+          "usr/sbin/jnap",
+          "etc/init.d/service_httpd.sh",
+          "etc/init.d/service_httpd/httpd_functions.sh"
+        ]
+      },
+      {
+        "name": "start_lighttpd_and_wait",
+        "description": "Start lighttpd in foreground mode with the minimal JNAP configuration and LD_LIBRARY_PATH pointing at /usr/sbin/tr069, then wait for loopback port 8086.",
+        "preconditions": [
+          "/tmp/linksys_min.conf exists.",
+          "JNAP libraries are linked into /usr/sbin/tr069.",
+          "syseventd and admin lock clearing have completed."
+        ],
+        "effect": "lighttpd is listening on 127.0.0.1:8086 and ready for a JNAP request.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/lighttpd",
+                "-D",
+                "-f",
+                "/tmp/linksys_min.conf"
+              ],
+              "env": {
+                "LD_LIBRARY_PATH": "/usr/sbin/tr069"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "host": "127.0.0.1",
+              "port": 8086
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/lighttpd",
+          "usr/sbin/jnap",
+          "etc/init.d/service_httpd.sh"
+        ]
+      },
+      {
+        "name": "authenticated_jnap_admin_check",
+        "description": "Send the observed JNAP CheckAdminPassword3 request to the minimal lighttpd service using the seeded admin credentials.",
+        "preconditions": [
+          "lighttpd is listening on 127.0.0.1:8086.",
+          "syscfg admin password is the stock hash and the admin lock/failed attempts have been cleared."
+        ],
+        "effect": "Reaches the JNAP Core CheckAdminPassword3 handler with admin:admin and confirms the authenticated JNAP path is operational.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/JNAP/",
+              "port": 8086,
+              "host": "127.0.0.1",
+              "headers": {
+                "Content-Type": "application/json",
+                "X-JNAP-ACTION": "http://linksys.com/jnap/core/CheckAdminPassword3",
+                "Authorization": "Basic YWRtaW46YWRtaW4=",
+                "X-JNAP-Authorization": "Basic YWRtaW46YWRtaW4="
+              },
+              "body": "{\"adminPassword\":\"admin\"}",
+              "auth": "admin:admin"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/jnap",
+          "etc/system_defaults",
+          "www/ui/local/static/js/login.js",
+          "etc/init.d/service_httpd.sh"
+        ]
+      }
+    ],
+    "other": {
+      "acceptance": [
+        {
+          "kind": "http_last_status",
+          "status": 200
+        },
+        {
+          "kind": "http_body_contains",
+          "text": "isPasswordValid"
+        }
+      ]
+    },
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      },
+      {
+        "kind": "http_body_contains",
+        "text": "isPasswordValid"
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "mx6200_lighttpd_jnap_admin_bootstrap",
+        "goal": "Start the main lighttpd/JNAP HTTP service on 127.0.0.1:8086 after bootstrapping syscfg/admin credentials and clearing the admin lock, then reach a JNAP CheckAdminPassword3 request using the seeded admin credentials.",
+        "probe": [
+          {
+            "name": "jnap_CheckAdminPassword3",
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/JNAP/",
+              "port": 8086,
+              "host": "127.0.0.1",
+              "headers": {
+                "Content-Type": "application/json",
+                "X-JNAP-ACTION": "http://linksys.com/jnap/core/CheckAdminPassword3",
+                "Authorization": "Basic YWRtaW46YWRtaW4=",
+                "X-JNAP-Authorization": "Basic YWRtaW46YWRtaW4="
+              },
+              "body": "{\"adminPassword\":\"admin\"}",
+              "auth": "admin:admin"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "bootstrap_runtime_libraries_and_dirs",
+            "description": "Install the ARM qemu helper, expose JNAP shared libraries via /usr/sbin/tr069, and create the runtime directories required by the minimal lighttpd/JNAP setup.",
+            "preconditions": [
+              "Target rootfs is ARM 32-bit little-endian and lacks a usable qemu-arm-static helper at /.",
+              "JNAP libraries are expected to be discoverable through /usr/sbin/tr069."
+            ],
+            "effect": "Runtime library search path and needed temporary directories exist before any chroot_exec or daemon start.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/usr/sbin/tr069"
+                }
+              },
+              {
+                "kind": "symlink_glob",
+                "args": {
+                  "glob": "/lib/libjnap_*.so",
+                  "dest_dir": "/usr/sbin/tr069"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/log"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/config"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/config/ipa"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/ipa"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/jnap",
+              "usr/sbin/lighttpd",
+              "usr/local/lib/lua/5.1/setup.lua",
+              "lib/libhdk.so"
+            ]
+          },
+          {
+            "name": "seed_syscfg_and_admin_auth",
+            "description": "Initialize syscfg from system defaults and set the stock admin user, admin password hash, and admin auth failed-attempt limit required by the JNAP auth path.",
+            "preconditions": [
+              "Runtime directories and qemu helper have been created.",
+              "Stock admin values are available from /etc/system_defaults."
+            ],
+            "effect": "syscfg contains the admin username, default password hash, and MX6200 required admin_auth_failed_limit value.",
+            "steps": [
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "/sbin/syscfg_create",
+                    "-f",
+                    "/etc/system_defaults"
+                  ]
+                }
+              },
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "/sbin/syscfg",
+                    "set",
+                    "http_admin_user",
+                    "admin"
+                  ]
+                }
+              },
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "/sbin/syscfg",
+                    "set",
+                    "http_admin_password",
+                    "$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA"
+                  ]
+                }
+              },
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "/sbin/syscfg",
+                    "set",
+                    "admin_auth_failed_limit",
+                    "5"
+                  ]
+                }
+              }
+            ],
+            "evidence": [
+              "etc/system_defaults",
+              "usr/sbin/jnap",
+              "etc/init.d/service_httpd/httpd_functions.sh"
+            ]
+          },
+          {
+            "name": "clear_admin_lock_and_seed_sysevent",
+            "description": "Use libsysctxlua to clear the admin account lock and failed-attempt state, then start syseventd, wait for its pid, and reset the JNAP auth failed-attempt counter.",
+            "preconditions": [
+              "syscfg has the admin account initialized.",
+              "syseventd is not already required to be running for the libsysctxlua unlock."
+            ],
+            "effect": "The admin account is unlocked, syseventd is running, and jnap_auth_failed_attempts is set to 0 so the JNAP auth precheck accepts admin:admin.",
+            "steps": [
+              {
+                "kind": "write_text",
+                "args": {
+                  "path": "/tmp/linksys_unlock.lua",
+                  "text": "local c=require('libsysctxlua'); local sc=c.new(); pcall(function() sc:writelock() end); pcall(function() sc:set_admin_account_locked(false) end); pcall(function() sc:set_admin_auth_failed_attempts(0) end); pcall(function() sc:set_admin_auth_delay_expiration(0) end); pcall(function() sc:commit() end); pcall(function() sc:readlock() end); print(sc:is_admin_account_locked(), sc:isvalidauth('admin','admin'))"
+                }
+              },
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "/usr/bin/lua",
+                    "/tmp/linksys_unlock.lua"
+                  ]
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/sbin/syseventd"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_path",
+                "args": {
+                  "path": "/tmp/var/run/syseventd.pid",
+                  "timeout": 10
+                }
+              },
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "/sbin/sysevent",
+                    "set",
+                    "jnap_auth_failed_attempts",
+                    "0"
+                  ]
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/jnap",
+              "etc/system_defaults",
+              "etc/init.d/service_httpd/httpd_functions.sh"
+            ]
+          },
+          {
+            "name": "write_minimal_lighttpd_config",
+            "description": "Write a minimal lighttpd configuration that serves /www on loopback port 8086 and executes .cgi files with the JNAP module environment.",
+            "preconditions": [
+              "Temporary directories and /usr/sbin/tr069 library links exist."
+            ],
+            "effect": "/tmp/linksys_min.conf is available for starting lighttpd with the minimal JNAP runtime rather than service_httpd.sh.",
+            "steps": [
+              {
+                "kind": "write_text",
+                "args": {
+                  "path": "/tmp/linksys_min.conf",
+                  "text": "server.modules = ( \"mod_cgi\", \"mod_setenv\" ); server.document-root=/www; server.port=8086; server.bind=127.0.0.1; index-file.names = ( \"index.cgi\", \"index.html\" ); cgi.assign = ( \".cgi\" => \"\" ); setenv.add-environment = ( \"JNAP_CGI_MODULES_PATH\" => \"/JNAP/modules/lan\", \"LD_LIBRARY_PATH\" => \"/usr/sbin/tr069\" )"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/lighttpd",
+              "usr/sbin/jnap",
+              "etc/init.d/service_httpd.sh",
+              "etc/init.d/service_httpd/httpd_functions.sh"
+            ]
+          },
+          {
+            "name": "start_lighttpd_and_wait",
+            "description": "Start lighttpd in foreground mode with the minimal JNAP configuration and LD_LIBRARY_PATH pointing at /usr/sbin/tr069, then wait for loopback port 8086.",
+            "preconditions": [
+              "/tmp/linksys_min.conf exists.",
+              "JNAP libraries are linked into /usr/sbin/tr069.",
+              "syseventd and admin lock clearing have completed."
+            ],
+            "effect": "lighttpd is listening on 127.0.0.1:8086 and ready for a JNAP request.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/sbin/lighttpd",
+                    "-D",
+                    "-f",
+                    "/tmp/linksys_min.conf"
+                  ],
+                  "env": {
+                    "LD_LIBRARY_PATH": "/usr/sbin/tr069"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "host": "127.0.0.1",
+                  "port": 8086
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/lighttpd",
+              "usr/sbin/jnap",
+              "etc/init.d/service_httpd.sh"
+            ]
+          },
+          {
+            "name": "authenticated_jnap_admin_check",
+            "description": "Send the observed JNAP CheckAdminPassword3 request to the minimal lighttpd service using the seeded admin credentials.",
+            "preconditions": [
+              "lighttpd is listening on 127.0.0.1:8086.",
+              "syscfg admin password is the stock hash and the admin lock/failed attempts have been cleared."
+            ],
+            "effect": "Reaches the JNAP Core CheckAdminPassword3 handler with admin:admin and confirms the authenticated JNAP path is operational.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/JNAP/",
+                  "port": 8086,
+                  "host": "127.0.0.1",
+                  "headers": {
+                    "Content-Type": "application/json",
+                    "X-JNAP-ACTION": "http://linksys.com/jnap/core/CheckAdminPassword3",
+                    "Authorization": "Basic YWRtaW46YWRtaW4=",
+                    "X-JNAP-Authorization": "Basic YWRtaW46YWRtaW4="
+                  },
+                  "body": "{\"adminPassword\":\"admin\"}",
+                  "auth": "admin:admin"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/jnap",
+              "etc/system_defaults",
+              "www/ui/local/static/js/login.js",
+              "etc/init.d/service_httpd.sh"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          },
+          {
+            "kind": "http_body_contains",
+            "text": "isPasswordValid"
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 1.6,
+        "failed_action": "start_lighttpd_and_wait",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/usr/sbin/tr069"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/usr/sbin/tr069"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "symlink_glob",
+              "args": {
+                "glob": "/lib/libjnap_*.so",
+                "dest_dir": "/usr/sbin/tr069"
+              }
+            },
+            "result": {
+              "ok": true,
+              "matched": 45,
+              "dest_dir": "/usr/sbin/tr069"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/var"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 4,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/var/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 5,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/var/log"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/var/log"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 6,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/var/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/var/tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 7,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/var/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 8,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/var/config"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/var/config"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 9,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/var/config/ipa"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/var/config/ipa"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 10,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/ipa"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/ipa"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "seed_syscfg_and_admin_auth",
+            "step_index": 0,
+            "step": {
+              "kind": "chroot_exec",
+              "args": {
+                "argv": [
+                  "/sbin/syscfg_create",
+                  "-f",
+                  "/etc/system_defaults"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "",
+              "stderr": ""
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "seed_syscfg_and_admin_auth",
+            "step_index": 1,
+            "step": {
+              "kind": "chroot_exec",
+              "args": {
+                "argv": [
+                  "/sbin/syscfg",
+                  "set",
+                  "http_admin_user",
+                  "admin"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "",
+              "stderr": ""
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "seed_syscfg_and_admin_auth",
+            "step_index": 2,
+            "step": {
+              "kind": "chroot_exec",
+              "args": {
+                "argv": [
+                  "/sbin/syscfg",
+                  "set",
+                  "http_admin_password",
+                  "$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "",
+              "stderr": ""
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "seed_syscfg_and_admin_auth",
+            "step_index": 3,
+            "step": {
+              "kind": "chroot_exec",
+              "args": {
+                "argv": [
+                  "/sbin/syscfg",
+                  "set",
+                  "admin_auth_failed_limit",
+                  "5"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "",
+              "stderr": ""
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "clear_admin_lock_and_seed_sysevent",
+            "step_index": 0,
+            "step": {
+              "kind": "write_text",
+              "args": {
+                "path": "/tmp/linksys_unlock.lua",
+                "text": "local c=require('libsysctxlua'); local sc=c.new(); pcall(function() sc:writelock() end); pcall(function() sc:set_admin_account_locked(false) end); pcall(function() sc:set_admin_auth_failed_attempts(0) end); pcall(function() sc:set_admin_auth_delay_expiration(0) end); pcall(function() sc:commit() end); pcall(function() sc:readlock() end); print(sc:is_admin_account_locked(), sc:isvalidauth('admin','admin'))"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/linksys_unlock.lua",
+              "bytes": 408
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "clear_admin_lock_and_seed_sysevent",
+            "step_index": 1,
+            "step": {
+              "kind": "chroot_exec",
+              "args": {
+                "argv": [
+                  "/usr/bin/lua",
+                  "/tmp/linksys_unlock.lua"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "false\ttrue\n",
+              "stderr": ""
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "clear_admin_lock_and_seed_sysevent",
+            "step_index": 2,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/sbin/syseventd"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 102703,
+              "returncode": 0,
+              "daemonized": true,
+              "output": ""
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "clear_admin_lock_and_seed_sysevent",
+            "step_index": 3,
+            "step": {
+              "kind": "wait_path",
+              "args": {
+                "path": "/tmp/var/run/syseventd.pid",
+                "timeout": 10
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/var/run/syseventd.pid"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "clear_admin_lock_and_seed_sysevent",
+            "step_index": 4,
+            "step": {
+              "kind": "chroot_exec",
+              "args": {
+                "argv": [
+                  "/sbin/sysevent",
+                  "set",
+                  "jnap_auth_failed_attempts",
+                  "0"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "",
+              "stderr": ""
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "write_minimal_lighttpd_config",
+            "step_index": 0,
+            "step": {
+              "kind": "write_text",
+              "args": {
+                "path": "/tmp/linksys_min.conf",
+                "text": "server.modules = ( \"mod_cgi\", \"mod_setenv\" ); server.document-root=/www; server.port=8086; server.bind=127.0.0.1; index-file.names = ( \"index.cgi\", \"index.html\" ); cgi.assign = ( \".cgi\" => \"\" ); setenv.add-environment = ( \"JNAP_CGI_MODULES_PATH\" => \"/JNAP/modules/lan\", \"LD_LIBRARY_PATH\" => \"/usr/sbin/tr069\" )"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/linksys_min.conf",
+              "bytes": 310
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "start_lighttpd_and_wait",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/lighttpd",
+                  "-D",
+                  "-f",
+                  "/tmp/linksys_min.conf"
+                ],
+                "env": {
+                  "LD_LIBRARY_PATH": "/usr/sbin/tr069"
+                }
+              }
+            },
+            "result": {
+              "ok": false,
+              "pid": 102731,
+              "returncode": 255,
+              "daemonized": false,
+              "output": "2026-12-31 16:22:30: (configfile.c.914) source: /tmp/linksys_min.conf line: 1 pos: 43 invalid character in variable name \n2026-12-31 16:22:30: (configfile.c.971) configfile parser failed at: ) \n"
+            }
+          }
+        ],
+        "runtime": {
+          "schema": "mango-runtime-snapshot/1",
+          "rootfs": "/home/vboxuser/mx6200-autopilot-rootfs",
+          "supported": true,
+          "processes": [
+            {
+              "pid": 102705,
+              "ppid": 1,
+              "pgid": 102705,
+              "session": 102705,
+              "state": "S",
+              "name": "qemu-arm-static",
+              "cmdline": [
+                "/qemu-arm-static",
+                "/sbin/syseventd"
+              ],
+              "target_argv": [
+                "/sbin/syseventd"
+              ],
+              "target_binary": "/sbin/syseventd",
+              "binary_path": "/sbin/syseventd",
+              "binary_sha256": "6d88fc765cc5d6bd9452689dcf7e7c3e1f4a21527fd9bfd3cccd7f695dbbe80a",
+              "start_time": 1798734148.98,
+              "start_ticks": 3547198,
+              "threads": 13,
+              "wchan": "do_select",
+              "open_files": [
+                "socket:[578013]",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/var/log/syseventd.out",
+                "socket:[578020]",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/syseventd_worker_3",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/syseventd_worker_4",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/syseventd_worker_5",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/syseventd_worker_6",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/syseventd_worker_7",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/syseventd_worker_8",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/syseventd_worker_9",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/syseventd_worker_10",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/var/log/syseventd.err",
+                "pipe:[578016]",
+                "pipe:[578016]",
+                "pipe:[578017]",
+                "pipe:[578017]",
+                "pipe:[578018]",
+                "pipe:[578018]",
+                "socket:[578019]"
+              ],
+              "socket_inodes": [
+                "578013",
+                "578020",
+                "578019"
+              ]
+            },
+            {
+              "pid": 102718,
+              "ppid": 1,
+              "pgid": 102718,
+              "session": 102718,
+              "state": "S",
+              "name": "syseventd_fork_",
+              "cmdline": [
+                "/usr/libexec/qemu-binfmt/arm-binfmt-P",
+                "/sbin/syseventd_fork_helper",
+                "syseventd_fork_helper",
+                "7"
+              ],
+              "target_argv": [
+                "/sbin/syseventd_fork_helper",
+                "syseventd_fork_helper",
+                "7"
+              ],
+              "target_binary": "/sbin/syseventd_fork_helper",
+              "binary_path": "/sbin/syseventd_fork_helper",
+              "binary_sha256": "5d876835eb0df0c516f46c4afe62f552f35ca268a153985e7477f5e6a2f14f76",
+              "start_time": 1798734149.06,
+              "start_ticks": 3547206,
+              "threads": 2,
+              "wchan": "do_select",
+              "open_files": [
+                "socket:[579030]",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/var/log/syseventd.out",
+                "socket:[578020]",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/var/log/syseventd.err",
+                "pipe:[578016]",
+                "pipe:[578016]",
+                "pipe:[578017]",
+                "pipe:[578017]",
+                "pipe:[578018]",
+                "pipe:[578018]"
+              ],
+              "socket_inodes": [
+                "579030",
+                "578020"
+              ]
+            }
+          ],
+          "listeners": [
+            {
+              "protocol": "tcp",
+              "address": "::1",
+              "port": 52367,
+              "state": "0A",
+              "inode": "578019",
+              "owner_pids": [
+                102705
+              ],
+              "owners": [
+                {
+                  "pid": 102705,
+                  "ppid": 1,
+                  "state": "S",
+                  "start_time": 1798734148.98,
+                  "cmdline": [
+                    "/qemu-arm-static",
+                    "/sbin/syseventd"
+                  ],
+                  "target_binary": "/sbin/syseventd",
+                  "binary_sha256": "6d88fc765cc5d6bd9452689dcf7e7c3e1f4a21527fd9bfd3cccd7f695dbbe80a"
+                }
+              ]
+            }
+          ],
+          "mounts": [
+            {
+              "mountpoint": "/home/vboxuser/mx6200-autopilot-rootfs/proc",
+              "fstype": "proc",
+              "source": "proc"
+            },
+            {
+              "mountpoint": "/home/vboxuser/mx6200-autopilot-rootfs/sys",
+              "fstype": "sysfs",
+              "source": "sysfs"
+            }
+          ],
+          "children": {
+            "1": [
+              102705,
+              102718
+            ]
+          },
+          "blockers": [],
+          "summary": {
+            "process_count": 2,
+            "listener_count": 1,
+            "zombie_count": 0,
+            "blocker_count": 0,
+            "mount_count": 2
+          },
+          "truncated": false
+        },
+        "process_tails": [
+          {
+            "pid": 102703,
+            "returncode": 0,
+            "output": ""
+          },
+          {
+            "pid": 102731,
+            "returncode": 255,
+            "output": "2026-12-31 16:22:30: (configfile.c.914) source: /tmp/linksys_min.conf line: 1 pos: 43 invalid character in variable name \n2026-12-31 16:22:30: (configfile.c.971) configfile parser failed at: ) \n"
+          }
+        ],
+        "cleaned_shm": [
+          "47"
+        ],
+        "rolled_back": true,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"2026-12-31 16:22:30: (configfile.c.914) source: /tmp/linksys_min.conf line: 1 pos: 43 invalid character in variable name \\n2026-12-31 16:22:30: (configfile.c.971) configfile parser failed at: ) \\n\", \"failed_action\": \"start_lighttpd_and_wait\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "repeated_signature": false,
+      "runtime_probe": {
+        "status": "profile_proposed",
+        "id": "probe-68a9e48b00",
+        "source": "runtime_probe_agent_v0",
+        "trigger": {
+          "fault_types": [
+            "unclassified"
+          ],
+          "specialist": "GenericExpert",
+          "blockers": [
+            {
+              "kind": "unclassified",
+              "resource": "start_process",
+              "evidence": "2026-12-31 16:22:30: (configfile.c.914) source: /tmp/linksys_min.conf line: 1 pos: 43 invalid character in variable name \n2026-12-31 16:22:30: (configfile.c.971) configfile parser failed at: ) \n"
+            }
+          ]
+        },
+        "evidence": [
+          "LAN address evidence: 192.168.1.1",
+          "ELF dependency audit: 5 nodes, 2 missing, 0 internal symlink replay steps; unresolved: ld-musl-armhf.so.1,libpcre.so.0"
+        ],
+        "probe_steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.1.1/24"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/lighttpd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.1.1"
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "192.168.1.1"
+            }
+          }
+        ],
+        "notes": [
+          "LAN address evidence: 192.168.1.1",
+          "ELF dependency audit: 5 nodes, 2 missing, 0 internal symlink replay steps; unresolved: ld-musl-armhf.so.1,libpcre.so.0",
+          "HTTP server listens on 192.168.1.1; wait_port/http_request need host=192.168.1.1."
+        ],
+        "host_assets": [],
+        "caveat": "deterministic rootfs-derived candidates; not verified ground truth",
+        "missing_critical_steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.1.1/24"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/lighttpd"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.1.1"
+            }
+          }
+        ]
+      },
+      "init_runtime": {
+        "schema": "mango-init-runtime/1",
+        "status": "observed",
+        "mode": "inittab",
+        "source": "inittab:sysinit",
+        "warnings": [],
+        "started_steps": 1,
+        "failed_steps": 0,
+        "cleanup": "terminated",
+        "elapsed_s": 23.1,
+        "steps": [
+          {
+            "index": 0,
+            "kind": "init_command",
+            "source": "inittab:sysinit",
+            "argv": [
+              "/bin/sh",
+              "/etc/system/sysinit"
+            ],
+            "command": "/etc/system/sysinit",
+            "script": "etc/system/sysinit",
+            "executor_status": "executed",
+            "executor_error": null,
+            "direct_process": {
+              "pid": 102868,
+              "alive": false,
+              "returncode": 0,
+              "log_tail": " reserved.\n Booting maple (firmware version 1.0.14.216738) \n*********************************************************************************\n[utopia][init] System Initialization\n[utopia][init] Creating /proc\n[utopia][init] Creating /sys\nmount: mounting none on /sys failed: Resource busy\n[utopia][init] Creating /dev\n[utopia][init] Creating /tmp\n[utopia][init] Allocating 100M for /tmp\n[utopia][init] Prepairing /dev/pts\n[utopia][init] Setting /tmp and /var permissions\n[utopia][init] Starting udev..\nmount: can't find / in /proc/mounts\nRTNETLINK answers: File exists\nRTNETLINK answers: File exists\n"
+            },
+            "new_pids": [
+              102999,
+              103492,
+              103497
+            ],
+            "new_listeners": []
+          }
+        ],
+        "processes": [
+          {
+            "pid": 102999,
+            "ppid": 1,
+            "state": "S",
+            "name": "udevd",
+            "target_argv": [
+              "/sbin/udevd",
+              "--daemon"
+            ],
+            "target_binary": "/sbin/udevd",
+            "binary_sha256": "791ca5787b500f7c87dac09f293169b28e40dbafd072318a06489141da1bd5d1",
+            "start_time": 1798734163.37,
+            "wchan": "do_select"
+          },
+          {
+            "pid": 103492,
+            "ppid": 1,
+            "state": "S",
+            "name": "syslogd",
+            "target_argv": [
+              "/sbin/syslogd"
+            ],
+            "target_binary": "/sbin/syslogd",
+            "binary_sha256": "452603fb43ae91e1ce0267377ca2c4a1e1071acc2b8cb049060f5c2578a2c188",
+            "start_time": 1798734164.73,
+            "wchan": "__skb_wait_for_more_packets"
+          },
+          {
+            "pid": 103497,
+            "ppid": 1,
+            "state": "S",
+            "name": "klogd",
+            "target_argv": [
+              "/sbin/klogd"
+            ],
+            "target_binary": "/sbin/klogd",
+            "binary_sha256": "452603fb43ae91e1ce0267377ca2c4a1e1071acc2b8cb049060f5c2578a2c188",
+            "start_time": 1798734164.74,
+            "wchan": "syslog_print"
+          }
+        ],
+        "listeners": [],
+        "blockers": [
+          {
+            "kind": "wait_timeout",
+            "resource": "tcp:127.0.0.1:8086",
+            "evidence": "init runtime wait not satisfied after 20.4s (41 polls)",
+            "source": "wait",
+            "layer": "runtime",
+            "tier_hint": "A",
+            "roadblock": null,
+            "requires_tier_b": false
+          }
+        ],
+        "blocker_summary": {
+          "total": 1,
+          "by_layer": {
+            "runtime": 1
+          },
+          "by_tier": {
+            "A": 1
+          },
+          "requires_tier_b": 0,
+          "by_kind": {
+            "wait_timeout": 1
+          }
+        },
+        "intervention_candidates": [],
+        "mounts": [
+          {
+            "mountpoint": "/home/vboxuser/mx6200-autopilot-rootfs/dev",
+            "fstype": "tmpfs"
+          },
+          {
+            "mountpoint": "/home/vboxuser/mx6200-autopilot-rootfs/dev/pts",
+            "fstype": "devpts"
+          },
+          {
+            "mountpoint": "/home/vboxuser/mx6200-autopilot-rootfs/proc",
+            "fstype": "proc"
+          },
+          {
+            "mountpoint": "/home/vboxuser/mx6200-autopilot-rootfs/proc",
+            "fstype": "proc"
+          },
+          {
+            "mountpoint": "/home/vboxuser/mx6200-autopilot-rootfs/sys",
+            "fstype": "sysfs"
+          },
+          {
+            "mountpoint": "/home/vboxuser/mx6200-autopilot-rootfs/tmp",
+            "fstype": "tmpfs"
+          }
+        ],
+        "summary": {
+          "process_count": 3,
+          "listener_count": 0,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 6
+        },
+        "mount_cleanup": [
+          {
+            "mountpoint": "/home/vboxuser/mx6200-autopilot-rootfs/dev/pts",
+            "released": true
+          },
+          {
+            "mountpoint": "/home/vboxuser/mx6200-autopilot-rootfs/dev",
+            "released": true
+          },
+          {
+            "mountpoint": "/home/vboxuser/mx6200-autopilot-rootfs/proc",
+            "released": true
+          },
+          {
+            "mountpoint": "/home/vboxuser/mx6200-autopilot-rootfs/proc",
+            "released": true
+          },
+          {
+            "mountpoint": "/home/vboxuser/mx6200-autopilot-rootfs/sys",
+            "released": true
+          },
+          {
+            "mountpoint": "/home/vboxuser/mx6200-autopilot-rootfs/tmp",
+            "released": true
+          }
+        ],
+        "snapshot": {
+          "created": true,
+          "restored": true,
+          "path": "/tmp/mango-init-snapshot-9qqtz0zz/rootfs.snapshot"
+        },
+        "wait": {
+          "schema": "mango-init-wait/1",
+          "requested": true,
+          "satisfied": false,
+          "match": "any",
+          "conditions": [
+            {
+              "kind": "port",
+              "port": 8086,
+              "host": "127.0.0.1",
+              "expected_binaries": [
+                "/sbin/syseventd",
+                "/usr/sbin/jnap",
+                "/usr/sbin/lighttpd"
+              ],
+              "fresh_listener": true,
+              "expected_binary_sha256": [
+                "46ba3dcadc33bd96e44bf812b00a64c7bb23f047cbd8cafba73fd0b24425a728",
+                "5bc910d7050ae84c2badbd7acb297601a7c193d0e1564283f1d1818b3b5eddbc",
+                "6d88fc765cc5d6bd9452689dcf7e7c3e1f4a21527fd9bfd3cccd7f695dbbe80a"
+              ],
+              "matched_listeners": [],
+              "satisfied": false
+            }
+          ],
+          "polls": 41,
+          "elapsed_s": 20.4
+        },
+        "error": null
+      },
+      "repair_change": {
+        "changed_fields": [
+          "actions"
+        ],
+        "changed_actions": [
+          "write_minimal_lighttpd_config"
+        ],
+        "single_point": true
+      }
+    },
+    {
+      "round": 2,
+      "adapter": {
+        "name": "mx6200_lighttpd_jnap_admin_bootstrap",
+        "goal": "Start the main lighttpd/JNAP HTTP service on 127.0.0.1:8086 after bootstrapping syscfg/admin credentials and clearing the admin lock, then reach a JNAP CheckAdminPassword3 request using the seeded admin credentials.",
+        "probe": [
+          {
+            "name": "jnap_CheckAdminPassword3",
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/JNAP/",
+              "port": 8086,
+              "host": "127.0.0.1",
+              "headers": {
+                "Content-Type": "application/json",
+                "X-JNAP-ACTION": "http://linksys.com/jnap/core/CheckAdminPassword3",
+                "Authorization": "Basic YWRtaW46YWRtaW4=",
+                "X-JNAP-Authorization": "Basic YWRtaW46YWRtaW4="
+              },
+              "body": "{\"adminPassword\":\"admin\"}",
+              "auth": "admin:admin"
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "bootstrap_runtime_libraries_and_dirs",
+            "description": "Install the ARM qemu helper, expose JNAP shared libraries via /usr/sbin/tr069, and create the runtime directories required by the minimal lighttpd/JNAP setup.",
+            "preconditions": [
+              "Target rootfs is ARM 32-bit little-endian and lacks a usable qemu-arm-static helper at /.",
+              "JNAP libraries are expected to be discoverable through /usr/sbin/tr069."
+            ],
+            "effect": "Runtime library search path and needed temporary directories exist before any chroot_exec or daemon start.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/usr/sbin/tr069"
+                }
+              },
+              {
+                "kind": "symlink_glob",
+                "args": {
+                  "glob": "/lib/libjnap_*.so",
+                  "dest_dir": "/usr/sbin/tr069"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/log"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/tmp"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/config"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/config/ipa"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/ipa"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/jnap",
+              "usr/sbin/lighttpd",
+              "usr/local/lib/lua/5.1/setup.lua",
+              "lib/libhdk.so"
+            ]
+          },
+          {
+            "name": "seed_syscfg_and_admin_auth",
+            "description": "Initialize syscfg from system defaults and set the stock admin user, admin password hash, and admin auth failed-attempt limit required by the JNAP auth path.",
+            "preconditions": [
+              "Runtime directories and qemu helper have been created.",
+              "Stock admin values are available from /etc/system_defaults."
+            ],
+            "effect": "syscfg contains the admin username, default password hash, and MX6200 required admin_auth_failed_limit value.",
+            "steps": [
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "/sbin/syscfg_create",
+                    "-f",
+                    "/etc/system_defaults"
+                  ]
+                }
+              },
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "/sbin/syscfg",
+                    "set",
+                    "http_admin_user",
+                    "admin"
+                  ]
+                }
+              },
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "/sbin/syscfg",
+                    "set",
+                    "http_admin_password",
+                    "$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA"
+                  ]
+                }
+              },
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "/sbin/syscfg",
+                    "set",
+                    "admin_auth_failed_limit",
+                    "5"
+                  ]
+                }
+              }
+            ],
+            "evidence": [
+              "etc/system_defaults",
+              "usr/sbin/jnap",
+              "etc/init.d/service_httpd/httpd_functions.sh"
+            ]
+          },
+          {
+            "name": "clear_admin_lock_and_seed_sysevent",
+            "description": "Use libsysctxlua to clear the admin account lock and failed-attempt state, then start syseventd, wait for its pid, and reset the JNAP auth failed-attempt counter.",
+            "preconditions": [
+              "syscfg has the admin account initialized.",
+              "syseventd is not already required to be running for the libsysctxlua unlock."
+            ],
+            "effect": "The admin account is unlocked, syseventd is running, and jnap_auth_failed_attempts is set to 0 so the JNAP auth precheck accepts admin:admin.",
+            "steps": [
+              {
+                "kind": "write_text",
+                "args": {
+                  "path": "/tmp/linksys_unlock.lua",
+                  "text": "local c=require('libsysctxlua'); local sc=c.new(); pcall(function() sc:writelock() end); pcall(function() sc:set_admin_account_locked(false) end); pcall(function() sc:set_admin_auth_failed_attempts(0) end); pcall(function() sc:set_admin_auth_delay_expiration(0) end); pcall(function() sc:commit() end); pcall(function() sc:readlock() end); print(sc:is_admin_account_locked(), sc:isvalidauth('admin','admin'))"
+                }
+              },
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "/usr/bin/lua",
+                    "/tmp/linksys_unlock.lua"
+                  ]
+                }
+              },
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/sbin/syseventd"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_path",
+                "args": {
+                  "path": "/tmp/var/run/syseventd.pid",
+                  "timeout": 10
+                }
+              },
+              {
+                "kind": "chroot_exec",
+                "args": {
+                  "argv": [
+                    "/sbin/sysevent",
+                    "set",
+                    "jnap_auth_failed_attempts",
+                    "0"
+                  ]
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/jnap",
+              "etc/system_defaults",
+              "etc/init.d/service_httpd/httpd_functions.sh"
+            ]
+          },
+          {
+            "name": "write_minimal_lighttpd_config",
+            "description": "Rewrite /tmp/linksys_min.conf in canonical multi-line lighttpd syntax (no semicolons, one array element per line) so the config parser accepts it.",
+            "preconditions": [
+              "Temporary directories and /usr/sbin/tr069 library links exist."
+            ],
+            "effect": "/tmp/linksys_min.conf is a parseable lighttpd config serving /www on loopback port 8086 with .cgi execution and the JNAP module environment.",
+            "steps": [
+              {
+                "kind": "write_text",
+                "args": {
+                  "path": "/tmp/linksys_min.conf",
+                  "text": "server.modules = (\n  \"mod_cgi\",\n  \"mod_setenv\"\n)\nserver.document-root = \"/www\"\nserver.port = 8086\nserver.bind = \"127.0.0.1\"\nindex-file.names = (\n  \"index.cgi\",\n  \"index.html\"\n)\ncgi.assign = (\n  \".cgi\" => \"\"\n)\nsetenv.add-environment = (\n  \"JNAP_CGI_MODULES_PATH\" => \"/JNAP/modules/lan\",\n  \"LD_LIBRARY_PATH\" => \"/usr/sbin/tr069\"\n)\n"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/lighttpd",
+              "usr/sbin/jnap",
+              "etc/init.d/service_httpd.sh",
+              "etc/init.d/service_httpd/httpd_functions.sh"
+            ]
+          },
+          {
+            "name": "start_lighttpd_and_wait",
+            "description": "Start lighttpd in foreground mode with the minimal JNAP configuration and LD_LIBRARY_PATH pointing at /usr/sbin/tr069, then wait for loopback port 8086.",
+            "preconditions": [
+              "/tmp/linksys_min.conf exists.",
+              "JNAP libraries are linked into /usr/sbin/tr069.",
+              "syseventd and admin lock clearing have completed."
+            ],
+            "effect": "lighttpd is listening on 127.0.0.1:8086 and ready for a JNAP request.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/sbin/lighttpd",
+                    "-D",
+                    "-f",
+                    "/tmp/linksys_min.conf"
+                  ],
+                  "env": {
+                    "LD_LIBRARY_PATH": "/usr/sbin/tr069"
+                  }
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "host": "127.0.0.1",
+                  "port": 8086
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/lighttpd",
+              "usr/sbin/jnap",
+              "etc/init.d/service_httpd.sh"
+            ]
+          },
+          {
+            "name": "authenticated_jnap_admin_check",
+            "description": "Send the observed JNAP CheckAdminPassword3 request to the minimal lighttpd service using the seeded admin credentials.",
+            "preconditions": [
+              "lighttpd is listening on 127.0.0.1:8086.",
+              "syscfg admin password is the stock hash and the admin lock/failed attempts have been cleared."
+            ],
+            "effect": "Reaches the JNAP Core CheckAdminPassword3 handler with admin:admin and confirms the authenticated JNAP path is operational.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/JNAP/",
+                  "port": 8086,
+                  "host": "127.0.0.1",
+                  "headers": {
+                    "Content-Type": "application/json",
+                    "X-JNAP-ACTION": "http://linksys.com/jnap/core/CheckAdminPassword3",
+                    "Authorization": "Basic YWRtaW46YWRtaW4=",
+                    "X-JNAP-Authorization": "Basic YWRtaW46YWRtaW4="
+                  },
+                  "body": "{\"adminPassword\":\"admin\"}",
+                  "auth": "admin:admin"
+                }
+              }
+            ],
+            "evidence": [
+              "usr/sbin/jnap",
+              "etc/system_defaults",
+              "www/ui/local/static/js/login.js",
+              "etc/init.d/service_httpd.sh"
+            ]
+          }
+        ],
+        "other": {
+          "acceptance": [
+            {
+              "kind": "http_last_status",
+              "status": 200
+            },
+            {
+              "kind": "http_body_contains",
+              "text": "isPasswordValid"
+            }
+          ]
+        },
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          },
+          {
+            "kind": "http_body_contains",
+            "text": "isPasswordValid"
+          }
+        ]
+      },
+      "result": {
+        "status": "accepted",
+        "elapsed_s": 1.8,
+        "actions": 6,
+        "history": [
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/usr/sbin/tr069"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/usr/sbin/tr069"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "symlink_glob",
+              "args": {
+                "glob": "/lib/libjnap_*.so",
+                "dest_dir": "/usr/sbin/tr069"
+              }
+            },
+            "result": {
+              "ok": true,
+              "matched": 45,
+              "dest_dir": "/usr/sbin/tr069"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/var"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 4,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/var/run"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 5,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/var/log"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/var/log"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 6,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/var/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/var/tmp"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 7,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/var/etc"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 8,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/var/config"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/var/config"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 9,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/var/config/ipa"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/var/config/ipa"
+            }
+          },
+          {
+            "action_index": 0,
+            "action": "bootstrap_runtime_libraries_and_dirs",
+            "step_index": 10,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp/ipa"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/ipa"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "seed_syscfg_and_admin_auth",
+            "step_index": 0,
+            "step": {
+              "kind": "chroot_exec",
+              "args": {
+                "argv": [
+                  "/sbin/syscfg_create",
+                  "-f",
+                  "/etc/system_defaults"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "",
+              "stderr": ""
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "seed_syscfg_and_admin_auth",
+            "step_index": 1,
+            "step": {
+              "kind": "chroot_exec",
+              "args": {
+                "argv": [
+                  "/sbin/syscfg",
+                  "set",
+                  "http_admin_user",
+                  "admin"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "",
+              "stderr": ""
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "seed_syscfg_and_admin_auth",
+            "step_index": 2,
+            "step": {
+              "kind": "chroot_exec",
+              "args": {
+                "argv": [
+                  "/sbin/syscfg",
+                  "set",
+                  "http_admin_password",
+                  "$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "",
+              "stderr": ""
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "seed_syscfg_and_admin_auth",
+            "step_index": 3,
+            "step": {
+              "kind": "chroot_exec",
+              "args": {
+                "argv": [
+                  "/sbin/syscfg",
+                  "set",
+                  "admin_auth_failed_limit",
+                  "5"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "",
+              "stderr": ""
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "clear_admin_lock_and_seed_sysevent",
+            "step_index": 0,
+            "step": {
+              "kind": "write_text",
+              "args": {
+                "path": "/tmp/linksys_unlock.lua",
+                "text": "local c=require('libsysctxlua'); local sc=c.new(); pcall(function() sc:writelock() end); pcall(function() sc:set_admin_account_locked(false) end); pcall(function() sc:set_admin_auth_failed_attempts(0) end); pcall(function() sc:set_admin_auth_delay_expiration(0) end); pcall(function() sc:commit() end); pcall(function() sc:readlock() end); print(sc:is_admin_account_locked(), sc:isvalidauth('admin','admin'))"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/linksys_unlock.lua",
+              "bytes": 408
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "clear_admin_lock_and_seed_sysevent",
+            "step_index": 1,
+            "step": {
+              "kind": "chroot_exec",
+              "args": {
+                "argv": [
+                  "/usr/bin/lua",
+                  "/tmp/linksys_unlock.lua"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "false\ttrue\n",
+              "stderr": ""
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "clear_admin_lock_and_seed_sysevent",
+            "step_index": 2,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/sbin/syseventd"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 103705,
+              "returncode": 0,
+              "daemonized": true,
+              "output": ""
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "clear_admin_lock_and_seed_sysevent",
+            "step_index": 3,
+            "step": {
+              "kind": "wait_path",
+              "args": {
+                "path": "/tmp/var/run/syseventd.pid",
+                "timeout": 10
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/var/run/syseventd.pid"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "clear_admin_lock_and_seed_sysevent",
+            "step_index": 4,
+            "step": {
+              "kind": "chroot_exec",
+              "args": {
+                "argv": [
+                  "/sbin/sysevent",
+                  "set",
+                  "jnap_auth_failed_attempts",
+                  "0"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "returncode": 0,
+              "stdout": "",
+              "stderr": ""
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "write_minimal_lighttpd_config",
+            "step_index": 0,
+            "step": {
+              "kind": "write_text",
+              "args": {
+                "path": "/tmp/linksys_min.conf",
+                "text": "server.modules = (\n  \"mod_cgi\",\n  \"mod_setenv\"\n)\nserver.document-root = \"/www\"\nserver.port = 8086\nserver.bind = \"127.0.0.1\"\nindex-file.names = (\n  \"index.cgi\",\n  \"index.html\"\n)\ncgi.assign = (\n  \".cgi\" => \"\"\n)\nsetenv.add-environment = (\n  \"JNAP_CGI_MODULES_PATH\" => \"/JNAP/modules/lan\",\n  \"LD_LIBRARY_PATH\" => \"/usr/sbin/tr069\"\n)\n"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp/linksys_min.conf",
+              "bytes": 329
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "start_lighttpd_and_wait",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/lighttpd",
+                  "-D",
+                  "-f",
+                  "/tmp/linksys_min.conf"
+                ],
+                "env": {
+                  "LD_LIBRARY_PATH": "/usr/sbin/tr069"
+                }
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 103733,
+              "log": "/tmp/adapter-proc-ljfmkqxr.log"
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "start_lighttpd_and_wait",
+            "step_index": 1,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "host": "127.0.0.1",
+                "port": 8086
+              }
+            },
+            "result": {
+              "ok": true,
+              "host": "127.0.0.1",
+              "port": 8086
+            }
+          },
+          {
+            "action_index": 5,
+            "action": "authenticated_jnap_admin_check",
+            "step_index": 0,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "POST",
+                "path": "/JNAP/",
+                "port": 8086,
+                "host": "127.0.0.1",
+                "headers": {
+                  "Content-Type": "application/json",
+                  "X-JNAP-ACTION": "http://linksys.com/jnap/core/CheckAdminPassword3",
+                  "Authorization": "Basic YWRtaW46YWRtaW4=",
+                  "X-JNAP-Authorization": "Basic YWRtaW46YWRtaW4="
+                },
+                "body": "{\"adminPassword\":\"admin\"}",
+                "auth": "admin:admin"
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "{\n\"result\": \"OK\",\n\"output\": {\n\"isPasswordValid\": true\n}\n}",
+              "headers": {
+                "Status": "200 OK",
+                "Content-Type": "application/json; charset=utf-8",
+                "Connection": "close",
+                "Content-Length": "57",
+                "CONTENT-LANGUAGE": "en",
+                "Date": "Thu, 31 Dec 2026 16:23:34 GMT",
+                "Server": "lighttpd/1.4.39"
+              },
+              "redirects": []
+            }
+          }
+        ],
+        "acceptance": {
+          "present": true,
+          "passed": true,
+          "checks": [
+            {
+              "kind": "http_last_status",
+              "ok": true,
+              "detail": ""
+            },
+            {
+              "kind": "http_body_contains",
+              "ok": true,
+              "detail": ""
+            }
+          ]
+        },
+        "runtime": {
+          "schema": "mango-runtime-snapshot/1",
+          "rootfs": "/home/vboxuser/mx6200-autopilot-rootfs",
+          "supported": true,
+          "processes": [
+            {
+              "pid": 103707,
+              "ppid": 1,
+              "pgid": 103707,
+              "session": 103707,
+              "state": "S",
+              "name": "qemu-arm-static",
+              "cmdline": [
+                "/qemu-arm-static",
+                "/sbin/syseventd"
+              ],
+              "target_argv": [
+                "/sbin/syseventd"
+              ],
+              "target_binary": "/sbin/syseventd",
+              "binary_path": "/sbin/syseventd",
+              "binary_sha256": "6d88fc765cc5d6bd9452689dcf7e7c3e1f4a21527fd9bfd3cccd7f695dbbe80a",
+              "start_time": 1798734212.47,
+              "start_ticks": 3553547,
+              "threads": 13,
+              "wchan": "do_select",
+              "open_files": [
+                "socket:[581035]",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/var/log/syseventd.out",
+                "socket:[581042]",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/syseventd_worker_3",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/syseventd_worker_4",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/syseventd_worker_5",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/syseventd_worker_6",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/syseventd_worker_7",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/syseventd_worker_8",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/syseventd_worker_9",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/syseventd_worker_10",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/var/log/syseventd.err",
+                "pipe:[581038]",
+                "pipe:[581038]",
+                "pipe:[581039]",
+                "pipe:[581039]",
+                "pipe:[581040]",
+                "pipe:[581040]",
+                "socket:[581041]"
+              ],
+              "socket_inodes": [
+                "581035",
+                "581042",
+                "581041"
+              ]
+            },
+            {
+              "pid": 103718,
+              "ppid": 1,
+              "pgid": 103718,
+              "session": 103718,
+              "state": "S",
+              "name": "syseventd_fork_",
+              "cmdline": [
+                "/usr/libexec/qemu-binfmt/arm-binfmt-P",
+                "/sbin/syseventd_fork_helper",
+                "syseventd_fork_helper",
+                "7"
+              ],
+              "target_argv": [
+                "/sbin/syseventd_fork_helper",
+                "syseventd_fork_helper",
+                "7"
+              ],
+              "target_binary": "/sbin/syseventd_fork_helper",
+              "binary_path": "/sbin/syseventd_fork_helper",
+              "binary_sha256": "5d876835eb0df0c516f46c4afe62f552f35ca268a153985e7477f5e6a2f14f76",
+              "start_time": 1798734212.55,
+              "start_ticks": 3553555,
+              "threads": 2,
+              "wchan": "do_select",
+              "open_files": [
+                "socket:[580311]",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/var/log/syseventd.out",
+                "socket:[581042]",
+                "/home/vboxuser/mx6200-autopilot-rootfs/tmp/var/log/syseventd.err",
+                "pipe:[581038]",
+                "pipe:[581038]",
+                "pipe:[581039]",
+                "pipe:[581039]",
+                "pipe:[581040]",
+                "pipe:[581040]"
+              ],
+              "socket_inodes": [
+                "580311",
+                "581042"
+              ]
+            },
+            {
+              "pid": 103733,
+              "ppid": 103687,
+              "pgid": 103733,
+              "session": 103733,
+              "state": "S",
+              "name": "qemu-arm-static",
+              "cmdline": [
+                "/qemu-arm-static",
+                "/usr/sbin/lighttpd",
+                "-D",
+                "-f",
+                "/tmp/linksys_min.conf"
+              ],
+              "target_argv": [
+                "/usr/sbin/lighttpd",
+                "-D",
+                "-f",
+                "/tmp/linksys_min.conf"
+              ],
+              "target_binary": "/usr/sbin/lighttpd",
+              "binary_path": "/usr/sbin/lighttpd",
+              "binary_sha256": "46ba3dcadc33bd96e44bf812b00a64c7bb23f047cbd8cafba73fd0b24425a728",
+              "start_time": 1798734212.98,
+              "start_ticks": 3553598,
+              "threads": 2,
+              "wchan": "0",
+              "open_files": [
+                "socket:[581583]",
+                "anon_inode:[eventpoll]",
+                "/tmp/adapter-proc-ljfmkqxr.log",
+                "socket:[581585]",
+                "pipe:[581587]"
+              ],
+              "socket_inodes": [
+                "581583",
+                "581585"
+              ]
+            }
+          ],
+          "listeners": [
+            {
+              "protocol": "tcp",
+              "address": "127.0.0.1",
+              "port": 8086,
+              "state": "0A",
+              "inode": "581583",
+              "owner_pids": [
+                103733
+              ],
+              "owners": [
+                {
+                  "pid": 103733,
+                  "ppid": 103687,
+                  "state": "S",
+                  "start_time": 1798734212.98,
+                  "cmdline": [
+                    "/qemu-arm-static",
+                    "/usr/sbin/lighttpd",
+                    "-D",
+                    "-f",
+                    "/tmp/linksys_min.conf"
+                  ],
+                  "target_binary": "/usr/sbin/lighttpd",
+                  "binary_sha256": "46ba3dcadc33bd96e44bf812b00a64c7bb23f047cbd8cafba73fd0b24425a728"
+                }
+              ]
+            },
+            {
+              "protocol": "tcp",
+              "address": "::1",
+              "port": 52367,
+              "state": "0A",
+              "inode": "581041",
+              "owner_pids": [
+                103707
+              ],
+              "owners": [
+                {
+                  "pid": 103707,
+                  "ppid": 1,
+                  "state": "S",
+                  "start_time": 1798734212.47,
+                  "cmdline": [
+                    "/qemu-arm-static",
+                    "/sbin/syseventd"
+                  ],
+                  "target_binary": "/sbin/syseventd",
+                  "binary_sha256": "6d88fc765cc5d6bd9452689dcf7e7c3e1f4a21527fd9bfd3cccd7f695dbbe80a"
+                }
+              ]
+            }
+          ],
+          "mounts": [
+            {
+              "mountpoint": "/home/vboxuser/mx6200-autopilot-rootfs/proc",
+              "fstype": "proc",
+              "source": "proc"
+            },
+            {
+              "mountpoint": "/home/vboxuser/mx6200-autopilot-rootfs/sys",
+              "fstype": "sysfs",
+              "source": "sysfs"
+            }
+          ],
+          "children": {
+            "1": [
+              103707,
+              103718
+            ],
+            "103687": [
+              103733
+            ]
+          },
+          "blockers": [],
+          "summary": {
+            "process_count": 3,
+            "listener_count": 2,
+            "zombie_count": 0,
+            "blocker_count": 0,
+            "mount_count": 2
+          },
+          "truncated": false
+        },
+        "_remote_rc": 0
+      }
+    }
+  ],
+  "repair_history": [
+    {
+      "round": 1,
+      "failure_signature": "{\"detail\": \"2026-12-31 16:22:30: (configfile.c.914) source: /tmp/linksys_min.conf line: 1 pos: 43 invalid character in variable name \\n2026-12-31 16:22:30: (configfile.c.971) configfile parser failed at: ) \\n\", \"failed_action\": \"start_lighttpd_and_wait\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+      "failed_action": "start_lighttpd_and_wait",
+      "status": "step_failed",
+      "repeated": false,
+      "runtime_probe": {
+        "id": "probe-68a9e48b00",
+        "fault_types": [
+          "unclassified"
+        ],
+        "step_count": 4,
+        "missing_critical": 3,
+        "evidence": [
+          "LAN address evidence: 192.168.1.1",
+          "ELF dependency audit: 5 nodes, 2 missing, 0 internal symlink replay steps; unresolved: ld-musl-armhf.so.1,libpcre.so.0"
+        ]
+      },
+      "init_runtime": {
+        "status": "observed",
+        "mode": "inittab",
+        "started_steps": 1,
+        "failed_steps": 0,
+        "listeners": 0,
+        "blockers": 1
+      },
+      "repair_change": {
+        "changed_fields": [
+          "actions"
+        ],
+        "changed_actions": [
+          "write_minimal_lighttpd_config"
+        ],
+        "single_point": true
+      }
+    }
+  ]
+}

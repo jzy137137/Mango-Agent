@@ -325,6 +325,20 @@ class TestAutoDerivation(unittest.TestCase):
             {"kind": "http_last_body_not_contains", "text": "login.asp"},
         ])
 
+    def test_jnap_check_admin_acceptance_requires_json_shape(self):
+        adapter = {"actions": [{"steps": [
+            {"kind": "http_request", "args": {
+                "method": "POST", "path": "/JNAP/",
+                "headers": {
+                    "X-JNAP-ACTION":
+                        "http://linksys.com/jnap/core/CheckAdminPassword3",
+                },
+            }}]}]}
+        self.assertEqual(pipeline.derive_acceptance(adapter), [
+            {"kind": "http_last_status", "status": 200},
+            {"kind": "http_body_contains", "text": "isPasswordValid"},
+        ])
+
     def test_auto_hints_uses_matching_accepted_evidence(self):
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)

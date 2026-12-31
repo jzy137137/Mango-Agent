@@ -113,6 +113,24 @@ def detect_runtime_profiles(root) -> list[dict]:
         except OSError:
             pass
         port = 8086 if model_name == "MX6200" else 8085
+        separate_mx6200_seed = model_name == "MX6200"
+        mx6200_seed_steps = (
+            ["chroot_exec /sbin/syscfg set admin_auth_failed_limit 5"]
+            if separate_mx6200_seed else [])
+        mx6200_sysevent_steps = (
+            ["chroot_exec /sbin/sysevent set jnap_auth_failed_attempts 0"]
+            if separate_mx6200_seed else [])
+        mx6200_wait_sysevent_steps = (
+            ["wait_path /tmp/var/run/syseventd.pid timeout=10"]
+            if separate_mx6200_seed else [])
+        unlock_lua = (
+            "local c=require('libsysctxlua'); local sc=c.new(); "
+            "pcall(function() sc:writelock() end); "
+            "pcall(function() sc:set_admin_account_locked(false) end); "
+            "pcall(function() sc:set_admin_auth_failed_attempts(0) end); "
+            "pcall(function() sc:set_admin_auth_delay_expiration(0) end); "
+            "pcall(function() sc:commit() end); pcall(function() sc:readlock() end); "
+            "print(sc:is_admin_account_locked(), sc:isvalidauth('admin','admin'))")
         profiles.append({
             "id": "linksys_jnap_lighttpd",
             "evidence": ["usr/sbin/jnap", "usr/sbin/lighttpd",
@@ -125,17 +143,24 @@ def detect_runtime_profiles(root) -> list[dict]:
                 "mkdir /usr/sbin/tr069; symlink_glob /lib/libjnap_*.so -> /usr/sbin/tr069",
                 "mkdir /tmp/var/run /tmp/var/log /tmp/var/tmp /tmp/var/etc "
                 "/tmp/var/config/ipa /tmp/ipa",
-                f"write_text /tmp/linksys_min.conf: server.document-root=/www, "
-                f"server.port={port}, server.bind=127.0.0.1, cgi.assign /JNAP/ => '', "
-                "JNAP_CGI_MODULES_PATH=/JNAP/modules/lan, "
-                "LD_LIBRARY_PATH=/usr/sbin/tr069",
+                f"write_text /tmp/linksys_min.conf: server.modules = ( \"mod_cgi\", "
+                "\"mod_setenv\" ); server.document-root=/www; "
+                f"server.port={port}; server.bind=127.0.0.1; "
+                "index-file.names = ( \"index.cgi\", \"index.html\" ); "
+                "cgi.assign = ( \".cgi\" => \"\" ); "
+                "setenv.add-environment = ( \"JNAP_CGI_MODULES_PATH\" => "
+                "\"/JNAP/modules/lan\", \"LD_LIBRARY_PATH\" => \"/usr/sbin/tr069\" )",
                 "chroot_exec /sbin/syscfg_create -f /etc/system_defaults",
                 "chroot_exec /sbin/syscfg set http_admin_user admin",
                 "chroot_exec /sbin/syscfg set http_admin_password <hash from "
                 "/etc/system_defaults>",
+                *mx6200_seed_steps,
+                "write_text /tmp/linksys_unlock.lua with content: " + unlock_lua,
                 "chroot_exec /usr/bin/lua /tmp/linksys_unlock.lua to clear admin "
                 "lock/failed attempts and commit",
                 "start_process /sbin/syseventd",
+                *mx6200_wait_sysevent_steps,
+                *mx6200_sysevent_steps,
                 "start_process /usr/sbin/lighttpd -D -f /tmp/linksys_min.conf "
                 "with env LD_LIBRARY_PATH=/usr/sbin/tr069",
                 f"wait_port host=127.0.0.1 port={port}",
@@ -150,10 +175,18 @@ def detect_runtime_profiles(root) -> list[dict]:
                 "(MBE7000 8085, MX6200 8086).",
                 "JNAP admin auth uses admin:admin with both Authorization and "
                 "X-JNAP-Authorization headers.",
-                "MBE7000 needs no extra auth seed; MX6200 may need "
-                "admin_auth_failed_limit=5 and sysevent jnap_auth_failed_attempts=0.",
-                "Start syseventd before lighttpd and clear the admin lock via "
-                "libsysctxlua + commit.",
+                "MBE7000 needs no extra auth seed. MX6200 requires "
+                "syscfg admin_auth_failed_limit=5 and, after syseventd starts, "
+                "sysevent jnap_auth_failed_attempts=0; without these the original "
+                "jnap auth precheck rejects admin:admin.",
+                "After starting syseventd, wait for /tmp/var/run/syseventd.pid "
+                "before running sysevent set; an immediate set can fail with rc=246.",
+                "Always write /tmp/linksys_unlock.lua before executing it; clear the "
+                "admin lock via libsysctxlua + commit.",
+                "Do not use cgi.assign '/JNAP/' => ''; /JNAP/ must execute "
+                "/www/JNAP/index.cgi and return JNAP JSON (isPasswordValid/result OK), "
+                "not the ELF binary bytes. Use cgi.assign = ( '.cgi' => '' ) and "
+                "index-file.names = ( 'index.cgi', 'index.html' ).",
                 "/JNAP/ maps to /www/JNAP/index.cgi -> /usr/sbin/jnap; "
                 "service_httpd.sh and port 80 are not the minimal runtime.",
             ],

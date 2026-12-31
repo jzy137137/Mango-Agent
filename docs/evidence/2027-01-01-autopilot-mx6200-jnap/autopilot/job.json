@@ -1,0 +1,296 @@
+{
+  "schema": "mango-firmware-agent/1",
+  "created_at": 1798734136.938235,
+  "status": "completed",
+  "outdir": "D:\\chatgpt\\mango-agent\\runs\\autopilot-mx6200-jnap-v8",
+  "stages": {
+    "unpack": {
+      "status": "completed",
+      "updated_at": 1798734136.938235,
+      "mode": "local_rootfs",
+      "rootfs": "D:\\chatgpt\\cross-fw\\linksys-mx6200\\rootfs"
+    },
+    "binary": {
+      "status": "completed",
+      "updated_at": 1798734136.9391377,
+      "binary": "D:\\chatgpt\\cross-fw\\linksys-mx6200\\rootfs\\usr\\sbin\\jnap",
+      "sha256": "5bc910d7050ae84c2badbd7acb297601a7c193d0e1564283f1d1818b3b5eddbc"
+    },
+    "static_scan": {
+      "status": "completed",
+      "updated_at": 1798734139.70012,
+      "output": "D:\\chatgpt\\mango-agent\\runs\\autopilot-mx6200-jnap-v8\\multi-scan.json",
+      "candidates": 2,
+      "lua_candidates": 22
+    },
+    "cve_mapping": {
+      "status": "completed",
+      "updated_at": 1798734143.1308773,
+      "cve": "CVE-2026-155219",
+      "mapping": "D:\\chatgpt\\mango-agent\\runs\\autopilot-mx6200-jnap-v8\\cve-mapping.json",
+      "mode": "jnap",
+      "function_address": null
+    },
+    "study": {
+      "status": "completed",
+      "updated_at": 1798734143.1679156,
+      "mode": "lua",
+      "analysis_status": "lua_static",
+      "function": "stopBlinkingNodeLed",
+      "action": "http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed",
+      "decision": "lua_candidate",
+      "reason": "1 Lua candidate(s) bound to http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed; runtime schema/auth not yet validated",
+      "chains": 1,
+      "dynamic_queue": 1,
+      "handlers": [
+        {
+          "file": "usr\\local\\lib\\lua\\5.1\\setup.lua",
+          "line": 535,
+          "function": "_M.stopBlinkingNodeLed",
+          "function_line": 528,
+          "action": "http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed",
+          "fields": [
+            {
+              "field": "delayTimer",
+              "line": 532,
+              "text": "if input.delayTimer then"
+            }
+          ],
+          "sink": "os.execute",
+          "sink_text": "local rc = os.execute(_M.CMD_STOP_PUB_BLINK_NODE_LED:format(delay))",
+          "format": {
+            "line": 535,
+            "text": "local rc = os.execute(_M.CMD_STOP_PUB_BLINK_NODE_LED:format(delay))"
+          },
+          "confidence": "high",
+          "chain": [
+            "JNAP action http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed",
+            "input.delayTimer (line 532)",
+            "format: local rc = os.execute(_M.CMD_STOP_PUB_BLINK_NODE_LED:format(delay))",
+            "os.execute: local rc = os.execute(_M.CMD_STOP_PUB_BLINK_NODE_LED:format(delay))"
+          ],
+          "status": "lua_static_candidate"
+        }
+      ],
+      "model_requests": 0,
+      "model_fallback": false,
+      "limitations": [
+        "Lua analysis binds source-level sink candidates; it is not full taint/dataflow.",
+        "JNAP schema, authentication and runtime reachability require dynamic validation."
+      ]
+    },
+    "probe": {
+      "status": "completed",
+      "updated_at": 1798734147.9221916,
+      "mode": "jnap",
+      "path": "D:\\chatgpt\\mango-agent\\runs\\autopilot-mx6200-jnap-v8\\probe.json",
+      "path_value": "http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed",
+      "expected": "marker",
+      "trigger_body_bytes": 64
+    },
+    "adapter": {
+      "status": "accepted",
+      "updated_at": 1798734253.9118164,
+      "mode": "auto",
+      "path": "D:\\chatgpt\\mango-agent\\runs\\autopilot-mx6200-jnap-v8\\adapter-discovery\\accepted-adapter.json",
+      "runtime_repair": {
+        "status": "accepted",
+        "rounds": 2,
+        "elapsed_s": 66.7
+      }
+    },
+    "dynamic": {
+      "status": "completed",
+      "updated_at": 1798734275.9040618,
+      "verdict": "dynamic_no_crash",
+      "reason": "all trigger cases and control stayed healthy; 3/3 JNAP responses were _ErrorInvalidInput (schema rejected); no marker or crash",
+      "results": "D:\\chatgpt\\mango-agent\\runs\\autopilot-mx6200-jnap-v8\\dynamic\\results.json"
+    }
+  },
+  "rootfs": "D:\\chatgpt\\cross-fw\\linksys-mx6200\\rootfs",
+  "rootfs_source": "local",
+  "updated_at": 1798734275.9059947,
+  "binary": "D:\\chatgpt\\cross-fw\\linksys-mx6200\\rootfs\\usr\\sbin\\jnap",
+  "binary_sha256": "5bc910d7050ae84c2badbd7acb297601a7c193d0e1564283f1d1818b3b5eddbc",
+  "static_scan": {
+    "output": "D:\\chatgpt\\mango-agent\\runs\\autopilot-mx6200-jnap-v8\\multi-scan.json",
+    "candidates": 2,
+    "classes": [
+      "sink",
+      "credentials",
+      "lua"
+    ],
+    "lua_candidates": 22,
+    "lua_output": "D:\\chatgpt\\mango-agent\\runs\\autopilot-mx6200-jnap-v8\\multi-scan_lua.json"
+  },
+  "cve_mapping": {
+    "cve_id": "CVE-2026-155219",
+    "mode": "jnap",
+    "function": "stopBlinkingNodeLed",
+    "function_address": null,
+    "endpoint": "http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed",
+    "action": "nodes/setup/StopBlinkingNodeLed",
+    "endpoint_type": "jnap_action",
+    "parameters": [
+      "delayTimer"
+    ],
+    "vulnerability_type": "command_injection",
+    "parameters_in_binary": {
+      "delayTimer": false
+    },
+    "endpoint_literal_in_binary": false,
+    "confidence": "medium",
+    "lua_candidate_count": 22,
+    "lua_match_count": 1,
+    "raw_request_bytes": null,
+    "health_path": null,
+    "hold_seconds": null
+  },
+  "study": {
+    "mode": "lua",
+    "analysis_status": "lua_static",
+    "function": "stopBlinkingNodeLed",
+    "action": "http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed",
+    "decision": "lua_candidate",
+    "reason": "1 Lua candidate(s) bound to http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed; runtime schema/auth not yet validated",
+    "chains": 1,
+    "dynamic_queue": 1,
+    "handlers": [
+      {
+        "file": "usr\\local\\lib\\lua\\5.1\\setup.lua",
+        "line": 535,
+        "function": "_M.stopBlinkingNodeLed",
+        "function_line": 528,
+        "action": "http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed",
+        "fields": [
+          {
+            "field": "delayTimer",
+            "line": 532,
+            "text": "if input.delayTimer then"
+          }
+        ],
+        "sink": "os.execute",
+        "sink_text": "local rc = os.execute(_M.CMD_STOP_PUB_BLINK_NODE_LED:format(delay))",
+        "format": {
+          "line": 535,
+          "text": "local rc = os.execute(_M.CMD_STOP_PUB_BLINK_NODE_LED:format(delay))"
+        },
+        "confidence": "high",
+        "chain": [
+          "JNAP action http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed",
+          "input.delayTimer (line 532)",
+          "format: local rc = os.execute(_M.CMD_STOP_PUB_BLINK_NODE_LED:format(delay))",
+          "os.execute: local rc = os.execute(_M.CMD_STOP_PUB_BLINK_NODE_LED:format(delay))"
+        ],
+        "status": "lua_static_candidate"
+      }
+    ],
+    "model_requests": 0,
+    "model_fallback": false,
+    "limitations": [
+      "Lua analysis binds source-level sink candidates; it is not full taint/dataflow.",
+      "JNAP schema, authentication and runtime reachability require dynamic validation."
+    ]
+  },
+  "probe": {
+    "mode": "jnap",
+    "action": "http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed",
+    "action_path": "nodes/setup/StopBlinkingNodeLed",
+    "path": "/JNAP/",
+    "method": "POST",
+    "trigger_body_bytes": 64,
+    "payload_kind": "literal",
+    "expected": "marker"
+  },
+  "adapter": {
+    "mode": "auto",
+    "status": "accepted",
+    "path": "D:\\chatgpt\\mango-agent\\runs\\autopilot-mx6200-jnap-v8\\adapter-discovery\\accepted-adapter.json",
+    "discovery_outdir": "D:\\chatgpt\\mango-agent\\runs\\autopilot-mx6200-jnap-v8\\adapter-discovery",
+    "result": "D:\\chatgpt\\mango-agent\\runs\\autopilot-mx6200-jnap-v8\\adapter-discovery\\result.json",
+    "runtime_repair": {
+      "status": "accepted",
+      "rounds": 2,
+      "elapsed_s": 66.7
+    },
+    "pipeline": {
+      "discovery_status": "adapter_proposed",
+      "proposed_actions": 6,
+      "hints": 0,
+      "hints_source": null,
+      "budget": {
+        "calls": 1,
+        "total_tokens": 30760
+      },
+      "support_profile_used": false,
+      "runtime_profiles_used": 1,
+      "profile_assisted": true,
+      "auto_hints_used": false,
+      "stop_after_adapter": true
+    }
+  },
+  "dynamic": {
+    "results": "D:\\chatgpt\\mango-agent\\runs\\autopilot-mx6200-jnap-v8\\dynamic\\results.json",
+    "summary": "D:\\chatgpt\\mango-agent\\runs\\autopilot-mx6200-jnap-v8\\dynamic\\summary.json",
+    "verdict": "dynamic_no_crash",
+    "reason": "all trigger cases and control stayed healthy; 3/3 JNAP responses were _ErrorInvalidInput (schema rejected); no marker or crash",
+    "control_ok": true,
+    "trigger_crashes": 0,
+    "trigger_markers": 0,
+    "healthy_triggers": 3,
+    "schema_rejected_cases": 3,
+    "auth_rejected_cases": 0,
+    "unknown_action_cases": 0,
+    "cases": [
+      {
+        "name": "trigger-1",
+        "verdict": "dynamic_no_crash",
+        "server_status": "accepted",
+        "response_bytes": 101,
+        "health_after_error": "",
+        "markers_present": {
+          "/tmp/linksys_cve_2026_155219_marker": false
+        },
+        "crash_log": false,
+        "schema_rejected": true,
+        "auth_rejected": false,
+        "unknown_action": false,
+        "response_body": "{\n\"result\": \"_ErrorInvalidInput\",\n\"error\": \"Invalid string member value for element \\\"delayTimer\\\"\"\n}"
+      },
+      {
+        "name": "trigger-2",
+        "verdict": "dynamic_no_crash",
+        "server_status": "accepted",
+        "response_bytes": 101,
+        "health_after_error": "",
+        "markers_present": {
+          "/tmp/linksys_cve_2026_155219_marker": false
+        },
+        "crash_log": false,
+        "schema_rejected": true,
+        "auth_rejected": false,
+        "unknown_action": false,
+        "response_body": "{\n\"result\": \"_ErrorInvalidInput\",\n\"error\": \"Invalid string member value for element \\\"delayTimer\\\"\"\n}"
+      },
+      {
+        "name": "trigger-3",
+        "verdict": "dynamic_no_crash",
+        "server_status": "accepted",
+        "response_bytes": 101,
+        "health_after_error": "",
+        "markers_present": {
+          "/tmp/linksys_cve_2026_155219_marker": false
+        },
+        "crash_log": false,
+        "schema_rejected": true,
+        "auth_rejected": false,
+        "unknown_action": false,
+        "response_body": "{\n\"result\": \"_ErrorInvalidInput\",\n\"error\": \"Invalid string member value for element \\\"delayTimer\\\"\"\n}"
+      }
+    ],
+    "adapter": "D:\\chatgpt\\mango-agent\\runs\\autopilot-mx6200-jnap-v8\\adapter-discovery\\accepted-adapter.json",
+    "auth_used": true
+  },
+  "result": "D:\\chatgpt\\mango-agent\\runs\\autopilot-mx6200-jnap-v8\\result.json",
+  "report": "D:\\chatgpt\\mango-agent\\runs\\autopilot-mx6200-jnap-v8\\report.md"
+}
