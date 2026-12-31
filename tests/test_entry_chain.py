@@ -1,6 +1,8 @@
 """Entry-chain reachability checks. All observations here are synthetic."""
 import struct
+import tempfile
 import unittest
+from pathlib import Path
 
 from mango.rules import entry_chain
 
@@ -253,6 +255,25 @@ class TestEntryChain(unittest.TestCase):
             entry_chain.role(ida, "not_a_main_helper", "0x9400")["role"],
             "unreachable")
 
+    def test_data_table_page_routes_map_direct_and_caller_helpers(self):
+        ida = FakeIDA()
+        ida.addresses.update({"handler_page": "0x5000", "helper": "0x5200"})
+        ida.xrefs["0x5200"] = [
+            {"type": "code", "address": "0x5010",
+             "function": {"name": "handler_page", "address": "0x5010"}}]
+        ida._entry_table_cache = {
+            0x5000: {"name": "handler_page", "route": "vlan.asp",
+                     "confidence": "medium", "strategy": "data-table"}}
+        direct = entry_chain.endpoint_hints(ida, "0x5000", "handler_page")
+        self.assertEqual(direct[0]["endpoint"], "/vlan.asp")
+        self.assertEqual(direct[0]["method"], "entry-data-table")
+        helper = entry_chain.endpoint_hints(ida, "0x5200", "helper")
+        self.assertEqual(helper[0]["endpoint"], "/vlan.asp")
+        self.assertEqual(helper[0]["method"], "entry-data-table-caller")
+        self.assertEqual(helper[0]["evidence"]["route_handler_address"], "0x5000")
+        ida._entry_table_cache[0x5000]["route"] = "*.asp"
+        self.assertEqual(entry_chain.endpoint_hints(ida, "0x5000", "handler_page"), [])
+
     def test_image_bytes_prefers_filesize_over_wrapped_metadata_size(self):
         class HugeSizeIDA(FakeIDA):
             def __init__(self):
@@ -277,6 +298,39 @@ class TestEntryChain(unittest.TestCase):
         self.assertEqual(base, 0x1000)
         self.assertEqual(len(raw), 0x400)
         self.assertEqual(ida.read_sizes, [0x400])
+
+    def test_image_bytes_covers_multi_segment_va_span(self):
+        image = bytearray(0x200)
+        image[:16] = b"\x7fELF\x01\x01\x01" + b"\x00" * 9
+        struct.pack_into("<HHIIIIIHHHHHH", image, 16,
+                         2, 40, 1, 0x1000, 52, 0, 0,
+                         52, 32, 2, 0, 0, 0)
+        # Code at file 0x0 -> VA 0x1000; data at file 0x100 -> VA 0x2000.
+        # The data segment ends at VA 0x2100, beyond base + filesize.
+        struct.pack_into("<8I", image, 52, 1, 0, 0x1000, 0x1000,
+                         0x100, 0x100, 5, 0x1000)
+        struct.pack_into("<8I", image, 84, 1, 0x100, 0x2000, 0x2000,
+                         0x100, 0x100, 6, 0x1000)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "segments.elf"
+            path.write_bytes(image)
+
+            class SegmentIDA(FakeIDA):
+                def metadata(self):
+                    return {"path": str(path), "base": "0x1000",
+                            "size": "0x200", "filesize": "0x200"}
+
+                def rpc(self, method, params):
+                    if method == "read_memory_bytes":
+                        start = int(params["memory_address"], 0) - 0x1000
+                        size = int(params["size"])
+                        memory = bytearray(0x1100)
+                        return " ".join(f"0x{b:02x}" for b in memory[start:start + size])
+                    raise AssertionError(method)
+
+            base, raw = entry_chain._image_bytes(SegmentIDA())
+        self.assertEqual(base, 0x1000)
+        self.assertEqual(len(raw), 0x1100)
 
 
 if __name__ == "__main__":

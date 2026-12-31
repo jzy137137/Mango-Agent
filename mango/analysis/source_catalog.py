@@ -34,6 +34,16 @@ REQUEST_OBJECT = re.compile(r"\ba1\s*\+\s*(?:0x[0-9a-fA-F]+|\d+)")
 NAME_PARAMETER = re.compile(r"\(\s*(?:const\s+)?char\s*\*\s*\)\s*a2\b")
 FIELD_NAME = re.compile(r"^[A-Za-z_][\w.\-]{1,48}$")
 INDUCED_FIELD = re.compile(r"^[A-Za-z0-9_./\-]{2,32}$")
+# Stripped Broadcom/Tenda-style request getters look up a field name in a
+# global hash table instead of dereferencing an obvious request object:
+#   if (!dword_753D0) return 0;
+#   hsearch_r(...); if (entry) return *(_DWORD *)(entry + 4);
+# IDA often drops the caller-supplied field-name argument for these helpers,
+# so recognize the lookup shape itself as a weak getter signal.
+HASH_LOOKUP = re.compile(r"\b(?:hsearch_r|hsearch)\s*\(")
+HASH_VALUE_RETURN = re.compile(
+    r"return\s+\*\([^)]*\)\s*\([^;]*\+\s*(?:0x)?4\s*\)")
+GLOBAL_TABLE_REF = re.compile(r"\b(?:dword|byte|off|PTR|unk)_[A-Za-z0-9_]+\b")
 MIN_CALLS = 5
 MIN_DISTINCT = 3
 MAX_CALLERS = 48
@@ -195,6 +205,9 @@ def classify(ida, name, args=None):
         if any(re.search(rf"\b{re.escape(api)}\s*\(", code) for api in CONFIG_APIS):
             return "config_api"
         if REQUEST_OBJECT.search(code) and NAME_PARAMETER.search(code):
+            return "request_getter"
+        if (HASH_LOOKUP.search(code) and HASH_VALUE_RETURN.search(code)
+                and GLOBAL_TABLE_REF.search(code)):
             return "request_getter"
     if any(FIELD_NAME.match(value) for value in _string_arguments(args)):
         return "request_getter"

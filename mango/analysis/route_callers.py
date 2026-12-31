@@ -4,11 +4,13 @@ Study's structured route table maps URLs to dispatcher handlers.  A handler
 may then call a deeper function through a PIC GOT slot.  That caller relation
 is useful when the deeper function has no registration string of its own.
 
-The scan is deliberately conservative and currently handles 32-bit MIPS:
-it walks reachable instructions (including conditional branches), tracks
-``$t9`` through GOT loads, and reports a route only when a reachable
-``jal``/``jalr``/tail-jump targets the requested function.  It is an endpoint
-hypothesis with medium confidence, not proof of HTTP reachability.
+The scan is deliberately conservative.  For 32-bit MIPS it walks reachable
+instructions (including conditional branches), tracks ``$t9`` through GOT
+loads, and reports a route only when a reachable ``jal``/``jalr``/tail-jump
+targets the requested function.  For 32-bit ARM it reports direct ``BL`` and
+tail-``B`` targets inside the handler's bounded address range.  In both cases
+it is an endpoint hypothesis with medium confidence, not proof of HTTP
+reachability.
 """
 from __future__ import annotations
 
@@ -116,11 +118,155 @@ def _branch_decision(instruction: int):
     return None
 
 
+def _arm_calls(elf, function: int, limit: int):
+    """Return reachable direct ARM ``BL``/``B`` edges ``(site, destination)``.
+
+    Only control flow reachable from the handler is followed.  Calls do not
+    descend into their callees, returns end the current path, and conditional
+    branches explore both paths.  This avoids attributing a nearby helper's
+    calls to the handler merely because it sits in the same address range.
+    """
+    edges = []
+    pending = [function & ~3]
+    seen = set()
+    while pending and len(seen) < 8192:
+        pc = pending.pop()
+        while 0 <= pc < limit and pc not in seen and len(seen) < 8192:
+            seen.add(pc)
+            instruction = _read_u32(elf, pc)
+            if instruction is None:
+                break
+            condition = instruction >> 28
+            top = (instruction >> 24) & 0xF
+            if condition == 0xF:
+                # Unconditional BLX immediate is a call; it returns to pc+4.
+                if top in (0xA, 0xB):
+                    pc += 4
+                    continue
+                break
+            if top in (0xA, 0xB):
+                immediate = instruction & 0xFFFFFF
+                if immediate & 0x800000:
+                    immediate -= 0x1000000
+                destination = (pc + 8 + (immediate << 2)) & 0xFFFFFFFF
+                edges.append((pc, destination))
+                if top == 0xA:                                # B
+                    if condition == 0xE:
+                        if function <= destination < limit and destination not in seen:
+                            pending.append(destination)
+                        break
+                    if function <= destination < limit and destination not in seen:
+                        pending.append(destination)
+                    pc += 4
+                    continue
+                pc += 4                                       # BL returns
+                continue
+            # BX/BLX register.
+            if (instruction & 0x0FFFFFF0) == 0x012FFF30:      # BLX Rm: indirect call
+                pc += 4
+                continue
+            if (instruction & 0x0FFFFFF0) == 0x012FFF10:      # BX Rm: indirect jump/return
+                break
+            if top in (0xE8, 0xE9) and (instruction & 0x8000):
+                break                                         # LDM/STM writing PC
+            register = (instruction >> 12) & 0xF
+            if top in (0xE4, 0xE5) and register == 15:
+                break                                         # LDR PC, ...
+            if top == 0xE1 and register == 15:
+                break                                         # MOV/data-processing to PC
+            pc += 4
+    return sorted(set(edges))
+
+
+def _arm_call_sites(elf, function: int, target: int, limit: int):
+    """Return direct ARM ``BL``/``B`` sites reachable from the handler entry."""
+    # A Thumb target has bit 0 set; this scanner only decodes ARM state.
+    if target & 1:
+        return []
+    return [site for site, destination in _arm_calls(elf, function, limit)
+            if destination == target]
+
+
+def _next_function_start(bounds, address: int, limit: int) -> int:
+    import bisect
+    index = bisect.bisect_right(bounds, address)
+    upper = bounds[index] if index < len(bounds) else address + limit
+    return min(upper, address + limit)
+
+
+def _arm_calling_routes(elf, mappings, target: int, function, limit: int,
+                        bounds, max_depth: int):
+    """Bounded ARM call-graph search from each route handler to ``target``."""
+    starts = set(bounds)
+    cache = {}
+
+    def calls(address):
+        if address not in cache:
+            cache[address] = _arm_calls(
+                elf, address, _next_function_start(bounds, address, limit))
+        return cache[address]
+
+    results = []
+    for mapping in mappings:
+        try:
+            handler = int(str(mapping.get("handler_address")), 16)
+        except (TypeError, ValueError):
+            continue
+        queue = [(handler, [handler], [])]
+        visited = {handler}
+        found = None
+        while queue and found is None:
+            address, path_functions, path_sites = queue.pop(0)
+            depth = len(path_sites)
+            if depth >= max_depth:
+                continue
+            for site, destination in calls(address):
+                next_sites = path_sites + [site]
+                if destination == target:
+                    found = (path_functions + [destination], next_sites)
+                    break
+                if (len(next_sites) < max_depth and destination in starts
+                        and destination not in visited):
+                    visited.add(destination)
+                    queue.append((destination,
+                                  path_functions + [destination],
+                                  next_sites))
+        if found is None:
+            continue
+        path_functions, path_sites = found
+        results.append({
+            "endpoint": mapping["endpoint"],
+            "handler": function,
+            "handler_address": hex(target),
+            "method": "m2-structured-table-caller",
+            "mapping_status": "found",
+            "confidence": "medium",
+            "access_conditions_status": "unverified",
+            "evidence": {
+                "source": "route_callers.calling_routes",
+                "route_handler_address": mapping.get("handler_address"),
+                "call_sites": [hex(site) for site in path_sites],
+                "call_path": [hex(address) for address in path_functions],
+                "hop_count": len(path_sites),
+                "route_table_offset": (mapping.get("evidence") or {}).get(
+                    "table_offset"),
+                "relation": "route-handler-reaches-target",
+            },
+            "gaps": [
+                "handler 调用关系成立，但 HTTP 路由到该 helper 的请求字段/分支条件尚未验证",
+                "访问控制条件尚未核实",
+            ],
+        })
+    return results
+
+
 def calling_sites(elf, function: int, target: int, limit: int):
     """Return reachable call-site addresses within one function."""
     if not elf.endian or elf.data[4] != 1 or elf.data[5] not in (1, 2):
         return []
     machine = struct.unpack_from(elf.endian + "H", elf.data, 18)[0]
+    if machine == 40:                                        # EM_ARM
+        return _arm_call_sites(elf, function, target, limit)
     if machine != 8:                                         # EM_MIPS
         return []
     gp = _gp_base(elf, function)
@@ -187,8 +333,15 @@ def calling_sites(elf, function: int, target: int, limit: int):
 
 
 def calling_routes(binary_path: str, target_address: str, function: str | None = None,
-                   limit: int = 0x10000) -> list[dict]:
-    """Return structured route mappings whose handler reaches ``target_address``."""
+                   limit: int = 0x10000, function_starts=None,
+                   max_depth: int = 3) -> list[dict]:
+    """Return structured route mappings whose handler reaches ``target_address``.
+
+    ``function_starts`` is an optional collection of known function entry
+    addresses.  When supplied, each handler's scan stops at the next function
+    entry, which keeps a trailing noreturn call from falling through into an
+    unrelated function.
+    """
     try:
         target = int(str(target_address), 16)
     except (TypeError, ValueError):
@@ -202,13 +355,26 @@ def calling_routes(binary_path: str, target_address: str, function: str | None =
         for item in mappings
         if str(item.get("handler_address") or "").lower().startswith("0x")
     })
+    bounds = None
+    if function_starts:
+        try:
+            bounds = sorted(int(str(item), 0) if isinstance(item, str) else int(item)
+                            for item in function_starts)
+        except (TypeError, ValueError):
+            bounds = None
+    if bounds and len(elf.data) >= 20:
+        machine = struct.unpack_from(elf.endian + "H", elf.data, 18)[0]
+        if machine == 40:                                     # EM_ARM
+            return _arm_calling_routes(elf, mappings, target, function,
+                                       limit, bounds, max_depth)
     result = []
     for mapping in mappings:
         try:
             handler = int(str(mapping.get("handler_address")), 16)
         except (TypeError, ValueError):
             continue
-        bounded = [item for item in handlers if item > handler]
+        known = bounds if bounds else handlers
+        bounded = [item for item in known if item > handler]
         # A linear scan can otherwise drift into the next dispatcher
         # function and attribute its calls to this route.
         upper = min(bounded[0] if bounded else handler + limit, 0xffffffff)

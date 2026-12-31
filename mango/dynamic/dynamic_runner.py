@@ -1905,17 +1905,22 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                         fields = plan.get("fields") or {}
                         log(f"      错误页 → 用页面上的 {len(fields)} 个字段重打")
                         body = urllib.parse.urlencode(fields)
+                        retry_headers = {
+                            str(key): str(value)
+                            for key, value in
+                            (first["req"].get("headers") or {}).items()}
+                        retry_headers.update({
+                            "Host": f"{host}:{effective_port}",
+                            "Content-Type": "application/x-www-form-urlencoded",
+                            "Content-Length": str(len(body)),
+                            "Connection": "close",
+                        })
                         req2 = {
                             "method": "POST",
                             "path": plan["uri"],
                             "host": host,
                             "port": effective_port,
-                            "headers": {
-                                "Host": f"{host}:{effective_port}",
-                                "Content-Type": "application/x-www-form-urlencoded",
-                                "Content-Length": str(len(body)),
-                                "Connection": "close",
-                            },
+                            "headers": retry_headers,
                             "body": body,
                             "param": plan.get("payload_key") or "retry",
                             "value": first["req"].get("value") or "",

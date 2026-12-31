@@ -57,8 +57,20 @@ def _numeric_format_max_len(fmt):
     return total
 
 
+_STRING_LITERAL = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
+
+
 def _contains(expression, variable):
-    return bool(variable) and bool(re.search(rf"\b{re.escape(variable)}\b", str(expression or "")))
+    """Match a variable outside string literals.
+
+    A format string such as ``"retry %d\\n"`` contains the character ``d``;
+    scanning raw text made a variable named ``d`` look like it appeared in the
+    printf format argument and prevented ``via-not-in-sink-args`` demotion.
+    """
+    if not variable:
+        return False
+    text = _STRING_LITERAL.sub(" ", str(expression or ""))
+    return bool(re.search(rf"\b{re.escape(variable)}\b", text))
 
 
 _NUMBER = r"(0x[0-9a-fA-F]+|\d+)"

@@ -1,0 +1,595 @@
+{
+  "schema": "mango-new-firmware/1",
+  "stage": "dynamic_done",
+  "status": "dynamic_done",
+  "runtime_repair": {
+    "status": "accepted",
+    "rounds": 1,
+    "elapsed_s": 1.1
+  },
+  "accepted_adapter": {
+    "name": "tew818_httpd_basic_auth_nvram_shim",
+    "goal": "Start /usr/sbin/httpd directly with a rootfs NVRAM compatibility shim and a dummy LAN interface, then verify HTTP Basic admin:admin access at /lan.asp. This is runtime-assisted and does not claim strict runtime independence.",
+    "actions": [
+      {
+        "name": "start_httpd",
+        "steps": [
+          {
+            "kind": "ensure_dummy_interface",
+            "args": {
+              "name": "br0",
+              "cidr": "192.168.10.1/24"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/httpd"
+              ],
+              "env": {
+                "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "192.168.10.1",
+              "timeout": 15
+            }
+          }
+        ]
+      },
+      {
+        "name": "authenticate_admin",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/login.cgi?langSelection=en",
+              "port": 80,
+              "host": "192.168.10.1",
+              "auth": {
+                "type": "basic",
+                "username": "admin",
+                "password": "admin"
+              }
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/lan.asp",
+              "port": 80,
+              "host": "192.168.10.1",
+              "auth": {
+                "type": "basic",
+                "username": "admin",
+                "password": "admin"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      }
+    ]
+  },
+  "rootfs": "/home/vboxuser/tew818-run-rootfs",
+  "reports": "/home/vboxuser/tew818-dynamic-reports",
+  "auto_endpoint": true,
+  "records": [
+    {
+      "folder": "13fa4",
+      "function": "sub_13FA4",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "1a330",
+      "function": "sub_1A330",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "38a20",
+      "function": "sub_38A20",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "3b300",
+      "function": "sub_3B300",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "3bfe0",
+      "function": "sub_3BFE0",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "3c334",
+      "function": "sub_3C334",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 2
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "3fca4",
+      "function": "sub_3FCA4",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "3ff50",
+      "function": "sub_3FF50",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 1,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 3,
+          "function": "sub_3FF50",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    },
+    {
+      "folder": "40034",
+      "function": "sub_40034",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "49434",
+      "function": "sub_49434",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "4a5a8",
+      "function": "sub_4A5A8",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "4afd8",
+      "function": "sub_4AFD8",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 1,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    },
+    {
+      "folder": "b1f4",
+      "function": "sub_B1F4",
+      "status": "no_positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 1
+      },
+      "positive_chains": [],
+      "dynamic_ran": true,
+      "dynamic_profile": null,
+      "dynamic_support_profile_enabled": false,
+      "coverage_ran": true,
+      "coverage_positive_chains": [],
+      "coverage_attempted": true
+    }
+  ],
+  "positive_functions": [
+    "sub_3FF50"
+  ],
+  "record_count": 13,
+  "positive_count": 1,
+  "dynamic_support_profile_enabled": false,
+  "dynamic_profiles_used": [],
+  "coverage_feedback": {
+    "enabled": true,
+    "folders_planned": 12,
+    "folders_skipped_positive": 1,
+    "folders_attempted": 12,
+    "positive_functions": [],
+    "errors": [],
+    "firmagent_candidates": 4,
+    "firmagent_generations": 2
+  },
+  "init_runtime_probe": null,
+  "service_identity": {
+    "schema": "mango-service-identity/1",
+    "host": "192.168.10.1",
+    "port": 80,
+    "verified": true,
+    "expected_binaries": [
+      "/usr/sbin/httpd"
+    ],
+    "expected_binary_sha256": [
+      "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4"
+    ],
+    "matched": [
+      {
+        "protocol": "tcp",
+        "address": "0.0.0.0",
+        "port": 80,
+        "state": "0A",
+        "inode": "139453",
+        "owner_pids": [
+          24269
+        ],
+        "owners": [
+          {
+            "pid": 24269,
+            "ppid": 1,
+            "state": "S",
+            "start_time": 1798707110.14,
+            "cmdline": [
+              "/qemu-arm-static",
+              "/usr/sbin/httpd"
+            ],
+            "target_binary": "/usr/sbin/httpd",
+            "binary_sha256": "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4"
+          }
+        ]
+      }
+    ],
+    "snapshot_summary": {
+      "process_count": 1,
+      "listener_count": 1,
+      "zombie_count": 0,
+      "blocker_count": 0,
+      "mount_count": 2
+    }
+  },
+  "service_restarts": [
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 3,
+      "elapsed_s": 0.6,
+      "scope": "report",
+      "before_folder": "40034",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.10.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/usr/sbin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "142395",
+            "owner_pids": [
+              25602
+            ],
+            "owners": [
+              {
+                "pid": 25602,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798707343.75,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/usr/sbin/httpd"
+                ],
+                "target_binary": "/usr/sbin/httpd",
+                "binary_sha256": "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    },
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 3,
+      "elapsed_s": 0.5,
+      "scope": "report",
+      "before_folder": "b1f4",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.10.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/usr/sbin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "0.0.0.0",
+            "port": 80,
+            "state": "0A",
+            "inode": "143418",
+            "owner_pids": [
+              26204
+            ],
+            "owners": [
+              {
+                "pid": 26204,
+                "ppid": 1,
+                "state": "S",
+                "start_time": 1798707460.97,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/usr/sbin/httpd"
+                ],
+                "target_binary": "/usr/sbin/httpd",
+                "binary_sha256": "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 1,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 0
+        }
+      }
+    }
+  ],
+  "service_identity_gate": false,
+  "service_identity_record": false,
+  "elapsed_s": 371.3,
+  "note": "No truth supplied: this is a discovery verdict, not recall.",
+  "run_conditions": {
+    "schema": "mango-run-conditions/1",
+    "canonical": {
+      "tier": "qemu-user-chroot",
+      "arch": "armel",
+      "binary_sha256": "42d202b6e9a31d115190a60f061459dcb21f73a6b1ebdfbf1040f2a3f46932d4",
+      "adapter_sha256": "de690cbbc2740422dcf178f4ab42c6c1a4fb7216df1d679d2db65a7642a8ab5b",
+      "service": {
+        "host": "192.168.10.1",
+        "port": 80
+      },
+      "dynamic": {
+        "support_profile_enabled": false,
+        "profiles_used": [],
+        "coverage_feedback_enabled": true,
+        "auto_endpoint": true,
+        "service_identity_gate": false,
+        "service_identity_record": false,
+        "capture_log_enabled": false,
+        "capture_log_path": null
+      },
+      "auth": {
+        "pre_requests_count": 0,
+        "pre_requests_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "runtime": {
+        "qemu_versions": [
+          "qemu-arm version 6.2.0 (Debian 1:6.2+dfsg-2ubuntu6.31)"
+        ],
+        "timeout": 4.0,
+        "max_payloads": 6
+      },
+      "init_probe": {
+        "timeout": 8.0,
+        "settle": 2.0,
+        "max_commands": 8,
+        "wait_timeout": 20.0
+      },
+      "inputs": {
+        "hints_used": null,
+        "hints_source": null,
+        "support_profile_used": null,
+        "runtime_profiles_used": null,
+        "profile_assisted": null,
+        "init_runtime_probe_enabled": null,
+        "runtime_assisted": null
+      }
+    },
+    "digest": "be7bc3558c1497e8f2fa9ac3e28f69f78eaecc83c4aacb3563706a767b20397e",
+    "missing": [
+      "inputs.hints_used",
+      "inputs.init_runtime_probe_enabled",
+      "inputs.profile_assisted",
+      "inputs.runtime_assisted",
+      "inputs.runtime_profiles_used",
+      "inputs.support_profile_used"
+    ]
+  },
+  "final_test": {
+    "schema": "mango-tew818-final-fulltest/1",
+    "target": "TRENDnet TEW-818DRU",
+    "firmware_version": "1.0.14.6",
+    "rootfs": "/home/vboxuser/tew818-run-rootfs",
+    "reports": "/home/vboxuser/tew818-dynamic-reports",
+    "binary": "/home/vboxuser/tew818-run-rootfs/usr/sbin/httpd",
+    "arch": "armel",
+    "static_reused": true,
+    "static_reports_count": 181,
+    "static_decisions": {
+      "unresolved": 90,
+      "demoted": 53,
+      "review": 27,
+      "keep": 4,
+      "filtered": 7
+    },
+    "static_dynamic_queue_total": 6,
+    "static_summary_source": "full-static-v2 (fresh multi_scanner + full Study on 181 candidates)",
+    "adapter_reused": true,
+    "adapter_source": "host fresh discovery proposal + runtime NVRAM compatibility validation",
+    "fresh_discovery_performed": true,
+    "llm_calls_in_this_run": 0,
+    "support_profile_enabled": false,
+    "runtime_profiles_enabled": false,
+    "coverage_feedback_enabled": true,
+    "init_runtime_probe_enabled": false,
+    "runtime_assisted": true,
+    "runtime_assistance_note": "TEW818 rootfs has no /dev/nvram kernel driver under qemu-user. /usr/lib/libnvram.so is replaced by a runtime-compatible flat-file NVRAM shim that reads /etc/nvram_defaults.txt extracted from the firmware's own libshared.so router_defaults table (522 defaults), and br0 is created as a dummy interface at 192.168.10.1/24. This is runtime-assisted, not strict/runtime-independent."
+  }
+}

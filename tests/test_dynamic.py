@@ -86,6 +86,18 @@ class TestDynamicRules(unittest.TestCase):
         self.assertIn("参数名", rows[0]["result"]["note"])
         self.assertEqual(dynamic_rules.chain_verdict(rows), "dynamic_unverified")
 
+    def test_no_http_response_is_unverified_not_no_crash(self):
+        rows = [{"result": {"status": "no-crash", "http_status": None,
+                            "resp": "", "resp_len": 0}}]
+        self.assertEqual(dynamic_rules.chain_verdict(rows),
+                         "dynamic_unverified")
+        self.assertIn("HTTP", rows[0]["result"]["note"])
+        acknowledged = [{"result": {"status": "no-crash", "http_status": 200,
+                                    "resp": "HTTP/1.0 200 Ok\r\n\r\n",
+                                    "resp_len": 19}}]
+        self.assertEqual(dynamic_rules.chain_verdict(acknowledged),
+                         "dynamic_no_crash")
+
     def test_chain_verdict_priority(self):
         self.assertEqual(dynamic_rules.chain_verdict(
             [{"result": {"status": "exec-confirmed"}},

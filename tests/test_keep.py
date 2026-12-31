@@ -22,6 +22,22 @@ class TestFunctionKeep(unittest.TestCase):
                                      [], "f", "0x1")
         self.assertEqual(result["decision"], "demoted")
 
+    def test_format_specifier_does_not_match_a_variable_name(self):
+        # The literal "%d" contains the character "d"; it is not the variable
+        # referenced by the sink argument, so the chain must be demoted.
+        unresolved = {
+            "source": {"api": "sub_121CC",
+                       "kind": "external_wrapper_unresolved"},
+            "sink": {"api": "printf",
+                     "arguments": ['"get scan result failed, retry %d\\n"', "v3"],
+                     "argument_index": 0, "via": "d", "sink_category": "fmt"},
+            "guard": "", "memory_write": {},
+        }
+        result = function_keep.build([unresolved], [], "sub_2ADAC", "0x2adac")
+        self.assertEqual(result["decision"], "demoted")
+        self.assertEqual(result["chain_view"]["demoted"][0]["reason"],
+                         "via-not-in-sink-args")
+
     def test_no_chain_is_unresolved(self):
         result = function_keep.build([], [], "f", "0x1")
         self.assertEqual(result["decision"], "unresolved")

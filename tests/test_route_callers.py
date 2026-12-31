@@ -74,6 +74,63 @@ class TestRouteCallers(unittest.TestCase):
                          hex(handler_a))
         self.assertEqual(other, [])
 
+    def test_arm_handler_direct_and_multihop_calls(self):
+        target = 0x10080
+        helper = 0x100C0
+        handler_a = 0x10100
+        handler_b = 0x10200
+        shared = 0x10300
+        image = bytearray(0x1000)
+        # Little-endian ELF32, EM_ARM, two PT_LOAD segments whose VA span
+        # (0x10000..0x10400) exceeds the file size (0x800).
+        image[:16] = b"\x7fELF\x01\x01\x01" + b"\x00" * 9
+        struct.pack_into("<HHIIIIIHHHHHH", image, 16,
+                         2, 40, 1, 0x10000, 52, 0, 0,
+                         52, 32, 2, 0, 0, 0)
+        struct.pack_into("<8I", image, 52, 1, 0x100, 0x10000, 0x10000,
+                         0x400, 0x400, 5, 0x1000)
+        struct.pack_into("<8I", image, 84, 1, 0x600, 0x20000, 0x20000,
+                         0x200, 0x200, 6, 0x1000)
+
+        def code(address, words):
+            offset = 0x100 + (address - 0x10000)
+            for index, word in enumerate(words):
+                struct.pack_into("<I", image, offset + index * 4, word)
+
+        def bl(pc, destination):
+            offset = (destination - (pc + 8)) >> 2
+            return 0xEB000000 | (offset & 0xFFFFFF)
+
+        bx_lr = 0xE12FFF1E
+        code(target, [bx_lr])
+        code(helper, [bl(helper, target), bx_lr])
+        code(handler_a, [bl(handler_a, helper), bx_lr])
+        code(handler_b, [bl(handler_b, target), bx_lr])
+        code(shared, [bx_lr])
+        image[0x700:0x707] = b"a.cgi*\x00"
+        image[0x720:0x727] = b"b.cgi*\x00"
+        struct.pack_into("<6I", image, 0x680, 0x20100, 0, 0,
+                         shared, handler_a, shared)
+        struct.pack_into("<6I", image, 0x698, 0x20120, 0, 0,
+                         shared, handler_b, shared)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "arm.elf"
+            path.write_bytes(image)
+            starts = [target, helper, handler_a, handler_b, shared]
+            routes = route_callers.calling_routes(
+                str(path), hex(target), "helper", function_starts=starts,
+                max_depth=3)
+            direct_only = route_callers.calling_routes(
+                str(path), hex(helper), "helper", function_starts=starts,
+                max_depth=1)
+        by_endpoint = {item["endpoint"]: item for item in routes}
+        self.assertEqual(set(by_endpoint), {"/a.cgi", "/b.cgi"})
+        self.assertEqual(by_endpoint["/a.cgi"]["evidence"]["route_handler_address"],
+                         hex(handler_a))
+        self.assertEqual(by_endpoint["/a.cgi"]["evidence"]["hop_count"], 2)
+        self.assertEqual(by_endpoint["/b.cgi"]["evidence"]["hop_count"], 1)
+        self.assertEqual(direct_only[0]["endpoint"], "/a.cgi")
+
 
 if __name__ == "__main__":
     unittest.main()

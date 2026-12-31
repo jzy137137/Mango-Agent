@@ -166,6 +166,24 @@ def chain_verdict(rows: list[dict], *, env_broken: bool = False,
         # 错误页的 no-crash 不等于"打到了、没崩"。
         if any(row.get("result", {}).get("note") for row in rows):
             return "dynamic_unverified"
+        # A sent payload with no HTTP response at all (connection closed or
+        # read timed out before any status line) does not show that the request
+        # reached normal request handling. Keep the row observation as
+        # no-crash, but do not upgrade an unacknowledged probe into a tested
+        # "no-crash" chain verdict.
+        unacknowledged = []
+        for row in rows:
+            result = row.get("result") or {}
+            if ("http_status" in result
+                    and result.get("http_status") in (None, 0)
+                    and not result.get("resp")
+                    and int(result.get("resp_len") or 0) == 0):
+                unacknowledged.append(result)
+        if unacknowledged:
+            for result in unacknowledged:
+                result["note"] = ("未收到 HTTP 响应，无法确认请求进入 handler；"
+                                  "该链记为 dynamic_unverified")
+            return "dynamic_unverified"
         return "dynamic_no_crash"
     return "dynamic_unverified"
 

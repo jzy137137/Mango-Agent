@@ -210,11 +210,32 @@ def _image_bytes(ida):
         filesize = int(str(meta.get("filesize") or "0"), 0)
     except ValueError:
         base, size, filesize = 0, 0, 0
+    # A multi-segment ELF can map one segment at a file offset that differs
+    # from its virtual address (e.g. TEW818: code at file 0x0 -> VA 0x8000,
+    # data at file 0x5f000 -> VA 0x6f000).  The VA span then exceeds the file
+    # size, so a filesize-sized read from base omits the route-record table in
+    # the last segment.  Build the span from the ELF program headers instead.
+    span_ok = False
+    try:
+        path = str(meta.get("path") or "")
+        if path:
+            from mango.analysis import m2_routes
+            segments = m2_routes.ELFImage(path).segments
+            if segments:
+                smallest = min(item["vaddr"] for item in segments)
+                largest = max(item["vaddr"] + item["filesz"] for item in segments)
+                if base <= 0:
+                    base = smallest
+                if base <= smallest:
+                    size = largest - base
+                    span_ok = True
+    except (OSError, ValueError, struct.error):
+        span_ok = False
     # Some IDA builds report a wrapped/segment-extended size for MIPS images
     # (DIR-825: size=0xfcf0e10 for a 0x84970-byte file).  Reading that many
     # 32-KiB chunks takes minutes per function and yields mostly zero padding.
     # The on-disk image is the useful bound for the data-table scan.
-    if filesize and (size <= 0 or size > filesize):
+    if not span_ok and filesize and (size <= 0 or size > filesize):
         size = filesize
     if size > MAX_IMAGE_READ_BYTES:
         size = MAX_IMAGE_READ_BYTES
@@ -419,6 +440,91 @@ def table_handlers(ida):
             handlers = {}
     ida._entry_table_cache = handlers
     return handlers
+
+
+def endpoint_hints(ida, address, name=None):
+    """Concrete route hints from ``table_handlers`` for one target function.
+
+    A target can itself be a page handler in a data table, or a helper called
+    directly by one.  Wildcard routes are skipped because a request path cannot
+    be formed from them without guessing.  These are medium-confidence
+    endpoint leads with the same caveat as every other route hint: the request
+    fields and access conditions still need dynamic verification.
+    """
+    try:
+        target = int(str(address), 16)
+    except (TypeError, ValueError):
+        return []
+    handlers = table_handlers(ida)
+    found = []
+
+    def concrete(value):
+        route = str(value or "").strip()
+        if (not route or "*" in route or "?" in route
+                or any(ch.isspace() for ch in route)):
+            return ""
+        if not _route_like(route):
+            return ""
+        return route if route.startswith("/") else "/" + route
+
+    direct = handlers.get(target)
+    if direct:
+        route = concrete(direct.get("route"))
+        if route:
+            found.append({
+                "endpoint": route,
+                "handler": name,
+                "handler_address": hex(target),
+                "method": "entry-data-table",
+                "mapping_status": "found",
+                "confidence": "medium",
+                "access_conditions_status": "unverified",
+                "evidence": {
+                    "source": "entry_chain.table_handlers",
+                    "route_literal": route,
+                    "relation": "route-handler-is-target",
+                },
+                "gaps": ["页面数据表映射到该 handler，但请求字段/分支条件尚未验证",
+                         "访问控制条件尚未核实"],
+            })
+            return found
+    seen_callers = set()
+    for ref in _xrefs(ida, hex(target)):
+        if not isinstance(ref, dict) or ref.get("type") != "code":
+            continue
+        caller_name = (ref.get("function") or {}).get("name")
+        if not caller_name or caller_name in seen_callers:
+            continue
+        seen_callers.add(caller_name)
+        caller_address = _address(ida, caller_name)
+        try:
+            caller_int = int(str(caller_address), 16)
+        except (TypeError, ValueError):
+            continue
+        entry = handlers.get(caller_int)
+        if not entry:
+            continue
+        route = concrete(entry.get("route"))
+        if not route:
+            continue
+        found.append({
+            "endpoint": route,
+            "handler": name,
+            "handler_address": hex(target),
+            "method": "entry-data-table-caller",
+            "mapping_status": "found",
+            "confidence": "medium",
+            "access_conditions_status": "unverified",
+            "evidence": {
+                "source": "entry_chain.table_handlers",
+                "route_literal": route,
+                "route_handler_address": hex(caller_int),
+                "relation": "route-handler-calls-target",
+            },
+            "gaps": ["调用关系来自页面数据表 handler 的直接调用，但请求字段/分支条件尚未验证",
+                     "访问控制条件尚未核实"],
+        })
+    return found
 
 
 def dispatchers(ida):

@@ -66,6 +66,30 @@ class TestSourceCatalog(unittest.TestCase):
         self.assertEqual(source_catalog.classify(ida, "sub_X", ["a1", '"lan_ip"']),
                          "request_getter")
 
+    def test_stripped_hash_lookup_getter_is_recognized(self):
+        code = (
+            "int sub_ADFC()\n{\n"
+            "  int result;\n"
+            "  if ( !dword_753D0 )\n"
+            "    return dword_753D0;\n"
+            "  hsearch_r();\n"
+            "  result = v1;\n"
+            "  if ( v1 )\n"
+            "    return *(_DWORD *)(v1 + 4);\n"
+            "  return result;\n"
+            "}\n")
+        ida = FakeIDA(addresses={"sub_ADFC": "0xadfc"}, xrefs={},
+                      code={"0xadfc": code})
+        self.assertEqual(source_catalog.classify(ida, "sub_ADFC"),
+                         "request_getter")
+
+    def test_hash_operation_without_global_value_field_is_not_a_getter(self):
+        code = (
+            "int sub_X() { hsearch_r(); return 0; }\n")
+        ida = FakeIDA(addresses={"sub_X": "0x7000"}, xrefs={},
+                      code={"0x7000": code})
+        self.assertEqual(source_catalog.classify(ida, "sub_X"), "unknown")
+
 
 if __name__ == "__main__":
     unittest.main()

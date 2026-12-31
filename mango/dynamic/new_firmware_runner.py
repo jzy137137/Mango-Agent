@@ -664,12 +664,15 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
     coverage_summary = {"enabled": False}
     service_restarts = []
     previous_crash = False
+    previous_unverified = False
     try:
         for folder in _queued_folders(reports):
-            if records and (previous_crash or not _service_reachable(
-                    host, port, timeout=max(1.0, float(timeout)))):
+            if records and (previous_crash or previous_unverified
+                            or not _service_reachable(
+                                host, port, timeout=max(1.0, float(timeout)))):
                 reason = ("previous result crashed" if previous_crash
-                          else "service unreachable")
+                          else "previous result unverified (possible blocked service)"
+                          if previous_unverified else "service unreachable")
                 log(f"[new-firmware] {reason} before {folder.name}; "
                     "restarting accepted adapter")
                 restart = _restart_accepted_service(
@@ -719,8 +722,9 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
                 folder, function, result,
                 use_support_profile=use_support_profile)
             records.append(record)
-            previous_crash = bool(
-                (record.get("dynamic_verdicts") or {}).get("dynamic_crash"))
+            verdicts = record.get("dynamic_verdicts") or {}
+            previous_crash = bool(verdicts.get("dynamic_crash"))
+            previous_unverified = bool(verdicts.get("dynamic_unverified"))
         if coverage_feedback:
             try:
                 coverage_summary = _run_coverage_pass(
@@ -964,12 +968,15 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
     coverage_summary = {"enabled": False}
     service_restarts = []
     previous_crash = False
+    previous_unverified = False
     try:
         for folder in _queued_folders(Path(reports)):
-            if records and (previous_crash or not _service_reachable(
-                    host, port, timeout=max(1.0, float(timeout)))):
+            if records and (previous_crash or previous_unverified
+                            or not _service_reachable(
+                                host, port, timeout=max(1.0, float(timeout)))):
                 reason = ("previous result crashed" if previous_crash
-                          else "service unreachable")
+                          else "previous result unverified (possible blocked service)"
+                          if previous_unverified else "service unreachable")
                 log(f"[new-firmware] {reason} before {folder.name}; "
                     "restarting accepted adapter")
                 restart = _restart_accepted_service(
@@ -1019,8 +1026,9 @@ def run_new_firmware_with_repair(rootfs, reports, binary, staged_path,
                 folder, function, result,
                 use_support_profile=use_support_profile)
             records.append(record)
-            previous_crash = bool(
-                (record.get("dynamic_verdicts") or {}).get("dynamic_crash"))
+            verdicts = record.get("dynamic_verdicts") or {}
+            previous_crash = bool(verdicts.get("dynamic_crash"))
+            previous_unverified = bool(verdicts.get("dynamic_unverified"))
         if coverage_feedback:
             try:
                 coverage_summary = _run_coverage_pass(
@@ -1121,16 +1129,19 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
     coverage_summary = {"enabled": False}
     service_restarts = []
     previous_crash = False
+    previous_unverified = False
     try:
         for folder in _queued_folders(reports):
             # A crashing payload can take the worker down a moment after the
             # port check succeeded.  Always restart after a crash result, not
             # only after a failed reachability probe, so the next folder never
             # runs against a dying service.
-            if records and (previous_crash or not _service_reachable(
-                    host, port, timeout=max(1.0, float(timeout)))):
+            if records and (previous_crash or previous_unverified
+                            or not _service_reachable(
+                                host, port, timeout=max(1.0, float(timeout)))):
                 reason = ("previous result crashed" if previous_crash
-                          else "service unreachable")
+                          else "previous result unverified (possible blocked service)"
+                          if previous_unverified else "service unreachable")
                 log(f"[new-firmware] {reason} before {folder.name}; "
                     "restarting accepted adapter")
                 restart = _restart_accepted_service(
@@ -1180,8 +1191,9 @@ def run_new_firmware_live(rootfs, reports, binary, adapter_path, *,
                 folder, function, result,
                 use_support_profile=use_support_profile)
             records.append(record)
-            previous_crash = bool(
-                (record.get("dynamic_verdicts") or {}).get("dynamic_crash"))
+            verdicts = record.get("dynamic_verdicts") or {}
+            previous_crash = bool(verdicts.get("dynamic_crash"))
+            previous_unverified = bool(verdicts.get("dynamic_unverified"))
         if coverage_feedback:
             try:
                 coverage_summary = _run_coverage_pass(

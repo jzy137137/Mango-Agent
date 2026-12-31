@@ -1,0 +1,76 @@
+{
+  "name": "tew818_httpd_basic_auth_nvram_shim",
+  "goal": "Start /usr/sbin/httpd directly with a rootfs NVRAM compatibility shim and a dummy LAN interface, then verify HTTP Basic admin:admin access at /lan.asp. This is runtime-assisted and does not claim strict runtime independence.",
+  "actions": [
+    {
+      "name": "start_httpd",
+      "steps": [
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.10.1/24"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/httpd"
+            ],
+            "env": {
+              "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.10.1",
+            "timeout": 15
+          }
+        }
+      ]
+    },
+    {
+      "name": "authenticate_admin",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/login.cgi?langSelection=en",
+            "port": 80,
+            "host": "192.168.10.1",
+            "auth": {
+              "type": "basic",
+              "username": "admin",
+              "password": "admin"
+            }
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/lan.asp",
+            "port": 80,
+            "host": "192.168.10.1",
+            "auth": {
+              "type": "basic",
+              "username": "admin",
+              "password": "admin"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "http_last_status",
+      "status": 200
+    }
+  ]
+}

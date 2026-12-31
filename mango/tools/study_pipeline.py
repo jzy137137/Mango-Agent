@@ -421,6 +421,47 @@ class Pipeline:
                     self.mappings.append(mapping)
         except Exception as exc:
             self.mapping_gaps.append('structured route-table scan failed: ' + str(exc))
+        # A route handler commonly reads request fields and forwards them to a
+        # helper that holds the sink.  Attribute the handler's route to this
+        # helper through direct call-site evidence so static keep/reachability
+        # gates (and dynamic endpoint selection) see the same relation that
+        # dynamic_runner already derives.
+        try:
+            from mango.analysis import route_callers
+            from mango.rules import entry_chain
+            name = target_name or self.functions.get(self.address, {}).get('name')
+            starts = entry_chain._function_starts(self.ida)
+            derived = route_callers.calling_routes(
+                str(self.binary), self.address, name, function_starts=starts,
+                max_depth=int(self.config.get('route_caller_max_depth', 3)))
+            known = {(m.get('endpoint'), str(m.get('handler_address', '')).lower())
+                     for m in self.mappings if isinstance(m, dict)}
+            for mapping in derived:
+                key = (mapping.get('endpoint'),
+                       str(mapping.get('handler_address', '')).lower())
+                if key not in known:
+                    known.add(key)
+                    self.mappings.append(mapping)
+        except Exception as exc:
+            self.mapping_gaps.append('route caller scan failed: ' + str(exc))
+        # Static-file/page handlers also live in data tables (for example
+        # lan.asp -> sub_3BFE0, vlan.asp -> sub_3CBA0 -> sub_3C334).  Those
+        # routes are outside the CGI record table, so add concrete page routes
+        # from the generic entry-table scan as medium-confidence hints.
+        try:
+            from mango.rules import entry_chain as entry_rules
+            name = target_name or self.functions.get(self.address, {}).get('name')
+            hints = entry_rules.endpoint_hints(self.ida, self.address, name)
+            known = {(m.get('endpoint'), str(m.get('handler_address', '')).lower())
+                     for m in self.mappings if isinstance(m, dict)}
+            for mapping in hints:
+                key = (mapping.get('endpoint'),
+                       str(mapping.get('handler_address', '')).lower())
+                if key not in known:
+                    known.add(key)
+                    self.mappings.append(mapping)
+        except Exception as exc:
+            self.mapping_gaps.append('entry-table endpoint scan failed: ' + str(exc))
 
         # fwmap-style page/action/parameter clues. A field match is only a lead:
         # IDA registration/callback evidence is still needed to claim a mapping.
