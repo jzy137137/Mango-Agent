@@ -25,6 +25,6 @@
 
 ## 待办
 
-1. Edimax：继续处理 `formQoS`（CVE-2026-10126）；2025 `sub_*` 三条属于 BR-6478AC V3 1.0.15，需另取 V3 固件才能覆盖；`addFolder`/`doConnectTest` 等完整伪代码 selector 已可自动恢复，guard probe 单函数端到端已 positive，后续重跑主 replay；如要求严格 fresh，重跑 141 候选 full Study。
+1. Edimax：`CVE-2026-10126`（`formQoS`/`selSSID`）经核对为 NVD 映射与 V2 1.23 不一致（`formQoS` 的 45 个 `websGetVar` 无 `selSSID`）；2025 `sub_*` 三条属于 BR-6478AC V3 1.0.15，需另取 V3 固件才能覆盖；`addFolder`/`doConnectTest` 等完整伪代码 selector 已可自动恢复，guard probe 单函数端到端已 positive，后续重跑主 replay；如要求严格 fresh，重跑 141 候选 full Study。
 2. Linksys：最小 JNAP 运行时、认证、22 条 Lua 候选 action 映射与非破坏性 disposition 已完成；`jnap` 0-chain 候选已核查为主入口/认证 helper（非 handler，未发现直接 C 漏洞），后续工具可加角色标注；继续处理 5 个破坏性/状态依赖路径（需真实 master/WAN 或受控状态）。
 3. 如要求严格 fresh：Edimax 需用当前代码重新完成 141 候选 full Study；当前 Edimax 动态复验使用历史 full-static reports。
