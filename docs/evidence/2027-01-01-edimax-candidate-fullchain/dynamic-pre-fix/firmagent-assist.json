@@ -1,0 +1,58 @@
+{
+  "schema": "mango-firmagent-assist/1",
+  "enabled": true,
+  "mode": "ssh-host-copy",
+  "verified": false,
+  "include_taint": true,
+  "model": "deepseek/deepseek-v4.1-flash",
+  "max_folders": 2,
+  "max_candidates": 2,
+  "counts": {
+    "folders_considered": 1,
+    "candidates_valid": 0,
+    "candidates_rejected": 0,
+    "candidates_verified": 0,
+    "candidates_positive": 0
+  },
+  "folders": [
+    {
+      "status": "suggested",
+      "mode": "llm-proposals-only",
+      "verified": false,
+      "counts": {
+        "chains_considered": 1,
+        "chains_suggested": 0,
+        "candidates_valid": 0,
+        "candidates_rejected": 0,
+        "candidates_verified": 0,
+        "candidates_positive": 0
+      },
+      "chains": [
+        {
+          "chain_index": 1,
+          "function": "formWlSiteSurvey",
+          "verdict": "dynamic_unverified",
+          "candidate_count": 0,
+          "model_error": "TypeError: OnlineChatClient.__call__() missing 1 required positional argument: 'messages'",
+          "taint": null,
+          "taint_error": "TypeError: OnlineChatClient.__call__() missing 1 required positional argument: 'messages'"
+        }
+      ],
+      "poc_assist": "runs\\edimax-fullchain-20270101\\dynamic\\firmagent-assist\\C0035-48b538\\poc-assist.json",
+      "folder": "C0035-48b538",
+      "remote_folder": "/home/vboxuser/edimax-fullchain-20270101/reports/C0035-48b538",
+      "fetched": [
+        "dynamic.json",
+        "report.json",
+        "coverage-feedback.json"
+      ],
+      "host_copy": "runs\\edimax-fullchain-20270101\\dynamic\\firmagent-assist\\C0035-48b538"
+    }
+  ],
+  "limitations": [
+    "Model suggestions are untrusted candidates, not vulnerability evidence; only deterministic verification that observes a crash or effect counts.",
+    "This stage does not modify dynamic.json, coverage-feedback.json, or run_conditions, and it does not run verify_for_folder.",
+    "Host-side LLM proposals for SSH runs are generated from copied evidence; the remote service is not re-executed by this stage."
+  ],
+  "source_reports": "/home/vboxuser/edimax-fullchain-20270101/reports"
+}

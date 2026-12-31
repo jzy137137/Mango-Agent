@@ -105,6 +105,8 @@ Linksys MX6200 1.0.14.216738 的 8086 端口与认证 seed 适配闭环见
 [`docs/2027-01-01-MX6200-JNAP-Autopilot-Pass.md`](docs/2027-01-01-MX6200-JNAP-Autopilot-Pass.md)。
 Tenda AC18 V15.03.05.19(6318) / CVE-2025-5606 的会话认证、安全 control 与命令注入闭环见
 [`docs/2027-01-01-Tenda-AC18-CVE-2025-5606-Autopilot.md`](docs/2027-01-01-Tenda-AC18-CVE-2025-5606-Autopilot.md)。
+Edimax BR-6478AC V2 的候选驱动完整链路验证（静态候选 → Study → CVE 复核 → adapter → 动态崩溃）见
+[`docs/2027-01-01-Edimax-Candidate-Fullchain-Validation.md`](docs/2027-01-01-Edimax-Candidate-Fullchain-Validation.md)。
 
 ### 批量 CVE（autopilot-batch）
 

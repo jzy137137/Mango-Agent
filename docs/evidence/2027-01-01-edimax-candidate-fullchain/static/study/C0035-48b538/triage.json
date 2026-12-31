@@ -1,0 +1,448 @@
+{
+  "schema": "firmware-study-triage/1",
+  "chains": 10,
+  "sites": 8,
+  "groups": 4,
+  "compression": 1.25,
+  "bucket_counts": {
+    "A": 0,
+    "B": 0,
+    "C": 8,
+    "D": 0
+  },
+  "bucket_labels": {
+    "A": "必看：外部/推断源 + 命令执行或无界拷贝",
+    "B": "快看：弱/配置来源 + 危险调用，或外部输入 + 有界写入",
+    "C": "低优先：有界/常量/重复路径",
+    "D": "查漏：0 链但存在危险调用线索"
+  },
+  "sites_view": [
+    {
+      "site_id": "S001",
+      "function": "0x48b538",
+      "address": "0x48b538",
+      "sink": "strcpy",
+      "code": "",
+      "bucket": "C",
+      "paths": 2,
+      "sources": [
+        {
+          "api": "websGetVar",
+          "kind": "external_direct"
+        }
+      ],
+      "chain_indices": [
+        2,
+        3
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "a1"
+        }
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)",
+        "formWlSiteSurvey"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "auth_evidence": null,
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G001"
+    },
+    {
+      "site_id": "S002",
+      "function": "0x48b538",
+      "address": "0x48b538",
+      "sink": "memcpy",
+      "code": "",
+      "bucket": "C",
+      "paths": 2,
+      "sources": [
+        {
+          "api": "websGetVar",
+          "kind": "external_direct"
+        }
+      ],
+      "chain_indices": [
+        5,
+        6
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "v59"
+        },
+        "length_expression": "v75",
+        "bounded": false
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)",
+        "formWlSiteSurvey"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "auth_evidence": null,
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G002"
+    },
+    {
+      "site_id": "S003",
+      "function": "0x48b538",
+      "address": "0x48b538",
+      "sink": "printf",
+      "code": "",
+      "bucket": "C",
+      "paths": 1,
+      "sources": [
+        {
+          "api": "websGetVar",
+          "kind": "external_direct"
+        }
+      ],
+      "chain_indices": [
+        0
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "siteform"
+        }
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)",
+        "formWlSiteSurvey"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "auth_evidence": null,
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G003"
+    },
+    {
+      "site_id": "S004",
+      "function": "0x48b538",
+      "address": "0x48b538",
+      "sink": "strncpy",
+      "code": "",
+      "bucket": "C",
+      "paths": 1,
+      "sources": [
+        {
+          "api": "websGetVar",
+          "kind": "external_direct"
+        }
+      ],
+      "chain_indices": [
+        1
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "v4",
+          "capacity_bytes": 1024,
+          "capacity_status": "local_array",
+          "storage": "stack"
+        },
+        "length_expression": "v2",
+        "bounded": false
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)",
+        "formWlSiteSurvey"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "auth_evidence": null,
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G004"
+    },
+    {
+      "site_id": "S005",
+      "function": "0x48b538",
+      "address": "0x48b538",
+      "sink": "strcpy",
+      "code": "",
+      "bucket": "C",
+      "paths": 1,
+      "sources": [
+        {
+          "api": "websGetVar",
+          "kind": "external_direct"
+        }
+      ],
+      "chain_indices": [
+        4
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "v59"
+        }
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)",
+        "formWlSiteSurvey"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "auth_evidence": null,
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G001"
+    },
+    {
+      "site_id": "S006",
+      "function": "0x48b538",
+      "address": "0x48b538",
+      "sink": "printf",
+      "code": "",
+      "bucket": "C",
+      "paths": 1,
+      "sources": [
+        {
+          "api": "websGetVar",
+          "kind": "external_direct"
+        }
+      ],
+      "chain_indices": [
+        7
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "siteform"
+        }
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)",
+        "formWlSiteSurvey"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "auth_evidence": null,
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G003"
+    },
+    {
+      "site_id": "S007",
+      "function": "0x48b538",
+      "address": "0x48b538",
+      "sink": "strcpy",
+      "code": "",
+      "bucket": "C",
+      "paths": 1,
+      "sources": [
+        {
+          "api": "websGetVar",
+          "kind": "external_direct"
+        }
+      ],
+      "chain_indices": [
+        8
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "ra0"
+        }
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)",
+        "formWlSiteSurvey"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "auth_evidence": null,
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G001"
+    },
+    {
+      "site_id": "S008",
+      "function": "0x48b538",
+      "address": "0x48b538",
+      "sink": "memcpy",
+      "code": "",
+      "bucket": "C",
+      "paths": 1,
+      "sources": [
+        {
+          "api": "websGetVar",
+          "kind": "external_direct"
+        }
+      ],
+      "chain_indices": [
+        9
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "a1"
+        }
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)",
+        "formWlSiteSurvey"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "auth_evidence": null,
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G002"
+    }
+  ],
+  "groups_view": [
+    {
+      "group_id": "G001",
+      "function": "0x48b538",
+      "address": "0x48b538",
+      "sink": "strcpy",
+      "site_ids": [
+        "S001",
+        "S005",
+        "S007"
+      ],
+      "paths": 4,
+      "buckets": [
+        "C"
+      ],
+      "sources": [
+        {
+          "api": "websGetVar",
+          "kind": "external_direct"
+        }
+      ],
+      "endpoints": [
+        "(registered handler)",
+        "formWlSiteSurvey"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "dynamic_verdicts": []
+    },
+    {
+      "group_id": "G002",
+      "function": "0x48b538",
+      "address": "0x48b538",
+      "sink": "memcpy",
+      "site_ids": [
+        "S002",
+        "S008"
+      ],
+      "paths": 3,
+      "buckets": [
+        "C"
+      ],
+      "sources": [
+        {
+          "api": "websGetVar",
+          "kind": "external_direct"
+        }
+      ],
+      "endpoints": [
+        "(registered handler)",
+        "formWlSiteSurvey"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "dynamic_verdicts": []
+    },
+    {
+      "group_id": "G003",
+      "function": "0x48b538",
+      "address": "0x48b538",
+      "sink": "printf",
+      "site_ids": [
+        "S003",
+        "S006"
+      ],
+      "paths": 2,
+      "buckets": [
+        "C"
+      ],
+      "sources": [
+        {
+          "api": "websGetVar",
+          "kind": "external_direct"
+        }
+      ],
+      "endpoints": [
+        "(registered handler)",
+        "formWlSiteSurvey"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "dynamic_verdicts": []
+    },
+    {
+      "group_id": "G004",
+      "function": "0x48b538",
+      "address": "0x48b538",
+      "sink": "strncpy",
+      "site_ids": [
+        "S004"
+      ],
+      "paths": 1,
+      "buckets": [
+        "C"
+      ],
+      "sources": [
+        {
+          "api": "websGetVar",
+          "kind": "external_direct"
+        }
+      ],
+      "endpoints": [
+        "(registered handler)",
+        "formWlSiteSurvey"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "dynamic_verdicts": []
+    }
+  ],
+  "functions": [
+    {
+      "function": "0x48b538",
+      "address": "0x48b538",
+      "sites": 8,
+      "paths": 10,
+      "buckets": {
+        "A": 0,
+        "B": 0,
+        "C": 8
+      },
+      "site_ids": [
+        "S001",
+        "S002",
+        "S003",
+        "S004",
+        "S005",
+        "S006",
+        "S007",
+        "S008"
+      ],
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)",
+        "formWlSiteSurvey"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "auth_evidence": null,
+      "cve": false,
+      "dynamic_verdicts": []
+    }
+  ],
+  "no_chain": [],
+  "dynamic": null,
+  "meaning": "分诊只是减少人工入口；原始链与证据不变，分桶不代表漏洞结论"
+}

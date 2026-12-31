@@ -1,0 +1,162 @@
+{
+  "name": "edimax-boa-webs-bootstrap",
+  "goal": "Start the Boa HTTP service /bin/webs with its required runtime directories and /etc.tmp materialization, then perform a conservative unauthenticated GET / reachability request to the main HTTP service.",
+  "probe": [
+    {
+      "name": "http_root_reachability",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_qemu",
+      "description": "Copy the matching MIPS little-endian static QEMU binary into the rootfs so the target HTTP service can be started.",
+      "preconditions": [],
+      "effect": "Rootfs contains /qemu-mipsel-static.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-mipsel-static",
+            "dst": "/qemu-mipsel-static"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/webs"
+      ]
+    },
+    {
+      "name": "create_runtime_dirs",
+      "description": "Create the runtime directories required by Boa; the mtdblock device assets are already present in the rootfs at their target paths, so no copy is needed.",
+      "preconditions": [],
+      "effect": "Runtime directories /var, /var/etc, /var/run, and /tmp exist.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp"
+          }
+        }
+      ],
+      "evidence": [
+        "etc.tmp/init.d/rcS",
+        "etc/boa/boa.conf"
+      ]
+    },
+    {
+      "name": "materialize_etc_tmp",
+      "description": "Copy the vendor etc.tmp layer into /etc so the Boa configuration is available at runtime.",
+      "preconditions": [
+        "create_runtime_dirs"
+      ],
+      "effect": "/etc contains the materialized vendor configuration.",
+      "steps": [
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/etc.tmp",
+            "dst": "/etc"
+          }
+        }
+      ],
+      "evidence": [
+        "etc.tmp/init.d/rcS"
+      ]
+    },
+    {
+      "name": "start_http_service",
+      "description": "Start the observed Boa HTTP service /bin/webs and wait for port 80.",
+      "preconditions": [
+        "prepare_qemu",
+        "materialize_etc_tmp"
+      ],
+      "effect": "The main HTTP service is started and port 80 is reachable.",
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/webs"
+            ]
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80
+          }
+        }
+      ],
+      "evidence": [
+        "bin/webs",
+        "etc/boa/boa.conf"
+      ]
+    },
+    {
+      "name": "reach_http_service",
+      "description": "Perform the conservative reachability request to the main HTTP service root.",
+      "preconditions": [
+        "start_http_service"
+      ],
+      "effect": "An HTTP GET / request is attempted against the main HTTP service.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "bin/webs",
+        "web/index1.asp"
+      ]
+    }
+  ],
+  "other": {
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      }
+    ]
+  },
+  "acceptance": [
+    {
+      "kind": "http_last_status",
+      "status": 200
+    }
+  ]
+}

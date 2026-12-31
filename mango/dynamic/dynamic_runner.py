@@ -1259,6 +1259,27 @@ def _companion_fields_for(forms_by_endpoint: dict, endpoint_uri: str,
     return {}
 
 
+def _guard_companion_fields(report: dict, source_param: str,
+                            channel: str) -> dict:
+    """Use static guard fields as benign form companions for the source field."""
+    if isinstance(channel, (tuple, list)):
+        channel = channel[0] if channel else ""
+    channel = str(channel or "").lower()
+    if channel not in {"form", "query"} or not source_param:
+        return {}
+    try:
+        from mango.dynamic import guard_fields
+        candidates = guard_fields.field_candidates(
+            report, "AAAAA", source_param=source_param, max_candidates=1)
+    except Exception:                                      # noqa: BLE001
+        return {}
+    if not candidates:
+        return {}
+    needle = str(source_param).lower()
+    return {str(name): str(value) for name, value in candidates[0].items()
+            if str(name).lower() != needle}
+
+
 def _restart_external_session(*, session, runtime, session_kwargs,
                               chain_restart, before_chain_index, function,
                               log):
@@ -1684,6 +1705,12 @@ def run_queue(report: dict, binary: str, *, rootfs: str | None = None,
                     adapted.get("source_param"))
                 if caller_companions:
                     companion_fields = {**caller_companions,
+                                        **companion_fields}
+                guard_companions = _guard_companion_fields(
+                    report, str(adapted.get("source_param") or ""),
+                    poc_build.channel_of(adapted))
+                if guard_companions:
+                    companion_fields = {**guard_companions,
                                         **companion_fields}
                 requests = [_with_auth(request, request_auth) for request in
                             poc_build.build_requests(adapted, build_endpoint,

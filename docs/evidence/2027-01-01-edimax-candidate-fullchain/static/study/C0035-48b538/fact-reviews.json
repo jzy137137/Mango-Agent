@@ -1,0 +1,298 @@
+[
+  {
+    "chain_index": 0,
+    "review": {
+      "status": "contradicted",
+      "execution_status": "completed",
+      "reason": "rule gate: taint-not-in-format",
+      "manual_verification": "pending"
+    }
+  },
+  {
+    "chain_index": 2,
+    "review": {
+      "status": "contradicted",
+      "execution_status": "completed",
+      "reason": "rule gate: taint-in-destination",
+      "manual_verification": "pending"
+    }
+  },
+  {
+    "chain_index": 3,
+    "review": {
+      "status": "not_analyzed",
+      "execution_status": "not_analyzed",
+      "reason": "未进入每函数 group sink 选择，未调用模型",
+      "manual_verification": "pending"
+    }
+  },
+  {
+    "chain_index": 4,
+    "review": {
+      "status": "not_analyzed",
+      "execution_status": "not_analyzed",
+      "reason": "未进入每函数 group sink 选择，未调用模型",
+      "manual_verification": "pending"
+    }
+  },
+  {
+    "chain_index": 7,
+    "review": {
+      "status": "contradicted",
+      "execution_status": "completed",
+      "reason": "rule gate: numeric-narrowed-source",
+      "manual_verification": "pending"
+    }
+  },
+  {
+    "chain_index": 8,
+    "review": {
+      "status": "not_analyzed",
+      "execution_status": "not_analyzed",
+      "reason": "未进入每函数 group sink 选择，未调用模型",
+      "manual_verification": "pending"
+    }
+  },
+  {
+    "chain_index": 1,
+    "review": {
+      "status": "weak",
+      "reason": "candidate exists but evidence is incomplete",
+      "facts": {
+        "input_controlled": {
+          "value": "yes",
+          "citations": [
+            {
+              "evidence_id": "E0001",
+              "statement": 31,
+              "code": "Var = (char *)websGetVar(a1, (int)\"submit-url\", (int)\"\")"
+            }
+          ],
+          "missing": []
+        },
+        "propagation": {
+          "value": "unknown",
+          "citations": [
+            {
+              "evidence_id": "E0001",
+              "statement": 31,
+              "code": "Var = (char *)websGetVar(a1, (int)\"submit-url\", (int)\"\")"
+            },
+            {
+              "evidence_id": "E0001",
+              "statement": 33,
+              "code": "v3 = (char *)websGetVar(a1, (int)\"selSSID\", (int)\"\")"
+            }
+          ],
+          "missing": [
+            "缺少 sink=strncpy 的调用证据及其参数",
+            "缺少 Var 或 websGetVar 返回值沿 via=a1 传播到 strncpy 实参的赋值/数据流证据"
+          ]
+        },
+        "guard_effective": {
+          "value": "unknown",
+          "citations": [
+            {
+              "evidence_id": "E0001",
+              "statement": 38,
+              "code": "CharFilter2((int)v3)"
+            },
+            {
+              "evidence_id": "E0001",
+              "statement": 39,
+              "code": "if ( !apmib_set(358, (unsigned __int8 *)v3) )"
+            }
+          ],
+          "missing": [
+            "缺少 sink=strncpy 的调用位置及其输入参数与唯一 via=a1/websGetVar 返回值的对应关系，无法判断 CharFilter2 或非空检查是否位于该 sink 之前并限制同一 via 的写入/执行"
+          ]
+        },
+        "write_exceeds_capacity": {
+          "value": "unknown",
+          "citations": [],
+          "missing": [
+            "缺少 strncpy 调用的证据：目标缓冲区、源缓冲区及长度参数均未显示",
+            "缺少 websGetVar 返回值到 strncpy 源参数的赋值/数据流证据",
+            "缺少目标缓冲区容量与 strncpy 长度参数关系的证据"
+          ]
+        },
+        "reachable": {
+          "value": "unknown",
+          "citations": [
+            {
+              "evidence_id": "E0001",
+              "statement": 31,
+              "code": "Var = (char *)websGetVar(a1, (int)\"submit-url\", (int)\"\")"
+            }
+          ],
+          "missing": [
+            "缺少该 handler 与具体端点/路由的绑定或注册证据",
+            "缺少 [endpoint] 候选中任一入口可直接到达该 handler 的确认"
+          ]
+        }
+      },
+      "risk": {
+        "level": "medium",
+        "score": 40,
+        "reasons": [
+          "存在源到危险操作的传播链",
+          "涉及内存写入操作 strncpy",
+          "找到入口到处理函数的注册映射；访问控制仍需单独核验"
+        ],
+        "meaning": "调查优先级，不代表漏洞已确认"
+      },
+      "reachability_basis": "endpoint_mapping_plus_source_path",
+      "guard_basis": "no_guard_evidence_policy",
+      "unresolved": [
+        "propagation",
+        "guard_effective",
+        "write_exceeds_capacity",
+        "reachable"
+      ],
+      "blocking_gap_reasons": [],
+      "background_gap_reasons": [],
+      "covered_gap_reasons": [
+        "control_flow_not_proven"
+      ],
+      "extraction_gap_ids": [],
+      "manual_verification": "pending",
+      "ledger": {
+        "candidate": {
+          "function": null,
+          "address": "0x48b538",
+          "source": "websGetVar",
+          "sink": "strncpy",
+          "path": [
+            null,
+            null
+          ]
+        },
+        "evidence": [],
+        "facts": {
+          "input_controlled": {
+            "value": "yes",
+            "citations": [
+              {
+                "evidence_id": "E0001",
+                "statement": 31,
+                "code": "Var = (char *)websGetVar(a1, (int)\"submit-url\", (int)\"\")"
+              }
+            ],
+            "missing": []
+          },
+          "propagation": {
+            "value": "unknown",
+            "citations": [
+              {
+                "evidence_id": "E0001",
+                "statement": 31,
+                "code": "Var = (char *)websGetVar(a1, (int)\"submit-url\", (int)\"\")"
+              },
+              {
+                "evidence_id": "E0001",
+                "statement": 33,
+                "code": "v3 = (char *)websGetVar(a1, (int)\"selSSID\", (int)\"\")"
+              }
+            ],
+            "missing": [
+              "缺少 sink=strncpy 的调用证据及其参数",
+              "缺少 Var 或 websGetVar 返回值沿 via=a1 传播到 strncpy 实参的赋值/数据流证据"
+            ]
+          },
+          "guard_effective": {
+            "value": "unknown",
+            "citations": [
+              {
+                "evidence_id": "E0001",
+                "statement": 38,
+                "code": "CharFilter2((int)v3)"
+              },
+              {
+                "evidence_id": "E0001",
+                "statement": 39,
+                "code": "if ( !apmib_set(358, (unsigned __int8 *)v3) )"
+              }
+            ],
+            "missing": [
+              "缺少 sink=strncpy 的调用位置及其输入参数与唯一 via=a1/websGetVar 返回值的对应关系，无法判断 CharFilter2 或非空检查是否位于该 sink 之前并限制同一 via 的写入/执行"
+            ]
+          },
+          "write_exceeds_capacity": {
+            "value": "unknown",
+            "citations": [],
+            "missing": [
+              "缺少 strncpy 调用的证据：目标缓冲区、源缓冲区及长度参数均未显示",
+              "缺少 websGetVar 返回值到 strncpy 源参数的赋值/数据流证据",
+              "缺少目标缓冲区容量与 strncpy 长度参数关系的证据"
+            ]
+          },
+          "reachable": {
+            "value": "unknown",
+            "citations": [
+              {
+                "evidence_id": "E0001",
+                "statement": 31,
+                "code": "Var = (char *)websGetVar(a1, (int)\"submit-url\", (int)\"\")"
+              }
+            ],
+            "missing": [
+              "缺少该 handler 与具体端点/路由的绑定或注册证据",
+              "缺少 [endpoint] 候选中任一入口可直接到达该 handler 的确认"
+            ]
+          },
+          "_final_status": {
+            "value": "weak",
+            "citations": [],
+            "missing": []
+          }
+        },
+        "missing": [
+          "缺少 sink=strncpy 的调用证据及其参数",
+          "缺少 Var 或 websGetVar 返回值沿 via=a1 传播到 strncpy 实参的赋值/数据流证据",
+          "缺少 sink=strncpy 的调用位置及其输入参数与唯一 via=a1/websGetVar 返回值的对应关系，无法判断 CharFilter2 或非空检查是否位于该 sink 之前并限制同一 via 的写入/执行",
+          "缺少 strncpy 调用的证据：目标缓冲区、源缓冲区及长度参数均未显示",
+          "缺少 websGetVar 返回值到 strncpy 源参数的赋值/数据流证据",
+          "缺少目标缓冲区容量与 strncpy 长度参数关系的证据",
+          "缺少该 handler 与具体端点/路由的绑定或注册证据",
+          "缺少 [endpoint] 候选中任一入口可直接到达该 handler 的确认"
+        ],
+        "tools": []
+      },
+      "sop": null,
+      "model_consensus": {
+        "samples": 1,
+        "agreement": 1.0,
+        "minimum_agreement": 1.0,
+        "rule": "one focused question per fact"
+      },
+      "execution_status": "completed"
+    }
+  },
+  {
+    "chain_index": 5,
+    "review": {
+      "status": "contradicted",
+      "execution_status": "completed",
+      "reason": "rule gate: taint-in-destination",
+      "manual_verification": "pending"
+    }
+  },
+  {
+    "chain_index": 6,
+    "review": {
+      "status": "not_analyzed",
+      "execution_status": "not_analyzed",
+      "reason": "未进入每函数 group sink 选择，未调用模型",
+      "manual_verification": "pending"
+    }
+  },
+  {
+    "chain_index": 9,
+    "review": {
+      "status": "not_analyzed",
+      "execution_status": "not_analyzed",
+      "reason": "未进入每函数 group sink 选择，未调用模型",
+      "manual_verification": "pending"
+    }
+  }
+]

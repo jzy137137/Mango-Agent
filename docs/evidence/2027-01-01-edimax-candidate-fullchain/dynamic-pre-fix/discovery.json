@@ -1,0 +1,809 @@
+{
+  "staged": {
+    "service_script": "etc/init.d/rcS",
+    "text_chars": 52,
+    "text_truncated": false,
+    "facts": {
+      "service_binary": null,
+      "library_paths": [],
+      "sourced_files": [],
+      "config_files": [],
+      "runtime_dirs": [],
+      "syscfg_keys": [],
+      "admin_auth_related": [],
+      "missing_paths": [],
+      "service_entrypoints": [],
+      "notes": [
+        "Init script executes /bin/mount -a.",
+        "Init script loads /bin/islpci.o using /sbin/insmod."
+      ]
+    },
+    "other": {},
+    "status": "facts_extracted",
+    "elapsed_s": 2.6,
+    "briefing": {
+      "all_files_count": 1039,
+      "init_scripts": [
+        "rcS"
+      ],
+      "dangling_symlinks": [],
+      "system_defaults_admin_lines": [],
+      "jnap_action_urls": [],
+      "rc_scripts": [],
+      "etc_ro_init_scripts": [],
+      "inittab_lines": [
+        "# This is run first except when booting in single-user mode",
+        "#",
+        "::sysinit:/etc/rc.sh",
+        "# /bin/sh invocations on selected ttys",
+        "#",
+        "# Start an \"askfirst\" shell on the console (whatever that may be)",
+        "::askfirst:-/bin/sh",
+        "# Start an \"askfirst\" shell on /dev/tty2-4",
+        "#tty2::askfirst:-/bin/sh",
+        "#tty3::askfirst:-/bin/sh",
+        "#tty4::askfirst:-/bin/sh",
+        "# Stuff to do when restarting the init process",
+        "::restart:/sbin/init",
+        "# Stuff to do before rebooting",
+        "::ctrlaltdel:/sbin/reboot",
+        "::shutdown:/etc/shutdown"
+      ],
+      "inittab_sysinit_paths": [
+        "etc/rc.sh"
+      ],
+      "startup_candidates": [
+        {
+          "path": "etc/rc.sh",
+          "name": "rc.sh",
+          "sources": [
+            "inittab:sysinit"
+          ],
+          "score": 3,
+          "reasons": [
+            "main-init-name"
+          ],
+          "exists": false
+        },
+        {
+          "path": "etc/init.d/rcS",
+          "name": "rcS",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 3,
+          "reasons": [
+            "main-init-name"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc.tmp/init.d/rcS",
+          "name": "rcS",
+          "sources": [
+            "alternate_init.d"
+          ],
+          "score": 3,
+          "reasons": [
+            "main-init-name"
+          ],
+          "exists": true
+        }
+      ],
+      "runtime_profiles": [
+        {
+          "id": "edimax_boa_webs",
+          "evidence": [
+            "bin/webs",
+            "etc.tmp/init.d/rcS",
+            "web/index1.asp"
+          ],
+          "host_assets": [
+            {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+              "dst": "/dev/mtdblock0"
+            },
+            {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+              "dst": "/dev/mtdblock3"
+            },
+            {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+              "dst": "/dev/mtdblock6"
+            },
+            {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+              "dst": "/dev/mtdblock7"
+            }
+          ],
+          "required_steps": [
+            "mkdir /var /var/etc /var/run /tmp first (Boa returns 403 without them)",
+            "copy_tree /etc.tmp -> /etc",
+            "copy the mtdblock host assets over /dev/mtdblock0/3/6/7",
+            "start_process /bin/webs",
+            "wait_port 80",
+            "http_request GET /"
+          ],
+          "notes": [
+            "Use /bin/webs (Boa 0.94), not busybox /usr/sbin/httpd.",
+            "Without /var, /var/etc, /var/run, /tmp runtime dirs Boa responds 403.",
+            "copy_host_file replaces a special file by unlinking it first."
+          ]
+        },
+        {
+          "id": "learned-51605a1f29",
+          "source": "learned_from_solved_adapter",
+          "signature": [
+            "bin/webs",
+            "dev/mtdblock0",
+            "dev/mtdblock3",
+            "dev/mtdblock6",
+            "dev/mtdblock7",
+            "etc.tmp"
+          ],
+          "match_threshold": 0.8,
+          "required_steps": [
+            "copy_host_file /home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0 -> /dev/mtdblock0",
+            "copy_host_file /home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3 -> /dev/mtdblock3",
+            "copy_host_file /home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6 -> /dev/mtdblock6",
+            "copy_host_file /home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7 -> /dev/mtdblock7",
+            "copy_tree /etc.tmp -> /etc",
+            "start_process /bin/webs",
+            "{\"kind\": \"http_request\", \"args\": {\"method\": \"GET\", \"path\": \"/\", \"port\": 80, \"headers\": {}, \"body\": \"\", \"auth\": null}}"
+          ],
+          "host_assets": [
+            {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+              "dst": "/dev/mtdblock0"
+            },
+            {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+              "dst": "/dev/mtdblock3"
+            },
+            {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+              "dst": "/dev/mtdblock6"
+            },
+            {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+              "dst": "/dev/mtdblock7"
+            }
+          ],
+          "added_steps": [
+            {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+                "dst": "/dev/mtdblock0"
+              }
+            },
+            {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+                "dst": "/dev/mtdblock3"
+              }
+            },
+            {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+                "dst": "/dev/mtdblock6"
+              }
+            },
+            {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+                "dst": "/dev/mtdblock7"
+              }
+            },
+            {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/etc.tmp",
+                "dst": "/etc"
+              }
+            },
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/bin/webs"
+                ]
+              }
+            },
+            {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "headers": {},
+                "body": "",
+                "auth": null
+              }
+            }
+          ],
+          "removed_steps": [
+            {
+              "kind": "write_text",
+              "args": {
+                "path": "/var/etc/httpd.conf",
+                "text": "A:/:admin:admin\n"
+              }
+            },
+            {
+              "kind": "write_text",
+              "args": {
+                "path": "/etc/httpd.conf",
+                "text": "A:/:admin:admin\n"
+              }
+            },
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/httpd",
+                  "-p",
+                  "80",
+                  "-h",
+                  "/",
+                  "-c",
+                  "/var/etc/httpd.conf"
+                ]
+              }
+            },
+            {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "headers": {
+                  "Authorization": "Basic YWRtaW46YWRtaW4="
+                },
+                "body": "",
+                "auth": "admin:admin"
+              }
+            }
+          ],
+          "template_actions": [
+            {
+              "name": "prepare_qemu",
+              "description": "Copy the matching MIPS static QEMU binary into the rootfs so chroot_exec/start_process can run target binaries.",
+              "preconditions": [],
+              "effect": "Rootfs contains /qemu-mipsel-static.",
+              "steps": [
+                {
+                  "kind": "copy_host_file",
+                  "args": {
+                    "src": "/usr/bin/qemu-mipsel-static",
+                    "dst": "/qemu-mipsel-static"
+                  }
+                }
+              ],
+              "evidence": [
+                "usr/sbin/httpd",
+                "bin/busybox",
+                "bin/axhttpd"
+              ]
+            },
+            {
+              "name": "create_runtime_dirs",
+              "description": "Create minimal runtime directories required by the HTTP service and its config.",
+              "preconditions": [],
+              "effect": "Runtime directories exist.",
+              "steps": [
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/etc"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/run"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/tmp"
+                  }
+                },
+                {
+                  "kind": "copy_host_file",
+                  "args": {
+                    "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+                    "dst": "/dev/mtdblock0"
+                  }
+                },
+                {
+                  "kind": "copy_host_file",
+                  "args": {
+                    "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+                    "dst": "/dev/mtdblock3"
+                  }
+                },
+                {
+                  "kind": "copy_host_file",
+                  "args": {
+                    "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+                    "dst": "/dev/mtdblock6"
+                  }
+                },
+                {
+                  "kind": "copy_host_file",
+                  "args": {
+                    "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+                    "dst": "/dev/mtdblock7"
+                  }
+                }
+              ],
+              "evidence": [
+                "etc.tmp/init.d/rcS",
+                "init"
+              ]
+            },
+            {
+              "name": "materialize_etc_tmp",
+              "description": "copy vendor etc.tmp layer",
+              "preconditions": [],
+              "effect": "/etc has boa config",
+              "steps": [
+                {
+                  "kind": "copy_tree",
+                  "args": {
+                    "src": "/etc.tmp",
+                    "dst": "/etc"
+                  }
+                }
+              ],
+              "evidence": [
+                "etc.tmp/init.d/rcS"
+              ]
+            },
+            {
+              "name": "start_httpd",
+              "description": "Start the BusyBox HTTP daemon on port 80 using the observed httpd binary and config.",
+              "preconditions": [
+                "prepare_qemu",
+                "bootstrap_httpd_config"
+              ],
+              "effect": "HTTP service listens on port 80.",
+              "steps": [
+                {
+                  "kind": "start_process",
+                  "args": {
+                    "argv": [
+                      "/bin/webs"
+                    ]
+                  }
+                },
+                {
+                  "kind": "wait_port",
+                  "args": {
+                    "port": 80
+                  }
+                }
+              ],
+              "evidence": [
+                "usr/sbin/httpd",
+                "init",
+                "sbin/lsmod",
+                "sbin/vconfig",
+                "sbin/route"
+              ]
+            },
+            {
+              "name": "authenticated_request",
+              "description": "Reach an authenticated HTTP request using the configured admin credentials.",
+              "preconditions": [
+                "start_httpd"
+              ],
+              "effect": "Authenticated request to the main HTTP service is attempted.",
+              "steps": [
+                {
+                  "kind": "http_request",
+                  "args": {
+                    "method": "GET",
+                    "path": "/",
+                    "port": 80,
+                    "headers": {},
+                    "body": "",
+                    "auth": null
+                  }
+                }
+              ],
+              "evidence": [
+                "usr/sbin/httpd",
+                "init",
+                "sbin/lsmod",
+                "sbin/vconfig",
+                "sbin/route"
+              ]
+            }
+          ],
+          "solved_adapter_name": "mips-busybox-httpd-bootstrap",
+          "notes": [
+            "Learned by diffing a failed adapter against a successful probe.",
+            "signature paths must match at >= match_threshold for reuse."
+          ]
+        }
+      ],
+      "network_host_hints": [],
+      "binary_http_hints": [
+        {
+          "path": "bin/axhttpd",
+          "text": "axhttpd/1.4.9"
+        },
+        {
+          "path": "bin/axhttpd",
+          "text": "axhttpd: access to %s denied"
+        },
+        {
+          "path": "bin/axhttpd",
+          "text": "axhttpd: %s:/%s"
+        },
+        {
+          "path": "bin/busybox",
+          "text": "httpd_main"
+        },
+        {
+          "path": "bin/busybox",
+          "text": "httpd"
+        },
+        {
+          "path": "bin/busybox",
+          "text": "or httpd -d/-e STRING"
+        },
+        {
+          "path": "bin/busybox",
+          "text": "httpd.conf"
+        },
+        {
+          "path": "bin/busybox",
+          "text": "SERVER_SOFTWARE=busybox httpd/1.15.2"
+        },
+        {
+          "path": "bin/checkMemory.sh",
+          "text": "killall -9 axhttpd crond dnrd mode_sw lld2d setup auth upnpd udhcpc iwcontrol udhcpd agent rt2860apd rtinicapd wpstool wscd pppd gpio syslogd httpd mode_sw wlan_scan gddb airfores udpsvd flash 2>/dev/null"
+        },
+        {
+          "path": "bin/DetectEthernet.sh",
+          "text": "kill -9 `pidof axhttpd`"
+        },
+        {
+          "path": "bin/killapp.sh",
+          "text": "killall -9 axhttpd crond dnrd mode_sw lld2d setup auth upnpd udhcpc iwcontrol udhcpd agent rt2860apd rtinicapd wpstool wscd pppd gpio syslogd httpd mode_sw wlan_scan udpsvd flash 2>/dev/null"
+        },
+        {
+          "path": "bin/scriptlib.sh",
+          "text": "axhttpd -w /tmp/www &"
+        },
+        {
+          "path": "bin/webs",
+          "text": "application/x-httpd-cgi"
+        },
+        {
+          "path": "etc/boa/boa.conf",
+          "text": "# these directives mimic those of NCSA httpd 1.3; I saw no reason to "
+        },
+        {
+          "path": "etc/boa/boa.conf",
+          "text": "#AddType application/x-httpd-cgi cgi"
+        },
+        {
+          "path": "etc/boa/boa.conf",
+          "text": "AddType application/x-httpd-cgi asp"
+        },
+        {
+          "path": "etc/boa/boa.conf",
+          "text": "#AddType application/x-httpd-cgi html"
+        },
+        {
+          "path": "etc/boa/boa.conf.ori",
+          "text": "# these directives mimic those of NCSA httpd 1.3; I saw no reason to "
+        },
+        {
+          "path": "etc/boa/boa.conf.ori",
+          "text": "#AddType application/x-httpd-cgi cgi"
+        },
+        {
+          "path": "etc/boa/boa.conf.ori",
+          "text": "AddType application/x-httpd-cgi asp"
+        }
+      ],
+      "elf_arch_hints": [
+        {
+          "path": "bin/axhttpd",
+          "arch": "MIPS-32-little-endian"
+        },
+        {
+          "path": "bin/busybox",
+          "arch": "MIPS-32-little-endian"
+        }
+      ],
+      "nvram_defaults": [],
+      "nvram_admin_lines": [],
+      "nvram_network_lines": [],
+      "login_page_candidates": [],
+      "login_form_hints": [],
+      "login_request_hints": []
+    },
+    "structured_context": {
+      "schema": "mango-structured-context/1",
+      "service_script": "etc/init.d/rcS",
+      "architecture": [
+        {
+          "path": "bin/axhttpd",
+          "arch": "MIPS-32-little-endian"
+        },
+        {
+          "path": "bin/busybox",
+          "arch": "MIPS-32-little-endian"
+        }
+      ],
+      "service_binary": null,
+      "library_paths": [],
+      "config_files": [],
+      "runtime_dirs": [],
+      "service_entrypoints": [],
+      "startup_classification": [
+        {
+          "line": "#!/bin/sh",
+          "class": "neutral"
+        },
+        {
+          "line": "/bin/mount -a",
+          "class": "neutral"
+        },
+        {
+          "line": "/sbin/insmod /bin/islpci.o",
+          "class": "hardware"
+        }
+      ],
+      "service_critical": [],
+      "suppression_manifest": [
+        {
+          "line": "/sbin/insmod /bin/islpci.o",
+          "reason": "hardware-related keyword"
+        }
+      ],
+      "notes": "Deterministic classification; service_critical takes precedence over hardware.",
+      "minimal_startup_plan": {
+        "schema": "mango-startup-plan/1",
+        "service_script": "etc/init.d/rcS",
+        "script": "#!/bin/sh\n# Mango minimal startup plan (heuristic, not executed directly)\n# source: etc/init.d/rcS\n/bin/mount -a\n",
+        "kept_lines": 1,
+        "suppressed_lines": 1,
+        "suppression_manifest": [
+          {
+            "line": "/sbin/insmod /bin/islpci.o",
+            "reason": "hardware-related keyword"
+          }
+        ],
+        "execute": false,
+        "note": "Heuristic plan for AdapterComposer/AutoRepairLoop; hardware lines are suppressed and may be restored during repair."
+      },
+      "minimal_startup_script": "#!/bin/sh\n# Mango minimal startup plan (heuristic, not executed directly)\n# source: etc/init.d/rcS\n/bin/mount -a\n"
+    },
+    "support_profile": {
+      "schema": 1,
+      "name": "edimax-br6478acv2-httpd",
+      "version": 1,
+      "display": "Edimax BR-6478AC V2 v1.23",
+      "arch": "mipsel",
+      "firmware": {
+        "model": "Edimax BR-6478AC V2",
+        "version": "v1.23",
+        "binary": "bin/webs",
+        "elf_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+      },
+      "service": {
+        "binary": "bin/webs",
+        "host": "127.0.0.1",
+        "port": 80
+      },
+      "dynamic_defaults": {
+        "timeout": 4.0,
+        "max_payloads": 6,
+        "auth": "admin:1234",
+        "sink_categories": [
+          "bof",
+          "ci",
+          "fmt"
+        ]
+      },
+      "notes": "Edimax old full dynamic: host 127.0.0.1, port 80, Basic auth admin:1234, no bootstrap, one_shot false, max_payloads 6, cmd cp /etc/passwd /tmp/edimax_full_proof. auto_loop auto-generates a per-function marker cmd/check."
+    }
+  },
+  "status": "adapter_proposed",
+  "adapter": {
+    "name": "edimax-boa-webs-bootstrap",
+    "goal": "Start the Boa HTTP service /bin/webs with its required runtime directories and /etc.tmp materialization, then perform a conservative unauthenticated GET / reachability request to the main HTTP service.",
+    "probe": [
+      {
+        "name": "http_root_reachability",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_qemu",
+        "description": "Copy the matching MIPS little-endian static QEMU binary into the rootfs so the target HTTP service can be started.",
+        "preconditions": [],
+        "effect": "Rootfs contains /qemu-mipsel-static.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          }
+        ],
+        "evidence": [
+          "bin/webs"
+        ]
+      },
+      {
+        "name": "create_runtime_dirs_and_device_assets",
+        "description": "Create the runtime directories required by Boa and install the observed mtdblock host assets.",
+        "preconditions": [],
+        "effect": "Runtime directories exist and /dev/mtdblock0, /dev/mtdblock3, /dev/mtdblock6, and /dev/mtdblock7 are present.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+              "dst": "/dev/mtdblock0"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+              "dst": "/dev/mtdblock3"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+              "dst": "/dev/mtdblock6"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+              "dst": "/dev/mtdblock7"
+            }
+          }
+        ],
+        "evidence": [
+          "etc.tmp/init.d/rcS",
+          "etc/boa/boa.conf"
+        ]
+      },
+      {
+        "name": "materialize_etc_tmp",
+        "description": "Copy the vendor etc.tmp layer into /etc so the Boa configuration is available at runtime.",
+        "preconditions": [
+          "create_runtime_dirs_and_device_assets"
+        ],
+        "effect": "/etc contains the materialized vendor configuration.",
+        "steps": [
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc.tmp",
+              "dst": "/etc"
+            }
+          }
+        ],
+        "evidence": [
+          "etc.tmp/init.d/rcS"
+        ]
+      },
+      {
+        "name": "start_http_service",
+        "description": "Start the observed Boa HTTP service /bin/webs and wait for port 80.",
+        "preconditions": [
+          "prepare_qemu",
+          "materialize_etc_tmp"
+        ],
+        "effect": "The main HTTP service is started and port 80 is reachable.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/webs"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          }
+        ],
+        "evidence": [
+          "bin/webs",
+          "etc/boa/boa.conf"
+        ]
+      },
+      {
+        "name": "reach_http_service",
+        "description": "Perform the conservative reachability request to the main HTTP service root.",
+        "preconditions": [
+          "start_http_service"
+        ],
+        "effect": "An HTTP GET / request is attempted against the main HTTP service.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "bin/webs",
+          "web/index1.asp"
+        ]
+      }
+    ],
+    "other": {}
+  },
+  "warnings": [],
+  "accepted": true
+}

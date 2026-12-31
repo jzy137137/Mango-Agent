@@ -1,0 +1,1200 @@
+{
+  "status": "accepted",
+  "rounds": 2,
+  "elapsed_s": 36.8,
+  "adapter": {
+    "name": "edimax-boa-webs-bootstrap",
+    "goal": "Start the Boa HTTP service /bin/webs with its required runtime directories and /etc.tmp materialization, then perform a conservative unauthenticated GET / reachability request to the main HTTP service.",
+    "probe": [
+      {
+        "name": "http_root_reachability",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/",
+          "port": 80,
+          "headers": {},
+          "body": "",
+          "auth": null
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "prepare_qemu",
+        "description": "Copy the matching MIPS little-endian static QEMU binary into the rootfs so the target HTTP service can be started.",
+        "preconditions": [],
+        "effect": "Rootfs contains /qemu-mipsel-static.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          }
+        ],
+        "evidence": [
+          "bin/webs"
+        ]
+      },
+      {
+        "name": "create_runtime_dirs",
+        "description": "Create the runtime directories required by Boa; the mtdblock device assets are already present in the rootfs at their target paths, so no copy is needed.",
+        "preconditions": [],
+        "effect": "Runtime directories /var, /var/etc, /var/run, and /tmp exist.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          }
+        ],
+        "evidence": [
+          "etc.tmp/init.d/rcS",
+          "etc/boa/boa.conf"
+        ]
+      },
+      {
+        "name": "materialize_etc_tmp",
+        "description": "Copy the vendor etc.tmp layer into /etc so the Boa configuration is available at runtime.",
+        "preconditions": [
+          "create_runtime_dirs"
+        ],
+        "effect": "/etc contains the materialized vendor configuration.",
+        "steps": [
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc.tmp",
+              "dst": "/etc"
+            }
+          }
+        ],
+        "evidence": [
+          "etc.tmp/init.d/rcS"
+        ]
+      },
+      {
+        "name": "start_http_service",
+        "description": "Start the observed Boa HTTP service /bin/webs and wait for port 80.",
+        "preconditions": [
+          "prepare_qemu",
+          "materialize_etc_tmp"
+        ],
+        "effect": "The main HTTP service is started and port 80 is reachable.",
+        "steps": [
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/webs"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          }
+        ],
+        "evidence": [
+          "bin/webs",
+          "etc/boa/boa.conf"
+        ]
+      },
+      {
+        "name": "reach_http_service",
+        "description": "Perform the conservative reachability request to the main HTTP service root.",
+        "preconditions": [
+          "start_http_service"
+        ],
+        "effect": "An HTTP GET / request is attempted against the main HTTP service.",
+        "steps": [
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "evidence": [
+          "bin/webs",
+          "web/index1.asp"
+        ]
+      }
+    ],
+    "other": {
+      "acceptance": [
+        {
+          "kind": "http_last_status",
+          "status": 200
+        }
+      ]
+    },
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      }
+    ]
+  },
+  "trace": [
+    {
+      "round": 1,
+      "adapter": {
+        "name": "edimax-boa-webs-bootstrap",
+        "goal": "Start the Boa HTTP service /bin/webs with its required runtime directories and /etc.tmp materialization, then perform a conservative unauthenticated GET / reachability request to the main HTTP service.",
+        "probe": [
+          {
+            "name": "http_root_reachability",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_qemu",
+            "description": "Copy the matching MIPS little-endian static QEMU binary into the rootfs so the target HTTP service can be started.",
+            "preconditions": [],
+            "effect": "Rootfs contains /qemu-mipsel-static.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-mipsel-static",
+                  "dst": "/qemu-mipsel-static"
+                }
+              }
+            ],
+            "evidence": [
+              "bin/webs"
+            ]
+          },
+          {
+            "name": "create_runtime_dirs_and_device_assets",
+            "description": "Create the runtime directories required by Boa and install the observed mtdblock host assets.",
+            "preconditions": [],
+            "effect": "Runtime directories exist and /dev/mtdblock0, /dev/mtdblock3, /dev/mtdblock6, and /dev/mtdblock7 are present.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+                  "dst": "/dev/mtdblock0"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+                  "dst": "/dev/mtdblock3"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+                  "dst": "/dev/mtdblock6"
+                }
+              },
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+                  "dst": "/dev/mtdblock7"
+                }
+              }
+            ],
+            "evidence": [
+              "etc.tmp/init.d/rcS",
+              "etc/boa/boa.conf"
+            ]
+          },
+          {
+            "name": "materialize_etc_tmp",
+            "description": "Copy the vendor etc.tmp layer into /etc so the Boa configuration is available at runtime.",
+            "preconditions": [
+              "create_runtime_dirs_and_device_assets"
+            ],
+            "effect": "/etc contains the materialized vendor configuration.",
+            "steps": [
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/etc.tmp",
+                  "dst": "/etc"
+                }
+              }
+            ],
+            "evidence": [
+              "etc.tmp/init.d/rcS"
+            ]
+          },
+          {
+            "name": "start_http_service",
+            "description": "Start the observed Boa HTTP service /bin/webs and wait for port 80.",
+            "preconditions": [
+              "prepare_qemu",
+              "materialize_etc_tmp"
+            ],
+            "effect": "The main HTTP service is started and port 80 is reachable.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/webs"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80
+                }
+              }
+            ],
+            "evidence": [
+              "bin/webs",
+              "etc/boa/boa.conf"
+            ]
+          },
+          {
+            "name": "reach_http_service",
+            "description": "Perform the conservative reachability request to the main HTTP service root.",
+            "preconditions": [
+              "start_http_service"
+            ],
+            "effect": "An HTTP GET / request is attempted against the main HTTP service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "bin/webs",
+              "web/index1.asp"
+            ]
+          }
+        ],
+        "other": {},
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "step_failed",
+        "elapsed_s": 0.1,
+        "failed_action": "create_runtime_dirs_and_device_assets",
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_qemu",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-mipsel-static",
+                "dst": "/qemu-mipsel-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs_and_device_assets",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs_and_device_assets",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs_and_device_assets",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs_and_device_assets",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs_and_device_assets",
+            "step_index": 4,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+                "dst": "/dev/mtdblock0"
+              }
+            },
+            "error": "SameFileError: PosixPath('/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0') and PosixPath('/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0') are the same file"
+          }
+        ],
+        "runtime": {
+          "schema": "mango-runtime-snapshot/1",
+          "rootfs": "/home/vboxuser/cross-fw/edimax/rootfs",
+          "supported": true,
+          "processes": [],
+          "listeners": [],
+          "mounts": [
+            {
+              "mountpoint": "/home/vboxuser/cross-fw/edimax/rootfs/proc",
+              "fstype": "proc",
+              "source": "proc"
+            },
+            {
+              "mountpoint": "/home/vboxuser/cross-fw/edimax/rootfs/sys",
+              "fstype": "sysfs",
+              "source": "sysfs"
+            }
+          ],
+          "children": {},
+          "blockers": [],
+          "summary": {
+            "process_count": 0,
+            "listener_count": 0,
+            "zombie_count": 0,
+            "blocker_count": 0,
+            "mount_count": 2
+          },
+          "truncated": false
+        },
+        "process_tails": [],
+        "cleaned_shm": [],
+        "rolled_back": true,
+        "_remote_rc": 0
+      },
+      "failure_signature": "{\"detail\": \"SameFileError: PosixPath('/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0') and PosixPath('/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0') are the same file\", \"failed_action\": \"create_runtime_dirs_and_device_assets\", \"status\": \"step_failed\", \"step_kind\": \"copy_host_file\"}",
+      "repeated_signature": false,
+      "runtime_probe": {
+        "status": "profile_proposed",
+        "id": "probe-84b81f8f6a",
+        "source": "runtime_probe_agent_v0",
+        "trigger": {
+          "fault_types": [
+            "unclassified"
+          ],
+          "specialist": "GenericExpert",
+          "blockers": [
+            {
+              "kind": "unclassified",
+              "resource": "copy_host_file",
+              "evidence": "SameFileError: PosixPath('/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0') and PosixPath('/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0') are the same file"
+            }
+          ]
+        },
+        "evidence": [
+          "init/profile cp hint: /etc.tmp",
+          "ELF dependency audit: 4 nodes, 0 missing, 0 internal symlink replay steps"
+        ],
+        "probe_steps": [
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc.tmp",
+              "dst": "/etc"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/webs"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80
+            }
+          }
+        ],
+        "notes": [
+          "init/profile cp hint: /etc.tmp",
+          "ELF dependency audit: 4 nodes, 0 missing, 0 internal symlink replay steps",
+          "Use /bin/webs (Boa) as the web server, not the busybox /usr/sbin/httpd; copy_tree etc.tmp -> etc and restore mtdblock data first."
+        ],
+        "host_assets": [],
+        "caveat": "deterministic rootfs-derived candidates; not verified ground truth",
+        "missing_critical_steps": []
+      },
+      "init_runtime": {
+        "schema": "mango-init-runtime/1",
+        "status": "observed",
+        "mode": "rcS",
+        "source": "etc/init.d/rcS",
+        "warnings": [
+          "inittab sysinit target missing: /etc/rc.sh"
+        ],
+        "started_steps": 1,
+        "failed_steps": 0,
+        "cleanup": "terminated",
+        "elapsed_s": 22.8,
+        "steps": [
+          {
+            "index": 0,
+            "kind": "init_command",
+            "source": "rcS",
+            "argv": [
+              "/bin/sh",
+              "/etc/init.d/rcS"
+            ],
+            "command": null,
+            "script": "etc/init.d/rcS",
+            "executor_status": "step_failed",
+            "executor_error": null,
+            "direct_process": {
+              "pid": 116523,
+              "alive": false,
+              "returncode": 254,
+              "log_tail": "insmod: can't insert '/bin/islpci.o': No such file or directory\n"
+            },
+            "new_pids": [],
+            "new_listeners": []
+          }
+        ],
+        "processes": [],
+        "listeners": [],
+        "blockers": [
+          {
+            "kind": "wait_timeout",
+            "resource": "tcp:*:80",
+            "evidence": "init runtime wait not satisfied after 20.2s (41 polls)",
+            "source": "wait",
+            "layer": "runtime",
+            "tier_hint": "A",
+            "roadblock": null,
+            "requires_tier_b": false
+          },
+          {
+            "kind": "missing_path",
+            "resource": "/bin/islpci.o",
+            "evidence": "'/bin/islpci.o': No such file or directory",
+            "source": "log:0",
+            "layer": "user_space",
+            "tier_hint": "A",
+            "roadblock": "missing_file",
+            "requires_tier_b": false
+          }
+        ],
+        "blocker_summary": {
+          "total": 2,
+          "by_layer": {
+            "runtime": 1,
+            "user_space": 1
+          },
+          "by_tier": {
+            "A": 2
+          },
+          "requires_tier_b": 0,
+          "by_kind": {
+            "wait_timeout": 1,
+            "missing_path": 1
+          }
+        },
+        "intervention_candidates": [
+          {
+            "action": "consider_intervention",
+            "roadblock": "missing_file",
+            "intervention_id": "GH-02-missing-file",
+            "mode": "fulfill",
+            "step_kinds": [
+              "write_text",
+              "copy_file",
+              "copy_host_file"
+            ],
+            "support": "full",
+            "blocker_kind": "missing_path",
+            "resource": "/bin/islpci.o",
+            "evidence": "'/bin/islpci.o': No such file or directory",
+            "tier_hint": "A"
+          }
+        ],
+        "mounts": [
+          {
+            "mountpoint": "/home/vboxuser/cross-fw/edimax/rootfs/proc",
+            "fstype": "proc"
+          },
+          {
+            "mountpoint": "/home/vboxuser/cross-fw/edimax/rootfs/proc",
+            "fstype": "proc"
+          },
+          {
+            "mountpoint": "/home/vboxuser/cross-fw/edimax/rootfs/sys",
+            "fstype": "sysfs"
+          }
+        ],
+        "summary": {
+          "process_count": 0,
+          "listener_count": 0,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 3
+        },
+        "mount_cleanup": [
+          {
+            "mountpoint": "/home/vboxuser/cross-fw/edimax/rootfs/proc",
+            "released": true
+          },
+          {
+            "mountpoint": "/home/vboxuser/cross-fw/edimax/rootfs/proc",
+            "released": true
+          },
+          {
+            "mountpoint": "/home/vboxuser/cross-fw/edimax/rootfs/sys",
+            "released": true
+          }
+        ],
+        "snapshot": {
+          "created": true,
+          "restored": true,
+          "path": "/tmp/mango-init-snapshot-34pmaexy/rootfs.snapshot"
+        },
+        "wait": {
+          "schema": "mango-init-wait/1",
+          "requested": true,
+          "satisfied": false,
+          "match": "any",
+          "conditions": [
+            {
+              "kind": "port",
+              "port": 80,
+              "host": "",
+              "expected_binaries": [
+                "/bin/webs"
+              ],
+              "fresh_listener": true,
+              "expected_binary_sha256": [
+                "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+              ],
+              "matched_listeners": [],
+              "satisfied": false
+            }
+          ],
+          "polls": 41,
+          "elapsed_s": 20.2
+        },
+        "error": null
+      },
+      "repair_change": {
+        "changed_fields": [
+          "actions"
+        ],
+        "changed_actions": [
+          "create_runtime_dirs",
+          "create_runtime_dirs_and_device_assets",
+          "materialize_etc_tmp"
+        ],
+        "single_point": false
+      }
+    },
+    {
+      "round": 2,
+      "adapter": {
+        "name": "edimax-boa-webs-bootstrap",
+        "goal": "Start the Boa HTTP service /bin/webs with its required runtime directories and /etc.tmp materialization, then perform a conservative unauthenticated GET / reachability request to the main HTTP service.",
+        "probe": [
+          {
+            "name": "http_root_reachability",
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "headers": {},
+              "body": "",
+              "auth": null
+            }
+          }
+        ],
+        "actions": [
+          {
+            "name": "prepare_qemu",
+            "description": "Copy the matching MIPS little-endian static QEMU binary into the rootfs so the target HTTP service can be started.",
+            "preconditions": [],
+            "effect": "Rootfs contains /qemu-mipsel-static.",
+            "steps": [
+              {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-mipsel-static",
+                  "dst": "/qemu-mipsel-static"
+                }
+              }
+            ],
+            "evidence": [
+              "bin/webs"
+            ]
+          },
+          {
+            "name": "create_runtime_dirs",
+            "description": "Create the runtime directories required by Boa; the mtdblock device assets are already present in the rootfs at their target paths, so no copy is needed.",
+            "preconditions": [],
+            "effect": "Runtime directories /var, /var/etc, /var/run, and /tmp exist.",
+            "steps": [
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/etc"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/run"
+                }
+              },
+              {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp"
+                }
+              }
+            ],
+            "evidence": [
+              "etc.tmp/init.d/rcS",
+              "etc/boa/boa.conf"
+            ]
+          },
+          {
+            "name": "materialize_etc_tmp",
+            "description": "Copy the vendor etc.tmp layer into /etc so the Boa configuration is available at runtime.",
+            "preconditions": [
+              "create_runtime_dirs"
+            ],
+            "effect": "/etc contains the materialized vendor configuration.",
+            "steps": [
+              {
+                "kind": "copy_tree",
+                "args": {
+                  "src": "/etc.tmp",
+                  "dst": "/etc"
+                }
+              }
+            ],
+            "evidence": [
+              "etc.tmp/init.d/rcS"
+            ]
+          },
+          {
+            "name": "start_http_service",
+            "description": "Start the observed Boa HTTP service /bin/webs and wait for port 80.",
+            "preconditions": [
+              "prepare_qemu",
+              "materialize_etc_tmp"
+            ],
+            "effect": "The main HTTP service is started and port 80 is reachable.",
+            "steps": [
+              {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/webs"
+                  ]
+                }
+              },
+              {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80
+                }
+              }
+            ],
+            "evidence": [
+              "bin/webs",
+              "etc/boa/boa.conf"
+            ]
+          },
+          {
+            "name": "reach_http_service",
+            "description": "Perform the conservative reachability request to the main HTTP service root.",
+            "preconditions": [
+              "start_http_service"
+            ],
+            "effect": "An HTTP GET / request is attempted against the main HTTP service.",
+            "steps": [
+              {
+                "kind": "http_request",
+                "args": {
+                  "method": "GET",
+                  "path": "/",
+                  "port": 80,
+                  "headers": {},
+                  "body": "",
+                  "auth": null
+                }
+              }
+            ],
+            "evidence": [
+              "bin/webs",
+              "web/index1.asp"
+            ]
+          }
+        ],
+        "other": {
+          "acceptance": [
+            {
+              "kind": "http_last_status",
+              "status": 200
+            }
+          ]
+        },
+        "acceptance": [
+          {
+            "kind": "http_last_status",
+            "status": 200
+          }
+        ]
+      },
+      "result": {
+        "status": "accepted",
+        "elapsed_s": 0.7,
+        "actions": 5,
+        "history": [
+          {
+            "action_index": 0,
+            "action": "prepare_qemu",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_host_file",
+              "args": {
+                "src": "/usr/bin/qemu-mipsel-static",
+                "dst": "/qemu-mipsel-static"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/usr/bin/qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs",
+            "step_index": 0,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs",
+            "step_index": 1,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/etc"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs",
+            "step_index": 2,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/var/run"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/var/run"
+            }
+          },
+          {
+            "action_index": 1,
+            "action": "create_runtime_dirs",
+            "step_index": 3,
+            "step": {
+              "kind": "mkdir",
+              "args": {
+                "path": "/tmp"
+              }
+            },
+            "result": {
+              "ok": true,
+              "path": "/tmp"
+            }
+          },
+          {
+            "action_index": 2,
+            "action": "materialize_etc_tmp",
+            "step_index": 0,
+            "step": {
+              "kind": "copy_tree",
+              "args": {
+                "src": "/etc.tmp",
+                "dst": "/etc"
+              }
+            },
+            "result": {
+              "ok": true,
+              "src": "/etc.tmp",
+              "dst": "/etc",
+              "files_after": 274
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_http_service",
+            "step_index": 0,
+            "step": {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/bin/webs"
+                ]
+              }
+            },
+            "result": {
+              "ok": true,
+              "pid": 116716,
+              "returncode": 0,
+              "daemonized": true,
+              "output": "boa: server version Boa/0.94.14rc21\nboa: server built Apr  6 2022 at 16:11:50.\nboa: starting server pid=116718, port 80\n"
+            }
+          },
+          {
+            "action_index": 3,
+            "action": "start_http_service",
+            "step_index": 1,
+            "step": {
+              "kind": "wait_port",
+              "args": {
+                "port": 80
+              }
+            },
+            "result": {
+              "ok": true,
+              "host": "127.0.0.1",
+              "port": 80
+            }
+          },
+          {
+            "action_index": 4,
+            "action": "reach_http_service",
+            "step_index": 0,
+            "step": {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "headers": {},
+                "body": "",
+                "auth": null
+              }
+            },
+            "result": {
+              "ok": true,
+              "status": 200,
+              "body": "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"> \n<html>\n<head>\n<script type=\"text/javascript\" src=\"/file/jquery-1.7.1.min.js?time=202204061609\"></script>\n<script type=\"text/javascript\" src=\"/file/javascript.js?time=202204061609\"></script>\n<!--<link rel=\"stylesheet\" href=\"/set.css?time=202204061609\">-->\n<script type=\"text/javascript\" src=\"/file/multilanguage.var?time=202204061609\"></script>\n<meta http-equiv=\"content-type\" content=\"text/html; charset=utf-8\">\n<meta http-equiv=\"Pragma\" content=\"no-cache\">\n<meta http-equiv=\"cache-control\" content=\"no-cache\">\n<meta http-equiv=\"cache-control\" content=\"no-store\">\n<meta http-equiv=\"Expires\" content=\"-1\">\n<title>EDIMAX Technology</title>\n</head>\n<script>\nvar ipaddr=\"192.168.2.1\";\nvar x = /\\b\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\b/\nvar wizMode = 0;\nvar iqsetup_finish = 0;\nif(iqsetup_finish == 0){\nif( (x.test(location.hostname)) && (location.hostname == ipaddr) ) //if user use DUT IP login DUT, pass iqsetup\nwindow.location.replace(\"/index.asp\");\nelse\nwindow.location.replace(\"/aIndex.asp\");\n}\nelse{\nwindow.location.replace(\"/index.asp\");\n}\n</script>\n<body bgcolor=\"#FFFFFF\" text=\"#000000\" >\n</body>\n</html>\n",
+              "headers": {
+                "Date": "Thu, 31 Dec 2026 17:15:38 GMT",
+                "Server": "Boa/0.94.14rc21",
+                "Accept-Ranges": "bytes",
+                "Connection": "close",
+                "Content-Length": "1231",
+                "Last-Modified": "Thu, 31 Dec 2026 17:15:38 GMT",
+                "Content-Type": "text/html"
+              },
+              "redirects": [
+                {
+                  "status": 302,
+                  "location": "/index1.asp"
+                }
+              ]
+            }
+          }
+        ],
+        "cookies": {},
+        "acceptance": {
+          "present": true,
+          "passed": true,
+          "checks": [
+            {
+              "kind": "http_last_status",
+              "ok": true,
+              "detail": ""
+            }
+          ]
+        },
+        "runtime": {
+          "schema": "mango-runtime-snapshot/1",
+          "rootfs": "/home/vboxuser/cross-fw/edimax/rootfs",
+          "supported": true,
+          "processes": [
+            {
+              "pid": 116718,
+              "ppid": 1,
+              "pgid": 116716,
+              "session": 116716,
+              "state": "R",
+              "name": "qemu-mipsel-sta",
+              "cmdline": [
+                "/qemu-mipsel-static",
+                "/bin/webs"
+              ],
+              "target_argv": [
+                "/bin/webs"
+              ],
+              "target_binary": "/bin/webs",
+              "binary_path": "/bin/webs",
+              "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958",
+              "start_time": 1798737337.22,
+              "start_ticks": 3866722,
+              "threads": 2,
+              "wchan": "do_select",
+              "open_files": [
+                "/home/vboxuser/cross-fw/edimax/rootfs/dev/null",
+                "/tmp/adapter-proc-5h73baiv.log",
+                "/tmp/adapter-proc-5h73baiv.log",
+                "socket:[627437]",
+                "/home/vboxuser/cross-fw/edimax/rootfs/etc/boa/boa.passwd"
+              ],
+              "socket_inodes": [
+                "627437"
+              ]
+            }
+          ],
+          "listeners": [
+            {
+              "protocol": "tcp",
+              "address": "0.0.0.0",
+              "port": 80,
+              "state": "0A",
+              "inode": "627437",
+              "owner_pids": [
+                116718
+              ],
+              "owners": [
+                {
+                  "pid": 116718,
+                  "ppid": 1,
+                  "state": "R",
+                  "start_time": 1798737337.22,
+                  "cmdline": [
+                    "/qemu-mipsel-static",
+                    "/bin/webs"
+                  ],
+                  "target_binary": "/bin/webs",
+                  "binary_sha256": "8dccd5230765576d34a3b79fcf2d5955e732892a78b3e016c4f4ca79c3a09958"
+                }
+              ]
+            }
+          ],
+          "mounts": [
+            {
+              "mountpoint": "/home/vboxuser/cross-fw/edimax/rootfs/proc",
+              "fstype": "proc",
+              "source": "proc"
+            },
+            {
+              "mountpoint": "/home/vboxuser/cross-fw/edimax/rootfs/sys",
+              "fstype": "sysfs",
+              "source": "sysfs"
+            }
+          ],
+          "children": {
+            "1": [
+              116718
+            ]
+          },
+          "blockers": [],
+          "summary": {
+            "process_count": 1,
+            "listener_count": 1,
+            "zombie_count": 0,
+            "blocker_count": 0,
+            "mount_count": 2
+          },
+          "truncated": false
+        },
+        "_remote_rc": 0
+      }
+    }
+  ],
+  "repair_history": [
+    {
+      "round": 1,
+      "failure_signature": "{\"detail\": \"SameFileError: PosixPath('/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0') and PosixPath('/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0') are the same file\", \"failed_action\": \"create_runtime_dirs_and_device_assets\", \"status\": \"step_failed\", \"step_kind\": \"copy_host_file\"}",
+      "failed_action": "create_runtime_dirs_and_device_assets",
+      "status": "step_failed",
+      "repeated": false,
+      "runtime_probe": {
+        "id": "probe-84b81f8f6a",
+        "fault_types": [
+          "unclassified"
+        ],
+        "step_count": 4,
+        "missing_critical": 0,
+        "evidence": [
+          "init/profile cp hint: /etc.tmp",
+          "ELF dependency audit: 4 nodes, 0 missing, 0 internal symlink replay steps"
+        ]
+      },
+      "init_runtime": {
+        "status": "observed",
+        "mode": "rcS",
+        "started_steps": 1,
+        "failed_steps": 0,
+        "listeners": 0,
+        "blockers": 2
+      },
+      "repair_change": {
+        "changed_fields": [
+          "actions"
+        ],
+        "changed_actions": [
+          "create_runtime_dirs",
+          "create_runtime_dirs_and_device_assets",
+          "materialize_etc_tmp"
+        ],
+        "single_point": false
+      }
+    }
+  ]
+}

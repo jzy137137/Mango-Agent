@@ -198,10 +198,26 @@ def _load_api_key(config):
 def _make_chat(config, ledger_path, max_calls, max_total_tokens):
     if importlib.util.find_spec("agent") is not None:
         from mango.dynamic.online_client import OnlineChatClient
-        return OnlineChatClient(
+        client = OnlineChatClient(
             config, max_calls=max_calls, max_total_tokens=max_total_tokens,
             timeout_seconds=int(config.get("timeout_seconds") or 240),
             ledger_path=str(ledger_path))
+
+        class _ChatAdapter:
+            """Accept chat(messages) and chat(config, messages) callers."""
+
+            def __call__(self, *args, **kwargs):
+                if len(args) >= 2 and isinstance(args[0], dict):
+                    config_arg, messages = args[0], args[1]
+                    return client(config_arg, messages, **kwargs)
+                if not args:
+                    raise TypeError("chat requires messages")
+                return client(client.config, args[0], **kwargs)
+
+            def __getattr__(self, name):
+                return getattr(client, name)
+
+        return _ChatAdapter()
     # Same-process/VM mode can run without the desktop agent module.
     from mango.dynamic.runtime_agent import chat_completion
 

@@ -107,6 +107,29 @@ class TestRuntimeAssistanceAudit(unittest.TestCase):
         self.assertEqual(assistance["assets"], [])
         self.assertEqual(assistance["env_overrides"], [])
 
+
+class TestChatAdapter(unittest.TestCase):
+    def test_make_chat_accepts_messages_only_and_config_signatures(self):
+        class FakeClient:
+            def __init__(self, config, **kwargs):
+                self.config = config
+                self.options = kwargs
+                self.calls = []
+
+            def __call__(self, config, messages, **kwargs):
+                self.calls.append((config, messages, kwargs))
+                return "ok"
+
+            def usage_summary(self):
+                return {"calls": len(self.calls)}
+
+        with patch("mango.dynamic.online_client.OnlineChatClient", FakeClient):
+            chat = pipeline._make_chat({"llm_model": "test"}, "/tmp/ledger", 2, 1000)
+        messages = [{"role": "user", "content": "hi"}]
+        self.assertEqual(chat(messages), "ok")
+        self.assertEqual(chat({"llm_model": "test"}, messages, max_tokens=5), "ok")
+        self.assertEqual(chat.usage_summary(), {"calls": 2})
+
     def test_host_assets_and_ld_preload_mark_runtime_assisted(self):
         adapter = {"actions": [{"name": "runtime_probe_assets", "steps": [
             {"kind": "copy_host_file",

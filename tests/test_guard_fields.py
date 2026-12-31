@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from mango.dynamic import dynamic_runner
 from mango.dynamic import guard_fields as gf
 
 GUARD = (
@@ -45,6 +46,28 @@ class TestGuardFields(unittest.TestCase):
             {"guard": 'v1 = sub_2BA8C(a1, (int)"field1", x);'}]}}
         self.assertEqual(gf.field_candidates(report, "payload", source_param="field1"),
                          [{"field1": "payload"}])
+
+    def test_guard_companions_fill_selectors_but_not_source(self):
+        report = {"flow": {"chains": [{
+            "guard": (
+                'v3 = websGetVar(a1, (int)"selSSID", (int)"AAAAA");\n'
+                'if ( *(_BYTE *)websGetVar(a1, (int)"done", (int)"") )\n'
+                '{\nv4 = websGetVar(a1, (int)"selChan", (int)"AAAAA");\n'
+                'if (*v4)\n{\n}\n}'
+            ),
+        }]}}
+        companions = dynamic_runner._guard_companion_fields(
+            report, "selSSID", "form")
+        self.assertEqual(companions.get("done"), "AAAAA")
+        self.assertEqual(companions.get("selChan"), "AAAAA")
+        self.assertNotIn("selSSID", companions)
+        self.assertEqual(
+            dynamic_runner._guard_companion_fields(
+                report, "selSSID", ("form", "selSSID")),
+            companions)
+        self.assertEqual(
+            dynamic_runner._guard_companion_fields(report, "selSSID", "multipart"),
+            {})
 
     def test_websgetvar_source_fields_are_added(self):
         report = {"flow": {"chains": [{
