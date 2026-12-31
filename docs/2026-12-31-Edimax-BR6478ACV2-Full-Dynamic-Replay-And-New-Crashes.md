@@ -106,6 +106,8 @@ truth 命中：`6/6 = 100%`（truth 定义见 [truth-edimax.json](evidence/2026-
 - `formAPModeSwitch` (`0x481fd4`)：`v13 = websGetVar("wlan-url"); return websRedirect(a1, v13);`
 - 静态链将 `websRedirect` 内的诱导 sink 标为 `memcpy(a1, url)`（wrapper `websRedirect`；`websRedirect` 位于 `0x414bb0`，其伪代码为 `a1[21] = 0; send_r_moved_perm(a1, a2); return 0;`；`send_r_moved_perm` 的函数体在旧 Study 中因预算/缺失未展开）。
 
+本轮已通过 GOT 解析确认 `websRedirect` 的调用目标是 `send_r_moved_perm`（`0x41051c`），并对其做了反汇编核查：栈帧约 `0x19f8`，存在 `"http://%s/%s"` 的 URL 拼接和 `Location:`/HTML 响应格式化路径，保存寄存器位于 `sp+0x19e0`–`sp+0x19f0`；`s2=sp+0x1918` 到保存寄存器区域仅约 200B，与 201B/202B 阈值一致。详见 [send_r_moved_perm-disassembly-notes.md](evidence/2026-12-31-edimax-dynamic-replay/send_r_moved_perm-disassembly-notes.md)。
+
 随后测试了另外两个 `websRedirect` 调用点：
 
 - `wiz_5in1_redirect`：`v25 = websGetVar("submiturl"); return websRedirect(a1, v25)`；请求 `rep_enable5g=1&rep_enable2g=1&submiturl=...`
@@ -337,6 +339,7 @@ truth 评分：[truth-score.json](evidence/2026-12-31-edimax-dynamic-replay/trut
 - 已知/关联 CVE 的静态 report 副本：[known-cve-reports/](evidence/2026-12-31-edimax-dynamic-replay/known-cve-reports)
 - 新候选重复复现原始输出：[edimax-crash-probe.json](evidence/2026-12-31-edimax-dynamic-replay/edimax-crash-probe.json)
 - 共享 redirect 溢出边界/共享入口证据：[newcandidate-boundary](evidence/2026-12-31-edimax-dynamic-replay/edimax-newcandidate-boundary.json)、[shared](evidence/2026-12-31-edimax-dynamic-replay/edimax-redirect-shared-probe.json)、[threshold](evidence/2026-12-31-edimax-dynamic-replay/edimax-redirect-threshold.json)、[threshold2](evidence/2026-12-31-edimax-dynamic-replay/edimax-redirect-threshold2.json)
+- `send_r_moved_perm` GOT/反汇编记录：[send_r_moved_perm-disassembly-notes.md](evidence/2026-12-31-edimax-dynamic-replay/send_r_moved_perm-disassembly-notes.md)
 - 已知 CVE 定向探测：脚本 [edimax_known_cve_probe.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_known_cve_probe.py)、[edimax_known_cve_probe2.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_known_cve_probe2.py)；输出 [probe1](evidence/2026-12-31-edimax-dynamic-replay/edimax-known-cve-probe.json)、[probe2](evidence/2026-12-31-edimax-dynamic-replay/edimax-known-cve-probe2.json)、[probe3](evidence/2026-12-31-edimax-dynamic-replay/edimax-known-cve-probe3.json)
 - 已知 CVE 汇总：[known-cve-dynamic-summary.json](evidence/2026-12-31-edimax-dynamic-replay/known-cve-dynamic-summary.json)
 - 关联 CVE 汇总：[related-cve-dynamic-summary.json](evidence/2026-12-31-edimax-dynamic-replay/related-cve-dynamic-summary.json)
