@@ -739,17 +739,22 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
                 'and start IDA MCP (Ctrl+Alt+M) before running autopilot.')
         output = self.outdir / 'multi-scan.json'
         result = multi_scanner.scan(self.config, self.binary, self.rootfs, output,
-                                    classes=['sink', 'credentials'])
+                                    classes=['sink', 'credentials', 'lua'])
         candidates = 0
         for item in (result.get('results') or {}).values():
             if item.get('class') == 'source-sink':
                 candidates = item.get('candidates', 0)
+        lua = (result.get('results') or {}).get('lua-script') or {}
+        lua_candidates = lua.get('candidates') or []
         self.job['static_scan'] = {
             'output': str(output),
             'candidates': candidates,
             'classes': result.get('classes'),
+            'lua_candidates': len(lua_candidates),
+            'lua_output': lua.get('path'),
         }
-        self._stage_done('static_scan', output=str(output), candidates=candidates)
+        self._stage_done('static_scan', output=str(output), candidates=candidates,
+                         lua_candidates=len(lua_candidates))
 
     def lookup_nvd(self):
         if not self.nvd_db.is_file():
@@ -760,9 +765,15 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
                               (self.cve,)).fetchone()
         finally:
             con.close()
-        if not row or not row[0]:
-            raise ValueError(f'CVE {self.cve} not found in {self.nvd_db}')
-        return row[0]
+        if row and row[0]:
+            return row[0]
+        references = load_cve_references(self.cve, self.cve_reference_dir)
+        texts = [text for _name, text in references.get('texts') or []]
+        if texts:
+            return '\n\n'.join(texts)
+        raise ValueError(
+            f'CVE {self.cve} not found in {self.nvd_db} and no local reference was found in '
+            f'{self.cve_reference_dir}')
 
     def stage_cve_mapping(self):
         if not self.cve:
@@ -1218,7 +1229,8 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
         descriptions = {
             'unpack': f"rootfs={self.job.get('rootfs')}",
             'binary': f"{self.job.get('binary_sha256')}",
-            'static_scan': f"候选 {static.get('candidates', '?')}",
+            'static_scan': (f"候选 {static.get('candidates', '?')}；"
+                            f"Lua sink {static.get('lua_candidates', '?')}"),
             'cve_mapping': f"{mapping.get('function', '?')} / {mapping.get('endpoint', '?')} "
                            f"{mapping.get('parameters', '?')}",
             'study': f"{study.get('decision', '?')} / chains={study.get('chains', '?')} / "

@@ -1,0 +1,149 @@
+{
+  "name": "lighttpd_jnap_httpd_bootstrap_reachability",
+  "goal": "Start the main lighttpd/JNAP HTTP service with observed runtime directories and admin-auth bootstrap inputs, then demonstrate reachability of the observed JNAP admin-auth-status route without claiming authenticated access.",
+  "probe": [
+    {
+      "name": "wait_httpd_port_80",
+      "kind": "wait_port",
+      "args": {
+        "port": 80,
+        "host": "127.0.0.1"
+      }
+    },
+    {
+      "name": "jnap_admin_auth_status_reachability",
+      "kind": "http_request",
+      "args": {
+        "method": "POST",
+        "path": "/jnap/core/GetAdminPasswordAuthStatus",
+        "port": 80,
+        "host": "127.0.0.1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{}",
+        "auth": "none"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_and_start_httpd",
+      "description": "Copy the matching ARM qemu helper, create the observed HTTP runtime directories, start the highest-scoring HTTP startup entrypoint with observed admin-auth inputs, and wait for port 80.",
+      "preconditions": [
+        "The rootfs contains the observed lighttpd and HTTP service entrypoint.",
+        "The target binaries are ARM-32-little-endian, requiring qemu-arm-static.",
+        "Observed runtime directories for the HTTP service must exist."
+      ],
+      "effect": "The observed service_httpd startup entrypoint is launched, its runtime directories exist, admin-auth generation receives the observed admin user/hash defaults, and lighttpd is expected to listen on port 80.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/config"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/config/esm"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/config/events"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/config/ewps"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/var/config"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/var/config/license"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/busybox",
+              "sh",
+              "/etc/init.d/service_httpd.sh",
+              "start"
+            ],
+            "env": {
+              "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
+              "LD_LIBRARY_PATH": "/usr/sbin/tr069",
+              "SYSCFG_http_admin_user": "admin",
+              "SYSCFG_http_admin_password": "$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "etc/init.d/service_httpd.sh",
+        "usr/sbin/lighttpd",
+        "bin/busybox",
+        "/etc/init.d/service_httpd/httpd_functions.sh",
+        "/etc/init.d/syscfg_api.sh",
+        "/etc/lighttpd.conf",
+        "/etc/init.d/service_httpd/lighttpd.conf",
+        "etc/system_defaults"
+      ]
+    },
+    {
+      "name": "reach_observed_admin_auth_status_route",
+      "description": "Perform the single conservative POST to the observed admin-auth-status JNAP route to verify service reachability. No login credentials are fabricated and authenticated access is not claimed.",
+      "preconditions": [
+        "Port 80 has been reached after HTTP service startup."
+      ],
+      "effect": "Confirms reachability of the observed JNAP admin-auth-status route; does not assert an authenticated admin session.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/jnap/core/GetAdminPasswordAuthStatus",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": "{}",
+            "auth": "none"
+          }
+        }
+      ],
+      "evidence": [
+        "www/ui/local/static/js/login.js",
+        "etc/system_defaults"
+      ]
+    }
+  ],
+  "other": {}
+}

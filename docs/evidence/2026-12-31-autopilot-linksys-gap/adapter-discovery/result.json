@@ -1,0 +1,1968 @@
+{
+  "schema": "mango-new-firmware-pipeline/1",
+  "stage": "runtime_repair_failed",
+  "status": "runtime_repair_failed",
+  "init_runtime_probe": {
+    "schema": "mango-init-runtime/1",
+    "status": "observed",
+    "mode": "inittab",
+    "source": "inittab:sysinit",
+    "warnings": [],
+    "started_steps": 1,
+    "failed_steps": 0,
+    "cleanup": "terminated",
+    "elapsed_s": 25.1,
+    "steps": [
+      {
+        "index": 0,
+        "kind": "init_command",
+        "source": "inittab:sysinit",
+        "argv": [
+          "/bin/sh",
+          "/etc/system/sysinit"
+        ],
+        "command": "/etc/system/sysinit",
+        "script": "etc/system/sysinit",
+        "executor_status": "executed",
+        "executor_error": null,
+        "direct_process": {
+          "pid": 75919,
+          "alive": true,
+          "returncode": null,
+          "log_tail": "_|  \\_\\[____ /  |_|  [_____/\n\n (c) 2013 Belkin International, Inc. and/or its affiliates. All rights reserved.\n Booting oak (firmware version 1.0.14.216607) \n*********************************************************************************\n[utopia][init] System Initialization\n[utopia][init] Creating /proc\n[utopia][init] Creating /sys\nmount: mounting none on /sys failed: Resource busy\n[utopia][init] Creating /dev\n[utopia][init] Creating /tmp\n[utopia][init] Allocating 200M for /tmp\n[utopia][init] Prepairing /dev/pts\n[utopia][init] Setting /tmp and /var permissions\n[utopia][init] Starting udev..\n"
+        },
+        "new_pids": [
+          75919,
+          76050,
+          76407,
+          76463,
+          76464,
+          76465,
+          76466,
+          76469,
+          76470,
+          76471,
+          76473
+        ],
+        "new_listeners": []
+      }
+    ],
+    "processes": [
+      {
+        "pid": 76050,
+        "ppid": 1,
+        "state": "S",
+        "name": "udevd",
+        "target_argv": [
+          "/sbin/udevd",
+          "--daemon"
+        ],
+        "target_binary": "/sbin/udevd",
+        "binary_sha256": "791ca5787b500f7c87dac09f293169b28e40dbafd072318a06489141da1bd5d1",
+        "start_time": 1798726891.51,
+        "wchan": "do_select"
+      },
+      {
+        "pid": 76543,
+        "ppid": 1,
+        "state": "S",
+        "name": "syslogd",
+        "target_argv": [
+          "/sbin/syslogd"
+        ],
+        "target_binary": "/sbin/syslogd",
+        "binary_sha256": "546cf8992ae7ed1639b2eb7d961ab4407862dc6dc9e55eb58418585bd292acd7",
+        "start_time": 1798726893.07,
+        "wchan": "__skb_wait_for_more_packets"
+      },
+      {
+        "pid": 76548,
+        "ppid": 1,
+        "state": "S",
+        "name": "klogd",
+        "target_argv": [
+          "/sbin/klogd"
+        ],
+        "target_binary": "/sbin/klogd",
+        "binary_sha256": "546cf8992ae7ed1639b2eb7d961ab4407862dc6dc9e55eb58418585bd292acd7",
+        "start_time": 1798726893.09,
+        "wchan": "syslog_print"
+      }
+    ],
+    "listeners": [],
+    "blockers": [
+      {
+        "kind": "wait_timeout",
+        "resource": "tcp:127.0.0.1:80",
+        "evidence": "init runtime wait not satisfied after 20.3s (41 polls)",
+        "source": "wait",
+        "layer": "runtime",
+        "tier_hint": "A",
+        "roadblock": null,
+        "requires_tier_b": false
+      }
+    ],
+    "blocker_summary": {
+      "total": 1,
+      "by_layer": {
+        "runtime": 1
+      },
+      "by_tier": {
+        "A": 1
+      },
+      "requires_tier_b": 0,
+      "by_kind": {
+        "wait_timeout": 1
+      }
+    },
+    "intervention_candidates": [],
+    "mounts": [
+      {
+        "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/dev",
+        "fstype": "tmpfs"
+      },
+      {
+        "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/dev/pts",
+        "fstype": "devpts"
+      },
+      {
+        "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/proc",
+        "fstype": "proc"
+      },
+      {
+        "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/proc",
+        "fstype": "proc"
+      },
+      {
+        "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/sys",
+        "fstype": "sysfs"
+      },
+      {
+        "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/tmp",
+        "fstype": "tmpfs"
+      }
+    ],
+    "summary": {
+      "process_count": 3,
+      "listener_count": 0,
+      "zombie_count": 0,
+      "blocker_count": 0,
+      "mount_count": 6
+    },
+    "mount_cleanup": [
+      {
+        "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/dev/pts",
+        "released": true
+      },
+      {
+        "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/dev",
+        "released": true
+      },
+      {
+        "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/proc",
+        "released": true
+      },
+      {
+        "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/proc",
+        "released": true
+      },
+      {
+        "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/sys",
+        "released": true
+      },
+      {
+        "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/tmp",
+        "released": true
+      }
+    ],
+    "snapshot": {
+      "created": true,
+      "restored": true,
+      "path": "/tmp/mango-init-snapshot-i87desw3/rootfs.snapshot"
+    },
+    "wait": {
+      "schema": "mango-init-wait/1",
+      "requested": true,
+      "satisfied": false,
+      "match": "any",
+      "conditions": [
+        {
+          "kind": "port",
+          "port": 80,
+          "host": "127.0.0.1",
+          "expected_binaries": [
+            "/bin/busybox",
+            "/usr/sbin/jnap"
+          ],
+          "fresh_listener": true,
+          "expected_binary_sha256": [
+            "546cf8992ae7ed1639b2eb7d961ab4407862dc6dc9e55eb58418585bd292acd7",
+            "bd5ad83e093004df24ba84e07dc799aea44a75796a73a985f9e915e5bbed862f"
+          ],
+          "matched_listeners": [],
+          "satisfied": false
+        }
+      ],
+      "polls": 41,
+      "elapsed_s": 20.3
+    },
+    "error": null
+  },
+  "runtime_repair": {
+    "status": "repair_error",
+    "rounds": 3,
+    "elapsed_s": 157.6,
+    "repair_history": [
+      {
+        "round": 1,
+        "failure_signature": "{\"detail\": \"ERROR: syscfg init (-12)Usage: service_httpd.sh [httpd-start|httpd-stop|httpd-status|httpd-restart|lan-started|lan-stopping|omsg::location]\\n\", \"failed_action\": \"prepare_runtime_and_start_httpd\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+        "failed_action": "prepare_runtime_and_start_httpd",
+        "status": "step_failed",
+        "repeated": false,
+        "runtime_probe": {
+          "id": "probe-68a9e48b00",
+          "fault_types": [
+            "unclassified"
+          ],
+          "step_count": 4,
+          "missing_critical": 3,
+          "evidence": [
+            "LAN address evidence: 192.168.1.1",
+            "ELF dependency audit: 5 nodes, 2 missing, 0 internal symlink replay steps; unresolved: ld-musl-armhf.so.1,libpcre.so.0"
+          ]
+        },
+        "init_runtime": {
+          "status": "observed",
+          "mode": "inittab",
+          "started_steps": 1,
+          "failed_steps": 0,
+          "listeners": 0,
+          "blockers": 1
+        },
+        "repair_response_errors": [
+          {
+            "attempt": 1,
+            "stage": "chat",
+            "error": "RuntimeError: online output truncated (finish_reason=length, total_tokens=20221)"
+          }
+        ],
+        "repair_change": {
+          "changed_fields": [
+            "actions"
+          ],
+          "changed_actions": [
+            "prepare_runtime_and_start_httpd"
+          ],
+          "single_point": true
+        }
+      },
+      {
+        "round": 2,
+        "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"prepare_runtime_and_start_httpd\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+        "failed_action": "prepare_runtime_and_start_httpd",
+        "status": "step_failed",
+        "repeated": false,
+        "runtime_probe": {
+          "id": "probe-68a9e48b00",
+          "fault_types": [
+            "waiting_port"
+          ],
+          "step_count": 4,
+          "missing_critical": 3,
+          "evidence": [
+            "LAN address evidence: 192.168.1.1",
+            "ELF dependency audit: 5 nodes, 2 missing, 0 internal symlink replay steps; unresolved: ld-musl-armhf.so.1,libpcre.so.0"
+          ]
+        },
+        "repair_change": {
+          "changed_fields": [
+            "actions",
+            "goal",
+            "probe"
+          ],
+          "changed_actions": [
+            "prepare_runtime_and_start_httpd",
+            "reach_observed_admin_auth_status_route"
+          ],
+          "single_point": false
+        }
+      },
+      {
+        "round": 3,
+        "failure_signature": "{\"detail\": \"{'ok': True, 'status': 404, 'body': '<?xml version=\\\"1.0\\\" encoding=\\\"iso-8859-1\\\"?>\\\\n<!DOCTYPE html PUBLIC \\\"-//W3C//DTD XHTML 1.0 Transitional//EN\\\"\\\\n         \\\"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\\\">\\\\n<html xmlns=\\\"http://www.w3.org/1999/xhtml\\\" xml:lang=\\\"en\\\" lang=\\\"en\\\">\\\\n <head>\\\\n  <titl\", \"failed_action\": null, \"status\": \"acceptance_failed\", \"step_kind\": \"http_request\"}",
+        "failed_action": null,
+        "status": "acceptance_failed",
+        "repeated": false,
+        "repair_response_errors": [
+          {
+            "attempt": 1,
+            "stage": "chat",
+            "error": "OnlineBudgetExceeded: max_total_tokens=60000 reached"
+          },
+          {
+            "attempt": 2,
+            "stage": "chat",
+            "error": "OnlineBudgetExceeded: max_total_tokens=60000 reached"
+          },
+          {
+            "attempt": 3,
+            "stage": "chat",
+            "error": "OnlineBudgetExceeded: max_total_tokens=60000 reached"
+          }
+        ]
+      }
+    ],
+    "trace": [
+      {
+        "round": 1,
+        "adapter": {
+          "name": "lighttpd_jnap_httpd_bootstrap_reachability",
+          "goal": "Start the main lighttpd/JNAP HTTP service with observed runtime directories and admin-auth bootstrap inputs, then demonstrate reachability of the observed JNAP admin-auth-status route without claiming authenticated access.",
+          "probe": [
+            {
+              "name": "wait_httpd_port_80",
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "127.0.0.1"
+              }
+            },
+            {
+              "name": "jnap_admin_auth_status_reachability",
+              "kind": "http_request",
+              "args": {
+                "method": "POST",
+                "path": "/jnap/core/GetAdminPasswordAuthStatus",
+                "port": 80,
+                "host": "127.0.0.1",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "body": "{}",
+                "auth": "none"
+              }
+            }
+          ],
+          "actions": [
+            {
+              "name": "prepare_runtime_and_start_httpd",
+              "description": "Copy the matching ARM qemu helper, create the observed HTTP runtime directories, start the highest-scoring HTTP startup entrypoint with observed admin-auth inputs, and wait for port 80.",
+              "preconditions": [
+                "The rootfs contains the observed lighttpd and HTTP service entrypoint.",
+                "The target binaries are ARM-32-little-endian, requiring qemu-arm-static.",
+                "Observed runtime directories for the HTTP service must exist."
+              ],
+              "effect": "The observed service_httpd startup entrypoint is launched, its runtime directories exist, admin-auth generation receives the observed admin user/hash defaults, and lighttpd is expected to listen on port 80.",
+              "steps": [
+                {
+                  "kind": "copy_host_file",
+                  "args": {
+                    "src": "/usr/bin/qemu-arm-static",
+                    "dst": "/qemu-arm-static"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/config"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/config/esm"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/config/events"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/config/ewps"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/tmp/var/config"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/tmp/var/config/license"
+                  }
+                },
+                {
+                  "kind": "start_process",
+                  "args": {
+                    "argv": [
+                      "/bin/busybox",
+                      "sh",
+                      "/etc/init.d/service_httpd.sh",
+                      "start"
+                    ],
+                    "env": {
+                      "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
+                      "LD_LIBRARY_PATH": "/usr/sbin/tr069",
+                      "SYSCFG_http_admin_user": "admin",
+                      "SYSCFG_http_admin_password": "$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA"
+                    }
+                  }
+                },
+                {
+                  "kind": "wait_port",
+                  "args": {
+                    "port": 80,
+                    "host": "127.0.0.1"
+                  }
+                }
+              ],
+              "evidence": [
+                "etc/init.d/service_httpd.sh",
+                "usr/sbin/lighttpd",
+                "bin/busybox",
+                "/etc/init.d/service_httpd/httpd_functions.sh",
+                "/etc/init.d/syscfg_api.sh",
+                "/etc/lighttpd.conf",
+                "/etc/init.d/service_httpd/lighttpd.conf",
+                "etc/system_defaults"
+              ]
+            },
+            {
+              "name": "reach_observed_admin_auth_status_route",
+              "description": "Perform the single conservative POST to the observed admin-auth-status JNAP route to verify service reachability. No login credentials are fabricated and authenticated access is not claimed.",
+              "preconditions": [
+                "Port 80 has been reached after HTTP service startup."
+              ],
+              "effect": "Confirms reachability of the observed JNAP admin-auth-status route; does not assert an authenticated admin session.",
+              "steps": [
+                {
+                  "kind": "http_request",
+                  "args": {
+                    "method": "POST",
+                    "path": "/jnap/core/GetAdminPasswordAuthStatus",
+                    "port": 80,
+                    "host": "127.0.0.1",
+                    "headers": {
+                      "Content-Type": "application/json"
+                    },
+                    "body": "{}",
+                    "auth": "none"
+                  }
+                }
+              ],
+              "evidence": [
+                "www/ui/local/static/js/login.js",
+                "etc/system_defaults"
+              ]
+            }
+          ],
+          "other": {},
+          "acceptance": [
+            {
+              "kind": "http_last_status",
+              "status": 200
+            }
+          ]
+        },
+        "result": {
+          "status": "step_failed",
+          "elapsed_s": 0.6,
+          "failed_action": "prepare_runtime_and_start_httpd",
+          "history": [
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 0,
+              "step": {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              },
+              "result": {
+                "ok": true,
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 1,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/config"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/var/config"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 2,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/config/esm"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/var/config/esm"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 3,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/config/events"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/var/config/events"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 4,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/config/ewps"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/var/config/ewps"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 5,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/config"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/tmp/var/config"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 6,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/config/license"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/tmp/var/config/license"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 7,
+              "step": {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/busybox",
+                    "sh",
+                    "/etc/init.d/service_httpd.sh",
+                    "start"
+                  ],
+                  "env": {
+                    "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
+                    "LD_LIBRARY_PATH": "/usr/sbin/tr069",
+                    "SYSCFG_http_admin_user": "admin",
+                    "SYSCFG_http_admin_password": "$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA"
+                  }
+                }
+              },
+              "result": {
+                "ok": false,
+                "pid": 75776,
+                "returncode": 3,
+                "daemonized": false,
+                "output": "ERROR: syscfg init (-12)Usage: service_httpd.sh [httpd-start|httpd-stop|httpd-status|httpd-restart|lan-started|lan-stopping|omsg::location]\n"
+              }
+            }
+          ],
+          "runtime": {
+            "schema": "mango-runtime-snapshot/1",
+            "rootfs": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs",
+            "supported": true,
+            "processes": [],
+            "listeners": [],
+            "mounts": [
+              {
+                "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/proc",
+                "fstype": "proc",
+                "source": "proc"
+              },
+              {
+                "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/sys",
+                "fstype": "sysfs",
+                "source": "sysfs"
+              }
+            ],
+            "children": {},
+            "blockers": [],
+            "summary": {
+              "process_count": 0,
+              "listener_count": 0,
+              "zombie_count": 0,
+              "blocker_count": 0,
+              "mount_count": 2
+            },
+            "truncated": false
+          },
+          "process_tails": [
+            {
+              "pid": 75776,
+              "returncode": 3,
+              "output": "ERROR: syscfg init (-12)Usage: service_httpd.sh [httpd-start|httpd-stop|httpd-status|httpd-restart|lan-started|lan-stopping|omsg::location]\n"
+            }
+          ],
+          "cleaned_shm": [],
+          "rolled_back": true,
+          "_remote_rc": 0
+        },
+        "failure_signature": "{\"detail\": \"ERROR: syscfg init (-12)Usage: service_httpd.sh [httpd-start|httpd-stop|httpd-status|httpd-restart|lan-started|lan-stopping|omsg::location]\\n\", \"failed_action\": \"prepare_runtime_and_start_httpd\", \"status\": \"step_failed\", \"step_kind\": \"start_process\"}",
+        "repeated_signature": false,
+        "runtime_probe": {
+          "status": "profile_proposed",
+          "id": "probe-68a9e48b00",
+          "source": "runtime_probe_agent_v0",
+          "trigger": {
+            "fault_types": [
+              "unclassified"
+            ],
+            "specialist": "GenericExpert",
+            "blockers": [
+              {
+                "kind": "unclassified",
+                "resource": "start_process",
+                "evidence": "ERROR: syscfg init (-12)Usage: service_httpd.sh [httpd-start|httpd-stop|httpd-status|httpd-restart|lan-started|lan-stopping|omsg::location]\n"
+              }
+            ]
+          },
+          "evidence": [
+            "LAN address evidence: 192.168.1.1",
+            "ELF dependency audit: 5 nodes, 2 missing, 0 internal symlink replay steps; unresolved: ld-musl-armhf.so.1,libpcre.so.0"
+          ],
+          "probe_steps": [
+            {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br0",
+                "cidr": "192.168.1.1/24"
+              }
+            },
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/lighttpd"
+                ]
+              }
+            },
+            {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.1.1"
+              }
+            },
+            {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "host": "192.168.1.1"
+              }
+            }
+          ],
+          "notes": [
+            "LAN address evidence: 192.168.1.1",
+            "ELF dependency audit: 5 nodes, 2 missing, 0 internal symlink replay steps; unresolved: ld-musl-armhf.so.1,libpcre.so.0",
+            "HTTP server listens on 192.168.1.1; wait_port/http_request need host=192.168.1.1."
+          ],
+          "host_assets": [],
+          "caveat": "deterministic rootfs-derived candidates; not verified ground truth",
+          "missing_critical_steps": [
+            {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br0",
+                "cidr": "192.168.1.1/24"
+              }
+            },
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/lighttpd"
+                ]
+              }
+            },
+            {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.1.1"
+              }
+            }
+          ]
+        },
+        "init_runtime": {
+          "schema": "mango-init-runtime/1",
+          "status": "observed",
+          "mode": "inittab",
+          "source": "inittab:sysinit",
+          "warnings": [],
+          "started_steps": 1,
+          "failed_steps": 0,
+          "cleanup": "terminated",
+          "elapsed_s": 25.1,
+          "steps": [
+            {
+              "index": 0,
+              "kind": "init_command",
+              "source": "inittab:sysinit",
+              "argv": [
+                "/bin/sh",
+                "/etc/system/sysinit"
+              ],
+              "command": "/etc/system/sysinit",
+              "script": "etc/system/sysinit",
+              "executor_status": "executed",
+              "executor_error": null,
+              "direct_process": {
+                "pid": 75919,
+                "alive": true,
+                "returncode": null,
+                "log_tail": "_|  \\_\\[____ /  |_|  [_____/\n\n (c) 2013 Belkin International, Inc. and/or its affiliates. All rights reserved.\n Booting oak (firmware version 1.0.14.216607) \n*********************************************************************************\n[utopia][init] System Initialization\n[utopia][init] Creating /proc\n[utopia][init] Creating /sys\nmount: mounting none on /sys failed: Resource busy\n[utopia][init] Creating /dev\n[utopia][init] Creating /tmp\n[utopia][init] Allocating 200M for /tmp\n[utopia][init] Prepairing /dev/pts\n[utopia][init] Setting /tmp and /var permissions\n[utopia][init] Starting udev..\n"
+              },
+              "new_pids": [
+                75919,
+                76050,
+                76407,
+                76463,
+                76464,
+                76465,
+                76466,
+                76469,
+                76470,
+                76471,
+                76473
+              ],
+              "new_listeners": []
+            }
+          ],
+          "processes": [
+            {
+              "pid": 76050,
+              "ppid": 1,
+              "state": "S",
+              "name": "udevd",
+              "target_argv": [
+                "/sbin/udevd",
+                "--daemon"
+              ],
+              "target_binary": "/sbin/udevd",
+              "binary_sha256": "791ca5787b500f7c87dac09f293169b28e40dbafd072318a06489141da1bd5d1",
+              "start_time": 1798726891.51,
+              "wchan": "do_select"
+            },
+            {
+              "pid": 76543,
+              "ppid": 1,
+              "state": "S",
+              "name": "syslogd",
+              "target_argv": [
+                "/sbin/syslogd"
+              ],
+              "target_binary": "/sbin/syslogd",
+              "binary_sha256": "546cf8992ae7ed1639b2eb7d961ab4407862dc6dc9e55eb58418585bd292acd7",
+              "start_time": 1798726893.07,
+              "wchan": "__skb_wait_for_more_packets"
+            },
+            {
+              "pid": 76548,
+              "ppid": 1,
+              "state": "S",
+              "name": "klogd",
+              "target_argv": [
+                "/sbin/klogd"
+              ],
+              "target_binary": "/sbin/klogd",
+              "binary_sha256": "546cf8992ae7ed1639b2eb7d961ab4407862dc6dc9e55eb58418585bd292acd7",
+              "start_time": 1798726893.09,
+              "wchan": "syslog_print"
+            }
+          ],
+          "listeners": [],
+          "blockers": [
+            {
+              "kind": "wait_timeout",
+              "resource": "tcp:127.0.0.1:80",
+              "evidence": "init runtime wait not satisfied after 20.3s (41 polls)",
+              "source": "wait",
+              "layer": "runtime",
+              "tier_hint": "A",
+              "roadblock": null,
+              "requires_tier_b": false
+            }
+          ],
+          "blocker_summary": {
+            "total": 1,
+            "by_layer": {
+              "runtime": 1
+            },
+            "by_tier": {
+              "A": 1
+            },
+            "requires_tier_b": 0,
+            "by_kind": {
+              "wait_timeout": 1
+            }
+          },
+          "intervention_candidates": [],
+          "mounts": [
+            {
+              "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/dev",
+              "fstype": "tmpfs"
+            },
+            {
+              "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/dev/pts",
+              "fstype": "devpts"
+            },
+            {
+              "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/proc",
+              "fstype": "proc"
+            },
+            {
+              "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/proc",
+              "fstype": "proc"
+            },
+            {
+              "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/sys",
+              "fstype": "sysfs"
+            },
+            {
+              "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/tmp",
+              "fstype": "tmpfs"
+            }
+          ],
+          "summary": {
+            "process_count": 3,
+            "listener_count": 0,
+            "zombie_count": 0,
+            "blocker_count": 0,
+            "mount_count": 6
+          },
+          "mount_cleanup": [
+            {
+              "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/dev/pts",
+              "released": true
+            },
+            {
+              "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/dev",
+              "released": true
+            },
+            {
+              "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/proc",
+              "released": true
+            },
+            {
+              "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/proc",
+              "released": true
+            },
+            {
+              "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/sys",
+              "released": true
+            },
+            {
+              "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/tmp",
+              "released": true
+            }
+          ],
+          "snapshot": {
+            "created": true,
+            "restored": true,
+            "path": "/tmp/mango-init-snapshot-i87desw3/rootfs.snapshot"
+          },
+          "wait": {
+            "schema": "mango-init-wait/1",
+            "requested": true,
+            "satisfied": false,
+            "match": "any",
+            "conditions": [
+              {
+                "kind": "port",
+                "port": 80,
+                "host": "127.0.0.1",
+                "expected_binaries": [
+                  "/bin/busybox",
+                  "/usr/sbin/jnap"
+                ],
+                "fresh_listener": true,
+                "expected_binary_sha256": [
+                  "546cf8992ae7ed1639b2eb7d961ab4407862dc6dc9e55eb58418585bd292acd7",
+                  "bd5ad83e093004df24ba84e07dc799aea44a75796a73a985f9e915e5bbed862f"
+                ],
+                "matched_listeners": [],
+                "satisfied": false
+              }
+            ],
+            "polls": 41,
+            "elapsed_s": 20.3
+          },
+          "error": null
+        },
+        "repair_change": {
+          "changed_fields": [
+            "actions"
+          ],
+          "changed_actions": [
+            "prepare_runtime_and_start_httpd"
+          ],
+          "single_point": true
+        }
+      },
+      {
+        "round": 2,
+        "adapter": {
+          "name": "lighttpd_jnap_httpd_bootstrap_reachability",
+          "goal": "Start the main lighttpd/JNAP HTTP service with observed runtime directories and admin-auth bootstrap inputs, then demonstrate reachability of the observed JNAP admin-auth-status route without claiming authenticated access.",
+          "probe": [
+            {
+              "name": "wait_httpd_port_80",
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "127.0.0.1"
+              }
+            },
+            {
+              "name": "jnap_admin_auth_status_reachability",
+              "kind": "http_request",
+              "args": {
+                "method": "POST",
+                "path": "/jnap/core/GetAdminPasswordAuthStatus",
+                "port": 80,
+                "host": "127.0.0.1",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "body": "{}",
+                "auth": "none"
+              }
+            }
+          ],
+          "actions": [
+            {
+              "name": "prepare_runtime_and_start_httpd",
+              "description": "Copy the matching ARM qemu helper, create the observed HTTP runtime directories, start the highest-scoring HTTP startup entrypoint with the observed httpd-start argument and admin-auth inputs, and wait for port 80.",
+              "preconditions": [
+                "The rootfs contains the observed lighttpd and HTTP service entrypoint.",
+                "The target binaries are ARM-32-little-endian, requiring qemu-arm-static.",
+                "Observed runtime directories for the HTTP service must exist."
+              ],
+              "effect": "The observed service_httpd startup entrypoint is launched with its observed httpd-start argument, its runtime directories exist, admin-auth generation receives the observed admin user/hash defaults, and lighttpd is expected to listen on port 80.",
+              "steps": [
+                {
+                  "kind": "copy_host_file",
+                  "args": {
+                    "src": "/usr/bin/qemu-arm-static",
+                    "dst": "/qemu-arm-static"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/config"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/config/esm"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/config/events"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/config/ewps"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/tmp/var/config"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/tmp/var/config/license"
+                  }
+                },
+                {
+                  "kind": "start_process",
+                  "args": {
+                    "argv": [
+                      "/bin/busybox",
+                      "sh",
+                      "/etc/init.d/service_httpd.sh",
+                      "httpd-start"
+                    ],
+                    "env": {
+                      "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
+                      "LD_LIBRARY_PATH": "/usr/sbin/tr069",
+                      "SYSCFG_http_admin_user": "admin",
+                      "SYSCFG_http_admin_password": "$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA"
+                    }
+                  }
+                },
+                {
+                  "kind": "wait_port",
+                  "args": {
+                    "port": 80,
+                    "host": "127.0.0.1"
+                  }
+                }
+              ],
+              "evidence": [
+                "etc/init.d/service_httpd.sh",
+                "usr/sbin/lighttpd",
+                "bin/busybox",
+                "/etc/init.d/service_httpd/httpd_functions.sh",
+                "/etc/init.d/syscfg_api.sh",
+                "/etc/lighttpd.conf",
+                "/etc/init.d/service_httpd/lighttpd.conf",
+                "etc/system_defaults"
+              ]
+            },
+            {
+              "name": "reach_observed_admin_auth_status_route",
+              "description": "Perform the single conservative POST to the observed admin-auth-status JNAP route to verify service reachability. No login credentials are fabricated and authenticated access is not claimed.",
+              "preconditions": [
+                "Port 80 has been reached after HTTP service startup."
+              ],
+              "effect": "Confirms reachability of the observed JNAP admin-auth-status route; does not assert an authenticated admin session.",
+              "steps": [
+                {
+                  "kind": "http_request",
+                  "args": {
+                    "method": "POST",
+                    "path": "/jnap/core/GetAdminPasswordAuthStatus",
+                    "port": 80,
+                    "host": "127.0.0.1",
+                    "headers": {
+                      "Content-Type": "application/json"
+                    },
+                    "body": "{}",
+                    "auth": "none"
+                  }
+                }
+              ],
+              "evidence": [
+                "www/ui/local/static/js/login.js",
+                "etc/system_defaults"
+              ]
+            }
+          ],
+          "other": {
+            "acceptance": [
+              {
+                "kind": "http_last_status",
+                "status": 200
+              }
+            ]
+          },
+          "acceptance": [
+            {
+              "kind": "http_last_status",
+              "status": 200
+            }
+          ]
+        },
+        "result": {
+          "status": "step_failed",
+          "elapsed_s": 30.6,
+          "failed_action": "prepare_runtime_and_start_httpd",
+          "history": [
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 0,
+              "step": {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              },
+              "result": {
+                "ok": true,
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 1,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/config"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/var/config"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 2,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/config/esm"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/var/config/esm"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 3,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/config/events"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/var/config/events"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 4,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/config/ewps"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/var/config/ewps"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 5,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/config"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/tmp/var/config"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 6,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/config/license"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/tmp/var/config/license"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 7,
+              "step": {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/bin/busybox",
+                    "sh",
+                    "/etc/init.d/service_httpd.sh",
+                    "httpd-start"
+                  ],
+                  "env": {
+                    "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
+                    "LD_LIBRARY_PATH": "/usr/sbin/tr069",
+                    "SYSCFG_http_admin_user": "admin",
+                    "SYSCFG_http_admin_password": "$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA"
+                  }
+                }
+              },
+              "result": {
+                "ok": true,
+                "pid": 76756,
+                "log": "/tmp/adapter-proc-bpoy81d4.log"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 8,
+              "step": {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "127.0.0.1"
+                }
+              },
+              "result": {
+                "ok": false,
+                "port": 80,
+                "error": "port timed out"
+              }
+            }
+          ],
+          "runtime": {
+            "schema": "mango-runtime-snapshot/1",
+            "rootfs": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs",
+            "supported": true,
+            "processes": [],
+            "listeners": [],
+            "mounts": [
+              {
+                "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/proc",
+                "fstype": "proc",
+                "source": "proc"
+              },
+              {
+                "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/sys",
+                "fstype": "sysfs",
+                "source": "sysfs"
+              }
+            ],
+            "children": {},
+            "blockers": [],
+            "summary": {
+              "process_count": 0,
+              "listener_count": 0,
+              "zombie_count": 0,
+              "blocker_count": 0,
+              "mount_count": 2
+            },
+            "truncated": false
+          },
+          "process_tails": [
+            {
+              "pid": 76756,
+              "returncode": 0,
+              "output": "ERROR: syscfg init (-12)sh: syscfg: unknown operand\nsh: syscfg: unknown operand\nLighttpd Model Base: ERROR: syscfg init (-12)\nGenerating Rainier lighttpd config\nlua: /etc/init.d/service_httpd/lighttpd-rainier-conf.lua:11: UTCTX_InitStrict failed\nstack traceback:\n\t[C]: in function 'new'\n\t/etc/init.d/service_httpd/lighttpd-rainier-conf.lua:11: in main chunk\n\t[C]: ?\nERROR: syscfg init (-12)Build temporary www configuration directory: ERROR: syscfg init (-12)\nsh: syscfg: unknown operand\n$5$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA\n2026-12-31 14:22:38: (configfile.c.1294) a default document-root has to be set \n2026-12-31 14:22:38: (server.c.654) setting default values failed \nESM HTTP Server not running; CHE services will not be available\n"
+            }
+          ],
+          "cleaned_shm": [],
+          "rolled_back": true,
+          "_remote_rc": 0
+        },
+        "failure_signature": "{\"detail\": \"port timed out\", \"failed_action\": \"prepare_runtime_and_start_httpd\", \"status\": \"step_failed\", \"step_kind\": \"wait_port\"}",
+        "repeated_signature": false,
+        "runtime_probe": {
+          "status": "profile_proposed",
+          "id": "probe-68a9e48b00",
+          "source": "runtime_probe_agent_v0",
+          "trigger": {
+            "fault_types": [
+              "waiting_port"
+            ],
+            "specialist": "NetworkExpert",
+            "blockers": [
+              {
+                "kind": "waiting_port",
+                "resource": "tcp:127.0.0.1:80",
+                "evidence": "port timed out"
+              }
+            ]
+          },
+          "evidence": [
+            "LAN address evidence: 192.168.1.1",
+            "ELF dependency audit: 5 nodes, 2 missing, 0 internal symlink replay steps; unresolved: ld-musl-armhf.so.1,libpcre.so.0"
+          ],
+          "probe_steps": [
+            {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br0",
+                "cidr": "192.168.1.1/24"
+              }
+            },
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/lighttpd"
+                ]
+              }
+            },
+            {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.1.1"
+              }
+            },
+            {
+              "kind": "http_request",
+              "args": {
+                "method": "GET",
+                "path": "/",
+                "port": 80,
+                "host": "192.168.1.1"
+              }
+            }
+          ],
+          "notes": [
+            "LAN address evidence: 192.168.1.1",
+            "ELF dependency audit: 5 nodes, 2 missing, 0 internal symlink replay steps; unresolved: ld-musl-armhf.so.1,libpcre.so.0",
+            "HTTP server listens on 192.168.1.1; wait_port/http_request need host=192.168.1.1."
+          ],
+          "host_assets": [],
+          "caveat": "deterministic rootfs-derived candidates; not verified ground truth",
+          "missing_critical_steps": [
+            {
+              "kind": "ensure_dummy_interface",
+              "args": {
+                "name": "br0",
+                "cidr": "192.168.1.1/24"
+              }
+            },
+            {
+              "kind": "start_process",
+              "args": {
+                "argv": [
+                  "/usr/sbin/lighttpd"
+                ]
+              }
+            },
+            {
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.1.1"
+              }
+            }
+          ]
+        },
+        "repair_change": {
+          "changed_fields": [
+            "actions",
+            "goal",
+            "probe"
+          ],
+          "changed_actions": [
+            "prepare_runtime_and_start_httpd",
+            "reach_observed_admin_auth_status_route"
+          ],
+          "single_point": false
+        }
+      },
+      {
+        "round": 3,
+        "adapter": {
+          "name": "lighttpd_jnap_httpd_bootstrap_reachability",
+          "goal": "Start the main lighttpd HTTP service on the observed LAN address with its observed runtime directories and configuration paths, then verify reachability of the observed JNAP admin-auth-status route without claiming authenticated access.",
+          "probe": [
+            {
+              "name": "wait_httpd_port_80",
+              "kind": "wait_port",
+              "args": {
+                "port": 80,
+                "host": "192.168.1.1"
+              }
+            },
+            {
+              "name": "jnap_admin_auth_status_reachability",
+              "kind": "http_request",
+              "args": {
+                "method": "POST",
+                "path": "/jnap/core/GetAdminPasswordAuthStatus",
+                "port": 80,
+                "host": "192.168.1.1",
+                "headers": {
+                  "Content-Type": "application/json"
+                },
+                "body": "{}",
+                "auth": "none"
+              }
+            }
+          ],
+          "actions": [
+            {
+              "name": "prepare_runtime_and_start_httpd",
+              "description": "Copy the matching ARM qemu helper, create the observed LAN interface and HTTP runtime directories, provide a minimal lighttpd configuration at the observed /etc/lighttpd.conf path with document root /www and port 80 bound to the observed LAN address, start lighttpd directly, and wait for port 80.",
+              "preconditions": [
+                "The rootfs contains /usr/sbin/lighttpd and the observed /www webroot.",
+                "The target binaries are ARM-32-little-endian, requiring qemu-arm-static.",
+                "Observed HTTP runtime directories must exist.",
+                "The observed LAN address 192.168.1.1 must be reachable through br0."
+              ],
+              "effect": "The observed lighttpd binary is started with a minimal configuration at /etc/lighttpd.conf, the observed runtime directories exist, br0 is configured with 192.168.1.1/24, and lighttpd is expected to listen on tcp:192.168.1.1:80.",
+              "steps": [
+                {
+                  "kind": "copy_host_file",
+                  "args": {
+                    "src": "/usr/bin/qemu-arm-static",
+                    "dst": "/qemu-arm-static"
+                  }
+                },
+                {
+                  "kind": "ensure_dummy_interface",
+                  "args": {
+                    "name": "br0",
+                    "cidr": "192.168.1.1/24"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/config"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/config/esm"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/config/events"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/var/config/ewps"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/tmp/var/config"
+                  }
+                },
+                {
+                  "kind": "mkdir",
+                  "args": {
+                    "path": "/tmp/var/config/license"
+                  }
+                },
+                {
+                  "kind": "write_text",
+                  "args": {
+                    "path": "/etc/lighttpd.conf",
+                    "text": "server.document-root = \"/www\"\nserver.port = 80\nserver.bind = \"192.168.1.1\"\nserver.errorlog = \"/tmp/lighttpd-error.log\"\nindex-file.names = ( \"index.html\", \"index.htm\", \"index.asp\" )\nmimetype.assign = ( \".html\" => \"text/html\", \".js\" => \"application/javascript\", \".css\" => \"text/css\", \".json\" => \"application/json\" )\n"
+                  }
+                },
+                {
+                  "kind": "start_process",
+                  "args": {
+                    "argv": [
+                      "/usr/sbin/lighttpd",
+                      "-D",
+                      "-f",
+                      "/etc/lighttpd.conf"
+                    ],
+                    "env": {
+                      "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
+                      "LD_LIBRARY_PATH": "/usr/sbin/tr069"
+                    }
+                  }
+                },
+                {
+                  "kind": "wait_port",
+                  "args": {
+                    "port": 80,
+                    "host": "192.168.1.1"
+                  }
+                }
+              ],
+              "evidence": [
+                "/etc/lighttpd.conf",
+                "/etc/init.d/service_httpd/lighttpd.conf",
+                "usr/sbin/lighttpd",
+                "etc/init.d/service_httpd.sh",
+                "bin/busybox",
+                "/etc/init.d/service_httpd/httpd_functions.sh",
+                "/etc/init.d/syscfg_api.sh",
+                "etc/system_defaults",
+                "www/ui/local/static/js/login.js"
+              ]
+            },
+            {
+              "name": "reach_observed_admin_auth_status_route",
+              "description": "Perform the single conservative POST to the observed admin-auth-status JNAP route to verify service reachability. No login credentials are fabricated and authenticated access is not claimed.",
+              "preconditions": [
+                "Port 80 has been reached on 192.168.1.1 after lighttpd startup."
+              ],
+              "effect": "Confirms reachability of the observed JNAP admin-auth-status route; does not assert an authenticated admin session.",
+              "steps": [
+                {
+                  "kind": "http_request",
+                  "args": {
+                    "method": "POST",
+                    "path": "/jnap/core/GetAdminPasswordAuthStatus",
+                    "port": 80,
+                    "host": "192.168.1.1",
+                    "headers": {
+                      "Content-Type": "application/json"
+                    },
+                    "body": "{}",
+                    "auth": "none"
+                  }
+                }
+              ],
+              "evidence": [
+                "www/ui/local/static/js/login.js",
+                "etc/system_defaults"
+              ]
+            }
+          ],
+          "other": {
+            "acceptance": [
+              {
+                "kind": "http_last_status",
+                "status": 200
+              }
+            ]
+          },
+          "acceptance": [
+            {
+              "kind": "http_last_status",
+              "status": 200
+            }
+          ]
+        },
+        "result": {
+          "status": "acceptance_failed",
+          "elapsed_s": 0.6,
+          "actions": 2,
+          "history": [
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 0,
+              "step": {
+                "kind": "copy_host_file",
+                "args": {
+                  "src": "/usr/bin/qemu-arm-static",
+                  "dst": "/qemu-arm-static"
+                }
+              },
+              "result": {
+                "ok": true,
+                "src": "/usr/bin/qemu-arm-static",
+                "dst": "/qemu-arm-static"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 1,
+              "step": {
+                "kind": "ensure_dummy_interface",
+                "args": {
+                  "name": "br0",
+                  "cidr": "192.168.1.1/24"
+                }
+              },
+              "result": {
+                "ok": true,
+                "interface": "br0",
+                "cidr": "192.168.1.1/24",
+                "created": true
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 2,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/config"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/var/config"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 3,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/config/esm"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/var/config/esm"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 4,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/config/events"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/var/config/events"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 5,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/var/config/ewps"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/var/config/ewps"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 6,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/config"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/tmp/var/config"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 7,
+              "step": {
+                "kind": "mkdir",
+                "args": {
+                  "path": "/tmp/var/config/license"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/tmp/var/config/license"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 8,
+              "step": {
+                "kind": "write_text",
+                "args": {
+                  "path": "/etc/lighttpd.conf",
+                  "text": "server.document-root = \"/www\"\nserver.port = 80\nserver.bind = \"192.168.1.1\"\nserver.errorlog = \"/tmp/lighttpd-error.log\"\nindex-file.names = ( \"index.html\", \"index.htm\", \"index.asp\" )\nmimetype.assign = ( \".html\" => \"text/html\", \".js\" => \"application/javascript\", \".css\" => \"text/css\", \".json\" => \"application/json\" )\n"
+                }
+              },
+              "result": {
+                "ok": true,
+                "path": "/etc/lighttpd.conf",
+                "bytes": 314
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 9,
+              "step": {
+                "kind": "start_process",
+                "args": {
+                  "argv": [
+                    "/usr/sbin/lighttpd",
+                    "-D",
+                    "-f",
+                    "/etc/lighttpd.conf"
+                  ],
+                  "env": {
+                    "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
+                    "LD_LIBRARY_PATH": "/usr/sbin/tr069"
+                  }
+                }
+              },
+              "result": {
+                "ok": true,
+                "pid": 77225,
+                "log": "/tmp/adapter-proc-4j17a9j0.log"
+              }
+            },
+            {
+              "action_index": 0,
+              "action": "prepare_runtime_and_start_httpd",
+              "step_index": 10,
+              "step": {
+                "kind": "wait_port",
+                "args": {
+                  "port": 80,
+                  "host": "192.168.1.1"
+                }
+              },
+              "result": {
+                "ok": true,
+                "host": "192.168.1.1",
+                "port": 80
+              }
+            },
+            {
+              "action_index": 1,
+              "action": "reach_observed_admin_auth_status_route",
+              "step_index": 0,
+              "step": {
+                "kind": "http_request",
+                "args": {
+                  "method": "POST",
+                  "path": "/jnap/core/GetAdminPasswordAuthStatus",
+                  "port": 80,
+                  "host": "192.168.1.1",
+                  "headers": {
+                    "Content-Type": "application/json"
+                  },
+                  "body": "{}",
+                  "auth": "none"
+                }
+              },
+              "result": {
+                "ok": true,
+                "status": 404,
+                "body": "<?xml version=\"1.0\" encoding=\"iso-8859-1\"?>\n<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\"\n         \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\">\n<html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"en\" lang=\"en\">\n <head>\n  <title>404 - Not Found</title>\n </head>\n <body>\n  <h1>404 - Not Found</h1>\n </body>\n</html>\n",
+                "headers": {
+                  "Content-Type": "text/html",
+                  "Content-Length": "345",
+                  "CONTENT-LANGUAGE": "en",
+                  "Date": "Thu, 31 Dec 2026 14:23:39 GMT",
+                  "Server": "lighttpd/1.4.39"
+                },
+                "redirects": []
+              }
+            }
+          ],
+          "acceptance": {
+            "present": true,
+            "passed": false,
+            "checks": [
+              {
+                "kind": "http_last_status",
+                "ok": false,
+                "detail": ""
+              }
+            ]
+          },
+          "runtime": {
+            "schema": "mango-runtime-snapshot/1",
+            "rootfs": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs",
+            "supported": true,
+            "processes": [
+              {
+                "pid": 77225,
+                "ppid": 77210,
+                "pgid": 77225,
+                "session": 77225,
+                "state": "S",
+                "name": "qemu-arm-static",
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/usr/sbin/lighttpd",
+                  "-D",
+                  "-f",
+                  "/etc/lighttpd.conf"
+                ],
+                "target_argv": [
+                  "/usr/sbin/lighttpd",
+                  "-D",
+                  "-f",
+                  "/etc/lighttpd.conf"
+                ],
+                "target_binary": "/usr/sbin/lighttpd",
+                "binary_path": "/usr/sbin/lighttpd",
+                "binary_sha256": "306efd4c1b5c66c0458e814fb9469b2ce38367babbdfb550274bd56c312737b6",
+                "start_time": 1798727019.1,
+                "start_ticks": 2834810,
+                "threads": 2,
+                "wchan": "ep_poll",
+                "open_files": [
+                  "socket:[358307]",
+                  "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/tmp/lighttpd-error.log",
+                  "/tmp/adapter-proc-4j17a9j0.log",
+                  "anon_inode:[eventpoll]"
+                ],
+                "socket_inodes": [
+                  "358307"
+                ]
+              }
+            ],
+            "listeners": [
+              {
+                "protocol": "tcp",
+                "address": "192.168.1.1",
+                "port": 80,
+                "state": "0A",
+                "inode": "358307",
+                "owner_pids": [
+                  77225
+                ],
+                "owners": [
+                  {
+                    "pid": 77225,
+                    "ppid": 77210,
+                    "state": "S",
+                    "start_time": 1798727019.1,
+                    "cmdline": [
+                      "/qemu-arm-static",
+                      "/usr/sbin/lighttpd",
+                      "-D",
+                      "-f",
+                      "/etc/lighttpd.conf"
+                    ],
+                    "target_binary": "/usr/sbin/lighttpd",
+                    "binary_sha256": "306efd4c1b5c66c0458e814fb9469b2ce38367babbdfb550274bd56c312737b6"
+                  }
+                ]
+              }
+            ],
+            "mounts": [
+              {
+                "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/proc",
+                "fstype": "proc",
+                "source": "proc"
+              },
+              {
+                "mountpoint": "/home/vboxuser/cross-fw/linksys-mbe7000/rootfs/sys",
+                "fstype": "sysfs",
+                "source": "sysfs"
+              }
+            ],
+            "children": {
+              "77210": [
+                77225
+              ]
+            },
+            "blockers": [],
+            "summary": {
+              "process_count": 1,
+              "listener_count": 1,
+              "zombie_count": 0,
+              "blocker_count": 0,
+              "mount_count": 2
+            },
+            "truncated": false
+          },
+          "process_tails": [
+            {
+              "pid": 77225,
+              "returncode": 0,
+              "output": ""
+            }
+          ],
+          "cleaned_shm": [],
+          "rolled_back": true,
+          "_remote_rc": 0
+        },
+        "failure_signature": "{\"detail\": \"{'ok': True, 'status': 404, 'body': '<?xml version=\\\"1.0\\\" encoding=\\\"iso-8859-1\\\"?>\\\\n<!DOCTYPE html PUBLIC \\\"-//W3C//DTD XHTML 1.0 Transitional//EN\\\"\\\\n         \\\"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\\\">\\\\n<html xmlns=\\\"http://www.w3.org/1999/xhtml\\\" xml:lang=\\\"en\\\" lang=\\\"en\\\">\\\\n <head>\\\\n  <titl\", \"failed_action\": null, \"status\": \"acceptance_failed\", \"step_kind\": \"http_request\"}",
+        "repeated_signature": false
+      },
+      {
+        "round": 3,
+        "repair_error": "OnlineBudgetExceeded: max_total_tokens=60000 reached",
+        "repair_response_errors": [
+          {
+            "attempt": 1,
+            "stage": "chat",
+            "error": "OnlineBudgetExceeded: max_total_tokens=60000 reached"
+          },
+          {
+            "attempt": 2,
+            "stage": "chat",
+            "error": "OnlineBudgetExceeded: max_total_tokens=60000 reached"
+          },
+          {
+            "attempt": 3,
+            "stage": "chat",
+            "error": "OnlineBudgetExceeded: max_total_tokens=60000 reached"
+          }
+        ]
+      }
+    ]
+  }
+}

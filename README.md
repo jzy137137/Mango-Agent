@@ -95,6 +95,8 @@ python -X utf8 agent.py --config config.json autopilot `
 [`docs/2026-12-31-API-Driven-Firmware-Agent-Pilot.md`](docs/2026-12-31-API-Driven-Firmware-Agent-Pilot.md)。
 TEW818 新固件缺口测试与补齐后的阻塞型 DoS 闭环见
 [`docs/2026-12-31-TEW818-Autopilot-Gap-Test.md`](docs/2026-12-31-TEW818-Autopilot-Gap-Test.md)。
+Linksys MBE7000/MX6200 的 JNAP/Lua 缺口测试见
+[`docs/2026-12-31-Linksys-Autopilot-Gap-Test.md`](docs/2026-12-31-Linksys-Autopilot-Gap-Test.md)。
 
 ## 本地工具插件
 

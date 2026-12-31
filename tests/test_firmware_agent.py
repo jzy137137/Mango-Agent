@@ -1,5 +1,6 @@
 """Unit tests for the API-driven firmware orchestrator (no VM/API access)."""
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -214,6 +215,43 @@ class TestRawCveMapping(unittest.TestCase):
             root = Path(temp)
             (root / 'CVE-2025-9999.txt').write_text('other', encoding='utf-8')
             self.assertEqual(load_cve_references('CVE-2025-2958', root)['files'], [])
+
+
+class TestNvdReferenceFallback(unittest.TestCase):
+    def _agent(self, root):
+        db = root / 'nvd.sqlite3'
+        connection = sqlite3.connect(db)
+        connection.execute('create table cves (cve_id text, description text)')
+        connection.execute('insert into cves values (?, ?)',
+                           ('CVE-2024-0001', 'known description'))
+        connection.commit()
+        connection.close()
+        references = root / 'references'
+        references.mkdir()
+        (references / 'CVE-2026-155219.txt').write_text(
+            'NVD analysis: JNAP StopBlinkingNodeLed', encoding='utf-8')
+        agent = FirmwareAgent(
+            {}, root / 'out', cve='CVE-2026-155219', nvd_db=db,
+            cve_reference_dir=references)
+        return agent, references
+
+    def test_cached_cve_still_wins(self):
+        with tempfile.TemporaryDirectory() as temp:
+            agent, _ = self._agent(Path(temp))
+            agent.cve = 'CVE-2024-0001'
+            self.assertEqual(agent.lookup_nvd(), 'known description')
+
+    def test_missing_cve_falls_back_to_local_reference(self):
+        with tempfile.TemporaryDirectory() as temp:
+            agent, _ = self._agent(Path(temp))
+            self.assertIn('StopBlinkingNodeLed', agent.lookup_nvd())
+
+    def test_missing_cve_and_reference_raises(self):
+        with tempfile.TemporaryDirectory() as temp:
+            agent, references = self._agent(Path(temp))
+            (references / 'CVE-2026-155219.txt').unlink()
+            with self.assertRaises(ValueError):
+                agent.lookup_nvd()
 
 
 class TestBinaryAndAdapterHelpers(unittest.TestCase):
