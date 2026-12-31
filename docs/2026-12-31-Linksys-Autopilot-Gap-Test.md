@@ -6,6 +6,10 @@
 结论：**本地 NVD 回退和 Lua 静态扫描已补上；但 autopilot 仍未打通 JNAP 的映射、probe 和最小运行时，
 本次没有产生新的动态判定。**
 
+> 后续已补齐 JNAP 映射、Lua Study、JNAP probe/runner 和 Linksys runtime profile，并完成
+> **API 自动发现 adapter 的端到端验证**；最新结果见
+> [Linksys JNAP autopilot 闭环报告](2026-12-31-Linksys-JNAP-Autopilot-Pass.md)。
+
 ## 1. 目标与资产
 
 | 项目 | 值 |

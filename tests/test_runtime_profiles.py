@@ -51,6 +51,32 @@ class TestRuntimeProfiles(unittest.TestCase):
             self.assertIn("ensure_dummy_interface br0 192.168.10.1/24",
                           profile["required_steps"])
 
+    def test_linksys_jnap_profile_signature(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "usr/sbin").mkdir(parents=True)
+            (root / "usr/local/lib/lua/5.1").mkdir(parents=True)
+            (root / "lib").mkdir()
+            (root / "etc").mkdir()
+            for rel in ("usr/sbin/jnap", "usr/sbin/lighttpd",
+                        "usr/local/lib/lua/5.1/setup.lua", "lib/libhdk.so"):
+                (root / rel).write_text("x", encoding="utf-8")
+            (root / "etc/system_defaults").write_text(
+                "@device_model_name=MBE7000\n", encoding="utf-8")
+            profiles = {x["id"]: x for x in detect_runtime_profiles(root)}
+            self.assertIn("linksys_jnap_lighttpd", profiles)
+            profile = profiles["linksys_jnap_lighttpd"]
+            self.assertEqual(profile["port"], 8085)
+            self.assertTrue(profile["host_assets"])
+            self.assertTrue(any("syseventd" in step
+                                for step in profile["required_steps"]))
+            self.assertTrue(any("CheckAdminPassword3" in step
+                                for step in profile["required_steps"]))
+            (root / "etc/system_defaults").write_text(
+                "@device_model_name=MX6200\n", encoding="utf-8")
+            profiles = {x["id"]: x for x in detect_runtime_profiles(root)}
+            self.assertEqual(profiles["linksys_jnap_lighttpd"]["port"], 8086)
+
 
 if __name__ == "__main__":
     unittest.main()

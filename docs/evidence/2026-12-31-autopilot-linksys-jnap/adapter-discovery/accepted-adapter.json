@@ -1,0 +1,225 @@
+{
+  "name": "bootstrap_lighttpd_jnap_auth",
+  "goal": "Start the main lighttpd/JNAP HTTP service on loopback with required runtime dependencies and admin auth, then reach an authenticated JNAP CheckAdminPassword3 request.",
+  "probe": [
+    {
+      "name": "wait_lighttpd_8085",
+      "kind": "wait_port",
+      "args": {
+        "port": 8085,
+        "host": "127.0.0.1"
+      }
+    },
+    {
+      "name": "jnap_check_admin_password3",
+      "kind": "http_request",
+      "args": {
+        "method": "POST",
+        "path": "/JNAP/",
+        "port": 8085,
+        "host": "127.0.0.1",
+        "headers": {
+          "X-JNAP-ACTION": "http://linksys.com/jnap/core/CheckAdminPassword3",
+          "X-JNAP-Authorization": "Basic YWRtaW46YWRtaW4=",
+          "Authorization": "Basic YWRtaW46YWRtaW4="
+        },
+        "body": "{\"adminPassword\":\"admin\"}",
+        "auth": "admin:admin"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "bootstrap_lighttpd_jnap_auth",
+      "description": "Install ARM qemu, prepare JNAP library path and runtime directories, seed syscfg admin credentials, clear admin lock state, start syseventd and lighttpd on 127.0.0.1:8085 with /JNAP/ mapped to /www/JNAP/index.cgi, then issue an authenticated JNAP CheckAdminPassword3 request.",
+      "preconditions": [
+        "Rootfs contains /usr/sbin/lighttpd and /usr/sbin/jnap.",
+        "Host provides /usr/bin/qemu-arm-static for ARM-32-little-endian execution.",
+        "syscfg defaults are available at /etc/system_defaults."
+      ],
+      "effect": "lighttpd is listening on 127.0.0.1:8085 and the JNAP CheckAdminPassword3 endpoint is reachable with admin:admin authentication.",
+      "steps": [
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/usr/sbin/tr069"
+          }
+        },
+        {
+          "kind": "symlink_glob",
+          "args": {
+            "glob": "/lib/libjnap_*.so",
+            "dest_dir": "/usr/sbin/tr069"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/var/log"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/var/tmp"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/var/config/ipa"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/ipa"
+          }
+        },
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "/tmp/linksys_min.conf",
+            "text": "server.modules = ( \"mod_cgi\", \"mod_alias\", \"mod_setenv\" )\nserver.document-root = \"/www\"\nserver.port = 8085\nserver.bind = \"127.0.0.1\"\nalias.url = ( \"/JNAP/\" => \"/www/JNAP/index.cgi\" )\ncgi.assign = ( \"/www/JNAP/index.cgi\" => \"\" )\nsetenv.add-environment = ( \"JNAP_CGI_MODULES_PATH\" => \"/JNAP/modules/lan\", \"LD_LIBRARY_PATH\" => \"/usr/sbin/tr069\" )\n"
+          }
+        },
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "/tmp/linksys_unlock.lua",
+            "text": "local function run(cmd) os.execute(cmd) end\nrun(\"/sbin/syscfg set admin_password::failed_attempts 0\")\nrun(\"/sbin/syscfg set admin_password::failed_limit 10\")\nrun(\"/sbin/syscfg commit\")\n"
+          }
+        },
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/sbin/syscfg_create",
+              "-f",
+              "/etc/system_defaults"
+            ]
+          }
+        },
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/sbin/syscfg",
+              "set",
+              "http_admin_user",
+              "admin"
+            ]
+          }
+        },
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/sbin/syscfg",
+              "set",
+              "http_admin_password",
+              "$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA"
+            ]
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/sbin/syseventd"
+            ]
+          }
+        },
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/usr/bin/lua",
+              "/tmp/linksys_unlock.lua"
+            ]
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/lighttpd",
+              "-D",
+              "-f",
+              "/tmp/linksys_min.conf"
+            ],
+            "env": {
+              "LD_LIBRARY_PATH": "/usr/sbin/tr069"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 8085,
+            "host": "127.0.0.1"
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/JNAP/",
+            "port": 8085,
+            "host": "127.0.0.1",
+            "headers": {
+              "X-JNAP-ACTION": "http://linksys.com/jnap/core/CheckAdminPassword3",
+              "X-JNAP-Authorization": "Basic YWRtaW46YWRtaW4=",
+              "Authorization": "Basic YWRtaW46YWRtaW4="
+            },
+            "body": "{\"adminPassword\":\"admin\"}",
+            "auth": "admin:admin"
+          }
+        }
+      ],
+      "evidence": [
+        "usr/sbin/lighttpd",
+        "usr/sbin/jnap",
+        "usr/local/lib/lua/5.1/setup.lua",
+        "lib/libhdk.so",
+        "etc/system_defaults",
+        "etc/init.d/service_httpd.sh",
+        "etc/init.d/service_httpd/httpd_functions.sh",
+        "www/ui/local/static/js/login.js"
+      ]
+    }
+  ],
+  "other": {
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      }
+    ]
+  },
+  "acceptance": [
+    {
+      "kind": "http_last_status",
+      "status": 200
+    }
+  ]
+}

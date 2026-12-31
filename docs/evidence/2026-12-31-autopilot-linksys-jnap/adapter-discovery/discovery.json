@@ -1,0 +1,2069 @@
+{
+  "staged": {
+    "service_script": "etc/init.d/service_httpd.sh",
+    "text_chars": 5000,
+    "text_truncated": true,
+    "facts": {
+      "service_binary": "lighttpd",
+      "library_paths": [
+        "/usr/sbin/tr069"
+      ],
+      "sourced_files": [
+        "/etc/init.d/ulog_functions.sh",
+        "/etc/init.d/event_handler_functions.sh",
+        "/etc/init.d/service_httpd/httpd_functions.sh",
+        "/etc/init.d/syscfg_api.sh"
+      ],
+      "config_files": [
+        "/etc/lighttpd.conf",
+        "/tmp/lighttpd.conf",
+        "/etc/init.d/service_httpd/lighttpd.conf",
+        "/tmp/lighttpd-tmp",
+        "/tmp/lighttpd-tmp2",
+        "$SELF_HOME/service_setupldal/lighttpd_setupldal_conf",
+        "$SELF_HOME/service_lsdp/lighttpd_lsdp_conf"
+      ],
+      "runtime_dirs": [
+        "/var/config/esm",
+        "/var/config/events",
+        "/var/config/ewps",
+        "/tmp/var/config",
+        "/tmp/var/config/license",
+        "/tmp/var/config/licenses",
+        "/www/conf"
+      ],
+      "syscfg_keys": [
+        "device::model_base",
+        "device::modelNumber",
+        "fwup_boot_part",
+        "license_url",
+        "www_conf_dir"
+      ],
+      "admin_auth_related": [
+        "/tmp/.htpasswd",
+        "gen_authfile \"$SYSCFG_http_admin_user\" \"$SYSCFG_http_admin_password\" \"encoded\"",
+        "gen_authfile \"ldal\" \"$ldal_passphrase\" \"cleartext\"",
+        "SYSCFG_http_admin_user",
+        "SYSCFG_http_admin_password",
+        "SYSCFG_ldal_wl_passphrase"
+      ],
+      "missing_paths": [
+        "/tmp/var/config/license",
+        "$wwwconf",
+        "/www/conf"
+      ],
+      "service_entrypoints": [
+        "$BIN -f $CONF_FILE"
+      ],
+      "notes": [
+        "SERVICE_NAME=\"httpd\"",
+        "SELF_BIN=$SELF_HOME/service_httpd",
+        "BLOCK=$SELF_BIN/block-interfaces",
+        "PMON=/etc/init.d/pmon.sh",
+        "define_lighttpd_env sets CONF_FILE=/etc/lighttpd.conf, PID_FILE=/var/run/lighttpd.pid, BIN=lighttpd",
+        "do_start_lighttpd sets sysevent ${SERVICE_NAME}-status starting and runs $BIN -f $CONF_FILE",
+        "do_start_lighttpd creates /var/config/esm, /var/config/events, and /var/config/ewps",
+        "do_start_lighttpd calls gen_authfile for $SYSCFG_http_admin_user/$SYSCFG_http_admin_password and ldal/$ldal_passphrase",
+        "do_start_lighttpd runs $BLOCK start and registers $SELF_BIN/firewall-change-handler for firewall-status",
+        "REGISTER_SERVICES=$SELF_BIN/register_services",
+        "prepare_lighttpd creates ${LICENSEDIR} if absent and symlinks $wwwconf to /www/conf if $wwwconf is set and absent",
+        "prepare_lighttpd sets or unsets syscfg license_url based on fwup_boot_part and license files",
+        "do_start_lighttpd sleeps 10 and sets RETRY_DELAY=5"
+      ]
+    },
+    "other": {},
+    "status": "facts_extracted",
+    "elapsed_s": 15.5,
+    "briefing": {
+      "all_files_count": 4647,
+      "init_scripts": [
+        "SetDeviceMode.sh",
+        "StartSmartConnectClient.sh",
+        "StartSmartConnectServer.sh",
+        "addr_functions.sh",
+        "arp_mon.sh",
+        "bt_auto_onboard_start.sh",
+        "bt_onboard_connection_checking.sh",
+        "cnss_diag",
+        "configure_me_monitor.sh",
+        "date_functions.sh",
+        "event_flags",
+        "event_handler_functions.sh",
+        "feedback_registration_functions.sh",
+        "fpbypass_build_bypass.sh",
+        "hotplug2_factory_reset_after.sh",
+        "hotplug2_functions.sh",
+        "hyfi-bridging",
+        "interface_functions.sh",
+        "ipt_run.sh",
+        "ipv6_functions.sh",
+        "ipv6_passthrough_monitor.sh",
+        "ipv6_react_to_ra.sh",
+        "lldp_funcs.sh",
+        "lxc-containers",
+        "lxc-net",
+        "mac_setup.sh",
+        "mcsd",
+        "mosquitto_common.sh",
+        "network_functions.sh",
+        "node-mode_common.sh",
+        "ntp_server_setup.sh",
+        "pmon.sh",
+        "qca-acfg",
+        "qca-nss-ecm",
+        "qca-nss-ppe-ds",
+        "qrtr",
+        "queue_common.sh",
+        "resolver_functions.sh",
+        "run_central.sh",
+        "run_central2.sh",
+        "run_identify_node_led.sh",
+        "run_start_presetup.sh",
+        "run_state_machine_auth_once.sh",
+        "run_stop_presetup.sh",
+        "run_sysinfo.sh",
+        "service_autofwup.sh",
+        "service_backhaul_switching.sh",
+        "service_belkin_icc.sh",
+        "service_bridge.sh",
+        "service_bt_auto_onboard.sh",
+        "service_btsetup.sh",
+        "service_conntrack.sh",
+        "service_conntrack_parse.sh",
+        "service_container.sh",
+        "service_crond.sh",
+        "service_data_uploader.sh",
+        "service_dbon.sh",
+        "service_ddd_arp_agent.sh",
+        "service_ddd_ethernet_agent.sh",
+        "service_ddd_remote_agent.sh",
+        "service_ddd_wifi_mlo_agent.sh",
+        "service_ddns.sh",
+        "service_detect_crash.sh",
+        "service_device_registration.sh",
+        "service_devicedb.sh",
+        "service_devidentd.sh",
+        "service_devidentd_download_devregex.sh",
+        "service_dhcp_server.sh",
+        "service_dhcpv6_client.sh",
+        "service_dhcpv6_server.sh",
+        "service_dmz.sh",
+        "service_forwarding.sh",
+        "service_fpbypass.sh",
+        "service_ftntsdns.sh",
+        "service_geoip.sh",
+        "service_glsm.sh",
+        "service_guardian.sh",
+        "service_guest_access.sh",
+        "service_healthcheck_manager.sh",
+        "service_httpd.sh",
+        "service_igd.sh",
+        "service_init.sh",
+        "service_interface.sh",
+        "service_ipv6_disc.sh",
+        "service_ipv6_ra.sh",
+        "service_jbond.sh",
+        "service_jnap_util.sh",
+        "service_lan.sh",
+        "service_lan_ipv6.sh",
+        "service_lldpd.sh",
+        "service_lltd.sh",
+        "service_local_cert.sh",
+        "service_mcastproxy.sh",
+        "service_mdnsd.sh",
+        "service_misc_functions.sh",
+        "service_mosquitto.sh",
+        "service_nfqrecv.sh",
+        "service_node-mode.sh",
+        "service_node-off.sh",
+        "service_ntpclient.sh"
+      ],
+      "dangling_symlinks": [],
+      "system_defaults_admin_lines": [
+        "$http_admin_user=admin",
+        "$http_admin_password=$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA",
+        "$http_admin_port=80",
+        "$http_admin_is_default=1",
+        "$device::admin_password=admin",
+        "$user_set_admin_password=false",
+        "$admin_password::failed_attempts=0",
+        "$admin_password::failed_limit=10",
+        "$admin_password::expiration="
+      ],
+      "jnap_action_urls": [
+        "http://linksys.com/jnap/bornon/GetBornOnSetupStatus",
+        "http://linksys.com/jnap/bornon/GetBornOnStatus",
+        "http://linksys.com/jnap/core/CheckAdminPassword",
+        "http://linksys.com/jnap/core/CheckAdminPassword2",
+        "http://linksys.com/jnap/core/CheckAdminPassword3",
+        "http://linksys.com/jnap/core/FactoryReset",
+        "http://linksys.com/jnap/core/FactoryReset2",
+        "http://linksys.com/jnap/core/GetAdminPasswordAuthStatus",
+        "http://linksys.com/jnap/core/GetAdminPasswordHint",
+        "http://linksys.com/jnap/core/GetAdminPasswordRestrictions",
+        "http://linksys.com/jnap/core/GetDataUploadUserConsent",
+        "http://linksys.com/jnap/core/GetDeviceInfo",
+        "http://linksys.com/jnap/core/GetUnsecuredWiFiWarning",
+        "http://linksys.com/jnap/core/IsAdminPasswordDefault",
+        "http://linksys.com/jnap/core/IsServiceSupported",
+        "http://linksys.com/jnap/core/Reboot",
+        "http://linksys.com/jnap/core/Reboot2",
+        "http://linksys.com/jnap/core/SetAdminPassword",
+        "http://linksys.com/jnap/core/SetAdminPassword2",
+        "http://linksys.com/jnap/core/SetAdminPassword3",
+        "http://linksys.com/jnap/core/SetDataUploadUserConsent",
+        "http://linksys.com/jnap/core/SetUnsecuredWiFiWarning",
+        "http://linksys.com/jnap/ddns/GetDDNSSettings",
+        "http://linksys.com/jnap/ddns/GetDDNSStatus",
+        "http://linksys.com/jnap/ddns/GetDDNSStatus2",
+        "http://linksys.com/jnap/ddns/GetSupportedDDNSProviders",
+        "http://linksys.com/jnap/ddns/SetDDNSSettings",
+        "http://linksys.com/jnap/devicelist/ClearDeviceList",
+        "http://linksys.com/jnap/devicelist/ClearDeviceList2",
+        "http://linksys.com/jnap/devicelist/DeleteDevice",
+        "http://linksys.com/jnap/devicelist/GetDevices",
+        "http://linksys.com/jnap/devicelist/GetDevices3",
+        "http://linksys.com/jnap/devicelist/GetLocalDevice",
+        "http://linksys.com/jnap/devicelist/SetDeviceProperties",
+        "http://linksys.com/jnap/devicepreauthorization/AddPreauthorizedDevices",
+        "http://linksys.com/jnap/devicepreauthorization/GetOnboardWiFiPreauthorizedStatus",
+        "http://linksys.com/jnap/devicepreauthorization/GetPreauthorizedDevices",
+        "http://linksys.com/jnap/devicepreauthorization/OnboardWiFiPreauthorizedDevices",
+        "http://linksys.com/jnap/diagnostics/ExecSysCommand",
+        "http://linksys.com/jnap/diagnostics/GetDiagnosticsSettings"
+      ],
+      "rc_scripts": [],
+      "etc_ro_init_scripts": [],
+      "inittab_lines": [
+        "# sysinit is run during boot",
+        "::sysinit:/etc/system/sysinit",
+        "# wait is run after sysinit and before once",
+        "::wait:/etc/system/wait",
+        "# once is run after wait scripts",
+        "::once:/etc/system/once",
+        "#",
+        "# put a getty on a serial line (for a terminal)",
+        "::respawn:-/sbin/getty -L ttyMSM0 115200",
+        "#",
+        "#",
+        "# Stuff to do when restarting the init process",
+        "::restart:/sbin/init",
+        "#",
+        "#",
+        "# Stuff to do before rebooting",
+        "::ctrlaltdel:/sbin/reboot",
+        "# Stuff to do before shutting down is in service_system",
+        "::shutdown:/etc/init.d/service_system.sh system-stop"
+      ],
+      "inittab_sysinit_paths": [
+        "etc/system/sysinit"
+      ],
+      "startup_candidates": [
+        {
+          "path": "etc/init.d/service_httpd.sh",
+          "name": "service_httpd.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 25,
+          "reasons": [
+            "name:httpd",
+            "content:httpd",
+            "content:lighttpd",
+            "content:server",
+            "content:web",
+            "content:http"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_autofwup.sh",
+          "name": "service_autofwup.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 15,
+          "reasons": [
+            "content:httpd",
+            "content:lighttpd",
+            "content:server",
+            "content:web",
+            "content:http"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_mdnsd.sh",
+          "name": "service_mdnsd.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 8,
+          "reasons": [
+            "content:httpd",
+            "content:server",
+            "content:http"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_local_cert.sh",
+          "name": "service_local_cert.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 7,
+          "reasons": [
+            "content:httpd",
+            "content:http"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_ddns.sh",
+          "name": "service_ddns.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 2,
+          "reasons": [
+            "content:server",
+            "content:http"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_healthcheck_manager.sh",
+          "name": "service_healthcheck_manager.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 2,
+          "reasons": [
+            "content:server",
+            "content:http"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_lan.sh",
+          "name": "service_lan.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_dbon.sh",
+          "name": "service_dbon.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:http"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_init.sh",
+          "name": "service_init.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:http"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_jbond.sh",
+          "name": "service_jbond.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:http"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_bridge.sh",
+          "name": "service_bridge.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_ipv6_ra.sh",
+          "name": "service_ipv6_ra.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/ntp_server_setup.sh",
+          "name": "ntp_server_setup.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_devicedb.sh",
+          "name": "service_devicedb.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_ftntsdns.sh",
+          "name": "service_ftntsdns.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_lan_ipv6.sh",
+          "name": "service_lan_ipv6.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/network_functions.sh",
+          "name": "network_functions.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_container.sh",
+          "name": "service_container.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:http"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_ipv6_disc.sh",
+          "name": "service_ipv6_disc.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_mosquitto.sh",
+          "name": "service_mosquitto.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_node-mode.sh",
+          "name": "service_node-mode.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_ntpclient.sh",
+          "name": "service_ntpclient.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/hotplug2_functions.sh",
+          "name": "hotplug2_functions.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:http"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/resolver_functions.sh",
+          "name": "resolver_functions.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_belkin_icc.sh",
+          "name": "service_belkin_icc.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_forwarding.sh",
+          "name": "service_forwarding.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_dhcp_server.sh",
+          "name": "service_dhcp_server.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_data_uploader.sh",
+          "name": "service_data_uploader.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:http"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_dhcpv6_client.sh",
+          "name": "service_dhcpv6_client.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_dhcpv6_server.sh",
+          "name": "service_dhcpv6_server.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/StartSmartConnectServer.sh",
+          "name": "StartSmartConnectServer.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:server"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/service_devidentd_download_devregex.sh",
+          "name": "service_devidentd_download_devregex.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 1,
+          "reasons": [
+            "content:http"
+          ],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/mcsd",
+          "name": "mcsd",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/qrtr",
+          "name": "qrtr",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/lxc-net",
+          "name": "lxc-net",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/pmon.sh",
+          "name": "pmon.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/system/sysinit",
+          "name": "sysinit",
+          "sources": [
+            "inittab:sysinit"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/qca-acfg",
+          "name": "qca-acfg",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/cnss_diag",
+          "name": "cnss_diag",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/arp_mon.sh",
+          "name": "arp_mon.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/ipt_run.sh",
+          "name": "ipt_run.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/event_flags",
+          "name": "event_flags",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/qca-nss-ecm",
+          "name": "qca-nss-ecm",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/mac_setup.sh",
+          "name": "mac_setup.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/hyfi-bridging",
+          "name": "hyfi-bridging",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/lldp_funcs.sh",
+          "name": "lldp_funcs.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/lxc-containers",
+          "name": "lxc-containers",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/qca-nss-ppe-ds",
+          "name": "qca-nss-ppe-ds",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/run_central.sh",
+          "name": "run_central.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        },
+        {
+          "path": "etc/init.d/run_sysinfo.sh",
+          "name": "run_sysinfo.sh",
+          "sources": [
+            "etc/init.d"
+          ],
+          "score": 0,
+          "reasons": [],
+          "exists": true
+        }
+      ],
+      "runtime_profiles": [
+        {
+          "id": "linksys_jnap_lighttpd",
+          "evidence": [
+            "usr/sbin/jnap",
+            "usr/sbin/lighttpd",
+            "usr/local/lib/lua/5.1/setup.lua",
+            "lib/libhdk.so"
+          ],
+          "host_assets": [
+            {
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          ],
+          "required_steps": [
+            "copy_host_file /usr/bin/qemu-arm-static -> /qemu-arm-static",
+            "mkdir /usr/sbin/tr069; symlink_glob /lib/libjnap_*.so -> /usr/sbin/tr069",
+            "mkdir /tmp/var/run /tmp/var/log /tmp/var/tmp /tmp/var/etc /tmp/var/config/ipa /tmp/ipa",
+            "write_text /tmp/linksys_min.conf: server.document-root=/www, server.port=8085, server.bind=127.0.0.1, cgi.assign /JNAP/ => '', JNAP_CGI_MODULES_PATH=/JNAP/modules/lan, LD_LIBRARY_PATH=/usr/sbin/tr069",
+            "chroot_exec /sbin/syscfg_create -f /etc/system_defaults",
+            "chroot_exec /sbin/syscfg set http_admin_user admin",
+            "chroot_exec /sbin/syscfg set http_admin_password <hash from /etc/system_defaults>",
+            "chroot_exec /usr/bin/lua /tmp/linksys_unlock.lua to clear admin lock/failed attempts and commit",
+            "start_process /sbin/syseventd",
+            "start_process /usr/sbin/lighttpd -D -f /tmp/linksys_min.conf with env LD_LIBRARY_PATH=/usr/sbin/tr069",
+            "wait_port host=127.0.0.1 port=8085",
+            "http_request POST /JNAP/ host=127.0.0.1 port=8085 X-JNAP-ACTION=http://linksys.com/jnap/core/CheckAdminPassword3 body={\"adminPassword\":\"admin\"}"
+          ],
+          "notes": [
+            "Do not start service_httpd.sh; run lighttpd -D -f <minimal config> on loopback instead.",
+            "Use port 8085 for MBE7000 (MBE7000 8085, MX6200 8086).",
+            "JNAP admin auth uses admin:admin with both Authorization and X-JNAP-Authorization headers.",
+            "MBE7000 needs no extra auth seed; MX6200 may need admin_auth_failed_limit=5 and sysevent jnap_auth_failed_attempts=0.",
+            "Start syseventd before lighttpd and clear the admin lock via libsysctxlua + commit.",
+            "/JNAP/ maps to /www/JNAP/index.cgi -> /usr/sbin/jnap; service_httpd.sh and port 80 are not the minimal runtime."
+          ],
+          "model": "MBE7000",
+          "port": 8085
+        }
+      ],
+      "network_host_hints": [
+        {
+          "host": "192.168.1.1",
+          "source": "etc/system_defaults",
+          "key": "$lan_ipaddr",
+          "line": 895
+        },
+        {
+          "host": "192.168.3.1",
+          "source": "etc/system_defaults",
+          "key": "$guest_lan_ipaddr",
+          "line": 1405
+        }
+      ],
+      "binary_http_hints": [
+        {
+          "path": "etc/srvlst",
+          "text": "httpd"
+        },
+        {
+          "path": "etc/system_defaults",
+          "text": "# guest authentication port. It should be matched with \"IGNORE-PORT\" in lighttpd configuration."
+        },
+        {
+          "path": "etc/system_defaults",
+          "text": "# httpd logging level"
+        },
+        {
+          "path": "etc/system_defaults",
+          "text": "$httpd_log_level=1"
+        },
+        {
+          "path": "etc/system_defaults",
+          "text": "# Note that the patch to support DNS resolution in lighttpd's mod_proxy is required"
+        },
+        {
+          "path": "etc/system_defaults",
+          "text": "# Note that the patch to support DNS resolution in lighttpd's mod_proxy is required"
+        },
+        {
+          "path": "etc/system_defaults",
+          "text": "# proxy via lighttpd"
+        },
+        {
+          "path": "etc/init.d/service_autofwup.sh",
+          "text": "rm -f /tmp/var/config/lighttpd-upload*"
+        },
+        {
+          "path": "etc/init.d/service_httpd.sh",
+          "text": "source /etc/init.d/service_httpd/httpd_functions.sh"
+        },
+        {
+          "path": "etc/init.d/service_httpd.sh",
+          "text": "SERVICE_NAME=\"httpd\""
+        },
+        {
+          "path": "etc/init.d/service_httpd.sh",
+          "text": "SELF_BIN=$SELF_HOME/service_httpd"
+        },
+        {
+          "path": "etc/init.d/service_httpd.sh",
+          "text": "append_lighttpd_common_conf() {"
+        },
+        {
+          "path": "etc/init.d/service_httpd.sh",
+          "text": "       echo \"Lighttpd Model Base: \"$model"
+        },
+        {
+          "path": "etc/init.d/service_httpd.sh",
+          "text": "    if [ -f $SELF_BIN/lighttpd-rainier-conf.lua ]; then"
+        },
+        {
+          "path": "etc/init.d/service_httpd.sh",
+          "text": "        echo \"Generating Rainier lighttpd config\""
+        },
+        {
+          "path": "etc/init.d/service_httpd.sh",
+          "text": "        lua $SELF_BIN/lighttpd-rainier-conf.lua > /tmp/lighttpd.conf"
+        },
+        {
+          "path": "etc/init.d/service_httpd.sh",
+          "text": "            if [ -e /etc/lighttpd.conf ]; then"
+        },
+        {
+          "path": "etc/init.d/service_httpd.sh",
+          "text": "                cat /etc/init.d/service_httpd/lighttpd.conf | sed $EXPRESS > /tmp/lighttpd-tmp"
+        },
+        {
+          "path": "etc/init.d/service_httpd.sh",
+          "text": "                    cat /tmp/lighttpd-tmp | sed 's/HNAP_REGEX/\\|HNAP/g' > /tmp/lighttpd-tmp2"
+        },
+        {
+          "path": "etc/init.d/service_httpd.sh",
+          "text": "                    rm -f /tmp/lighttpd-tmp"
+        }
+      ],
+      "elf_arch_hints": [
+        {
+          "path": "bin/busybox",
+          "arch": "ARM-32-little-endian"
+        },
+        {
+          "path": "usr/sbin/lighttpd",
+          "arch": "ARM-32-little-endian"
+        },
+        {
+          "path": "usr/sbin/lighttpd-angel",
+          "arch": "ARM-32-little-endian"
+        },
+        {
+          "path": "usr/sbin/mini_httpd",
+          "arch": "ARM-32-little-endian"
+        }
+      ],
+      "nvram_defaults": [],
+      "nvram_admin_lines": [],
+      "nvram_network_lines": [],
+      "login_page_candidates": [
+        "www/ui/local/dynamic/agent-login.html",
+        "www/ui/local/dynamic/guest-login.html",
+        "www/ui/local/dynamic/login-simple.html",
+        "www/ui/local/dynamic/login.html",
+        "www/ui/local/static/js/agent-login.js",
+        "www/ui/local/static/js/guest-login.js",
+        "www/ui/local/static/js/login-simple.js",
+        "www/ui/local/static/js/login.js"
+      ],
+      "login_form_hints": [],
+      "login_request_hints": [
+        {
+          "path": "www/ui/local/static/js/guest-login.js",
+          "endpoint": "/jnap/guestnetwork/Authenticate",
+          "method": "POST",
+          "fields": [],
+          "credentials": {},
+          "evidence": [
+            "www/ui/local/static/js/guest-login.js:1: (function(){function b(){var e=RAINIER.login.strings.wifiBreakContent;RAINIER.shared.ui.showErrorWithinDocument(\"<h1>\"+window.RAINIER.generic.strings.genericErrorHeaderTitle+\"</h1>\",e,'<button id=\"refreshPage\">'+RAINIER."
+          ],
+          "source_files": [
+            "www/ui/local/static/js/guest-login.js",
+            "www/ui/local/dynamic/agent-login.html",
+            "www/ui/local/dynamic/guest-login.html",
+            "www/ui/local/dynamic/login-simple.html",
+            "www/ui/local/dynamic/login.html"
+          ],
+          "note": "static JS/HTML login-request observation; page defaults are candidates, not guaranteed credentials"
+        },
+        {
+          "path": "www/ui/local/static/js/login-simple.js",
+          "endpoint": "/cloud/user-service/rest/v2/sessions",
+          "method": "POST",
+          "fields": [],
+          "credentials": {},
+          "evidence": [
+            "www/ui/local/static/js/login-simple.js:1: function simpleInputValidation(){var b=document.getElementById(\"emailInput\").value,a=document.getElementById(\"passwordInput\").value;if(b.length===0){showInputValidationError(\"emailValidation\",true,RAINIER.setup.ui.inputR"
+          ],
+          "source_files": [
+            "www/ui/local/static/js/login-simple.js",
+            "www/ui/local/dynamic/agent-login.html",
+            "www/ui/local/dynamic/guest-login.html",
+            "www/ui/local/dynamic/login-simple.html",
+            "www/ui/local/dynamic/login.html"
+          ],
+          "note": "static JS/HTML login-request observation; page defaults are candidates, not guaranteed credentials"
+        },
+        {
+          "path": "www/ui/local/static/js/login.js",
+          "endpoint": "/jnap/core/GetJNAPAdminAuthStatus",
+          "method": "POST",
+          "fields": [],
+          "credentials": {},
+          "evidence": [
+            "www/ui/local/static/js/login.js:1: $(document).ready(function(){var s=$(\"body\"),M=$(\"#username\"),J=$(\"#password\"),a=$(\"#global-balloon\"),E=$(\"#adminPass\"),z=$(\"#submit-login\"),j=false,g=false,e=false,I=RAINIER.login.strings,m=0,k=0,o=\"\",r=true,C=false,x=f"
+          ],
+          "source_files": [
+            "www/ui/local/static/js/login.js",
+            "www/ui/local/dynamic/agent-login.html",
+            "www/ui/local/dynamic/guest-login.html",
+            "www/ui/local/dynamic/login-simple.html",
+            "www/ui/local/dynamic/login.html"
+          ],
+          "note": "static JS/HTML login-request observation; page defaults are candidates, not guaranteed credentials"
+        },
+        {
+          "path": "www/ui/local/static/js/login.js",
+          "endpoint": "/jnap/core/GetAdminPasswordAuthStatus",
+          "method": "POST",
+          "fields": [],
+          "credentials": {},
+          "evidence": [
+            "www/ui/local/static/js/login.js:1: $(document).ready(function(){var s=$(\"body\"),M=$(\"#username\"),J=$(\"#password\"),a=$(\"#global-balloon\"),E=$(\"#adminPass\"),z=$(\"#submit-login\"),j=false,g=false,e=false,I=RAINIER.login.strings,m=0,k=0,o=\"\",r=true,C=false,x=f"
+          ],
+          "source_files": [
+            "www/ui/local/static/js/login.js",
+            "www/ui/local/dynamic/agent-login.html",
+            "www/ui/local/dynamic/guest-login.html",
+            "www/ui/local/dynamic/login-simple.html",
+            "www/ui/local/dynamic/login.html"
+          ],
+          "note": "static JS/HTML login-request observation; page defaults are candidates, not guaranteed credentials"
+        }
+      ]
+    },
+    "structured_context": {
+      "schema": "mango-structured-context/1",
+      "service_script": "etc/init.d/service_httpd.sh",
+      "architecture": [
+        {
+          "path": "bin/busybox",
+          "arch": "ARM-32-little-endian"
+        },
+        {
+          "path": "usr/sbin/lighttpd",
+          "arch": "ARM-32-little-endian"
+        },
+        {
+          "path": "usr/sbin/lighttpd-angel",
+          "arch": "ARM-32-little-endian"
+        },
+        {
+          "path": "usr/sbin/mini_httpd",
+          "arch": "ARM-32-little-endian"
+        }
+      ],
+      "service_binary": "lighttpd",
+      "library_paths": [
+        "/usr/sbin/tr069"
+      ],
+      "config_files": [
+        "/etc/lighttpd.conf",
+        "/tmp/lighttpd.conf",
+        "/etc/init.d/service_httpd/lighttpd.conf",
+        "/tmp/lighttpd-tmp",
+        "/tmp/lighttpd-tmp2",
+        "$SELF_HOME/service_setupldal/lighttpd_setupldal_conf",
+        "$SELF_HOME/service_lsdp/lighttpd_lsdp_conf"
+      ],
+      "runtime_dirs": [
+        "/var/config/esm",
+        "/var/config/events",
+        "/var/config/ewps",
+        "/tmp/var/config",
+        "/tmp/var/config/license",
+        "/tmp/var/config/licenses",
+        "/www/conf"
+      ],
+      "service_entrypoints": [
+        "$BIN -f $CONF_FILE"
+      ],
+      "startup_classification": [
+        {
+          "line": "#!/bin/sh",
+          "class": "neutral"
+        },
+        {
+          "line": "export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/sbin/tr069",
+          "class": "neutral"
+        },
+        {
+          "line": "source /etc/init.d/ulog_functions.sh",
+          "class": "neutral"
+        },
+        {
+          "line": "source /etc/init.d/event_handler_functions.sh",
+          "class": "neutral"
+        },
+        {
+          "line": "source /etc/init.d/service_httpd/httpd_functions.sh",
+          "class": "service_critical"
+        },
+        {
+          "line": "source /etc/init.d/syscfg_api.sh",
+          "class": "neutral"
+        },
+        {
+          "line": "SERVICE_NAME=\"httpd\"",
+          "class": "neutral"
+        },
+        {
+          "line": "SELF_NAME=\"`basename $0`\"",
+          "class": "neutral"
+        },
+        {
+          "line": "SELF_HOME=\"$(dirname $(readlink -f $0))\"",
+          "class": "neutral"
+        },
+        {
+          "line": "SELF_BIN=$SELF_HOME/service_httpd",
+          "class": "neutral"
+        },
+        {
+          "line": "BLOCK=$SELF_BIN/block-interfaces",
+          "class": "neutral"
+        },
+        {
+          "line": "PASSWORD_FILE=/tmp/.htpasswd",
+          "class": "neutral"
+        },
+        {
+          "line": "PMON=/etc/init.d/pmon.sh",
+          "class": "neutral"
+        },
+        {
+          "line": "append_lighttpd_common_conf() {",
+          "class": "service_critical"
+        },
+        {
+          "line": "   CONF_FILE=$1",
+          "class": "neutral"
+        },
+        {
+          "line": "   model=\"`syscfg get device::model_base`\"",
+          "class": "neutral"
+        },
+        {
+          "line": "   if [ -z $model ] ; then",
+          "class": "neutral"
+        },
+        {
+          "line": "       model=\"`syscfg get device::modelNumber`\"",
+          "class": "neutral"
+        },
+        {
+          "line": "   fi",
+          "class": "neutral"
+        },
+        {
+          "line": "   if [ -z $model ] ; then",
+          "class": "neutral"
+        },
+        {
+          "line": "       echo \"WARN: Model base was empty\"",
+          "class": "neutral"
+        },
+        {
+          "line": "   else",
+          "class": "neutral"
+        },
+        {
+          "line": "       echo \"Lighttpd Model Base: \"$model",
+          "class": "service_critical"
+        },
+        {
+          "line": "   fi",
+          "class": "neutral"
+        },
+        {
+          "line": "    if [ -f $SELF_BIN/lighttpd-rainier-conf.lua ]; then",
+          "class": "service_critical"
+        },
+        {
+          "line": "        echo \"Generating Rainier lighttpd config\"",
+          "class": "service_critical"
+        },
+        {
+          "line": "        lua $SELF_BIN/lighttpd-rainier-conf.lua > /tmp/lighttpd.conf",
+          "class": "service_critical"
+        },
+        {
+          "line": "    else",
+          "class": "neutral"
+        },
+        {
+          "line": "            echo \"Initializing WebUI 1.0\"",
+          "class": "neutral"
+        },
+        {
+          "line": "            if [ -e /etc/lighttpd.conf ]; then",
+          "class": "service_critical"
+        },
+        {
+          "line": "                IPADDR=$(ifconfig br0 | grep -o \"inet addr:[0-9\\.]*\" | grep -o \"\\([0-9]\\{1,3\\}\\.\\)\\{3\\}\" | sed 's/\\./\\\\\\\\\\./g')",
+          "class": "neutral"
+        },
+        {
+          "line": "                EXPRESS=\"s/IPLOCAL/\"$IPADDR\"/g\"",
+          "class": "neutral"
+        },
+        {
+          "line": "                cat /etc/init.d/service_httpd/lighttpd.conf | sed $EXPRESS > /tmp/lighttpd-tmp",
+          "class": "service_critical"
+        },
+        {
+          "line": "                if [ -e /www/HNAP1/index.* ]; then",
+          "class": "neutral"
+        },
+        {
+          "line": "                    cat /tmp/lighttpd-tmp | sed 's/HNAP_REGEX/\\|HNAP/g' > /tmp/lighttpd-tmp2",
+          "class": "service_critical"
+        },
+        {
+          "line": "                    rm -f /tmp/lighttpd-tmp",
+          "class": "service_critical"
+        },
+        {
+          "line": "                fi",
+          "class": "neutral"
+        },
+        {
+          "line": "                MODEL_BASE=\"s/#MODEL_BASE#/\"$model\"/g\"",
+          "class": "neutral"
+        },
+        {
+          "line": "                cat /tmp/lighttpd-tmp2 | sed $MODEL_BASE > /tmp/lighttpd.conf",
+          "class": "service_critical"
+        },
+        {
+          "line": "                rm -f /tmp/lighttpd-tmp2",
+          "class": "service_critical"
+        },
+        {
+          "line": "            fi",
+          "class": "neutral"
+        },
+        {
+          "line": "    fi",
+          "class": "neutral"
+        },
+        {
+          "line": "}",
+          "class": "neutral"
+        },
+        {
+          "line": "append_lighttpd_setupldal_conf() {",
+          "class": "service_critical"
+        },
+        {
+          "line": "   CONF_FILE=$1",
+          "class": "neutral"
+        },
+        {
+          "line": "   cat $SELF_HOME/service_setupldal/lighttpd_setupldal_conf >> $CONF_FILE",
+          "class": "service_critical"
+        },
+        {
+          "line": "}",
+          "class": "neutral"
+        },
+        {
+          "line": "append_lighttpd_lsdp_conf() {",
+          "class": "service_critical"
+        },
+        {
+          "line": "   CONF_FILE=$1",
+          "class": "neutral"
+        },
+        {
+          "line": "   cat $SELF_HOME/service_lsdp/lighttpd_lsdp_conf >> $CONF_FILE",
+          "class": "service_critical"
+        },
+        {
+          "line": "}",
+          "class": "neutral"
+        },
+        {
+          "line": "define_lighttpd_env() {",
+          "class": "service_critical"
+        },
+        {
+          "line": "   CONF_FILE=/etc/lighttpd.conf",
+          "class": "neutral"
+        },
+        {
+          "line": "   PID_FILE=/var/run/lighttpd.pid",
+          "class": "neutral"
+        },
+        {
+          "line": "   BIN=lighttpd",
+          "class": "neutral"
+        },
+        {
+          "line": "}",
+          "class": "neutral"
+        },
+        {
+          "line": "prepare_lighttpd() {",
+          "class": "service_critical"
+        },
+        {
+          "line": "   define_lighttpd_env",
+          "class": "service_critical"
+        },
+        {
+          "line": "   echo \"\" > $CONF_FILE",
+          "class": "neutral"
+        },
+        {
+          "line": "   append_lighttpd_common_conf $CONF_FILE",
+          "class": "service_critical"
+        },
+        {
+          "line": "   if [ -f /www/lsdp/index.fcgi ]; then",
+          "class": "neutral"
+        },
+        {
+          "line": "       append_lighttpd_lsdp_conf $CONF_FILE",
+          "class": "service_critical"
+        },
+        {
+          "line": "   fi",
+          "class": "neutral"
+        },
+        {
+          "line": "   if [ -f /www/association/association.fcgi ]; then",
+          "class": "neutral"
+        },
+        {
+          "line": "       append_lighttpd_setupldal_conf $CONF_FILE",
+          "class": "service_critical"
+        },
+        {
+          "line": "   fi",
+          "class": "neutral"
+        },
+        {
+          "line": "    CONFIGDIR=\"/tmp/var/config\"",
+          "class": "neutral"
+        },
+        {
+          "line": "    LICENSEDIR=\"${CONFIGDIR}/license\"",
+          "class": "neutral"
+        },
+        {
+          "line": "    OLDLICENSEDIR=\"${CONFIGDIR}/licenses\"",
+          "class": "neutral"
+        },
+        {
+          "line": "    BOOTPART=`syscfg get fwup_boot_part`",
+          "class": "neutral"
+        },
+        {
+          "line": "    DEFAULTLICENSE=\"FW_LICENSE_default.pdf.gz\"",
+          "class": "neutral"
+        },
+        {
+          "line": "    if [ -e \"${OLDLICENSEDIR}\" ]; then",
+          "class": "neutral"
+        },
+        {
+          "line": "        rm -rf ${OLDLICENSEDIR}",
+          "class": "neutral"
+        },
+        {
+          "line": "    fi",
+          "class": "neutral"
+        },
+        {
+          "line": "    if [ ! -e \"${LICENSEDIR}\" ]; then",
+          "class": "neutral"
+        },
+        {
+          "line": "        echo \"Creating ${LICENSEDIR}\"",
+          "class": "neutral"
+        },
+        {
+          "line": "        mkdir -p ${LICENSEDIR}",
+          "class": "neutral"
+        },
+        {
+          "line": "    fi",
+          "class": "neutral"
+        },
+        {
+          "line": "    if [ -e \"${LICENSEDIR}/primary\" ]; then",
+          "class": "neutral"
+        },
+        {
+          "line": "        PRIMARYLICENSE=`cat ${LICENSEDIR}/primary`",
+          "class": "neutral"
+        },
+        {
+          "line": "    else",
+          "class": "neutral"
+        },
+        {
+          "line": "        PRIMARYLICENSE=",
+          "class": "neutral"
+        },
+        {
+          "line": "    fi",
+          "class": "neutral"
+        },
+        {
+          "line": "    if [ -e \"${LICENSEDIR}/alternate\" ]; then",
+          "class": "neutral"
+        },
+        {
+          "line": "        ALTERNATELICENSE=`cat ${LICENSEDIR}/alternate`",
+          "class": "neutral"
+        },
+        {
+          "line": "    else",
+          "class": "neutral"
+        },
+        {
+          "line": "        ALTERNATELICENSE=",
+          "class": "neutral"
+        },
+        {
+          "line": "    fi",
+          "class": "neutral"
+        },
+        {
+          "line": "    syscfg unset license_url",
+          "class": "neutral"
+        },
+        {
+          "line": "    if [ \"${BOOTPART}\" = \"1\" ]",
+          "class": "neutral"
+        },
+        {
+          "line": "    then",
+          "class": "neutral"
+        },
+        {
+          "line": "        if [ -z ${PRIMARYLICENSE} ]",
+          "class": "neutral"
+        },
+        {
+          "line": "        then",
+          "class": "neutral"
+        },
+        {
+          "line": "            cp /etc/${DEFAULTLICENSE} ${LICENSEDIR}/fw_license.pdf.gz",
+          "class": "neutral"
+        },
+        {
+          "line": "        elif [ -e \"${LICENSEDIR}/${PRIMARYLICENSE}.gz\" ]",
+          "class": "neutral"
+        },
+        {
+          "line": "        then",
+          "class": "neutral"
+        },
+        {
+          "line": "            syscfg set license_url ${PRIMARYLICENSE}.gz",
+          "class": "neutral"
+        },
+        {
+          "line": "        fi",
+          "class": "neutral"
+        },
+        {
+          "line": "    else",
+          "class": "neutral"
+        },
+        {
+          "line": "        if [ -z ${ALTERNATELICENSE} ]",
+          "class": "neutral"
+        },
+        {
+          "line": "        then",
+          "class": "neutral"
+        },
+        {
+          "line": "            cp /etc/${DEFAULTLICENSE} ${LICENSEDIR}/fw_license.pdf.gz",
+          "class": "neutral"
+        },
+        {
+          "line": "        elif [ -e \"${LICENSEDIR}/${ALTERNATELICENSE}.gz\" ]",
+          "class": "neutral"
+        },
+        {
+          "line": "        then",
+          "class": "neutral"
+        },
+        {
+          "line": "            syscfg set license_url ${ALTERNATELICENSE}.gz",
+          "class": "neutral"
+        },
+        {
+          "line": "        fi",
+          "class": "neutral"
+        },
+        {
+          "line": "    fi",
+          "class": "neutral"
+        },
+        {
+          "line": "   wwwconf=\"`syscfg get www_conf_dir`\";",
+          "class": "neutral"
+        },
+        {
+          "line": "   if [ ! -z wwwconf ]; then",
+          "class": "neutral"
+        },
+        {
+          "line": "       echo \"Build temporary www configuration directory: \"$wwwconf",
+          "class": "neutral"
+        },
+        {
+          "line": "    if [ ! -e $wwwconf ]; then",
+          "class": "neutral"
+        },
+        {
+          "line": "        mkdir -p $wwwconf",
+          "class": "neutral"
+        },
+        {
+          "line": "        ln -s $wwwconf /www/conf",
+          "class": "neutral"
+        },
+        {
+          "line": "       fi",
+          "class": "neutral"
+        },
+        {
+          "line": "   fi",
+          "class": "neutral"
+        },
+        {
+          "line": "}",
+          "class": "neutral"
+        },
+        {
+          "line": "check_esm_server() {",
+          "class": "neutral"
+        },
+        {
+          "line": "    pgrep -x $BIN  > /dev/null 2>&1",
+          "class": "neutral"
+        },
+        {
+          "line": "}",
+          "class": "neutral"
+        },
+        {
+          "line": "do_status_lighttpd() {",
+          "class": "service_critical"
+        },
+        {
+          "line": "    define_lighttpd_env",
+          "class": "service_critical"
+        },
+        {
+          "line": "    check_esm_server",
+          "class": "neutral"
+        },
+        {
+          "line": "}",
+          "class": "neutral"
+        },
+        {
+          "line": "do_start_lighttpd() {",
+          "class": "service_critical"
+        },
+        {
+          "line": "   sysevent set ${SERVICE_NAME}-errinfo",
+          "class": "neutral"
+        },
+        {
+          "line": "   sysevent set ${SERVICE_NAME}-status starting",
+          "class": "neutral"
+        },
+        {
+          "line": "   mkdir -p /var/config/esm",
+          "class": "neutral"
+        },
+        {
+          "line": "   mkdir -p /var/config/events",
+          "class": "neutral"
+        },
+        {
+          "line": "   mkdir -p /var/config/ewps",
+          "class": "neutral"
+        },
+        {
+          "line": "   ldal_passphrase=`echo $SYSCFG_ldal_wl_passphrase | sed -e 's/\\///g'`",
+          "class": "neutral"
+        },
+        {
+          "line": "   define_lighttpd_env",
+          "class": "service_critical"
+        },
+        {
+          "line": "   gen_authfile \"$SYSCFG_http_admin_user\" \"$SYSCFG_http_admin_password\" \"encoded\"",
+          "class": "neutral"
+        },
+        {
+          "line": "   gen_authfile \"ldal\" \"$ldal_passphrase\" \"cleartext\"",
+          "class": "neutral"
+        },
+        {
+          "line": "   ulog httpd status \"Blocking non-lan access to ports $($BLOCK list)\"",
+          "class": "service_critical"
+        },
+        {
+          "line": "   $BLOCK start",
+          "class": "neutral"
+        },
+        {
+          "line": "   asyncid=`sysevent get httpd_firewall_asyncid`",
+          "class": "neutral"
+        },
+        {
+          "line": "   if [ -n \"$asyncid\" ] ; then",
+          "class": "neutral"
+        },
+        {
+          "line": "        sysevent rm_async $asyncid",
+          "class": "neutral"
+        },
+        {
+          "line": "        sysevent set httpd_firewall_asyncid",
+          "class": "service_critical"
+        },
+        {
+          "line": "   fi",
+          "class": "neutral"
+        },
+        {
+          "line": "   async_id=`sysevent async firewall-status $SELF_BIN/firewall-change-handler`",
+          "class": "neutral"
+        },
+        {
+          "line": "   sysevent set httpd_firewall_asyncid \"$async_id\"",
+          "class": "service_critical"
+        },
+        {
+          "line": "   logger -t ESM $(printf \"Registering for firewall-status changes returns %s $async_id\")",
+          "class": "neutral"
+        },
+        {
+          "line": "   $BIN -f $CONF_FILE",
+          "class": "neutral"
+        },
+        {
+          "line": "   REGISTER_SERVICES=\"$SELF_BIN/register_services\"",
+          "class": "neutral"
+        },
+        {
+          "line": "   sleep 10",
+          "class": "neutral"
+        },
+        {
+          "line": "   local RETRY_DELAY=5",
+          "class": "neutral"
+        }
+      ],
+      "service_critical": [
+        {
+          "line": "source /etc/init.d/service_httpd/httpd_functions.sh",
+          "class": "service_critical"
+        },
+        {
+          "line": "append_lighttpd_common_conf() {",
+          "class": "service_critical"
+        },
+        {
+          "line": "       echo \"Lighttpd Model Base: \"$model",
+          "class": "service_critical"
+        },
+        {
+          "line": "    if [ -f $SELF_BIN/lighttpd-rainier-conf.lua ]; then",
+          "class": "service_critical"
+        },
+        {
+          "line": "        echo \"Generating Rainier lighttpd config\"",
+          "class": "service_critical"
+        },
+        {
+          "line": "        lua $SELF_BIN/lighttpd-rainier-conf.lua > /tmp/lighttpd.conf",
+          "class": "service_critical"
+        },
+        {
+          "line": "            if [ -e /etc/lighttpd.conf ]; then",
+          "class": "service_critical"
+        },
+        {
+          "line": "                cat /etc/init.d/service_httpd/lighttpd.conf | sed $EXPRESS > /tmp/lighttpd-tmp",
+          "class": "service_critical"
+        },
+        {
+          "line": "                    cat /tmp/lighttpd-tmp | sed 's/HNAP_REGEX/\\|HNAP/g' > /tmp/lighttpd-tmp2",
+          "class": "service_critical"
+        },
+        {
+          "line": "                    rm -f /tmp/lighttpd-tmp",
+          "class": "service_critical"
+        },
+        {
+          "line": "                cat /tmp/lighttpd-tmp2 | sed $MODEL_BASE > /tmp/lighttpd.conf",
+          "class": "service_critical"
+        },
+        {
+          "line": "                rm -f /tmp/lighttpd-tmp2",
+          "class": "service_critical"
+        },
+        {
+          "line": "append_lighttpd_setupldal_conf() {",
+          "class": "service_critical"
+        },
+        {
+          "line": "   cat $SELF_HOME/service_setupldal/lighttpd_setupldal_conf >> $CONF_FILE",
+          "class": "service_critical"
+        },
+        {
+          "line": "append_lighttpd_lsdp_conf() {",
+          "class": "service_critical"
+        },
+        {
+          "line": "   cat $SELF_HOME/service_lsdp/lighttpd_lsdp_conf >> $CONF_FILE",
+          "class": "service_critical"
+        },
+        {
+          "line": "define_lighttpd_env() {",
+          "class": "service_critical"
+        },
+        {
+          "line": "prepare_lighttpd() {",
+          "class": "service_critical"
+        },
+        {
+          "line": "   define_lighttpd_env",
+          "class": "service_critical"
+        },
+        {
+          "line": "   append_lighttpd_common_conf $CONF_FILE",
+          "class": "service_critical"
+        },
+        {
+          "line": "       append_lighttpd_lsdp_conf $CONF_FILE",
+          "class": "service_critical"
+        },
+        {
+          "line": "       append_lighttpd_setupldal_conf $CONF_FILE",
+          "class": "service_critical"
+        },
+        {
+          "line": "do_status_lighttpd() {",
+          "class": "service_critical"
+        },
+        {
+          "line": "    define_lighttpd_env",
+          "class": "service_critical"
+        },
+        {
+          "line": "do_start_lighttpd() {",
+          "class": "service_critical"
+        },
+        {
+          "line": "   define_lighttpd_env",
+          "class": "service_critical"
+        },
+        {
+          "line": "   ulog httpd status \"Blocking non-lan access to ports $($BLOCK list)\"",
+          "class": "service_critical"
+        },
+        {
+          "line": "        sysevent set httpd_firewall_asyncid",
+          "class": "service_critical"
+        },
+        {
+          "line": "   sysevent set httpd_firewall_asyncid \"$async_id\"",
+          "class": "service_critical"
+        }
+      ],
+      "suppression_manifest": [],
+      "notes": "Deterministic classification; service_critical takes precedence over hardware.",
+      "minimal_startup_plan": {
+        "schema": "mango-startup-plan/1",
+        "service_script": "etc/init.d/service_httpd.sh",
+        "script": "#!/bin/sh\n# Mango minimal startup plan (heuristic, not executed directly)\n# source: etc/init.d/service_httpd.sh\nexport LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/sbin/tr069\nsource /etc/init.d/ulog_functions.sh\nsource /etc/init.d/event_handler_functions.sh\nsource /etc/init.d/service_httpd/httpd_functions.sh\nsource /etc/init.d/syscfg_api.sh\nSERVICE_NAME=\"httpd\"\nSELF_NAME=\"`basename $0`\"\nSELF_HOME=\"$(dirname $(readlink -f $0))\"\nSELF_BIN=$SELF_HOME/service_httpd\nBLOCK=$SELF_BIN/block-interfaces\nPASSWORD_FILE=/tmp/.htpasswd\nPMON=/etc/init.d/pmon.sh\nappend_lighttpd_common_conf() {\n   CONF_FILE=$1\n   model=\"`syscfg get device::model_base`\"\n   if [ -z $model ] ; then\n       model=\"`syscfg get device::modelNumber`\"\n   fi\n   if [ -z $model ] ; then\n       echo \"WARN: Model base was empty\"\n   else\n       echo \"Lighttpd Model Base: \"$model\n   fi\n    if [ -f $SELF_BIN/lighttpd-rainier-conf.lua ]; then\n        echo \"Generating Rainier lighttpd config\"\n        lua $SELF_BIN/lighttpd-rainier-conf.lua > /tmp/lighttpd.conf\n    else\n            echo \"Initializing WebUI 1.0\"\n            if [ -e /etc/lighttpd.conf ]; then\n                IPADDR=$(ifconfig br0 | grep -o \"inet addr:[0-9\\.]*\" | grep -o \"\\([0-9]\\{1,3\\}\\.\\)\\{3\\}\" | sed 's/\\./\\\\\\\\\\./g')\n                EXPRESS=\"s/IPLOCAL/\"$IPADDR\"/g\"\n                cat /etc/init.d/service_httpd/lighttpd.conf | sed $EXPRESS > /tmp/lighttpd-tmp\n                if [ -e /www/HNAP1/index.* ]; then\n                    cat /tmp/lighttpd-tmp | sed 's/HNAP_REGEX/\\|HNAP/g' > /tmp/lighttpd-tmp2\n                    rm -f /tmp/lighttpd-tmp\n                fi\n                MODEL_BASE=\"s/#MODEL_BASE#/\"$model\"/g\"\n                cat /tmp/lighttpd-tmp2 | sed $MODEL_BASE > /tmp/lighttpd.conf\n                rm -f /tmp/lighttpd-tmp2\n            fi\n    fi\n}\nappend_lighttpd_setupldal_conf() {\n   CONF_FILE=$1\n   cat $SELF_HOME/service_setupldal/lighttpd_setupldal_conf >> $CONF_FILE\n}\nappend_lighttpd_lsdp_conf() {\n   CONF_FILE=$1\n   cat $SELF_HOME/service_lsdp/lighttpd_lsdp_conf >> $CONF_FILE\n}\ndefine_lighttpd_env() {\n   CONF_FILE=/etc/lighttpd.conf\n   PID_FILE=/var/run/lighttpd.pid\n   BIN=lighttpd\n}\nprepare_lighttpd() {\n   define_lighttpd_env\n   echo \"\" > $CONF_FILE\n   append_lighttpd_common_conf $CONF_FILE\n   if [ -f /www/lsdp/index.fcgi ]; then\n       append_lighttpd_lsdp_conf $CONF_FILE\n   fi\n   if [ -f /www/association/association.fcgi ]; then\n       append_lighttpd_setupldal_conf $CONF_FILE\n   fi\n    CONFIGDIR=\"/tmp/var/config\"\n    LICENSEDIR=\"${CONFIGDIR}/license\"\n    OLDLICENSEDIR=\"${CONFIGDIR}/licenses\"\n    BOOTPART=`syscfg get fwup_boot_part`\n    DEFAULTLICENSE=\"FW_LICENSE_default.pdf.gz\"\n    if [ -e \"${OLDLICENSEDIR}\" ]; then\n        rm -rf ${OLDLICENSEDIR}\n    fi\n    if [ ! -e \"${LICENSEDIR}\" ]; then\n        echo \"Creating ${LICENSEDIR}\"\n        mkdir -p ${LICENSEDIR}\n    fi\n    if [ -e \"${LICENSEDIR}/primary\" ]; then\n        PRIMARYLICENSE=`cat ${LICENSEDIR}/primary`\n    else\n        PRIMARYLICENSE=\n    fi\n    if [ -e \"${LICENSEDIR}/alternate\" ]; then\n        ALTERNATELICENSE=`cat ${LICENSEDIR}/alternate`\n    else\n        ALTERNATELICENSE=\n    fi\n    syscfg unset license_url\n    if [ \"${BOOTPART}\" = \"1\" ]\n    then\n        if [ -z ${PRIMARYLICENSE} ]\n        then\n            cp /etc/${DEFAULTLICENSE} ${LICENSEDIR}/fw_license.pdf.gz\n        elif [ -e \"${LICENSEDIR}/${PRIMARYLICENSE}.gz\" ]\n        then\n            syscfg set license_url ${PRIMARYLICENSE}.gz\n        fi\n    else\n        if [ -z ${ALTERNATELICENSE} ]\n        then\n            cp /etc/${DEFAULTLICENSE} ${LICENSEDIR}/fw_license.pdf.gz\n        elif [ -e \"${LICENSEDIR}/${ALTERNATELICENSE}.gz\" ]\n        then\n            syscfg set license_url ${ALTERNATELICENSE}.gz\n        fi\n    fi\n   wwwconf=\"`syscfg get www_conf_dir`\";\n   if [ ! -z wwwconf ]; then\n       echo \"Build temporary www configuration directory: \"$wwwconf\n    if [ ! -e $wwwconf ]; then\n        mkdir -p $wwwconf\n        ln -s $wwwconf /www/conf\n       fi\n   fi\n}\ncheck_esm_server() {\n    pgrep -x $BIN  > /dev/null 2>&1\n}\ndo_status_lighttpd() {\n    define_lighttpd_env\n    check_esm_server\n}\ndo_start_lighttpd() {\n   sysevent set ${SERVICE_NAME}-errinfo\n   sysevent set ${SERVICE_NAME}-status starting\n   mkdir -p /var/config/esm\n   mkdir -p /var/config/events\n   mkdir -p /var/config/ewps\n   ldal_passphrase=`echo $SYSCFG_ldal_wl_passphrase | sed -e 's/\\///g'`\n   define_lighttpd_env\n   gen_authfile \"$SYSCFG_http_admin_user\" \"$SYSCFG_http_admin_password\" \"encoded\"\n   gen_authfile \"ldal\" \"$ldal_passphrase\" \"cleartext\"\n   ulog httpd status \"Blocking non-lan access to ports $($BLOCK list)\"\n   $BLOCK start\n   asyncid=`sysevent get httpd_firewall_asyncid`\n   if [ -n \"$asyncid\" ] ; then\n        sysevent rm_async $asyncid\n        sysevent set httpd_firewall_asyncid\n   fi\n   async_id=`sysevent async firewall-status $SELF_BIN/firewall-change-handler`\n   sysevent set httpd_firewall_asyncid \"$async_id\"\n   logger -t ESM $(printf \"Registering for firewall-status changes returns %s $async_id\")\n   $BIN -f $CONF_FILE\n   REGISTER_SERVICES=\"$SELF_BIN/register_services\"\n   sleep 10\n   local RETRY_DELAY=5\n",
+        "kept_lines": 146,
+        "suppressed_lines": 0,
+        "suppression_manifest": [],
+        "execute": false,
+        "note": "Heuristic plan for AdapterComposer/AutoRepairLoop; hardware lines are suppressed and may be restored during repair."
+      },
+      "minimal_startup_script": "#!/bin/sh\n# Mango minimal startup plan (heuristic, not executed directly)\n# source: etc/init.d/service_httpd.sh\nexport LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/sbin/tr069\nsource /etc/init.d/ulog_functions.sh\nsource /etc/init.d/event_handler_functions.sh\nsource /etc/init.d/service_httpd/httpd_functions.sh\nsource /etc/init.d/syscfg_api.sh\nSERVICE_NAME=\"httpd\"\nSELF_NAME=\"`basename $0`\"\nSELF_HOME=\"$(dirname $(readlink -f $0))\"\nSELF_BIN=$SELF_HOME/service_httpd\nBLOCK=$SELF_BIN/block-interfaces\nPASSWORD_FILE=/tmp/.htpasswd\nPMON=/etc/init.d/pmon.sh\nappend_lighttpd_common_conf() {\n   CONF_FILE=$1\n   model=\"`syscfg get device::model_base`\"\n   if [ -z $model ] ; then\n       model=\"`syscfg get device::modelNumber`\"\n   fi\n   if [ -z $model ] ; then\n       echo \"WARN: Model base was empty\"\n   else\n       echo \"Lighttpd Model Base: \"$model\n   fi\n    if [ -f $SELF_BIN/lighttpd-rainier-conf.lua ]; then\n        echo \"Generating Rainier lighttpd config\"\n        lua $SELF_BIN/lighttpd-rainier-conf.lua > /tmp/lighttpd.conf\n    else\n            echo \"Initializing WebUI 1.0\"\n            if [ -e /etc/lighttpd.conf ]; then\n                IPADDR=$(ifconfig br0 | grep -o \"inet addr:[0-9\\.]*\" | grep -o \"\\([0-9]\\{1,3\\}\\.\\)\\{3\\}\" | sed 's/\\./\\\\\\\\\\./g')\n                EXPRESS=\"s/IPLOCAL/\"$IPADDR\"/g\"\n                cat /etc/init.d/service_httpd/lighttpd.conf | sed $EXPRESS > /tmp/lighttpd-tmp\n                if [ -e /www/HNAP1/index.* ]; then\n                    cat /tmp/lighttpd-tmp | sed 's/HNAP_REGEX/\\|HNAP/g' > /tmp/lighttpd-tmp2\n                    rm -f /tmp/lighttpd-tmp\n                fi\n                MODEL_BASE=\"s/#MODEL_BASE#/\"$model\"/g\"\n                cat /tmp/lighttpd-tmp2 | sed $MODEL_BASE > /tmp/lighttpd.conf\n                rm -f /tmp/lighttpd-tmp2\n            fi\n    fi\n}\nappend_lighttpd_setupldal_conf() {\n   CONF_FILE=$1\n   cat $SELF_HOME/service_setupldal/lighttpd_setupldal_conf >> $CONF_FILE\n}\nappend_lighttpd_lsdp_conf() {\n   CONF_FILE=$1\n   cat $SELF_HOME/service_lsdp/lighttpd_lsdp_conf >> $CONF_FILE\n}\ndefine_lighttpd_env() {\n   CONF_FILE=/etc/lighttpd.conf\n   PID_FILE=/var/run/lighttpd.pid\n   BIN=lighttpd\n}\nprepare_lighttpd() {\n   define_lighttpd_env\n   echo \"\" > $CONF_FILE\n   append_lighttpd_common_conf $CONF_FILE\n   if [ -f /www/lsdp/index.fcgi ]; then\n       append_lighttpd_lsdp_conf $CONF_FILE\n   fi\n   if [ -f /www/association/association.fcgi ]; then\n       append_lighttpd_setupldal_conf $CONF_FILE\n   fi\n    CONFIGDIR=\"/tmp/var/config\"\n    LICENSEDIR=\"${CONFIGDIR}/license\"\n    OLDLICENSEDIR=\"${CONFIGDIR}/licenses\"\n    BOOTPART=`syscfg get fwup_boot_part`\n    DEFAULTLICENSE=\"FW_LICENSE_default.pdf.gz\"\n    if [ -e \"${OLDLICENSEDIR}\" ]; then\n        rm -rf ${OLDLICENSEDIR}\n    fi\n    if [ ! -e \"${LICENSEDIR}\" ]; then\n        echo \"Creating ${LICENSEDIR}\"\n        mkdir -p ${LICENSEDIR}\n    fi\n    if [ -e \"${LICENSEDIR}/primary\" ]; then\n        PRIMARYLICENSE=`cat ${LICENSEDIR}/primary`\n    else\n        PRIMARYLICENSE=\n    fi\n    if [ -e \"${LICENSEDIR}/alternate\" ]; then\n        ALTERNATELICENSE=`cat ${LICENSEDIR}/alternate`\n    else\n        ALTERNATELICENSE=\n    fi\n    syscfg unset license_url\n    if [ \"${BOOTPART}\" = \"1\" ]\n    then\n        if [ -z ${PRIMARYLICENSE} ]\n        then\n            cp /etc/${DEFAULTLICENSE} ${LICENSEDIR}/fw_license.pdf.gz\n        elif [ -e \"${LICENSEDIR}/${PRIMARYLICENSE}.gz\" ]\n        then\n            syscfg set license_url ${PRIMARYLICENSE}.gz\n        fi\n    else\n        if [ -z ${ALTERNATELICENSE} ]\n        then\n            cp /etc/${DEFAULTLICENSE} ${LICENSEDIR}/fw_license.pdf.gz\n        elif [ -e \"${LICENSEDIR}/${ALTERNATELICENSE}.gz\" ]\n        then\n            syscfg set license_url ${ALTERNATELICENSE}.gz\n        fi\n    fi\n   wwwconf=\"`syscfg get www_conf_dir`\";\n   if [ ! -z wwwconf ]; then\n       echo \"Build temporary www configuration directory: \"$wwwconf\n    if [ ! -e $wwwconf ]; then\n        mkdir -p $wwwconf\n        ln -s $wwwconf /www/conf\n       fi\n   fi\n}\ncheck_esm_server() {\n    pgrep -x $BIN  > /dev/null 2>&1\n}\ndo_status_lighttpd() {\n    define_lighttpd_env\n    check_esm_server\n}\ndo_start_lighttpd() {\n   sysevent set ${SERVICE_NAME}-errinfo\n   sysevent set ${SERVICE_NAME}-status starting\n   mkdir -p /var/config/esm\n   mkdir -p /var/config/events\n   mkdir -p /var/config/ewps\n   ldal_passphrase=`echo $SYSCFG_ldal_wl_passphrase | sed -e 's/\\///g'`\n   define_lighttpd_env\n   gen_authfile \"$SYSCFG_http_admin_user\" \"$SYSCFG_http_admin_password\" \"encoded\"\n   gen_authfile \"ldal\" \"$ldal_passphrase\" \"cleartext\"\n   ulog httpd status \"Blocking non-lan access to ports $($BLOCK list)\"\n   $BLOCK start\n   asyncid=`sysevent get httpd_firewall_asyncid`\n   if [ -n \"$asyncid\" ] ; then\n        sysevent rm_async $asyncid\n        sysevent set httpd_firewall_asyncid\n   fi\n   async_id=`sysevent async firewall-status $SELF_BIN/firewall-change-handler`\n   sysevent set httpd_firewall_asyncid \"$async_id\"\n   logger -t ESM $(printf \"Registering for firewall-status changes returns %s $async_id\")\n   $BIN -f $CONF_FILE\n   REGISTER_SERVICES=\"$SELF_BIN/register_services\"\n   sleep 10\n   local RETRY_DELAY=5\n"
+    }
+  },
+  "status": "adapter_proposed",
+  "adapter": {
+    "name": "bootstrap_lighttpd_jnap_auth",
+    "goal": "Start the main lighttpd/JNAP HTTP service on loopback with required runtime dependencies and admin auth, then reach an authenticated JNAP CheckAdminPassword3 request.",
+    "probe": [
+      {
+        "name": "wait_lighttpd_8085",
+        "kind": "wait_port",
+        "args": {
+          "port": 8085,
+          "host": "127.0.0.1"
+        }
+      },
+      {
+        "name": "jnap_check_admin_password3",
+        "kind": "http_request",
+        "args": {
+          "method": "POST",
+          "path": "/JNAP/",
+          "port": 8085,
+          "host": "127.0.0.1",
+          "headers": {
+            "X-JNAP-ACTION": "http://linksys.com/jnap/core/CheckAdminPassword3",
+            "X-JNAP-Authorization": "Basic YWRtaW46YWRtaW4=",
+            "Authorization": "Basic YWRtaW46YWRtaW4="
+          },
+          "body": "{\"adminPassword\":\"admin\"}",
+          "auth": "admin:admin"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "bootstrap_lighttpd_jnap_auth",
+        "description": "Install ARM qemu, prepare JNAP library path and runtime directories, seed syscfg admin credentials, clear admin lock state, start syseventd and lighttpd on 127.0.0.1:8085, then issue an authenticated JNAP CheckAdminPassword3 request.",
+        "preconditions": [
+          "Rootfs contains /usr/sbin/lighttpd and /usr/sbin/jnap.",
+          "Host provides /usr/bin/qemu-arm-static for ARM-32-little-endian execution.",
+          "syscfg defaults are available at /etc/system_defaults."
+        ],
+        "effect": "lighttpd is listening on 127.0.0.1:8085 and the JNAP CheckAdminPassword3 endpoint is reachable with admin:admin authentication.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/usr/sbin/tr069"
+            }
+          },
+          {
+            "kind": "symlink_glob",
+            "args": {
+              "glob": "/lib/libjnap_*.so",
+              "dest_dir": "/usr/sbin/tr069"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var/log"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var/tmp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var/config/ipa"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/ipa"
+            }
+          },
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "/tmp/linksys_min.conf",
+              "text": "server.modules = ( \"mod_cgi\", \"mod_alias\", \"mod_setenv\" )\nserver.document-root = \"/www\"\nserver.port = 8085\nserver.bind = \"127.0.0.1\"\nalias.url = ( \"/JNAP/\" => \"/www/JNAP/\" )\ncgi.assign = ( \"/JNAP/\" => \"\" )\nsetenv.add-environment = ( \"JNAP_CGI_MODULES_PATH\" => \"/JNAP/modules/lan\", \"LD_LIBRARY_PATH\" => \"/usr/sbin/tr069\" )\n"
+            }
+          },
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "/tmp/linksys_unlock.lua",
+              "text": "local function run(cmd) os.execute(cmd) end\nrun(\"/sbin/syscfg set admin_password::failed_attempts 0\")\nrun(\"/sbin/syscfg set admin_password::failed_limit 10\")\nrun(\"/sbin/syscfg commit\")\n"
+            }
+          },
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/sbin/syscfg_create",
+                "-f",
+                "/etc/system_defaults"
+              ]
+            }
+          },
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/sbin/syscfg",
+                "set",
+                "http_admin_user",
+                "admin"
+              ]
+            }
+          },
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/sbin/syscfg",
+                "set",
+                "http_admin_password",
+                "$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA"
+              ]
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/syseventd"
+              ]
+            }
+          },
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/usr/bin/lua",
+                "/tmp/linksys_unlock.lua"
+              ]
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/lighttpd",
+                "-D",
+                "-f",
+                "/tmp/linksys_min.conf"
+              ],
+              "env": {
+                "LD_LIBRARY_PATH": "/usr/sbin/tr069"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 8085,
+              "host": "127.0.0.1"
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/JNAP/",
+              "port": 8085,
+              "host": "127.0.0.1",
+              "headers": {
+                "X-JNAP-ACTION": "http://linksys.com/jnap/core/CheckAdminPassword3",
+                "X-JNAP-Authorization": "Basic YWRtaW46YWRtaW4=",
+                "Authorization": "Basic YWRtaW46YWRtaW4="
+              },
+              "body": "{\"adminPassword\":\"admin\"}",
+              "auth": "admin:admin"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/lighttpd",
+          "usr/sbin/jnap",
+          "usr/local/lib/lua/5.1/setup.lua",
+          "lib/libhdk.so",
+          "etc/system_defaults",
+          "etc/init.d/service_httpd.sh",
+          "etc/init.d/service_httpd/httpd_functions.sh",
+          "www/ui/local/static/js/login.js"
+        ]
+      }
+    ],
+    "other": {}
+  },
+  "warnings": [],
+  "accepted": true
+}

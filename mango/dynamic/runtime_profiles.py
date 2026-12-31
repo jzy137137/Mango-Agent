@@ -6,6 +6,7 @@ missing runtime preconditions instead of re-discovering them from zero.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 
@@ -97,6 +98,67 @@ def detect_runtime_profiles(root) -> list[dict]:
                 "TEW818 httpd listens on the dummy LAN address 192.168.10.1, not loopback.",
                 "The NVRAM shim is loaded through QEMU_SET_ENV=LD_PRELOAD=/lib/libnvram_shim.so.",
             ],
+        })
+    if ((root / "usr/sbin/jnap").is_file()
+            and (root / "usr/sbin/lighttpd").is_file()
+            and (root / "usr/local/lib/lua/5.1/setup.lua").is_file()
+            and (root / "lib/libhdk.so").is_file()):
+        model_name = ""
+        try:
+            defaults = (root / "etc/system_defaults").read_text(
+                encoding="utf-8", errors="replace")
+            match = re.search(r"^@device_model_name=(\S+)", defaults, re.M)
+            if match:
+                model_name = match.group(1).strip()
+        except OSError:
+            pass
+        port = 8086 if model_name == "MX6200" else 8085
+        profiles.append({
+            "id": "linksys_jnap_lighttpd",
+            "evidence": ["usr/sbin/jnap", "usr/sbin/lighttpd",
+                         "usr/local/lib/lua/5.1/setup.lua", "lib/libhdk.so"],
+            "host_assets": [
+                {"src": "/usr/bin/qemu-arm-static", "dst": "/qemu-arm-static"},
+            ],
+            "required_steps": [
+                "copy_host_file /usr/bin/qemu-arm-static -> /qemu-arm-static",
+                "mkdir /usr/sbin/tr069; symlink_glob /lib/libjnap_*.so -> /usr/sbin/tr069",
+                "mkdir /tmp/var/run /tmp/var/log /tmp/var/tmp /tmp/var/etc "
+                "/tmp/var/config/ipa /tmp/ipa",
+                f"write_text /tmp/linksys_min.conf: server.document-root=/www, "
+                f"server.port={port}, server.bind=127.0.0.1, cgi.assign /JNAP/ => '', "
+                "JNAP_CGI_MODULES_PATH=/JNAP/modules/lan, "
+                "LD_LIBRARY_PATH=/usr/sbin/tr069",
+                "chroot_exec /sbin/syscfg_create -f /etc/system_defaults",
+                "chroot_exec /sbin/syscfg set http_admin_user admin",
+                "chroot_exec /sbin/syscfg set http_admin_password <hash from "
+                "/etc/system_defaults>",
+                "chroot_exec /usr/bin/lua /tmp/linksys_unlock.lua to clear admin "
+                "lock/failed attempts and commit",
+                "start_process /sbin/syseventd",
+                "start_process /usr/sbin/lighttpd -D -f /tmp/linksys_min.conf "
+                "with env LD_LIBRARY_PATH=/usr/sbin/tr069",
+                f"wait_port host=127.0.0.1 port={port}",
+                f"http_request POST /JNAP/ host=127.0.0.1 port={port} "
+                "X-JNAP-ACTION=http://linksys.com/jnap/core/CheckAdminPassword3 "
+                'body={"adminPassword":"admin"}',
+            ],
+            "notes": [
+                "Do not start service_httpd.sh; run lighttpd -D -f <minimal config> "
+                "on loopback instead.",
+                f"Use port {port} for {model_name or 'this Linksys model'} "
+                "(MBE7000 8085, MX6200 8086).",
+                "JNAP admin auth uses admin:admin with both Authorization and "
+                "X-JNAP-Authorization headers.",
+                "MBE7000 needs no extra auth seed; MX6200 may need "
+                "admin_auth_failed_limit=5 and sysevent jnap_auth_failed_attempts=0.",
+                "Start syseventd before lighttpd and clear the admin lock via "
+                "libsysctxlua + commit.",
+                "/JNAP/ maps to /www/JNAP/index.cgi -> /usr/sbin/jnap; "
+                "service_httpd.sh and port 80 are not the minimal runtime.",
+            ],
+            "model": model_name,
+            "port": port,
         })
     try:
         from mango.dynamic.runtime_profile_learning import matching_learned_profiles

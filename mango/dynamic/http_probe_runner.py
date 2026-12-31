@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import argparse
 import base64
+import http.client
 import json
 import os
+import signal
 import shutil
 import socket
 import subprocess
@@ -21,23 +23,73 @@ import uuid
 from pathlib import Path
 
 
-def cleanup(rootfs: str, port: int, interfaces=()) -> None:
+def _rootfs_pids(rootfs: str) -> list[int]:
+    """Find processes whose chroot root is this rootfs (qemu daemons included)."""
+    root = Path(rootfs).resolve()
+    if root == Path("/"):
+        return []
+    pids = []
+    for entry in Path("/proc").glob("[0-9]*"):
+        try:
+            if (entry / "root").resolve() == root:
+                pids.append(int(entry.name))
+        except (OSError, ValueError):
+            continue
+    return sorted(pids)
+
+
+def _sysv_shm_ids() -> set[str]:
+    try:
+        text = subprocess.run(["ipcs", "-m"], capture_output=True, text=True,
+                              timeout=5).stdout
+    except Exception:
+        return set()
+    ids = set()
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[0].startswith("0x") and parts[1].isdigit():
+            ids.add(parts[1])
+    return ids
+
+
+def cleanup(rootfs: str, port: int, interfaces=(), shm_before=None) -> None:
+    for pid in _rootfs_pids(rootfs):
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+    time.sleep(0.2)
+    for pid in _rootfs_pids(rootfs):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
     subprocess.run(["fuser", "-k", f"{port}/tcp"], stdout=subprocess.DEVNULL,
                    stderr=subprocess.DEVNULL)
     for mount in ("proc", "sys"):
         subprocess.run(["umount", "-l", f"{rootfs}/{mount}"],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     shutil.rmtree(rootfs + ".snapshot", ignore_errors=True)
+    for name in ("tmp/syscfg.db", "tmp/syscfg.shmid"):
+        try:
+            os.unlink(str(Path(rootfs) / name))
+        except OSError:
+            pass
     for name in interfaces or ():
         if name:
             subprocess.run(["ip", "link", "del", str(name)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if shm_before is not None:
+        for shmid in sorted(_sysv_shm_ids() - set(shm_before)):
+            subprocess.run(["ipcrm", "-m", shmid],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.3)
 
 
 def start_server(rootfs: str, adapter: str, repo: str, timeout: float,
-                 allow_host_sources: list[str], result_path: str, interfaces=()):
-    cleanup(rootfs, 80, interfaces)
+                 allow_host_sources: list[str], result_path: str, interfaces=(),
+                 port: int = 80):
+    cleanup(rootfs, port, interfaces)
     try:
         os.unlink(result_path)
     except OSError:
@@ -102,6 +154,49 @@ def raw_request(host: str, port: int, path: str, body: str,
     }
 
 
+def jnap_request(host: str, port: int, action: str, body: str,
+                 auth: str = "", timeout: float = 8.0) -> dict:
+    """Send one JNAP action request and keep the JSON response for evidence."""
+    data = (body or "").encode("utf-8")
+    headers = {
+        "Host": f"{host}:{port}",
+        "Connection": "close",
+        "Content-Type": "application/json",
+        "Content-Length": str(len(data)),
+    }
+    if action:
+        headers["X-JNAP-ACTION"] = action
+    if auth:
+        token = base64.b64encode(auth.encode("utf-8")).decode("ascii")
+        headers["Authorization"] = f"Basic {token}"
+        headers["X-JNAP-Authorization"] = f"Basic {token}"
+    started = time.time()
+    status = None
+    out = b""
+    err = ""
+    conn = None
+    try:
+        conn = http.client.HTTPConnection(host, int(port), timeout=timeout)
+        conn.request("POST", "/JNAP/", body=data, headers=headers)
+        reply = conn.getresponse()
+        status = reply.status
+        out = reply.read(8000)
+    except Exception as exc:  # noqa: BLE001
+        err = f"{type(exc).__name__}: {exc}"
+    finally:
+        if conn is not None:
+            conn.close()
+    text = out.decode("utf-8", "replace")
+    return {
+        "elapsed": round(time.time() - started, 2),
+        "status": status,
+        "bytes": len(out),
+        "body": text[:4000],
+        "first": ((f"HTTP {status}\n" if status else "") + text[:400]),
+        "error": err,
+    }
+
+
 def resolve_marker(rootfs: str, marker: str) -> str:
     if marker.startswith(rootfs.rstrip("/") + "/") or marker == rootfs.rstrip("/"):
         return marker
@@ -144,15 +239,16 @@ def main(argv=None) -> int:
         item = {"name": name, "path": case.get("path"), "method": case.get("method", "POST"),
                 "body": case.get("body", ""), "markers": case.get("markers") or []}
         result_path = f"/tmp/mango-http-probe-adapter-{uuid.uuid4().hex}.json"
+        shm_before = _sysv_shm_ids()
         server, logs, proc = start_server(
             rootfs, args.adapter, args.repo, args.adapter_timeout,
-            args.allow_host_source, result_path, interfaces)
+            args.allow_host_source, result_path, interfaces, port=args.port)
         item["server_status"] = server.get("status")
         if server.get("status") != "accepted":
             item["error"] = "server not accepted"
             item["server_result"] = str(server)[:2000]
             results.append(item)
-            cleanup(rootfs, args.port, interfaces)
+            cleanup(rootfs, args.port, interfaces, shm_before=shm_before)
             continue
         try:
             item["health_before"] = raw_request(args.host, args.port, "/", "", "GET",
@@ -189,6 +285,14 @@ def main(argv=None) -> int:
                             sock.close()
                         except OSError:
                             pass
+            elif kind == "jnap":
+                action = case.get("action") or ""
+                item.update({"kind": "jnap", "action": action})
+                item["response"] = jnap_request(
+                    args.host, args.port, action, item["body"], args.auth, args.timeout)
+                time.sleep(0.8)
+                item["health_after"] = raw_request(
+                    args.host, args.port, "/", "", "GET", args.auth, args.timeout)
             elif kind == "raw_http":
                 raw_text = case.get("raw_request") or ""
                 raw_bytes = raw_text.encode("latin-1", "replace")
@@ -236,7 +340,7 @@ def main(argv=None) -> int:
                     pass
             item["process_logs"] = "\n---\n".join(log_texts)[-4000:]
         finally:
-            cleanup(rootfs, args.port, interfaces)
+            cleanup(rootfs, args.port, interfaces, shm_before=shm_before)
         results.append(item)
         try:
             os.unlink(result_path)

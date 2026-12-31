@@ -97,6 +97,8 @@ TEW818 新固件缺口测试与补齐后的阻塞型 DoS 闭环见
 [`docs/2026-12-31-TEW818-Autopilot-Gap-Test.md`](docs/2026-12-31-TEW818-Autopilot-Gap-Test.md)。
 Linksys MBE7000/MX6200 的 JNAP/Lua 缺口测试见
 [`docs/2026-12-31-Linksys-Autopilot-Gap-Test.md`](docs/2026-12-31-Linksys-Autopilot-Gap-Test.md)。
+补齐 JNAP 映射、Lua Study、probe/runner 与 API 自动发现 adapter 后的闭环结果见
+[`docs/2026-12-31-Linksys-JNAP-Autopilot-Pass.md`](docs/2026-12-31-Linksys-JNAP-Autopilot-Pass.md)。
 
 ## 本地工具插件
 

@@ -1,0 +1,453 @@
+{
+  "schema": "mango-new-firmware-pipeline/1",
+  "mode": "ssh",
+  "stage": "adapter_accepted",
+  "status": "accepted",
+  "accepted_adapter": {
+    "name": "bootstrap_lighttpd_jnap_auth",
+    "goal": "Start the main lighttpd/JNAP HTTP service on loopback with required runtime dependencies and admin auth, then reach an authenticated JNAP CheckAdminPassword3 request.",
+    "probe": [
+      {
+        "name": "wait_lighttpd_8085",
+        "kind": "wait_port",
+        "args": {
+          "port": 8085,
+          "host": "127.0.0.1"
+        }
+      },
+      {
+        "name": "jnap_check_admin_password3",
+        "kind": "http_request",
+        "args": {
+          "method": "POST",
+          "path": "/JNAP/",
+          "port": 8085,
+          "host": "127.0.0.1",
+          "headers": {
+            "X-JNAP-ACTION": "http://linksys.com/jnap/core/CheckAdminPassword3",
+            "X-JNAP-Authorization": "Basic YWRtaW46YWRtaW4=",
+            "Authorization": "Basic YWRtaW46YWRtaW4="
+          },
+          "body": "{\"adminPassword\":\"admin\"}",
+          "auth": "admin:admin"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "bootstrap_lighttpd_jnap_auth",
+        "description": "Install ARM qemu, prepare JNAP library path and runtime directories, seed syscfg admin credentials, clear admin lock state, start syseventd and lighttpd on 127.0.0.1:8085 with /JNAP/ mapped to /www/JNAP/index.cgi, then issue an authenticated JNAP CheckAdminPassword3 request.",
+        "preconditions": [
+          "Rootfs contains /usr/sbin/lighttpd and /usr/sbin/jnap.",
+          "Host provides /usr/bin/qemu-arm-static for ARM-32-little-endian execution.",
+          "syscfg defaults are available at /etc/system_defaults."
+        ],
+        "effect": "lighttpd is listening on 127.0.0.1:8085 and the JNAP CheckAdminPassword3 endpoint is reachable with admin:admin authentication.",
+        "steps": [
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-arm-static",
+              "dst": "/qemu-arm-static"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/usr/sbin/tr069"
+            }
+          },
+          {
+            "kind": "symlink_glob",
+            "args": {
+              "glob": "/lib/libjnap_*.so",
+              "dest_dir": "/usr/sbin/tr069"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var/log"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var/tmp"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/var/config/ipa"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp/ipa"
+            }
+          },
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "/tmp/linksys_min.conf",
+              "text": "server.modules = ( \"mod_cgi\", \"mod_alias\", \"mod_setenv\" )\nserver.document-root = \"/www\"\nserver.port = 8085\nserver.bind = \"127.0.0.1\"\nalias.url = ( \"/JNAP/\" => \"/www/JNAP/index.cgi\" )\ncgi.assign = ( \"/www/JNAP/index.cgi\" => \"\" )\nsetenv.add-environment = ( \"JNAP_CGI_MODULES_PATH\" => \"/JNAP/modules/lan\", \"LD_LIBRARY_PATH\" => \"/usr/sbin/tr069\" )\n"
+            }
+          },
+          {
+            "kind": "write_text",
+            "args": {
+              "path": "/tmp/linksys_unlock.lua",
+              "text": "local function run(cmd) os.execute(cmd) end\nrun(\"/sbin/syscfg set admin_password::failed_attempts 0\")\nrun(\"/sbin/syscfg set admin_password::failed_limit 10\")\nrun(\"/sbin/syscfg commit\")\n"
+            }
+          },
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/sbin/syscfg_create",
+                "-f",
+                "/etc/system_defaults"
+              ]
+            }
+          },
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/sbin/syscfg",
+                "set",
+                "http_admin_user",
+                "admin"
+              ]
+            }
+          },
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/sbin/syscfg",
+                "set",
+                "http_admin_password",
+                "$5$jLtbrs217qUHX1kp$/W7WTVvXNiAigOkvPwKV26EjVq3qIqrnU0NmtAorEnA"
+              ]
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/sbin/syseventd"
+              ]
+            }
+          },
+          {
+            "kind": "chroot_exec",
+            "args": {
+              "argv": [
+                "/usr/bin/lua",
+                "/tmp/linksys_unlock.lua"
+              ]
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/usr/sbin/lighttpd",
+                "-D",
+                "-f",
+                "/tmp/linksys_min.conf"
+              ],
+              "env": {
+                "LD_LIBRARY_PATH": "/usr/sbin/tr069"
+              }
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 8085,
+              "host": "127.0.0.1"
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "POST",
+              "path": "/JNAP/",
+              "port": 8085,
+              "host": "127.0.0.1",
+              "headers": {
+                "X-JNAP-ACTION": "http://linksys.com/jnap/core/CheckAdminPassword3",
+                "X-JNAP-Authorization": "Basic YWRtaW46YWRtaW4=",
+                "Authorization": "Basic YWRtaW46YWRtaW4="
+              },
+              "body": "{\"adminPassword\":\"admin\"}",
+              "auth": "admin:admin"
+            }
+          }
+        ],
+        "evidence": [
+          "usr/sbin/lighttpd",
+          "usr/sbin/jnap",
+          "usr/local/lib/lua/5.1/setup.lua",
+          "lib/libhdk.so",
+          "etc/system_defaults",
+          "etc/init.d/service_httpd.sh",
+          "etc/init.d/service_httpd/httpd_functions.sh",
+          "www/ui/local/static/js/login.js"
+        ]
+      }
+    ],
+    "other": {
+      "acceptance": [
+        {
+          "kind": "http_last_status",
+          "status": 200
+        }
+      ]
+    },
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      }
+    ]
+  },
+  "accepted_adapter_path": "D:\\chatgpt\\mango-agent\\runs\\autopilot-linksys-jnap-api-v2\\adapter-discovery\\accepted-adapter.json",
+  "runtime_repair": {
+    "status": "accepted",
+    "rounds": 2,
+    "elapsed_s": 53.7
+  },
+  "init_runtime_probe": {
+    "schema": "mango-init-runtime/1",
+    "status": "observed",
+    "mode": "inittab",
+    "source": "inittab:sysinit",
+    "warnings": [],
+    "started_steps": 1,
+    "failed_steps": 0,
+    "cleanup": "terminated",
+    "elapsed_s": 25.2,
+    "steps": [
+      {
+        "index": 0,
+        "kind": "init_command",
+        "source": "inittab:sysinit",
+        "argv": [
+          "/bin/sh",
+          "/etc/system/sysinit"
+        ],
+        "command": "/etc/system/sysinit",
+        "script": "etc/system/sysinit",
+        "executor_status": "executed",
+        "executor_error": null,
+        "direct_process": {
+          "pid": 83735,
+          "alive": true,
+          "returncode": null,
+          "log_tail": "ts reserved.\n Booting oak (firmware version 1.0.14.216607) \n*********************************************************************************\n[utopia][init] System Initialization\n[utopia][init] Creating /proc\n[utopia][init] Creating /sys\nmount: mounting none on /sys failed: Resource busy\n[utopia][init] Creating /dev\n[utopia][init] Creating /tmp\n[utopia][init] Allocating 200M for /tmp\n[utopia][init] Prepairing /dev/pts\n[utopia][init] Setting /tmp and /var permissions\n[utopia][init] Starting udev..\nmount: can't find / in /proc/mounts\nRTNETLINK answers: File exists\nRTNETLINK answers: File exists\n"
+        },
+        "new_pids": [
+          83735,
+          83866,
+          84359,
+          84364
+        ],
+        "new_listeners": []
+      }
+    ],
+    "processes": [
+      {
+        "pid": 83866,
+        "ppid": 1,
+        "state": "S",
+        "name": "udevd",
+        "target_argv": [
+          "/sbin/udevd",
+          "--daemon"
+        ],
+        "target_binary": "/sbin/udevd",
+        "binary_sha256": "791ca5787b500f7c87dac09f293169b28e40dbafd072318a06489141da1bd5d1",
+        "start_time": 1798728743.38,
+        "wchan": "do_select"
+      },
+      {
+        "pid": 84359,
+        "ppid": 1,
+        "state": "S",
+        "name": "syslogd",
+        "target_argv": [
+          "/sbin/syslogd"
+        ],
+        "target_binary": "/sbin/syslogd",
+        "binary_sha256": "546cf8992ae7ed1639b2eb7d961ab4407862dc6dc9e55eb58418585bd292acd7",
+        "start_time": 1798728744.76,
+        "wchan": "__skb_wait_for_more_packets"
+      },
+      {
+        "pid": 84364,
+        "ppid": 1,
+        "state": "S",
+        "name": "klogd",
+        "target_argv": [
+          "/sbin/klogd"
+        ],
+        "target_binary": "/sbin/klogd",
+        "binary_sha256": "546cf8992ae7ed1639b2eb7d961ab4407862dc6dc9e55eb58418585bd292acd7",
+        "start_time": 1798728744.78,
+        "wchan": "syslog_print"
+      }
+    ],
+    "listeners": [],
+    "blockers": [
+      {
+        "kind": "wait_timeout",
+        "resource": "tcp:127.0.0.1:8085",
+        "evidence": "init runtime wait not satisfied after 20.4s (41 polls)",
+        "source": "wait",
+        "layer": "runtime",
+        "tier_hint": "A",
+        "roadblock": null,
+        "requires_tier_b": false
+      }
+    ],
+    "blocker_summary": {
+      "total": 1,
+      "by_layer": {
+        "runtime": 1
+      },
+      "by_tier": {
+        "A": 1
+      },
+      "requires_tier_b": 0,
+      "by_kind": {
+        "wait_timeout": 1
+      }
+    },
+    "intervention_candidates": [],
+    "mounts": [
+      {
+        "mountpoint": "/home/vboxuser/mbe7000-api-run-rootfs/dev",
+        "fstype": "tmpfs"
+      },
+      {
+        "mountpoint": "/home/vboxuser/mbe7000-api-run-rootfs/dev/pts",
+        "fstype": "devpts"
+      },
+      {
+        "mountpoint": "/home/vboxuser/mbe7000-api-run-rootfs/proc",
+        "fstype": "proc"
+      },
+      {
+        "mountpoint": "/home/vboxuser/mbe7000-api-run-rootfs/proc",
+        "fstype": "proc"
+      },
+      {
+        "mountpoint": "/home/vboxuser/mbe7000-api-run-rootfs/sys",
+        "fstype": "sysfs"
+      },
+      {
+        "mountpoint": "/home/vboxuser/mbe7000-api-run-rootfs/tmp",
+        "fstype": "tmpfs"
+      }
+    ],
+    "summary": {
+      "process_count": 3,
+      "listener_count": 0,
+      "zombie_count": 0,
+      "blocker_count": 0,
+      "mount_count": 6
+    },
+    "mount_cleanup": [
+      {
+        "mountpoint": "/home/vboxuser/mbe7000-api-run-rootfs/dev/pts",
+        "released": true
+      },
+      {
+        "mountpoint": "/home/vboxuser/mbe7000-api-run-rootfs/dev",
+        "released": true
+      },
+      {
+        "mountpoint": "/home/vboxuser/mbe7000-api-run-rootfs/proc",
+        "released": true
+      },
+      {
+        "mountpoint": "/home/vboxuser/mbe7000-api-run-rootfs/proc",
+        "released": true
+      },
+      {
+        "mountpoint": "/home/vboxuser/mbe7000-api-run-rootfs/sys",
+        "released": true
+      },
+      {
+        "mountpoint": "/home/vboxuser/mbe7000-api-run-rootfs/tmp",
+        "released": true
+      }
+    ],
+    "snapshot": {
+      "created": true,
+      "restored": true,
+      "path": "/tmp/mango-init-snapshot-4jjt2j1k/rootfs.snapshot"
+    },
+    "wait": {
+      "schema": "mango-init-wait/1",
+      "requested": true,
+      "satisfied": false,
+      "match": "any",
+      "conditions": [
+        {
+          "kind": "port",
+          "port": 8085,
+          "host": "127.0.0.1",
+          "expected_binaries": [
+            "/sbin/syseventd",
+            "/usr/sbin/jnap",
+            "/usr/sbin/lighttpd"
+          ],
+          "fresh_listener": true,
+          "expected_binary_sha256": [
+            "306efd4c1b5c66c0458e814fb9469b2ce38367babbdfb550274bd56c312737b6",
+            "6d88fc765cc5d6bd9452689dcf7e7c3e1f4a21527fd9bfd3cccd7f695dbbe80a",
+            "bd5ad83e093004df24ba84e07dc799aea44a75796a73a985f9e915e5bbed862f"
+          ],
+          "matched_listeners": [],
+          "satisfied": false
+        }
+      ],
+      "polls": 41,
+      "elapsed_s": 20.4
+    },
+    "error": null
+  },
+  "pipeline": {
+    "discovery_status": "adapter_proposed",
+    "proposed_actions": 1,
+    "hints": 0,
+    "hints_source": null,
+    "budget": {
+      "calls": 1,
+      "total_tokens": 20689
+    },
+    "support_profile_used": false,
+    "runtime_profiles_used": 1,
+    "profile_assisted": true,
+    "auto_hints_used": false,
+    "stop_after_adapter": true
+  }
+}
