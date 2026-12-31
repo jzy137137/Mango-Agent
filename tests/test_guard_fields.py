@@ -57,6 +57,95 @@ class TestGuardFields(unittest.TestCase):
         self.assertEqual(cands[0]["startIp"], "B" * 40)
         self.assertEqual(cands[0]["endIp"], "AAAAA")
 
+    def test_websgetvar_truthy_selector_is_completed(self):
+        guard = (
+            'if ( *(_BYTE *)websGetVar(a1, (int)"done", (int)"") )\x00'
+            '{\x00v3 = (char *)websGetVar(a1, (int)"selSSID", (int)"")'
+            '\x00}\x00'
+        )
+        report = {"flow": {"chains": [{
+            "source": {"api": "websGetVar",
+                       "arguments": ["a1", '"selSSID"', '(int)""']},
+            "guard": guard}]}}
+        hints = gf.guard_field_hints({"guard": guard})
+        self.assertIn("done", hints["fields"])
+        cands = gf.field_candidates(report, "A" * 200, source_param="selSSID")
+        self.assertTrue(cands[0]["done"])
+        self.assertEqual(cands[0]["selSSID"], "A" * 200)
+
+    def test_websgetvar_atoi_selector_literals_are_completed(self):
+        guard = (
+            'Var = websGetVar(a1, (int)"wanMode", (int)"");\x00'
+            'v78 = atoi(Var);\x00'
+            'if ( v78 == 2 )\x00{\x00}\x00'
+            'if ( v78 == 3 )\x00{\x00}\x00'
+            'if ( v78 != 6 )\x00{\x00}\x00'
+        )
+        report = {"flow": {"chains": [{
+            "source": {"api": "websGetVar",
+                       "arguments": ["a1", '"pppUserName"', '(int)""']},
+            "guard": guard}]}}
+        hints = gf.guard_field_hints({"guard": guard})
+        self.assertEqual(hints["literals"].get("wanMode"), ["2", "3", "6"])
+        cands = gf.field_candidates(report, "x$(touch /tmp/x)",
+                                    source_param="pppUserName")
+        self.assertEqual([c["wanMode"] for c in cands], ["2", "3", "6"])
+        for candidate in cands:
+            self.assertEqual(candidate["pppUserName"], "x$(touch /tmp/x)")
+
+    def test_websgetvar_wizard_selector_is_completed(self):
+        guard = (
+            'if ( *(_BYTE *)websGetVar(a1, (int)"updateLogInPw_page", '
+            '(int)"") )\x00'
+            '{\x00Var = (const char *)websGetVar(a1, (int)"newpass", '
+            '(int)"");\x00}\x00'
+        )
+        hints = gf.guard_field_hints({"guard": guard})
+        self.assertIn("updateLogInPw_page", hints["fields"])
+
+    def test_source_param_is_used_without_arguments(self):
+        report = {"flow": {"chains": [{
+            "source": {"api": "websGetVar", "source_param": "newpass"},
+            "guard": ""}]}}
+        hints = gf.report_field_hints(report)
+        self.assertEqual(hints["fields"], ["newpass"])
+        cands = gf.field_candidates(report, "P", source_param="newpass")
+        self.assertEqual(cands[0]["newpass"], "P")
+
+    def test_breakpoint_truthy_selector_is_completed(self):
+        report = {
+            "flow": {
+                "chains": [{
+                    "source": {"api": "websGetVar",
+                               "source_param": "newpass"},
+                    "guard": ""}],
+                "breakpoints": [{
+                    "location": {
+                        "code": 'if ( *(_BYTE *)websGetVar(a1, '
+                                '(int)"updateLogInPw_page", (int)"") )'}}],
+            },
+        }
+        hints = gf.report_field_hints(report)
+        self.assertIn("updateLogInPw_page", hints["fields"])
+        cands = gf.field_candidates(report, "P", source_param="newpass")
+        self.assertTrue(cands[0]["updateLogInPw_page"])
+
+    def test_unresolved_atoi_selector_literals_use_source_param(self):
+        report = {"flow": {"chains": [{
+            "source": {"api": "websGetVar", "source_param": "wanMode"},
+            "guard": 'v78 = atoi(Var);\x00if ( v78 == 2 )\x00{}\x00'
+                     'if ( v78 == 3 )\x00{}\x00if ( v78 != 6 )\x00{}\x00',
+        }, {
+            "source": {"api": "websGetVar", "source_param": "pppUserName"},
+            "guard": "",
+        }]}}
+        hints = gf.report_field_hints(report)
+        self.assertEqual(hints["literals"].get("wanMode"), ["2", "3", "6"])
+        cands = gf.field_candidates(report, "P", source_param="pppUserName",
+                                    max_candidates=8)
+        self.assertEqual([c["wanMode"] for c in cands], ["2", "3", "6"])
+        self.assertTrue(all(c["pppUserName"] == "P" for c in cands))
+
 
 if __name__ == "__main__":
     unittest.main()
