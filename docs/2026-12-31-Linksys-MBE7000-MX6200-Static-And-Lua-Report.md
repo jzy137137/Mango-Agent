@@ -1,4 +1,4 @@
-# Linksys MBE7000 / MX6200 1.0.14：C 静态扫描、Lua/JNAP 候选与 CVE 对照
+# Linksys MBE7000 / MX6200 1.0.14：C 静态扫描、Lua/JNAP 候选与 JNAP 动态验证
 
 日期：2026-12-31
 目标：
@@ -9,19 +9,26 @@
 
 ## 0. 结论摘要
 
-1. **两个新目标已完成 fresh multi-scanner 与 C 源-汇候选 Study**：
+1. **两个目标已完成 fresh multi-scanner 与 C 源-汇候选 Study**：
    - MBE7000：`jnap` 2 个 candidate，`lighttpd` 2 个 candidate；均无 keep、无 queue。
    - MX6200：`jnap` 2 个 candidate，`lighttpd` 2 个 candidate；均无 keep、无 queue。
 2. **主要风险不在 native C 源-汇候选，而在 Lua/JNAP**：
    - 两个固件各扫描 185 个 Lua 文件，均得到 **22 条候选**（16 high / 6 review）；
    - 包含公开 **CVE-2026-155219** 对应的 `setup.stopBlinkingNodeLed`（`setup.lua`，`delayTimer` → `os.execute`）；
-   - 两个固件的 `libjnap_setup.so` 与 `JNAP/modules/setup_server.lua` 与 LN1400 字节级相同，延续 sibling 对比结论。
-3. **CVE 对照**：
+   - 两个固件的 `libjnap_setup.so`、`setup.lua`、`JNAP/modules/setup_server.lua` 和 `libhdk.so` 字节级相同，延续 sibling 对比结论。
+3. **JNAP 动态验证（runtime-assisted）已完成选定 action 的实测**：
+   - 两个目标均使用**原版 `usr/sbin/jnap`** 搭建 chroot + `qemu-arm-static` 最小运行时；
+   - `CheckAdminPassword3(admin)` → `OK`，`isPasswordValid=true`；
+   - `nodes/setup/StopBlinkingNodeLed` 的合法整数 `delayTimer`（0、1）→ `OK`；
+   - 字符串 `"0"` 与命令注入 payload → **`_ErrorInvalidInput`**（`Invalid string member value for element "delayTimer"`），没有进入 Lua `os.execute`；
+   - 未认证请求 → `_ErrorUnauthorized`；所有注入 marker 文件均不存在；
+   - 因此 **CVE-2026-155219 的公开字符串命令注入 PoC 在本轮 MBE7000/MX6200 1.0.14 上未复现**，HDK schema 强制 `delayTimer` 为整数。该结果不计为 dynamic RCE positive。
+   - 额外非破坏性探测：`BTSelfDisconnect`、`ClientDeauth` 正常输入可用，字符串/注入输入被 schema 拒绝；`UploadSysinfoData`、`StartWiredBlinkingNode` 注入也被拒绝；无 marker。
+4. **CVE 对照**：
    - NVD：`CVE-2026-155219` 影响 Linksys LN1400、MBE7000、MX6200 **1.0.14**，函数 `stopBlinkingNodeLed`，参数 `delayTimer`，导致 OS command injection；
-   - 该 Lua 候选在 MBE7000/MX6200 的静态扫描中存在；
-   - 但之前 LN1400 动态证据表明 HDK schema 强制 `delayTimer` 为整数，公开字符串 PoC 被 `_ErrorInvalidInput` 拦截；MBE7000/MX6200 schema 共享，因此本次**未宣称动态复现** CVE-2026-155219。
+   - 该 Lua 候选在 MBE7000/MX6200 的静态扫描中存在，但动态上被 schema 限制，未复现为 RCE；
    - NVD 还列出 MX6200 旧固件 1.0.8 的 `CVE-2024-40750`（安装阶段 Wi-Fi 密码明文），与本轮 1.0.14 测试无直接关系。
-4. **工具修复**：将 `lua_script_scan` 作为可选 `lua` 类接入 `mango.tools.multi_scanner`，并增加单元测试；合并调用示例：
+5. **工具修复**：将 `lua_script_scan` 作为可选 `lua` 类接入 `mango.tools.multi_scanner`，并增加单元测试；合并调用示例：
    ```text
    python -m mango.tools.multi_scanner --config ... --binary ... \
        --rootfs ... --classes sink,auth,credentials,lua
@@ -64,10 +71,11 @@
 - `platform.lua` `restoreFactoryDefaults`
 - `bluetooth.lua` `btSelfDisconnect`（`duration`）
 
-与 LN1400 的对照（历史证据）：
+与 LN1400 的对照（历史证据与本轮结果）：
 - 三个固件的 `libjnap_setup.so` SHA-256 相同：`87551c...`；
-- 三个固件的 `setup.lua` / `setup_server.lua` 语义相同（仅注释/日期差异）；
-- LN1400 动态测试中，`delayTimer` 字符串/字符串 payload 被 HDK schema 拒绝，仅整数可通过；因此公开 CVE-2026-155219 的字符串命令注入 PoC 在 LN1400 未复现，MBE7000/MX6200 共享相同 schema descriptor。
+- 本轮 MBE7000/MX6200 的 `setup.lua` SHA-256 均为 `6afb5797...`，`setup_server.lua` 均为 `eab05246...`；
+- LN1400 动态测试中，`delayTimer` 字符串/字符串 payload 被 HDK schema 拒绝，仅整数可通过；
+- **本轮在 MBE7000/MX6200 上用原版 `jnap` 直接复验了相同结论**（见第 4 节），不再只是 sibling 推断；
 - 这并不证明其他 Lua 候选不存在，但说明**不能仅凭 Lua source→sink 静态命中就宣称 RCE**。
 
 ## 3. CVE 对照
@@ -82,21 +90,97 @@ NVD keyword 查询：
 - 函数：`stopBlinkingNodeLed`（`setup.lua`）
 - 参数：`delayTimer`
 - 影响：OS command injection → `os.execute`
-- 本轮静态 Lua 扫描在两个目标均命中；动态复现受 schema 限制（sibling 证据），未计入 positive。
+
+本轮动态结论：
+- 静态 Lua 扫描在两个目标均命中；
+- 两个目标动态上均只接受整数 `delayTimer`，字符串/命令注入被 `_ErrorInvalidInput` 拦截；
+- **未复现公开 PoC，不计入 positive**。HDK schema 在进入 Lua 前完成类型校验，是当前 1.0.14 固件上的实际缓解点；但这不否定其他调用路径或其他固件版本的风险。
 
 `CVE-2024-40750`：
 - 影响 MX6200 1.0.8 安装阶段 Wi-Fi 密码明文传输；与 1.0.14 动态测试无直接关系。
 
-## 4. 下一步（Linksys 动态缺口）
+## 4. JNAP 动态验证（runtime-assisted）
 
-1. **JNAP 运行时**：启动 lighttpd + jnap 需要 syscfg、syseventd、syslogd、`/tmp/var`、lighttpd 配置生成、可能还要 `/usr/sbin/tr069` 库路径；MBE7000/MX6200 的动态阶段本轮未完成。
-2. **动态动作测试**：在 LDK/HDK schema 约束下测试 22 个 Lua 候选；不能绕过 schema 直接声称 RCE。
-3. **C 静态缺口**：`jnap` 的 `sub_11B3C`/`sub_11A90` 等含危险 sink 但 0 chains，需要调查反编译参数/间接调用和函数边界，避免误以为“没有候选就没有漏洞”。
-4. **工具增强**：把 Lua 候选映射到 JNAP action 路由，并将 Lua scanner 结果接入统一静态报告/动态 queue。
+### 4.1 运行时与认证
 
-## 5. 证据文件
+这是 chroot + `qemu-arm-static` 的最小运行时，不是完整固件启动：
+
+- 使用原版 `usr/sbin/jnap`、`libhdk.so`、`libjnap_*.so` 和 JNAP Lua 模块；
+- 人工构造 `/tmp/syscfg.db`、启动 `syseventd`，用最小 lighttpd 配置把 `/JNAP/` 的 CGI 指向 `/usr/sbin/jnap`；
+- 使用固件默认管理员 `admin:admin`；`CheckAdminPassword3` 验证通过；
+- 未完整启动无线/蓝牙/WAN/backhaul/云服务；`GetDeviceInfo` 的硬件字段为空，但 action registry 可用。
+
+目标二进制与共享文件：
+- MBE7000 `usr/sbin/jnap` SHA-256：`bd5ad83e093004df24ba84e07dc799aea44a75796a73a985f9e915e5bbed862f`
+- MX6200 `usr/sbin/jnap` SHA-256：`5bc910d7050ae84c2badbd7acb297601a7c193d0e1564283f1d1818b3b5eddba`
+- 两个目标 `libjnap_setup.so` SHA-256：`87551c3527fbec9aec351e9331891fbff587134190205ad8798229baf79050bc`
+- 两个目标 `lib/libhdk.so` MD5：`7f8da4ae122726786fa9465b494ddd3c`
+
+MX6200 认证 bootstrap 注意点：
+- 原版 MX6200 `jnap` 在 admin action 上会读取 `admin_auth_failed_limit` 与事件 `jnap_auth_failed_attempts`；最小运行时两者未初始化时被 `atoi` 为 0，触发 `0 <= 0` 的认证失败预检查，返回 `_ErrorUnauthorized`；
+- 显式设置 `syscfg admin_auth_failed_limit=5` 与 `sysevent set jnap_auth_failed_attempts 0` 后，MX6200 原版 `jnap` 的认证恢复正常；
+- MBE7000 的较新 `jnap` 不做该比较，因此无需额外 seed；
+- 这是最小运行时初始化差异，不是固件漏洞。完整启动步骤见 [JNAP runtime notes](evidence/2026-12-31-linksys-mbe7000-mx6200-static/jnap-runtime-notes.md)。
+
+### 4.2 CVE-2026-155219 相关 action 结果
+
+统一请求头：`X-JNAP-ACTION: http://linksys.com/jnap/<action>`，`X-JNAP-Authorization: Basic base64("admin:admin")`（同时带 `Authorization`）。
+
+| 用例 | MBE7000 | MX6200 |
+|---|---|---|
+| `core/CheckAdminPassword3`，密码 `admin` | `OK`，`isPasswordValid=true` | `OK`，`isPasswordValid=true` |
+| `nodes/setup/StopBlinkingNodeLed`，`{"delayTimer":0}` | `OK` | `OK` |
+| 同上，`{"delayTimer":1}` | `OK` | `OK` |
+| 同上，`{"delayTimer":"0"}` | `_ErrorInvalidInput`（Invalid string member value） | 同左 |
+| 同上，`{"delayTimer":"0; touch /tmp/..._pwn;"}` | `_ErrorInvalidInput` | 同左 |
+| 同上，`{"delayTimer":";id>/tmp/..._led_pwn;#"}` | `_ErrorInvalidInput` | 同左 |
+| 同上，未认证 `{"delayTimer":0}` | `_ErrorUnauthorized` | `_ErrorUnauthorized` |
+| `nodes/setup/StartBlinkingNodeLed`，带 `delayTimer` | `_ErrorInvalidInput`（unexpected member） | 同左 |
+| 注入 marker 文件 | 均不存在 | 均不存在 |
+
+结论：
+- 合法整数路径可以到达 `stopBlinkingNodeLed` 并执行正常命令；
+- 任何字符串/注入 `delayTimer` 在 HDK 反序列化阶段即被拒绝，Lua 的 `tostring(input.delayTimer)` 与 `os.execute` 未收到攻击者字符串；
+- 因此 CVE-2026-155219 的公开字符串 PoC 未复现，未计入 dynamic positive。
+
+### 4.3 额外安全候选探测
+
+在两个目标上以相同请求做了非破坏性探测：
+
+| action / 字段 | 正常输入 | 注入输入 |
+|---|---|---|
+| `nodes/bluetooth/BTSelfDisconnect` / `duration` | 整数 1 → `OK` | 字符串 → `_ErrorInvalidInput`（Invalid string member value） |
+| `wirelessap/ClientDeauth` / `macAddress` | `AA:BB:CC:DD:EE:FF` → `OK` | 带 `; touch ...` → `_ErrorInvalidInput`（deserialize macAddress 失败） |
+| `nodes/diagnostics/UploadSysinfoData` / `uploadRequestUUID` | 未测试正常路径（受 WAN 状态影响） | 带 `; touch ...` → `_ErrorInvalidInput` |
+| `nodes/setup/StartWiredBlinkingNode` / `deviceID` | 未测试正常路径（需存在匹配的待配置节点） | 带 `; touch ...` → `_ErrorInvalidInput` |
+
+两个目标均未产生 marker 文件；字符串输入同样在 schema 层被拦截。`BTSelfDisconnect`、`ClientDeauth` 等正常路径可执行，并未出现新的命令注入确认。
+
+额外带 WAN 校验的 `UploadSysinfoData` 在最小运行时通常先返回 `ErrorNoWANConnection`，因此即使 schema 通过也不能据此确认 sink 可达；本轮未伪造 WAN 状态。
+
+### 4.4 边界
+
+- 本轮只对选定 action 做了动态验证，**没有穷尽 22 个 Lua 候选**；`restoreFactoryDefaults`、`reboot` 等破坏性 action 未测试；
+- 没有真实无线/蓝牙、WAN、backhaul 或云服务，未完整执行启动脚本；
+- `GetDeviceInfo` 等输出为空字段，最小 syscfg/utstate 与真实设备启动后的状态不同；
+- 因此 Linksys 两个目标在本轮**没有动态 RCE positive**；它们是“静态候选 → 动态 schema/认证验证”的结果，不是完整动态覆盖结论。
+
+## 5. 剩余缺口与后续
+
+1. **Lua/JNAP 动态映射**：建立 Lua 候选 → JNAP action → 输入 schema 的映射；对非破坏性候选补齐动态队列，避免仅靠源码 grep 判断。
+2. **C 静态缺口**：`jnap` 的 `sub_11B3C`/`sub_11A90` 等含危险 sink 但 0 chains，需要调查反编译参数、间接调用和函数边界，避免误以为“没有候选就没有漏洞”。
+3. **带状态路径**：`UploadSysinfoData` 等依赖 WAN/master 状态的 action，需要更完整运行时或受控状态构造后重测。
+4. **工具增强**：把 Lua 候选与 JNAP action 路由/动态 queue 接入统一报告；保留 schema 拒绝与未验证的区别。
+
+## 6. 证据文件
 
 - 静态摘要：[linksys-static-summary.json](evidence/2026-12-31-linksys-mbe7000-mx6200-static/linksys-static-summary.json)
+- CVE 对照：[linksys-cve-crosscheck.json](evidence/2026-12-31-linksys-mbe7000-mx6200-static/linksys-cve-crosscheck.json)
+- JNAP 动态证据：
+  - [MBE7000 JNAP 完整证据](evidence/2026-12-31-linksys-mbe7000-mx6200-static/mbe7000-jnap-full-evidence.json)
+  - [MX6200 JNAP CVE 证据](evidence/2026-12-31-linksys-mbe7000-mx6200-static/mx6200-jnap-cve-dynamic-evidence.json)
+  - [MX6200 JNAP 额外候选](evidence/2026-12-31-linksys-mbe7000-mx6200-static/mx6200-jnap-extra-candidates.json)
+  - [JNAP 运行时与复现说明](evidence/2026-12-31-linksys-mbe7000-mx6200-static/jnap-runtime-notes.md)
 - MBE7000 multi-scan：
   - [jnap](evidence/2026-12-31-linksys-mbe7000-mx6200-static/mbe7000-multi-scan-jnap.json)
   - [lighttpd](evidence/2026-12-31-linksys-mbe7000-mx6200-static/mbe7000-multi-scan-lighttpd.json)

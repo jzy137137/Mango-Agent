@@ -48,8 +48,12 @@
         "known_cve_2026_155219_present": true
       },
       "dynamic": {
-        "status": "not_run",
-        "reason": "JNAP runtime requires syscfg/syseventd/lighttpd bootstrap and schema/auth handling; MBE7000/MX6200 Lua setup is shared with LN1400 sibling where delayTimer integer schema blocked the public string PoC (prior evidence)."
+        "status": "partial",
+        "method": "runtime-assisted chroot qemu-arm-static minimal lighttpd + syscfg + syseventd; original MBE7000 jnap binary",
+        "cve_2026_155219": "not reproduced: integer delayTimer accepted (OK); string/injection rejected by HDK schema (_ErrorInvalidInput); unauthenticated rejected; no marker files",
+        "extra_probes": "BTSelfDisconnect/ClientDeauth normal accepted; string injection rejected; UploadSysinfoData/StartWiredBlinkingNode injection rejected; no marker files",
+        "evidence": "mbe7000-jnap-full-evidence.json",
+        "limitations": "selected actions only; not all 22 Lua candidates; no full firmware boot"
       }
     },
     {
@@ -99,8 +103,15 @@
         "known_cve_2026_155219_present": true
       },
       "dynamic": {
-        "status": "not_run",
-        "reason": "JNAP runtime requires syscfg/syseventd/lighttpd bootstrap and schema/auth handling; MBE7000/MX6200 Lua setup is shared with LN1400 sibling where delayTimer integer schema blocked the public string PoC (prior evidence)."
+        "status": "partial",
+        "method": "runtime-assisted chroot qemu-arm-static minimal lighttpd + syscfg + syseventd; original MX6200 jnap binary; seeded admin_auth_failed_limit=5 and jnap_auth_failed_attempts=0 for original jnap auth precheck",
+        "cve_2026_155219": "not reproduced: integer delayTimer accepted (OK); string/injection rejected by HDK schema (_ErrorInvalidInput); unauthenticated rejected; no marker files",
+        "extra_probes": "BTSelfDisconnect/ClientDeauth normal accepted; string injection rejected; UploadSysinfoData/StartWiredBlinkingNode injection rejected; no marker files",
+        "evidence": [
+          "mx6200-jnap-cve-dynamic-evidence.json",
+          "mx6200-jnap-extra-candidates.json"
+        ],
+        "limitations": "selected actions only; not all 22 Lua candidates; no full firmware boot"
       }
     }
   ]

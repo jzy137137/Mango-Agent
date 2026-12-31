@@ -1,0 +1,44 @@
+{
+  "target": "Linksys MX6200",
+  "firmware_version": "1.0.14.216738",
+  "note": "additional safe probe of selected Lua candidates; schema/auth behavior recorded",
+  "timestamp": "2026-12-31T10:13:31+0000",
+  "requests": {
+    "BTSelfDisconnect_normal": {
+      "action": "nodes/bluetooth/BTSelfDisconnect",
+      "body": "{\n\"result\": \"OK\"\n}",
+      "status": 200
+    },
+    "BTSelfDisconnect_inject": {
+      "action": "nodes/bluetooth/BTSelfDisconnect",
+      "body": "{\n\"result\": \"_ErrorInvalidInput\",\n\"error\": \"Invalid string member value for element \\\"duration\\\"\"\n}",
+      "status": 200
+    },
+    "ClientDeauth_normal": {
+      "action": "wirelessap/ClientDeauth",
+      "body": "{\n\"result\": \"OK\"\n}",
+      "status": 200
+    },
+    "ClientDeauth_inject": {
+      "action": "wirelessap/ClientDeauth",
+      "body": "{\n\"result\": \"_ErrorInvalidInput\",\n\"error\": \"Failed to deserialize value \\\"AA:BB:CC:DD:EE:FF; touch /tmp/mx6200_deauth_pwn; #\\\" into element \\\"macAddress\\\"\"\n}",
+      "status": 200
+    },
+    "UploadSysinfoData_inject": {
+      "action": "nodes/diagnostics/UploadSysinfoData",
+      "body": "{\n\"result\": \"_ErrorInvalidInput\",\n\"error\": \"Failed to deserialize value \\\"x; touch /tmp/mx6200_sysinfo_pwn; #\\\" into element \\\"uploadRequestUUID\\\"\"\n}",
+      "status": 200
+    },
+    "StartWiredBlinkingNode_inject": {
+      "action": "nodes/setup/StartWiredBlinkingNode",
+      "body": "{\n\"result\": \"_ErrorInvalidInput\",\n\"error\": \"Failed to deserialize value \\\"X; touch /tmp/mx6200_wired_pwn; #\\\" into element \\\"deviceID\\\"\"\n}",
+      "status": 200
+    }
+  },
+  "markers": {
+    "/tmp/mx6200_bt_pwn": false,
+    "/tmp/mx6200_deauth_pwn": false,
+    "/tmp/mx6200_sysinfo_pwn": false,
+    "/tmp/mx6200_wired_pwn": false
+  }
+}
