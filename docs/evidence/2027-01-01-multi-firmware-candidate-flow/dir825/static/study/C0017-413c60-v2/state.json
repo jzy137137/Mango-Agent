@@ -1,0 +1,874 @@
+{
+  "binary": "D:\\chatgpt\\cross-fw\\dlink-dir825\\rootfs\\sbin\\httpd",
+  "binary_sha256": "6e6b2590d291be3c0cadea95e2dd82ee0b28c7e0c9802511bda970f5d97c508f",
+  "tool_calls": 58,
+  "seen": [
+    "[\"decompile\", {\"address\": \"0x413c60\"}]",
+    "[\"callers\", {\"address\": \"0x413c60\"}]",
+    "[\"xrefs\", {\"address\": \"0x413c60\"}]",
+    "[\"function_by_name\", {\"name\": \"parse_http_url_request\"}]",
+    "[\"decompile\", {\"address\": \"0x40ec78\"}]",
+    "[\"function_by_name\", {\"name\": \"_assert\"}]",
+    "[\"function_by_name\", {\"name\": \"strsep\"}]",
+    "[\"function_by_name\", {\"name\": \"fork\"}]",
+    "[\"decompile\", {\"address\": \"0x100f0ca4\"}]",
+    "[\"function_by_name\", {\"name\": \"exit\"}]",
+    "[\"decompile\", {\"address\": \"0x100f0bd4\"}]",
+    "[\"function_by_name\", {\"name\": \"wait\"}]",
+    "[\"decompile\", {\"address\": \"0x100f0cf8\"}]",
+    "[\"function_by_name\", {\"name\": \"absolute_path\"}]",
+    "[\"decompile\", {\"address\": \"0x410360\"}]",
+    "[\"function_by_name\", {\"name\": \"inet_ntoa\"}]",
+    "[\"decompile\", {\"address\": \"0x100f0c48\"}]",
+    "[\"function_by_name\", {\"name\": \"check_ip_match\"}]",
+    "[\"decompile\", {\"address\": \"0x100f0cbc\"}]",
+    "[\"function_by_name\", {\"name\": \"get_apply_config_flag\"}]",
+    "[\"decompile\", {\"address\": \"0x42651c\"}]",
+    "[\"function_by_name\", {\"name\": \"get_old_value_by_file\"}]",
+    "[\"decompile\", {\"address\": \"0x4260a8\"}]",
+    "[\"function_by_name\", {\"name\": \"fopen\"}]",
+    "[\"decompile\", {\"address\": \"0x100f0c70\"}]",
+    "[\"function_by_name\", {\"name\": \"fclose\"}]",
+    "[\"decompile\", {\"address\": \"0x100f0c4c\"}]",
+    "[\"function_by_name\", {\"name\": \"wfprintf\"}]",
+    "[\"decompile\", {\"address\": \"0x40bc1c\"}]",
+    "[\"function_by_name\", {\"name\": \"va_start\"}]",
+    "[\"function_by_name\", {\"name\": \"va_arg\"}]",
+    "[\"function_by_name\", {\"name\": \"BIO_printf\"}]",
+    "[\"decompile\", {\"address\": \"0x100f0d58\"}]",
+    "[\"function_by_name\", {\"name\": \"wfflush\"}]",
+    "[\"decompile\", {\"address\": \"0x40be88\"}]",
+    "[\"function_by_name\", {\"name\": \"fflush\"}]",
+    "[\"decompile\", {\"address\": \"0x100f0d60\"}]",
+    "[\"function_by_name\", {\"name\": \"BIO_ctrl\"}]",
+    "[\"decompile\", {\"address\": \"0x100f0d28\"}]",
+    "[\"function_by_name\", {\"name\": \"init_cgi\"}]",
+    "[\"decompile\", {\"address\": \"0x4078f8\"}]",
+    "[\"function_by_name\", {\"name\": \"hdestroy_r\"}]",
+    "[\"decompile\", {\"address\": \"0x100f0d38\"}]",
+    "[\"decompile\", {\"address\": \"0x100f0c0c\"}]",
+    "[\"function_by_name\", {\"name\": \"hcreate_r\"}]",
+    "[\"decompile\", {\"address\": \"0x100f0d64\"}]",
+    "[\"function_by_name\", {\"name\": \"strpbrk\"}]",
+    "[\"decompile\", {\"address\": \"0x100f0b88\"}]",
+    "[\"function_by_name\", {\"name\": \"set_cgi\"}]",
+    "[\"decompile\", {\"address\": \"0x40782c\"}]",
+    "[\"function_by_name\", {\"name\": \"hsearch_r\"}]",
+    "[\"decompile\", {\"address\": \"0x100f0dc0\"}]"
+  ],
+  "evidence": [
+    {
+      "id": "E0001",
+      "tool": "decompile",
+      "args": {
+        "address": "0x413c60"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.4449413,
+      "result": "/* line: 0, address: 0x413c60 */ int __fastcall sub_413C60(char *a1, FILE *a2)\n/* line: 1 */ {\n/* line: 2 */   const char *cgi; // $s1\n/* line: 3 */   char *v4; // $s0\n/* line: 4 */   const char *v5; // $s2\n/* line: 5 */   const char *v6; // $s4\n/* line: 6 */   int v7; // $s3\n/* line: 7 */   __pid_t v8; // $v1\n/* line: 8 */   const char *v9; // $v0\n/* line: 9 */   int v10; // $a3\n/* line: 10 */   int v12; // [sp+10h] [-48h]\n/* line: 11 */   int v13; // [sp+14h] [-44h]\n/* line: 12 */   int v14[11]; // [sp+20h] [-38h] BYREF\n/* line: 13 */   char v15; // [sp+4Ch] [-Ch]\n/* line: 14 */   char v16[8]; // [sp+50h] [-8h] BYREF\n/* line: 15 */ \n/* line: 16 */   parse_http_url_request(a1, (int)a2);\n/* line: 17 */   cgi = (const char *)get_cgi((int)\"html_response_page\");\n/* line: 18 */   if ( !cgi )\n/* line: 19 */     cgi = \"\";\n/* line: 20 */   v4 = (char *)get_cgi((int)\"wps_sta_enrollee_pin\");\n/* line: 21 */   if ( !v4 )\n/* line: 22 */     v4 = \"\";\n/* line: 23 */   memset(v14, 0, sizeof(v14));\n/* line: 24 */   v15 = 0;\n/* line: 25 */   v5 = (const char *)nvram_safe_get(\"wlan0_enable\");\n/* line: 26 */   v6 = (const char *)nvram_safe_get(\"wlan1_enable\");\n/* line: 27 */   push_button_result = 0;\n/* line: 28 */   v7 = 0;\n/* line: 29 */   if ( v4 )\n/* line: 30 */     enrollee = (int)v4;\n/* line: 31 */   v8 = fork();\n/* line: 32 */   if ( v8 == -1 )\n/* line: 33 */   {\n/* line: 34 */     puts(\"set_sta_enrollee_pin_cgi fork error!!\");\n/* line: 35 */     goto LABEL_11;\n/* line: 36 */   }\n/* line: 37 */   if ( !v8 )\n/* line: 38 */   {\n/* line: 39 */     close(dword_100875F4);\n/* line: 40 */     if ( !strcmp(v5, \"1\") )\n/* line: 41 */     {\n/* line: 42 */       sprintf(\n/* line: 43 */         (char *)v14,\n/* line: 44 */         \"wpatalk ath%d 'configthem pin=%s' 2>&1 > /var/tmp/WSC_ath%d_wpatalk_log &\",\n/* line: 45 */         0,\n/* line: 46 */         (const char *)enrollee,\n/* line: 47 */         0);\n/* line: 48 */       v7 = 1;\n/* line: 49 */       system((const char *)v14);\n/* line: 50 */     }\n/* line: 51 */     if ( !strcmp(v6, \"1\") )\n/* line: 52 */     {\n/* line: 53 */       sprintf(\n/* line: 54 */         (char *)v14,\n/* line: 55 */         \"wpatalk ath%d 'configthem pin=%s' 2>&1 > /var/tmp/WSC_ath%d_wpatalk_log &\",\n/* line: 56 */         v7,\n/* line: 57 */         (const char *)enrollee,\n/* line: 58 */         v7);\n/* line: 59 */       system((const char *)v14);\n/* line: 60 */     }\n/* line: 61 */ LABEL_11:\n/* line: 62 */     exit(0);\n/* line: 63 */   }\n/* line: 64 */   wait(v16);\n/* line: 65 */   v9 = absolute_path(cgi);\n/* line: 66 */   wfprintf(\n/* line: 67 */     a2,\n/* line: 68 */     \"<html><head><script>function redirect(){\\tdocument.location.href = '%s';}</script></head><script>\\tredirect();</script></html>\",\n/* line: 69 */     (int)v9,\n/* line: 70 */     v10,\n/* line: 71 */     v12,\n/* line: 72 */     v13);\n/* line: 73 */   wfflush(a2);\n/* line: 74 */   return init_cgi(0u);\n/* line: 75 */ }",
+      "ok": true,
+      "finished_at": 1798739125.493747
+    },
+    {
+      "id": "E0002",
+      "tool": "callers",
+      "args": {
+        "address": "0x413c60"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.4986427,
+      "result": [],
+      "ok": true,
+      "finished_at": 1798739125.5325654
+    },
+    {
+      "id": "E0003",
+      "tool": "xrefs",
+      "args": {
+        "address": "0x413c60"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.5335362,
+      "result": [],
+      "ok": true,
+      "finished_at": 1798739125.5482833
+    },
+    {
+      "id": "E0004",
+      "tool": "function_by_name",
+      "args": {
+        "name": "parse_http_url_request"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.5521939,
+      "result": {
+        "address": "0x40ec78",
+        "name": "parse_http_url_request",
+        "size": "0xcc"
+      },
+      "ok": true,
+      "finished_at": 1798739125.5747504
+    },
+    {
+      "id": "E0005",
+      "tool": "decompile",
+      "args": {
+        "address": "0x40ec78"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.5784018,
+      "result": "/* line: 0, address: 0x40ec78 */ char *__fastcall parse_http_url_request(char *a1, int a2)\n/* line: 1 */ {\n/* line: 2 */   char *v3; // $v1\n/* line: 3 */   char *v5; // [sp+18h] [-8h] BYREF\n/* line: 4 */ \n/* line: 5 */   if ( !a1 )\n/* line: 6 */     _assert(\"http_url\", \"core.c\", 381);\n/* line: 7 */   if ( !a2 )\n/* line: 8 */     _assert(\"http_stream\", \"core.c\", 382);\n/* line: 9 */   v5 = a1;\n/* line: 10 */   v3 = strsep(&v5, \"?\");\n/* line: 11 */   if ( !v3 )\n/* line: 12 */     return a1;\n/* line: 13 */   return v3;\n/* line: 14 */ }",
+      "ok": true,
+      "finished_at": 1798739125.6089857
+    },
+    {
+      "id": "E0006",
+      "tool": "function_by_name",
+      "args": {
+        "name": "_assert"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.6138496,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'No function found with name _assert'}",
+      "finished_at": 1798739125.632005
+    },
+    {
+      "id": "E0007",
+      "tool": "function_by_name",
+      "args": {
+        "name": "_assert"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.63593,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'No function found with name _assert'}",
+      "finished_at": 1798739125.6423662
+    },
+    {
+      "id": "E0008",
+      "tool": "function_by_name",
+      "args": {
+        "name": "strsep"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.6462636,
+      "result": {
+        "address": "0x100f0c0c",
+        "name": "strsep",
+        "size": "0x4"
+      },
+      "ok": true,
+      "finished_at": 1798739125.6592793
+    },
+    {
+      "id": "E0009",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0c0c"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.6631942,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0c0c (address: 0x100f0c0c)'}",
+      "finished_at": 1798739125.6858203
+    },
+    {
+      "id": "E0010",
+      "tool": "function_by_name",
+      "args": {
+        "name": "fork"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.6923234,
+      "result": {
+        "address": "0x100f0ca4",
+        "name": "fork",
+        "size": "0x4"
+      },
+      "ok": true,
+      "finished_at": 1798739125.7158551
+    },
+    {
+      "id": "E0011",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0ca4"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.7197623,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0ca4 (address: 0x100f0ca4)'}",
+      "finished_at": 1798739125.7439086
+    },
+    {
+      "id": "E0012",
+      "tool": "function_by_name",
+      "args": {
+        "name": "exit"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.7497787,
+      "result": {
+        "address": "0x100f0bd4",
+        "name": "exit",
+        "size": "0x4"
+      },
+      "ok": true,
+      "finished_at": 1798739125.7522638
+    },
+    {
+      "id": "E0013",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0bd4"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.7600877,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0bd4 (address: 0x100f0bd4)'}",
+      "finished_at": 1798739125.7768087
+    },
+    {
+      "id": "E0014",
+      "tool": "function_by_name",
+      "args": {
+        "name": "wait"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.7832112,
+      "result": {
+        "address": "0x100f0cf8",
+        "name": "wait",
+        "size": "0x4"
+      },
+      "ok": true,
+      "finished_at": 1798739125.7861733
+    },
+    {
+      "id": "E0015",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0cf8"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.7920308,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0cf8 (address: 0x100f0cf8)'}",
+      "finished_at": 1798739125.795537
+    },
+    {
+      "id": "E0016",
+      "tool": "function_by_name",
+      "args": {
+        "name": "absolute_path"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.8014865,
+      "result": {
+        "address": "0x410360",
+        "name": "absolute_path",
+        "size": "0x1b8"
+      },
+      "ok": true,
+      "finished_at": 1798739125.8148043
+    },
+    {
+      "id": "E0017",
+      "tool": "decompile",
+      "args": {
+        "address": "0x410360"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.8226266,
+      "result": "/* line: 0, address: 0x410360 */ const char *__fastcall absolute_path(const char *a1)\n/* line: 1 */ {\n/* line: 2 */   const char *v2; // $s4\n/* line: 3 */   int v3; // $v0\n/* line: 4 */   char *v4; // $s0\n/* line: 5 */   const char *v6; // $v0\n/* line: 6 */   const char *old_value_by_file; // $v0\n/* line: 7 */ \n/* line: 8 */   v2 = \"http://\";\n/* line: 9 */   if ( openssl_request == 1 )\n/* line: 10 */     v2 = \"https://\";\n/* line: 11 */   v4 = inet_ntoa((struct in_addr)con_info);\n/* line: 12 */   v3 = nvram_get(\"lan_ipaddr\");\n/* line: 13 */   if ( check_ip_match(v4, v3) )\n/* line: 14 */     return a1;\n/* line: 15 */   if ( get_apply_config_flag() == 1 )\n/* line: 16 */   {\n/* line: 17 */     old_value_by_file = (const char *)get_old_value_by_file(\"/var/tmp/nvram.tmp\", \"lan_ipaddr\");\n/* line: 18 */     sprintf(unk_10004840, \"%s%s%s%s\", v2, old_value_by_file, \"/\", a1);\n/* line: 19 */     return unk_10004840;\n/* line: 20 */   }\n/* line: 21 */   v6 = (const char *)nvram_get(\"lan_ipaddr\");\n/* line: 22 */   sprintf(unk_10004840, \"%s%s%s%s\", v2, v6, \"/\", a1);\n/* line: 23 */   return unk_10004840;\n/* line: 24 */ }",
+      "ok": true,
+      "finished_at": 1798739125.8509014
+    },
+    {
+      "id": "E0018",
+      "tool": "function_by_name",
+      "args": {
+        "name": "inet_ntoa"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.8612092,
+      "result": {
+        "address": "0x100f0c48",
+        "name": "inet_ntoa",
+        "size": "0x4"
+      },
+      "ok": true,
+      "finished_at": 1798739125.885101
+    },
+    {
+      "id": "E0019",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0c48"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.8946784,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0c48 (address: 0x100f0c48)'}",
+      "finished_at": 1798739125.9068968
+    },
+    {
+      "id": "E0020",
+      "tool": "function_by_name",
+      "args": {
+        "name": "check_ip_match"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.9172132,
+      "result": {
+        "address": "0x100f0cbc",
+        "name": "check_ip_match",
+        "size": "0x4"
+      },
+      "ok": true,
+      "finished_at": 1798739125.929128
+    },
+    {
+      "id": "E0021",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0cbc"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.9394886,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0cbc (address: 0x100f0cbc)'}",
+      "finished_at": 1798739125.9653509
+    },
+    {
+      "id": "E0022",
+      "tool": "function_by_name",
+      "args": {
+        "name": "get_apply_config_flag"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.9746373,
+      "result": {
+        "address": "0x42651c",
+        "name": "get_apply_config_flag",
+        "size": "0x20"
+      },
+      "ok": true,
+      "finished_at": 1798739125.9785428
+    },
+    {
+      "id": "E0023",
+      "tool": "decompile",
+      "args": {
+        "address": "0x42651c"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739125.988849,
+      "result": "/* line: 0, address: 0x42651c */ int get_apply_config_flag()\n/* line: 1 */ {\n/* line: 2 */   return apply_config_flag;\n/* line: 3 */ }",
+      "ok": true,
+      "finished_at": 1798739125.9953191
+    },
+    {
+      "id": "E0024",
+      "tool": "function_by_name",
+      "args": {
+        "name": "get_old_value_by_file"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.0077043,
+      "result": {
+        "address": "0x4260a8",
+        "name": "get_old_value_by_file",
+        "size": "0x18c"
+      },
+      "ok": true,
+      "finished_at": 1798739126.0212715
+    },
+    {
+      "id": "E0025",
+      "tool": "decompile",
+      "args": {
+        "address": "0x4260a8"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.0341418,
+      "result": "/* line: 0, address: 0x4260a8 */ void *__fastcall get_old_value_by_file(const char *a1, const char *a2)\n/* line: 1 */ {\n/* line: 2 */   FILE *v3; // $s3\n/* line: 3 */   char *v4; // $s2\n/* line: 4 */   const char *v5; // $s2\n/* line: 5 */   char *v6; // $s1\n/* line: 6 */   char v8[1024]; // [sp+18h] [-400h] BYREF\n/* line: 7 */ \n/* line: 8 */   v3 = fopen(a1, \"r\");\n/* line: 9 */   memset(v8, 0, sizeof(v8));\n/* line: 10 */   if ( !v3 )\n/* line: 11 */     return (void *)nvram_safe_get(a2);\n/* line: 12 */   if ( fgets(v8, 1024, v3) )\n/* line: 13 */   {\n/* line: 14 */     v4 = strstr(v8, a2);\n/* line: 15 */     if ( v4 )\n/* line: 16 */     {\n/* line: 17 */       v5 = &v4[strlen(a2) + 1];\n/* line: 18 */       v6 = strchr(v5, 38);\n/* line: 19 */       memset(&unk_10084AA0, 0, 0x400u);\n/* line: 20 */       memcpy(&unk_10084AA0, v5, v6 - v5);\n/* line: 21 */     }\n/* line: 22 */   }\n/* line: 23 */   fclose(v3);\n/* line: 24 */   return &unk_10084AA0;\n/* line: 25 */ }",
+      "ok": true,
+      "finished_at": 1798739126.072388
+    },
+    {
+      "id": "E0026",
+      "tool": "function_by_name",
+      "args": {
+        "name": "fopen"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.0837379,
+      "result": {
+        "address": "0x100f0c70",
+        "name": "fopen",
+        "size": "0x4"
+      },
+      "ok": true,
+      "finished_at": 1798739126.0966027
+    },
+    {
+      "id": "E0027",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0c70"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.108881,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0c70 (address: 0x100f0c70)'}",
+      "finished_at": 1798739126.1336873
+    },
+    {
+      "id": "E0028",
+      "tool": "function_by_name",
+      "args": {
+        "name": "fclose"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.148841,
+      "result": {
+        "address": "0x100f0c4c",
+        "name": "fclose",
+        "size": "0x4"
+      },
+      "ok": true,
+      "finished_at": 1798739126.162177
+    },
+    {
+      "id": "E0029",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0c4c"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.177318,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0c4c (address: 0x100f0c4c)'}",
+      "finished_at": 1798739126.191138
+    },
+    {
+      "id": "E0030",
+      "tool": "function_by_name",
+      "args": {
+        "name": "wfprintf"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.2044168,
+      "result": {
+        "address": "0x40bc1c",
+        "name": "wfprintf",
+        "size": "0xe8"
+      },
+      "ok": true,
+      "finished_at": 1798739126.217726
+    },
+    {
+      "id": "E0031",
+      "tool": "decompile",
+      "args": {
+        "address": "0x40bc1c"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.2315052,
+      "result": "/* line: 0, address: 0x40bc1c */ int wfprintf(FILE *a1, const char *a2, int a3, int a4, int a5, int a6, ...)\n/* line: 1 */ {\n/* line: 2 */   char v9[4096]; // [sp+18h] [-1000h] BYREF\n/* line: 3 */   int v10; // [sp+1030h] [+18h] BYREF\n/* line: 4 */   va_list va; // [sp+1030h] [+18h]\n/* line: 5 */   int v12; // [sp+1034h] [+1Ch]\n/* line: 6 */   va_list va1; // [sp+1038h] [+20h] BYREF\n/* line: 7 */ \n/* line: 8 */   va_start(va1, a6);\n/* line: 9 */   va_start(va, a6);\n/* line: 10 */   va_arg(va1, _DWORD);\n/* line: 11 */   va_arg(va1, _DWORD);\n/* line: 12 */   v10 = a3;\n/* line: 13 */   v12 = a4;\n/* line: 14 */   memset(v9, 0, sizeof(v9));\n/* line: 15 */   vsnprintf(v9, 0x1000u, a2, va);\n/* line: 16 */   if ( openssl_request )\n/* line: 17 */     return BIO_printf(a1, \"%s\", v9);\n/* line: 18 */   else\n/* line: 19 */     return fprintf(a1, \"%s\", v9);\n/* line: 20 */ }",
+      "ok": true,
+      "finished_at": 1798739126.2457175
+    },
+    {
+      "id": "E0032",
+      "tool": "function_by_name",
+      "args": {
+        "name": "va_start"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.259962,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'No function found with name va_start'}",
+      "finished_at": 1798739126.2769735
+    },
+    {
+      "id": "E0033",
+      "tool": "function_by_name",
+      "args": {
+        "name": "va_start"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.2947893,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'No function found with name va_start'}",
+      "finished_at": 1798739126.321466
+    },
+    {
+      "id": "E0034",
+      "tool": "function_by_name",
+      "args": {
+        "name": "va_arg"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.3356357,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'No function found with name va_arg'}",
+      "finished_at": 1798739126.3518062
+    },
+    {
+      "id": "E0035",
+      "tool": "function_by_name",
+      "args": {
+        "name": "va_arg"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.3666039,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'No function found with name va_arg'}",
+      "finished_at": 1798739126.38386
+    },
+    {
+      "id": "E0036",
+      "tool": "function_by_name",
+      "args": {
+        "name": "BIO_printf"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.3998222,
+      "result": {
+        "address": "0x100f0d58",
+        "name": "BIO_printf",
+        "size": "0x4"
+      },
+      "ok": true,
+      "finished_at": 1798739126.4138386
+    },
+    {
+      "id": "E0037",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0d58"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.4300957,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0d58 (address: 0x100f0d58)'}",
+      "finished_at": 1798739126.4546003
+    },
+    {
+      "id": "E0038",
+      "tool": "function_by_name",
+      "args": {
+        "name": "wfflush"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.4703748,
+      "result": {
+        "address": "0x40be88",
+        "name": "wfflush",
+        "size": "0x68"
+      },
+      "ok": true,
+      "finished_at": 1798739126.4933941
+    },
+    {
+      "id": "E0039",
+      "tool": "decompile",
+      "args": {
+        "address": "0x40be88"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.5097172,
+      "result": "/* line: 0, address: 0x40be88 */ int __fastcall wfflush(FILE *a1)\n/* line: 1 */ {\n/* line: 2 */   if ( !openssl_request )\n/* line: 3 */     return fflush(a1);\n/* line: 4 */   BIO_ctrl(a1, 11, 0, 0);\n/* line: 5 */   return 1;\n/* line: 6 */ }",
+      "ok": true,
+      "finished_at": 1798739126.5276005
+    },
+    {
+      "id": "E0040",
+      "tool": "function_by_name",
+      "args": {
+        "name": "fflush"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.547192,
+      "result": {
+        "address": "0x100f0d60",
+        "name": "fflush",
+        "size": "0x4"
+      },
+      "ok": true,
+      "finished_at": 1798739126.5697548
+    },
+    {
+      "id": "E0041",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0d60"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.5886126,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0d60 (address: 0x100f0d60)'}",
+      "finished_at": 1798739126.6009023
+    },
+    {
+      "id": "E0042",
+      "tool": "function_by_name",
+      "args": {
+        "name": "BIO_ctrl"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.6196952,
+      "result": {
+        "address": "0x100f0d28",
+        "name": "BIO_ctrl",
+        "size": "0x4"
+      },
+      "ok": true,
+      "finished_at": 1798739126.6424127
+    },
+    {
+      "id": "E0043",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0d28"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.6620655,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0d28 (address: 0x100f0d28)'}",
+      "finished_at": 1798739126.6856847
+    },
+    {
+      "id": "E0044",
+      "tool": "function_by_name",
+      "args": {
+        "name": "init_cgi"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.704341,
+      "result": {
+        "address": "0x4078f8",
+        "name": "init_cgi",
+        "size": "0x2a0"
+      },
+      "ok": true,
+      "finished_at": 1798739126.7166038
+    },
+    {
+      "id": "E0045",
+      "tool": "decompile",
+      "args": {
+        "address": "0x4078f8"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.738737,
+      "result": "/* line: 0, address: 0x4078f8 */ int __fastcall init_cgi(char *a1)\n/* line: 1 */ {\n/* line: 2 */   size_t v2; // $s3\n/* line: 3 */   int v3; // $s0\n/* line: 4 */   char *v4; // $s3\n/* line: 5 */   int result; // $v0\n/* line: 6 */   char *v6; // $a0\n/* line: 7 */   char *j; // $s0\n/* line: 8 */   char *v8; // $v0\n/* line: 9 */   char *v9; // $s2\n/* line: 10 */   char *v10; // $s1\n/* line: 11 */   const char *v11; // $a0\n/* line: 12 */   int v12; // $v0\n/* line: 13 */   char *v13; // $v0\n/* line: 14 */   char *v14; // $v0\n/* line: 15 */   char *v15; // $v1\n/* line: 16 */   char *v17; // $v0\n/* line: 17 */   size_t v18; // $v0\n/* line: 18 */   char *i; // [sp+18h] [-10h] BYREF\n/* line: 19 */   char v20; // [sp+1Ch] [-Ch] BYREF\n/* line: 20 */   char v21; // [sp+1Fh] [-9h]\n/* line: 21 */   char *v22; // [sp+20h] [-8h] BYREF\n/* line: 22 */ \n/* line: 23 */   dword_1000466C = 0;\n/* line: 24 */   if ( !a1 )\n/* line: 25 */     return hdestroy_r(&dword_10004660);\n/* line: 26 */   i = a1;\n/* line: 27 */   v2 = strlen(a1);\n/* line: 28 */   v3 = 1;\n/* line: 29 */   do\n/* line: 30 */     ++v3;\n/* line: 31 */   while ( strsep(&i, \"&;\") );\n/* line: 32 */   v4 = &a1[v2];\n/* line: 33 */   hcreate_r(v3 - 1, &dword_10004660);\n/* line: 34 */   result = a1 < v4;\n/* line: 35 */   v6 = a1;\n/* line: 36 */   for ( i = a1; i < v4; result = i < v4 )\n/* line: 37 */   {\n/* line: 38 */     v22 = v6;\n/* line: 39 */ LABEL_6:\n/* line: 40 */     for ( j = v6; ; j = v9 )\n/* line: 41 */     {\n/* line: 42 */       v8 = strpbrk(j, \"%+\");\n/* line: 43 */       v9 = v8 + 1;\n/* line: 44 */       v10 = v8;\n/* line: 45 */       j = v8;\n/* line: 46 */       v11 = v8 + 1;\n/* line: 47 */       if ( !v8 )\n/* line: 48 */         break;\n/* line: 49 */       while ( 1 )\n/* line: 50 */       {\n/* line: 51 */         v12 = *j;\n/* line: 52 */         if ( v12 == 37 )\n/* line: 53 */           break;\n/* line: 54 */         if ( v12 != 43 )\n/* line: 55 */           goto LABEL_6;\n/* line: 56 */         *j = 32;\n/* line: 57 */         v13 = strpbrk(j + 1, \"%+\");\n/* line: 58 */         v9 = v13 + 1;\n/* line: 59 */         v10 = v13;\n/* line: 60 */         j = v13;\n/* line: 61 */         v11 = v13 + 1;\n/* line: 62 */         if ( !v13 )\n/* line: 63 */           goto LABEL_10;\n/* line: 64 */       }\n/* line: 65 */       sscanf(v11, \"%02x\", &v20);\n/* line: 66 */       *j = v21;\n/* line: 67 */       v18 = strlen(v9);\n/* line: 68 */       strncpy(v9, v10 + 3, v18 + 1);\n/* line: 69 */     }\n/* line: 70 */ LABEL_10:\n/* line: 71 */     v14 = &i[strlen(i)];\n/* line: 72 */     i = v14;\n/* line: 73 */     if ( v14 < v4 )\n/* line: 74 */     {\n/* line: 75 */       v15 = v14 + 1;\n/* line: 76 */       if ( !*v14 )\n/* line: 77 */       {\n/* line: 78 */         do\n/* line: 79 */         {\n/* line: 80 */           i = v15;\n/* line: 81 */           if ( v15 >= v4 )\n/* line: 82 */             break;\n/* line: 83 */         }\n/* line: 84 */         while ( !*v15++ );\n/* line: 85 */       }\n/* line: 86 */     }\n/* line: 87 */     v17 = strsep(&v22, \"=\");\n/* line: 88 */     if ( v22 )\n/* line: 89 */       set_cgi((int)v17, (int)v22);\n/* line: 90 */     v6 = i;\n/* line: 91 */   }\n/* line: 92 */   return result;\n/* line: 93 */ }",
+      "ok": true,
+      "finished_at": 1798739126.7784958
+    },
+    {
+      "id": "E0046",
+      "tool": "function_by_name",
+      "args": {
+        "name": "hdestroy_r"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.7991076,
+      "result": {
+        "address": "0x100f0d38",
+        "name": "hdestroy_r",
+        "size": "0x4"
+      },
+      "ok": true,
+      "finished_at": 1798739126.8128815
+    },
+    {
+      "id": "E0047",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0d38"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.8335285,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0d38 (address: 0x100f0d38)'}",
+      "finished_at": 1798739126.8467598
+    },
+    {
+      "id": "E0048",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0c0c"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.8663926,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0c0c (address: 0x100f0c0c)'}",
+      "finished_at": 1798739126.888965
+    },
+    {
+      "id": "E0049",
+      "tool": "function_by_name",
+      "args": {
+        "name": "hcreate_r"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.9096463,
+      "result": {
+        "address": "0x100f0d64",
+        "name": "hcreate_r",
+        "size": "0x4"
+      },
+      "ok": true,
+      "finished_at": 1798739126.9222348
+    },
+    {
+      "id": "E0050",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0d64"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.9429483,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0d64 (address: 0x100f0d64)'}",
+      "finished_at": 1798739126.9569688
+    },
+    {
+      "id": "E0051",
+      "tool": "function_by_name",
+      "args": {
+        "name": "strpbrk"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739126.9798567,
+      "result": {
+        "address": "0x100f0b88",
+        "name": "strpbrk",
+        "size": "0x4"
+      },
+      "ok": true,
+      "finished_at": 1798739126.9931703
+    },
+    {
+      "id": "E0052",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0b88"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739127.0154076,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0b88 (address: 0x100f0b88)'}",
+      "finished_at": 1798739127.0375483
+    },
+    {
+      "id": "E0053",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0b88"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739127.0628355,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0b88 (address: 0x100f0b88)'}",
+      "finished_at": 1798739127.0854008
+    },
+    {
+      "id": "E0054",
+      "tool": "function_by_name",
+      "args": {
+        "name": "set_cgi"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739127.1305602,
+      "result": {
+        "address": "0x40782c",
+        "name": "set_cgi",
+        "size": "0xcc"
+      },
+      "ok": true,
+      "finished_at": 1798739127.1546443
+    },
+    {
+      "id": "E0055",
+      "tool": "decompile",
+      "args": {
+        "address": "0x40782c"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739127.175253,
+      "result": "/* line: 0, address: 0x40782c */ int *__fastcall set_cgi(int a1, int a2)\n/* line: 1 */ {\n/* line: 2 */   int *result; // $v0\n/* line: 3 */   int v5; // [sp+24h] [-Ch]\n/* line: 4 */   int *v6; // [sp+28h] [-8h]\n/* line: 5 */ \n/* line: 6 */   result = &dword_10000000;\n/* line: 7 */   if ( dword_10004660 )\n/* line: 8 */   {\n/* line: 9 */     hsearch_r(a1, v5, 0);\n/* line: 10 */     result = v6;\n/* line: 11 */     if ( v6 )\n/* line: 12 */     {\n/* line: 13 */       v6[1] = a2;\n/* line: 14 */     }\n/* line: 15 */     else\n/* line: 16 */     {\n/* line: 17 */       hsearch_r(a1, a2, 1);\n/* line: 18 */       return (int *)++dword_1000466C;\n/* line: 19 */     }\n/* line: 20 */   }\n/* line: 21 */   return result;\n/* line: 22 */ }",
+      "ok": true,
+      "finished_at": 1798739127.1970267
+    },
+    {
+      "id": "E0056",
+      "tool": "function_by_name",
+      "args": {
+        "name": "hsearch_r"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739127.2249866,
+      "result": {
+        "address": "0x100f0dc0",
+        "name": "hsearch_r",
+        "size": "0x4"
+      },
+      "ok": true,
+      "finished_at": 1798739127.2372534
+    },
+    {
+      "id": "E0057",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0dc0"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739127.260803,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0dc0 (address: 0x100f0dc0)'}",
+      "finished_at": 1798739127.2740374
+    },
+    {
+      "id": "E0058",
+      "tool": "decompile",
+      "args": {
+        "address": "0x100f0dc0"
+      },
+      "reason": "三阶段静态证据提取",
+      "time": 1798739127.297195,
+      "ok": false,
+      "error": "{'code': -32000, 'message': 'Decompilation failed at 0x100f0dc0 (address: 0x100f0dc0)'}",
+      "finished_at": 1798739127.30946
+    }
+  ],
+  "status": "completed",
+  "model_requests": 8,
+  "max_model_requests": 8,
+  "round": 0,
+  "limits": {
+    "max_tool_calls": 64,
+    "max_rounds": 8
+  },
+  "analysis_kind": "study",
+  "allow_mango": false,
+  "api_profile_identity": {
+    "path": "D:\\chatgpt\\mango-agent\\data\\reviewed-profiles\\6e6b2590d291be3c0cadea95e2dd82ee0b28c7e0c9802511bda970f5d97c508f.json",
+    "sha256": "b2fdce243f6812026d9b586ed321337f64d73fdd1f024192f3a1f6af072e0a02"
+  },
+  "task_identity": {
+    "address": "0x413c60",
+    "depth": 3
+  },
+  "failed_chain_reviews": 0,
+  "execution_status": "completed",
+  "review": {
+    "status": "insufficient_evidence",
+    "summary": "程序规则分级：4条链；支持0、反证1、不足0。"
+  },
+  "has_evidence_gaps": true
+}

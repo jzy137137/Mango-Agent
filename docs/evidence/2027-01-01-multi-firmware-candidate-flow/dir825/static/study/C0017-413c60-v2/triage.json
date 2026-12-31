@@ -1,0 +1,212 @@
+{
+  "schema": "firmware-study-triage/1",
+  "chains": 4,
+  "sites": 3,
+  "groups": 2,
+  "compression": 1.33,
+  "bucket_counts": {
+    "A": 0,
+    "B": 0,
+    "C": 3,
+    "D": 0
+  },
+  "bucket_labels": {
+    "A": "必看：外部/推断源 + 命令执行或无界拷贝",
+    "B": "快看：弱/配置来源 + 危险调用，或外部输入 + 有界写入",
+    "C": "低优先：有界/常量/重复路径",
+    "D": "查漏：0 链但存在危险调用线索"
+  },
+  "sites_view": [
+    {
+      "site_id": "S001",
+      "function": "0x413c60",
+      "address": "0x413c60",
+      "sink": "sprintf",
+      "code": "",
+      "bucket": "C",
+      "paths": 2,
+      "sources": [
+        {
+          "api": "get_cgi",
+          "kind": "external_direct"
+        }
+      ],
+      "chain_indices": [
+        1,
+        2
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "unk_10004840"
+        }
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)",
+        "/client_pin.cgi",
+        "/set_sta_enrollee_pin.cgi"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "auth_evidence": null,
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G001"
+    },
+    {
+      "site_id": "S002",
+      "function": "0x413c60",
+      "address": "0x413c60",
+      "sink": "sprintf",
+      "code": "",
+      "bucket": "C",
+      "paths": 1,
+      "sources": [
+        {
+          "api": "get_cgi",
+          "kind": "external_direct"
+        }
+      ],
+      "chain_indices": [
+        0
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "unk_10004840"
+        }
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)",
+        "/client_pin.cgi",
+        "/set_sta_enrollee_pin.cgi"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "auth_evidence": null,
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G001"
+    },
+    {
+      "site_id": "S003",
+      "function": "0x413c60",
+      "address": "0x413c60",
+      "sink": "system",
+      "code": "",
+      "bucket": "C",
+      "paths": 1,
+      "sources": [
+        {
+          "api": "get_cgi",
+          "kind": "external_direct"
+        }
+      ],
+      "chain_indices": [
+        3
+      ],
+      "memory_write": null,
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)",
+        "/client_pin.cgi",
+        "/set_sta_enrollee_pin.cgi"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "auth_evidence": null,
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G002"
+    }
+  ],
+  "groups_view": [
+    {
+      "group_id": "G001",
+      "function": "0x413c60",
+      "address": "0x413c60",
+      "sink": "sprintf",
+      "site_ids": [
+        "S001",
+        "S002"
+      ],
+      "paths": 3,
+      "buckets": [
+        "C"
+      ],
+      "sources": [
+        {
+          "api": "get_cgi",
+          "kind": "external_direct"
+        }
+      ],
+      "endpoints": [
+        "(registered handler)",
+        "/client_pin.cgi",
+        "/set_sta_enrollee_pin.cgi"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "dynamic_verdicts": []
+    },
+    {
+      "group_id": "G002",
+      "function": "0x413c60",
+      "address": "0x413c60",
+      "sink": "system",
+      "site_ids": [
+        "S003"
+      ],
+      "paths": 1,
+      "buckets": [
+        "C"
+      ],
+      "sources": [
+        {
+          "api": "get_cgi",
+          "kind": "external_direct"
+        }
+      ],
+      "endpoints": [
+        "(registered handler)",
+        "/client_pin.cgi",
+        "/set_sta_enrollee_pin.cgi"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "dynamic_verdicts": []
+    }
+  ],
+  "functions": [
+    {
+      "function": "0x413c60",
+      "address": "0x413c60",
+      "sites": 3,
+      "paths": 4,
+      "buckets": {
+        "A": 0,
+        "B": 0,
+        "C": 3
+      },
+      "site_ids": [
+        "S001",
+        "S002",
+        "S003"
+      ],
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)",
+        "/client_pin.cgi",
+        "/set_sta_enrollee_pin.cgi"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "auth_evidence": null,
+      "cve": false,
+      "dynamic_verdicts": []
+    }
+  ],
+  "no_chain": [],
+  "dynamic": null,
+  "meaning": "分诊只是减少人工入口；原始链与证据不变，分桶不代表漏洞结论"
+}

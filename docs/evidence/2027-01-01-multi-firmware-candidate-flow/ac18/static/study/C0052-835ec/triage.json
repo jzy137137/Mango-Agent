@@ -1,0 +1,736 @@
+{
+  "schema": "firmware-study-triage/1",
+  "chains": 22,
+  "sites": 14,
+  "groups": 3,
+  "compression": 1.57,
+  "bucket_counts": {
+    "A": 1,
+    "B": 12,
+    "C": 1,
+    "D": 0
+  },
+  "bucket_labels": {
+    "A": "必看：外部/推断源 + 命令执行或无界拷贝",
+    "B": "快看：弱/配置来源 + 危险调用，或外部输入 + 有界写入",
+    "C": "低优先：有界/常量/重复路径",
+    "D": "查漏：0 链但存在危险调用线索"
+  },
+  "sites_view": [
+    {
+      "site_id": "S001",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "strcpy",
+      "code": "",
+      "bucket": "A",
+      "paths": 1,
+      "sources": [
+        {
+          "api": "sub_2BA8C",
+          "kind": "external_input_candidate"
+        }
+      ],
+      "chain_indices": [
+        0
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "s"
+        }
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "auth_evidence": {
+        "evidence": "unprotected",
+        "line": "",
+        "scope": "fwmap_m2.5"
+      },
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G001"
+    },
+    {
+      "site_id": "S002",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "memcpy",
+      "code": "",
+      "bucket": "B",
+      "paths": 2,
+      "sources": [
+        {
+          "api": "sub_41CD4",
+          "kind": "controllability_unverified"
+        },
+        {
+          "api": "sub_41C44",
+          "kind": "controllability_unverified"
+        }
+      ],
+      "chain_indices": [
+        3,
+        4
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "v19"
+        },
+        "length_expression": "(int)v1",
+        "bounded": false
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "auth_evidence": {
+        "evidence": "unprotected",
+        "line": "",
+        "scope": "fwmap_m2.5"
+      },
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G002"
+    },
+    {
+      "site_id": "S003",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "memcpy",
+      "code": "",
+      "bucket": "B",
+      "paths": 2,
+      "sources": [
+        {
+          "api": "sub_41CD4",
+          "kind": "controllability_unverified"
+        },
+        {
+          "api": "sub_41BE4",
+          "kind": "controllability_unverified"
+        }
+      ],
+      "chain_indices": [
+        5,
+        6
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "v19"
+        },
+        "length_expression": "(int)v4",
+        "bounded": false
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "auth_evidence": {
+        "evidence": "unprotected",
+        "line": "",
+        "scope": "fwmap_m2.5"
+      },
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G002"
+    },
+    {
+      "site_id": "S004",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "memcpy",
+      "code": "",
+      "bucket": "B",
+      "paths": 2,
+      "sources": [
+        {
+          "api": "sub_41CD4",
+          "kind": "controllability_unverified"
+        },
+        {
+          "api": "sub_41C44",
+          "kind": "controllability_unverified"
+        }
+      ],
+      "chain_indices": [
+        7,
+        8
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "v19"
+        },
+        "length_expression": "(int)v5",
+        "bounded": false
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "auth_evidence": {
+        "evidence": "unprotected",
+        "line": "",
+        "scope": "fwmap_m2.5"
+      },
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G002"
+    },
+    {
+      "site_id": "S005",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "memcpy",
+      "code": "",
+      "bucket": "B",
+      "paths": 2,
+      "sources": [
+        {
+          "api": "sub_41CD4",
+          "kind": "controllability_unverified"
+        },
+        {
+          "api": "sub_41BE4",
+          "kind": "controllability_unverified"
+        }
+      ],
+      "chain_indices": [
+        9,
+        10
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "v19"
+        },
+        "length_expression": "(int)v7",
+        "bounded": false
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "auth_evidence": {
+        "evidence": "unprotected",
+        "line": "",
+        "scope": "fwmap_m2.5"
+      },
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G002"
+    },
+    {
+      "site_id": "S006",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "memcpy",
+      "code": "",
+      "bucket": "B",
+      "paths": 2,
+      "sources": [
+        {
+          "api": "sub_41CD4",
+          "kind": "controllability_unverified"
+        },
+        {
+          "api": "sub_41C44",
+          "kind": "controllability_unverified"
+        }
+      ],
+      "chain_indices": [
+        12,
+        13
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "v19"
+        },
+        "length_expression": "(int)v8",
+        "bounded": false
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "auth_evidence": {
+        "evidence": "unprotected",
+        "line": "",
+        "scope": "fwmap_m2.5"
+      },
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G002"
+    },
+    {
+      "site_id": "S007",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "memcpy",
+      "code": "",
+      "bucket": "B",
+      "paths": 2,
+      "sources": [
+        {
+          "api": "sub_41CD4",
+          "kind": "controllability_unverified"
+        },
+        {
+          "api": "sub_41C44",
+          "kind": "controllability_unverified"
+        }
+      ],
+      "chain_indices": [
+        15,
+        16
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "v19"
+        },
+        "length_expression": "(int)v9",
+        "bounded": false
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "auth_evidence": {
+        "evidence": "unprotected",
+        "line": "",
+        "scope": "fwmap_m2.5"
+      },
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G002"
+    },
+    {
+      "site_id": "S008",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "memcpy",
+      "code": "",
+      "bucket": "B",
+      "paths": 2,
+      "sources": [
+        {
+          "api": "sub_41CD4",
+          "kind": "controllability_unverified"
+        },
+        {
+          "api": "sub_41C44",
+          "kind": "controllability_unverified"
+        }
+      ],
+      "chain_indices": [
+        17,
+        18
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "v19"
+        },
+        "length_expression": "(int)v10",
+        "bounded": false
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "auth_evidence": {
+        "evidence": "unprotected",
+        "line": "",
+        "scope": "fwmap_m2.5"
+      },
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G002"
+    },
+    {
+      "site_id": "S009",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "memcpy",
+      "code": "",
+      "bucket": "B",
+      "paths": 2,
+      "sources": [
+        {
+          "api": "sub_41CD4",
+          "kind": "controllability_unverified"
+        },
+        {
+          "api": "sub_41BE4",
+          "kind": "controllability_unverified"
+        }
+      ],
+      "chain_indices": [
+        19,
+        20
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "v19"
+        },
+        "length_expression": "(int)v12",
+        "bounded": false
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "auth_evidence": {
+        "evidence": "unprotected",
+        "line": "",
+        "scope": "fwmap_m2.5"
+      },
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G002"
+    },
+    {
+      "site_id": "S010",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "memcpy",
+      "code": "",
+      "bucket": "B",
+      "paths": 1,
+      "sources": [
+        {
+          "api": "sub_2BA8C",
+          "kind": "external_input_candidate"
+        }
+      ],
+      "chain_indices": [
+        2
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "s"
+        }
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "auth_evidence": {
+        "evidence": "unprotected",
+        "line": "",
+        "scope": "fwmap_m2.5"
+      },
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G002"
+    },
+    {
+      "site_id": "S011",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "memcpy",
+      "code": "",
+      "bucket": "B",
+      "paths": 1,
+      "sources": [
+        {
+          "api": "sub_2BA8C",
+          "kind": "external_input_candidate"
+        }
+      ],
+      "chain_indices": [
+        11
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "s"
+        }
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "auth_evidence": {
+        "evidence": "unprotected",
+        "line": "",
+        "scope": "fwmap_m2.5"
+      },
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G002"
+    },
+    {
+      "site_id": "S012",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "memcpy",
+      "code": "",
+      "bucket": "B",
+      "paths": 1,
+      "sources": [
+        {
+          "api": "sub_2BA8C",
+          "kind": "external_input_candidate"
+        }
+      ],
+      "chain_indices": [
+        14
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "s"
+        }
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "auth_evidence": {
+        "evidence": "unprotected",
+        "line": "",
+        "scope": "fwmap_m2.5"
+      },
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G002"
+    },
+    {
+      "site_id": "S013",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "memcpy",
+      "code": "",
+      "bucket": "B",
+      "paths": 1,
+      "sources": [
+        {
+          "api": "sub_41CD4",
+          "kind": "controllability_unverified"
+        }
+      ],
+      "chain_indices": [
+        21
+      ],
+      "memory_write": {
+        "destination": {
+          "name": "v19"
+        }
+      },
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "auth_evidence": {
+        "evidence": "unprotected",
+        "line": "",
+        "scope": "fwmap_m2.5"
+      },
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G002"
+    },
+    {
+      "site_id": "S014",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "fprintf",
+      "code": "",
+      "bucket": "C",
+      "paths": 1,
+      "sources": [
+        {
+          "api": "sub_2BA8C",
+          "kind": "external_input_candidate"
+        }
+      ],
+      "chain_indices": [
+        1
+      ],
+      "memory_write": {},
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "auth_evidence": {
+        "evidence": "unprotected",
+        "line": "",
+        "scope": "fwmap_m2.5"
+      },
+      "cve": [],
+      "dynamic_verdicts": [],
+      "group_id": "G003"
+    }
+  ],
+  "groups_view": [
+    {
+      "group_id": "G001",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "strcpy",
+      "site_ids": [
+        "S001"
+      ],
+      "paths": 1,
+      "buckets": [
+        "A"
+      ],
+      "sources": [
+        {
+          "api": "sub_2BA8C",
+          "kind": "external_input_candidate"
+        }
+      ],
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "dynamic_verdicts": []
+    },
+    {
+      "group_id": "G002",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "memcpy",
+      "site_ids": [
+        "S002",
+        "S003",
+        "S004",
+        "S005",
+        "S006",
+        "S007",
+        "S008",
+        "S009",
+        "S010",
+        "S011",
+        "S012",
+        "S013"
+      ],
+      "paths": 20,
+      "buckets": [
+        "B"
+      ],
+      "sources": [
+        {
+          "api": "sub_41CD4",
+          "kind": "controllability_unverified"
+        },
+        {
+          "api": "sub_41C44",
+          "kind": "controllability_unverified"
+        },
+        {
+          "api": "sub_41BE4",
+          "kind": "controllability_unverified"
+        },
+        {
+          "api": "sub_2BA8C",
+          "kind": "external_input_candidate"
+        }
+      ],
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "dynamic_verdicts": []
+    },
+    {
+      "group_id": "G003",
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sink": "fprintf",
+      "site_ids": [
+        "S014"
+      ],
+      "paths": 1,
+      "buckets": [
+        "C"
+      ],
+      "sources": [
+        {
+          "api": "sub_2BA8C",
+          "kind": "external_input_candidate"
+        }
+      ],
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "dynamic_verdicts": []
+    }
+  ],
+  "functions": [
+    {
+      "function": "0x835ec",
+      "address": "0x835ec",
+      "sites": 14,
+      "paths": 22,
+      "buckets": {
+        "A": 1,
+        "B": 12,
+        "C": 1
+      },
+      "site_ids": [
+        "S001",
+        "S002",
+        "S003",
+        "S004",
+        "S005",
+        "S006",
+        "S007",
+        "S008",
+        "S009",
+        "S010",
+        "S011",
+        "S012",
+        "S013",
+        "S014"
+      ],
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "(registered handler)"
+      ],
+      "reachability": "mapped",
+      "auth_status": "protected",
+      "auth_evidence": {
+        "evidence": "unprotected",
+        "line": "",
+        "scope": "fwmap_m2.5"
+      },
+      "cve": false,
+      "dynamic_verdicts": []
+    }
+  ],
+  "no_chain": [],
+  "dynamic": null,
+  "meaning": "分诊只是减少人工入口；原始链与证据不变，分桶不代表漏洞结论"
+}

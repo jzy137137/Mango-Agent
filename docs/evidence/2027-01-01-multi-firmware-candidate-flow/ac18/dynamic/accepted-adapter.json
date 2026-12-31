@@ -1,0 +1,277 @@
+{
+  "name": "httpd_bootstrap_login_adapter",
+  "goal": "Start the main HTTP service with its runtime dependencies and submit the observed login request to reach the main page.",
+  "probe": [
+    {
+      "name": "wait_cfm_socket",
+      "kind": "wait_path",
+      "args": {
+        "path": "/var/cfm_socket",
+        "timeout": 20
+      }
+    },
+    {
+      "name": "wait_http_port",
+      "kind": "wait_port",
+      "args": {
+        "port": 80,
+        "host": "192.168.0.1"
+      }
+    },
+    {
+      "name": "login_submit_probe",
+      "kind": "http_request",
+      "args": {
+        "method": "POST",
+        "path": "/login/Auth",
+        "port": 80,
+        "host": "192.168.0.1",
+        "headers": {
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_and_nvram",
+      "description": "Create runtime directories, copy read-only etc/webroot trees, and bootstrap nvram.conf from stock defaults.",
+      "preconditions": [],
+      "effect": "Runtime directories and nvram configuration exist for cfmd/httpd.",
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/media"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/webroot"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/iproute"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/etc/upan"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/dev/pts"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/ppp"
+          }
+        },
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/etc_ro",
+            "dst": "/etc"
+          }
+        },
+        {
+          "kind": "copy_tree",
+          "args": {
+            "src": "/webroot_ro",
+            "dst": "/webroot"
+          }
+        },
+        {
+          "kind": "copy_file",
+          "args": {
+            "src": "webroot_ro/nvram_default.cfg",
+            "dst": "/var/etc/nvram.conf"
+          }
+        }
+      ],
+      "evidence": [
+        "/var/etc",
+        "/var/media",
+        "/var/webroot",
+        "/var/etc/iproute",
+        "/var/run",
+        "/var/etc/upan",
+        "/dev/pts",
+        "/var/ppp",
+        "etc_ro/init.d/rcS",
+        "webroot_ro/nvram_default.cfg",
+        "webroot_ro"
+      ]
+    },
+    {
+      "name": "start_http_service",
+      "description": "Configure br0, install ARM qemu and nvram shim assets, start cfmd, wait for its socket, start httpd, and wait for port 80.",
+      "preconditions": [
+        "Runtime directories and nvram configuration exist."
+      ],
+      "effect": "cfmd and httpd are started; httpd listens on 192.168.0.1:80.",
+      "steps": [
+        {
+          "kind": "ensure_dummy_interface",
+          "args": {
+            "name": "br0",
+            "cidr": "192.168.0.1/24"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/usr/bin/qemu-arm-static",
+            "dst": "/qemu-arm-static"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/ac15-shim-assets/libnvram_shim.so",
+            "dst": "/lib/libnvram_shim.so"
+          }
+        },
+        {
+          "kind": "copy_host_file",
+          "args": {
+            "src": "/home/vboxuser/ab-parity/nvram-clean.bin",
+            "dst": "/dev/nvram"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/cfmd"
+            ],
+            "env": {
+              "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+            }
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/var/cfm_socket",
+            "timeout": 20
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/bin/httpd"
+            ],
+            "env": {
+              "QEMU_SET_ENV": "LD_PRELOAD=/lib/libnvram_shim.so"
+            }
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "192.168.0.1"
+          }
+        }
+      ],
+      "evidence": [
+        "bin/cfmd",
+        "bin/httpd",
+        "etc_ro/init.d/rcS",
+        "var/webroot/default.cfg",
+        "/usr/bin/qemu-arm-static",
+        "/home/vboxuser/ac15-shim-assets/libnvram_shim.so",
+        "/home/vboxuser/ab-parity/nvram-clean.bin",
+        "/var/cfm_socket"
+      ]
+    },
+    {
+      "name": "submit_login_and_request_main",
+      "description": "Submit the observed login request to /login/Auth using page-declared defaults and then request /main.html.",
+      "preconditions": [
+        "httpd is listening on 192.168.0.1:80."
+      ],
+      "effect": "Observed login submission is attempted and the main page is requested.",
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/login/Auth",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            "body": "username=admin&password=21232f297a57a5a743894a0e4a801fc3",
+            "auth": null
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/main.html",
+            "port": 80,
+            "host": "192.168.0.1",
+            "headers": {},
+            "body": "",
+            "auth": null
+          }
+        }
+      ],
+      "evidence": [
+        "var/webroot/js/login.js",
+        "var/webroot/login.html",
+        "webroot_ro/login.html",
+        "webroot_ro/js/login.js"
+      ]
+    }
+  ],
+  "other": {
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      },
+      {
+        "kind": "http_last_body_not_contains",
+        "text": "login/Auth"
+      }
+    ]
+  },
+  "acceptance": [
+    {
+      "kind": "http_last_status",
+      "status": 200
+    },
+    {
+      "kind": "http_last_body_not_contains",
+      "text": "login/Auth"
+    }
+  ]
+}

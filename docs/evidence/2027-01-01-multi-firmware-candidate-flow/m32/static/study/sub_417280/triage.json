@@ -1,0 +1,136 @@
+{
+  "schema": "firmware-study-triage/1",
+  "chains": 1,
+  "sites": 1,
+  "groups": 1,
+  "compression": 1.0,
+  "bucket_counts": {
+    "A": 1,
+    "B": 0,
+    "C": 0,
+    "D": 0
+  },
+  "bucket_labels": {
+    "A": "必看：外部/推断源 + 命令执行或无界拷贝",
+    "B": "快看：弱/配置来源 + 危险调用，或外部输入 + 有界写入",
+    "C": "低优先：有界/常量/重复路径",
+    "D": "查漏：0 链但存在危险调用线索"
+  },
+  "sites_view": [
+    {
+      "site_id": "S001",
+      "function": "0x417280",
+      "address": "0x417280",
+      "sink": "system",
+      "code": "v23 = _exec_cmd(v22, \"ws_cfgsave.c\", \"put_data\", 457LL, \"txtConfig commit %s\", v41);",
+      "bucket": "A",
+      "paths": 1,
+      "sources": [
+        {
+          "api": "multipart_filename",
+          "kind": "external_input_candidate"
+        }
+      ],
+      "chain_indices": [
+        0
+      ],
+      "memory_write": {},
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "/cfgsave/upload"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "auth_evidence": null,
+      "cve": [],
+      "dynamic_verdicts": [
+        "dynamic_confirmed"
+      ],
+      "group_id": "G001"
+    }
+  ],
+  "groups_view": [
+    {
+      "group_id": "G001",
+      "function": "0x417280",
+      "address": "0x417280",
+      "sink": "system",
+      "site_ids": [
+        "S001"
+      ],
+      "paths": 1,
+      "buckets": [
+        "A"
+      ],
+      "sources": [
+        {
+          "api": "multipart_filename",
+          "kind": "external_input_candidate"
+        }
+      ],
+      "endpoints": [
+        "/cfgsave/upload"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "dynamic_verdicts": [
+        "dynamic_confirmed"
+      ]
+    }
+  ],
+  "functions": [
+    {
+      "function": "0x417280",
+      "address": "0x417280",
+      "sites": 1,
+      "paths": 1,
+      "buckets": {
+        "A": 1,
+        "B": 0,
+        "C": 0
+      },
+      "site_ids": [
+        "S001"
+      ],
+      "endpoint_status": "mapped",
+      "endpoints": [
+        "/cfgsave/upload"
+      ],
+      "reachability": "mapped",
+      "auth_status": "none",
+      "auth_evidence": null,
+      "cve": false,
+      "dynamic_verdicts": [
+        "dynamic_confirmed"
+      ]
+    }
+  ],
+  "no_chain": [],
+  "dynamic": {
+    "schema": "mango-dynamic/1",
+    "runtime": "chroot+qemu-mips",
+    "counts": {
+      "crash": 0,
+      "no-crash": 0,
+      "auth-required": 0,
+      "no-listener": 0,
+      "not-run": 0,
+      "env-broken": 0,
+      "exec-confirmed": 1,
+      "observation-confirmed": 0
+    },
+    "verdicts": {
+      "dynamic_confirmed": 1,
+      "dynamic_crash": 0,
+      "dynamic_unverified": 0,
+      "dynamic_no_crash": 0
+    },
+    "positive": 1,
+    "control": "no-crash",
+    "env_broken": false,
+    "retry_on_error": true,
+    "report_json": "/home/vboxuser/m32-auto-batch/reports/sub_417280/dynamic.json",
+    "report_md": "/home/vboxuser/m32-auto-batch/reports/sub_417280/dynamic.md"
+  },
+  "meaning": "分诊只是减少人工入口；原始链与证据不变，分桶不代表漏洞结论"
+}

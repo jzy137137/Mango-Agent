@@ -107,6 +107,8 @@ Tenda AC18 V15.03.05.19(6318) / CVE-2025-5606 的会话认证、安全 control �
 [`docs/2027-01-01-Tenda-AC18-CVE-2025-5606-Autopilot.md`](docs/2027-01-01-Tenda-AC18-CVE-2025-5606-Autopilot.md)。
 Edimax BR-6478AC V2 的候选驱动完整链路验证（静态候选 → Study → CVE 复核 → adapter → 动态崩溃）见
 [`docs/2027-01-01-Edimax-Candidate-Fullchain-Validation.md`](docs/2027-01-01-Edimax-Candidate-Fullchain-Validation.md)。
+多固件候选驱动对比（Edimax、DIR-825、Tenda AC18、D-Link M32）见
+[`docs/2027-01-01-Multi-Firmware-Candidate-Flow-Validation.md`](docs/2027-01-01-Multi-Firmware-Candidate-Flow-Validation.md)。
 
 ### 批量 CVE（autopilot-batch）
 

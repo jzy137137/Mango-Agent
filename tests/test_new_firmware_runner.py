@@ -3,12 +3,59 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from mango.dynamic import new_firmware_runner
 
 
 class TestNewFirmwareRunner(unittest.TestCase):
+    def test_host_source_allowlist_uses_adapter_directories(self):
+        adapter = {"actions": [{"steps": [
+            {"kind": "copy_host_file",
+             "args": {"src": "/home/u/assets/shim.so"}},
+            {"kind": "copy_host_file",
+             "args": {"src": "/home/u/other/nvram.bin"}},
+            {"kind": "copy_host_file",
+             "args": {"src": "qemu-mips-static"}},
+        ]}]}
+        self.assertEqual(
+            new_firmware_runner._host_source_allowlist(adapter),
+            ["/home/u/assets/", "/home/u/other/"])
+
+    def test_direct_runner_mounts_proc_before_executing_adapter(self):
+        with tempfile.TemporaryDirectory() as temp:
+            rootfs = Path(temp) / "rootfs"
+            rootfs.mkdir()
+            reports = Path(temp) / "reports"
+            reports.mkdir()
+            binary = rootfs / "httpd"
+            binary.write_bytes(b"x")
+            adapter = Path(temp) / "adapter.json"
+            adapter.write_text('{"actions": []}', encoding="utf-8")
+            exe = MagicMock()
+            exe.preflight.return_value = []
+            exe.run.return_value = {"status": "executed"}
+            exe.finalize_acceptance.side_effect = lambda _adapter, result: result
+            with patch.object(new_firmware_runner, "AdapterExecutor",
+                              return_value=exe), \
+                    patch.object(new_firmware_runner, "_service_identity_for",
+                                 return_value={"verified": True}), \
+                    patch.object(new_firmware_runner, "_queued_folders",
+                                 return_value=[]), \
+                    patch.object(new_firmware_runner, "_cleanup_repaired_service"), \
+                    patch.object(new_firmware_runner, "_terminate_rootfs_processes"), \
+                    patch.object(new_firmware_runner, "_cleanup_rootfs_mounts"), \
+                    patch.object(new_firmware_runner.auto_batch, "load_reports",
+                                 return_value=[]), \
+                    patch.object(new_firmware_runner.auto_batch,
+                                 "firmware_endpoints", return_value=[]), \
+                    patch("mango.dynamic.runtime_env.ensure_proc_mounts") as mount:
+                result = new_firmware_runner.run_new_firmware(
+                    str(rootfs), reports, str(binary), str(adapter),
+                    log=lambda *_args: None)
+        mount.assert_called_once()
+        self.assertEqual(result["stage"], "dynamic_done")
+
     def test_service_binary_paths_are_rootfs_relative(self):
         self.assertEqual(
             new_firmware_runner.service_binary_paths(

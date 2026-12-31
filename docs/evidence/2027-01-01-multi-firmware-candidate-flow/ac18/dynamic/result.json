@@ -1,0 +1,223 @@
+{
+  "schema": "mango-new-firmware/1",
+  "stage": "dynamic_done",
+  "status": "dynamic_done",
+  "rootfs": "/home/vboxuser/cross-fw/tenda-ac18/rootfs",
+  "reports": "/home/vboxuser/ac18-fullchain-20270101/reports",
+  "adapter": "/tmp/ac18-accepted.json",
+  "adapter_status": "accepted",
+  "auto_endpoint": true,
+  "records": [
+    {
+      "folder": "C0052-835ec",
+      "function": "GetParentControlInfo",
+      "status": "positive",
+      "dynamic_verdicts": {
+        "dynamic_confirmed": 0,
+        "dynamic_crash": 2,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive_chains": [
+        {
+          "chain_index": 0,
+          "function": "GetParentControlInfo",
+          "verdict": "dynamic_crash"
+        },
+        {
+          "chain_index": 1,
+          "function": "GetParentControlInfo",
+          "verdict": "dynamic_crash"
+        }
+      ],
+      "dynamic_ran": true,
+      "dynamic_profile": "tenda-ac18-httpd",
+      "dynamic_support_profile_enabled": true,
+      "coverage_ran": false,
+      "coverage_positive_chains": []
+    }
+  ],
+  "positive_functions": [
+    "GetParentControlInfo"
+  ],
+  "record_count": 1,
+  "positive_count": 1,
+  "dynamic_support_profile_enabled": true,
+  "dynamic_profiles_used": [
+    "tenda-ac18-httpd"
+  ],
+  "coverage_feedback": {
+    "enabled": false
+  },
+  "service_identity": {
+    "schema": "mango-service-identity/1",
+    "host": "192.168.0.1",
+    "port": 80,
+    "verified": true,
+    "expected_binaries": [
+      "/bin/cfmd",
+      "/bin/httpd"
+    ],
+    "expected_binary_sha256": [
+      "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+      "fc2c5bd4888b4ea0f3008d39d1e8472dfdb227c269dfa56bba3f01027579f4e6"
+    ],
+    "matched": [
+      {
+        "protocol": "tcp",
+        "address": "192.168.0.1",
+        "port": 80,
+        "state": "0A",
+        "inode": "647469",
+        "owner_pids": [
+          121814
+        ],
+        "owners": [
+          {
+            "pid": 121814,
+            "ppid": 121750,
+            "state": "R",
+            "start_time": 1798739732.96,
+            "cmdline": [
+              "/qemu-arm-static",
+              "/bin/httpd"
+            ],
+            "target_binary": "/bin/httpd",
+            "binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388"
+          }
+        ]
+      }
+    ],
+    "snapshot_summary": {
+      "process_count": 2,
+      "listener_count": 1,
+      "zombie_count": 0,
+      "blocker_count": 0,
+      "mount_count": 2
+    }
+  },
+  "service_restarts": [
+    {
+      "ok": true,
+      "status": "executed",
+      "failed_action": null,
+      "steps": 5,
+      "elapsed_s": 3.3,
+      "scope": "chain",
+      "before_folder": "C0052-835ec",
+      "before_chain_index": 1,
+      "function": "GetParentControlInfo",
+      "service_identity": {
+        "schema": "mango-service-identity/1",
+        "host": "192.168.0.1",
+        "port": 80,
+        "verified": true,
+        "expected_binaries": [
+          "/bin/cfmd",
+          "/bin/httpd"
+        ],
+        "expected_binary_sha256": [
+          "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+          "fc2c5bd4888b4ea0f3008d39d1e8472dfdb227c269dfa56bba3f01027579f4e6"
+        ],
+        "matched": [
+          {
+            "protocol": "tcp",
+            "address": "192.168.0.1",
+            "port": 80,
+            "state": "0A",
+            "inode": "649299",
+            "owner_pids": [
+              122505
+            ],
+            "owners": [
+              {
+                "pid": 122505,
+                "ppid": 121750,
+                "state": "S",
+                "start_time": 946684796.69,
+                "cmdline": [
+                  "/qemu-arm-static",
+                  "/bin/httpd"
+                ],
+                "target_binary": "/bin/httpd",
+                "binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388"
+              }
+            ]
+          }
+        ],
+        "snapshot_summary": {
+          "process_count": 2,
+          "listener_count": 1,
+          "zombie_count": 0,
+          "blocker_count": 0,
+          "mount_count": 2
+        }
+      }
+    }
+  ],
+  "service_identity_gate": false,
+  "service_identity_record": true,
+  "elapsed_s": 128.3,
+  "note": "No truth supplied: this is a discovery verdict, not recall.",
+  "run_conditions": {
+    "schema": "mango-run-conditions/1",
+    "canonical": {
+      "tier": "qemu-user-chroot",
+      "arch": "armel",
+      "binary_sha256": "addecb1e2d5e7befe200b75d925c52d84f3d60db5f18c1071136648e0f70d388",
+      "adapter_sha256": "ffe2f061fd54312873cc851b229d5471edcd23f7819902f884faf98bf0e9b86e",
+      "service": {
+        "host": "192.168.0.1",
+        "port": 80
+      },
+      "dynamic": {
+        "support_profile_enabled": true,
+        "profiles_used": [
+          "tenda-ac18-httpd"
+        ],
+        "coverage_feedback_enabled": false,
+        "auto_endpoint": true,
+        "service_identity_gate": false,
+        "service_identity_record": true,
+        "capture_log_enabled": false,
+        "capture_log_path": null
+      },
+      "auth": {
+        "pre_requests_count": 0,
+        "pre_requests_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "runtime": {
+        "qemu_versions": [
+          "qemu-arm version 6.2.0 (Debian 1:6.2+dfsg-2ubuntu6.31)"
+        ],
+        "timeout": 10.0,
+        "max_payloads": 6
+      },
+      "init_probe": {
+        "timeout": 8.0,
+        "settle": 2.0,
+        "max_commands": 8,
+        "wait_timeout": 20.0
+      },
+      "inputs": {
+        "hints_used": null,
+        "hints_source": null,
+        "support_profile_used": null,
+        "runtime_profiles_used": null,
+        "profile_assisted": null,
+        "init_runtime_probe_enabled": null,
+        "runtime_assisted": null
+      }
+    },
+    "digest": "24374f3e2b04e1afa6fb4fb80e0ea283cdefb0c3e8f932147d84be142ebb8253",
+    "missing": [
+      "inputs.hints_used",
+      "inputs.init_runtime_probe_enabled",
+      "inputs.profile_assisted",
+      "inputs.runtime_assisted",
+      "inputs.runtime_profiles_used",
+      "inputs.support_profile_used"
+    ]
+  }
+}

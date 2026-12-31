@@ -1,0 +1,1906 @@
+{
+  "schema": "firmware-study/1",
+  "analysis_status": "chains_extracted",
+  "chain_engine": {
+    "requested": "auto",
+    "used": "upload_filename"
+  },
+  "function": "sub_417280",
+  "address": "0x417280",
+  "entry_xrefs": 1,
+  "auth_evidence": null,
+  "flow": {
+    "schema": "ida-candidate-flow/1",
+    "chains": [
+      {
+        "source": {
+          "api": "multipart_filename",
+          "kind": "external_input_candidate",
+          "index": 48,
+          "code": "v7 = strstr(haystack, \"; filename=\\\"\");",
+          "source_param": "filename",
+          "weak": false,
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "location": {
+            "function_address": "0x417280",
+            "evidence_id": "E0001",
+            "index": 48
+          }
+        },
+        "sink": {
+          "api": "system",
+          "arguments": [
+            "v22",
+            "\"ws_cfgsave.c\"",
+            "\"put_data\"",
+            "457LL",
+            "\"txtConfig commit %s\"",
+            "v41"
+          ],
+          "argument_index": 5,
+          "via": "v41",
+          "index": 190,
+          "sink_category": "ci",
+          "code": "v23 = _exec_cmd(v22, \"ws_cfgsave.c\", \"put_data\", 457LL, \"txtConfig commit %s\", v41);",
+          "wrapper": "_exec_cmd",
+          "induced_sink": true,
+          "helper": "_exec_cmd",
+          "deep_verified": false,
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "location": {
+            "function_address": "0x417280",
+            "evidence_id": "E0001",
+            "index": 190
+          }
+        },
+        "induced_source": false,
+        "numeric_narrowed": false,
+        "taint_killed": false,
+        "bounded_source": null,
+        "sink_verified": null,
+        "propagation": [
+          {
+            "via": "haystack"
+          },
+          {
+            "via": "v7"
+          },
+          {
+            "via": "v8"
+          },
+          {
+            "via": "v9"
+          },
+          {
+            "via": "v10"
+          },
+          {
+            "via": "v42"
+          },
+          {
+            "via": "v41"
+          },
+          {
+            "via": "v23"
+          },
+          {
+            "via": "v24"
+          }
+        ],
+        "guard": "v7 = strstr(haystack, \"; filename=\\\"\");\u0000if ( v7 )\u0000{\u0000v8 = v7 + 0xC;\u0000v9 = strchr(v7 + 0xC, 34);\u0000v10 = v6 + v9 - v8;\u0000strncpy((char *)(a1 + 0x3F1), v8, v9 - v8);\u0000*(_BYTE *)(v10 + 536) = 0;\u0000}\u0000if ( !v3 )\u0000{\u0000v11 = (char *)v5;\u0000while ( 1 )\u0000{\u0000v12 = 0LL;\u0000result = 0LL;\u0000v14 = v41;\u0000v41[0] = *v11;\u0000if ( v41[0] == 13 )\u0000goto LABEL_8;\u0000do\u0000{\u0000do\u0000{",
+        "guard_filter": [
+          {
+            "call": "strstr",
+            "literal": "; filename=\"",
+            "index": 48
+          }
+        ],
+        "guard_bypass": {
+          "filter_present": true,
+          "missing_chars": [
+            "`",
+            "$"
+          ]
+        },
+        "memory_write": {},
+        "chain_engine": "upload_filename",
+        "outer_parameter_index": null,
+        "validated": null,
+        "missing_evidence": [
+          "endpoint-unmapped"
+        ]
+      }
+    ],
+    "breakpoints": [
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 41,
+          "code": "if ( haystack )",
+          "line": 44,
+          "offset": 1605,
+          "end_offset": 1656
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0001"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 45,
+          "code": "if ( v7 )",
+          "line": 49,
+          "offset": 1786,
+          "end_offset": 1835
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0002"
+      },
+      {
+        "reason": "destination_alias_unresolved",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 49,
+          "code": "strncpy((char *)(a1 + 0x3F1), v8, v9 - v8)",
+          "line": 54,
+          "offset": 1961,
+          "end_offset": 2025
+        },
+        "detail": "strncpy",
+        "severity": "blocking",
+        "id": "G0003"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 51,
+          "code": "if ( !v3 )",
+          "line": 57,
+          "offset": 2095,
+          "end_offset": 2145
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0004"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 53,
+          "code": "while ( 1 )",
+          "line": 60,
+          "offset": 2185,
+          "end_offset": 2240
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0005"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 58,
+          "code": "if ( v41[0] == 13 )\n                         goto LABEL_8",
+          "line": 66,
+          "offset": 2384,
+          "end_offset": 2465
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0006"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 59,
+          "code": "do",
+          "line": 68,
+          "offset": 2466,
+          "end_offset": 2516
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0007"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 60,
+          "code": "do",
+          "line": 70,
+          "offset": 2517,
+          "end_offset": 2571
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0008"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 62,
+          "code": "v14 = &v41[v12]",
+          "line": 73,
+          "offset": 2629,
+          "end_offset": 2672
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0009"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 63,
+          "code": "v15 = (unsigned __int8)v11[v12]",
+          "line": 74,
+          "offset": 2673,
+          "end_offset": 2732
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0010"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 64,
+          "code": "v41[v12] = v15",
+          "line": 75,
+          "offset": 2733,
+          "end_offset": 2775
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0011"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 65,
+          "code": "while ( v15 != 13 )",
+          "line": 77,
+          "offset": 2803,
+          "end_offset": 2848
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0012"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 67,
+          "code": "while ( v11[v12 + 1] != 10 )",
+          "line": 81,
+          "offset": 2925,
+          "end_offset": 2977
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0013"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 67,
+          "code": "while ( v11[v12 + 1] != 10 )",
+          "line": 81,
+          "offset": 2925,
+          "end_offset": 2977
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0014"
+      },
+      {
+        "reason": "pointer_write_unresolved",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 68,
+          "code": "*v14 = 0",
+          "line": 82,
+          "offset": 2978,
+          "end_offset": 3010
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0015"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 68,
+          "code": "*v14 = 0",
+          "line": 82,
+          "offset": 2978,
+          "end_offset": 3010
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0016"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 70,
+          "code": "if ( !(_DWORD)result )",
+          "line": 84,
+          "offset": 3050,
+          "end_offset": 3120
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0017"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 73,
+          "code": "if ( !strncasecmp(v5, \"Content-Disposition\", 0x13uLL) )",
+          "line": 89,
+          "offset": 3246,
+          "end_offset": 3349
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0018"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 73,
+          "code": "if ( !strncasecmp(v5, \"Content-Disposition\", 0x13uLL) )",
+          "line": 89,
+          "offset": 3246,
+          "end_offset": 3349
+        },
+        "detail": "strncasecmp: {'code': -32000, 'message': 'Decompilation failed at 0xe74810 (address: 0xe74810)'}",
+        "severity": "fatal",
+        "id": "G0019"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 75,
+          "code": "if ( v16 )",
+          "line": 92,
+          "offset": 3402,
+          "end_offset": 3464
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0020"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 78,
+          "code": "if ( v18 )",
+          "line": 96,
+          "offset": 3561,
+          "end_offset": 3627
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0021"
+      },
+      {
+        "reason": "pointer_write_unresolved",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 79,
+          "code": "*v18 = 0",
+          "line": 98,
+          "offset": 3628,
+          "end_offset": 3666
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0022"
+      },
+      {
+        "reason": "alias_or_memory_access_unresolved",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 79,
+          "code": "*v18 = 0",
+          "line": 98,
+          "offset": 3628,
+          "end_offset": 3666
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0023"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 80,
+          "code": "if ( !strcmp(v17, \"rd\") )",
+          "line": 99,
+          "offset": 3667,
+          "end_offset": 3753
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0024"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 80,
+          "code": "if ( !strcmp(v17, \"rd\") )",
+          "line": 99,
+          "offset": 3667,
+          "end_offset": 3753
+        },
+        "detail": "strcmp",
+        "severity": "background",
+        "id": "G0025"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 82,
+          "code": "goto LABEL_15",
+          "line": 102,
+          "offset": 3814,
+          "end_offset": 3860
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0026"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 83,
+          "code": "if ( !strcmp(v17, \"rd2\") )",
+          "line": 104,
+          "offset": 3893,
+          "end_offset": 3981
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0027"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 83,
+          "code": "if ( !strcmp(v17, \"rd2\") )",
+          "line": 104,
+          "offset": 3893,
+          "end_offset": 3981
+        },
+        "detail": "strcmp",
+        "severity": "background",
+        "id": "G0028"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 86,
+          "code": "else if ( !strcmp(v17, \"fn\") )",
+          "line": 109,
+          "offset": 4134,
+          "end_offset": 4226
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0029"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 86,
+          "code": "else if ( !strcmp(v17, \"fn\") )",
+          "line": 109,
+          "offset": 4134,
+          "end_offset": 4226
+        },
+        "detail": "strcmp",
+        "severity": "background",
+        "id": "G0030"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 89,
+          "code": "else",
+          "line": 114,
+          "offset": 4379,
+          "end_offset": 4445
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0031"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 91,
+          "code": "if ( *(_DWORD *)(a1 + 1601) == 1 )",
+          "line": 124,
+          "offset": 4694,
+          "end_offset": 4770
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0032"
+      },
+      {
+        "reason": "indirect_call_untainted",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 91,
+          "code": "if ( *(_DWORD *)(a1 + 1601) == 1 )",
+          "line": 124,
+          "offset": 4694,
+          "end_offset": 4770
+        },
+        "detail": "",
+        "severity": "background",
+        "id": "G0033"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 97,
+          "code": "if ( v19 == 2 )",
+          "line": 132,
+          "offset": 5011,
+          "end_offset": 5068
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0034"
+      },
+      {
+        "reason": "destination_alias_unresolved",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 98,
+          "code": "memcpy((void *)(a1 + 0x531), v5, v3)",
+          "line": 134,
+          "offset": 5069,
+          "end_offset": 5128
+        },
+        "detail": "memcpy",
+        "severity": "blocking",
+        "id": "G0035"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 101,
+          "code": "if ( v19 <= 2 )",
+          "line": 138,
+          "offset": 5238,
+          "end_offset": 5295
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0036"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 102,
+          "code": "if ( v19 == 1 )",
+          "line": 140,
+          "offset": 5296,
+          "end_offset": 5357
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0037"
+      },
+      {
+        "reason": "destination_alias_unresolved",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 103,
+          "code": "memcpy((void *)(a1 + 0x431), v5, v3)",
+          "line": 142,
+          "offset": 5358,
+          "end_offset": 5419
+        },
+        "detail": "memcpy",
+        "severity": "blocking",
+        "id": "G0038"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 106,
+          "code": "else",
+          "line": 147,
+          "offset": 5557,
+          "end_offset": 5603
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0039"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 107,
+          "code": "if ( v19 == 3 )",
+          "line": 149,
+          "offset": 5604,
+          "end_offset": 5665
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0040"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 109,
+          "code": "goto LABEL_28",
+          "line": 152,
+          "offset": 5718,
+          "end_offset": 5756
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0041"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 110,
+          "code": "if ( v19 == 4 )",
+          "line": 154,
+          "offset": 5781,
+          "end_offset": 5842
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0042"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 111,
+          "code": "LABEL_28:\n                        qmemcpy(v41, \"/tmp/\", sizeof(v41))",
+          "line": 156,
+          "offset": 5843,
+          "end_offset": 5928
+        },
+        "detail": "qmemcpy: {'code': -32000, 'message': 'No function found with name qmemcpy'}",
+        "severity": "fatal",
+        "id": "G0043"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 113,
+          "code": "v20 = open(v41, 1089, 511LL)",
+          "line": 159,
+          "offset": 5995,
+          "end_offset": 6048
+        },
+        "detail": "open",
+        "severity": "background",
+        "id": "G0044"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 115,
+          "code": "if ( (v20 & 0x80000000) != 0 )",
+          "line": 161,
+          "offset": 6084,
+          "end_offset": 6164
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0045"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 116,
+          "code": "v28 = fileno((FILE *)_bss_start)",
+          "line": 163,
+          "offset": 6165,
+          "end_offset": 6224
+        },
+        "detail": "fileno: {'code': -32000, 'message': 'Decompilation failed at 0xe741e8 (address: 0xe741e8)'}",
+        "severity": "fatal",
+        "id": "G0046"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 117,
+          "code": "v29 = isatty(v28)",
+          "line": 164,
+          "offset": 6225,
+          "end_offset": 6269
+        },
+        "detail": "isatty: {'code': -32000, 'message': 'Decompilation failed at 0xe742a0 (address: 0xe742a0)'}",
+        "severity": "fatal",
+        "id": "G0047"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 118,
+          "code": "v30 = __errno_location()",
+          "line": 165,
+          "offset": 6270,
+          "end_offset": 6321
+        },
+        "detail": "__errno_location: {'code': -32000, 'message': 'Decompilation failed at 0xe74548 (address: 0xe74548)'}",
+        "severity": "fatal",
+        "id": "G0048"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 120,
+          "code": "if ( v29 )",
+          "line": 167,
+          "offset": 6359,
+          "end_offset": 6423
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0049"
+      },
+      {
+        "reason": "indirect_call_untainted",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 121,
+          "code": "v32 = strerror(*v30)",
+          "line": 169,
+          "offset": 6424,
+          "end_offset": 6473
+        },
+        "detail": "",
+        "severity": "background",
+        "id": "G0050"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 121,
+          "code": "v32 = strerror(*v30)",
+          "line": 169,
+          "offset": 6424,
+          "end_offset": 6473
+        },
+        "detail": "strerror: {'code': -32000, 'message': 'Decompilation failed at 0xe74330 (address: 0xe74330)'}",
+        "severity": "fatal",
+        "id": "G0051"
+      },
+      {
+        "reason": "indirect_call_untainted",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 123,
+          "code": "v33 = strerror(*v31)",
+          "line": 172,
+          "offset": 6599,
+          "end_offset": 6646
+        },
+        "detail": "",
+        "severity": "background",
+        "id": "G0052"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 123,
+          "code": "v33 = strerror(*v31)",
+          "line": 172,
+          "offset": 6599,
+          "end_offset": 6646
+        },
+        "detail": "strerror: {'code': -32000, 'message': 'Decompilation failed at 0xe74330 (address: 0xe74330)'}",
+        "severity": "fatal",
+        "id": "G0053"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 124,
+          "code": "syslog(14, \"ERROR open file(%s), error code(%d:%s)\\n\", v41, 451LL, v33)",
+          "line": 173,
+          "offset": 6647,
+          "end_offset": 6745
+        },
+        "detail": "syslog: {'code': -32000, 'message': 'Decompilation failed at 0xe74558 (address: 0xe74558)'}",
+        "severity": "fatal",
+        "id": "G0054"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 125,
+          "code": "else",
+          "line": 175,
+          "offset": 6772,
+          "end_offset": 6826
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0055"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 126,
+          "code": "write(v20, v5, v3)",
+          "line": 177,
+          "offset": 6827,
+          "end_offset": 6872
+        },
+        "detail": "write: {'code': -32000, 'message': 'Decompilation failed at 0xe74660 (address: 0xe74660)'}",
+        "severity": "fatal",
+        "id": "G0056"
+      },
+      {
+        "reason": "external_function_skipped",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 127,
+          "code": "close(v21)",
+          "line": 178,
+          "offset": 6873,
+          "end_offset": 6910
+        },
+        "detail": "close",
+        "severity": "background",
+        "id": "G0057"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 130,
+          "code": "if ( a3 )\n                    return 0LL",
+          "line": 185,
+          "offset": 7071,
+          "end_offset": 7130
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0058"
+      },
+      {
+        "reason": "indirect_call_untainted",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 131,
+          "code": "read_csman_int(*(unsigned int *)((char *)&g_csman_fd + _ReadStatusReg(ARM64_SYSREG(3, 3, 0xD, 0, 2))), 77968LL, &v40)",
+          "line": 187,
+          "offset": 7131,
+          "end_offset": 7267
+        },
+        "detail": "",
+        "severity": "background",
+        "id": "G0059"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 131,
+          "code": "read_csman_int(*(unsigned int *)((char *)&g_csman_fd + _ReadStatusReg(ARM64_SYSREG(3, 3, 0xD, 0, 2))), 77968LL, &v40)",
+          "line": 187,
+          "offset": 7131,
+          "end_offset": 7267
+        },
+        "detail": "ARM64_SYSREG: {'code': -32000, 'message': 'No function found with name ARM64_SYSREG'}",
+        "severity": "fatal",
+        "id": "G0060"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 131,
+          "code": "read_csman_int(*(unsigned int *)((char *)&g_csman_fd + _ReadStatusReg(ARM64_SYSREG(3, 3, 0xD, 0, 2))), 77968LL, &v40)",
+          "line": 187,
+          "offset": 7131,
+          "end_offset": 7267
+        },
+        "detail": "_ReadStatusReg: {'code': -32000, 'message': 'No function found with name _ReadStatusReg'}",
+        "severity": "fatal",
+        "id": "G0061"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 131,
+          "code": "read_csman_int(*(unsigned int *)((char *)&g_csman_fd + _ReadStatusReg(ARM64_SYSREG(3, 3, 0xD, 0, 2))), 77968LL, &v40)",
+          "line": 187,
+          "offset": 7131,
+          "end_offset": 7267
+        },
+        "detail": "read_csman_int: {'code': -32000, 'message': 'Decompilation failed at 0xe742c0 (address: 0xe742c0)'}",
+        "severity": "fatal",
+        "id": "G0062"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 133,
+          "code": "v22 = syscall(178LL)",
+          "line": 189,
+          "offset": 7349,
+          "end_offset": 7388
+        },
+        "detail": "syscall: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0063"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 134,
+          "code": "v23 = _exec_cmd(v22, \"ws_cfgsave.c\", \"put_data\", 457LL, \"txtConfig commit %s\", v41)",
+          "line": 190,
+          "offset": 7389,
+          "end_offset": 7491
+        },
+        "detail": "_exec_cmd: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0064"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 135,
+          "code": "v24 = BYTE1(v23)",
+          "line": 191,
+          "offset": 7492,
+          "end_offset": 7527
+        },
+        "detail": "BYTE1: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0065"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 136,
+          "code": "if ( BYTE1(v23) )",
+          "line": 192,
+          "offset": 7528,
+          "end_offset": 7583
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0066"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 136,
+          "code": "if ( BYTE1(v23) )",
+          "line": 192,
+          "offset": 7528,
+          "end_offset": 7583
+        },
+        "detail": "BYTE1: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0067"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 137,
+          "code": "v34 = fileno((FILE *)_bss_start)",
+          "line": 194,
+          "offset": 7584,
+          "end_offset": 7637
+        },
+        "detail": "fileno: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0068"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 138,
+          "code": "v35 = isatty(v34)",
+          "line": 195,
+          "offset": 7638,
+          "end_offset": 7676
+        },
+        "detail": "isatty: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0069"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 139,
+          "code": "v36 = __errno_location()",
+          "line": 196,
+          "offset": 7677,
+          "end_offset": 7722
+        },
+        "detail": "__errno_location: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0070"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 141,
+          "code": "if ( v35 )",
+          "line": 198,
+          "offset": 7754,
+          "end_offset": 7806
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0071"
+      },
+      {
+        "reason": "indirect_call_untainted",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 142,
+          "code": "v38 = strerror(*v36)",
+          "line": 200,
+          "offset": 7807,
+          "end_offset": 7850
+        },
+        "detail": "",
+        "severity": "background",
+        "id": "G0072"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 142,
+          "code": "v38 = strerror(*v36)",
+          "line": 200,
+          "offset": 7807,
+          "end_offset": 7850
+        },
+        "detail": "strerror: duplicate_request",
+        "severity": "fatal",
+        "id": "G0073"
+      },
+      {
+        "reason": "indirect_call_untainted",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 144,
+          "code": "v39 = strerror(*v37)",
+          "line": 203,
+          "offset": 7975,
+          "end_offset": 8016
+        },
+        "detail": "",
+        "severity": "background",
+        "id": "G0074"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 144,
+          "code": "v39 = strerror(*v37)",
+          "line": 203,
+          "offset": 7975,
+          "end_offset": 8016
+        },
+        "detail": "strerror: duplicate_request",
+        "severity": "fatal",
+        "id": "G0075"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 145,
+          "code": "syslog(14, \"ERROR txtConfig commit fail, error code(%d:%d:%s)\\n\", 460LL, v24, v39)",
+          "line": 204,
+          "offset": 8017,
+          "end_offset": 8120
+        },
+        "detail": "syslog: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0076"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 148,
+          "code": "else",
+          "line": 208,
+          "offset": 8233,
+          "end_offset": 8275
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0077"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 149,
+          "code": "if ( v40 )",
+          "line": 210,
+          "offset": 8276,
+          "end_offset": 8328
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0078"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 150,
+          "code": "v27 = syscall(178LL)",
+          "line": 212,
+          "offset": 8329,
+          "end_offset": 8372
+        },
+        "detail": "syscall: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0079"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 151,
+          "code": "_exec_cmd(v27, \"ws_cfgsave.c\", \"put_data\", 466LL, \"txtConfig run_immediately &\")",
+          "line": 213,
+          "offset": 8373,
+          "end_offset": 8476
+        },
+        "detail": "_exec_cmd: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0080"
+      },
+      {
+        "reason": "control_flow_not_proven",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 152,
+          "code": "else",
+          "line": 215,
+          "offset": 8499,
+          "end_offset": 8545
+        },
+        "detail": "",
+        "severity": "blocking",
+        "id": "G0081"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 153,
+          "code": "v25 = syscall(178LL)",
+          "line": 217,
+          "offset": 8546,
+          "end_offset": 8589
+        },
+        "detail": "syscall: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0082"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 154,
+          "code": "_exec_cmd(v25, \"ws_cfgsave.c\", \"put_data\", 468LL, \"txtConfig disable\")",
+          "line": 218,
+          "offset": 8590,
+          "end_offset": 8683
+        },
+        "detail": "_exec_cmd: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0083"
+      },
+      {
+        "reason": "destination_alias_unresolved",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 155,
+          "code": "snprintf((char *)(a1 + 0x1D9), 0x200uLL, \"%s\", (const char *)(a1 + 0x431))",
+          "line": 220,
+          "offset": 8706,
+          "end_offset": 8801
+        },
+        "detail": "snprintf",
+        "severity": "blocking",
+        "id": "G0084"
+      },
+      {
+        "reason": "missing_function_body",
+        "location": {
+          "function": "sub_417280",
+          "function_address": "0x417280",
+          "evidence_id": "E0001",
+          "index": 156,
+          "code": "remove(v41)",
+          "line": 221,
+          "offset": 8802,
+          "end_offset": 8834
+        },
+        "detail": "remove: tool_budget_exhausted",
+        "severity": "fatal",
+        "id": "G0085"
+      }
+    ],
+    "functions": [
+      {
+        "function": "sub_417280",
+        "function_address": "0x417280",
+        "evidence_id": "E0001"
+      }
+    ],
+    "method": "bounded may-flow over pseudocode text",
+    "limitations": [
+      "not CFG/path sensitive",
+      "no full pointer/heap alias analysis",
+      "no vulnerability or sanitization verdict",
+      "configuration writers not linked"
+    ],
+    "coverage_complete": false
+  },
+  "endpoints": [
+    {
+      "endpoint": "/cfgsave/upload",
+      "handler": "sub_417280",
+      "handler_address": "0x417280",
+      "mapping_status": "found",
+      "method": "manual_upload_probe",
+      "evidence": {
+        "matching_parameters": [
+          "filename"
+        ]
+      }
+    }
+  ],
+  "inferred_apis": [],
+  "api_profile_scan": null,
+  "api_profile_path": "",
+  "api_profile_selection": "builtin",
+  "api_profile_identity": null,
+  "mapping_gaps": [
+    "Data reference/callback table needs pointer-layout verification: 0x4d1c30",
+    "未在 ELF 上级目录找到已解包网页目录；跳过网页 action/参数线索"
+  ],
+  "reviews": [
+    {
+      "chain_index": 0,
+      "review": {
+        "status": "insufficient_evidence",
+        "execution_status": "not_analyzed",
+        "reason": "Model facts not requested",
+        "manual_verification": "pending",
+        "dynamic_verdict": "dynamic_confirmed"
+      }
+    }
+  ],
+  "review_counts": {
+    "completed": 0,
+    "budget_exhausted": 0,
+    "failed": 0,
+    "not_analyzed": 1,
+    "unrecorded": 0,
+    "total": 1,
+    "pending": 0,
+    "judged_insufficient": 0
+  },
+  "priority_summary": {
+    "counts": {
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "top_chain": null,
+    "aggregation": "最高链分；优先级是人工核验顺序，不是漏洞结论"
+  },
+  "manual_verification": "pending",
+  "dynamic_validation": "performed",
+  "keep": {
+    "function": "sub_417280",
+    "address": "0x417280",
+    "decision": "keep",
+    "chain_count": 1,
+    "keep_count": 1,
+    "demoted_count": 0,
+    "unresolved_count": 0,
+    "review_count": 0,
+    "representative_chain": 0,
+    "representative": {
+      "source_api": "multipart_filename",
+      "source_kind": "external_input_candidate",
+      "sink": "system",
+      "sink_args": [
+        "v22",
+        "\"ws_cfgsave.c\"",
+        "\"put_data\"",
+        "457LL",
+        "\"txtConfig commit %s\"",
+        "v41"
+      ],
+      "via": "v41"
+    },
+    "chains": [
+      {
+        "chain_index": 0,
+        "decision": "keep",
+        "reason": ""
+      }
+    ],
+    "review_status": "insufficient_evidence",
+    "features": {
+      "endpoint_mapped": false,
+      "endpoint_count": 0,
+      "entry_xrefs": 1,
+      "auth_status": "unknown",
+      "source_provenance": "external_wrapper",
+      "guard_with_via": false,
+      "guard_present": true
+    },
+    "chain_view": {
+      "kept": [
+        {
+          "chain_index": 0,
+          "verdict": "keep",
+          "reason": "",
+          "source_api": "multipart_filename",
+          "source_kind": "external_input_candidate",
+          "source_param": "filename",
+          "sink": "system",
+          "sink_args": [
+            "v22",
+            "\"ws_cfgsave.c\"",
+            "\"put_data\"",
+            "457LL",
+            "\"txtConfig commit %s\"",
+            "v41"
+          ],
+          "argument_index": 5,
+          "via": "v41",
+          "review_status": "insufficient_evidence",
+          "memory_write": {},
+          "missing_evidence": [
+            "endpoint-unmapped"
+          ],
+          "confirms": true
+        }
+      ],
+      "refuted": [],
+      "demoted": [],
+      "unresolved": [],
+      "review": []
+    },
+    "kept_chain_indices": [
+      0
+    ],
+    "retained_chain_indices": [
+      0
+    ],
+    "confirmed": true,
+    "judge": {
+      "decision": "keep",
+      "score": 10,
+      "reasons": [
+        "command-sink",
+        "external-wrapper-source",
+        "candidate-bonus",
+        "induced-sink"
+      ]
+    },
+    "entry_role": "unknown",
+    "entry_filter_skipped": true
+  },
+  "dynamic_queue": [
+    {
+      "function": "sub_417280",
+      "address": "0x417280",
+      "chain_index": 0,
+      "source": "multipart_filename",
+      "source_param": "filename",
+      "sink": "system",
+      "sink_args": [
+        "v22",
+        "\"ws_cfgsave.c\"",
+        "\"put_data\"",
+        "457LL",
+        "\"txtConfig commit %s\"",
+        "v41"
+      ],
+      "argument_index": 5,
+      "via": "v41",
+      "priority": 6,
+      "reasons": [
+        "command-sink",
+        "manual-verified upload action"
+      ]
+    }
+  ],
+  "firmware_health": {
+    "entry_available": false,
+    "route_strings": 4,
+    "entry_strategy": null,
+    "entry_confidence": null,
+    "entry_filter_skipped": true,
+    "induced_sinks": 2,
+    "source_kinds": {
+      "external_input_candidate": 1
+    },
+    "unknown_ratio": 0.0,
+    "adaptation_note": "未找到足够的端点字符串：入口过滤已跳过"
+  },
+  "triage": {
+    "schema": "firmware-study-triage/1",
+    "chains": 1,
+    "sites": 1,
+    "groups": 1,
+    "compression": 1.0,
+    "bucket_counts": {
+      "A": 1,
+      "B": 0,
+      "C": 0,
+      "D": 0
+    },
+    "bucket_labels": {
+      "A": "必看：外部/推断源 + 命令执行或无界拷贝",
+      "B": "快看：弱/配置来源 + 危险调用，或外部输入 + 有界写入",
+      "C": "低优先：有界/常量/重复路径",
+      "D": "查漏：0 链但存在危险调用线索"
+    },
+    "sites_view": [
+      {
+        "site_id": "S001",
+        "function": "0x417280",
+        "address": "0x417280",
+        "sink": "system",
+        "code": "v23 = _exec_cmd(v22, \"ws_cfgsave.c\", \"put_data\", 457LL, \"txtConfig commit %s\", v41);",
+        "bucket": "A",
+        "paths": 1,
+        "sources": [
+          {
+            "api": "multipart_filename",
+            "kind": "external_input_candidate"
+          }
+        ],
+        "chain_indices": [
+          0
+        ],
+        "memory_write": {},
+        "endpoint_status": "mapped",
+        "endpoints": [
+          "/cfgsave/upload"
+        ],
+        "reachability": "mapped",
+        "auth_status": "none",
+        "auth_evidence": null,
+        "cve": [],
+        "dynamic_verdicts": [
+          "dynamic_confirmed"
+        ],
+        "group_id": "G001"
+      }
+    ],
+    "groups_view": [
+      {
+        "group_id": "G001",
+        "function": "0x417280",
+        "address": "0x417280",
+        "sink": "system",
+        "site_ids": [
+          "S001"
+        ],
+        "paths": 1,
+        "buckets": [
+          "A"
+        ],
+        "sources": [
+          {
+            "api": "multipart_filename",
+            "kind": "external_input_candidate"
+          }
+        ],
+        "endpoints": [
+          "/cfgsave/upload"
+        ],
+        "reachability": "mapped",
+        "auth_status": "none",
+        "dynamic_verdicts": [
+          "dynamic_confirmed"
+        ]
+      }
+    ],
+    "functions": [
+      {
+        "function": "0x417280",
+        "address": "0x417280",
+        "sites": 1,
+        "paths": 1,
+        "buckets": {
+          "A": 1,
+          "B": 0,
+          "C": 0
+        },
+        "site_ids": [
+          "S001"
+        ],
+        "endpoint_status": "mapped",
+        "endpoints": [
+          "/cfgsave/upload"
+        ],
+        "reachability": "mapped",
+        "auth_status": "none",
+        "auth_evidence": null,
+        "cve": false,
+        "dynamic_verdicts": [
+          "dynamic_confirmed"
+        ]
+      }
+    ],
+    "no_chain": [],
+    "dynamic": {
+      "schema": "mango-dynamic/1",
+      "runtime": "chroot+qemu-mips",
+      "counts": {
+        "crash": 0,
+        "no-crash": 0,
+        "auth-required": 0,
+        "no-listener": 0,
+        "not-run": 0,
+        "env-broken": 0,
+        "exec-confirmed": 1,
+        "observation-confirmed": 0
+      },
+      "verdicts": {
+        "dynamic_confirmed": 1,
+        "dynamic_crash": 0,
+        "dynamic_unverified": 0,
+        "dynamic_no_crash": 0
+      },
+      "positive": 1,
+      "control": "no-crash",
+      "env_broken": false,
+      "retry_on_error": true,
+      "report_json": "/home/vboxuser/m32-auto-batch/reports/sub_417280/dynamic.json",
+      "report_md": "/home/vboxuser/m32-auto-batch/reports/sub_417280/dynamic.md"
+    },
+    "meaning": "分诊只是减少人工入口；原始链与证据不变，分桶不代表漏洞结论"
+  },
+  "dynamic": {
+    "schema": "mango-dynamic/1",
+    "runtime": "chroot+qemu-mips",
+    "counts": {
+      "crash": 0,
+      "no-crash": 0,
+      "auth-required": 0,
+      "no-listener": 0,
+      "not-run": 0,
+      "env-broken": 0,
+      "exec-confirmed": 1,
+      "observation-confirmed": 0
+    },
+    "verdicts": {
+      "dynamic_confirmed": 1,
+      "dynamic_crash": 0,
+      "dynamic_unverified": 0,
+      "dynamic_no_crash": 0
+    },
+    "positive": 1,
+    "retry_on_error": true,
+    "control": "no-crash",
+    "env_broken": false,
+    "measurements": {
+      "arch": "mips",
+      "runtime": "chroot+qemu-mips",
+      "binary": "/home/vboxuser/cross-fw/dlink-m32/rootfs/usr/bin/httpd",
+      "binary_sha256": "7cb5d8ccc4e1042cdf7873ff7d9c5a5db256198cddcbc99f9d3de8f97c8a8009",
+      "port": 80,
+      "dry_run": false,
+      "max_payloads": 6,
+      "timeout": 4.0,
+      "cmd": "touch maab20022e5",
+      "check": "maab20022e5",
+      "check_search": true,
+      "short_check": "qa",
+      "one_shot": false,
+      "retry_on_error": true,
+      "rootfs": "/home/vboxuser/cross-fw/dlink-m32/rootfs",
+      "host": "192.168.123.254",
+      "bootstrap_path": null,
+      "use_recipes": false,
+      "external_service": true,
+      "multicast_interface": null,
+      "child_signal_monitor": true,
+      "pre_request_scope": "chain",
+      "caller_queue": true,
+      "pre_requests": {
+        "schema": "mango-dynamic-pre-request/1",
+        "name": "accepted-adapter-auth",
+        "description": "login/auth HTTP sequence from the accepted adapter",
+        "scope": "chain",
+        "steps": [
+          {
+            "method": "POST",
+            "path": "/DHMAPI/",
+            "fields": null,
+            "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body><Login><Action>request</Action><Username>Admin</Username><LoginPassword></LoginPassword><Captcha></Captcha></Login></soap:Body></soap:Envelope>",
+            "headers": {
+              "API-ACTION": "Login",
+              "API-CONTENT": "null",
+              "Cookie": "uid=",
+              "Content-Type": "text/xml; charset=UTF-8",
+              "User-Agent": "Mozilla/5.0",
+              "X-Requested-With": "XMLHttpRequest"
+            },
+            "dhmapi_without_login": "",
+            "note": "accepted-adapter auth: reach_authenticated_request"
+          }
+        ]
+      }
+    },
+    "chains": [
+      {
+        "chain_index": 0,
+        "function": "sub_417280",
+        "source_param": "filename",
+        "sink": "system",
+        "sink_category": "ci",
+        "endpoint": "/cfgsave/upload",
+        "verdict": "dynamic_confirmed",
+        "rows": 1,
+        "retried": false
+      }
+    ],
+    "report_json": "/home/vboxuser/m32-auto-batch/reports/sub_417280/dynamic.json",
+    "report_md": "/home/vboxuser/m32-auto-batch/reports/sub_417280/dynamic.md"
+  }
+}

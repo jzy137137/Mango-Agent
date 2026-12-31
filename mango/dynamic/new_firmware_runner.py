@@ -19,6 +19,7 @@ import copy
 import hashlib
 import json
 import os
+import posixpath
 import socket
 import subprocess
 import time
@@ -26,6 +27,19 @@ from pathlib import Path
 
 from mango.dynamic import auto_batch, auto_loop
 from mango.dynamic.adapter_executor import AdapterExecutor
+
+
+def _host_source_allowlist(adapter: dict) -> list[str]:
+    """Allow copy_host_file directories explicitly named by the adapter."""
+    sources = set()
+    for action in (adapter or {}).get("actions") or []:
+        for step in action.get("steps") or []:
+            if step.get("kind") != "copy_host_file":
+                continue
+            src = str((step.get("args") or {}).get("src") or "")
+            if src.startswith("/home/"):
+                sources.add(posixpath.dirname(src).rstrip("/") + "/")
+    return sorted(sources)
 
 
 def _cleanup_rootfs_mounts(rootfs) -> None:
@@ -639,11 +653,14 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
         host, _ = adapter_host_port(adapter, default_port=port)
     exe = AdapterExecutor(
         rootfs, timeout=timeout, http_host=host, http_port=port,
-        allowed_host_source_prefixes=("/usr/bin/qemu-",))
+        allowed_host_source_prefixes=(
+            ("/usr/bin/qemu-",) + tuple(_host_source_allowlist(adapter))))
     warnings = exe.preflight(adapter)
     if warnings:
         return {"schema": "mango-new-firmware/1", "stage": "preflight_failed",
                 "warnings": warnings, "status": "preflight_failed"}
+    from mango.dynamic import runtime_env
+    runtime_env.ensure_proc_mounts(rootfs, log=log)
     started = time.monotonic()
     exe_res = exe.finalize_acceptance(adapter, exe.run(adapter))
     log(f"[new-firmware] adapter: {exe_res.get('status')}")
