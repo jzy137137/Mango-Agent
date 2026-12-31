@@ -1,4 +1,4 @@
-# Edimax BR-6478AC V2 1.23：全量动态复验、19 条 CVE 动态证据与两个新崩溃候选
+# Edimax BR-6478AC V2 1.23：全量动态复验、19 条 CVE 动态证据与共享重定向溢出
 
 日期：2026-12-31
 目标：Edimax BR-6478AC V2，firmware **1.23**
@@ -10,10 +10,10 @@
 1. **动态复验完成**：`stage=dynamic_done`，63 records，**8 个 positive**。
    - 历史 truth 的 **6/6** 函数全部命中（`formAccept`、`formL2TPSetup`、`formPPTPSetup`、`formStaDrvSetup`、`mp`、`stainfo`），truth recall **100%**。
    - 额外发现 **2 个 truth 之外的新崩溃候选**：`formiNICWpsEnable`、`formAPModeSwitch`。
-2. **两个新候选均完成重复复现**：
-   - 参数均为 `wlan-url`，端点 `/goform/formiNICWpsEnable`、`/goform/formAPModeSwitch`；
-   - 64B/200B 正常响应，512B 触发 `SIGSEGV`，每个函数 **3/3 次重复均崩溃**；
-   - 静态链都是 `websGetVar("wlan-url") -> memcpy(a1, ...)`，此前静态结论为 `review`，不在旧 truth 中。
+2. **两个 truth 外 positive 进一步归因为共享的 `websRedirect` URL 缓冲区溢出**：
+   - 原始 replay 的 `formiNICWpsEnable`、`formAPModeSwitch` 都把 `wlan-url` 传给 `websRedirect(a1, url)`；静态链为 `websGetVar("wlan-url") -> websRedirect -> memcpy(a1, ...)`；
+   - 进一步测试发现 `wiz_5in1_redirect` 的 `submiturl`、`formTriggerPort` 的 `submit-url` 也在相同长度触发同样崩溃，因此不是两个独立 handler bug，而是一个共享重定向入口溢出；
+   - 精确阈值：201B 正常，202B+ 崩溃（202B SIGSEGV、203B SIGILL、204–256B SIGSEGV；512B 3/3）；详见第 3 节。
 3. **NVD 核对与补充动态验证**：
    - 6 个 truth positive 中，`stainfo`、`mp` 直接对应 NVD 的 BR-6478AC V2 1.23 CVE；`formPPTPSetup` 对应 `CVE-2026-129250`（BR6478ACV2 1.23）；`formAccept`、`formL2TPSetup`、`formStaDrvSetup` 有 BR-6478AC 1.23 相关 CVE（非 V2 产品字符串）。
    - 新候选 `formiNICWpsEnable`、`formAPModeSwitch` 的 NVD keyword 查询均为 0 命中；暂按新崩溃候选处理，尚未确认 CVE。
@@ -96,49 +96,54 @@ truth 命中：`6/6 = 100%`（truth 定义见 [truth-edimax.json](evidence/2026-
 - coverage feedback 对 55 个非 positive 候选执行，未产生额外 positive。
 - 本轮定位到字段恢复缺口：`guard_fields` 原只识别 AC15 `sub_2BA8C` getter，不识别 Edimax `websGetVar` 的布尔/数值 selector，也漏掉 breakpoint code 中的条件；已扩展并补单元测试（见 4.4 节）。
 
-## 3. 新崩溃候选的确认
+## 3. 共享的 `websRedirect` URL 缓冲区溢出
 
-### 3.1 `formiNICWpsEnable` / `formAPModeSwitch`
+### 3.1 根因定位
 
-两者都位于 `/bin/webs`，静态 report 中此前为 `review`：
+原始 replay 中 `formiNICWpsEnable`、`formAPModeSwitch` 被记为两个 truth 外 positive。进一步检查伪代码和静态链后，发现两个 handler 都没有直接拷贝 `wlan-url`，而是把它传给 `websRedirect`：
 
-- `formiNICWpsEnable` (`0x450b40`)：
-  - source `websGetVar("wlan-url")`
-  - sink `memcpy(a1, v14, ...)`
-  - 旧 Static 决策：review（chain 2 keep，其他 chain demoted）
-- `formAPModeSwitch` (`0x481fd4`)：
-  - source `websGetVar("wlan-url")`
-  - sink `memcpy(a1, v13, ...)`
-  - 旧 Static 决策：review（chain 0 keep）
+- `formiNICWpsEnable` (`0x450b40`)：`v14 = websGetVar("wlan-url"); return websRedirect(a1, v14);`
+- `formAPModeSwitch` (`0x481fd4`)：`v13 = websGetVar("wlan-url"); return websRedirect(a1, v13);`
+- 静态链将 `websRedirect` 内的诱导 sink 标为 `memcpy(a1, url)`（wrapper `websRedirect`；`websRedirect` 位于 `0x414bb0`，其伪代码为 `a1[21] = 0; send_r_moved_perm(a1, a2); return 0;`；`send_r_moved_perm` 的函数体在旧 Study 中因预算/缺失未展开）。
 
-动态请求：
+随后测试了另外两个 `websRedirect` 调用点：
 
-```text
-POST /goform/formiNICWpsEnable
-Authorization: Basic admin:1234
-Content-Type: application/x-www-form-urlencoded
+- `wiz_5in1_redirect`：`v25 = websGetVar("submiturl"); return websRedirect(a1, v25)`；请求 `rep_enable5g=1&rep_enable2g=1&submiturl=...`
+- `formTriggerPort`：`v113 = websGetVar("submit-url"); return websRedirect(a1, v113)`；请求 `submit-url=...`
 
-wlan-url=AAAA...(64 / 200 / 512 bytes)
-```
+### 3.2 可达入口与边界
 
-`/goform/formAPModeSwitch` 同理。
+手工脚本：[edimax_probe_redirect_boundary.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_probe_redirect_boundary.py)、[edimax_probe_redirect_shared.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_probe_redirect_shared.py)、[edimax_probe_redirect_threshold.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_probe_redirect_threshold.py)、[edimax_probe_redirect_threshold2.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_probe_redirect_threshold2.py)
 
-手工对照脚本：[edimax_crash_probe.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_crash_probe.py)
-原始输出：[edimax-crash-probe.json](evidence/2026-12-31-edimax-dynamic-replay/edimax-crash-probe.json)
+原始输出：[newcandidate-boundary](evidence/2026-12-31-edimax-dynamic-replay/edimax-newcandidate-boundary.json)、[redirect-shared](evidence/2026-12-31-edimax-dynamic-replay/edimax-redirect-shared-probe.json)、[threshold](evidence/2026-12-31-edimax-dynamic-replay/edimax-redirect-threshold.json)、[threshold2](evidence/2026-12-31-edimax-dynamic-replay/edimax-redirect-threshold2.json)
 
-| 函数 | 64B | 200B | 512B（3 次） |
-|---|---|---|---|
-| `formiNICWpsEnable` | 302，健康 | 302，健康 | **3/3 SIGSEGV，服务死亡** |
-| `formAPModeSwitch` | 302，健康 | 302，健康 | **3/3 SIGSEGV，服务死亡** |
+| 入口 | 参数 | 结果 |
+|---|---|---|
+| `formiNICWpsEnable` | `wlan-url` | 200B 正常（302）；256/300/350/400/448/512/768B 均 SIGSEGV；512B **3/3** |
+| `formAPModeSwitch` | `wlan-url` | 200B 正常（302）；256–768B 均 SIGSEGV；512B **3/3** |
+| `wiz_5in1_redirect` | `submiturl`（`rep_enable5g=1&rep_enable2g=1`） | 200B 正常；256/512B SIGSEGV |
+| `formTriggerPort` | `submit-url` | 201B 正常；202B SIGSEGV；203B SIGILL；204–256B SIGSEGV |
 
-崩溃日志（HTTP 服务仍可能先返回 302，随后进程死亡）：
+HTTP 响应仍可能先返回 302（或带 Location 的响应），随后进程死亡：
 
 ```text
 caught SIGSEGV, dumping core in /tmp
 qemu: uncaught target signal 6 (Aborted) - core dumped
 ```
 
-手工探测中对照组 `GET /` 正常，崩溃后 `/` 连接被拒绝。两个函数均为**认证后内存破坏崩溃候选**；由于 512B 以下 64/200B 不崩溃，需要进一步确认精确边界、栈/堆布局、是否可利用，以及是否与已有 CVE 重叠。NVD 对这两个函数名的 keyword 查询无结果。
+另一次 203B 边界测试记录为：
+
+```text
+qemu: uncaught target signal 4 (Illegal instruction) - core dumped
+```
+
+所有测试均为认证后请求（Basic `admin:1234`）；未认证请求不能到达该路径。NVD 对 `formiNICWpsEnable`、`formAPModeSwitch`、`formTriggerPort` 的 keyword 查询均无对应条目；该共享重定向溢出目前按**未分配 CVE 的 post-auth 崩溃候选**处理。
+
+### 3.3 结论与边界
+
+- 这是至少 4 个 handler 可达的**共享 redirect URL 缓冲区溢出**，不是两个独立漏洞；原 replay 的 `formiNICWpsEnable`/`formAPModeSwitch` positive 仍保留，但其根因归并到 `websRedirect`/`send_r_moved_perm`。
+- 201B 正常、202B 即触发崩溃，说明拷贝目标很小（需结合 `send_r_moved_perm` 反汇编确认是栈缓冲区还是请求结构内的固定字段）；本轮尚未证明控制流劫持或 RCE。
+- 其他调用 `websRedirect` 的 handler（如 `formWpsStart`、`setWAN`、site-survey）可能同样可达；未逐一穷尽。
 
 ## 4. 三个已知 V2 CVE 的补充动态验证
 
@@ -331,6 +336,7 @@ truth 评分：[truth-score.json](evidence/2026-12-31-edimax-dynamic-replay/trut
 - 8 个 positive 的静态 report 副本：[positive-reports/](evidence/2026-12-31-edimax-dynamic-replay/positive-reports)
 - 已知/关联 CVE 的静态 report 副本：[known-cve-reports/](evidence/2026-12-31-edimax-dynamic-replay/known-cve-reports)
 - 新候选重复复现原始输出：[edimax-crash-probe.json](evidence/2026-12-31-edimax-dynamic-replay/edimax-crash-probe.json)
+- 共享 redirect 溢出边界/共享入口证据：[newcandidate-boundary](evidence/2026-12-31-edimax-dynamic-replay/edimax-newcandidate-boundary.json)、[shared](evidence/2026-12-31-edimax-dynamic-replay/edimax-redirect-shared-probe.json)、[threshold](evidence/2026-12-31-edimax-dynamic-replay/edimax-redirect-threshold.json)、[threshold2](evidence/2026-12-31-edimax-dynamic-replay/edimax-redirect-threshold2.json)
 - 已知 CVE 定向探测：脚本 [edimax_known_cve_probe.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_known_cve_probe.py)、[edimax_known_cve_probe2.py](evidence/2026-12-31-edimax-dynamic-replay/edimax_known_cve_probe2.py)；输出 [probe1](evidence/2026-12-31-edimax-dynamic-replay/edimax-known-cve-probe.json)、[probe2](evidence/2026-12-31-edimax-dynamic-replay/edimax-known-cve-probe2.json)、[probe3](evidence/2026-12-31-edimax-dynamic-replay/edimax-known-cve-probe3.json)
 - 已知 CVE 汇总：[known-cve-dynamic-summary.json](evidence/2026-12-31-edimax-dynamic-replay/known-cve-dynamic-summary.json)
 - 关联 CVE 汇总：[related-cve-dynamic-summary.json](evidence/2026-12-31-edimax-dynamic-replay/related-cve-dynamic-summary.json)
@@ -346,7 +352,7 @@ truth 评分：[truth-score.json](evidence/2026-12-31-edimax-dynamic-replay/trut
 
 ## 8. 后续
 
-1. 对 `formiNICWpsEnable` / `formAPModeSwitch` 做精确边界和内存布局分析（确认栈溢出/容量、可利用性），再判断是否属于新 CVE。
+1. 对共享 `websRedirect`/`send_r_moved_perm` 溢出做 `send_r_moved_perm` 反汇编与栈/堆布局分析，扩展其他 `websRedirect` 调用点，判断可利用性及是否构成新的未分配 CVE。
 2. 继续补齐 `formQoS`（CVE-2026-10126 `selSSID`，V2 二进制中未定位到可达分支）；2025 `sub_416898` / `sub_416990` / `sub_44CCE4` 属于 BR-6478AC V3 1.0.15，如需覆盖需另取 V3 固件。
 3. `guard_fields` 已能恢复 `done`、`wanMode`、`updateLogInPw_page` 等 selector；`addFolder`、`doConnectTest` 这类 `if ( *alias )` 条件仍依赖人工复核，后续扩展后把 guard probe/重跑结果并入主 replay（当前补充结果独立于原始 63-record result）。
 4. 如要求严格 fresh 全量，重跑 Edimax 141 候选 Study；当前动态使用的是历史 full-static 报告。
