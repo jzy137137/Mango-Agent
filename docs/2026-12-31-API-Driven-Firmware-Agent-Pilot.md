@@ -2,12 +2,15 @@
 
 日期：2026-12-31
 
-本次目标：验证“工具 + DeepSeek API”能否从**固件解包**开始，经过静态 Study、CVE 映射、模型生成 probe、VM 动态验证，独立产出有证据的结论。结论：**pilot 跑通；静态和动态证据完整；仍有 IDA MCP 启动、accepted adapter、VM sudo 几个边界需要人工准备。**
+本次目标：验证“工具 + DeepSeek API”能否从**固件解包**开始，经过静态 Study、CVE 映射、模型生成 probe、**accepted adapter 自动发现**、VM 动态验证，独立产出有证据的结论。结论：**pilot 跑通；accepted adapter 自动发现已接入；静态和动态证据完整；IDA MCP 仍作为人工前置条件，VM sudo/运行资产仍需预先准备。**
 
 ## 1. 新增入口和工具
 
 - [firmware_agent.py](../mango/tools/firmware_agent.py)：`FirmwareAgent` 编排器，实现
-  `unpack → binary → static_scan → cve_mapping → study → probe → dynamic → report`。
+  `unpack → binary → static_scan → cve_mapping → study → probe → adapter → dynamic → report`。
+- 未提供 `--adapter` 时，`stage_adapter` 调用 [new_firmware_pipeline.py](../mango/dynamic/new_firmware_pipeline.py)
+  的 `StagedDiscoveryAgent → AdapterComposer → AutoRepairLoop`，只停在 accepted adapter；
+  同时补上了远端 `copy_host_file` 目录的 `--allow-host-source` 白名单。
 - [http_probe_runner.py](../mango/dynamic/http_probe_runner.py)：在 Linux VM 上通过 accepted
   runtime adapter 启动服务，发送 control/trigger HTTP 请求，记录响应、健康检查和进程日志。
 - `agent.py autopilot`：用户入口。
@@ -27,11 +30,11 @@ python -X utf8 agent.py --config config.json autopilot `
   --ssh-key runs\pilot-vm\id_ed25519 `
   --remote-workdir /home/vboxuser/mango-autopilot/pilot-edimax `
   --cve CVE-2026-12806 `
-  --adapter runs\edimax-20261231\edimax-accepted-adapter.json `
   --chain-engine auto
 ```
 
-`--adapter` 指向已有的 accepted runtime adapter；真正的 runtime 自动发现尚未接入本 pilot。
+不传 `--adapter` 时会自动发现；也可以继续显式传 `--adapter` 跳过发现，或用
+`--no-adapter-discovery` 禁止自动发现。
 `MANGO_VM_SUDO_PASSWORD` 只从环境变量读取，不写入 `job.json`、报告或证据。
 
 ## 3. 试跑结果
@@ -48,6 +51,7 @@ python -X utf8 agent.py --config config.json autopilot `
 | 映射校验 | `selSSID` 在二进制中命中；完整 endpoint 字符串不是字面量（由 NVD 描述和 handler 名称给出），记录为 `endpoint_literal_in_binary=false` |
 | Study | `keep`，10 条链，2 条 dynamic queue，5 次模型请求；`state_status=completed` |
 | 模型 probe | `POST /goform/formWlSiteSurvey`，`done=1&selSSID={payload}&selChan=1`，`long_a` 2048B；control 为短 SSID |
+| adapter 自动发现 | `edimax_boa_webs_bootstrap_auth`：1 轮修复、2.2s、0 次模型调用；`auto_hints_used=false`；support profile/runtime profile 辅助；自带 `admin:1234` 认证 |
 
 > 本次映射函数的静态 Study 提取出了链，因此没有触发“0 链模型回退”分支。该分支在
 > `tests/test_study.py` 和合成样例中单独验证过：0 链时模型返回带引用的候选假设，不改变 keep。
@@ -58,7 +62,7 @@ python -X utf8 agent.py --config config.json autopilot `
 
 | 用例 | 结果 |
 |---|---|
-| `control`（`done=1&selSSID=TestSSID&selChan=1`） | 请求后服务仍健康，`GET /` 返回 1402B 页面；无崩溃日志 |
+| `control`（`done=1&selSSID=testssid&selChan=1`） | 请求后服务仍健康，`GET /` 返回 1402B 页面；无崩溃日志 |
 | `trigger-1`（2048B `selSSID`） | 请求后连接被拒；日志 `caught SIGSEGV, dumping core in /tmp`、`qemu: uncaught target signal 6 (Aborted) - core dumped` |
 | `trigger-2` | 同上，SIGSEGV |
 | `trigger-3` | 同上，SIGSEGV |
@@ -74,6 +78,9 @@ python -X utf8 agent.py --config config.json autopilot `
 - [动态判定摘要](evidence/2026-12-31-autopilot-edimax-pilot/dynamic/summary.json)
 - [Study 报告](evidence/2026-12-31-autopilot-edimax-pilot/static/48b538/report.md)
 - [多扫描结果](evidence/2026-12-31-autopilot-edimax-pilot/multi-scan.json)
+- [自动发现的 accepted adapter](evidence/2026-12-31-autopilot-edimax-pilot/adapter-discovery/accepted-adapter.json)
+- [adapter 发现结果](evidence/2026-12-31-autopilot-edimax-pilot/adapter-discovery/result.json)
+- [adapter 修复轨迹](evidence/2026-12-31-autopilot-edimax-pilot/adapter-discovery/repair.json)
 
 ## 4. 本次仍需要人工/外部准备的边界
 
@@ -81,11 +88,12 @@ python -X utf8 agent.py --config config.json autopilot `
    且数据库 SHA-256 必须与目标 ELF 一致。`autopilot` 不会自动启动/修复 IDA 数据库。
    - 试跑中曾尝试无界面 `idat` 自动启动 MCP，但脚本阻塞 IDA 主线程，MCP 请求超时；改为
      GUI 会话并处理 IDA 的数据库修复确认后正常。
-2. **accepted runtime adapter**：动态阶段复用已有 Edimax accepted adapter；这不是 runtime
-   自动发现。后续可接入 `new_firmware_pipeline` 的 `StagedDiscoveryAgent → AdapterComposer →
-   AutoRepairLoop`，但本次未接入。
-3. **VM 准备**：SSH key、sudo 密码、`qemu-mipsel-static`、mtdblock donor 文件和 accepted
-   adapter 的 host source 仍由环境准备；pilot 通过 SSH + `MANGO_VM_SUDO_PASSWORD` 调用。
+2. **accepted runtime adapter 已自动发现**：本次 `auto_hints_used=false`，独立从
+   staged discovery/Composer/AutoRepairLoop 得到 accepted adapter。当前 pipeline 仍使用了仓库内
+   SHA-verified support profile 和 runtime profile 辅助（`profile_assisted=true`）；完全不使用
+   support/runtime profile 的冷启动尚未验证。
+3. **VM 准备**：SSH key、sudo 密码、`qemu-mipsel-static`、mtdblock donor 文件和目标
+   support/runtime profile 仍由环境准备；pilot 通过 SSH + `MANGO_VM_SUDO_PASSWORD` 调用。
 4. **模型输出**：CVE 映射和 probe 是模型候选，必须经过工具校验和动态证据确认；本次 endpoint
    字面量不存在，说明不能只靠字符串命中判断映射。
 5. **测试范围**：只验证了一个 CVE 函数；不能据此宣称所有 CVE 或所有固件已自动覆盖。
@@ -98,7 +106,7 @@ python -X utf8 agent.py --config config.json autopilot `
 
 ## 6. 下一步
 
-1. 让编排器自动启动 IDA MCP（或接受已运行 MCP 的地址/数据库校验），去掉 GUI 手工步骤。
-2. 把 accepted adapter 的自动发现/修复接入 `autopilot`，再试一个没有现成 adapter 的固件。
-3. 扩展到多 CVE / 多候选；无链函数走 `model_fallback`，验证模型回退在真实固件上的产出。
+1. 按当前约定，IDA MCP 自动启动暂不做；保留“IDA GUI + MCP 已运行”的前置检查。
+2. 扩展到多 CVE / 多候选；无链函数走 `model_fallback`，验证模型回退在真实固件上的产出。
+3. 再试一个没有现成 support/runtime profile 的固件，验证纯 discovery + repair 的 adapter 发现。
 4. 把 TEW818、Linksys MBE7000/MX6200 加入同一 pilot，比较自动化完成率、人工介入次数和耗时。

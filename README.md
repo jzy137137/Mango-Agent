@@ -80,13 +80,17 @@ python -X utf8 agent.py --config config.json autopilot `
   --outdir runs\autopilot-edimax-pilot `
   --firmware D:\chatgpt\cross-fw\edimax\BR6478ACV2_v1.23.zip `
   --ssh-target vboxuser@192.168.56.101 --ssh-key runs\pilot-vm\id_ed25519 `
-  --cve CVE-2026-12806 --adapter runs\edimax-20261231\edimax-accepted-adapter.json `
-  --chain-engine auto
+  --cve CVE-2026-12806 --chain-engine auto
 ```
+
+不传 `--adapter` 时，`autopilot` 会调用现有 `new_firmware_pipeline` 的
+`StagedDiscoveryAgent → AdapterComposer → AutoRepairLoop` 自动发现 accepted adapter；
+`--adapter` 可显式跳过发现，`--no-adapter-discovery` 可禁止自动发现。
 
 前提：目标 `.idb` 已在 IDA 中打开且 MCP 已启动（`Ctrl+Alt+M`），IDA metadata 的 SHA-256
 必须与自动识别出的 ELF 一致；动态阶段需要 SSH key、VM、`MANGO_VM_SUDO_PASSWORD` 和
-accepted runtime adapter JSON。模型只提出 CVE 映射和 probe；执行、崩溃日志和判定由工具完成。
+可用的 support/runtime profile（由 pipeline 自动匹配）。模型只提出 CVE 映射和 probe；
+执行、adapter 修复、崩溃日志和判定由工具完成。
 首次 Edimax pilot 结果与证据见
 [`docs/2026-12-31-API-Driven-Firmware-Agent-Pilot.md`](docs/2026-12-31-API-Driven-Firmware-Agent-Pilot.md)。
 

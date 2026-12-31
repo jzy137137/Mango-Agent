@@ -688,12 +688,15 @@ def run_local_pipeline(rootfs, reports, binary, config_path, *, outdir,
 class SSHRemote:
     """Small ssh/stdin helper (bash -s); auth comes from the normal ssh setup."""
 
-    def __init__(self, target, *, known_hosts=None):
+    def __init__(self, target, *, known_hosts=None, ssh_key=None):
         self.target = target
         self.known_hosts = known_hosts
+        self.ssh_key = ssh_key
 
     def run(self, script, timeout=420):
         args = ["ssh", "-o", "StrictHostKeyChecking=no"]
+        if self.ssh_key:
+            args += ["-i", str(self.ssh_key)]
         if self.known_hosts:
             args += ["-o", f"UserKnownHostsFile={self.known_hosts}"]
         args += [self.target, "bash -s"]
@@ -757,11 +760,27 @@ _REMOTE_INIT_PROBE = "/tmp/mango-new-firmware-init-probe.json"
 _REMOTE_INIT_PROBE_LOG = "/tmp/mango-new-firmware-init-probe.log"
 
 
+def _host_source_allowlist(adapter):
+    """Directories for copy_host_file sources that live under /home on the VM."""
+    sources = set()
+    for action in (adapter or {}).get("actions") or []:
+        for step in action.get("steps") or []:
+            if step.get("kind") != "copy_host_file":
+                continue
+            src = str((step.get("args") or {}).get("src") or "")
+            if src.startswith("/home/"):
+                sources.add(posixpath.dirname(src).rstrip("/") + "/")
+    return sorted(sources)
+
+
 def _make_remote_attempt(remote, *, remote_rootfs, remote_repo, password,
                          attempt_timeout=240, log=print):
     def attempt(adapter):
         payload = base64.b64encode(json.dumps(
             adapter, ensure_ascii=False).encode("utf-8")).decode("ascii")
+        allow_flags = "".join(
+            " --allow-host-source " + shlex.quote(path)
+            for path in _host_source_allowlist(adapter))
         command = (
             "env PYTHONPATH=" + shlex.quote(remote_repo) +
             " timeout " + str(int(attempt_timeout)) +
@@ -769,6 +788,7 @@ def _make_remote_attempt(remote, *, remote_rootfs, remote_repo, password,
             " --rootfs " + shlex.quote(remote_rootfs) +
             " --adapter " + shlex.quote(_REMOTE_ADAPTER) +
             " --timeout 30" +
+            allow_flags +
             " --snapshot --result " + shlex.quote(_REMOTE_RESULT) +
             " > " + shlex.quote(_REMOTE_RESULT_LOG) + " 2>&1")
         remote_paths = [
@@ -955,6 +975,7 @@ def _remote_dynamic(remote, *, remote_rootfs, reports, binary, accepted_adapter,
 def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
                      outdir, ssh_target, remote_repo, sudo_password=None,
                      known_hosts=None, acceptance=None, hints=None,
+                     ssh_key=None, stop_after_adapter=False,
                      host=None, port=80, arch="mips", timeout=4.0,
                      max_payloads=6, auto_endpoint=True, max_rounds=4,
                      max_calls=8, max_total_tokens=60000,
@@ -1030,7 +1051,7 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
     _write_json(outdir / "hints.json", hints or [])
     chat = chat or _make_chat(
         config, outdir / "repair-ledger.json", max_calls, max_total_tokens)
-    remote = SSHRemote(ssh_target, known_hosts=known_hosts)
+    remote = SSHRemote(ssh_target, known_hosts=known_hosts, ssh_key=ssh_key)
     interfaces = set(_adapter_interface_names(proposed))
     wait_paths = set(_adapter_wait_paths(proposed))
     _cleanup_remote(remote, remote_rootfs, port, interfaces, wait_paths,
@@ -1070,6 +1091,32 @@ def run_ssh_pipeline(rootfs, remote_rootfs, reports, binary, config_path, *,
 
     accepted = repaired.get("accepted_adapter") or repaired.get("adapter")
     _write_json(outdir / "accepted-adapter.json", accepted)
+    if stop_after_adapter:
+        result = {
+            "schema": "mango-new-firmware-pipeline/1",
+            "mode": "ssh",
+            "stage": "adapter_accepted",
+            "status": "accepted",
+            "accepted_adapter": accepted,
+            "accepted_adapter_path": str(outdir / "accepted-adapter.json"),
+            "runtime_repair": {
+                "status": repaired.get("status"),
+                "rounds": repaired.get("rounds"),
+                "elapsed_s": repaired.get("elapsed_s"),
+            },
+            "init_runtime_probe": runner._latest_init_probe(repaired),
+            "pipeline": {
+                "discovery_status": "adapter_proposed",
+                "proposed_actions": len(proposed.get("actions") or []),
+                "hints": len(hints or []), "hints_source": hints_source,
+                "budget": _budget_summary(chat),
+                **profile_meta,
+                "auto_hints_used": bool(hints_source),
+                "stop_after_adapter": True,
+            },
+        }
+        _write_json(outdir / "result.json", result)
+        return result
     # The accepted attempt left the service live; run dynamic against it now.
     # (Do not re-execute the accepted adapter: copy_host_file would hit a busy
     # running qemu image and it would also waste the startup work.)
@@ -1195,6 +1242,7 @@ def main(argv=None):
     p.add_argument("--max-total-tokens", type=int, default=60000)
     p.add_argument("--repair-max-tokens", type=int, default=3000)
     p.add_argument("--ssh-target", help="e.g. vboxuser@192.168.56.101; enables SSH mode")
+    p.add_argument("--ssh-key", help="SSH private key for SSH mode")
     p.add_argument("--ssh-known-hosts")
     p.add_argument("--remote-repo", default="/home/vboxuser/mango-agent",
                    help="checkout path on the VM containing mango.dynamic")
@@ -1242,6 +1290,7 @@ def main(argv=None):
             ssh_target=args.ssh_target, remote_repo=args.remote_repo,
             sudo_password=os.environ.get(args.sudo_password_env),
             known_hosts=args.ssh_known_hosts,
+            ssh_key=args.ssh_key,
             attempt_timeout=args.attempt_timeout,
             dynamic_timeout=args.dynamic_timeout, **common)
     else:

@@ -13,6 +13,7 @@ from mango.tools.firmware_agent import (
     validate_cve_mapping,
     validate_probe,
 )
+from mango.dynamic.new_firmware_pipeline import _host_source_allowlist
 
 
 MAPPING = {
@@ -176,6 +177,13 @@ class TestBinaryAndAdapterHelpers(unittest.TestCase):
         }
         self.assertEqual(auth_from_adapter(adapter), 'admin:1234')
         self.assertEqual(allow_host_sources(adapter), ['/home/vboxuser/fw/dev/'])
+        string_auth_adapter = {
+            'actions': [{'steps': [{'kind': 'http_request',
+                                    'args': {'auth': 'admin:1234'}}]}]
+        }
+        self.assertEqual(auth_from_adapter(string_auth_adapter), 'admin:1234')
+        self.assertEqual(_host_source_allowlist(adapter), ['/home/vboxuser/fw/dev/'])
+        self.assertEqual(auth_from_adapter({}), '')
 
     def test_orchestrator_can_be_constructed_without_side_effects(self):
         with tempfile.TemporaryDirectory() as temp:

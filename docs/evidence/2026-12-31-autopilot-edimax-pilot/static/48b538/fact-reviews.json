@@ -85,8 +85,8 @@
             }
           ],
           "missing": [
-            "缺少 sink=strncpy 的调用点及其参数证据",
-            "缺少从 websGetVar/a1 或返回值到 strncpy 实际参数的数据流证据"
+            "缺少 strncpy sink 的相关证据",
+            "缺少 websGetVar 返回值经 a1/via=a1 传播到 strncpy 的完整数据流证据"
           ]
         },
         "guard_effective": {
@@ -101,31 +101,32 @@
               "evidence_id": "E0001",
               "statement": 38,
               "code": "CharFilter2((int)v3)"
+            },
+            {
+              "evidence_id": "E0001",
+              "statement": 39,
+              "code": "if ( !apmib_set(358, (unsigned __int8 *)v3) )"
             }
           ],
           "missing": [
-            "未提供 strncpy sink 所在代码及其之前的检查/分支条件",
-            "未证明 websGetVar 返回的 a1 在到达 strncpy 前是否被长度、字符或空值等检查限制"
+            "缺少 sink=strncpy 的调用点及其与 websGetVar 返回值/a1 的数据流证据",
+            "缺少 strncpy 之前针对该 via 参数的具体检查或过滤证据",
+            "现有 CharFilter2 仅见作用于 v3(selSSID)，不足以判断是否限制 a1 到 strncpy 的写入/执行"
           ]
         },
         "write_exceeds_capacity": {
           "value": "unknown",
           "citations": [],
           "missing": [
-            "缺少 strncpy 调用点及目标缓冲区、源缓冲区和复制长度等证据，无法判断是否可能超过目标缓冲区容量"
+            "缺少实际 strncpy 调用点的证据，无法确认目标缓冲区、拷贝长度及源字符串长度之间的关系",
+            "缺少 websGetVar 返回值如何传给 strncpy、以及目标缓冲区容量和写入上限的证据"
           ]
         },
         "reachable": {
           "value": "unknown",
-          "citations": [
-            {
-              "evidence_id": "E0001",
-              "statement": 31,
-              "code": "Var = (char *)websGetVar(a1, (int)\"submit-url\", (int)\"\")"
-            }
-          ],
+          "citations": [],
           "missing": [
-            "缺少该 handler 与具体端点/入口之间的注册、路由或分发映射证据；端点列表仅标注 candidate，不能确认可达性"
+            "缺少该 handler 与具体端点/URL 路由的映射证据；现有 endpoint 候选列表未明确包含此 handler，也未见注册或调用入口。"
           ]
         }
       },
@@ -193,8 +194,8 @@
               }
             ],
             "missing": [
-              "缺少 sink=strncpy 的调用点及其参数证据",
-              "缺少从 websGetVar/a1 或返回值到 strncpy 实际参数的数据流证据"
+              "缺少 strncpy sink 的相关证据",
+              "缺少 websGetVar 返回值经 a1/via=a1 传播到 strncpy 的完整数据流证据"
             ]
           },
           "guard_effective": {
@@ -209,31 +210,32 @@
                 "evidence_id": "E0001",
                 "statement": 38,
                 "code": "CharFilter2((int)v3)"
+              },
+              {
+                "evidence_id": "E0001",
+                "statement": 39,
+                "code": "if ( !apmib_set(358, (unsigned __int8 *)v3) )"
               }
             ],
             "missing": [
-              "未提供 strncpy sink 所在代码及其之前的检查/分支条件",
-              "未证明 websGetVar 返回的 a1 在到达 strncpy 前是否被长度、字符或空值等检查限制"
+              "缺少 sink=strncpy 的调用点及其与 websGetVar 返回值/a1 的数据流证据",
+              "缺少 strncpy 之前针对该 via 参数的具体检查或过滤证据",
+              "现有 CharFilter2 仅见作用于 v3(selSSID)，不足以判断是否限制 a1 到 strncpy 的写入/执行"
             ]
           },
           "write_exceeds_capacity": {
             "value": "unknown",
             "citations": [],
             "missing": [
-              "缺少 strncpy 调用点及目标缓冲区、源缓冲区和复制长度等证据，无法判断是否可能超过目标缓冲区容量"
+              "缺少实际 strncpy 调用点的证据，无法确认目标缓冲区、拷贝长度及源字符串长度之间的关系",
+              "缺少 websGetVar 返回值如何传给 strncpy、以及目标缓冲区容量和写入上限的证据"
             ]
           },
           "reachable": {
             "value": "unknown",
-            "citations": [
-              {
-                "evidence_id": "E0001",
-                "statement": 31,
-                "code": "Var = (char *)websGetVar(a1, (int)\"submit-url\", (int)\"\")"
-              }
-            ],
+            "citations": [],
             "missing": [
-              "缺少该 handler 与具体端点/入口之间的注册、路由或分发映射证据；端点列表仅标注 candidate，不能确认可达性"
+              "缺少该 handler 与具体端点/URL 路由的映射证据；现有 endpoint 候选列表未明确包含此 handler，也未见注册或调用入口。"
             ]
           },
           "_final_status": {
@@ -243,12 +245,14 @@
           }
         },
         "missing": [
-          "缺少 sink=strncpy 的调用点及其参数证据",
-          "缺少从 websGetVar/a1 或返回值到 strncpy 实际参数的数据流证据",
-          "未提供 strncpy sink 所在代码及其之前的检查/分支条件",
-          "未证明 websGetVar 返回的 a1 在到达 strncpy 前是否被长度、字符或空值等检查限制",
-          "缺少 strncpy 调用点及目标缓冲区、源缓冲区和复制长度等证据，无法判断是否可能超过目标缓冲区容量",
-          "缺少该 handler 与具体端点/入口之间的注册、路由或分发映射证据；端点列表仅标注 candidate，不能确认可达性"
+          "缺少 strncpy sink 的相关证据",
+          "缺少 websGetVar 返回值经 a1/via=a1 传播到 strncpy 的完整数据流证据",
+          "缺少 sink=strncpy 的调用点及其与 websGetVar 返回值/a1 的数据流证据",
+          "缺少 strncpy 之前针对该 via 参数的具体检查或过滤证据",
+          "现有 CharFilter2 仅见作用于 v3(selSSID)，不足以判断是否限制 a1 到 strncpy 的写入/执行",
+          "缺少实际 strncpy 调用点的证据，无法确认目标缓冲区、拷贝长度及源字符串长度之间的关系",
+          "缺少 websGetVar 返回值如何传给 strncpy、以及目标缓冲区容量和写入上限的证据",
+          "缺少该 handler 与具体端点/URL 路由的映射证据；现有 endpoint 候选列表未明确包含此 handler，也未见注册或调用入口。"
         ],
         "tools": []
       },

@@ -371,6 +371,8 @@ def auth_from_adapter(adapter):
             if step.get('kind') != 'http_request':
                 continue
             auth = (step.get('args') or {}).get('auth') or {}
+            if isinstance(auth, str) and auth.strip():
+                return auth.strip()
             if auth.get('type') == 'basic' and auth.get('username') is not None:
                 return f"{auth.get('username')}:{auth.get('password', '')}"
     return ''
@@ -394,7 +396,8 @@ class FirmwareAgent:
                  remote_rootfs=None, adapter=None, staged=None, auth=None,
                  sudo_password_env='MANGO_VM_SUDO_PASSWORD', chain_engine=None,
                  no_dynamic=False, no_model_fallback=False, nvd_db=None,
-                 remote_repo='/home/vboxuser/mango-agent', force=False):
+                 remote_repo='/home/vboxuser/mango-agent', force=False,
+                 no_adapter_discovery=False):
         self.config = dict(config)
         self.outdir = Path(outdir).resolve()
         self.outdir.mkdir(parents=True, exist_ok=True)
@@ -419,6 +422,7 @@ class FirmwareAgent:
         self.no_model_fallback = no_model_fallback
         self.nvd_db = Path(nvd_db).resolve() if nvd_db else ROOT / 'data' / 'nvd.sqlite3'
         self.force = force
+        self.no_adapter_discovery = no_adapter_discovery
         self.remote = (SshRemote(ssh_target, ssh_key, self.sudo_password)
                        if ssh_target else None)
         self.ida = None
@@ -785,6 +789,75 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
         self._stage_done('dynamic', verdict=summary.get('verdict'),
                          reason=summary.get('reason'), results=str(local_out))
 
+    def stage_adapter(self):
+        if self.adapter:
+            self.job['adapter'] = {'mode': 'provided', 'path': str(self.adapter)}
+            self._stage_done('adapter', mode='provided', path=str(self.adapter))
+            return
+        if self.no_dynamic:
+            self._stage_done('adapter', status='skipped', reason='--no-dynamic')
+            return
+        if self.no_adapter_discovery:
+            self._stage_done('adapter', status='skipped', reason='--no-adapter-discovery')
+            return
+        if not self.remote or not self.remote_rootfs:
+            self._stage_done('adapter', status='skipped',
+                             reason='ssh/unpacked remote rootfs required for adapter discovery')
+            return
+        if not self.sudo_password:
+            self._stage_done('adapter', status='skipped',
+                             reason='MANGO_VM_SUDO_PASSWORD is not set')
+            return
+        from mango.dynamic.new_firmware_pipeline import run_ssh_pipeline
+        discovery_out = self.outdir / 'adapter-discovery'
+        discovery_out.mkdir(parents=True, exist_ok=True)
+        config_path = self.outdir / 'config-discovery.json'
+        agent.save_json(config_path, self.config)
+        remote_binary = posixpath.join(
+            self.remote_rootfs, self.binary.relative_to(self.rootfs).as_posix())
+        remote_reports = posixpath.join(self.remote_workdir, 'reports')
+        try:
+            result = run_ssh_pipeline(
+                str(self.rootfs), self.remote_rootfs, remote_reports, remote_binary,
+                str(config_path), outdir=str(discovery_out),
+                ssh_target=self.ssh_target, remote_repo=self.remote_repo,
+                sudo_password=self.sudo_password, ssh_key=str(self.ssh_key) if self.ssh_key else None,
+                stop_after_adapter=True, host='127.0.0.1', port=80, arch='mips',
+                max_rounds=4, max_calls=8, max_total_tokens=60000,
+                repair_max_tokens=3000, acceptance=None, hints=None,
+                auto_endpoint=False, coverage_feedback=False, firmagent_assist=False,
+                auto_hints_enabled=False,
+            )
+        except Exception as exc:
+            self.job['adapter'] = {'mode': 'auto', 'status': 'failed',
+                                   'reason': f'{type(exc).__name__}: {exc}'}
+            self._stage_done('adapter', mode='auto', status='failed',
+                             reason=f'{type(exc).__name__}: {exc}')
+            return
+        if result.get('stage') != 'adapter_accepted' or not result.get('accepted_adapter'):
+            reason = result.get('stage') or result.get('error') or 'adapter discovery failed'
+            self.job['adapter'] = {
+                'mode': 'auto', 'status': 'failed', 'reason': str(reason),
+                'discovery_outdir': str(discovery_out),
+                'result': str(discovery_out / 'result.json'),
+                'runtime_repair': result.get('runtime_repair'),
+            }
+            self._stage_done('adapter', mode='auto', status='failed', reason=str(reason))
+            return
+        accepted = discovery_out / 'accepted-adapter.json'
+        self.adapter = accepted
+        self.job['adapter'] = {
+            'mode': 'auto',
+            'status': 'accepted',
+            'path': str(accepted),
+            'discovery_outdir': str(discovery_out),
+            'result': str(discovery_out / 'result.json'),
+            'runtime_repair': result.get('runtime_repair'),
+            'pipeline': result.get('pipeline'),
+        }
+        self._stage_done('adapter', mode='auto', status='accepted',
+                         path=str(accepted), runtime_repair=result.get('runtime_repair'))
+
     def stage_report(self):
         static = self.job.get('static_scan') or {}
         study = self.job.get('study') or {}
@@ -800,6 +873,7 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
             'binary_sha256': self.job.get('binary_sha256'),
             'rootfs': self.job.get('rootfs'),
             'remote_rootfs': self.remote_rootfs,
+            'adapter': self.job.get('adapter'),
             'stages': self.job.get('stages'),
             'cve_mapping': {
                 key: mapping.get(key) for key in (
@@ -844,6 +918,7 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
                      f"model_requests={study.get('model_requests', '?')}",
             'probe': f"{probe.get('path', '?')} / {probe.get('payload_kind', '?')} / "
                      f"body={len((probe.get('trigger_body') or '').encode('utf-8'))}B",
+            'adapter': (self.job.get('adapter') or {}).get('mode', '?'),
             'dynamic': dynamic.get('reason') or 'not run',
             'report': 'result.json / report.md',
         }
@@ -897,6 +972,7 @@ echo "TARBALL=$PWD/rootfs.tar.gz"
             self.stage_cve_mapping()
             self.stage_study()
             self.stage_probe()
+            self.stage_adapter()
             self.stage_dynamic()
             return self.stage_report()
         except Exception as exc:
@@ -919,6 +995,8 @@ def add_arguments(parser):
     parser.add_argument('--remote-repo', default='/home/vboxuser/mango-agent',
                         help='VM 上的 Mango 仓库路径（用于 adapter_executor）')
     parser.add_argument('--adapter', help='已接受的 runtime adapter JSON（用于动态 HTTP probe）')
+    parser.add_argument('--no-adapter-discovery', action='store_true',
+                        help='未提供 --adapter 时不自动发现 runtime adapter')
     parser.add_argument('--auth', help='HTTP Basic 凭据 user:pass；默认从 adapter 的 http_request 读取')
     parser.add_argument('--sudo-password-env', default='MANGO_VM_SUDO_PASSWORD',
                         help='读取 VM sudo 密码的环境变量名；密码不写入产物')
@@ -953,6 +1031,7 @@ def run_from_args(args, config):
         nvd_db=args.nvd_db,
         remote_repo=args.remote_repo,
         force=args.force,
+        no_adapter_discovery=args.no_adapter_discovery,
     )
     return agent_run.run()
 

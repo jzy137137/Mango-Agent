@@ -10,11 +10,16 @@
       {
         "evidence_id": "E0001",
         "statement": 38
+      },
+      {
+        "evidence_id": "E0001",
+        "statement": 39
       }
     ],
     "missing": [
-      "未提供 strncpy sink 所在代码及其之前的检查/分支条件",
-      "未证明 websGetVar 返回的 a1 在到达 strncpy 前是否被长度、字符或空值等检查限制"
+      "缺少 sink=strncpy 的调用点及其与 websGetVar 返回值/a1 的数据流证据",
+      "缺少 strncpy 之前针对该 via 参数的具体检查或过滤证据",
+      "现有 CharFilter2 仅见作用于 v3(selSSID)，不足以判断是否限制 a1 到 strncpy 的写入/执行"
     ]
   },
   "validated": {
@@ -29,11 +34,17 @@
         "evidence_id": "E0001",
         "statement": 38,
         "code": "CharFilter2((int)v3)"
+      },
+      {
+        "evidence_id": "E0001",
+        "statement": 39,
+        "code": "if ( !apmib_set(358, (unsigned __int8 *)v3) )"
       }
     ],
     "missing": [
-      "未提供 strncpy sink 所在代码及其之前的检查/分支条件",
-      "未证明 websGetVar 返回的 a1 在到达 strncpy 前是否被长度、字符或空值等检查限制"
+      "缺少 sink=strncpy 的调用点及其与 websGetVar 返回值/a1 的数据流证据",
+      "缺少 strncpy 之前针对该 via 参数的具体检查或过滤证据",
+      "现有 CharFilter2 仅见作用于 v3(selSSID)，不足以判断是否限制 a1 到 strncpy 的写入/执行"
     ]
   }
 }

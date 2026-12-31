@@ -1,0 +1,193 @@
+{
+  "schema": "mango-new-firmware-pipeline/1",
+  "mode": "ssh",
+  "stage": "adapter_accepted",
+  "status": "accepted",
+  "accepted_adapter": {
+    "name": "edimax_boa_webs_bootstrap_auth",
+    "goal": "Start the main Boa HTTP service with required runtime directories and mtdblock assets, then reach an authenticated HTTP request using the observed admin:1234 Basic auth default.",
+    "probe": [
+      {
+        "name": "wait_http_port",
+        "kind": "wait_port",
+        "args": {
+          "port": 80,
+          "host": "127.0.0.1"
+        }
+      },
+      {
+        "name": "authenticated_index_probe",
+        "kind": "http_request",
+        "args": {
+          "method": "GET",
+          "path": "/index1.asp",
+          "port": 80,
+          "host": "127.0.0.1",
+          "headers": {},
+          "body": "",
+          "auth": "admin:1234"
+        }
+      }
+    ],
+    "actions": [
+      {
+        "name": "bootstrap_boa_and_reach_authenticated_http",
+        "description": "Create Boa runtime directories, install /etc from etc.tmp, copy required mtdblock host assets, install qemu-mipsel-static, start /bin/webs, wait for port 80, and issue authenticated HTTP requests.",
+        "preconditions": [
+          "rootfs contains bin/webs and etc.tmp/init.d/rcS",
+          "host assets for mtdblock0, mtdblock3, mtdblock6, and mtdblock7 are available",
+          "qemu-mipsel-static is available on the host"
+        ],
+        "effect": "Boa HTTP service is running on 127.0.0.1:80 and authenticated GET /index1.asp is reachable with admin:1234.",
+        "steps": [
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/etc"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/var/run"
+            }
+          },
+          {
+            "kind": "mkdir",
+            "args": {
+              "path": "/tmp"
+            }
+          },
+          {
+            "kind": "copy_tree",
+            "args": {
+              "src": "/etc.tmp",
+              "dst": "/etc"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+              "dst": "/dev/mtdblock0"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+              "dst": "/dev/mtdblock3"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+              "dst": "/dev/mtdblock6"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7",
+              "dst": "/dev/mtdblock7"
+            }
+          },
+          {
+            "kind": "copy_host_file",
+            "args": {
+              "src": "/usr/bin/qemu-mipsel-static",
+              "dst": "/qemu-mipsel-static"
+            }
+          },
+          {
+            "kind": "start_process",
+            "args": {
+              "argv": [
+                "/bin/webs"
+              ]
+            }
+          },
+          {
+            "kind": "wait_port",
+            "args": {
+              "port": 80,
+              "host": "127.0.0.1"
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/",
+              "port": 80,
+              "host": "127.0.0.1",
+              "headers": {},
+              "body": "",
+              "auth": "admin:1234"
+            }
+          },
+          {
+            "kind": "http_request",
+            "args": {
+              "method": "GET",
+              "path": "/index1.asp",
+              "port": 80,
+              "host": "127.0.0.1",
+              "headers": {},
+              "body": "",
+              "auth": "admin:1234"
+            }
+          }
+        ],
+        "evidence": [
+          "bin/webs",
+          "etc.tmp/init.d/rcS",
+          "web/index1.asp",
+          "etc.tmp/boa/boa.conf",
+          "bin/axhttpd",
+          "bin/busybox",
+          "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock0",
+          "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock3",
+          "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock6",
+          "/home/vboxuser/cross-fw/edimax/rootfs/dev/mtdblock7"
+        ]
+      }
+    ],
+    "other": {},
+    "acceptance": [
+      {
+        "kind": "http_last_status",
+        "status": 200
+      }
+    ]
+  },
+  "accepted_adapter_path": "D:\\chatgpt\\mango-agent\\runs\\autopilot-edimax-auto-v4\\adapter-discovery\\accepted-adapter.json",
+  "runtime_repair": {
+    "status": "accepted",
+    "rounds": 1,
+    "elapsed_s": 2.2
+  },
+  "init_runtime_probe": null,
+  "pipeline": {
+    "discovery_status": "adapter_proposed",
+    "proposed_actions": 1,
+    "hints": 0,
+    "hints_source": null,
+    "budget": {
+      "calls": 0,
+      "total_tokens": 0
+    },
+    "support_profile_used": true,
+    "runtime_profiles_used": 1,
+    "profile_assisted": true,
+    "auto_hints_used": false,
+    "stop_after_adapter": true
+  }
+}
