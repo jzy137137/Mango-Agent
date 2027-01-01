@@ -1,0 +1,157 @@
+{
+  "name": "archer-c6v2-uhttpd-luci",
+  "goal": "Start the Archer C6 V2 uhttpd/LuCI admin panel from a fresh rootfs and accept the login page.",
+  "probe": [
+    {
+      "name": "check_login_page",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/webpages/login.html",
+        "port": 8096,
+        "host": "127.0.0.1",
+        "headers": {},
+        "body": ""
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_layout",
+      "description": "Create runtime directories needed by ubusd/uhttpd.",
+      "preconditions": [],
+      "effect": "runtime dirs and ubus socket path exist.",
+      "evidence": [
+        "etc/config/uhttpd",
+        "sbin/ubusd",
+        "usr/sbin/uhttpd"
+      ],
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/run"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/lock"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/log"
+          }
+        }
+      ]
+    },
+    {
+      "name": "start_uhttpd_and_ubus",
+      "description": "Start ubusd on /tmp/ubus.sock, expose it at /var/run/ubus.sock (var -> /tmp), and start uhttpd on port 8096.",
+      "preconditions": [
+        "runtime dirs exist"
+      ],
+      "effect": "uhttpd serves /www on port 8096 with LuCI CGI at /cgi-bin/luci.",
+      "evidence": [
+        "etc/config/uhttpd",
+        "www/cgi-bin/luci"
+      ],
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/sbin/ubusd",
+              "-s",
+              "/tmp/ubus.sock"
+            ]
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/tmp/ubus.sock",
+            "timeout": 10
+          }
+        },
+        {
+          "kind": "symlink",
+          "args": {
+            "link": "/tmp/run/ubus.sock",
+            "target": "/tmp/ubus.sock"
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/uhttpd",
+              "-f",
+              "-h",
+              "/www",
+              "-r",
+              "ArcherC6",
+              "-x",
+              "/cgi-bin",
+              "-u",
+              "/ubus",
+              "-t",
+              "60",
+              "-T",
+              "30",
+              "-n",
+              "3",
+              "-R",
+              "-p",
+              "0.0.0.0:8096"
+            ]
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 8096,
+            "host": "127.0.0.1",
+            "timeout": 20
+          }
+        }
+      ]
+    },
+    {
+      "name": "probe_login_page",
+      "description": "Verify the login page is served.",
+      "preconditions": [
+        "uhttpd listening"
+      ],
+      "effect": "GET /webpages/login.html returns 200.",
+      "evidence": [
+        "www/webpages/login.html"
+      ],
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/webpages/login.html",
+            "port": 8096,
+            "host": "127.0.0.1",
+            "headers": {},
+            "body": ""
+          }
+        }
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "http_body_contains",
+      "text": "login"
+    },
+    {
+      "kind": "http_last_status",
+      "status": 200
+    }
+  ]
+}
