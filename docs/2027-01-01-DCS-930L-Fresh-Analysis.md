@@ -142,6 +142,8 @@ ReplyErrorPage=errradv.htm
 
 **边界**：lab 的 nvram 默认值为空 `AdminID`/`AdminPassword`，所以该 POST 在本 lab 中未遇到认证挑战；这不代表 stock 固件无需认证。目标版本 1.15.04 与 NVD CVE-2025-14225 描述精确匹配；但 stock 认证前置条件和端到端远程利用未验证。
 
+补充尝试：仅通过 `/setSystemAdmin` 将 `AdminID` 设为 `admin`（不设置 `AdminPassword`）后，`/cgi/system.cgi` 与 `/advanced.htm` 仍无认证挑战；由于未能提供可通过服务端 AES 解码的 `AdminPassword`，lab 无法建立带非空密码的 stock-like 认证状态，因此 stock 认证行为仍标记为未验证。
+
 ### 4.3 Currenttime 命令注入候选（lab 条件下的独立发现）
 
 `websKernalParameter` 读取请求变量 `Currenttime` 并拼接 `date -s %s &` 到 `doSystem`。测试：
