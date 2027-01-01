@@ -70,6 +70,31 @@ class TestMultiScanner(unittest.TestCase):
             self.assertEqual(luaq["candidates"][0]["method"], "update_langs")
             self.assertTrue((root / "multi-scan_luaq.json").is_file())
 
+    def test_luaq_class_falls_back_to_tree_for_luci_bytecode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = (root / "usr/lib/lua/luci/controller/admin/demo.lua")
+            path.parent.mkdir(parents=True)
+            source = b"@./files/rpc/demo.lua\0"
+            strings = ["require", "entry", "admin", "demo", "call",
+                       "demo_index", "leaf", "host", "port", "mode",
+                       "cmdline", "os", "execute", "echo 'START' > /tmp/x"]
+            data = (b"\x1bLuaQ\x00\x01\x04\x04\x04\x08\x04"
+                    + len(source).to_bytes(4, "little") + source
+                    + b"\x00".join(item.encode("ascii") for item in strings))
+            path.write_bytes(data)
+            binary = root / "usr/sbin/uhttpd"
+            binary.parent.mkdir(parents=True)
+            binary.write_bytes(b"\x7fELF")
+            out = root / "multi-scan.json"
+            result = multi_scanner.scan({}, binary, root, out,
+                                        classes=["luaq"])
+            luaq = result["results"]["luaq-rpc"]
+            self.assertEqual(luaq["mode"], "luaq-tree")
+            self.assertEqual(luaq["files_seen"], 1)
+            self.assertEqual(luaq["candidates"][0]["transport"]["endpoint"],
+                             "/cgi-bin/luci/admin/demo")
+
 
 if __name__ == "__main__":
     unittest.main()

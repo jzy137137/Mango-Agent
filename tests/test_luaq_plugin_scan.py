@@ -66,6 +66,31 @@ class TestLuaQPluginScan(unittest.TestCase):
         self.assertEqual(result["kind"], "not-luaq")
         self.assertEqual(result["candidates"], [])
 
+    def test_scan_tree_extracts_luci_routes_and_command_literals(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "usr/lib/lua/luci/controller/admin/demo.lua"
+            path.parent.mkdir(parents=True)
+            path.write_bytes(_fake_luaq([
+                "require", "load_config", "run_config", "io",
+                "entry", "admin", "demo", "call", "demo_index", "leaf",
+                "host", "port", "mode", "timeout", "cmdline",
+                "os", "execute", "echo 'START' > /tmp/x",
+            ]))
+            plain = root / "usr/lib/lua/plain.lua"
+            plain.write_text("os.execute(input.cmd)\n", encoding="utf-8")
+            result = luaq_plugin_scan.scan_tree(root)
+        self.assertEqual(result["mode"], "luaq-tree")
+        self.assertEqual(result["files_seen"], 1)
+        self.assertEqual(result["candidate_count"], 1)
+        candidate = result["candidates"][0]
+        self.assertEqual(candidate["kind"], "luaq-file")
+        self.assertEqual(candidate["transport"]["endpoint"],
+                         "/cgi-bin/luci/admin/demo")
+        self.assertEqual(candidate["transport"]["handler"], "demo_index")
+        self.assertIn("echo 'START' > /tmp/x", candidate["command_literals"])
+        self.assertEqual(candidate["confidence"], "high")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -169,11 +169,17 @@ def scan(config: dict, binary, rootfs, output, *, classes=None, progress=print) 
     if "luaq" in classes and rootfs:
         from mango.analysis import luaq_plugin_scan
         luaq = luaq_plugin_scan.scan_root(rootfs)
+        if not luaq.get("files_seen") and not luaq.get("candidates"):
+            # Non-GL targets (for example TP-Link LuCI) compile ordinary
+            # *.lua files to LuaQ instead of placing bytecode in
+            # usr/lib/oui-httpd/rpc.  Fall back to a whole-tree scan.
+            luaq = luaq_plugin_scan.scan_tree(rootfs)
         luaq_path = out.parent / (out.stem + "_luaq.json")
         luaq_path.write_text(json.dumps(luaq, ensure_ascii=False, indent=2) + "\n",
                              encoding="utf-8")
         result["results"]["luaq-rpc"] = {
             "class": "luaq-rpc",
+            "mode": luaq.get("mode", "luaq-rpc"),
             "files_seen": luaq.get("files_seen"),
             "candidate_count": luaq.get("candidate_count"),
             "high_confidence": luaq.get("high_confidence"),

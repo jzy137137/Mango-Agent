@@ -89,6 +89,15 @@ _MUTATING_VERB = re.compile(
     r"run|do)_",
     re.IGNORECASE,
 )
+_COMMAND_LITERAL = re.compile(
+    r"^(?:\.\s+/|include\s+|/etc/|/sbin/|/usr/|sed\b|ping\b|"
+    r"traceroute\b|kill\b|sleep\b|echo\b|rm\b|cp\b|mv\b|cat\b|"
+    r"nvrammanager\b|sysupgrade\b|uci\b|curl\b|wget\b|touch\b|mkdir\b|"
+    r"chmod\b|ln\b|sh\b|iptables\b|ebtables\b|insmod\b|rmmod\b|modprobe\b|"
+    r"ubus\b|jsonfilter\b|fw_printenv\b|reboot\b|poweroff\b|"
+    r"start-stop-daemon\b|killall\b)",
+    re.IGNORECASE,
+)
 
 
 def _strings(data: bytes) -> list[tuple[int, str]]:
@@ -139,6 +148,47 @@ def _clusters(anchors: list[tuple[int, str]], max_gap: int = 1500):
     return groups
 
 
+def _infer_luci_routes(identifiers: list[tuple[int, str]]) -> list[dict]:
+    """Best-effort extraction of LuCI ``entry(...) / call(...)`` registrations."""
+    routes = []
+    for index, (_offset, text) in enumerate(identifiers):
+        if text != "entry":
+            continue
+        segments = []
+        handler = None
+        saw_call = False
+        for _next_offset, token in identifiers[index + 1:index + 20]:
+            if token == "leaf":
+                break
+            if token == "call":
+                saw_call = True
+                continue
+            if saw_call:
+                if handler is None and re.fullmatch(
+                        r"[A-Za-z_][A-Za-z0-9_]*", token):
+                    handler = token
+                continue
+            if re.fullmatch(r"[A-Za-z0-9_.-]+", token) and token not in {
+                    "entry", "call", "leaf"}:
+                if handler is None:
+                    segments.append(token)
+        if segments and handler:
+            route = "/cgi-bin/luci/" + "/".join(segments)
+            if route not in [item["endpoint"] for item in routes]:
+                routes.append({"endpoint": route, "segments": segments,
+                               "handler": handler})
+    return routes
+
+
+def _command_literals(items: list[tuple[int, str]], lo: int, hi: int) -> list[str]:
+    out = []
+    for offset, text in items:
+        if lo <= offset <= hi and len(text) <= 300 and _COMMAND_LITERAL.match(text):
+            if text not in out:
+                out.append(text)
+    return out
+
+
 def _rank_methods(methods: list[str], fields: list[str]) -> list[tuple[float, str]]:
     field_tokens = set()
     for field in fields:
@@ -165,7 +215,8 @@ def _candidate_confidence(sinks: list[str], method: str | None,
     return "low"
 
 
-def scan_bytes(data: bytes, *, object_name: str, file_name: str = "") -> dict:
+def scan_bytes(data: bytes, *, object_name: str, file_name: str = "",
+               generic: bool = False) -> dict:
     """Extract methods, sink clusters and ranked method guesses from one file."""
     if not data.startswith(MAGIC):
         return {"object": object_name, "file": file_name, "kind": "not-luaq",
@@ -179,6 +230,7 @@ def scan_bytes(data: bytes, *, object_name: str, file_name: str = "") -> dict:
     items = _strings(data)
     identifiers = _identifiers(items)
     methods = _extract_methods(identifiers)
+    routes = _infer_luci_routes(identifiers)
     field_items = _field_offsets(identifiers, methods)
     anchors = [(offset, text) for offset, text in identifiers
                if text in _SINK_NAMES]
@@ -200,39 +252,50 @@ def scan_bytes(data: bytes, *, object_name: str, file_name: str = "") -> dict:
         method = ranked[0][1] if ranked else None
         score = ranked[0][0] if ranked else 0.0
         confidence = _candidate_confidence(sinks, method, score, fields)
+        command_literals = _command_literals(items, lo, hi)
+        if command_literals and confidence == "review":
+            confidence = "high" if fields else "review"
         key = (method, tuple(sinks), tuple(fields))
         if key in seen:
             continue
         seen.add(key)
-        candidates.append({
+        item = {
             "object": object_name,
             "file": file_name or object_name,
-            "kind": "luaq-rpc",
+            "kind": "luaq-file" if generic else "luaq-rpc",
             "source_path": source,
             "sinks": sinks,
             "sink_tokens": [{"offset": offset, "text": token}
                             for offset, token in cluster],
             "fields": fields,
+            "command_literals": command_literals,
             "methods": methods,
             "method": method,
             "method_score": score,
             "method_confidence": "heuristic" if method else "none",
             "confidence": confidence,
-            "transport": {
+            "routes": routes,
+            "transport": ({
+                "protocol": "http-luci",
+                "endpoint": routes[0]["endpoint"] if routes else "",
+                "handler": routes[0]["handler"] if routes else "",
+            } if generic else {
                 "protocol": "gl-rpc",
                 "endpoint": "/rpc",
                 "object": object_name,
                 "method": method,
-            },
+            }),
             "evidence_range": [cluster[0][0], cluster[-1][0]],
-        })
+        }
+        candidates.append(item)
     return {
         "object": object_name,
         "file": file_name or object_name,
-        "kind": "luaq-rpc",
+        "kind": "luaq-file" if generic else "luaq-rpc",
         "source_path": source,
         "bytes": len(data),
         "methods": methods,
+        "routes": routes,
         "candidate_count": len(candidates),
         "candidates": candidates,
     }
@@ -296,15 +359,73 @@ def scan_root(root: str | Path, *,
     }
 
 
+def scan_tree(root: str | Path, *, suffixes=(".lua",),
+              max_files: int = 2000) -> dict:
+    """Scan every LuaQ-compiled file in a rootfs (not only OUI RPC plugins)."""
+    root = Path(root)
+    suffix_set = {str(item).lower() for item in suffixes}
+    files = []
+    candidates = []
+    for path in sorted(root.rglob("*")):
+        if len(files) >= max_files:
+            break
+        if not path.is_file():
+            continue
+        if suffix_set and path.suffix.lower() not in suffix_set:
+            continue
+        try:
+            data = path.read_bytes()
+        except OSError:
+            continue
+        if not data.startswith(MAGIC):
+            continue
+        relative = str(path.relative_to(root)).replace("\\", "/")
+        scanned = scan_bytes(data, object_name=relative, file_name=relative,
+                             generic=True)
+        files.append(scanned)
+        for index, candidate in enumerate(scanned.get("candidates") or [], 1):
+            item = dict(candidate)
+            item["candidate_index"] = index
+            item["object"] = relative
+            candidates.append(item)
+    order = {"high": 0, "review": 1, "low": 2}
+    candidates.sort(key=lambda item: (
+        order.get(item.get("confidence"), 9),
+        -len(item.get("command_literals") or []),
+        -float(item.get("method_score") or 0),
+        str(item.get("object") or ""),
+        int((item.get("evidence_range") or [0])[0] or 0),
+    ))
+    for index, item in enumerate(candidates, 1):
+        item["id"] = f"L{index:03d}"
+    return {
+        "schema": SCHEMA,
+        "root": str(root),
+        "mode": "luaq-tree",
+        "files_seen": len(files),
+        "candidate_count": len(candidates),
+        "high_confidence": sum(1 for item in candidates
+                               if item.get("confidence") == "high"),
+        "files": [{k: v for k, v in item.items() if k != "candidates"}
+                  for item in files],
+        "candidates": candidates,
+        "note": ("LuaQ tree candidate inventory: sink clusters, command "
+                 "literals, nearby argument-shaped constants and best-effort "
+                 "LuCI route inference. Static heuristics only; dynamic "
+                 "reachability/auth/schema validation is required."),
+    }
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     want_json = "--json" in argv
-    argv = [item for item in argv if item != "--json"]
+    want_all = "--all" in argv
+    argv = [item for item in argv if item not in ("--json", "--all")]
     if len(argv) != 1:
-        print("usage: python -m mango.analysis.luaq_plugin_scan <rootfs> [--json]",
+        print("usage: python -m mango.analysis.luaq_plugin_scan <rootfs> [--json] [--all]",
               file=sys.stderr)
         return 2
-    result = scan_root(argv[0])
+    result = scan_tree(argv[0]) if want_all else scan_root(argv[0])
     if want_json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
