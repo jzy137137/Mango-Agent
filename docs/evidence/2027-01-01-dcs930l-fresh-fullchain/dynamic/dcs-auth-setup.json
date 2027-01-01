@@ -1,0 +1,25 @@
+{
+  "schema": "mango-dcs930l-auth-setup/1",
+  "firmware": "DCS-930L Ax 1.15.04",
+  "lab_runtime": "IP-fallback alphapd + nvram_daemon init-failure NOPs; original auth logic unchanged",
+  "password_encoding": "Target etc_ro/web/function.js EncryptPass(\"labpass\",\"1234567890123456\") executed with Windows JScript; output hex used as AdminPassword",
+  "request": {
+    "method": "POST",
+    "path": "/setSystemAdmin",
+    "admin_id": "admin",
+    "admin_password_hex": "4c6ec7052004961b1218d107c3ed1b23c705c705960496181218c307c3239a23c705c705960496181218c307c3239a23c705c705960496181218c307c3239a23",
+    "session_key": "1234567890123456",
+    "config_system_admin": "Apply",
+    "reply_success_page": "advanced.htm",
+    "reply_error_page": "errradv.htm"
+  },
+  "result": {
+    "http_status": 200,
+    "cgi_system_after": "AdminID=admin, AdminPassword=labpass",
+    "advanced_noauth_http": 200,
+    "advanced_basic_admin_labpass_http": 200,
+    "auth_challenge_observed": false
+  },
+  "interpretation": "The server successfully decoded and stored the AES-encoded AdminPassword, but lab requests to /advanced.htm still had no authentication challenge. websStartAuthentication has a separate AccessControlEnable/UserID1..8 user-list path that is not populated in the lab; therefore this is not a confirmed auth bypass and stock authentication remains unverified.",
+  "boundary": "Stock camera configuration (AccessControlEnable, UserID1..8, /etc/passwd/auth state) was not reproduced."
+}

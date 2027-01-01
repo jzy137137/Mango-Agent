@@ -144,6 +144,8 @@ ReplyErrorPage=errradv.htm
 
 补充尝试：仅通过 `/setSystemAdmin` 将 `AdminID` 设为 `admin`（不设置 `AdminPassword`）后，`/cgi/system.cgi` 与 `/advanced.htm` 仍无认证挑战；由于未能提供可通过服务端 AES 解码的 `AdminPassword`，lab 无法建立带非空密码的 stock-like 认证状态，因此 stock 认证行为仍标记为未验证。
 
+进一步尝试（成功设置非空密码）：用目标 `etc_ro/web/function.js` 的 `EncryptPass("labpass","1234567890123456")` 生成 AES 测试密文后，`POST /setSystemAdmin`（`AdminID=admin`、`AdminPassword=<密文>`、`SessionKey=...`、`ConfigSystemAdmin=Apply`）成功使 `/cgi/system.cgi` 回显 `AdminID=admin`、`AdminPassword=labpass`；但随后 `/advanced.htm` 仍未返回认证挑战，带 `admin:labpass` Basic 认证也返回 200。`websStartAuthentication` 另有 `AccessControlEnable`/`UserID1..8` 用户列表路径，lab 未初始化该部分；因此只能确认服务端会解码/保存密码，不能据此声称为认证绕过，stock 认证前置条件仍未验证。证据：[dcs-auth-setup.json](evidence/2027-01-01-dcs930l-fresh-fullchain/dynamic/dcs-auth-setup.json)。
+
 ### 4.3 Currenttime 命令注入候选（lab 条件下的独立发现）
 
 `websKernalParameter` 读取请求变量 `Currenttime` 并拼接 `date -s %s &` 到 `doSystem`。测试：
