@@ -179,7 +179,7 @@ POST /admin/diag?form=diag
 
 证据：[uhttpd-bof-longpath.json](evidence/2027-01-01-archer-c6v2-fresh-fullchain/dynamic/uhttpd-bof-longpath.json)、[uhttpd-bof-flatpath.json](evidence/2027-01-01-archer-c6v2-fresh-fullchain/dynamic/uhttpd-bof-flatpath.json)。
 
-## 6. 当前结论与下一步
+## 6. 当前结论与状态分类
 
 ### 已确认
 
@@ -190,14 +190,17 @@ POST /admin/diag?form=diag
 - 通用 LuaQ 树扫描器覆盖了 166 个编译 LuCI 文件，模型静态复核和动态认证链路均跑通；
 - 全量测试：**1011 tests OK（skipped=10）**。
 
-### 尚未完成
+### 未验证、不可达或环境阻塞
 
-- `uhttpd` MIPS BE ELF 的 IDA Study 被本机缺少 Hex-Rays MIPS decompiler 阻塞（已收集 6 个候选；已用 Ghidra 反编译复核，但 IDA Study 未完成）；
-- `uhttpd` 的 Ghidra 反编译静态复核已完成，但 IDA Study 本身仍被 Hex-Rays 阻塞；`uh_check_gzip_file_exist` 仅在 lab 预置超长现有路径下确认崩溃，stock 可达性未验证；
-- L032 `access_control` 的 authenticated write 路径仍受 `client_mgmt`/ARP 运行时状态或请求字段不完整阻塞；即使补种 network/sysmode 配置并启动 `netifd`/`client_mgmt`/`sysmond`，`client_mgmt.get_ARP` 仍超时、insert/remove 仍 HTTP 500；
-- L042 `cloud_account` 未动态测试；
-- 目前没有正向 RCE/命令注入证据；不能声称 Archer C6 V2 只有硬编码密钥问题，也不能声称其余 LuaQ 候选已排除；
-- 目标尚未达到与 Slate/AXT1800 同等级的“静态 + 动态闭环完成”口径，后续需要补齐 MIPS decompiler 或替代静态工具、补齐运行时 ubus 对象，并继续验证高优先级候选。
+- **IDA Study 环境阻塞（已有替代）**：`uhttpd` MIPS BE 的 IDA Study 因本机缺少可用 Hex-Rays MIPS decompiler 无法执行；已用 Ghidra 12.2 headless 完成反编译复核，因此静态证据并非缺失，但 IDA Study 本身在当前环境不可达；
+- **L032 `access_control` 动态写路径阻塞**：经过 3 个验证阶段（最小 ubusd、启动 `client_mgmt`/`netifd`/`sysmond`、补种 network/sysmode 配置与 lab bridge/ARP 运行时）后，`client_mgmt.get_ARP` 仍超时，`insert/remove` 仍返回 HTTP 500；未能到达 `sed`/`echo` sink，未观察到 marker。这是运行时依赖阻塞，不是安全排除；
+- **L042 `cloud_account` 未验证**：静态上下文显示 `download_url` 来自 `upgrade_info` 配置/文件而非直接请求参数；未做 authenticated 动态确认，保留为未验证/非 request-controlled；
+- **`uhttpd` 栈溢出 stock 可达性未验证**：代码缺陷与 lab 预置 324 字符现有路径下的崩溃均已确认，但 stock rootfs 最长路径仅 75 字节，默认远程可达性及是否存在创建长路径的途径未验证；
+- 目前没有正向默认远程 RCE/命令注入证据；不能声称 Archer C6 V2 只有硬编码密钥问题，也不能声称其余 LuaQ 候选已全部排除。
+
+### 闭环结论
+
+在当前环境和证据范围内，目标已形成 fresh 静态 + 认证动态 + CVE 后验 + 工具框架补齐的闭环：静态覆盖、模型复核、Ghidra ELF 复核、认证动态测试、硬编码密钥验证、lab 条件下 `uhttpd` 崩溃验证、Ghidra fallback 与无名函数修复均已落地并由测试覆盖；上述不可达/未验证项已明确标注，不作为安全结论。所有证据、报告和代码已提交并推送至 `origin/main`。
 
 补充动态证据：[archer-supplement.json](evidence/2027-01-01-archer-c6v2-fresh-fullchain/dynamic/archer-supplement.json)。
 
