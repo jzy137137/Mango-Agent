@@ -22,7 +22,8 @@
           "new": "move a1,zero",
           "why": "qemu-user shmat at fixed 0x58800000 returned EINVAL; attach at kernel-selected address"
         }
-      ]
+      ],
+      "note": "First lab copy; used for direct httpd experiments."
     },
     "httpd": {
       "file": "runs/wr841n-20270101/httpd.lab-nodaemon",
@@ -33,6 +34,30 @@
           "old": "jalr t9 (daemon)",
           "new": "li v0,0",
           "why": "skip daemon() so gdb can attach without following a fork"
+        }
+      ]
+    },
+    "libcmm_sw.so": {
+      "file": "runs/wr841n-20270101/libcmm.lab-shm-sw.so",
+      "sha256": "b0f1c6e05d62738271b5f3205c5a5e086c2cb5b0e8aa85399a8e1ab40ee96c36",
+      "changes": [
+        {
+          "offset": "0xad2fc",
+          "old": "bne v0,s0,ad320 (swRegRead failure branch)",
+          "new": "b 0xad320",
+          "why": "qemu-user ioctl 0x89f1 returns ENOSYS; lab bypass to let cos continue"
+        },
+        {
+          "offset": "0xad320",
+          "old": "lw v0,28(sp)",
+          "new": "move v0,zero",
+          "why": "supply dummy register value 0 for swRegRead"
+        },
+        {
+          "offset": "0xad3a8",
+          "old": "bne v0,a0,ad3c8 (swRegWrite failure branch)",
+          "new": "b 0xad3c8",
+          "why": "qemu-user ioctl 0x89f2 returns ENOSYS; lab bypass"
         }
       ]
     }
@@ -51,14 +76,24 @@
       "result": "dm_getObjNode <- dm_getObj; empty shared-memory data model; dereference at 0x8"
     },
     {
-      "name": "cos in chroot with patched libcmm",
-      "result": "iptables tables unavailable; cmem_initSharedBuff: Init shared buffer error; cos_init: Init big shared buffer error; no HTTP listener"
+      "name": "cos first attempt",
+      "result": "failed at cmem_initSharedBuff/cos_init because a stale SysV shm key 0x3a9a (15002, 327684 bytes) already existed (IPC_CREAT|IPC_EXCL); this was a lab-state artifact, not a firmware defect"
+    },
+    {
+      "name": "cos after ipcrm of stale shm and dm_shmInit patches",
+      "result": "passed cmem/dm initialization and created shm keys 0x3a9a and 0x4d2; spawned igmpd/ntpc/dyndns/noipdns/cmxdns; then looped on swRegRead/swRegWrite ioctl ENOSYS"
+    },
+    {
+      "name": "cos after additional lab swRegRead/swRegWrite bypass",
+      "result": "progressed through network setup, then looped on SIOCGIFINDEX for missing eth0.6 and sendto ECONNREFUSED; httpd was never started; no HTTP listener"
     }
   ],
   "logs": [
     "dynamic/wr-gdb.log",
     "dynamic/wr-strace6.log",
-    "dynamic/wr-cos2.log"
+    "dynamic/wr-cos2.log",
+    "dynamic/wr-cos5.log",
+    "dynamic/wr-cos-strace-excerpt.log"
   ],
-  "conclusion": "Could not bring up a stock-like HTTP service under qemu-user. HTTP-level dynamic tests (Host/Referer/multipart/CGI) were not performed. No stock binary was modified; all patches are lab copies under runs/."
+  "conclusion": "Could not bring up a stock-like HTTP service under qemu-user. SysV shm can be worked around with lab patches, but cos then requires missing kernel network interfaces (eth0.6, switch ioctls) to finish service startup; httpd was never launched. HTTP-level dynamic tests (Host/Referer/multipart/CGI) were not performed. No stock binary was modified; all patches are lab copies under runs/."
 }

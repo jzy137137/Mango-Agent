@@ -33,7 +33,7 @@
 - 使用 `multi_scanner` 的 `sink,credentials` 类：
   - `httpd` 得到 **31 个 overflow/cmdi 候选**，7 条 credentials 启发式命中（均非真实硬编码凭证，见 `static/httpd-multi-scan.json`）。
   - `libcmm.so` 得到 **165 个** sink 候选（见 `static/libcmm-candidates.json`）。
-- **auth-logic 类在 WR841N 上未完成**：MIPS 目标在 IDA 中缺少 Hex-Rays 时，逐函数 Ghidra 回退代价过高（394 个候选函数），本轮中止了该路的逐函数扫描；因此不能声称“未发现认证逻辑缺陷”。
+- **auth-logic 全函数扫描已完成（round 2）**：使用批量 Ghidra 对 394 个函数清单做一次反编译；其中 **273 个真实代码函数**成功反编译并应用认证规则，**121 个是 import/PLT thunk**（Ghidra 无函数体），**0 命中**。结果见 [httpd-auth-scan.json](evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain/static/httpd-auth-scan.json)。该规则仅覆盖 HMAC 前缀比较形状，0 命中不等于不存在其他认证缺陷。
 - `httpd` 31 个候选、函数清单、字符串引用和 Ghidra 反编译分别保存为：
   - [httpd-candidates.json](evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain/static/httpd-candidates.json)
   - [httpd-candidates-decomp.txt](evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain/static/httpd-candidates-decomp.txt)
@@ -89,6 +89,9 @@
   - `rsl_setIppingDiagObj`、`rsl_setTracerouteDiagObj` 对 host 字段做允许字符循环：ASCII 字母数字、`-`、`.`，长度上限 `0x100`；不满足即拒绝。
   - `rsl_ipping_start` / `rsl_traceroute_start` 从对象读出后调用 `oal_startPing` / `oal_startTraceRoute`；这两者用 `snprintf` 构造命令字符串并通过 `util_execSystem` 调 `system`。host 字段在进入前已受允许字符约束。
   - 判定：**经典 host 参数 shell 注入在静态上被白名单阻断**；其他数字/接口字段未逐一证明，HTTP 动态验证阻塞。
+- **CVE-2026-102294：IPv6 WAN Gateway 命令注入（round 2 静态复核）**
+  - `libcmm` 中确实存在 `route -A inet6 add default gw %s dev %s` 等命令模板，并由 `oal_setIp6DefaultRoute` 调用 `util_execSystem`。
+  - 但 `oal_setIp6DefaultRoute` 在构造命令前先调用 `util_checkShellCmdInjectStr(param_1)` 和 `util_checkParameter(param_2)`；未通过时只记录日志、不执行命令。目标构建中存在显式 shell 注入与参数检查；未探索检查绕过，也未动态验证。
 - `libcmm` 165 个 sink 候选中还包含 `util_execSystem*`、`dm_fillStrByObj`、IPv6/WAN/TP 规则等函数；它们不是本轮确认结果，留待后续静态/动态核查。
 
 ### 2.5 `ated_tp` / `tddp` 关键路径
@@ -135,9 +138,10 @@ LISTEN 0 5 0.0.0.0:5000
 
 - 直接 `chroot rootfs /usr/bin/httpd /web/`：qemu 报 `uncaught target signal 11 (Segmentation fault)`。
 - 在 VM 内用 `qemu-mipsel-static -strace` 观察：`httpd` 调用 `dm_shmInit(0)` → `shmget(1234, 0, IPC_CREAT|0666)` 在 qemu-user 下返回 `EINVAL`；随后空指针崩溃。
-- 实验性 lab 补丁（仅 `runs/wr841n-20270101/libcmm.lab-shm.so`，未改 stock 镜像）让 `dm_shmInit` 强制 create 路径并以 `NULL` 地址 `shmat`：shmget（409600 bytes）、`shmat`、`semget/semop` 均成功；但 qemu 下新建的共享内存是空的，`httpd` 继续在 `dm_getObjNode`/`dm_getObj` 崩溃（gdb backtrace 已保存）。`cos` 在 chroot 中又在 `cmem_initSharedBuff`/`cos_init` 失败并伴随 iptables 表不可用。
-- 结果：本轮**未能启动 stock-like HTTP 服务**，Host/Referer/multipart/CGI/auth 的 HTTP 层动态测试均未执行；HTTP 相关结论仅为静态候选/缓解证据。
-- 证据：[httpd-startup-blocker.json](evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain/dynamic/httpd-startup-blocker.json)、[wr-gdb.log](evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain/dynamic/wr-gdb.log)、[wr-strace6.log](evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain/dynamic/wr-strace6.log)、[wr-cos2.log](evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain/dynamic/wr-cos2.log)。
+- 实验性 lab 补丁（仅 `runs/wr841n-20270101/libcmm.lab-shm.so`，未改 stock 镜像）让 `dm_shmInit` 强制 create 路径并以 `NULL` 地址 `shmat`：shmget（409600 bytes）、`shmat`、`semget/semop` 均成功；但 qemu 下新建的共享内存是空的，`httpd` 继续在 `dm_getObjNode`/`dm_getObj` 崩溃（gdb backtrace 已保存）。
+- **round 2 修正与进一步测试**：之前 `cos` 报 `cmem_initSharedBuff`/`cos_init` 失败，根因是早期实验遗留的 SysV 共享内存 key `0x3a9a`（15002，327684 bytes）仍存在，`IPC_CREAT|IPC_EXCL` 因 EEXIST 失败。清掉该段后，`cos` 通过 cmem/dm 初始化并创建了 key `0x3a9a`/`0x4d2`，启动 `igmpd`/`ntpc`/`dyndns`/`noipdns`/`cmxdns` 子进程；随后因 qemu 下 `swRegRead`/`swRegWrite` ioctl（0x89f1/0x89f2）返回 ENOSYS 而循环。给 lab `libcmm` 副本增加 swReg 绕过补丁后，`cos` 继续执行网络配置，但卡在对 `eth0.6` 的 `SIOCGIFINDEX`（No such device）与 `sendto` ECONNREFUSED，最终仍未启动 `httpd`，没有 HTTP 监听端口。
+- 结果：本轮**仍未能启动 stock-like HTTP 服务**；阻碍已从 SysV shm 澄清为缺少真实 MT7628 内核/交换机/网络接口。Host/Referer/multipart/CGI/auth 的 HTTP 层动态测试均未执行；HTTP 相关结论仅为静态候选/缓解证据。
+- 证据：[httpd-startup-blocker.json](evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain/dynamic/httpd-startup-blocker.json)、[wr-gdb.log](evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain/dynamic/wr-gdb.log)、[wr-strace6.log](evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain/dynamic/wr-strace6.log)、[wr-cos2.log](evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain/dynamic/wr-cos2.log)、[wr-cos5.log](evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain/dynamic/wr-cos5.log)、[wr-cos-strace-excerpt.log](evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain/dynamic/wr-cos-strace-excerpt.log)。
 
 ## 4. CVE 后验（本地 NVD 54 条 TL-WR841N 命中）
 
@@ -156,7 +160,7 @@ LISTEN 0 5 0.0.0.0:5000
 | **CVE-2026-3622 / 76649 / 76650** | UPnP 读越界/空指针 DoS | 3622 的目标版本晚于阈值；UPnP 未测试 |
 | **CVE-2026-76651** | 内嵌 HTTP 服务 multipart boundary 缓冲溢出，未认证 | 明显 boundary 复制有 `strncpy(...,0xff)` + NUL；CVE 对应路径未确认，HTTP 动态阻塞 |
 | **CVE-2026-9105** | V14 Web 管理接口认证后栈溢出 | 静态候选：`http_rpm_auth_main` 的 8000 字节 `sprintf` 与 GDPR `FUN_0040e6d4` 缺失 ANSI 长度检查；**未确认 CVE 对应与动态可利用性** |
-| **CVE-2026-102294** | IPv6 WAN Gateway 认证后命令注入 | 目标包含 IPv6 WAN 路径；本轮未验证 |
+| **CVE-2026-102294** | IPv6 WAN Gateway 认证后命令注入 | `libcmm` 存在 `route -A inet6 add default gw %s dev %s` 模板，但 `oal_setIp6DefaultRoute` 在 `util_execSystem` 前调用 `util_checkShellCmdInjectStr` 与 `util_checkParameter`；**静态缓解证据，未探索绕过、未动态验证** |
 | CVE-2026-0834 / 5039、CVE-2017-9466 | V13/V8 TDDP | 非本硬件/版本，未测试 |
 | 其他旧版（2020-8423、2022-30024、2024-9284、2025-9377 等） | V10/V11/V12、WR841ND、MS V9 | 与 V14 目标不同，未作为本目标结论 |
 
@@ -170,7 +174,10 @@ LISTEN 0 5 0.0.0.0:5000
 - `tests/test_firmware_extract.py` 新增 4 个测试：
   - 大小端 superblock 解析；伪 magic 跳过与超界拒绝；嵌入式 SquashFS 触发 `unsquashfs` 与 manifest/文件/符号链接记录；缺失工具与命令失败错误。
 - 真实镜像验证：在 VM 中用 `unsquashfs` 对 `TL-WR841Nv14_US_0.9.1_4.19_up_boot[261229-rel10890]_2026-12-28_11.02.31.bin` 运行新提取器，成功产出 `vendor-header` + `squashfs` 步骤（offset `0x100200`、xz、553 inodes、462 entries、361 个常规文件）；manifest 见 [firmware-extract-manifest.json](evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain/firmware-extract-manifest.json)。实现过程中修复了一个真实问题：`extract_squashfs` 不应预先创建目标目录，否则 `unsquashfs` 会以 “File exists” 失败。
-- 测试结果：全量 `unittest` **Ran 1028 tests, OK (skipped=10)**（`runs/wr841n-20270101/fulltest.log`）；代码变更仅通用提取器与测试，不含目标专用逻辑。
+- `mango/tools/auth_logic_scan.py`（round 2）新增通用 **批量 Ghidra** 路径：`scan_ghidra()` 一次调用 `GhidraDecompiler.decompile(地址列表)` 后应用认证规则，`read_function_inventory()` 读取 `0xADDR name size` 清单，CLI 支持 `--backend ghidra-bulk --binary ... --function-list ...`；将 import/PLT thunk（Ghidra `no function containing`）单独计为 `skipped_no_function`，避免误报覆盖不足。
+- `tests/test_auth_logic_scan.py` 新增 4 个测试：thunk 计数与命中、`max_functions` 截断、全部失败时的 `coverage_ok=False`、函数清单读取。
+- 用新 CLI 对 `httpd` 实测：394 个清单项 → **273 个真实函数反编译并扫描，121 个 thunk 跳过，0 错误，0 命中**；JSON 保存在 [httpd-auth-scan.json](evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain/static/httpd-auth-scan.json)。
+- 测试结果：全量 `unittest` **Ran 1032 tests, OK (skipped=10)**；代码变更仅通用提取器、认证扫描工具与测试，不含目标专用逻辑。
 
 ## 6. 状态分类
 
@@ -180,23 +187,24 @@ LISTEN 0 5 0.0.0.0:5000
 - **`dm_fillObjByStr` 4.18 无界拷贝模式已在 4.19 静态缓解**（CVE-2022-25073 未复现）。
 - **ping/traceroute host 字段白名单**（CVE-2018-12577 / 2020-35576 经典注入静态缓解）。
 - **Host 头 0x200 边界复制、multipart boundary 0xff+NUL 复制**（相关 CVE 未复现）。
+- **IPv6 默认路由 shell 注入检查（CVE-2026-102294 相关路径）**：`oal_setIp6DefaultRoute` 在 `util_execSystem` 前调用 `util_checkShellCmdInjectStr` 与 `util_checkParameter`；属静态缓解证据，未探索检查绕过。
+- **httpd 认证逻辑规则扫描（round 2）**：273 个真实函数、0 命中；这是针对 HMAC 前缀比较形状的单一启发式规则，不是完整认证审计。
 
 ### 未验证 / 仅有静态候选
 
 - `http_rpm_auth_main` `/cgi/auth` 的 8000 字节 `sprintf` 边界候选（需有效旧密码与精确长度）。
 - GDPR `FUN_0040e6d4` ANSI 展开缺少长度检查的栈溢出候选（需有效加密会话）。
 - `FUN_0040e218` 的 HTTP 输出缓冲拼接溢出候选。
-- CVE-2026-3227、CVE-2026-9105、CVE-2026-102294、CVE-2026-76651 的精确目标适用性。
+- CVE-2026-3227、CVE-2026-9105、CVE-2026-76651 的精确目标适用性，以及 CVE-2026-102294 相关 `util_checkShellCmdInjectStr`/`util_checkParameter` 检查是否可绕过。
 - ated_tp 是否在 stock 正常启动时监听、以及 TDDP `cmd_enterRfTest` 的认证/触发条件。
 
 ### 不可达 / 阻塞
 
-- 当前 qemu-user 环境下 `httpd` 依赖的 SysV 共享内存与 `cos` 数据模型无法初始化，HTTP 服务未能启动；所有 HTTP 层动态探测未执行。
-- `httpd` 与 `libcmm` 的 auth-logic 全函数扫描未完成（逐函数 Ghidra 回退过慢），结果仅为“未发现/未确认”，不是“不存在”。
+- 当前 qemu-user 环境下，SysV 共享内存问题可用 lab 补丁绕过，但 `cos` 仍需真实 MT7628 内核网络接口（`eth0.6`）与交换机 ioctl 才能完成服务启动；`httpd` 未被启动，所有 HTTP 层动态探测未执行。
 
 ## 7. 证据与复现入口
 
 - 证据目录：[docs/evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain](evidence/2027-01-01-tl-wr841n-v14-fresh-fullchain/README.md)
-- `runs/wr841n-20270101/`（未提交）保留实验脚本与 lab 补丁；
-- 代码提交：`mango/tools/firmware_extract.py`、`tests/test_firmware_extract.py` 与本文/证据。
+- `runs/wr841n-20270101/`（未提交）保留实验脚本与 lab 补丁（含 `libcmm.lab-shm.so`、`libcmm.lab-shm-sw.so`、`httpd.lab-nodaemon`）；
+- 代码提交：`mango/tools/firmware_extract.py`、`tests/test_firmware_extract.py`、`mango/tools/auth_logic_scan.py`、`tests/test_auth_logic_scan.py` 与本文/证据。
 - 未提交任何固件二进制、`runs/` 实验产物、VM 密钥或旧无关改动。

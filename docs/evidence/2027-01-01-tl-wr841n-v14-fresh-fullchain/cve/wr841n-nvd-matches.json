@@ -236,7 +236,7 @@
     "CVE-2026-76650": "UPnP SOAP state-variable NULL dereference in v14; not tested in this round.",
     "CVE-2026-76651": "NVD describes an unauthenticated multipart/form-data boundary buffer overflow in the embedded HTTP service (no fixed version given). In this build http_parser_main copies the boundary with strncpy(...,0xff) plus explicit NUL into a 0x104-byte global; the obvious boundary copy is bounded. Exact CVE path/fix status not confirmed; HTTP dynamic validation was blocked.",
     "CVE-2026-9105": "NVD describes an authenticated stack overflow in the web management interface of v14. Fresh static review found candidate stack-buffer paths in http_rpm_auth_main (8000-byte buffer, sprintf of request-derived name/pwd in /cgi/auth) and in the GDPR attribute parser (missing ANSI-expansion bound before strcpy). Neither was dynamically confirmed; association with CVE-2026-9105 is unproven.",
-    "CVE-2026-102294": "NVD describes authenticated IPv6 WAN Gateway OS command injection. Target includes IPv6 WAN configuration paths; not statically traced or dynamically verified in this round.",
+    "CVE-2026-102294": "NVD describes authenticated IPv6 WAN Gateway OS command injection. Fresh static review of libcmm oal_setIp6DefaultRoute shows util_checkShellCmdInjectStr(param_1) and util_checkParameter(param_2) checks before util_execSystem; format strings such as \"route -A inet6 add default gw %s dev %s\" exist, but this path contains explicit shell-injection and parameter checks. Not dynamically tested; bypass not explored.",
     "CVE-2026-0834": "NVD names TL-WR841N v13 TDDP logic; target is v14; not tested.",
     "CVE-2026-5039": "NVD names TL-WR841N v13 TDDPv2 DES-CBC; target is v14; not tested.",
     "CVE-2017-9466": "NVD names TL-WR841N V8 httpd/tddp DES; not this hardware.",
@@ -260,6 +260,7 @@
   ],
   "notes": [
     "Description-only local NVD lookup cannot by itself prove or exclude a target build; version ranges and component evidence are separated above.",
-    "Dynamic proof in this round is limited to ated_tp TCP/5000 command execution; HTTP-level behavior was not reachable under the current qemu-user/cos environment."
+    "Dynamic proof in this round is limited to ated_tp TCP/5000 command execution; HTTP-level behavior was not reachable under the current qemu-user/cos environment.",
+    "Round 2: bulk Ghidra auth-logic scan of httpd decompiled 273 real functions (121 import/PLT thunks had no function body) and found 0 hits; the rule is heuristic only."
   ]
 }
