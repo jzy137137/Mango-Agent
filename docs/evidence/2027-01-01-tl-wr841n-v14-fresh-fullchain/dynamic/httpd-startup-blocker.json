@@ -30,10 +30,16 @@
       "sha256": "186a24d2de87605b0a0fdd8c8123ab2c5f98a2feb3160e9fbc80c5fb343d2db0",
       "changes": [
         {
-          "offset": "0x402c64",
+          "offset": "0x2c64",
           "old": "jalr t9 (daemon)",
           "new": "li v0,0",
-          "why": "skip daemon() so gdb can attach without following a fork"
+          "why": "skip daemon() so gdb can attach without following a fork; this is the ELF file offset"
+        },
+        {
+          "offset": "0x2c68",
+          "old": "li a1,1 (daemon delay slot)",
+          "new": "nop",
+          "why": "neutralize the branch delay slot after skipping daemon()"
         }
       ]
     },
