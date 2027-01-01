@@ -1,0 +1,232 @@
+{
+  "schema": "mango-tplink-luci-supplement/1",
+  "rootfs": "/home/vboxuser/archer-c6v2-clean/squashfs-root",
+  "note": "Supplemental runtime experiment after seeding etc/config/network and etc/config/sysmode and starting netifd, client_mgmt, sysmond; original fresh-adapter run remains the primary evidence.",
+  "auth": true,
+  "stok_present": true,
+  "diag_trace": [
+    {
+      "name": "trace_baseline",
+      "fields": {
+        "operation": "start",
+        "type": "1",
+        "ipaddr": "127.0.0.1",
+        "count": "1",
+        "pktsize": "56",
+        "ttl": "1"
+      },
+      "http_status": 200,
+      "marker_exists": false,
+      "response": {
+        "data": {
+          "success": true,
+          "data": {
+            "result": "traceroute to 127.0.0.1, 1 hops max, 38 byte packets\n1           *                    *                    *                    Request timed out        \nNetwork is Unreachable.\n",
+            "type": "1",
+            "ipaddr": "",
+            "count": "1",
+            "pktsize": "56",
+            "timeout": "1",
+            "ttl": "1",
+            "finish": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "trace_semicolon",
+      "fields": {
+        "operation": "start",
+        "type": "1",
+        "ipaddr": "127.0.0.1; touch /tmp/archer_diag_marker",
+        "count": "1",
+        "pktsize": "56",
+        "ttl": "1"
+      },
+      "http_status": 200,
+      "marker_exists": false,
+      "response": {
+        "data": {
+          "success": true,
+          "data": {
+            "result": "traceroute to 127.0.0.1, 1 hops max, 38 byte packets\n1           *                    *                    *                    Request timed out        \nNetwork is Unreachable.\nTrace Complete.\n",
+            "type": "1",
+            "ipaddr": "",
+            "count": "1",
+            "pktsize": "56",
+            "timeout": "1",
+            "ttl": "1",
+            "finish": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "trace_dollar",
+      "fields": {
+        "operation": "start",
+        "type": "1",
+        "ipaddr": "$( touch /tmp/archer_diag_marker )",
+        "count": "1",
+        "pktsize": "56",
+        "ttl": "1"
+      },
+      "http_status": 200,
+      "marker_exists": false,
+      "response": {
+        "data": {
+          "success": true,
+          "data": {
+            "result": "traceroute to 127.0.0.1, 1 hops max, 38 byte packets\n1           *                    *                    *                    Request timed out        \nNetwork is Unreachable.\nTrace Complete.\nTrace Complete.\n",
+            "type": "1",
+            "ipaddr": "",
+            "count": "1",
+            "pktsize": "56",
+            "timeout": "1",
+            "ttl": "1",
+            "finish": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "trace_quote",
+      "fields": {
+        "operation": "start",
+        "type": "1",
+        "ipaddr": "127.0.0.1'; touch /tmp/archer_diag_marker #",
+        "count": "1",
+        "pktsize": "56",
+        "ttl": "1"
+      },
+      "http_status": 200,
+      "marker_exists": false,
+      "response": {
+        "data": {
+          "success": true,
+          "data": {
+            "result": "traceroute to 127.0.0.1, 1 hops max, 38 byte packets\n1           *                    *                    *                    Request timed out        \nNetwork is Unreachable.\nTrace Complete.\nTrace Complete.\nTrace Complete.\n",
+            "type": "1",
+            "ipaddr": "",
+            "count": "1",
+            "pktsize": "56",
+            "timeout": "1",
+            "ttl": "1",
+            "finish": 1
+          }
+        }
+      }
+    }
+  ],
+  "access_control": [
+    {
+      "tag": "load",
+      "form": "black_list",
+      "fields": {
+        "operation": "load"
+      },
+      "http_status": 200,
+      "response": {
+        "data": {
+          "others": {},
+          "success": true,
+          "data": {}
+        }
+      }
+    },
+    {
+      "tag": "insert_store",
+      "form": "black_list",
+      "fields": {
+        "operation": "insert",
+        "key": "add",
+        "index": "0",
+        "name": "archer-lab",
+        "mac": "AA:BB:CC:DD:EE:01"
+      },
+      "http_status": 500,
+      "response": {
+        "decrypted": "Failed to execute call dispatcher target for entry '/admin/access_control'.\nThe called action terminated with an exception:\n?:0: attempt to index a nil value\nstack traceback:\n\t[C]: in function 'assert'\n\t?: in function 'dispatch'\n\t?: in function <?:215>"
+      }
+    },
+    {
+      "tag": "remove_store",
+      "form": "black_list",
+      "fields": {
+        "operation": "remove",
+        "key": "AA:BB:CC:DD:EE:01",
+        "index": "0",
+        "name": "archer-lab",
+        "mac": "AA:BB:CC:DD:EE:01"
+      },
+      "http_status": 500,
+      "response": {
+        "decrypted": "Failed to execute call dispatcher target for entry '/admin/access_control'.\nThe called action terminated with an exception:\nbad argument #2 to 'get' (string expected, got nil)\nstack traceback:\n\t[C]: in function 'assert'\n\t?: in function 'dispatch'\n\t?: in function <?:215>"
+      }
+    },
+    {
+      "tag": "white_insert_store",
+      "form": "white_list",
+      "fields": {
+        "operation": "insert",
+        "key": "add",
+        "index": "0",
+        "name": "archer-lab",
+        "host": "HOST",
+        "mac": "AA:BB:CC:DD:EE:02"
+      },
+      "http_status": 500,
+      "response": {
+        "decrypted": "Failed to execute call dispatcher target for entry '/admin/access_control'.\nThe called action terminated with an exception:\n?:0: attempt to index a nil value\nstack traceback:\n\t[C]: in function 'assert'\n\t?: in function 'dispatch'\n\t?: in function <?:215>"
+      }
+    },
+    {
+      "tag": "enable_read",
+      "form": "enable",
+      "fields": {
+        "operation": "read"
+      },
+      "http_status": 200,
+      "response": {
+        "data": {
+          "success": true,
+          "data": {
+            "enable": "off",
+            "host_mac": "0A-00-27-00-00-05"
+          }
+        }
+      }
+    },
+    {
+      "tag": "mode_read",
+      "form": "mode",
+      "fields": {
+        "operation": "read"
+      },
+      "http_status": 200,
+      "response": {
+        "data": {
+          "success": true,
+          "data": {
+            "access_mode": "black"
+          }
+        }
+      }
+    }
+  ],
+  "ubus": [
+    "client_mgmt",
+    "network",
+    "network.connctl",
+    "network.device",
+    "network.interface",
+    "network.interface.lan",
+    "network.interface.loopback",
+    "session",
+    "system_perf",
+    "uhttpd"
+  ],
+  "client_mgmt_get_ARP": "Command failed: Request timed out",
+  "network_uci": "sudo: no password was provided\nsudo: a password is required",
+  "sysmode_uci": "router"
+}

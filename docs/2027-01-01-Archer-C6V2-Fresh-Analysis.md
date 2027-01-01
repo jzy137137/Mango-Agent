@@ -142,11 +142,13 @@ POST /admin/diag?form=diag
 
 **结论：`dynamic_no_effect`**。服务端回显了部分请求字段，但实际 ping 目标/命令参数未执行注入内容；该候选没有被正向确认。
 
+补充一轮 `type=1` traceroute 测试（`ttl=1`，baseline 与 `;`、`$(...)`、单引号闭合三种注入）同样返回 HTTP 200、marker 不存在；服务端结果始终是 `traceroute to 127.0.0.1, 1 hops max, 38 byte packets` 且网络不可达。该补充运行在已补种 `etc/config/network`、`etc/config/sysmode` 的 lab rootfs 上，未改变 `dynamic_no_effect` 结论。
+
 ### 5.3 L032 `access_control` 动态结果
 
 - `form=black_list` 的 `operation=load` 可返回成功空列表；
-- `operation=insert/update/remove` 返回 HTTP 500，解密后为 dispatcher 的 `attempt to index a nil value`；
-- 最小环境启动 `ubusd`；随后手动启动 `client_mgmt` 仍未消除该 500，日志存在 `sysmode: Entry not found`、`network: Entry not found`，说明运行时 ubus 对象或请求参数表仍不完整，无法到达 `sed`/`echo` sink；未观察到 marker。
+- `operation=insert/update/remove` 返回 HTTP 500，解密后为 dispatcher 的 `attempt to index a nil value`（`remove` 的另一种错误为 `bad argument #2 to 'get' (string expected, got nil)`）；
+- 最小环境先启动 `ubusd`，随后补种 `etc/config/network` 与 `etc/config/sysmode`，启动 `netifd`、`client_mgmt`、`sysmond` 后 ubus 已出现 `network`、`client_mgmt`、`system_perf` 等对象，`uci get sysmode.sysmode.mode` 为 `router`；但 `ubus call client_mgmt get_ARP` 超时，写操作仍返回上述 500。说明 `client_mgmt`/ARP 运行时状态或请求字段仍不完整，无法到达 `sed`/`echo` sink；未观察到 marker。
 
 **结论：`dynamic_blocked`（运行时依赖/参数表不完整）**，不是正向 RCE，也不是安全排除。
 
@@ -166,9 +168,11 @@ POST /admin/diag?form=diag
 ### 尚未完成
 
 - `uhttpd` MIPS BE ELF 的 Study 被本机缺少 Hex-Rays MIPS decompiler 阻塞（已收集 6 个候选，尚未 Study）；
-- L032 `access_control` 的 authenticated write 路径受缺失 ubus 对象阻塞；
+- L032 `access_control` 的 authenticated write 路径仍受 `client_mgmt`/ARP 运行时状态或请求字段不完整阻塞；即使补种 network/sysmode 配置并启动 `netifd`/`client_mgmt`/`sysmond`，`client_mgmt.get_ARP` 仍超时、insert/remove 仍 HTTP 500；
 - L042 `cloud_account` 未动态测试；
 - 目前没有正向 RCE/命令注入证据；不能声称 Archer C6 V2 只有硬编码密钥问题，也不能声称其余 LuaQ 候选已排除；
 - 目标尚未达到与 Slate/AXT1800 同等级的“静态 + 动态闭环完成”口径，后续需要补齐 MIPS decompiler 或替代静态工具、补齐运行时 ubus 对象，并继续验证高优先级候选。
+
+补充动态证据：[archer-supplement.json](evidence/2027-01-01-archer-c6v2-fresh-fullchain/dynamic/archer-supplement.json)。
 
 证据目录：[2027-01-01-archer-c6v2-fresh-fullchain](evidence/2027-01-01-archer-c6v2-fresh-fullchain/)。
