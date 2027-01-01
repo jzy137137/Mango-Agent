@@ -264,6 +264,12 @@ def discover_init_plan(rootfs, *, max_commands: int = 16) -> dict:
                 "argv": ["/sbin/procd"],
                 "reason": "OpenWrt-style procd before rc.d scripts",
             })
+            if _exists(root, "sbin/ubusd"):
+                plan["steps"].append({
+                    "kind": "init_daemon", "source": "ubusd",
+                    "argv": ["/sbin/ubusd"],
+                    "reason": "OpenWrt ubus daemon required by rpcd/nginx/gl-ngx-session",
+                })
             plan["source"] = "procd+etc/rc.d"
         for rel in rc_entries:
             if len(plan["steps"]) >= max_commands:
@@ -271,7 +277,7 @@ def discover_init_plan(rootfs, *, max_commands: int = 16) -> dict:
                     f"etc/rc.d scripts truncated at {max_commands} commands")
                 break
             try:
-                argv = script_argv(root, rel, "start")
+                argv = script_argv(root, rel, "boot")
             except OSError as exc:
                 plan["warnings"].append(f"cannot read {rel}: {exc}")
                 continue
@@ -1009,7 +1015,9 @@ class InitRuntimeRunner:
         previous = baseline
         try:
             if self.manage_mounts:
+                runtime_env.ensure_runtime_dirs(self.root, log=self.log)
                 runtime_env.ensure_proc_mounts(self.root, log=self.log)
+                runtime_env.ensure_device_mounts(self.root, log=self.log)
             for index, step in enumerate(plan["steps"]):
                 action = {"actions": [{
                     "name": step.get("source") or f"init-{index}",

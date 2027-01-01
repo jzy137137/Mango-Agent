@@ -660,7 +660,9 @@ def run_new_firmware(rootfs, reports, binary, adapter_path, *, host=None,
         return {"schema": "mango-new-firmware/1", "stage": "preflight_failed",
                 "warnings": warnings, "status": "preflight_failed"}
     from mango.dynamic import runtime_env
+    runtime_env.ensure_runtime_dirs(rootfs, log=log)
     runtime_env.ensure_proc_mounts(rootfs, log=log)
+    runtime_env.ensure_device_mounts(rootfs, log=log)
     started = time.monotonic()
     exe_res = exe.finalize_acceptance(adapter, exe.run(adapter))
     log(f"[new-firmware] adapter: {exe_res.get('status')}")

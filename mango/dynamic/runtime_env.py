@@ -161,6 +161,52 @@ def ensure_proc_mounts(rootfs, log=print) -> None:
                 pass
 
 
+def ensure_runtime_dirs(rootfs, *, log=print) -> list[str]:
+    """Create standard runtime directories expected by OpenWrt init scripts."""
+    root = Path(rootfs)
+    created = []
+    for rel in ("tmp", "var/lock", "var/run", "var/run/ubus", "dev",
+                "tmp/lock", "tmp/run", "tmp/run/ubus"):
+        target = root / rel
+        if target.exists():
+            continue
+        try:
+            target.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            continue
+        created.append(rel)
+        log(f"[runtime-env] created {rel} -> {target}")
+    return created
+
+
+def ensure_device_mounts(rootfs, log=print, *,
+                         devices=("null", "zero", "urandom", "random")) -> list[str]:
+    """Bind core host character devices into an otherwise empty rootfs /dev."""
+    if not _mount_capable():
+        return []
+    root = Path(rootfs)
+    mounted = []
+    for name in devices:
+        source = Path("/dev") / name
+        target = root / "dev" / name
+        if not source.exists():
+            continue
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            continue
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if not target.exists():
+                target.touch()
+            if os.path.ismount(target):
+                continue
+            _run(["mount", "--bind", str(source), str(target)], timeout=10)
+        except Exception:                                      # noqa: BLE001
+            continue
+        mounted.append(name)
+        log(f"[runtime-env] bound /dev/{name} -> {target}")
+    return mounted
+
+
 def release_proc_mounts(rootfs, log=print) -> list[str]:
     """Lazily unmount proc/sys inside rootfs before snapshot rollback/cleanup."""
     if not _mount_capable() or not shutil.which("umount"):

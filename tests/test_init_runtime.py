@@ -91,9 +91,24 @@ class TestInitPlan(unittest.TestCase):
         self.assertEqual(plan["steps"][0]["argv"], ["/sbin/procd"])
         self.assertEqual(
             plan["steps"][1]["argv"],
-            ["/bin/sh", "/etc/rc.common", "/etc/rc.d/S80nginx", "start"])
+            ["/bin/sh", "/etc/rc.common", "/etc/rc.d/S80nginx", "boot"])
         self.assertTrue(any("inittab sysinit target missing" in item
                             for item in plan["warnings"]))
+
+    def test_procd_plan_starts_ubusd_when_present(self):
+        _write(self.root, "etc/inittab", "si::sysinit:/etc/init.d/rcS\n")
+        _write(self.root, "etc/rc.common", "#!/bin/sh\n")
+        _write(self.root, "etc/rc.d/S80nginx",
+               "#!/bin/sh /etc/rc.common\nSTART=80\n")
+        _write(self.root, "sbin/procd", b"\x7fELF" + b"\0" * 16)
+        _write(self.root, "sbin/ubusd", b"\x7fELF" + b"\0" * 16)
+        plan = init_runtime.discover_init_plan(self.root)
+        self.assertEqual(plan["mode"], "procd-rc.d")
+        self.assertEqual(plan["steps"][0]["argv"], ["/sbin/procd"])
+        self.assertEqual(plan["steps"][1]["argv"], ["/sbin/ubusd"])
+        self.assertEqual(
+            plan["steps"][2]["argv"],
+            ["/bin/sh", "/etc/rc.common", "/etc/rc.d/S80nginx", "boot"])
 
     def test_rcs_fallback_without_inittab(self):
         _write(self.root, "etc/init.d/rcS", "#!/bin/sh\necho rcS\n")

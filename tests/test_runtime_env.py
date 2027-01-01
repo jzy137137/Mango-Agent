@@ -55,6 +55,24 @@ class TestRuntimeEnv(unittest.TestCase):
             self.assertEqual(runtime_env.release_proc_mounts("/does/not/exist"), [])
             run.assert_not_called()
 
+    def test_runtime_dirs_created_for_empty_rootfs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            created = runtime_env.ensure_runtime_dirs(root, log=lambda *a: None)
+            self.assertIn("var/lock", created)
+            self.assertIn("var/run", created)
+            self.assertIn("var/run/ubus", created)
+            self.assertTrue((root / "var/lock").is_dir())
+            self.assertTrue((root / "var/run").is_dir())
+            self.assertTrue((root / "var/run/ubus").is_dir())
+
+    def test_device_mounts_noop_without_linux_root(self):
+        with mock.patch.object(runtime_env, "_mount_capable", return_value=False), \
+                mock.patch.object(runtime_env, "_run") as run:
+            self.assertEqual(runtime_env.ensure_device_mounts(
+                "/does/not/exist"), [])
+            run.assert_not_called()
+
     def test_release_proc_mounts_unmounts_only_mounted_targets(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

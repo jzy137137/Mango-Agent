@@ -23,6 +23,16 @@ SINKS = {
 FUNC_DEF = re.compile(r"\b(?:local\s+)?function\s+([A-Za-z_][\w.:]*)\s*\(([^)]*)\)")
 INPUT_REF = re.compile(
     r"\b(?:input|request|req|params?|args?|argv|web)\s*(?:\.\s*|\[\s*['\"])([A-Za-z_]\w*)")
+FORMVALUE_INPUT = re.compile(
+    r"(?:http|luci\s*\.\s*http)\s*\.\s*formvalue\s*\(\s*['\"]([^'\"]+)['\"]")
+FORMVALUE_ANY = re.compile(
+    r"(?:http|luci\s*\.\s*http)\s*\.\s*formvalue\s*\(")
+NGX_REQ_INPUT = re.compile(
+    r"ngx\s*\.\s*req\s*\.\s*get_(uri|post)_args\s*\(\s*\)\s*"
+    r"(?:\.\s*([A-Za-z_]\w*)|\[\s*['\"]([^'\"]+)['\"]\s*\])?")
+NGX_VAR_INPUT = re.compile(r"ngx\s*\.\s*var\s*\.\s*([A-Za-z_]\w*)")
+LUCI_ENTRY = re.compile(
+    r"entry\s*\(\s*\{([^}]*)\}\s*,\s*call\s*\(\s*['\"]([^'\"]+)['\"]\s*\)")
 FORMAT_CALL = re.compile(r"(?:string\s*\.\s*)?format\s*\(")
 WINDOW = 25
 
@@ -45,7 +55,15 @@ def scan_text(text: str, file_name: str = "<string>") -> list[dict]:
             fields = []
             seen_fields = set()
             for off, wline in enumerate(window, start + 1):
-                for f in INPUT_REF.findall(wline):
+                names = list(INPUT_REF.findall(wline))
+                names.extend(FORMVALUE_INPUT.findall(wline))
+                if FORMVALUE_ANY.search(wline) and not FORMVALUE_INPUT.search(wline):
+                    names.append("formvalue")
+                for match in NGX_REQ_INPUT.finditer(wline):
+                    names.append(match.group(2) or match.group(3)
+                                 or f"{match.group(1)}_args")
+                names.extend(NGX_VAR_INPUT.findall(wline))
+                for f in names:
                     if f in seen_fields:
                         continue
                     seen_fields.add(f)
@@ -77,6 +95,7 @@ def scan_root(root: str | Path, max_files: int = 20000) -> dict:
     root = Path(root)
     candidates = []
     files_seen = 0
+    routes: dict[str, dict[str, str]] = {}
     for p in sorted(root.rglob("*.lua")):
         if files_seen >= max_files:
             break
@@ -85,12 +104,23 @@ def scan_root(root: str | Path, max_files: int = 20000) -> dict:
             text = p.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        for item in scan_text(text, str(p.relative_to(root))):
+        relative = str(p.relative_to(root))
+        for match in LUCI_ENTRY.finditer(text):
+            segments = re.findall(r"['\"]([^'\"]+)['\"]", match.group(1))
+            if not segments:
+                continue
+            routes.setdefault(relative, {})[match.group(2)] = (
+                "/cgi-bin/luci/" + "/".join(segments))
+        for item in scan_text(text, relative):
             item["absolute_path"] = str(p)
+            function = (item.get("function") or {}).get("name")
+            route = (routes.get(relative) or {}).get(function or "")
+            if route:
+                item["route"] = route
             candidates.append(item)
     return {"schema": "mango-lua-script-scan/1", "root": str(root),
             "files_seen": files_seen, "candidate_count": len(candidates),
-            "candidates": candidates}
+            "candidates": candidates, "routes": routes}
 
 
 def main(argv=None) -> int:
