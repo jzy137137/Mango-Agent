@@ -1,0 +1,45 @@
+The target architecture is set to "mips:isa32".
+warning: remote target does not support file transfer, attempting to access files from local filesystem.
+0x3ffe9b10 in _start () from /home/vboxuser/wr841n-rootfs/lib/ld-uClibc-0.9.33.2.so
+
+Program received signal SIGSEGV, Segmentation fault.
+0x3ff45664 in dm_getObjNode () from /home/vboxuser/wr841n-rootfs/lib/libcmm.so
+
+=== PC ===
+pc: 0x3ff45664
+sp: 0x407fa7f0
+ra: 0x3ff39958
+v0: 0x8
+a0: 0x2
+a1: 0x407fecf0
+a2: 0x4400
+a3: 0x407fa8b0
+
+=== BACKTRACE ===
+#0  0x3ff45664 in dm_getObjNode () from /home/vboxuser/wr841n-rootfs/lib/libcmm.so
+#1  0x3ff39958 in dm_getObj () from /home/vboxuser/wr841n-rootfs/lib/libcmm.so
+Backtrace stopped: frame did not save the PC
+
+=== CODE ===
+   0x3ff4564c <dm_getObjNode+24>:	lw	v0,0(v0)
+   0x3ff45650 <dm_getObjNode+28>:	sw	gp,24(sp)
+   0x3ff45654 <dm_getObjNode+32>:	sw	ra,44(sp)
+   0x3ff45658 <dm_getObjNode+36>:	lw	v1,0(v0)
+   0x3ff4565c <dm_getObjNode+40>:	sll	v0,a0,0x2
+   0x3ff45660 <dm_getObjNode+44>:	addu	v0,v1,v0
+=> 0x3ff45664 <dm_getObjNode+48>:	lw	v0,0(v0)
+   0x3ff45668 <dm_getObjNode+52>:	nop
+   0x3ff4566c <dm_getObjNode+56>:	bnez	v0,0x3ff4569c <dm_getObjNode+104>
+   0x3ff45670 <dm_getObjNode+60>:	li	a2,762
+   0x3ff45674 <dm_getObjNode+64>:	lw	a1,-32720(gp)
+   0x3ff45678 <dm_getObjNode+68>:	lw	a3,-32720(gp)
+   0x3ff4567c <dm_getObjNode+72>:	lw	t9,-32508(gp)
+   0x3ff45680 <dm_getObjNode+76>:	sw	a0,16(sp)
+
+=== STACK ===
+0x407fa7f0:	0x40007010	0x3ffe9000	0x00000000	0x00000000
+0x407fa800:	0x00000000	0x3ff70a60	0x3ff9e670	0x3ff7cafc
+0x407fa810:	0x00000001	0x3ff953d4	0x0000010a	0x3ff39958
+0x407fa820:	0x00000000	0x407fed00	0x00000000	0x3ffee108
+
+=== END ===

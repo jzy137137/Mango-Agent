@@ -1,0 +1,140 @@
+
+===== bb3a0 oal_startPing status=ok =====
+
+undefined4 oal_startPing(int param_1)
+
+{
+  undefined *puVar1;
+  int iVar2;
+  char *param0;
+  undefined4 uVar3;
+  undefined *puVar4;
+  char *param3;
+  int iVar5;
+  int local_428;
+  char local_424 [1044];
+
+  (*(code *)PTR_memset_000e4bac)(local_424 + 0x10,0,0x400);
+  local_424[0] = '\0';
+  local_424[1] = '\0';
+  local_424[2] = '\0';
+  local_424[3] = '\0';
+  local_424[4] = '\0';
+  local_424[5] = '\0';
+  local_424[6] = '\0';
+  local_424[7] = '\0';
+  local_424[8] = '\0';
+  local_424[9] = '\0';
+  local_424[10] = '\0';
+  local_424[0xb] = '\0';
+  local_424[0xc] = '\0';
+  local_424[0xd] = '\0';
+  local_424[0xe] = '\0';
+  local_424[0xf] = '\0';
+  local_428 = 0;
+  (*(code *)PTR_util_findSystemProc_000e5460)
+            (PTR_DAT_000e4688 + -0x11d4,0,local_424 + 0x10,PTR_DAT_000e4688 + -0x11d4,&local_428);
+  puVar1 = PTR_s_InternetGatewayDevice_WANDevice__000e46a0;
+  if (local_428 != 0) {
+    iVar5 = param_1 + 0x10c;
+    uVar3 = 0x57;
+    puVar4 = PTR_DAT_000e4688 + -0x11cc;
+LAB_000bb49c:
+    (*(code *)PTR_cdbg_printf_000e4774)(8,puVar1 + 0x5d80,uVar3,puVar4,iVar5);
+    return 1;
+  }
+  (*(code *)PTR_memset_000e4bac)(local_424 + 0x10,0,0x400);
+  iVar5 = param_1 + 0xec;
+  if ((*(char *)(param_1 + 0xec) != '\0') &&
+     (iVar2 = (*(code *)PTR_oal_intf_getIfAddr_000e53a0)(iVar5,local_424), iVar2 == 0)) {
+    uVar3 = 0x62;
+    puVar4 = PTR_s_InternetGatewayDevice_WANDevice__000e46a0 + 0x6f20;
+    goto LAB_000bb49c;
+  }
+  if (*(char *)(param_1 + 0xcc) == '\0') {
+    iVar5 = (*(code *)PTR_strlen_000e47f0)();
+    (*(code *)PTR_snprintf_000e5374)
+              (local_424 + iVar5 + 0x10,0x400 - iVar5,PTR_DAT_000e4688 + -0x1184,
+               *(int *)(param_1 + 0x108),*(int *)(param_1 + 0x100),*(int *)(param_1 + 0x104),
+               (char *)(param_1 + 0x10c));
+  }
+  else {
+    iVar5 = (*(code *)PTR_strlen_000e47f0)(local_424 + 0x10);
+    (*(code *)PTR_snprintf_000e5374)
+              (local_424 + iVar5 + 0x10,0x400 - iVar5,PTR_DAT_000e4688 + -0x115c,
+               *(int *)(param_1 + 0x100),*(int *)(param_1 + 0x104),(char *)(param_1 + 0x10c));
+  }
+  iVar5 = (*(code *)PTR_util_netChkLegalIpAddr_000e53bc)(local_424);
+  if (iVar5 == 0) {
+    if (*(char *)(param_1 + 0xec) == '\0') goto LAB_000bb5f0;
+    iVar5 = (*(code *)PTR_strlen_000e47f0)(local_424 + 0x10);
+    param0 = local_424 + iVar5 + 0x10;
+    param3 = (char *)(param_1 + 0xec);
+  }
+  else {
+    iVar5 = (*(code *)PTR_strlen_000e47f0)(local_424 + 0x10);
+    param0 = local_424 + iVar5 + 0x10;
+    param3 = local_424;
+  }
+  (*(code *)PTR_snprintf_000e5374)(param0,0x400 - iVar5,PTR_DAT_000e4688 + -0x1164,param3);
+LAB_000bb5f0:
+  iVar5 = (*(code *)PTR_strlen_000e47f0)(local_424 + 0x10);
+  (*(code *)PTR_snprintf_000e5374)
+            (local_424 + iVar5 + 0x10,0x400 - iVar5,PTR_DAT_000e4688 + -0x7be8);
+  (*(code *)PTR_util_execSystem_000e4f28)(puVar1 + 0x5d80,local_424 + 0x10);
+  return 0;
+}
+
+
+
+===== bb660 oal_startTraceRoute status=ok =====
+
+undefined4 oal_startTraceRoute(int param_1)
+
+{
+  undefined *puVar1;
+  int iVar2;
+  undefined4 uVar3;
+  undefined *puVar4;
+  int iVar5;
+  int local_428 [5];
+  char acStack_414 [1028];
+
+  (*(code *)PTR_memset_000e4bac)(acStack_414,0,0x400);
+  local_428[1] = 0;
+  local_428[2] = 0;
+  local_428[3] = 0;
+  local_428[4] = 0;
+  local_428[0] = 0;
+  (*(code *)PTR_util_findSystemProc_000e5460)
+            (PTR_DAT_000e4688 + -0x1140,0,acStack_414,PTR_DAT_000e4688 + -0x1140,local_428);
+  puVar1 = PTR_s_InternetGatewayDevice_WANDevice__000e46a0;
+  if (local_428[0] == 0) {
+    (*(code *)PTR_memset_000e4bac)(acStack_414,0,0x400);
+    iVar5 = param_1 + 0xf0;
+    if (*(char *)(param_1 + 0xf0) != '\0') {
+      iVar2 = (*(code *)PTR_oal_intf_getIfAddr_000e53a0)(iVar5,local_428 + 1);
+      if (iVar2 == 0) {
+        uVar3 = 0x55;
+        puVar4 = PTR_s_InternetGatewayDevice_WANDevice__000e46a0 + 0x6f20;
+        goto LAB_000bb75c;
+      }
+    }
+    iVar5 = (*(code *)PTR_strlen_000e47f0)(acStack_414);
+    (*(code *)PTR_snprintf_000e5374)
+              (acStack_414 + iVar5,0x400 - iVar5,PTR_DAT_000e4688 + -0x10e8,*(int *)(param_1 + 0x28)
+               ,*(int *)(param_1 + 0x38),*(int *)(param_1 + 0x34),(char *)(param_1 + 0x100),
+               *(int *)(param_1 + 0x30));
+    (*(code *)PTR_util_execSystem_000e4f28)(puVar1 + 0x5d90,acStack_414);
+    uVar3 = 0;
+  }
+  else {
+    iVar5 = param_1 + 0x100;
+    uVar3 = 0x4c;
+    puVar4 = PTR_DAT_000e4688 + -0x1134;
+LAB_000bb75c:
+    (*(code *)PTR_cdbg_printf_000e4774)(8,puVar1 + 0x5d90,uVar3,puVar4,iVar5);
+    uVar3 = 1;
+  }
+  return uVar3;
+}

@@ -1,0 +1,259 @@
+STRING CMD_SYS_INIT @ 0040a690 = [%s():%d] TDDPv1: receive CMD_SYS_INIT\n
+  REF 00407168 FUNC tddp_parserHandler@00406be0
+  ---- DECOMP tddp_parserHandler ----
+
+undefined4 tddp_parserHandler(short *param_1)
+
+{
+  char cVar1;
+  byte bVar2;
+  undefined *puVar3;
+  int iVar4;
+  uint uVar5;
+  undefined4 uVar6;
+  char *pcVar7;
+  int iVar8;
+  short *psVar9;
+  code *pcVar10;
+  int local_50 [2];
+  short local_48;
+  short local_46;
+  int local_44;
+  undefined1 auStack_38 [24];
+
+  iVar8 = (int)param_1 + 0xb01b;
+  local_50[1] = 0x10;
+  local_50[0] = 0;
+  (*(code *)PTR_memset_0041ae2c)(iVar8,0,0xafc9);
+  psVar9 = param_1 + 0x29;
+  (*(code *)PTR_memset_0041ae2c)(psVar9,0,0xafc9);
+  iVar4 = (*(code *)PTR_recvfrom_0041ae1c)
+                    (*(undefined4 *)(param_1 + 0x12),iVar8,45000,0,&local_48,local_50 + 1);
+  if (iVar4 < 0) {
+    uVar6 = 0xffffd886;
+    pcVar7 = "receive error";
+    goto LAB_00407360;
+  }
+  FUN_004068b0(param_1);
+  *(undefined1 *)((int)param_1 + 0x55) = 0;
+  *(uint *)(param_1 + 0x16) = *(uint *)(param_1 + 0x16) | 1;
+  cVar1 = *(char *)((int)param_1 + 0xb01b);
+  *(char *)((int)param_1 + 0x53) = (char)param_1[0x580e];
+  *(char *)(param_1 + 0x29) = cVar1;
+  *(undefined1 *)(param_1 + 0x2a) = 2;
+  param_1[0x2b] = 0;
+  param_1[0x2c] = 0;
+  *(char *)(param_1 + 0x2d) = (char)*(undefined2 *)((int)param_1 + 0xb023);
+  *(char *)((int)param_1 + 0x5b) = (char)((ushort)*(undefined2 *)((int)param_1 + 0xb023) >> 8);
+  *(undefined1 *)(param_1 + 0x2e) = *(undefined1 *)((int)param_1 + 0xb025);
+  *(char *)((int)param_1 + 0x5d) = (char)param_1[0x5813];
+  if (cVar1 == '\x01') {
+    if (*(int *)(param_1 + 0x10) == 0) {
+      param_1[0x10] = 1;
+      param_1[0x11] = 0;
+      *param_1 = local_48;
+      *(int *)(param_1 + 2) = local_44;
+      param_1[1] = local_46;
+    }
+    else if (((*param_1 != local_48) || (*(int *)(param_1 + 2) != local_44)) ||
+            (param_1[1] != local_46)) {
+      (*(code *)PTR_printf_0041adf4)("[%s():%d] error user\n","tddp_parserHandler",0x25b);
+      param_1[0x2b] = 0;
+      param_1[0x2c] = 0;
+      *(undefined1 *)((int)param_1 + 0x55) = 8;
+      local_50[0] = 0xc;
+      uVar6 = 0xffffd7c3;
+      goto LAB_00407310;
+    }
+    uVar6 = tddp_tick_get();
+    *(undefined4 *)(param_1 + 0x1a) = uVar6;
+    *(int *)(param_1 + 0xaff6) = (int)param_1 + 0xb027;
+    *(short **)(param_1 + 0xaff8) = param_1 + 0x2f;
+    param_1[0xaffa] = -0x5043;
+    param_1[0xaffb] = 0;
+    *(int *)(param_1 + 0xaff2) = iVar8;
+    *(short **)(param_1 + 0xaff4) = psVar9;
+    bVar2 = *(byte *)(param_1 + 0x580e);
+    if (bVar2 == 7) {
+      (*(code *)PTR_printf_0041adf4)
+                ("[%s():%d] TDDPv1: receive CMD_CANCEL_TEST\n","tddp_parserVerOneOpt",0x1c4);
+      uVar6 = tddp_cmd_cancel(param_1);
+      param_1[0x10] = 0;
+      param_1[0x11] = 0;
+      *(uint *)(param_1 + 0x16) = *(uint *)(param_1 + 0x16) & 0xfffffffe;
+    }
+    else {
+      if (bVar2 < 8) {
+        if (bVar2 != 6) {
+LAB_00407260:
+          (*(code *)PTR_printf_0041adf4)
+                    ("[%s():%d] TDDPv1: receive unknown type: %d\n","tddp_parserVerOneOpt",0x210,
+                     (uint)*(byte *)((int)param_1 + 0x53));
+          *(undefined1 *)((int)param_1 + 0x55) = 2;
+          param_1[0x2b] = 0;
+          param_1[0x2c] = 0;
+          uVar6 = 0xffffd7c2;
+          goto LAB_00407298;
+        }
+        (*(code *)PTR_printf_0041adf4)
+                  ("[%s():%d] TDDPv1: receive CMD_CONFIG_MAC\n","tddp_parserVerOneOpt",0x1b8);
+        pcVar10 = (code *)PTR_tddp_cmd_setMac_0041add4;
+      }
+      else if (bVar2 == 0xc) {
+        (*(code *)PTR_printf_0041adf4)
+                  ("[%s():%d] TDDPv1: receive CMD_SYS_INIT\n","tddp_parserVerOneOpt",0x1a6);
+        if ((*(uint *)(param_1 + 0x16) & 2) == 0) {
+          *(uint *)(param_1 + 0x16) = *(uint *)(param_1 + 0x16) & 0xfffffffe;
+          uVar6 = 0xffffd755;
+          goto LAB_00407298;
+        }
+        pcVar10 = (code *)PTR_tddp_cmd_init_0041add0;
+      }
+      else {
+        if (bVar2 != 0xd) goto LAB_00407260;
+        (*(code *)PTR_printf_0041adf4)
+                  ("[%s():%d] TDDPv1: receive CMD_CONFIG_PIN\n","tddp_parserVerOneOpt",0x1e9);
+        pcVar10 = (code *)PTR_tddp_cmd_setPin_0041addc;
+      }
+      uVar6 = (*pcVar10)(param_1);
+    }
+LAB_00407298:
+    uVar5 = *(uint *)(param_1 + 0x2b);
+    local_50[0] = (uVar5 << 0x18 | uVar5 >> 0x18 | uVar5 >> 8 & 0xff00 | (uVar5 & 0xff00) << 8) +
+                  0xc;
+  }
+  else if (cVar1 == '\x02') {
+    uVar5 = *(uint *)((int)param_1 + 0xb01f);
+    if (iVar4 != (uVar5 << 0x18 | uVar5 >> 0x18 | uVar5 >> 8 & 0xff00 | (uVar5 & 0xff00) << 8) +
+                 0x1c) {
+      uVar6 = 0xffffd886;
+      pcVar7 = "pkt length mismatch";
+      goto LAB_00407360;
+    }
+    if (*(int *)(param_1 + 0x10) == 0) {
+      param_1[0x10] = 1;
+      param_1[0x11] = 0;
+      *param_1 = local_48;
+      *(int *)(param_1 + 2) = local_44;
+      param_1[1] = local_46;
+    }
+    else if (((*param_1 != local_48) || (*(int *)(param_1 + 2) != local_44)) ||
+            (param_1[1] != local_46)) {
+      (*(code *)PTR_printf_0041adf4)("[%s():%d] error user\n","tddp_parserHandler",0x24c);
+      param_1[0x2b] = 0;
+      param_1[0x2c] = 0;
+      *(undefined1 *)((int)param_1 + 0x55) = 8;
+      FUN_004069ec(param_1,local_50);
+      uVar6 = 0xffffd7c3;
+      goto LAB_00407310;
+    }
+    uVar6 = tddp_tick_get();
+    *(undefined4 *)(param_1 + 0x1a) = uVar6;
+    puVar3 = PTR_memcpy_0041ae80;
+    *(int *)(param_1 + 0xaff2) = iVar8;
+    *(int *)(param_1 + 0xaff4) = iVar8;
+    *(int *)(param_1 + 0xaff6) = (int)param_1 + 0xb037;
+    *(short **)(param_1 + 0xaff8) = param_1 + 0x37;
+    param_1[0xaffa] = -0x5053;
+    param_1[0xaffb] = 0;
+    (*(code *)puVar3)(psVar9,iVar8,0x1c);
+    uVar5 = *(uint *)((int)param_1 + 0xb01f);
+    uVar5 = uVar5 << 0x18 | uVar5 >> 0x18 | uVar5 >> 8 & 0xff00 | (uVar5 & 0xff00) << 8;
+    iVar4 = 0;
+    if ((uVar5 == 0) ||
+       (iVar4 = tddp_des_min_do((int)param_1 + 0xb037,uVar5,param_1 + 0x37,0xafac,param_1 + 0x1c,0),
+       iVar4 != 0)) {
+      (*(code *)PTR_memcpy_0041ae80)(auStack_38,param_1 + 0x2f,0x10);
+      (*(code *)PTR_memset_0041ae2c)(param_1 + 0x2f,0,0x10);
+      iVar4 = tddp_md5_verify_digest(auStack_38,psVar9,iVar4 + 0x1c);
+      if (iVar4 == 0) {
+        pcVar7 = "v2 decode md5 error";
+        goto LAB_00406ed8;
+      }
+      (*(code *)PTR_memcpy_0041ae80)(iVar8,psVar9,uVar5 + 0x1c);
+      *(undefined1 *)((int)param_1 + uVar5 + 0x6e) = 0;
+LAB_00406f3c:
+      uVar5 = (uint)*(byte *)(param_1 + 0x580e);
+      if (uVar5 == 4) {
+        (*(code *)PTR_printf_0041adf4)
+                  ("[%s():%d] TDDPv2: Recive heartbeat packet\n","tddp_parserVerTwoOpt",0x168);
+        uVar6 = tddp_tick_get();
+        *(undefined4 *)(param_1 + 0x1a) = uVar6;
+      }
+      else if (uVar5 == 7) {
+        (*(code *)PTR_printf_0041adf4)
+                  ("[%s():%d] TDDPv2: encrypted command\n","tddp_parserVerTwoOpt",0x16e);
+        tddp_cmd_encCmd(param_1);
+        uVar5 = *(uint *)(param_1 + 0x2b);
+        (*(code *)PTR_printf_0041adf4)
+                  ("[%s():%d] packet len:%d, packet buf:%s\n","tddp_parserVerTwoOpt",0x171,
+                   uVar5 << 0x18 | uVar5 >> 0x18 | uVar5 >> 8 & 0xff00 | (uVar5 & 0xff00) << 8,
+                   (char *)((int)param_1 + 0xb043));
+      }
+      else {
+        if (uVar5 != 3) {
+          (*(code *)PTR_printf_0041adf4)
+                    ("[%s():%d] TDDPv2: unknow packet type: %d\n","tddp_parserVerTwoOpt",0x175,uVar5
+                    );
+          uVar6 = 0xffffffff;
+          goto LAB_00407310;
+        }
+        (*(code *)PTR_printf_0041adf4)
+                  ("[%s():%d] TDDPv2: Special cmd\n","tddp_parserVerTwoOpt",0x163);
+        tddp_cmd_spCmd(param_1);
+      }
+    }
+    else {
+      pcVar7 = "v2 decode des error";
+LAB_00406ed8:
+      iVar4 = TDDP_ErrorThrow(0xffffd7be,pcVar7);
+      if (iVar4 == 0) goto LAB_00406f3c;
+      param_1[0x2b] = 0;
+      param_1[0x2c] = 0;
+      *(undefined1 *)((int)param_1 + 0x55) = 9;
+    }
+    iVar4 = FUN_004069ec(param_1,local_50);
+    uVar6 = 0;
+    if (iVar4 != 0) {
+      uVar6 = TDDP_ErrorThrow(iVar4,"version 2 parser error");
+    }
+  }
+  else {
+    (*(code *)PTR_printf_0041adf4)("[%s():%d] error version\n","tddp_parserHandler",0x269);
+    param_1[0x2b] = 0;
+    param_1[0x2c] = 0;
+    *(undefined1 *)((int)param_1 + 0x55) = 7;
+    local_50[0] = 0xc;
+    uVar6 = 0;
+  }
+LAB_00407310:
+  if ((*(uint *)(param_1 + 0x16) & 1) == 0) {
+    return uVar6;
+  }
+  iVar4 = (*(code *)PTR_sendto_0041ae5c)
+                    (*(undefined4 *)(param_1 + 0x12),psVar9,local_50[0],0,&local_48,0x10);
+  if (iVar4 != -1) {
+    return uVar6;
+  }
+  uVar6 = 0xffffd887;
+  pcVar7 = "tddp_parserHandler sendto error";
+LAB_00407360:
+  uVar6 = TDDP_ErrorThrow(uVar6,pcVar7);
+  return uVar6;
+}
+
+
+STRING ated_tp @ 0040aa24 = ated_tp &
+  REF 004084a0 FUNC cmd_enterRfTest@0040847c
+  ---- DECOMP cmd_enterRfTest ----
+
+undefined4 cmd_enterRfTest(void)
+
+{
+  (*(code *)PTR_system_0041ae84)("ated_tp &");
+  (*(code *)PTR_system_0041ae84)("ated_tp &");
+  return 0;
+}
+
+
+  REF 004084b8 FUNC cmd_enterRfTest@0040847c

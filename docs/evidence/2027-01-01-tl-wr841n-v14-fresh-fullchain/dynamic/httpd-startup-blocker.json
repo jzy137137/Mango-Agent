@@ -1,0 +1,64 @@
+{
+  "schema": "mango-wr841n-httpd-startup/1",
+  "target": "TP-Link TL-WR841N V14 US 0.9.1 4.19 Build 261225",
+  "stock_hashes": {
+    "httpd": "1aef5f489b13875d946e6919c928a955b472ff4b1339bf4d5bb417e5c81e69cf",
+    "libcmm": "0fabde48f88bc04be93c35537e6a85ffb732f10f14efc1e37e3bb41c0186b06e"
+  },
+  "lab_only_patches": {
+    "libcmm.so": {
+      "file": "runs/wr841n-20270101/libcmm.lab-shm.so",
+      "sha256": "8466aa7fcbb82df746ec6037109d9a52e919d0d8b86933bcc9ac0f0d505120bb",
+      "changes": [
+        {
+          "offset": "0x867e8",
+          "old": "move s1,a0",
+          "new": "li s1,1",
+          "why": "qemu-user returns EINVAL for shmget(key,0,flags); force the create/attach-sized path"
+        },
+        {
+          "offset": "0x868b4",
+          "old": "lui a1,0x5880",
+          "new": "move a1,zero",
+          "why": "qemu-user shmat at fixed 0x58800000 returned EINVAL; attach at kernel-selected address"
+        }
+      ]
+    },
+    "httpd": {
+      "file": "runs/wr841n-20270101/httpd.lab-nodaemon",
+      "sha256": "186a24d2de87605b0a0fdd8c8123ab2c5f98a2feb3160e9fbc80c5fb343d2db0",
+      "changes": [
+        {
+          "offset": "0x402c64",
+          "old": "jalr t9 (daemon)",
+          "new": "li v0,0",
+          "why": "skip daemon() so gdb can attach without following a fork"
+        }
+      ]
+    }
+  },
+  "attempts": [
+    {
+      "name": "stock httpd direct in chroot",
+      "result": "qemu uncaught target signal 11 (Segmentation fault)"
+    },
+    {
+      "name": "qemu-mipsel-static -strace with shm patch",
+      "result": "shmget(1234,0,950) EINVAL; forced mode created 409600-byte shm, shmat succeeded, semget/semop succeeded, then SIGSEGV at 0x8"
+    },
+    {
+      "name": "gdb-multiarch backtrace on lab nodaemon httpd",
+      "result": "dm_getObjNode <- dm_getObj; empty shared-memory data model; dereference at 0x8"
+    },
+    {
+      "name": "cos in chroot with patched libcmm",
+      "result": "iptables tables unavailable; cmem_initSharedBuff: Init shared buffer error; cos_init: Init big shared buffer error; no HTTP listener"
+    }
+  ],
+  "logs": [
+    "dynamic/wr-gdb.log",
+    "dynamic/wr-strace6.log",
+    "dynamic/wr-cos2.log"
+  ],
+  "conclusion": "Could not bring up a stock-like HTTP service under qemu-user. HTTP-level dynamic tests (Host/Referer/multipart/CGI) were not performed. No stock binary was modified; all patches are lab copies under runs/."
+}

@@ -1,0 +1,63 @@
+{
+  "keep": [
+    {
+      "address": "0x40b464",
+      "name": "http_cgi_main",
+      "reason": "Central /cgi packet parser processes attacker-controlled body lines and contains unguarded strcpy/sscanf paths into stacked buffers. It is the highest-priority review point for CGI input reaching overflow sinks.",
+      "evidence_gaps": [
+        "Need confirm size checks before acStack_2000 and local_2c strcpy",
+        "Need verify reachability for /cgi action packets"
+      ]
+    },
+    {
+      "address": "0x40c310",
+      "name": "http_rpm_auth_main",
+      "reason": "The auth handler reads request fields such as oldPwd via http_parser_getEnv and formats password/name values with %s into stack buffers. This directly carries request input toward sprintf overflow sinks.",
+      "evidence_gaps": [
+        "Need confirm all sprintf arguments and destination capacity",
+        "Need verify whether request lengths are bounded before formatting"
+      ]
+    },
+    {
+      "address": "0x4096a0",
+      "name": "sub_4096A0",
+      "reason": "Reads attacker-controlled request parameter testarg, applies jsEscape, then sprintf into fixed-size stack buffers. The 0x41 input limit may not bound escaped output in the 132-byte buffer.",
+      "evidence_gaps": [
+        "Need determine jsEscape expansion and exact acStack_898 capacity",
+        "Need confirm handler reachability from a request path"
+      ]
+    },
+    {
+      "address": "0x40e218",
+      "name": "sub_40E218",
+      "reason": "Appends param_4 with strncat/strcat into a buffer returned by http_buf_getptr without an obvious capacity check. This is a plausible descriptor/CGI value-to-buffer overflow path.",
+      "evidence_gaps": [
+        "Need identify whether param_4 is request-controlled",
+        "Need determine allocated size of the http_buf_getptr destination"
+      ]
+    },
+    {
+      "address": "0x40e6d4",
+      "name": "sub_40E6D4",
+      "reason": "Line-oriented parser copies request-like input into param_3 with strcpy and parses numeric fields with sscanf. Its placement near CGI descriptor parsing makes it a relevant request-to-sink candidate.",
+      "evidence_gaps": [
+        "Need confirm caller and destination capacity for strcpy(param_3, ...)",
+        "Need confirm parsed stream originates from CGI/form input"
+      ]
+    },
+    {
+      "address": "0x40b234",
+      "name": "http_parseDescStr",
+      "reason": "Parses an attacker-reachable descriptor string and feeds it into sscanf with twelve %u conversions into local_40. Fixed conversion count lowers risk, but it remains a direct request-to-parser sink candidate.",
+      "evidence_gaps": [
+        "Need confirm descriptor string is request-controlled",
+        "Need verify exact local_40 bounds across all conversion targets"
+      ]
+    }
+  ],
+  "drop_summary": "Most remaining candidates either format fixed response/status strings, read internal rdp/config or ARP state, or use constant paths and commands. The popen path uses constant \"ra0\", while login/init/file/update handlers shown contain no request-controlled data reaching the listed sinks. Several candidates also appear bounded or reachable only after configuration changes.",
+  "limitations": [
+    "Review is based on truncated decompiler excerpts and sink counts, not full call-graph reachability.",
+    "A keep is only a review priority and does not establish exploitability."
+  ]
+}
