@@ -1,0 +1,1975 @@
+PROGRAM=uhttpd
+LANGUAGE=MIPS:BE:32:default
+COMPILER=default
+
+===== TARGET 4026b0 =====
+FUNCTION=main ENTRY=004026b0 SIZE=2444
+
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+undefined4 main(int param_1,char **param_2)
+
+{
+  char cVar1;
+  bool bVar2;
+  FILE *pFVar3;
+  int iVar4;
+  char *pcVar5;
+  size_t sVar6;
+  char *pcVar7;
+  int iVar8;
+  int iVar9;
+  int iVar10;
+  uint uVar11;
+  void *__s;
+  __pid_t _Var12;
+  int *piVar13;
+  char *pcVar14;
+  int iVar15;
+  sockaddr *__addr;
+  char *pcVar16;
+  char *__n;
+  size_t __n_00;
+  tm *__s_00;
+  addrinfo *paVar17;
+  int iVar18;
+  addrinfo *paStack_13a0;
+  undefined4 uStack_139c;
+  int aiStack_1398 [3];
+  _union_1051 local_138c;
+  undefined1 *local_1388;
+  undefined1 auStack_1384 [60];
+  ulong local_1348;
+  char acStack_1330 [128];
+  tm local_12b0 [11];
+  char local_10b0 [4096];
+  char *local_b0;
+  char *local_ac;
+  char *local_a8;
+  undefined4 uStack_a4;
+  undefined4 uStack_a0;
+  int local_9c;
+  undefined4 uStack_98;
+  int iStack_94;
+  int local_90;
+  char *local_8c;
+  char *local_88;
+  char *pcStack_84;
+  int local_80;
+  code *local_7c;
+  code *local_78;
+  int local_74;
+  int local_70;
+  int iStack_60;
+  code *pcStack_58;
+  code *pcStack_54;
+  code *pcStack_50;
+  undefined4 *local_34;
+  int local_30;
+
+  memset(auStack_1384 + 0x14,0,0x1e);
+  memset(&DAT_0041b4d8,0,0x40);
+  pFVar3 = fopen("/etc/webpage_time","r");
+  if (pFVar3 != (FILE *)0x0) {
+    fgets(&DAT_0041b4d8,0x3e,pFVar3);
+    if (DAT_0041b4d8 != '\0') {
+      sVar6 = strlen(&DAT_0041b4d8);
+      (&DAT_0041b4d8)[sVar6] = 0x2e;
+    }
+    fclose(pFVar3);
+  }
+  pFVar3 = fopen("/www/webpages/app.manifest","r");
+  if (pFVar3 == (FILE *)0x0) {
+    memset(local_12b0,0,0x80);
+    sprintf((char *)local_12b0,"/www/webpages/app.%smanifest",&DAT_0041b4d8);
+    pFVar3 = fopen((char *)local_12b0,"r");
+    if (pFVar3 != (FILE *)0x0) goto LAB_00402778;
+  }
+  else {
+LAB_00402778:
+    do {
+      iVar4 = feof(pFVar3);
+      if (iVar4 != 0) {
+        bVar2 = true;
+        goto LAB_004027cc;
+      }
+      pcVar16 = fgets(auStack_1384 + 0x14,0x1e,pFVar3);
+    } while (((((pcVar16 == (char *)0x0) || (auStack_1384[0x14] != '#')) ||
+              (auStack_1384[0x19] != '.')) ||
+             ((auStack_1384[0x1c] != '.' || (auStack_1384[0x1f] != '-')))) ||
+            (auStack_1384[0x22] != ':'));
+    bVar2 = false;
+LAB_004027cc:
+    fclose(pFVar3);
+    if (!bVar2) {
+      sscanf(auStack_1384 + 0x14,"#%d.%d.%d-%d:%d:%d",&local_12b0[0].tm_year,&local_12b0[0].tm_mon,
+             &local_12b0[0].tm_mday,&local_12b0[0].tm_hour,&local_12b0[0].tm_min,
+             &local_12b0[0].tm_sec);
+      local_12b0[0].tm_year = local_12b0[0].tm_year + -0x76c;
+      local_12b0[0].tm_mon = local_12b0[0].tm_mon + -1;
+      local_12b0[0].tm_isdst = -1;
+      m_modified_time = mktime(local_12b0);
+      goto LAB_0040283c;
+    }
+  }
+  m_modified_time = time((time_t *)0x0);
+LAB_0040283c:
+  local_138c.sa_handler = (__sighandler_t)0x0;
+  iVar18 = 0;
+  sigemptyset((sigset_t *)auStack_1384);
+  local_1388 = (undefined1 *)0x1;
+  iVar4 = 0;
+  sigaction(0xd,(sigaction *)&local_138c,(sigaction *)0x0);
+  bVar2 = false;
+  sigaction(4,(sigaction *)&local_138c,(sigaction *)0x0);
+  local_1388 = &LAB_00403870;
+  sigaction(2,(sigaction *)&local_138c,(sigaction *)0x0);
+  sigaction(0xf,(sigaction *)&local_138c,(sigaction *)0x0);
+  memset(auStack_1384 + 0x34,0,0x20);
+  auStack_1384._52_4_ = 1;
+  local_1348 = 2;
+  memset(local_10b0,0,0x1080);
+  DAT_0041b4c0 = 0;
+  local_34 = &DAT_0041b4c0;
+  DAT_0041b4c4 = 0;
+  DAT_0041b4c8 = 0;
+  _DAT_0041b4cc = 0;
+  DAT_0041b4d0 = 0;
+  DAT_0041b4d4 = 0;
+  uloop_init();
+  system("echo [LEO]uhttpd start >/dev/console");
+  local_30 = 0;
+LAB_00402918:
+  pcVar5 = (char *)getopt(param_1,param_2,"fSDRC:K:N:E:I:p:s:h:c:l:L:d:r:m:n:x:i:t:T:A:u:U:");
+  pcVar16 = optarg;
+  if ((int)pcVar5 < 1) {
+    if ((bVar2) && (iVar4 < 2)) {
+      pcVar16 = "Error: Missing private key or certificate file\n";
+      goto LAB_00403610;
+    }
+    if (iVar18 == 0) {
+      pcVar16 = "Error: No sockets bound, unable to continue\n";
+      goto LAB_00403610;
+    }
+    if (local_10b0[0] == '\0') {
+      pcVar16 = realpath(".",local_10b0);
+      pFVar3 = stderr;
+      if (pcVar16 == (char *)0x0) {
+        piVar13 = __errno_location();
+        pcVar16 = strerror(*piVar13);
+        pcVar5 = "Error: Can not determine default document root: %s\n";
+        goto LAB_00402dd4;
+      }
+    }
+    if (local_b0 == (char *)0x0) {
+      local_b0 = "Protected Area";
+    }
+    pcVar16 = local_ac;
+    if (local_ac == (char *)0x0) {
+      pcVar16 = "/etc/httpd.conf";
+    }
+    pFVar3 = fopen(pcVar16,"r");
+    if (pFVar3 == (FILE *)0x0) goto LAB_00403038;
+    memset(local_12b0,0,0x200);
+    goto LAB_00402f9c;
+  }
+  pFVar3 = stderr;
+  switch(pcVar5) {
+  case (char *)0x41:
+    iStack_94 = atoi(optarg);
+    goto LAB_00402918;
+  default:
+    pcVar5 =
+    "Usage: %s -p [addr:]port [-h docroot]\n\t-f              Do not fork to background\n\t-c file         Configuration file, default is \'/etc/httpd.conf\'\n\t-p [addr:]port  Bind to specified address and port, multiple allowed\n\t-s [addr:]port  Like -p but provide HTTPS on this port\n\t-C file         ASN.1 server certificate file\n\t-K file         ASN.1 server private key file\n\t-N string       Openssl Cipher Suites\n\t-h directory    Specify the document root, default is \'.\'\n\t-E string       Use given virtual URL as 404 error handler\n\t-I string       Use given filename as index for directories, multiple allowed\n\t-S              Do not follow symbolic links outside of the docroot\n\t-D              Do not allow directory listings, send 403 instead\n\t-R              Enable RFC1918 filter\n\t-n count        Maximum allowed number of concurrent requests\n\t-u string       URL prefix for HTTP/JSON handler\n\t-U file         Override ubus socket path\n\t-x string       URL prefix for CGI handler, default is \'/cgi-bin\'\n\t-i .ext=path    Use interpreter at path for files with the given extension\n\t-t seconds      CGI, Lua and UBUS script timeout in seconds, default is 60\n\t-T seconds      Network timeout in seconds, default is 30\n\t-d string       URL decode given string\n\t-r string       Specify basic auth realm\n\t-m string       MD5 crypt given string\n\n"
+    ;
+    pcVar16 = *param_2;
+    goto LAB_00402958;
+  case (char *)0x43:
+    if ((iStack_60 != 0) || (iVar8 = FUN_0040411c(local_10b0), iVar8 == 0)) {
+      iVar8 = (*pcStack_58)(iStack_60,optarg);
+      if (iVar8 < 1) {
+        pcVar16 = "Error: Invalid certificate file given\n";
+        goto LAB_00403610;
+      }
+      iVar4 = iVar4 + 1;
+    }
+    goto LAB_00402918;
+  case (char *)0x44:
+    uStack_a0 = 1;
+    goto LAB_00402918;
+  case (char *)0x45:
+    if (*optarg != '/') {
+      pcVar5 = "Error: Invalid error handler: %s\n";
+      goto LAB_00402958;
+    }
+    local_a8 = optarg;
+    goto LAB_00402918;
+  case (char *)0x49:
+    if ((*optarg == '\0') || (*optarg == '/')) {
+      pcVar5 = "Error: Invalid index page: %s\n";
+      goto LAB_00402958;
+    }
+    uh_index_add(optarg);
+    goto LAB_00402918;
+  case (char *)0x4b:
+    if ((iStack_60 != 0) || (iVar8 = FUN_0040411c(local_10b0), iVar8 == 0)) {
+      iVar8 = (*pcStack_54)(iStack_60,optarg);
+      if (iVar8 < 1) {
+        pcVar16 = "Error: Invalid private key file given\n";
+        goto LAB_00403610;
+      }
+      iVar4 = iVar4 + 1;
+    }
+    goto LAB_00402918;
+  case (char *)0x4c:
+  case (char *)0x6c:
+    pcVar16 = "Notice: Lua support not compiled, ignoring -%c\n";
+LAB_00402df0:
+    fprintf(stderr,pcVar16,pcVar5);
+    goto LAB_00402918;
+  case (char *)0x4e:
+    if (((iStack_60 != 0) || (iVar8 = FUN_0040411c(local_10b0), iVar8 == 0)) &&
+       (pcVar16 = (char *)(*pcStack_50)(iStack_60,optarg), (int)pcVar16 < 1)) {
+      pcVar5 = "Error: Invalid cipher suites given, ret = %d\n";
+      pFVar3 = stderr;
+      goto LAB_00402dd4;
+    }
+    goto LAB_00402918;
+  case (char *)0x52:
+    uStack_98 = 1;
+    goto LAB_00402918;
+  case (char *)0x53:
+    uStack_a4 = 1;
+    goto LAB_00402918;
+  case (char *)0x54:
+    local_9c = atoi(optarg);
+    goto LAB_00402918;
+  case (char *)0x55:
+    pcStack_84 = optarg;
+    goto LAB_00402918;
+  case (char *)0x63:
+    local_ac = optarg;
+    goto LAB_00402918;
+  case (char *)0x64:
+    sVar6 = strlen(optarg);
+    __s = malloc(sVar6 + 1);
+    if (__s != (void *)0x0) {
+      sVar6 = 0;
+      while( true ) {
+        pcVar16 = optarg;
+        cVar1 = optarg[sVar6];
+        __n_00 = sVar6 + 1;
+        if (cVar1 == '\0') break;
+        if (cVar1 == '+') {
+          optarg[sVar6] = ' ';
+          sVar6 = __n_00;
+        }
+        else {
+          sVar6 = __n_00;
+        }
+      }
+      memset(__s,0,__n_00);
+      iVar4 = uh_urldecode(__s,sVar6,pcVar16,sVar6);
+      if (iVar4 < 0) {
+        fputs("uhttpd: invalid encoding\n",stderr);
+      }
+      printf("%s",__s);
+      free(__s);
+      iVar4 = 0;
+      goto LAB_00402964;
+    }
+    goto LAB_00402918;
+  case (char *)0x66:
+    local_30 = 1;
+    goto LAB_00402918;
+  case (char *)0x68:
+    break;
+  case (char *)0x69:
+    if ((*optarg != '.') || (pcVar5 = strchr(optarg,0x3d), pcVar5 == (char *)0x0)) {
+      pcVar5 = "Error: Invalid interpreter: %s\n";
+      pFVar3 = stderr;
+      goto LAB_00402958;
+    }
+    *pcVar5 = '\0';
+    uh_interpreter_add(optarg,pcVar5 + 1);
+    goto LAB_00402918;
+  case (char *)0x6d:
+    pcVar16 = crypt(optarg,"$1$");
+    puts(pcVar16);
+    iVar4 = 0;
+    goto LAB_00402964;
+  case (char *)0x6e:
+    local_90 = atoi(optarg);
+    goto LAB_00402918;
+  case (char *)0x70:
+  case (char *)0x73:
+    memset(acStack_1330,0,0x80);
+    pcVar16 = optarg;
+    pcVar7 = strrchr(optarg,0x3a);
+    pcVar14 = pcVar16;
+    if (pcVar7 != (char *)0x0) {
+      if (*pcVar16 == '[') {
+        __n = pcVar7 + -(int)pcVar16;
+        if ((pcVar7 <= pcVar16) || (pcVar7[-1] != ']')) goto LAB_00402a60;
+        __n = pcVar7 + (-2 - (int)pcVar16);
+        if ((char *)0x80 < __n) {
+          __n = (char *)0x80;
+        }
+        pcVar16 = pcVar16 + 1;
+      }
+      else {
+        __n = pcVar7 + -(int)pcVar16;
+LAB_00402a60:
+        if ((char *)0x80 < __n) {
+          __n = (char *)0x80;
+        }
+      }
+      pcVar14 = pcVar7 + 1;
+      memcpy(acStack_1330,pcVar16,(size_t)__n);
+    }
+    if (pcVar5 == (char *)0x73) {
+      if ((iStack_60 == 0) && (iVar8 = FUN_0040411c(local_10b0), iVar8 != 0)) {
+        pcVar16 = "Notice: TLS support is disabled, ignoring \'-s %s\'\n";
+        pcVar5 = optarg;
+        goto LAB_00402df0;
+      }
+      bVar2 = true;
+    }
+    paStack_13a0 = (addrinfo *)0x0;
+    aiStack_1398[2] = 1;
+    pcVar16 = acStack_1330;
+    if (acStack_1330[0] == '\0') {
+      pcVar16 = (char *)0x0;
+    }
+    iVar8 = getaddrinfo(pcVar16,pcVar14,(addrinfo *)(auStack_1384 + 0x34),&paStack_13a0);
+    pFVar3 = stderr;
+    if (iVar8 != 0) {
+      pcVar16 = gai_strerror(iVar8);
+      fprintf(pFVar3,"getaddrinfo(): %s\n",pcVar16);
+    }
+    iVar8 = 0;
+    if (paStack_13a0 != (addrinfo *)0x0) {
+      iVar15 = paStack_13a0->ai_family;
+      paVar17 = paStack_13a0;
+      do {
+        iVar15 = socket(iVar15,paVar17->ai_socktype,paVar17->ai_protocol);
+        if (iVar15 == -1) {
+          perror("socket()");
+          paVar17 = paVar17->ai_next;
+        }
+        else {
+          iVar9 = setsockopt(iVar15,0xffff,4,aiStack_1398 + 2,4);
+          if (iVar9 == 0) {
+            if (iStack_94 < 1) {
+LAB_00402b90:
+              iVar9 = paVar17->ai_family;
+            }
+            else {
+              aiStack_1398[0] = iStack_94;
+              aiStack_1398[1] = 1;
+              uStack_139c = 3;
+              iVar9 = setsockopt(iVar15,0xffff,8,aiStack_1398 + 2,4);
+              if ((((iVar9 != 0) || (iVar9 = setsockopt(iVar15,6,4,aiStack_1398 + 1,4), iVar9 != 0))
+                  || (iVar9 = setsockopt(iVar15,6,5,aiStack_1398,4), iVar9 != 0)) ||
+                 (iVar9 = setsockopt(iVar15,6,6,&uStack_139c,4), iVar9 != 0)) {
+                pFVar3 = stderr;
+                piVar13 = __errno_location();
+                pcVar16 = strerror(*piVar13);
+                fprintf(pFVar3,"Notice: Unable to enable TCP keep-alive: %s\n",pcVar16);
+                goto LAB_00402b90;
+              }
+              iVar9 = paVar17->ai_family;
+            }
+            if (iVar9 == 10) {
+              iVar9 = setsockopt(iVar15,0x29,0x1a,aiStack_1398 + 2,4);
+              if (iVar9 == -1) goto LAB_00402eec;
+              __addr = paVar17->ai_addr;
+            }
+            else {
+              __addr = paVar17->ai_addr;
+            }
+            iVar9 = bind(iVar15,__addr,paVar17->ai_addrlen);
+            if (iVar9 == -1) {
+              pcVar16 = "bind()";
+              goto LAB_00402ef0;
+            }
+            iVar9 = listen(iVar15,0x40);
+            if (iVar9 == -1) {
+              pcVar16 = "listen()";
+              goto LAB_00402ef0;
+            }
+            iVar9 = uh_listener_add(iVar15,local_10b0);
+            if (iVar9 != 0) {
+              iVar10 = iStack_60;
+              if (pcVar5 != (char *)0x73) {
+                iVar10 = 0;
+              }
+              iVar8 = iVar8 + 1;
+              *(int *)(iVar9 + 0x34) = iVar10;
+              uVar11 = fcntl(iVar15,1);
+              fcntl(iVar15,2,uVar11 | 1);
+              uh_ufd_add(iVar9,FUN_00403e5c,0x41);
+              paVar17 = paVar17->ai_next;
+              goto LAB_00402c2c;
+            }
+            fputs("uh_listener_add(): Failed to allocate memory\n",stderr);
+          }
+          else {
+LAB_00402eec:
+            pcVar16 = "setsockopt()";
+LAB_00402ef0:
+            perror(pcVar16);
+          }
+          if (iVar15 < 1) {
+            paVar17 = paVar17->ai_next;
+          }
+          else {
+            close(iVar15);
+            paVar17 = paVar17->ai_next;
+          }
+        }
+LAB_00402c2c:
+        if (paVar17 == (addrinfo *)0x0) break;
+        iVar15 = paVar17->ai_family;
+      } while( true );
+    }
+    iVar18 = iVar18 + iVar8;
+    freeaddrinfo(paStack_13a0);
+    goto LAB_00402918;
+  case (char *)0x72:
+    local_b0 = optarg;
+    goto LAB_00402918;
+  case (char *)0x74:
+    local_70 = atoi(optarg);
+    goto LAB_00402918;
+  case (char *)0x75:
+    local_88 = optarg;
+    goto LAB_00402918;
+  case (char *)0x78:
+    local_8c = optarg;
+    goto LAB_00402918;
+  }
+  pcVar5 = realpath(optarg,local_10b0);
+  pFVar3 = stderr;
+  pcVar16 = optarg;
+  if (pcVar5 == (char *)0x0) goto code_r0x00402cd0;
+  goto LAB_00402918;
+code_r0x00402cd0:
+  piVar13 = __errno_location();
+  pcVar5 = strerror(*piVar13);
+  fprintf(pFVar3,"Error: Invalid directory %s: %s\n",pcVar16,pcVar5);
+  iVar4 = 1;
+  goto LAB_00402964;
+LAB_00402f9c:
+  pcVar16 = fgets((char *)local_12b0,0x1ff,pFVar3);
+  cVar1 = local_12b0[0].tm_sec._0_1_;
+  if (pcVar16 != (char *)0x0) {
+    if (local_12b0[0].tm_sec._0_1_ == '/') {
+      pcVar16 = strchr((char *)local_12b0,0x3a);
+      pcVar5 = pcVar16 + 1;
+      if (pcVar16 == (char *)0x0) goto LAB_00402fc0;
+      *pcVar16 = '\0';
+      pcVar16 = strchr(pcVar5,0x3a);
+      if (pcVar16 != (char *)0x0) {
+        *pcVar16 = '\0';
+        pcVar14 = strchr(pcVar16 + 1,10);
+        if (pcVar14 != (char *)0x0) {
+          *pcVar14 = '\0';
+          iVar4 = uh_auth_add(local_12b0,pcVar5,pcVar16 + 1);
+          if (iVar4 == 0) {
+            pcVar16 = "Notice: No password set for user %s, ignoring authentication on %s\n";
+            __s_00 = local_12b0;
+LAB_004033e8:
+            fprintf(stderr,pcVar16,pcVar5,__s_00);
+          }
+        }
+      }
+    }
+    else {
+LAB_00402fc0:
+      iVar4 = strncmp((char *)local_12b0,"I:",2);
+      if (iVar4 == 0) {
+        pcVar16 = strchr((char *)local_12b0,0x3a);
+        pcVar5 = pcVar16 + 1;
+        if (pcVar16 != (char *)0x0) {
+          *pcVar16 = '\0';
+          pcVar16 = strchr(pcVar5,10);
+          if (pcVar16 != (char *)0x0) {
+            *pcVar16 = '\0';
+            pcVar16 = strdup(pcVar5);
+            iVar4 = uh_index_add(pcVar16);
+            if (iVar4 == 0) {
+              fprintf(stderr,"Unable to add index filename %s: Out of memory\n",pcVar5);
+            }
+          }
+        }
+      }
+      else {
+        iVar4 = strncmp((char *)local_12b0,"E404:",5);
+        if (iVar4 == 0) {
+          pcVar16 = strchr((char *)local_12b0,0x3a);
+          if (pcVar16 != (char *)0x0) {
+            *pcVar16 = '\0';
+            pcVar5 = strchr(pcVar16 + 1,10);
+            if (pcVar5 != (char *)0x0) {
+              *pcVar5 = '\0';
+              local_a8 = strdup(pcVar16 + 1);
+            }
+          }
+        }
+        else if (cVar1 == '*') {
+          pcVar16 = strchr((char *)local_12b0,0x3a);
+          if (pcVar16 != (char *)0x0) {
+            pcVar16 = strchr((char *)local_12b0,0x2a);
+            __s_00 = (tm *)(pcVar16 + 1);
+            if (pcVar16 != (char *)0x0) {
+              *pcVar16 = '\0';
+              pcVar16 = strchr((char *)__s_00,0x3a);
+              pcVar5 = pcVar16 + 1;
+              if (pcVar16 != (char *)0x0) {
+                *pcVar16 = '\0';
+                pcVar16 = strchr(pcVar5,10);
+                if (pcVar16 != (char *)0x0) {
+                  *pcVar16 = '\0';
+                  iVar4 = uh_interpreter_add(__s_00,pcVar5);
+                  if (iVar4 == 0) {
+                    pcVar16 = "Unable to add interpreter %s for extension %s: Out of memory\n";
+                    goto LAB_004033e8;
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    goto LAB_00402f9c;
+  }
+  fclose(pFVar3);
+LAB_00403038:
+  uh_get_operation_mode(&DAT_0041b4c0);
+  uh_get_local_addr(&DAT_0041b4c0);
+  uh_get_admin_config(&DAT_0041b4c0);
+  if (local_90 < 1) {
+    local_90 = 8;
+  }
+  if (local_9c < 1) {
+    local_9c = 0x1e;
+  }
+  if (uh_index_files == 0) {
+    if (DAT_0041b4d8 != '\0') {
+      memset(local_12b0,0,0x80);
+      sprintf((char *)local_12b0,"index.%shtml",&DAT_0041b4d8);
+      uh_index_add(local_12b0);
+    }
+    uh_index_add("index.html");
+    uh_index_add("index.htm");
+    uh_index_add("default.html");
+    uh_index_add("default.htm");
+  }
+  if (local_70 < 1) {
+    local_70 = 0x3c;
+  }
+  if (local_8c == (char *)0x0) {
+    local_8c = "/cgi-bin";
+  }
+  if ((local_88 != (char *)0x0) && (local_80 == 0)) {
+    iVar4 = dlopen("uhttpd_ubus.so",5);
+    pFVar3 = stderr;
+    if (iVar4 == 0) {
+      pcVar16 = (char *)dlerror();
+      fprintf(pFVar3,"Notice: Unable to load ubus plugin - disabling ubus support! (Reason: %s)\n",
+              pcVar16);
+    }
+    else if (local_88 != (char *)0x0) {
+      local_7c = (code *)dlsym(iVar4,"uh_ubus_init");
+      if (((local_7c == (code *)0x0) ||
+          (local_78 = (code *)dlsym(iVar4,"uh_ubus_close"), local_78 == (code *)0x0)) ||
+         (local_74 = dlsym(iVar4,"uh_ubus_request"), local_74 == 0)) {
+        pFVar3 = stderr;
+        pcVar16 = (char *)dlerror();
+        pcVar5 = "Error: Failed to lookup required symbols in ubus plugin: %s\n";
+LAB_00402dd4:
+LAB_00402958:
+        fprintf(pFVar3,pcVar5,pcVar16);
+        iVar4 = 1;
+        goto LAB_00402964;
+      }
+      local_80 = (*local_7c)(local_10b0);
+    }
+  }
+  DAT_0041b518 = ubus_connect("/var/run/ubus.sock");
+  if (DAT_0041b518 == 0) {
+    pcVar16 = "Failed to connect to ubus\n";
+LAB_00403610:
+    fputs(pcVar16,stderr);
+    iVar4 = 1;
+  }
+  else {
+    uloop_fd_add(DAT_0041b518 + 0x2c,9);
+    iVar4 = ubus_add_object(DAT_0041b518,&DAT_0041b09c);
+    pFVar3 = stderr;
+    if (iVar4 == 0) {
+      if (local_30 != 0) {
+LAB_004030f8:
+        uloop_run();
+        if (local_80 != 0) {
+          (*local_78)();
+        }
+        ubus_free(DAT_0041b518);
+        uloop_done();
+        return 0;
+      }
+      _Var12 = fork();
+      if (_Var12 == -1) {
+        perror("fork()");
+        iVar4 = 1;
+      }
+      else {
+        if (_Var12 == 0) {
+          iVar4 = chdir("/");
+          if (iVar4 != 0) {
+            perror("chdir()");
+          }
+          iVar4 = open("/dev/null",1);
+          if (-1 < iVar4) {
+            dup2(iVar4,0);
+          }
+          iVar4 = open("/dev/null",0);
+          if (-1 < iVar4) {
+            dup2(iVar4,1);
+          }
+          iVar4 = open("/dev/null",0);
+          if (-1 < iVar4) {
+            dup2(iVar4,2);
+          }
+          goto LAB_004030f8;
+        }
+        iVar4 = 0;
+      }
+    }
+    else {
+      pcVar16 = (char *)ubus_strerror(iVar4);
+      fprintf(pFVar3,"Failed to add object: %s\n",pcVar16);
+      ubus_free(DAT_0041b518);
+      iVar4 = 1;
+    }
+  }
+LAB_00402964:
+                    /* WARNING: Subroutine does not return */
+  exit(iVar4);
+}
+
+
+
+===== TARGET 408568 =====
+FUNCTION=uh_cgi_request ENTRY=00408568 SIZE=2024
+
+undefined4 uh_cgi_request(int *param_1,undefined4 *param_2,char *param_3)
+
+{
+  void *__s;
+  int iVar1;
+  __pid_t _Var2;
+  uint uVar3;
+  char *pcVar4;
+  int iVar5;
+  int *piVar6;
+  int iVar7;
+  char *pcVar8;
+  int local_38;
+  int local_34;
+  int local_30;
+  int local_2c;
+
+  local_30 = 0;
+  local_2c = 0;
+  local_38 = 0;
+  local_34 = 0;
+  __s = malloc(0x1010);
+  if (__s == (void *)0x0) {
+    uh_http_sendhf(param_1,500,"Internal Server Error","Out of memory");
+  }
+  else {
+    iVar1 = pipe(&local_30);
+    if ((iVar1 < 0) || (iVar1 = pipe(&local_38), iVar1 < 0)) {
+      if (0 < local_30) {
+        close(local_30);
+      }
+      if (0 < local_2c) {
+        close(local_2c);
+      }
+      if (0 < local_38) {
+        close(local_38);
+      }
+      if (0 < local_34) {
+        close(local_34);
+      }
+      piVar6 = __errno_location();
+      pcVar4 = strerror(*piVar6);
+      pcVar8 = "Failed to create pipe: %s\n";
+    }
+    else {
+      _Var2 = fork();
+      if (_Var2 != -1) {
+        if (_Var2 == 0) {
+          uloop_done();
+          close(local_30);
+          close(local_34);
+          dup2(local_2c,1);
+          dup2(local_38,0);
+          iVar1 = local_2c;
+          uVar3 = fcntl(local_2c,1);
+          fcntl(iVar1,2,uVar3 | 1);
+          iVar1 = local_38;
+          uVar3 = fcntl(local_38,1);
+          fcntl(iVar1,2,uVar3 | 1);
+          if (((param_2[0xb] & 0x8001) == 0x8001) || (param_3 != (char *)0x0)) {
+            clearenv();
+            setenv("GATEWAY_INTERFACE","CGI/1.1",1);
+            setenv("SERVER_SOFTWARE","uHTTPd",1);
+            setenv("PATH","/sbin:/usr/sbin:/bin:/usr/bin",1);
+            if (*param_1 != 0) {
+              setenv("HTTPS","on",1);
+            }
+            piVar6 = param_1 + 0x4a2;
+            pcVar4 = (char *)sa_straddr(piVar6);
+            setenv("SERVER_NAME",pcVar4,1);
+            pcVar4 = (char *)sa_straddr(piVar6);
+            setenv("SERVER_ADDR",pcVar4,1);
+            pcVar4 = (char *)sa_strport(piVar6);
+            piVar6 = param_1 + 0x4a9;
+            setenv("SERVER_PORT",pcVar4,1);
+            pcVar4 = (char *)sa_straddr(piVar6);
+            setenv("REMOTE_HOST",pcVar4,1);
+            pcVar4 = (char *)sa_straddr(piVar6);
+            setenv("REMOTE_ADDR",pcVar4,1);
+            pcVar4 = (char *)sa_strport(piVar6);
+            setenv("REMOTE_PORT",pcVar4,1);
+            setenv("SCRIPT_NAME",(char *)param_2[2],1);
+            setenv("SCRIPT_FILENAME",(char *)param_2[1],1);
+            setenv("DOCUMENT_ROOT",(char *)*param_2,1);
+            pcVar4 = (char *)param_2[4];
+            if (pcVar4 == (char *)0x0) {
+              pcVar4 = "";
+            }
+            setenv("QUERY_STRING",pcVar4,1);
+            if ((char *)param_2[3] != (char *)0x0) {
+              setenv("PATH_INFO",(char *)param_2[3],1);
+            }
+            if (param_1[0x41d] == 0x194) {
+              pcVar4 = "404";
+            }
+            else {
+              pcVar4 = "200";
+            }
+            setenv("REDIRECT_STATUS",pcVar4,1);
+            setenv("SERVER_PROTOCOL",(&http_versions)[param_1[0x41c]],1);
+            setenv("REQUEST_METHOD",(&http_methods)[param_1[0x41b]],1);
+            setenv("REQUEST_URI",(char *)param_1[0x41e],1);
+            if (param_1[0x45f] != 0) {
+              setenv("REMOTE_USER",(char *)(param_1[0x45f] + 0x1000),1);
+            }
+            param_1 = param_1 + 0x420;
+            iVar1 = 0;
+            do {
+              pcVar4 = (char *)param_1[-1];
+              if (pcVar4 == (char *)0x0) break;
+              iVar5 = strcasecmp(pcVar4,"Accept");
+              if (iVar5 == 0) {
+                pcVar4 = "HTTP_ACCEPT";
+LAB_00408af4:
+                setenv(pcVar4,(char *)*param_1,1);
+              }
+              else {
+                iVar5 = strcasecmp(pcVar4,"Accept-Charset");
+                if (iVar5 == 0) {
+                  pcVar4 = "HTTP_ACCEPT_CHARSET";
+                  goto LAB_00408af4;
+                }
+                iVar5 = strcasecmp(pcVar4,"Accept-Encoding");
+                if (iVar5 == 0) {
+                  pcVar4 = "HTTP_ACCEPT_ENCODING";
+                  goto LAB_00408af4;
+                }
+                iVar5 = strcasecmp(pcVar4,"Accept-Language");
+                if (iVar5 == 0) {
+                  pcVar4 = "HTTP_ACCEPT_LANGUAGE";
+                  goto LAB_00408af4;
+                }
+                iVar5 = strcasecmp(pcVar4,"Authorization");
+                if (iVar5 == 0) {
+                  pcVar4 = "HTTP_AUTHORIZATION";
+                  goto LAB_00408af4;
+                }
+                iVar5 = strcasecmp(pcVar4,"Connection");
+                if (iVar5 == 0) {
+                  pcVar4 = "HTTP_CONNECTION";
+                  goto LAB_00408af4;
+                }
+                iVar5 = strcasecmp(pcVar4,"Cookie");
+                if (iVar5 == 0) {
+                  pcVar4 = "HTTP_COOKIE";
+                  goto LAB_00408af4;
+                }
+                iVar5 = strcasecmp(pcVar4,"Host");
+                if (iVar5 == 0) {
+                  pcVar4 = "HTTP_HOST";
+                  goto LAB_00408af4;
+                }
+                iVar5 = strcasecmp(pcVar4,"Referer");
+                if (iVar5 == 0) {
+                  pcVar4 = "HTTP_REFERER";
+                  goto LAB_00408af4;
+                }
+                iVar5 = strcasecmp(pcVar4,"User-Agent");
+                if (iVar5 == 0) {
+                  pcVar4 = "HTTP_USER_AGENT";
+                  goto LAB_00408af4;
+                }
+                iVar5 = strcasecmp(pcVar4,"Content-Type");
+                if (iVar5 == 0) {
+                  pcVar4 = "CONTENT_TYPE";
+                  goto LAB_00408af4;
+                }
+                iVar5 = strcasecmp(pcVar4,"Content-Length");
+                if (iVar5 == 0) {
+                  pcVar4 = "CONTENT_LENGTH";
+                  goto LAB_00408af4;
+                }
+              }
+              iVar1 = iVar1 + 2;
+              param_1 = param_1 + 2;
+            } while (iVar1 != 0x40);
+            iVar1 = chdir((char *)*param_2);
+            if (iVar1 != 0) {
+              perror("chdir()");
+            }
+            pcVar4 = (char *)param_2[1];
+            if (param_3 == (char *)0x0) {
+              execl(pcVar4,pcVar4,0);
+              param_3 = (char *)param_2[1];
+            }
+            else {
+              execl(param_3,param_3,pcVar4,0);
+            }
+            piVar6 = __errno_location();
+            pcVar4 = strerror(*piVar6);
+            printf("Status: 500 Internal Server Error\r\n\r\nUnable to launch the requested CGI program:\n  %s: %s\n"
+                   ,param_3,pcVar4);
+          }
+          else {
+            puts("Status: 403 Forbidden\r\n\r\nAccess to this resource is forbidden");
+          }
+          close(local_38);
+          close(local_2c);
+                    /* WARNING: Subroutine does not return */
+          exit(0);
+        }
+        memset(__s,0,0x1010);
+        iVar1 = local_30;
+        param_1[0xe] = _Var2;
+        param_1[5] = local_30;
+        param_1[8] = local_34;
+        uVar3 = fcntl(local_30,3);
+        fcntl(iVar1,4,uVar3 | 0x80);
+        iVar1 = param_1[8];
+        uVar3 = fcntl(iVar1,3);
+        fcntl(iVar1,4,uVar3 | 0x80);
+        close(local_2c);
+        close(local_38);
+        *(void **)((int)__s + 0x1000) = __s;
+        *(undefined4 *)((int)__s + 0x1004) = 0x1000;
+        *(int *)((int)__s + 0x1008) = param_1[0x419];
+        if ((param_1[0x41b] == 1) || (param_1[0x41b] == 3)) {
+          iVar1 = 1;
+          do {
+            iVar5 = iVar1;
+            if ((iVar5 == 0x41) || ((char *)param_1[iVar5 + 0x41e] == (char *)0x0))
+            goto LAB_00408c50;
+            iVar7 = strcasecmp((char *)param_1[iVar5 + 0x41e],"Content-Length");
+            iVar1 = iVar5 + 2;
+          } while (iVar7 != 0);
+          iVar1 = atoi((char *)param_1[iVar5 + 0x41f]);
+          *(int *)((int)__s + 0x1008) = iVar1;
+        }
+LAB_00408c50:
+        param_1[0x16] = (int)__s;
+        param_1[0x15] = (int)&LAB_00407f7c;
+        return 1;
+      }
+      piVar6 = __errno_location();
+      pcVar4 = strerror(*piVar6);
+      pcVar8 = "Failed to fork child: %s\n";
+    }
+    uh_http_sendhf(param_1,500,"Internal Server Error",pcVar8,pcVar4);
+  }
+  return 0;
+}
+
+
+
+===== TARGET 406ec0 =====
+FUNCTION=uh_check_gzip_file_exist ENTRY=00406ec0 SIZE=232
+
+void uh_check_gzip_file_exist(char *param_1)
+
+{
+  int iVar1;
+  char *pcVar2;
+  char acStack_120 [128];
+  stat sStack_a0;
+
+  iVar1 = strncmp(param_1,"/www/webpages/",0xe);
+  if ((iVar1 == 0) &&
+     (((pcVar2 = strstr(param_1,".html"), pcVar2 != (char *)0x0 ||
+       (pcVar2 = strstr(param_1,".css"), pcVar2 != (char *)0x0)) ||
+      (pcVar2 = strstr(param_1,".js"), pcVar2 != (char *)0x0)))) {
+    strcpy(acStack_120,param_1);
+    pcVar2 = strstr(acStack_120,"webpages");
+    if (pcVar2 != (char *)0x0) {
+      memcpy(pcVar2,"compress",8);
+      strcat(acStack_120,".gz");
+      iVar1 = stat(acStack_120,&sStack_a0);
+      if (iVar1 == 0) {
+        strcpy(param_1,acStack_120);
+      }
+    }
+  }
+  return;
+}
+
+
+
+===== TARGET 40465c =====
+FUNCTION=FUN_0040465c ENTRY=0040465c SIZE=940
+
+undefined4 FUN_0040465c(int param_1,int param_2)
+
+{
+  bool bVar1;
+  char *pcVar2;
+  uint uVar3;
+  int iVar4;
+  int iVar5;
+  undefined4 uVar6;
+  char *pcVar7;
+  int iVar8;
+  char acStack_488 [128];
+  char acStack_408 [1004];
+
+  bVar1 = false;
+  iVar8 = *(int *)(*(int *)(param_1 + 0x1068) + 0x30);
+  memset(acStack_408,0,1000);
+  pcVar2 = (char *)sa_straddr(param_1 + 0x12a4);
+  sprintf(acStack_408,
+          "ubus call client_mgmt get {\\\"request_type\\\":0} | grep -A 4 \'\"%s\"\' |grep \'\"GUEST\"\'"
+          ,pcVar2);
+  uVar3 = system(acStack_408);
+  if ((uVar3 & 0xffff) >> 8 == 0) {
+    uVar6 = *(undefined4 *)(param_2 + 0xc);
+    memset(acStack_488,0,0x80);
+    memset(acStack_488,0,0x80);
+    sprintf(acStack_488,"webpages/init.%shtml",&DAT_0041b4d8);
+    iVar4 = FUN_00403fdc("webpages/pages",uVar6);
+    if (iVar4 != 0) {
+      return 0;
+    }
+    iVar4 = FUN_00403fdc("webpages/login.html",uVar6);
+    if (iVar4 != 0) {
+      return 0;
+    }
+    iVar4 = FUN_00403fdc(acStack_488,uVar6);
+    if (iVar4 != 0) {
+      return 0;
+    }
+    bVar1 = true;
+  }
+  iVar4 = FUN_00404564(param_1,param_2,0);
+  if (iVar4 != 0) {
+    return 0;
+  }
+  iVar4 = FUN_004043a8(param_1,param_2,0);
+  if (iVar4 != 0) {
+    return 0;
+  }
+  iVar4 = *(int *)(iVar8 + 0x1030);
+  if (iVar4 == 0) {
+    uVar6 = *(undefined4 *)(param_2 + 0xc);
+  }
+  else {
+    iVar5 = FUN_00403fdc(*(undefined4 *)(iVar8 + 0x1028),*(undefined4 *)(param_2 + 0xc));
+    if (iVar5 != 0) {
+      uVar6 = (**(code **)(iVar8 + 0x103c))(param_1,iVar4);
+      return uVar6;
+    }
+    uVar6 = *(undefined4 *)(param_2 + 0xc);
+  }
+  iVar4 = uh_path_lookup(param_1,uVar6);
+  if (iVar4 == 0) {
+    iVar4 = uh_path_lookup(param_1,*(undefined4 *)(iVar8 + 0x1008));
+    if (iVar4 == 0) {
+      uh_http_sendhf(param_1,0x194,"Not Found","No such file or directory");
+      return 0;
+    }
+    iVar5 = uh_auth_check(param_1,param_2,iVar4);
+    if (iVar5 == 0) {
+      return 0;
+    }
+    *(undefined4 *)(param_2 + 8) = 0x194;
+    iVar8 = FUN_00403fdc(*(undefined4 *)(iVar8 + 0x1024),*(undefined4 *)(iVar4 + 8));
+    iVar5 = 0;
+    if ((iVar8 == 0) && (iVar5 = uh_interpreter_lookup(*(undefined4 *)(iVar4 + 4)), iVar5 == 0)) {
+      uVar6 = 0;
+      goto LAB_0040492c;
+    }
+  }
+  else {
+    if (*(int *)(iVar4 + 0x14) != 0) {
+      return 0;
+    }
+    iVar5 = uh_auth_check(param_1,param_2,iVar4);
+    if (iVar5 == 0) {
+      return 0;
+    }
+    iVar5 = 0;
+    iVar8 = FUN_00403fdc(*(undefined4 *)(iVar8 + 0x1024),*(undefined4 *)(iVar4 + 8));
+    if ((iVar8 == 0) && (iVar5 = uh_interpreter_lookup(*(undefined4 *)(iVar4 + 4)), iVar5 == 0)) {
+      if (bVar1) {
+        memset(acStack_488,0,0x80);
+        sprintf(acStack_488,"webpages/init.%shtml",&DAT_0041b4d8);
+        pcVar7 = *(char **)(iVar4 + 4);
+        pcVar2 = strstr(pcVar7,"webpages/pages");
+        if (pcVar2 != (char *)0x0) {
+          return 0;
+        }
+        pcVar2 = strstr(pcVar7,"webpages/login.html");
+        if (pcVar2 != (char *)0x0) {
+          return 0;
+        }
+        pcVar2 = strstr(pcVar7,acStack_488);
+        if (pcVar2 != (char *)0x0) {
+          return 0;
+        }
+      }
+      iVar8 = FUN_00404564(param_1,param_2,iVar4);
+      if (iVar8 != 0) {
+        return 0;
+      }
+      iVar8 = FUN_004043a8(param_1,param_2,iVar4);
+      if (iVar8 != 0) {
+        return 0;
+      }
+      uVar6 = FUN_004042d4(*(undefined4 *)(iVar4 + 4),&PTR_s__index_html_0041b0dc);
+LAB_0040492c:
+      uVar6 = uh_file_request(param_1,iVar4,uVar6);
+      return uVar6;
+    }
+    if (bVar1) {
+      pcVar7 = *(char **)(param_2 + 0xc);
+      pcVar2 = strstr(pcVar7,"stok=/wan_error");
+      if ((pcVar2 == (char *)0x0) &&
+         (pcVar2 = strstr(pcVar7,"stok=/upgrade"), pcVar2 == (char *)0x0)) {
+        return 0;
+      }
+    }
+  }
+  uVar6 = uh_cgi_request(param_1,iVar4,iVar5);
+  return uVar6;
+}
+
+
+
+===== TARGET 4042d4 =====
+FUNCTION=FUN_004042d4 ENTRY=004042d4 SIZE=212
+
+undefined4 FUN_004042d4(char *param_1,undefined4 *param_2)
+
+{
+  int iVar1;
+  undefined4 uVar2;
+  char *pcVar3;
+  char acStack_98 [128];
+
+  uVar2 = 0;
+  memset(acStack_98,0,0x80);
+  if (((param_1 != (char *)0x0) && (uVar2 = 1, param_2 != (undefined4 *)0x0)) &&
+     (iVar1 = strcmp(param_1,"/"), iVar1 != 0)) {
+    do {
+      pcVar3 = (char *)*param_2;
+      if (pcVar3 == (char *)0x0) {
+        return 0;
+      }
+      memset(acStack_98,0,0x80);
+      sprintf(acStack_98,pcVar3,&DAT_0041b4d8);
+      pcVar3 = strstr(param_1,acStack_98);
+      param_2 = param_2 + 1;
+    } while (pcVar3 == (char *)0x0);
+    uVar2 = 1;
+  }
+  return uVar2;
+}
+
+
+
+===== TARGET 404564 =====
+FUNCTION=FUN_00404564 ENTRY=00404564 SIZE=248
+
+undefined4 FUN_00404564(int param_1,int param_2,int param_3)
+
+{
+  undefined4 uVar1;
+  int iVar2;
+  undefined4 uVar3;
+  char *param2;
+  char acStack_a0 [132];
+
+  uVar3 = 0;
+  iVar2 = *(int *)(param_1 + 0x1068);
+  param2 = *(char **)(iVar2 + 0x30);
+  memset(acStack_a0,0,0x80);
+  if (*(int *)(param2 + 0x1050) != 0) {
+    if (*(int *)(iVar2 + 0x34) == 0) {
+      return 0;
+    }
+    if (param_3 == 0) {
+      uVar1 = *(undefined4 *)(param_2 + 0xc);
+    }
+    else {
+      uVar1 = *(undefined4 *)(param_3 + 4);
+    }
+    uVar3 = 0;
+    if (((*(char *)(param_1 + 0x12c4) != '\0') && (*(char *)(param_1 + 0x12c5) == '\0')) &&
+       (iVar2 = FUN_004042d4(uVar1,&PTR_s__webpages_login_html_0041b0ec), iVar2 != 0)) {
+      sprintf(acStack_a0,"%s/webpages/https_blocking.%shtml",param2,&DAT_0041b4d8);
+      uh_http_sendht(param_1,0x193,"Forbidden",acStack_a0);
+      uVar3 = 1;
+    }
+  }
+  return uVar3;
+}
+
+
+
+===== TARGET 406fa8 =====
+FUNCTION=uh_path_lookup ENTRY=00406fa8 SIZE=1728
+
+undefined4 * uh_path_lookup(int param_1,char *param_2)
+
+{
+  char cVar1;
+  bool bVar2;
+  size_t sVar3;
+  char *pcVar4;
+  int iVar5;
+  char *pcVar6;
+  char *pcVar7;
+  undefined1 *puVar8;
+  size_t sVar9;
+  char *__s;
+  undefined4 *puVar10;
+  stat sStack_2160;
+  stat sStack_20c8;
+  char local_2030 [8192];
+  int local_30;
+  int local_2c;
+
+  __s = *(char **)(*(int *)(param_1 + 0x1068) + 0x30);
+  local_30 = *(int *)(__s + 0x100c);
+  if (param_2 == (char *)0x0) {
+    return (undefined4 *)0x0;
+  }
+  memset(&DAT_0041b66c,0,0x1000);
+  memset(&DAT_0041c66c,0,0x1000);
+  memset(local_2030 + 0x1000,0,0x1000);
+  memset(&DAT_0041d670,0,0xb0);
+  sVar3 = strlen(__s);
+  if (0xffe < sVar3) {
+    sVar3 = 0xfff;
+  }
+  memcpy(local_2030 + 0x1000,__s,sVar3);
+  pcVar4 = strchr(param_2,0x3f);
+  if (pcVar4 == (char *)0x0) {
+    sVar3 = strlen(__s);
+    sVar9 = strlen(param_2);
+    pcVar6 = local_2030 + sVar3 + 0x1000;
+LAB_00407520:
+    iVar5 = uh_urldecode(pcVar6,0xfff - sVar3,param_2,sVar9);
+    if (iVar5 < 0) {
+      return (undefined4 *)0x0;
+    }
+  }
+  else {
+    DAT_0041d680 = pcVar4 + 1;
+    if (pcVar4[1] == '\0') {
+      DAT_0041d680 = (char *)0x0;
+    }
+    if (param_2 < pcVar4) {
+      sVar3 = strlen(__s);
+      pcVar6 = local_2030 + sVar3 + 0x1000;
+      sVar9 = (int)pcVar4 - (int)param_2;
+      goto LAB_00407520;
+    }
+  }
+  pcVar4 = local_2030 + 0x1000;
+  sVar3 = strlen(pcVar4);
+  iVar5 = sVar3 - 1;
+  if (iVar5 < 0) {
+    iVar5 = 0;
+  }
+  local_2c = (int)local_2030[iVar5 + 0x1000];
+  if (-1 < (int)sVar3) {
+LAB_004070cc:
+    if ((pcVar4[sVar3] == '\0') || (pcVar4[sVar3] == '/')) {
+      memset(&DAT_0041c66c,0,0x1000);
+      sVar9 = sVar3 + 1;
+      if (0xfff < sVar9) {
+        sVar9 = 0xfff;
+      }
+      memcpy(&DAT_0041c66c,pcVar4,sVar9);
+      if (local_30 == 0) {
+        if (DAT_0041c66c == '/') {
+          strncpy(local_2030,&DAT_0041c66c,0x1000);
+        }
+        else {
+          getcwd(local_2030,0x1000);
+          sVar9 = strlen(local_2030);
+          strncat(local_2030,"/",0x1000 - sVar9);
+          sVar9 = strlen(local_2030);
+          strncat(local_2030,&DAT_0041c66c,0x1000 - sVar9);
+        }
+        pcVar6 = &DAT_0041b66c;
+        pcVar7 = local_2030;
+LAB_004073bc:
+        do {
+          cVar1 = *pcVar7;
+          if ((cVar1 == '\0') || (local_2030 + 0xffe <= pcVar7)) goto LAB_00407458;
+          if (cVar1 != '/') {
+            *pcVar6 = cVar1;
+            goto LAB_004073dc;
+          }
+          cVar1 = pcVar7[1];
+          if (cVar1 == '/') {
+            pcVar7 = pcVar7 + 1;
+          }
+          else if (cVar1 == '\\') {
+            pcVar7 = pcVar7 + 1;
+          }
+          else {
+            if (cVar1 != '.') {
+              *pcVar6 = '/';
+              goto LAB_004073dc;
+            }
+            cVar1 = pcVar7[2];
+            if (cVar1 == '/') {
+              pcVar7 = pcVar7 + 2;
+            }
+            else if (cVar1 == '\0') {
+              pcVar7 = pcVar7 + 2;
+            }
+            else if (cVar1 == '.') {
+              if (pcVar7[3] == '/') {
+                bVar2 = &DAT_0041b66c < pcVar6;
+              }
+              else {
+                if (pcVar7[3] != '\0') {
+                  *pcVar6 = '/';
+                  goto LAB_004073dc;
+                }
+                bVar2 = &DAT_0041b66c < pcVar6;
+              }
+              do {
+                if (!bVar2) {
+                  pcVar7 = pcVar7 + 3;
+                  goto LAB_004073bc;
+                }
+                pcVar6 = pcVar6 + -1;
+                bVar2 = &DAT_0041b66c < pcVar6;
+              } while (*pcVar6 != '/');
+              pcVar7 = pcVar7 + 3;
+            }
+            else {
+              *pcVar6 = '/';
+LAB_004073dc:
+              pcVar6 = pcVar6 + 1;
+              pcVar7 = pcVar7 + 1;
+            }
+          }
+        } while( true );
+      }
+      pcVar6 = realpath(&DAT_0041c66c,&DAT_0041b66c);
+      if (pcVar6 == (char *)0x0) goto LAB_004070e4;
+      goto LAB_00407310;
+    }
+    goto LAB_004070e4;
+  }
+LAB_004070ec:
+  sVar3 = strlen(__s);
+  iVar5 = strncmp(&DAT_0041b66c,__s,sVar3);
+  if (iVar5 != 0) {
+    return (undefined4 *)0x0;
+  }
+  if (((&DAT_0041b66c)[sVar3] != '\0') && ((&DAT_0041b66c)[sVar3] != '/')) {
+    return (undefined4 *)0x0;
+  }
+  pcVar4 = (char *)FUN_00405ce0(param_1,"User-Agent");
+  if ((((pcVar4 != (char *)0x0) && (pcVar6 = strstr(pcVar4,"MSIE 6.0"), pcVar6 == (char *)0x0)) &&
+      (pcVar4 = strstr(pcVar4,"MSIE 7.0"), pcVar4 == (char *)0x0)) &&
+     ((pcVar4 = (char *)FUN_00405ce0(param_1,"Accept-Encoding"), pcVar4 != (char *)0x0 &&
+      (pcVar4 = strstr(pcVar4,"gzip"), pcVar4 != (char *)0x0)))) {
+    uh_check_gzip_file_exist(&DAT_0041b66c);
+  }
+  iVar5 = stat(&DAT_0041b66c,(stat *)&DAT_0041d688);
+  if (iVar5 == 0) {
+    if ((DAT_0041d69c & 0x8000) == 0) {
+      if (((DAT_0041d69c & 0x4000) == 0) || (DAT_0041c66c != '\0')) goto LAB_00407274;
+      sVar3 = strlen(&DAT_0041b66c);
+      if ((&DAT_0041b66b)[sVar3] != '/') {
+        (&DAT_0041b66c)[sVar3] = 0x2f;
+      }
+      pcVar4 = local_2030 + 0x1000;
+      memset(pcVar4,0,0x1000);
+      memcpy(pcVar4,&DAT_0041b66c,0x1000);
+      sVar3 = strlen(pcVar4);
+      if (local_2c == 0x2f) {
+        for (puVar10 = uh_index_files; puVar10 != (undefined4 *)0x0;
+            puVar10 = (undefined4 *)puVar10[1]) {
+          strncat(pcVar4,(char *)*puVar10,0x1000);
+          iVar5 = stat(pcVar4,&sStack_20c8);
+          if (iVar5 == 0) {
+            if ((sStack_20c8.st_nlink & 0x8000) != 0) {
+              memcpy(&DAT_0041b66c,pcVar4,0x1000);
+              memcpy(&DAT_0041d688,&sStack_20c8,0x98);
+              break;
+            }
+            pcVar4[sVar3] = '\0';
+          }
+          else {
+            pcVar4[sVar3] = '\0';
+          }
+        }
+      }
+      else {
+        sVar3 = strlen(__s);
+        if (DAT_0041d680 == (char *)0x0) {
+          pcVar6 = "";
+          pcVar4 = "";
+        }
+        else {
+          pcVar6 = "?";
+          pcVar4 = DAT_0041d680;
+        }
+        uh_http_sendf(param_1,0,
+                      "HTTP/1.1 302 Found\r\nLocation: %s%s%s\r\nConnection: close\r\n\r\n",
+                      &DAT_0041b66c + sVar3,pcVar6,pcVar4);
+        DAT_0041d684 = 1;
+      }
+      DAT_0041d674 = &DAT_0041b66c;
+      DAT_0041d670 = __s;
+      sVar3 = strlen(__s);
+    }
+    else {
+      DAT_0041d674 = &DAT_0041b66c;
+      DAT_0041d670 = __s;
+      sVar3 = strlen(__s);
+      DAT_0041d67c = &DAT_0041c66c;
+      if (DAT_0041c66c == '\0') {
+        DAT_0041d67c = (undefined1 *)0x0;
+      }
+    }
+    DAT_0041d678 = &DAT_0041b66c + sVar3;
+  }
+LAB_00407274:
+  puVar10 = &DAT_0041d670;
+  if (DAT_0041d674 == (undefined1 *)0x0) {
+    puVar10 = (undefined4 *)0x0;
+  }
+  return puVar10;
+LAB_00407458:
+  if ((pcVar6 < (char *)0x41b66e) || (pcVar6[-1] != '/')) {
+    if (pcVar6 == &DAT_0041b66c) {
+      DAT_0041b66c = 0x2f;
+      pcVar6 = &DAT_0041b66d;
+    }
+  }
+  else {
+    pcVar6 = pcVar6 + -1;
+  }
+  *pcVar6 = '\0';
+  iVar5 = stat(&DAT_0041b66c,&sStack_2160);
+  puVar8 = (undefined1 *)0x0;
+  if ((iVar5 == 0) && (puVar8 = &DAT_0041b66c, (sStack_2160.st_nlink & 4) == 0)) {
+    puVar8 = (undefined1 *)0x0;
+  }
+  if (puVar8 != (undefined1 *)0x0) {
+LAB_00407310:
+    memset(&DAT_0041c66c,0,0x1000);
+    sVar9 = strlen(local_2030 + 0x1000);
+    sVar9 = sVar9 - sVar3;
+    if (0xffe < sVar9) {
+      sVar9 = 0xfff;
+    }
+    memcpy(&DAT_0041c66c,local_2030 + 0x1000 + sVar3,sVar9);
+    goto LAB_004070ec;
+  }
+LAB_004070e4:
+  sVar3 = sVar3 - 1;
+  if ((int)sVar3 < 0) goto LAB_004070ec;
+  goto LAB_004070cc;
+}
+
+
+
+===== TARGET 40780c =====
+FUNCTION=uh_auth_check ENTRY=0040780c SIZE=604
+
+undefined4 uh_auth_check(int param_1,int param_2,int param_3)
+
+{
+  size_t sVar1;
+  size_t sVar2;
+  int iVar3;
+  int iVar4;
+  char *pcVar5;
+  char *pcVar6;
+  char *pcVar7;
+  int iVar8;
+  char acStack_1028 [4096];
+
+  pcVar7 = *(char **)(param_3 + 8);
+  sVar1 = strlen(pcVar7);
+  pcVar5 = DAT_0041d720;
+  pcVar6 = DAT_0041d720;
+  while( true ) {
+    while( true ) {
+      if (pcVar6 == (char *)0x0) {
+        return 1;
+      }
+      sVar2 = strlen(pcVar6);
+      if ((int)sVar2 <= (int)sVar1) break;
+      pcVar6 = *(char **)(pcVar6 + 0x10a0);
+    }
+    iVar3 = strncasecmp(pcVar7,pcVar6,sVar2);
+    if (iVar3 == 0) break;
+    pcVar6 = *(char **)(pcVar6 + 0x10a0);
+  }
+  *(char **)(param_2 + 0x110) = pcVar6;
+  iVar8 = 0;
+  iVar3 = param_2;
+  do {
+    if (*(char **)(iVar3 + 0x10) == (char *)0x0) {
+      iVar3 = *(int *)(param_2 + 4);
+      goto LAB_00407948;
+    }
+    iVar4 = strcasecmp(*(char **)(iVar3 + 0x10),"Authorization");
+    if (iVar4 == 0) {
+      pcVar6 = *(char **)(iVar3 + 0x14);
+      sVar2 = strlen(pcVar6);
+      if ((6 < sVar2) && (iVar4 = strncasecmp(pcVar6,"Basic ",6), iVar4 == 0)) {
+        memset(acStack_1028,0,0x1000);
+        sVar2 = strlen(pcVar6);
+        uh_b64decode(acStack_1028,0xfff,pcVar6 + 6,sVar2 - 6);
+        pcVar6 = strchr(acStack_1028,0x3a);
+        pcVar7 = pcVar6 + 1;
+        if ((pcVar6 != (char *)0x0) && (*pcVar6 = '\0', pcVar7 != (char *)0x0)) goto LAB_004079d8;
+        break;
+      }
+    }
+    iVar8 = iVar8 + 2;
+    iVar3 = iVar3 + 8;
+  } while (iVar8 != 0x40);
+  iVar3 = *(int *)(param_2 + 4);
+  goto LAB_00407948;
+LAB_004079d8:
+  if (pcVar5 != (char *)0x0) {
+    sVar2 = strlen(pcVar5);
+    if ((int)sVar1 < (int)sVar2) {
+      pcVar5 = *(char **)(pcVar5 + 0x10a0);
+    }
+    else {
+      iVar3 = strncasecmp(*(char **)(param_3 + 8),pcVar5,sVar2);
+      if (iVar3 == 0) {
+        iVar3 = strcmp(acStack_1028,pcVar5 + 0x1000);
+        if (iVar3 == 0) {
+          *(char **)(param_2 + 0x110) = pcVar5;
+          pcVar5 = pcVar5 + 0x1020;
+          iVar3 = strcmp(pcVar7,pcVar5);
+          if (iVar3 == 0) {
+            return 1;
+          }
+          pcVar6 = crypt(pcVar7,pcVar5);
+          iVar3 = strcmp(pcVar6,pcVar5);
+          if (iVar3 == 0) {
+            return 1;
+          }
+          iVar3 = *(int *)(param_2 + 4);
+          goto LAB_00407948;
+        }
+        pcVar5 = *(char **)(pcVar5 + 0x10a0);
+      }
+      else {
+        pcVar5 = *(char **)(pcVar5 + 0x10a0);
+      }
+    }
+    goto LAB_004079d8;
+  }
+  iVar3 = *(int *)(param_2 + 4);
+LAB_00407948:
+  uh_http_sendf(param_1,0,
+                "%s 401 Authorization Required\r\nWWW-Authenticate: Basic realm=\"%s\"\r\nContent-Type: text/plain\r\nContent-Length: 23\r\n\r\nAuthorization Required\n"
+                ,(&http_versions)[iVar3],
+                *(undefined4 *)(*(int *)(*(int *)(param_1 + 0x1068) + 0x30) + 0x1000));
+  return 0;
+}
+
+
+
+===== TARGET 405424 =====
+FUNCTION=uh_file_request ENTRY=00405424 SIZE=2232
+
+undefined4 uh_file_request(int param_1,int param_2,uint param_3)
+
+{
+  bool bVar1;
+  char cVar2;
+  char *pcVar3;
+  char *pcVar4;
+  int iVar5;
+  size_t sVar6;
+  int iVar7;
+  ssize_t sVar8;
+  undefined4 uVar9;
+  undefined4 uVar10;
+  uint uVar11;
+  dirent *pdVar12;
+  char *pcVar13;
+  int iVar14;
+  undefined **ppuVar15;
+  int iVar16;
+  char *pcVar17;
+  char *__n;
+  int __fd;
+  undefined4 uVar18;
+  undefined8 uVar19;
+  dirent **local_20d0 [2];
+  stat sStack_20c8;
+  char acStack_2030 [4096];
+  undefined1 auStack_1030 [4096];
+  char *local_30;
+
+  local_30 = (char *)(param_3 & 0xff);
+  __fd = -1;
+  *(undefined4 *)(param_2 + 0x5c) = m_modified_time;
+  if (((*(uint *)(param_2 + 0x2c) & 0x8000) == 0) ||
+     (__fd = open(*(char **)(param_2 + 4),0), __fd < 1)) {
+    if (((*(uint *)(param_2 + 0x2c) & 0x4000) == 0) ||
+       (*(int *)(*(int *)(*(int *)(param_1 + 0x1068) + 0x30) + 0x1010) != 0)) {
+      uh_http_sendhf(param_1,0x193,"Forbidden","Access to this resource is forbidden");
+    }
+    else {
+      iVar5 = FUN_004053ac(param_1,0);
+      if ((((-1 < iVar5) &&
+           (iVar5 = uh_http_sendf(param_1,0,"X-Frame-Options: deny\r\n"), -1 < iVar5)) &&
+          (iVar5 = uh_http_sendf(param_1,0,"Content-Security-Policy: frame-ancestors \'none\'\r\n"),
+          -1 < iVar5)) &&
+         (iVar5 = uh_http_send(param_1,0,"Content-Type: text/html\r\n\r\n",0xffffffff), -1 < iVar5))
+      {
+        iVar14 = param_1 + 0x106c;
+        local_20d0[0] = (dirent **)0x0;
+        iVar5 = uh_http_sendf(param_1,iVar14,
+                              "<html><head><title>Index of %s</title></head><body><h1>Index of %s</h1><hr /><ol>"
+                              ,*(undefined4 *)(param_2 + 8),*(undefined4 *)(param_2 + 8));
+        iVar16 = 0;
+        if (-1 < iVar5) {
+          iVar16 = scandir(*(char **)(param_2 + 4),local_20d0,(__selector *)&LAB_00405008,
+                           (__cmp *)&LAB_00402340);
+          if (0 < iVar16) {
+            memset(acStack_2030,0,0x1000);
+            iVar5 = 0;
+            memcpy(acStack_2030,*(void **)(param_2 + 4),0x1000);
+            sVar6 = strlen(acStack_2030);
+            local_30 = acStack_2030 + sVar6;
+            do {
+              pdVar12 = local_20d0[0][iVar5];
+              sVar6 = strlen(pdVar12->d_name);
+              strncat(acStack_2030,pdVar12->d_name,0x1000 - sVar6);
+              iVar7 = stat(acStack_2030,&sStack_20c8);
+              if ((iVar7 == 0) && ((sStack_20c8.st_nlink & 0x4001) == 0x4001)) {
+                uVar10 = *(undefined4 *)(param_2 + 8);
+                pdVar12 = local_20d0[0][iVar5];
+                uVar9 = FUN_00405218(sStack_20c8.st_mtim.tv_nsec);
+                pcVar4 = pdVar12->d_name;
+                pcVar3 = pcVar4;
+                uVar19 = __floatsidf(sStack_20c8.st_blocks);
+                __muldf3((int)((ulonglong)uVar19 >> 0x20),(int)uVar19,DAT_0040a8d0,DAT_0040a8d4,
+                         pcVar4,pcVar3,uVar9);
+                iVar7 = uh_http_sendf(param_1,iVar14,
+                                      "<li><strong><a href=\'%s%s\'>%s</a>/</strong><br /><small>modified: %s<br />directory - %.02f kbyte<br /><br /></small></li>"
+                                      ,uVar10);
+                if (iVar7 < 0) goto LAB_00405790;
+              }
+              iVar5 = iVar5 + 1;
+              *local_30 = '\0';
+            } while (iVar5 != iVar16);
+            iVar5 = 0;
+            do {
+              pdVar12 = local_20d0[0][iVar5];
+              sVar6 = strlen(pdVar12->d_name);
+              strncat(acStack_2030,pdVar12->d_name,0x1000 - sVar6);
+              iVar7 = stat(acStack_2030,&sStack_20c8);
+              if ((iVar7 == 0) && ((sStack_20c8.st_nlink & 0x4004) == 4)) {
+                uVar18 = *(undefined4 *)(param_2 + 8);
+                pdVar12 = local_20d0[0][iVar5];
+                uVar9 = FUN_00405218(sStack_20c8.st_mtim.tv_nsec);
+                uVar10 = FUN_004050cc(acStack_2030);
+                pcVar4 = pdVar12->d_name;
+                pcVar3 = pcVar4;
+                uVar19 = __floatsidf(sStack_20c8.st_blocks);
+                __muldf3((int)((ulonglong)uVar19 >> 0x20),(int)uVar19,DAT_0040a8d0,DAT_0040a8d4,
+                         pcVar4,pcVar3,uVar9,uVar10);
+                iVar7 = uh_http_sendf(param_1,iVar14,
+                                      "<li><strong><a href=\'%s%s\'>%s</a></strong><br /><small>modified: %s<br />%s - %.02f kbyte<br /><br /></small></li>"
+                                      ,uVar18);
+                if (iVar7 < 0) goto LAB_00405790;
+              }
+              iVar5 = iVar5 + 1;
+              *local_30 = '\0';
+            } while (iVar5 != iVar16);
+          }
+          iVar5 = uh_http_sendf(param_1,iVar14,"</ol><hr /></body></html>");
+          if (-1 < iVar5) {
+            uh_http_sendf(param_1,iVar14,"");
+          }
+        }
+LAB_00405790:
+        iVar5 = 0;
+        if (local_20d0[0] != (dirent **)0x0) {
+          for (; iVar5 < iVar16; iVar5 = iVar5 + 1) {
+            free(local_20d0[0][iVar5]);
+          }
+          free(local_20d0[0]);
+        }
+      }
+    }
+    bVar1 = __fd != 0;
+    __fd = 0;
+    if (bVar1) {
+      return 0;
+    }
+    goto LAB_004054c0;
+  }
+  iVar16 = param_2 + 0x18;
+  iVar5 = FUN_00405030(param_1,"If-Modified-Since");
+  if ((iVar5 == 0) || (iVar5 = FUN_00405170(iVar5), iVar5 != *(int *)(param_2 + 0x5c))) {
+    pcVar3 = (char *)FUN_004051cc(iVar16);
+    pcVar4 = (char *)FUN_00405030(param_1,"If-Match");
+    if (pcVar4 != (char *)0x0) {
+      uVar11 = 0;
+      pcVar17 = pcVar4;
+      do {
+        while( true ) {
+          sVar6 = strlen(pcVar4);
+          if (sVar6 <= uVar11) goto LAB_004057e8;
+          cVar2 = pcVar4[uVar11];
+          if ((cVar2 != ' ') && (cVar2 != ',')) break;
+          pcVar4[uVar11] = '\0';
+          pcVar17 = pcVar4 + uVar11 + 1;
+          uVar11 = uVar11 + 2;
+        }
+        iVar5 = strcmp(pcVar17,"*");
+        if (iVar5 == 0) break;
+        iVar5 = strcmp(pcVar17,pcVar3);
+        uVar11 = uVar11 + 1;
+      } while (iVar5 != 0);
+    }
+    iVar5 = FUN_00405030(param_1,"If-Range");
+    if ((iVar5 == 0) &&
+       ((iVar5 = FUN_00405030(param_1,"If-Unmodified-Since"), iVar5 == 0 ||
+        (iVar5 = FUN_00405170(iVar5), iVar5 != *(int *)(param_2 + 0x5c))))) {
+      pcVar3 = (char *)FUN_004051cc(iVar16);
+      pcVar4 = (char *)FUN_00405030(param_1,"If-None-Match");
+      if (pcVar4 != (char *)0x0) {
+        uVar11 = 0;
+        pcVar17 = pcVar4;
+LAB_004058b4:
+        do {
+          sVar6 = strlen(pcVar4);
+          if (sVar6 <= uVar11) break;
+          cVar2 = pcVar4[uVar11];
+          if ((cVar2 != ' ') && (cVar2 != ',')) {
+            iVar5 = strcmp(pcVar17,"*");
+            if (iVar5 == 0) {
+              iVar5 = *(int *)(param_1 + 0x106c);
+            }
+            else {
+              iVar5 = strcmp(pcVar17,pcVar3);
+              if (iVar5 != 0) {
+                uVar11 = uVar11 + 1;
+                goto LAB_004058b4;
+              }
+              iVar5 = *(int *)(param_1 + 0x106c);
+            }
+            if ((iVar5 == 0) || (iVar5 == 2)) goto LAB_00405928;
+            goto LAB_004057e8;
+          }
+          pcVar4[uVar11] = '\0';
+          pcVar17 = pcVar4 + uVar11 + 1;
+          uVar11 = uVar11 + 2;
+        } while( true );
+      }
+      iVar5 = FUN_004053ac(param_1,iVar16);
+      if (((-1 < iVar5) &&
+          (iVar5 = uh_http_sendf(param_1,0,"X-Frame-Options: deny\r\n"), -1 < iVar5)) &&
+         (iVar5 = uh_http_sendf(param_1,0,"Content-Security-Policy: frame-ancestors \'none\'\r\n"),
+         -1 < iVar5)) {
+        if (local_30 == (char *)0x0) {
+          pcVar3 = *(char **)(param_2 + 4);
+        }
+        else {
+          iVar5 = uh_http_sendf(param_1,0,"Cache-Control: no-cache\r\n");
+          if ((iVar5 < 0) || (iVar5 = uh_http_sendf(param_1,0,"Expires: 0\r\n"), iVar5 < 0))
+          goto LAB_004054c0;
+          pcVar3 = *(char **)(param_2 + 4);
+        }
+        sVar6 = strlen(pcVar3);
+        iVar5 = strncmp(pcVar3 + (sVar6 - 3),".gz",3);
+        if (iVar5 == 0) {
+          iVar5 = uh_http_sendf(param_1,0,"Content-Encoding: %s\r\n",&DAT_0040a4fc);
+          if (iVar5 < 0) goto LAB_004054c0;
+          pcVar4 = *(char **)(param_2 + 8);
+          pcVar3 = strstr(pcVar4,".gz");
+          if (pcVar3 != (char *)0x0) {
+            for (ppuVar15 = &PTR_DAT_0041b110; pcVar17 = *ppuVar15, pcVar17 != (char *)0x0;
+                ppuVar15 = ppuVar15 + 2) {
+              sVar6 = strlen(pcVar4);
+              pcVar13 = pcVar4 + (sVar6 - 1);
+              __n = pcVar3 + (-1 - (int)pcVar13);
+              for (; pcVar4 <= pcVar13; pcVar13 = pcVar13 + -1) {
+                if (((byte)(*pcVar13 - 0x2eU) < 2) &&
+                   (iVar5 = strncasecmp(pcVar13 + 1,pcVar17,(size_t)__n), iVar5 == 0)) {
+                  pcVar3 = ppuVar15[1];
+                  goto LAB_00405a14;
+                }
+                __n = __n + 1;
+              }
+            }
+          }
+          pcVar3 = "application/octet-stream";
+        }
+        else {
+          pcVar3 = (char *)FUN_004050cc(*(undefined4 *)(param_2 + 8));
+        }
+LAB_00405a14:
+        iVar5 = uh_http_sendf(param_1,0,"Content-Type: %s\r\n",pcVar3);
+        if (((-1 < iVar5) &&
+            (iVar5 = uh_http_sendf(param_1,0,"Content-Length: %i\r\n",
+                                   *(undefined4 *)(param_2 + 0x4c)), -1 < iVar5)) &&
+           (iVar5 = uh_http_send(param_1,0,"\r\n",0xffffffff), -1 < iVar5)) {
+          if (*(int *)(param_1 + 0x106c) == 2) {
+LAB_00405ca8:
+            iVar5 = strcmp(*(char **)(param_2 + 4),"/www/webpages/data/timezone.json");
+            if (iVar5 == 0) {
+              usleep(200000);
+            }
+          }
+          else {
+            do {
+              sVar8 = read(__fd,auStack_1030,0x1000);
+              if (sVar8 < 1) {
+                iVar5 = uh_http_send(param_1,param_1 + 0x106c,"",0);
+                if (-1 < iVar5) goto LAB_00405ca8;
+                break;
+              }
+              iVar5 = uh_http_send(param_1,param_1 + 0x106c,auStack_1030,sVar8);
+            } while (-1 < iVar5);
+          }
+        }
+      }
+      goto LAB_004054c0;
+    }
+LAB_004057e8:
+    iVar5 = FUN_00404fe0(param_1);
+  }
+  else {
+LAB_00405928:
+    iVar5 = FUN_00405334(param_1,iVar16);
+  }
+  if (((-1 < iVar5) && (iVar5 = uh_http_sendf(param_1,0,"X-Frame-Options: deny\r\n"), -1 < iVar5))
+     && (iVar5 = uh_http_sendf(param_1,0,"Content-Security-Policy: frame-ancestors \'none\'\r\n"),
+        -1 < iVar5)) {
+    uh_http_send(param_1,0,"\r\n",0xffffffff);
+  }
+LAB_004054c0:
+  close(__fd);
+  return 0;
+}
+
+
+
+===== TARGET 4043a8 =====
+FUNCTION=FUN_004043a8 ENTRY=004043a8 SIZE=444
+
+undefined4 FUN_004043a8(int param_1,int param_2,int param_3)
+
+{
+  char cVar4;
+  int iVar1;
+  int iVar2;
+  char *__s;
+  char *pcVar3;
+  char *pcVar5;
+  int iVar6;
+  undefined4 uVar7;
+  int iVar8;
+  int iVar9;
+
+  iVar9 = *(int *)(*(int *)(param_1 + 0x1068) + 0x30);
+  if (*(int *)(iVar9 + 0x1050) == 0) {
+    return 0;
+  }
+  if (*(int *)(*(int *)(param_1 + 0x1068) + 0x34) != 0) {
+    return 0;
+  }
+  if (param_3 == 0) {
+    uVar7 = *(undefined4 *)(param_2 + 0xc);
+  }
+  else {
+    uVar7 = *(undefined4 *)(param_3 + 4);
+  }
+  cVar4 = *(char *)(param_1 + 0x12c4);
+  if (cVar4 == '\0') {
+    iVar2 = FUN_004042d4(*(undefined4 *)(param_2 + 0xc),0);
+    if (iVar2 != 0) goto LAB_00404470;
+    cVar4 = *(char *)(param_1 + 0x12c4);
+  }
+  if (cVar4 == '\0') {
+    return 0;
+  }
+  if (*(char *)(param_1 + 0x12c5) == '\0') {
+    return 0;
+  }
+  iVar2 = FUN_004042d4(uVar7,&PTR_s__webpages_login_html_0041b0ec);
+  if (iVar2 == 0) {
+    return 0;
+  }
+LAB_00404470:
+  iVar2 = 1;
+  iVar8 = param_2;
+  while( true ) {
+    iVar6 = iVar2;
+    if (iVar6 == 0x41) {
+      return 0;
+    }
+    if (*(char **)(iVar8 + 0x10) == (char *)0x0) break;
+    iVar1 = strcasecmp(*(char **)(iVar8 + 0x10),"Host");
+    iVar8 = iVar8 + 8;
+    iVar2 = iVar6 + 2;
+    if (iVar1 == 0) {
+      __s = strdup(*(char **)(param_2 + (iVar6 + 4) * 4));
+      if (__s == (char *)0x0) {
+        return 0;
+      }
+      pcVar3 = strchr(__s,0x3a);
+      if (pcVar3 != (char *)0x0) {
+        *pcVar3 = '\0';
+      }
+      if (*(char *)(param_1 + 0x12c4) == '\0') {
+        pcVar5 = "HTTP/1.1 302 Found\r\nLocation: https://%s:%d%s\r\nConnection: close\r\n\r\n";
+        pcVar3 = *(char **)(*(int *)(iVar9 + 0x107c) + 0x14);
+      }
+      else {
+        pcVar3 = "/webpages/login.html";
+        pcVar5 = "HTTP/1.1 302 Found\r\nLocation: https://%s%s\r\nConnection: close\r\n\r\n";
+      }
+      uh_http_sendf(param_1,0,pcVar5,__s,pcVar3);
+      free(__s);
+      return 1;
+    }
+  }
+  return 0;
+}
+
+
+
+===== TARGET 4044a0 =====
+FUNCTION=FUN_004043a8 ENTRY=004043a8 SIZE=444
+
+undefined4 FUN_004043a8(int param_1,int param_2,int param_3)
+
+{
+  char cVar4;
+  int iVar1;
+  int iVar2;
+  char *__s;
+  char *pcVar3;
+  char *pcVar5;
+  int iVar6;
+  undefined4 uVar7;
+  int iVar8;
+  int iVar9;
+
+  iVar9 = *(int *)(*(int *)(param_1 + 0x1068) + 0x30);
+  if (*(int *)(iVar9 + 0x1050) == 0) {
+    return 0;
+  }
+  if (*(int *)(*(int *)(param_1 + 0x1068) + 0x34) != 0) {
+    return 0;
+  }
+  if (param_3 == 0) {
+    uVar7 = *(undefined4 *)(param_2 + 0xc);
+  }
+  else {
+    uVar7 = *(undefined4 *)(param_3 + 4);
+  }
+  cVar4 = *(char *)(param_1 + 0x12c4);
+  if (cVar4 == '\0') {
+    iVar2 = FUN_004042d4(*(undefined4 *)(param_2 + 0xc),0);
+    if (iVar2 != 0) goto LAB_00404470;
+    cVar4 = *(char *)(param_1 + 0x12c4);
+  }
+  if (cVar4 == '\0') {
+    return 0;
+  }
+  if (*(char *)(param_1 + 0x12c5) == '\0') {
+    return 0;
+  }
+  iVar2 = FUN_004042d4(uVar7,&PTR_s__webpages_login_html_0041b0ec);
+  if (iVar2 == 0) {
+    return 0;
+  }
+LAB_00404470:
+  iVar2 = 1;
+  iVar8 = param_2;
+  while( true ) {
+    iVar6 = iVar2;
+    if (iVar6 == 0x41) {
+      return 0;
+    }
+    if (*(char **)(iVar8 + 0x10) == (char *)0x0) break;
+    iVar1 = strcasecmp(*(char **)(iVar8 + 0x10),"Host");
+    iVar8 = iVar8 + 8;
+    iVar2 = iVar6 + 2;
+    if (iVar1 == 0) {
+      __s = strdup(*(char **)(param_2 + (iVar6 + 4) * 4));
+      if (__s == (char *)0x0) {
+        return 0;
+      }
+      pcVar3 = strchr(__s,0x3a);
+      if (pcVar3 != (char *)0x0) {
+        *pcVar3 = '\0';
+      }
+      if (*(char *)(param_1 + 0x12c4) == '\0') {
+        pcVar5 = "HTTP/1.1 302 Found\r\nLocation: https://%s:%d%s\r\nConnection: close\r\n\r\n";
+        pcVar3 = *(char **)(*(int *)(iVar9 + 0x107c) + 0x14);
+      }
+      else {
+        pcVar3 = "/webpages/login.html";
+        pcVar5 = "HTTP/1.1 302 Found\r\nLocation: https://%s%s\r\nConnection: close\r\n\r\n";
+      }
+      uh_http_sendf(param_1,0,pcVar5,__s,pcVar3);
+      free(__s);
+      return 1;
+    }
+  }
+  return 0;
+}

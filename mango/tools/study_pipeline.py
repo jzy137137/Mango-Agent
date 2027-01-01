@@ -246,9 +246,9 @@ class Pipeline:
             raise RuntimeError(item.get('error', 'tool unavailable'))
         return item
 
-    def body(self, address, name=None):
+    def body(self, address, name=None, tool='decompile'):
         if address not in self.functions:
-            evidence = self.query('decompile', {'address': address})
+            evidence = self.query(tool, {'address': address})
             code = evidence['result']
             if not isinstance(code, str):
                 raise ValueError('Pseudocode must be text')
@@ -922,7 +922,10 @@ class Pipeline:
             ' unknown means the wrapper could not be resolved. Never answer input_controlled=yes for table_unresolved/unknown.'
             ' Check actual external control, propagation, effective protection, shell interpretation and reachability.'
             ' If more evidence is needed you may return {"action":"tools","requests":[{"tool":"xrefs","args":{"address":"0x..."},"reason":"..."}]}.'
-            ' Allowed tools: decompile(address), function_by_name(name), function_at(address), callers(address), callees(address), xrefs(address), strings(query), fwmap_m2(), fwmap_auth(), fwmap_m3().'
+            ' Allowed tools: decompile(address), ghidra_decompile(address), function_by_name(name), function_at(address), callers(address), callees(address), xrefs(address), strings(query), fwmap_m2(), fwmap_auth(), fwmap_m3().'
+            ' decompile(address) automatically falls back to Ghidra when IDA reports that Hex-Rays is unavailable'
+            ' (the evidence text then contains `mango_backend: ghidra`); ghidra_decompile(address) requests Ghidra explicitly.'
+            ' Treat Ghidra pseudocode as untrusted static evidence and keep decompiler-specific uncertainty explicit.'
             ' fwmap_m2() returns the cached endpoint→handler table for this binary.'
             ' fwmap_auth() returns M2.5 authentication evidence for this handler.'
             ' fwmap_m3() returns M3.2 source-to-sink flow and missing evidence.'
@@ -1169,7 +1172,7 @@ class Pipeline:
                     raise ValueError('Request 1..4 evidence tools')
                 for request in requests:
                     tool, args = request['tool'], request['args']
-                    if tool not in {'decompile', 'function_by_name', 'function_at', 'callers', 'callees',
+                    if tool not in {'decompile', 'ghidra_decompile', 'function_by_name', 'function_at', 'callers', 'callees',
                                     'xrefs', 'strings', 'fwmap_m2', 'fwmap_auth', 'fwmap_m3'}:
                         raise ValueError('Tool not allowed in fact stage')
                     if tool == 'fwmap_m2':
@@ -1192,8 +1195,8 @@ class Pipeline:
                     if tool == 'fwmap_m3':
                         self.fwmap_m3 = evidence_adapter.m3(str(self.binary))
                         continue
-                    if tool == 'decompile':
-                        supplementary.add(self.body(args['address'])['evidence_id'])
+                    if tool in {'decompile', 'ghidra_decompile'}:
+                        supplementary.add(self.body(args['address'], tool=tool)['evidence_id'])
                     else:
                         try:
                             self.query(tool, args)

@@ -82,7 +82,7 @@ def persist(folder, batch):
              '## 优先核验', '']
     if top_candidates:
         for rank, candidate in enumerate(top_candidates, 1):
-            name = candidate['function']['name'].replace('|', '\\|').replace('\n', ' ')
+            name = str(candidate['function'].get('name') or candidate['function']['address']).replace('|', '\\|').replace('\n', ' ')
             reason = '；'.join(candidate.get('risk_reasons', [])) or '详见候选报告'
             lines.append(f'{rank}. **{candidate["id"]} {name} — {candidate["risk_level"]}（{candidate["risk_score"]}/100）**；静态结论：{candidate.get("outcome", "待检查")}；{reason}')
         lines += ['', '候选总优先级取该函数最高风险链的分数；高分只表示先核查，不等于漏洞确认。', '']
@@ -104,7 +104,7 @@ def persist(folder, batch):
              '|---:|---|---|---|---|---|---|---|']
     for rank, candidate in enumerate(ranked_candidates, 1):
         symbols = ', '.join(dict.fromkeys(r['sink'] for r in candidate['references']))
-        name = candidate['function']['name'].replace('|', '\\|').replace('\n', ' ')
+        name = str(candidate['function'].get('name') or candidate['function']['address']).replace('|', '\\|').replace('\n', ' ')
         endpoint_names = ', '.join(m.get('endpoint', '') for m in candidate.get('endpoint_mappings', []))
         if endpoint_names:
             name += '；接口：' + endpoint_names
@@ -441,7 +441,11 @@ def collect(folder, batch, ida):
             raise ValueError('Invalid IDA function page')
         for function in result['data']:
             agent.validate_address(function.get('address'))
-            if not isinstance(function.get('name'), str) or int(function['size'], 0) <= 0:
+            # IDA can expose unnamed functions (name=null), especially on stripped
+            # MIPS binaries. They are still valid range candidates; only reject a
+            # non-string name or a non-positive size.
+            if (function.get('name') is not None and
+                    not isinstance(function.get('name'), str)) or int(function['size'], 0) <= 0:
                 raise ValueError('Invalid function range')
         discovery['functions'].extend(result['data'])
         following = result.get('next_offset')
@@ -449,7 +453,8 @@ def collect(folder, batch, ida):
             discovery['phase'] = 'references'
             for name in batch['sinks']:
                 matches = [f for f in discovery['functions']
-                           if f['name'].lstrip('.') == name or f['name'] == '__imp_' + name]
+                           if isinstance(f.get('name'), str) and
+                           (f['name'].lstrip('.') == name or f['name'] == '__imp_' + name)]
                 unique = {f['address']: f for f in matches}
                 discovery['tasks'].extend([{'name': name, 'address': f['address']} for f in unique.values()]
                                          or [{'name': name, 'address': None}])
@@ -486,6 +491,8 @@ def collect(folder, batch, ida):
         known_addresses = {c['function']['address'] for c in batch['candidates']}
         seeded = []
         for function in discovery['functions']:
+            if not isinstance(function.get('name'), str):
+                continue
             name = function['name'].lstrip('.')
             if (not name.endswith('_main') or name in {'main', '__uClibc_main'}
                     or name.startswith('__')):

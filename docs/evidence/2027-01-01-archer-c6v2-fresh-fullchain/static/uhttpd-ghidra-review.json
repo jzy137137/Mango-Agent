@@ -1,0 +1,109 @@
+{
+  "schema": "mango-ghidra-uhttpd-review/1",
+  "binary": "uhttpd (Archer C6 V2 1.2.1 rootfs /usr/sbin/uhttpd)",
+  "sha256": "4737ee6408fa269795008309db87035ce03cd99577098cf0f99fbe12ee20be58",
+  "ida_hexrays_status": "blocked: Hex-Rays MIPS decompiler unavailable (init_hexrays_plugin()=False)",
+  "ghidra": {
+    "version": "12.2 PUBLIC",
+    "language": "MIPS:BE:32:default",
+    "headless_project": "runs/archer-c6v2-20270101/ghidra-project/archer-uhttpd",
+    "decompiled_addresses": [
+      "0x4026b0",
+      "0x408568",
+      "0x406ec0",
+      "0x40465c",
+      "0x4042d4",
+      "0x404564",
+      "0x406fa8",
+      "0x40780c",
+      "0x405424",
+      "0x4043a8"
+    ],
+    "evidence": "static/uhttpd-ghidra-decomp.txt"
+  },
+  "candidate_review": [
+    {
+      "id": "C0001",
+      "address": "0x4026b0",
+      "ida_name": "_ftext",
+      "ghidra_name": "main",
+      "status": "contradicted_command_injection",
+      "evidence": [
+        "ELF _ftext symbol resolves to main/startup, not a request handler.",
+        "system at 0x402908 receives the constant string \"echo [LEO]uhttpd start >/dev/console\"; no request-derived argument."
+      ]
+    },
+    {
+      "id": "C0002",
+      "address": "0x40465c",
+      "ida_name": "sub_40465C",
+      "ghidra_name": "FUN_0040465c",
+      "status": "contradicted_command_injection",
+      "evidence": [
+        "Dispatcher builds a command with sprintf and calls system at 0x4046bc.",
+        "Command template: ubus call client_mgmt get {\"request_type\":0} | grep -A 4 '\"%s\"' |grep '\"GUEST\"'.",
+        "The %s value is sa_straddr(client+0x12a4); sa_straddr at 0x40629c calls inet_ntop and returns a numeric peer IP, not a request header/field.",
+        "No request-controlled parameter reaches the shell command."
+      ]
+    },
+    {
+      "id": "C0003",
+      "address": "0x408568",
+      "ida_name": "uh_cgi_request",
+      "ghidra_name": "uh_cgi_request",
+      "status": "contradicted_command_injection",
+      "evidence": [
+        "CGI execution uses execl at 0x408b34/0x408d28, not a shell.",
+        "Request headers/URI/query are exported through setenv; script/interpreter paths come from path lookup/configuration.",
+        "Dispatcher performs uh_auth_check before the CGI dispatch path."
+      ]
+    },
+    {
+      "id": "C0004",
+      "address": "0x406ec0",
+      "ida_name": "uh_check_gzip_file_exist",
+      "ghidra_name": "uh_check_gzip_file_exist",
+      "status": "confirmed_stack_overflow_conditional_reachability",
+      "evidence": [
+        "Ghidra shows char acStack_120[128] and strcpy(acStack_120,param_1) followed by strcat(\".gz\").",
+        "Disassembly places buffer at sp+0x18, stat structure at sp+0x98, saved s0/ra at sp+0x130/0x134; a path longer than the 128-byte buffer corrupts adjacent stack data, and longer than ~284 bytes reaches saved return address.",
+        "uh_path_lookup calls this helper at 0x4075ac when the request has Accept-Encoding containing gzip and a normalized path under /www/webpages/ containing .html/.css/.js.",
+        "Dynamic lab test: existing 324-character nested path under /www/webpages/: plain GET -> HTTP 200; same path with Accept-Encoding: gzip -> RemoteDisconnected; immediate follow-up -> ConnectionRefused, i.e. uhttpd terminated.",
+        "Flat 315/615/1015-character non-existent paths returned HTTP 404 and did not crash (path lookup did not reach the existing-file branch).",
+        "Stock rootfs longest path under www/webpages is 75 bytes; no stock path exceeds the 128-byte buffer. Creating an existing >284-byte path is required for the demonstrated return-address overwrite, so default remote exploitability is not proven."
+      ]
+    },
+    {
+      "id": "C0005",
+      "address": "0x4042d4",
+      "ida_name": "sub_4042D4",
+      "ghidra_name": "FUN_004042d4",
+      "status": "contradicted_command_injection",
+      "evidence": [
+        "Only sprintf into a 128-byte stack buffer using format strings from a static table and a fixed argument; request path is only compared with strstr.",
+        "No shell sink and no request-controlled format string."
+      ]
+    },
+    {
+      "id": "C0006",
+      "address": "0x404564",
+      "ida_name": "sub_404564",
+      "ghidra_name": "FUN_00404564",
+      "status": "contradicted_command_injection",
+      "evidence": [
+        "HTTPS-blocking helper formats a fixed path with sprintf and sends an HTTP response; no shell sink."
+      ]
+    }
+  ],
+  "dynamic_test": {
+    "schema": "mango-archer-uhttpd-bof-existing/1",
+    "artifact": "dynamic/uhttpd-bof-longpath.json",
+    "adapter_status": "accepted",
+    "prepared_path_len": 324,
+    "plain_get": "HTTP 200 (body 3 bytes)",
+    "gzip_get": "RemoteDisconnected: Remote end closed connection without response",
+    "followup": "ConnectionRefusedError: [Errno 111] Connection refused",
+    "verdict": "dynamic_crash_under_lab_prepared_existing_long_path",
+    "reachability_note": "Stock webroot has no path >128 bytes (max 75); not proven exploitable against stock filesystem without another way to create a long existing path."
+  }
+}

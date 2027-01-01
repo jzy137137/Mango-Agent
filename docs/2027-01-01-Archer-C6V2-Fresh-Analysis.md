@@ -55,7 +55,17 @@
 Hex-Rays decompiler is not available
 ```
 
-当前 IDA 安装缺少可用的 MIPS Hex-Rays decompiler：插件 `hexmips.dll` 存在，但以 `mipsb` 加载后 `ida_hexrays.init_hexrays_plugin()` 返回 `False`，无法完成 MIPS BE `uhttpd` 的 decompile Study。此 ELF 的完整 Study 尚未完成，不能声称已完成全量 ELF 动态队列。
+当前 IDA 安装缺少可用的 MIPS Hex-Rays decompiler：插件 `hexmips.dll` 存在，但以 `mipsb` 加载后 `ida_hexrays.init_hexrays_plugin()` 返回 `False`，IDA Study 本身仍未完成，不能声称已完成全部 IDA Study 调用。
+
+本轮增加了本地 **Ghidra 12.2 headless** 替代路径（MIPS BE，`MIPS:BE:32:default`），成功对 `uhttpd` 反编译并复核 6 个候选及辅助函数（`uh_path_lookup`、`uh_auth_check`、`uh_file_request` 等）：
+
+- C0001 `_ftext` 实际解析为 `main`/启动函数，`system` 调用参数是常量 `"echo [LEO]uhttpd start >/dev/console"`，无请求输入；
+- C0002 `sub_40465C` 是请求 dispatcher：`system` 命令模板为 `ubus call client_mgmt get ... | grep ... "%s"`，其中 `%s` 来自 `sa_straddr(client+0x12a4)`；`sa_straddr` 在 `0x40629c` 调用 `inet_ntop` 返回数值 IP，不来自请求字段，未发现命令注入；
+- C0003 `uh_cgi_request` 使用 `execl` 启动 CGI，无 shell；请求头/URI 只进入环境变量；dispatcher 在 CGI 前调用 `uh_auth_check`；
+- C0004 `uh_check_gzip_file_exist` 使用 128 字节栈缓冲区并执行 `strcpy(acStack_120, param_1)` 后再 `strcat(".gz")`；`uh_path_lookup` 在 `Accept-Encoding` 含 `gzip`、路径位于 `/www/webpages/` 且含 `.html/.css/.js` 时于 `0x4075ac` 调用它，存在栈溢出候选（动态验证见 §5.5）；
+- C0005 `sub_4042D4` 与 C0006 `sub_404564` 的 `sprintf` 只用静态格式串/静态表项，无 shell sink，未发现请求可控格式串。
+
+证据：[uhttpd-ghidra-review.json](evidence/2027-01-01-archer-c6v2-fresh-fullchain/static/uhttpd-ghidra-review.json)、[uhttpd-ghidra-decomp.txt](evidence/2027-01-01-archer-c6v2-fresh-fullchain/static/uhttpd-ghidra-decomp.txt)。
 
 证据：[uhttpd-study-failure.json](evidence/2027-01-01-archer-c6v2-fresh-fullchain/static/uhttpd-study-failure.json)。
 
@@ -156,18 +166,34 @@ POST /admin/diag?form=diag
 
 静态上下文显示 `download_url` 来自 `upgrade_info` 文件/配置（`get upgrade_info` → `download_url` → `online` → `popen`），不是直接 HTTP 请求字段；`test_cloud_connection` 附近的字段没有直接绑定到请求参数。该候选保留为静态候选，未做 authenticated 动态验证（缺少 request-controlled URL 的证据）。
 
+### 5.5 `uhttpd` gzip 路径栈溢出候选动态测试
+
+基于 Ghidra 对 `uh_check_gzip_file_exist` 的复核，在干净 rootfs 的 `/www/webpages/` 下预置了一个 **324 字符** 的嵌套路径文件（每级目录名不超过 60 字节，以避免单个路径分量超过 255 字节）：
+
+- 不带 `Accept-Encoding` 的 GET：HTTP 200，body 长度 3；
+- 携带 `Accept-Encoding: gzip` 的同一 GET：连接异常关闭（`RemoteDisconnected`），随后 GET `/webpages/login.html` 返回 `ConnectionRefusedError`，说明 `uhttpd` 进程已崩溃；
+- 对照：不存在的 315/615/1015 字符平铺路径均返回 HTTP 404，未触发崩溃；
+- stock rootfs 中 `/www/webpages/` 下最长文件路径为 75 字节（不含 `/www` 前缀），未发现已有超长路径；因此该崩溃在 **lab 预置现有长路径** 条件下确认，对 stock 文件系统默认配置的远程可利用性尚未证明；也未验证是否存在通过其他功能创建长路径的途径。
+
+结论：`uh_check_gzip_file_exist` 为 **已确认栈溢出代码缺陷 + lab 条件下动态崩溃**，但 stock rootfs 可达性仍为 **未验证/条件性**，不将其直接声称为默认可远程利用漏洞。
+
+证据：[uhttpd-bof-longpath.json](evidence/2027-01-01-archer-c6v2-fresh-fullchain/dynamic/uhttpd-bof-longpath.json)、[uhttpd-bof-flatpath.json](evidence/2027-01-01-archer-c6v2-fresh-fullchain/dynamic/uhttpd-bof-flatpath.json)。
+
 ## 6. 当前结论与下一步
 
 ### 已确认
 
 - 成功将 TP-Link Archer C6 V2 1.2.1 作为 fresh 目标解包、建立 authenticated 动态会话，并验证了 `diag` 候选对该环境的注入测试为 **no_effect**；
+- `uhttpd` `uh_check_gzip_file_exist` 存在栈缓冲区溢出；在 lab 预置的 324 字符现有路径 + `Accept-Encoding: gzip` 条件下动态确认 `uhttpd` 崩溃；stock rootfs 尚无超长路径，默认远程可达性未证明；
+- 增加通用 Ghidra headless 反编译后端：IDA Hex-Rays 不可用时 `decompile` 自动回退，提供 `ghidra_decompile(address)` 显式工具，并修复 batch discovery 对无名函数的误拒绝；新增回归测试。
 - `etc/config/accountmgnt` 中存在与设备登录密码加密公钥匹配的 **1024-bit 硬编码 RSA 私钥**；该私钥可解密对应公钥密文（静态/密码学验证，未在报告中记录密钥材料）；
 - 通用 LuaQ 树扫描器覆盖了 166 个编译 LuCI 文件，模型静态复核和动态认证链路均跑通；
 - 全量测试：**1011 tests OK（skipped=10）**。
 
 ### 尚未完成
 
-- `uhttpd` MIPS BE ELF 的 Study 被本机缺少 Hex-Rays MIPS decompiler 阻塞（已收集 6 个候选，尚未 Study）；
+- `uhttpd` MIPS BE ELF 的 IDA Study 被本机缺少 Hex-Rays MIPS decompiler 阻塞（已收集 6 个候选；已用 Ghidra 反编译复核，但 IDA Study 未完成）；
+- `uhttpd` 的 Ghidra 反编译静态复核已完成，但 IDA Study 本身仍被 Hex-Rays 阻塞；`uh_check_gzip_file_exist` 仅在 lab 预置超长现有路径下确认崩溃，stock 可达性未验证；
 - L032 `access_control` 的 authenticated write 路径仍受 `client_mgmt`/ARP 运行时状态或请求字段不完整阻塞；即使补种 network/sysmode 配置并启动 `netifd`/`client_mgmt`/`sysmond`，`client_mgmt.get_ARP` 仍超时、insert/remove 仍 HTTP 500；
 - L042 `cloud_account` 未动态测试；
 - 目前没有正向 RCE/命令注入证据；不能声称 Archer C6 V2 只有硬编码密钥问题，也不能声称其余 LuaQ 候选已排除；

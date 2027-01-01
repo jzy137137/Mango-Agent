@@ -118,6 +118,13 @@ class TestBatch(unittest.TestCase):
         self.assertEqual(candidate['references'], [])
         self.assertTrue(any('*_main' in note for note in batch['discovery']['notes']))
 
+    def test_unnamed_functions_are_valid_discovery_entries(self):
+        self.ida.functions.append({'address': '0x2410', 'name': None, 'size': '0x10'})
+        folder, batch = self.prepare()
+        self.run_batch(folder, batch, collect_only=True)
+        self.assertEqual(batch['counts']['discovered'], 3)
+        self.assertTrue(any(f['address'] == '0x2410' for f in batch['discovery']['functions']))
+
     def test_quota_resume_and_report_keep_unchecked_candidates(self):
         folder, batch = self.prepare()
         self.run_batch(folder, batch)
