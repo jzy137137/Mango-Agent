@@ -61,8 +61,13 @@ def persist(folder, batch):
         agent.save_json(folder / 'discovery' / (evidence['id'] + '.json'), evidence)
     priority_counts = {level: sum(c.get('risk_level', 'unassessed') == level for c in batch['candidates'])
                        for level in ('high', 'medium', 'low', 'unassessed')}
-    ranked_candidates = sorted(batch['candidates'], key=lambda c: (
-        -c.get('risk_score', 0), c.get('function', {}).get('name', '')))
+    def _rank_key(candidate):
+        function = candidate.get('function') or {}
+        name = function.get('name')
+        return (-(candidate.get('risk_score') or 0),
+                name if isinstance(name, str) else '', function.get('address', ''))
+
+    ranked_candidates = sorted(batch['candidates'], key=_rank_key)
     top_candidates = [c for c in ranked_candidates if c.get('risk_score') is not None][:3]
     report = {'status': batch['status'], 'counts': batch['counts'],
               'binary_sha256': batch['binary_sha256'], 'task': batch['task'],
@@ -219,7 +224,7 @@ def discover_endpoint_mappings(folder, batch, ida):
         return
     from mango.analysis import endpoint_analysis
     functions = batch['discovery']['functions']
-    by_name = {f['name']: f for f in functions}
+    by_name = {f['name']: f for f in functions if isinstance(f.get('name'), str)}
     mappings, gaps, notes = [], [], []
     for symbol in endpoint_analysis.REGISTRATIONS:
         target = by_name.get(symbol)
@@ -405,11 +410,13 @@ def add_references(batch, task, evidence):
         if index < 0 or address >= ranges[index][0] + ranges[index][1]:
             continue  # GOT/data references without an observed containing function are not executable candidates.
         function = ranges[index][2]
-        function_name = function['name'].lstrip('.')
+        raw_name = function.get('name')
+        function_name = raw_name.lstrip('.') if isinstance(raw_name, str) else ''
+        name_text = raw_name if isinstance(raw_name, str) else ''
         is_short = ranges[index][1] <= 0x40
-        is_named_thunk = (function['name'].startswith('.') or function_name == task['name']
-                          or function['name'].startswith('__imp_')
-                          or function['name'].lower().startswith(('plt_', 'j_')))
+        is_named_thunk = (name_text.startswith('.') or function_name == task['name']
+                          or name_text.startswith('__imp_')
+                          or name_text.lower().startswith(('plt_', 'j_')))
         same_as_sink = _same_address(function['address'], task.get('address'))
         if is_short and (is_named_thunk or same_as_sink):
             # An xref to a second import/PLT entry can land inside the first named thunk.

@@ -125,6 +125,27 @@ class TestBatch(unittest.TestCase):
         self.assertEqual(batch['counts']['discovered'], 3)
         self.assertTrue(any(f['address'] == '0x2410' for f in batch['discovery']['functions']))
 
+    def test_sink_reference_inside_unnamed_function_is_kept_as_candidate(self):
+        class UnnamedRefIDA(FakeIDA):
+            def execute(self, tool, args):
+                if tool == 'xrefs':
+                    if args['address'] == '0x1000':
+                        return [{'address': '0x2010', 'type': 'code',
+                                 'function': {'address': '0x2010', 'name': 'SYNTHETIC_A'}},
+                                {'address': '0x2304', 'type': 'code',
+                                 'function': {'address': '0x2304', 'name': None}}]
+                    return []
+                return super().execute(tool, args)
+
+        self.ida = UnnamedRefIDA(self.sha)
+        self.ida.functions.append({'address': '0x2300', 'name': None, 'size': '0x40'})
+        folder, batch = self.prepare()
+        self.run_batch(folder, batch, collect_only=True)
+        unnamed = next(c for c in batch['candidates']
+                       if c['function']['address'] == '0x2300')
+        self.assertIsNone(unnamed['function']['name'])
+        self.assertEqual(unnamed['references'][0]['sink'], 'system')
+
     def test_quota_resume_and_report_keep_unchecked_candidates(self):
         folder, batch = self.prepare()
         self.run_batch(folder, batch)
