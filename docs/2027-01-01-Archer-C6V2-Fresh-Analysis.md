@@ -55,7 +55,7 @@
 Hex-Rays decompiler is not available
 ```
 
-当前 IDA 安装缺少 MIPS Hex-Rays decompiler，无法完成 MIPS BE `uhttpd` 的 decompile Study。此 ELF 的完整 Study 尚未完成，不能声称已完成全量 ELF 动态队列。
+当前 IDA 安装缺少可用的 MIPS Hex-Rays decompiler：插件 `hexmips.dll` 存在，但以 `mipsb` 加载后 `ida_hexrays.init_hexrays_plugin()` 返回 `False`，无法完成 MIPS BE `uhttpd` 的 decompile Study。此 ELF 的完整 Study 尚未完成，不能声称已完成全量 ELF 动态队列。
 
 证据：[uhttpd-study-failure.json](evidence/2027-01-01-archer-c6v2-fresh-fullchain/static/uhttpd-study-failure.json)。
 
@@ -152,7 +152,7 @@ POST /admin/diag?form=diag
 
 ### 5.4 L042 `cloud_account`
 
-尚未做 authenticated callback 动态验证；静态证据只有 `curl` 命令模板与字段邻近，缺少 request-controlled URL 的直接证据。本项保留为静态候选/未验证。
+静态上下文显示 `download_url` 来自 `upgrade_info` 文件/配置（`get upgrade_info` → `download_url` → `online` → `popen`），不是直接 HTTP 请求字段；`test_cloud_connection` 附近的字段没有直接绑定到请求参数。该候选保留为静态候选，未做 authenticated 动态验证（缺少 request-controlled URL 的证据）。
 
 ## 6. 当前结论与下一步
 
