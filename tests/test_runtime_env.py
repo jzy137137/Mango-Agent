@@ -73,6 +73,51 @@ class TestRuntimeEnv(unittest.TestCase):
                 "/does/not/exist"), [])
             run.assert_not_called()
 
+    def test_device_mounts_include_console_when_requested(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "dev").mkdir()
+            real_exists = Path.exists
+
+            def fake_exists(self):
+                if str(self).replace("\\", "/") == "/dev/console":
+                    return True
+                return real_exists(self)
+
+            with mock.patch.object(runtime_env, "_mount_capable",
+                                   return_value=True), \
+                    mock.patch.object(runtime_env.os.path, "ismount",
+                                      return_value=False), \
+                    mock.patch.object(Path, "exists", fake_exists), \
+                    mock.patch.object(runtime_env, "_run",
+                                      return_value=mock.Mock(returncode=0)) as run:
+                mounted = runtime_env.ensure_device_mounts(
+                    root, devices=("console",), log=lambda *a: None)
+            self.assertEqual(mounted, ["console"])
+            self.assertTrue((root / "dev/console").is_file())
+            self.assertEqual(run.call_args.args[0],
+                             ["mount", "--bind", str(Path("/dev/console")),
+                              str(root / "dev/console")])
+
+    def test_release_device_mounts_unmounts_only_mounted_targets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "dev").mkdir()
+            (root / "dev/console").write_text("", encoding="utf-8")
+            with mock.patch.object(runtime_env, "_mount_capable",
+                                   return_value=True), \
+                    mock.patch.object(runtime_env.shutil, "which",
+                                      return_value="/bin/umount"), \
+                    mock.patch.object(runtime_env.os.path, "ismount",
+                                      side_effect=lambda p: Path(p).name == "console"), \
+                    mock.patch.object(runtime_env, "_run",
+                                      return_value=mock.Mock(returncode=0)) as run:
+                released = runtime_env.release_device_mounts(
+                    root, devices=("console",), log=lambda *a: None)
+            self.assertEqual(released, ["console"])
+            self.assertEqual(run.call_args.args[0][0:2],
+                             ["umount", "-l"])
+
     def test_release_proc_mounts_unmounts_only_mounted_targets(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

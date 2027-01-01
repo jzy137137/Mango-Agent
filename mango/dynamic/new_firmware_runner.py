@@ -48,6 +48,11 @@ def _cleanup_rootfs_mounts(rootfs) -> None:
     for rel in ("proc", "sys"):
         subprocess.run(["umount", "-l", str(root / rel)],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        from mango.dynamic import runtime_env
+        runtime_env.release_device_mounts(root, log=lambda *a: None)
+    except Exception:                                      # noqa: BLE001
+        pass
 
 
 def _terminate_rootfs_processes(rootfs) -> list[int]:

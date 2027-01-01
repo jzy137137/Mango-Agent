@@ -44,6 +44,32 @@ class TestMultiScanner(unittest.TestCase):
             self.assertEqual(lua["candidates"][0]["sink"], "os.execute")
             self.assertTrue(out.is_file())
 
+    def test_optional_luaq_class_reports_rpc_candidates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rpc = root / "usr" / "lib" / "oui-httpd" / "rpc"
+            rpc.mkdir(parents=True)
+            source = b"@./files/rpc/demo.lua\0"
+            strings = ["require", "get_status", "update_langs", "io",
+                       "hour", "min", "week", "enable", "langs", "list",
+                       "os", "execute"]
+            data = (b"\x1bLuaQ\x00\x01\x04\x04\x04\x08\x04"
+                    + len(source).to_bytes(4, "little") + source
+                    + b"\x00".join(item.encode("ascii") for item in strings))
+            (rpc / "demo").write_bytes(data)
+            binary = root / "bin" / "nginx"
+            binary.parent.mkdir(parents=True)
+            binary.write_bytes(b"\x7fELF")
+            out = root / "multi-scan.json"
+            result = multi_scanner.scan({}, binary, root, out,
+                                        classes=["luaq"])
+            luaq = result["results"]["luaq-rpc"]
+            self.assertEqual(luaq["class"], "luaq-rpc")
+            self.assertEqual(luaq["files_seen"], 1)
+            self.assertEqual(luaq["candidate_count"], 1)
+            self.assertEqual(luaq["candidates"][0]["method"], "update_langs")
+            self.assertTrue((root / "multi-scan_luaq.json").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

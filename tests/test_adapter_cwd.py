@@ -53,6 +53,17 @@ class TestAdapterStartProcessCwd(unittest.TestCase):
         self.assertEqual(cmd[:2], ["chroot", str(self.root)])
         self.assertNotIn("preexec_fn", pop.call_args.kwargs)
 
+    def test_start_process_with_cwd_without_qemu_uses_host_loader(self):
+        (self.root / "qemu-mips-static").unlink()
+        with patch("mango.dynamic.adapter_executor.subprocess.Popen",
+                   return_value=_FakeProc()) as pop, \
+             patch("mango.dynamic.adapter_executor.time.sleep"):
+            res = self.exe.step_start_process({"argv": ["/sbin/httpd"],
+                                               "cwd": "/www"})
+        self.assertTrue(res["ok"])
+        self.assertEqual(pop.call_args.args[0], ["/sbin/httpd"])
+        self.assertIn("preexec_fn", pop.call_args.kwargs)
+
     def test_preflight_reports_missing_cwd(self):
         adapter = {"actions": [{"name": "a", "steps": [{
             "kind": "start_process",

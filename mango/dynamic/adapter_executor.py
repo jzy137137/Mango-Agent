@@ -484,7 +484,10 @@ class AdapterExecutor:
         except Exception:
             pass
         if qemu is None:
-            raise AdapterStepError("qemu-*-static missing in rootfs")
+            # Some rehosting hosts register binfmt_misc and can run foreign
+            # binaries directly inside chroot.  Do not require a qemu binary
+            # to be copied into every rootfs; fall back to the host loader.
+            return ["chroot", str(self.root), *argv]
         return ["chroot", str(self.root), "/" + qemu.name, *argv]
 
     def step_chroot_exec(self, args):
@@ -519,10 +522,9 @@ class AdapterExecutor:
                   "start_new_session": True, "env": env}
         if host_cwd is not None:
             qemu_files = sorted(self.root.glob("qemu-*-static"))
-            if not qemu_files:
-                raise AdapterStepError("qemu-*-static missing in rootfs")
             inside_cwd = "/" + host_cwd.relative_to(self.root).as_posix()
-            cmd = ["/" + qemu_files[0].name, *argv]
+            cmd = (["/" + qemu_files[0].name, *argv] if qemu_files
+                   else list(argv))
 
             def _enter_chroot_and_cwd():
                 os.chroot(str(self.root))

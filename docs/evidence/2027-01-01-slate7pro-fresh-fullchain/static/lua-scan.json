@@ -1,0 +1,1188 @@
+{
+  "schema": "mango-lua-script-scan/1",
+  "root": "firmware\\slate7pro-static\\squashfs-root",
+  "files_seen": 176,
+  "candidate_count": 41,
+  "candidates": [
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 252,
+      "sink": "os.execute",
+      "function": {
+        "name": "exec_reboot",
+        "line": 251,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "formvalue",
+          "line": 248,
+          "text": "http.write_json(http.formvalue())"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"rm -f /tmp/mtk/wifi/reboot_required >/dev/null 2>&1\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/wifi/reboot"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 253,
+      "sink": "os.execute",
+      "function": {
+        "name": "exec_reboot",
+        "line": 251,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "formvalue",
+          "line": 248,
+          "text": "http.write_json(http.formvalue())"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"sync >/dev/null 2>&1\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/wifi/reboot"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 254,
+      "sink": "os.execute",
+      "function": {
+        "name": "exec_reboot",
+        "line": 251,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "formvalue",
+          "line": 248,
+          "text": "http.write_json(http.formvalue())"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"reboot >/dev/null 2>&1\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/wifi/reboot"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 1201,
+      "sink": "io.popen",
+      "function": {
+        "name": "getSsid",
+        "line": 1200,
+        "args": [
+          "ifname"
+        ]
+      },
+      "fields": [
+        {
+          "field": "__apply",
+          "line": 1190,
+          "text": "if http.formvalue(\"__apply\") then"
+        }
+      ],
+      "format": null,
+      "sink_text": "local fp = io.popen(\"hostapd_cli -i \"..ifname..\" status | grep ^ssid | cut -d = -f 2\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 1215,
+      "sink": "io.popen",
+      "function": {
+        "name": "getHostapdCfg",
+        "line": 1214,
+        "args": [
+          "ifname"
+        ]
+      },
+      "fields": [
+        {
+          "field": "__apply",
+          "line": 1190,
+          "text": "if http.formvalue(\"__apply\") then"
+        }
+      ],
+      "format": null,
+      "sink_text": "fp = io.popen(\"hostapd_cli -i\"..ifname..\" get_config\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 1818,
+      "sink": "os.execute",
+      "function": {
+        "name": "get_channel_list_not_support_region",
+        "line": 1811,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "mode",
+          "line": 1795,
+          "text": "local mode = http.formvalue(\"mode\")"
+        },
+        {
+          "field": "country_region",
+          "line": 1796,
+          "text": "local region = tonumber(http.formvalue(\"country_region\")) or 1"
+        },
+        {
+          "field": "main_ifname",
+          "line": 1812,
+          "text": "local main_ifname = http.formvalue(\"main_ifname\")"
+        },
+        {
+          "field": "country_code",
+          "line": 1813,
+          "text": "local country_code = http.formvalue(\"country_code\")"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"mwctl phy \"..phy..\" set country code=\"..country_code..\";\")",
+      "confidence": "review",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/wifi/get_channel_list_not_support_region"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2072,
+      "sink": "os.execute",
+      "function": {
+        "name": "enable_all_apcli",
+        "line": 2064,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "__8021x_wep",
+          "line": 2059,
+          "text": "mldgroup.encr = http.formvalue(\"__8021x_wep\") and \"WEP\" or \"NONE\""
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"ifconfig \"..apcli.vifname..\" up\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2073,
+      "sink": "os.execute",
+      "function": {
+        "name": "enable_all_apcli",
+        "line": 2064,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "__8021x_wep",
+          "line": 2059,
+          "text": "mldgroup.encr = http.formvalue(\"__8021x_wep\") and \"WEP\" or \"NONE\""
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci set wireless.\"..apcli.vifname..\".disabled=0\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2075,
+      "sink": "os.execute",
+      "function": {
+        "name": "enable_all_apcli",
+        "line": 2064,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "__8021x_wep",
+          "line": 2059,
+          "text": "mldgroup.encr = http.formvalue(\"__8021x_wep\") and \"WEP\" or \"NONE\""
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci commit wireless\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2201,
+      "sink": "os.execute",
+      "function": {
+        "name": "mld_del",
+        "line": 2198,
+        "args": [
+          "mld_name"
+        ]
+      },
+      "fields": [
+        {
+          "field": "__apply",
+          "line": 2185,
+          "text": "if http.formvalue(\"__apply\") then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"cp -f \"..path..\" \"..mtkwifi.__uci_applied_settings_path())",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/mld/mld_del"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2204,
+      "sink": "os.execute",
+      "function": {
+        "name": "mld_del",
+        "line": 2198,
+        "args": [
+          "mld_name"
+        ]
+      },
+      "fields": [
+        {
+          "field": "__apply",
+          "line": 2185,
+          "text": "if http.formvalue(\"__apply\") then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci delete wireless.\"..mld_name)",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/mld/mld_del"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2205,
+      "sink": "os.execute",
+      "function": {
+        "name": "mld_del",
+        "line": 2198,
+        "args": [
+          "mld_name"
+        ]
+      },
+      "fields": [
+        {
+          "field": "__apply",
+          "line": 2185,
+          "text": "if http.formvalue(\"__apply\") then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci commit\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/mld/mld_del"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2358,
+      "sink": "os.execute",
+      "function": {
+        "name": "apcli_cfg",
+        "line": 2339,
+        "args": [
+          "dev",
+          "vif"
+        ]
+      },
+      "fields": [
+        {
+          "field": "formvalue",
+          "line": 2345,
+          "text": "for k,v in pairs(http.formvalue()) do"
+        },
+        {
+          "field": "__apply",
+          "line": 2355,
+          "text": "if http.formvalue(\"__apply\") then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"ifconfig \"..vif..\" up\")",
+      "confidence": "review",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/wifi/apcli_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2536,
+      "sink": "os.execute",
+      "function": {
+        "name": "apply_power_boost_settings",
+        "line": 2491,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "formvalue",
+          "line": 2511,
+          "text": "for k,v in pairs(http.formvalue()) do"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"mwctl \"..vifname..\" set TxPowerBoostCtrl=0:\"..cfgs.PowerUpCckOfdm)",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/wifi/apply_power_boost_settings"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2675,
+      "sink": "os.execute",
+      "function": {
+        "name": "save_easymesh_driver_profile",
+        "line": 2642,
+        "args": [
+          "easymesh_cfgs"
+        ]
+      },
+      "fields": [
+        {
+          "field": "TriBand",
+          "line": 2652,
+          "text": "if http.formvalue(\"TriBand\") == \"1\" then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"datconf -f /etc/map/mapd_default.cfg set CentralizedSteering 0\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2679,
+      "sink": "os.execute",
+      "function": {
+        "name": "save_easymesh_driver_profile",
+        "line": 2642,
+        "args": [
+          "easymesh_cfgs"
+        ]
+      },
+      "fields": [
+        {
+          "field": "TriBand",
+          "line": 2659,
+          "text": "elseif http.formvalue(\"TriBand\") == \"2\" then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"datconf -f /etc/map/mapd_default.cfg set CentralizedSteering 1\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2716,
+      "sink": "os.execute",
+      "function": {
+        "name": "map_cfg",
+        "line": 2695,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "formvalue",
+          "line": 2701,
+          "text": "for k,v in pairs(http.formvalue()) do"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci delete dhcp.lan.ignore\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/map_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2717,
+      "sink": "os.execute",
+      "function": {
+        "name": "map_cfg",
+        "line": 2695,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "formvalue",
+          "line": 2701,
+          "text": "for k,v in pairs(http.formvalue()) do"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci commit\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/map_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2718,
+      "sink": "os.execute",
+      "function": {
+        "name": "map_cfg",
+        "line": 2695,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "formvalue",
+          "line": 2701,
+          "text": "for k,v in pairs(http.formvalue()) do"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"/etc/init.d/dnsmasq reload\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/map_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2729,
+      "sink": "os.execute",
+      "function": {
+        "name": "map_cfg",
+        "line": 2695,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "__apply",
+          "line": 2724,
+          "text": "if http.formvalue(\"__apply\") then"
+        },
+        {
+          "field": "DeviceRole",
+          "line": 2728,
+          "text": "if http.formvalue(\"DeviceRole\")==\"1\" then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci set mapd.dpp_cfg.allowed_role=2\")",
+      "confidence": "review",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/map_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2731,
+      "sink": "os.execute",
+      "function": {
+        "name": "map_cfg",
+        "line": 2695,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "__apply",
+          "line": 2724,
+          "text": "if http.formvalue(\"__apply\") then"
+        },
+        {
+          "field": "DeviceRole",
+          "line": 2728,
+          "text": "if http.formvalue(\"DeviceRole\")==\"1\" then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci set mapd.dpp_cfg.allowed_role=1\")",
+      "confidence": "review",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/map_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2733,
+      "sink": "os.execute",
+      "function": {
+        "name": "map_cfg",
+        "line": 2695,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "__apply",
+          "line": 2724,
+          "text": "if http.formvalue(\"__apply\") then"
+        },
+        {
+          "field": "DeviceRole",
+          "line": 2728,
+          "text": "if http.formvalue(\"DeviceRole\")==\"1\" then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci set mapd.dpp_cfg.allowed_role=0\")",
+      "confidence": "review",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/map_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2735,
+      "sink": "os.execute",
+      "function": {
+        "name": "map_cfg",
+        "line": 2695,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "__apply",
+          "line": 2724,
+          "text": "if http.formvalue(\"__apply\") then"
+        },
+        {
+          "field": "DeviceRole",
+          "line": 2728,
+          "text": "if http.formvalue(\"DeviceRole\")==\"1\" then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci commit\")",
+      "confidence": "review",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/map_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2748,
+      "sink": "os.execute",
+      "function": {
+        "name": "map_cfg",
+        "line": 2695,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "__apply",
+          "line": 2724,
+          "text": "if http.formvalue(\"__apply\") then"
+        },
+        {
+          "field": "DeviceRole",
+          "line": 2728,
+          "text": "if http.formvalue(\"DeviceRole\")==\"1\" then"
+        },
+        {
+          "field": "__ChangeDeviceRole",
+          "line": 2747,
+          "text": "if http.formvalue(\"__ChangeDeviceRole\")==\"changed\" then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"wappctrl ra0 dpp dpp_reset_dpp_config_file\")",
+      "confidence": "review",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/map_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2757,
+      "sink": "os.execute",
+      "function": {
+        "name": "exec_map_restart",
+        "line": 2755,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "DeviceRole",
+          "line": 2732,
+          "text": "elseif  http.formvalue(\"DeviceRole\")== \"0\" then"
+        },
+        {
+          "field": "__ChangeDeviceRole",
+          "line": 2747,
+          "text": "if http.formvalue(\"__ChangeDeviceRole\")==\"changed\" then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"/usr/bin/map_restart.sh\")",
+      "confidence": "review",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2771,
+      "sink": "os.execute",
+      "function": {
+        "name": "get_device_role",
+        "line": 2761,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "__ChangeDeviceRole",
+          "line": 2747,
+          "text": "if http.formvalue(\"__ChangeDeviceRole\")==\"changed\" then"
+        }
+      ],
+      "format": {
+        "line": 2764,
+        "text": "-- UI display connection information of ApCli interface on Wireless Overview web-page."
+      },
+      "sink_text": "os.execute(\"uci set wireless.\"..vifname..\".disabled=0\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/get_device_role"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 2772,
+      "sink": "os.execute",
+      "function": {
+        "name": "get_device_role",
+        "line": 2761,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "__ChangeDeviceRole",
+          "line": 2747,
+          "text": "if http.formvalue(\"__ChangeDeviceRole\")==\"changed\" then"
+        }
+      ],
+      "format": {
+        "line": 2764,
+        "text": "-- UI display connection information of ApCli interface on Wireless Overview web-page."
+      },
+      "sink_text": "os.execute(\"uci commit\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/get_device_role"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 3186,
+      "sink": "os.execute",
+      "function": {
+        "name": "easymesh_bss_cfg",
+        "line": 3168,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "formvalue",
+          "line": 3170,
+          "text": "for k,v in pairs(http.formvalue()) do"
+        },
+        {
+          "field": "__apply",
+          "line": 3178,
+          "text": "if http.formvalue(\"__apply\") or http.formvalue(\"__save\") then"
+        },
+        {
+          "field": "__save",
+          "line": 3178,
+          "text": "if http.formvalue(\"__apply\") or http.formvalue(\"__save\") then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci set mapd.\"..bssInfo['id']..\".pvid=N/A\")",
+      "confidence": "review",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/easymesh_bss_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 3187,
+      "sink": "os.execute",
+      "function": {
+        "name": "easymesh_bss_cfg",
+        "line": 3168,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "formvalue",
+          "line": 3170,
+          "text": "for k,v in pairs(http.formvalue()) do"
+        },
+        {
+          "field": "__apply",
+          "line": 3178,
+          "text": "if http.formvalue(\"__apply\") or http.formvalue(\"__save\") then"
+        },
+        {
+          "field": "__save",
+          "line": 3178,
+          "text": "if http.formvalue(\"__apply\") or http.formvalue(\"__save\") then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci set mapd.\"..bssInfo['id']..\".pcp=N/A\")",
+      "confidence": "review",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/easymesh_bss_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 3195,
+      "sink": "os.execute",
+      "function": {
+        "name": "easymesh_bss_cfg",
+        "line": 3168,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "formvalue",
+          "line": 3170,
+          "text": "for k,v in pairs(http.formvalue()) do"
+        },
+        {
+          "field": "__apply",
+          "line": 3178,
+          "text": "if http.formvalue(\"__apply\") or http.formvalue(\"__save\") then"
+        },
+        {
+          "field": "__save",
+          "line": 3178,
+          "text": "if http.formvalue(\"__apply\") or http.formvalue(\"__save\") then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci set mapd.\"..bssInfo['id']..\".pvid=N/A\")",
+      "confidence": "review",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/easymesh_bss_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 3196,
+      "sink": "os.execute",
+      "function": {
+        "name": "easymesh_bss_cfg",
+        "line": 3168,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "__apply",
+          "line": 3178,
+          "text": "if http.formvalue(\"__apply\") or http.formvalue(\"__save\") then"
+        },
+        {
+          "field": "__save",
+          "line": 3178,
+          "text": "if http.formvalue(\"__apply\") or http.formvalue(\"__save\") then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci set mapd.\"..bssInfo['id']..\".pcp=N/A\")",
+      "confidence": "review",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/easymesh_bss_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 3213,
+      "sink": "os.execute",
+      "function": {
+        "name": "easymesh_bss_cfg",
+        "line": 3168,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "__EDIT_ID",
+          "line": 3202,
+          "text": "update_easymesh_bss(http.formvalue('__EDIT_ID'), bssInfoInp, http.formvalue('__IS_EDIT'))"
+        },
+        {
+          "field": "__IS_EDIT",
+          "line": 3202,
+          "text": "update_easymesh_bss(http.formvalue('__EDIT_ID'), bssInfoInp, http.formvalue('__IS_EDIT'))"
+        },
+        {
+          "field": "__apply",
+          "line": 3206,
+          "text": "if http.formvalue(\"__apply\") then"
+        },
+        {
+          "field": "mld_reconfig",
+          "line": 3210,
+          "text": "elseif http.formvalue(\"mld_reconfig\") then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci set mapd.\"..id..\".mld_groupID=\"..bssInfoInp['mldGroupId'])",
+      "confidence": "review",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/easymesh_bss_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 3214,
+      "sink": "os.execute",
+      "function": {
+        "name": "easymesh_bss_cfg",
+        "line": 3168,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "__EDIT_ID",
+          "line": 3202,
+          "text": "update_easymesh_bss(http.formvalue('__EDIT_ID'), bssInfoInp, http.formvalue('__IS_EDIT'))"
+        },
+        {
+          "field": "__IS_EDIT",
+          "line": 3202,
+          "text": "update_easymesh_bss(http.formvalue('__EDIT_ID'), bssInfoInp, http.formvalue('__IS_EDIT'))"
+        },
+        {
+          "field": "__apply",
+          "line": 3206,
+          "text": "if http.formvalue(\"__apply\") then"
+        },
+        {
+          "field": "mld_reconfig",
+          "line": 3210,
+          "text": "elseif http.formvalue(\"mld_reconfig\") then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci commit\")",
+      "confidence": "review",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/easymesh_bss_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 3220,
+      "sink": "os.execute",
+      "function": {
+        "name": "easymesh_bss_cfg",
+        "line": 3168,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "__EDIT_ID",
+          "line": 3202,
+          "text": "update_easymesh_bss(http.formvalue('__EDIT_ID'), bssInfoInp, http.formvalue('__IS_EDIT'))"
+        },
+        {
+          "field": "__IS_EDIT",
+          "line": 3202,
+          "text": "update_easymesh_bss(http.formvalue('__EDIT_ID'), bssInfoInp, http.formvalue('__IS_EDIT'))"
+        },
+        {
+          "field": "__apply",
+          "line": 3206,
+          "text": "if http.formvalue(\"__apply\") then"
+        },
+        {
+          "field": "mld_reconfig",
+          "line": 3210,
+          "text": "elseif http.formvalue(\"mld_reconfig\") then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"cp -f \"..mtkwifi.__easymesh_bss_cfgs_path()..\" \"..easymesh_bss_cfg_applied_path)",
+      "confidence": "review",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/easymesh_bss_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 3223,
+      "sink": "os.execute",
+      "function": {
+        "name": "easymesh_bss_cfg",
+        "line": 3168,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "__EDIT_ID",
+          "line": 3202,
+          "text": "update_easymesh_bss(http.formvalue('__EDIT_ID'), bssInfoInp, http.formvalue('__IS_EDIT'))"
+        },
+        {
+          "field": "__IS_EDIT",
+          "line": 3202,
+          "text": "update_easymesh_bss(http.formvalue('__EDIT_ID'), bssInfoInp, http.formvalue('__IS_EDIT'))"
+        },
+        {
+          "field": "__apply",
+          "line": 3206,
+          "text": "if http.formvalue(\"__apply\") then"
+        },
+        {
+          "field": "mld_reconfig",
+          "line": 3210,
+          "text": "elseif http.formvalue(\"mld_reconfig\") then"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"1905ctrl dev ap_mlo_link_chg\")",
+      "confidence": "review",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/easymesh_bss_cfg"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 3243,
+      "sink": "os.execute",
+      "function": {
+        "name": "remove_easymesh_bss_cfg_req",
+        "line": 3227,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "formvalue",
+          "line": 3234,
+          "text": "for k,v in pairs(http.formvalue()) do"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci delete mapd.\"..bssInfoInp[\"id\"])",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/remove_easymesh_bss_cfg_req"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 3246,
+      "sink": "os.execute",
+      "function": {
+        "name": "remove_easymesh_bss_cfg_req",
+        "line": 3227,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "formvalue",
+          "line": 3234,
+          "text": "for k,v in pairs(http.formvalue()) do"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci rename mapd.\"..start..\"=\"..start-1)",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/remove_easymesh_bss_cfg_req"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 3248,
+      "sink": "os.execute",
+      "function": {
+        "name": "remove_easymesh_bss_cfg_req",
+        "line": 3227,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "formvalue",
+          "line": 3234,
+          "text": "for k,v in pairs(http.formvalue()) do"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"uci commit\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/remove_easymesh_bss_cfg_req"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 3370,
+      "sink": "os.execute",
+      "function": {
+        "name": "submit_dpp_uri",
+        "line": 3368,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "uri",
+          "line": 3369,
+          "text": "uri = http.formvalue(\"uri\")"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"wappctrl ra0 dpp dpp_qr_code \"..\"\\\"\"..uri..\"\\\"\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/submit_dpp_uri"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 3375,
+      "sink": "os.execute",
+      "function": {
+        "name": "start_dpp_onboarding",
+        "line": 3374,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "uri",
+          "line": 3369,
+          "text": "uri = http.formvalue(\"uri\")"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"wappctrl ra0 dpp dpp_start\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/start_dpp_onboarding"
+    },
+    {
+      "file": "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "line": 3380,
+      "sink": "os.execute",
+      "function": {
+        "name": "generate_dpp_uri",
+        "line": 3379,
+        "args": []
+      },
+      "fields": [
+        {
+          "field": "uri",
+          "line": 3369,
+          "text": "uri = http.formvalue(\"uri\")"
+        }
+      ],
+      "format": null,
+      "sink_text": "os.execute(\"wappctrl ra0 dpp dpp_bootstrap_gen type=qrcode\")",
+      "confidence": "high",
+      "absolute_path": "firmware\\slate7pro-static\\squashfs-root\\usr\\lib\\lua\\luci\\controller\\mtkwifi.lua",
+      "route": "/cgi-bin/luci/admin/mtk/multi_ap/generate_dpp_uri"
+    }
+  ],
+  "routes": {
+    "usr\\lib\\lua\\luci\\controller\\hwnat.lua": {
+      "hwnat_binding_status": "/cgi-bin/luci/admin/mtk/hwnat_binding_status"
+    },
+    "usr\\lib\\lua\\luci\\controller\\ipsec.lua": {
+      "ipsec_vpn_status": "/cgi-bin/luci/admin/network/ipsec/vpn_status",
+      "ipsec_vpn_connect": "/cgi-bin/luci/admin/network/ipsec/vpn_connect",
+      "ipsec_vpn_disconnect": "/cgi-bin/luci/admin/network/ipsec/vpn_disconnect"
+    },
+    "usr\\lib\\lua\\luci\\controller\\mtkwifi.lua": {
+      "test": "/cgi-bin/luci/admin/mtk/test",
+      "chip_cfg": "/cgi-bin/luci/admin/mtk/wifi/chip_cfg",
+      "choose_dev_cfg_view": "/cgi-bin/luci/admin/mtk/wifi/dev_cfg_view",
+      "dev_cfg": "/cgi-bin/luci/admin/mtk/wifi/dev_cfg",
+      "dev_cfg_raw": "/cgi-bin/luci/admin/mtk/wifi/dev_cfg_raw",
+      "vif_cfg": "/cgi-bin/luci/admin/mtk/wifi/vif_add",
+      "vif_del": "/cgi-bin/luci/admin/mtk/wifi/vif_del",
+      "vif_disable": "/cgi-bin/luci/admin/mtk/wifi/vif_disable",
+      "vif_enable": "/cgi-bin/luci/admin/mtk/wifi/vif_enable",
+      "get_station_list": "/cgi-bin/luci/admin/mtk/wifi/get_station_list",
+      "get_country_region_list": "/cgi-bin/luci/admin/mtk/wifi/get_country_region_list",
+      "get_channel_list": "/cgi-bin/luci/admin/mtk/wifi/get_channel_list",
+      "get_channel_list_not_support_region": "/cgi-bin/luci/admin/mtk/wifi/get_channel_list_not_support_region",
+      "get_wirelessmode": "/cgi-bin/luci/admin/mtk/wifi/get_wirelessmode",
+      "get_HT_ext_channel_list": "/cgi-bin/luci/admin/mtk/wifi/get_HT_ext_channel_list",
+      "get_5G_2nd_80Mhz_channel_list": "/cgi-bin/luci/admin/mtk/wifi/get_5G_2nd_80Mhz_channel_list",
+      "reset_wifi": "/cgi-bin/luci/admin/mtk/wifi/reset",
+      "reload_wifi": "/cgi-bin/luci/admin/mtk/wifi/reload",
+      "get_raw_profile": "/cgi-bin/luci/admin/mtk/wifi/get_raw_profile",
+      "apcli_cfg": "/cgi-bin/luci/admin/mtk/wifi/apcli_cfg",
+      "apcli_disconnect": "/cgi-bin/luci/admin/mtk/wifi/apcli_disconnect",
+      "apcli_connect": "/cgi-bin/luci/admin/mtk/wifi/apcli_connect",
+      "net_cfg": "/cgi-bin/luci/admin/mtk/netmode/net_cfg",
+      "choose_mld_view": "/cgi-bin/luci/admin/mtk/mld",
+      "mld_cfg": "/cgi-bin/luci/admin/mtk/mld/mld_cfg",
+      "mld_del": "/cgi-bin/luci/admin/mtk/mld/mld_del",
+      "mld_edit": "/cgi-bin/luci/admin/mtk/mld/mld_edit",
+      "reload_mld": "/cgi-bin/luci/admin/mtk/mld/reload_mld",
+      "get_iface_list": "/cgi-bin/luci/admin/mtk/mld/get_iface_list",
+      "webcmd": "/cgi-bin/luci/admin/mtk/webcmd",
+      "man_cfg": "/cgi-bin/luci/admin/mtk/man/cfg",
+      "get_WPS_Info": "/cgi-bin/luci/admin/mtk/wifi/get_wps_info",
+      "get_wifi_pin": "/cgi-bin/luci/admin/mtk/wifi/get_wifi_pin",
+      "set_wifi_gen_pin": "/cgi-bin/luci/admin/mtk/wifi/set_wifi_gen_pin",
+      "set_wifi_wps_oob": "/cgi-bin/luci/admin/mtk/wifi/set_wifi_wps_oob",
+      "set_wifi_do_wps": "/cgi-bin/luci/admin/mtk/wifi/set_wifi_do_wps",
+      "get_wps_security": "/cgi-bin/luci/admin/mtk/wifi/get_wps_security",
+      "apcli_get_wps_status": "/cgi-bin/luci/admin/mtk/wifi/apcli_get_wps_status",
+      "apcli_do_enr_pin_wps": "/cgi-bin/luci/admin/mtk/wifi/apcli_do_enr_pin_wps",
+      "apcli_do_enr_pbc_wps": "/cgi-bin/luci/admin/mtk/wifi/apcli_do_enr_pbc_wps",
+      "apcli_cancel_wps": "/cgi-bin/luci/admin/mtk/wifi/apcli_cancel_wps",
+      "apcli_wps_gen_pincode": "/cgi-bin/luci/admin/mtk/wifi/apcli_wps_gen_pincode",
+      "apcli_wps_get_pincode": "/cgi-bin/luci/admin/mtk/wifi/apcli_wps_get_pincode",
+      "apcli_scan": "/cgi-bin/luci/admin/mtk/wifi/apcli_scan",
+      "sta_info": "/cgi-bin/luci/admin/mtk/wifi/sta_info",
+      "get_apcli_conn_info": "/cgi-bin/luci/admin/mtk/wifi/get_apcli_conn_info",
+      "apply_power_boost_settings": "/cgi-bin/luci/admin/mtk/wifi/apply_power_boost_settings",
+      "exec_reboot": "/cgi-bin/luci/admin/mtk/wifi/reboot",
+      "get_bssid_num": "/cgi-bin/luci/admin/mtk/wifi/get_bssid_num",
+      "get_apply_status": "/cgi-bin/luci/admin/mtk/wifi/get_apply_status",
+      "reset_to_defaults": "/cgi-bin/luci/admin/mtk/wifi/reset_to_defaults",
+      "get_qosmgmt_rule_list": "/cgi-bin/luci/admin/mtk/wifi/get_qosmgmt_rule_list",
+      "qosmgmt_config_done": "/cgi-bin/luci/admin/mtk/wifi/qosmgmt_config_done",
+      "qosmgmt_config_change": "/cgi-bin/luci/admin/mtk/wifi/qosmgmt_config_change",
+      "reset_to_default_easymesh": "/cgi-bin/luci/admin/mtk/multi_ap/reset_to_default_easymesh",
+      "map_cfg": "/cgi-bin/luci/admin/mtk/multi_ap/map_cfg",
+      "get_device_role": "/cgi-bin/luci/admin/mtk/multi_ap/get_device_role",
+      "trigger_mandate_steering_on_agent": "/cgi-bin/luci/admin/mtk/multi_ap/trigger_mandate_steering_on_agent",
+      "trigger_back_haul_steering_on_agent": "/cgi-bin/luci/admin/mtk/multi_ap/trigger_back_haul_steering_on_agent",
+      "trigger_wps_fh_agent": "/cgi-bin/luci/admin/mtk/multi_ap/trigger_wps_fh_agent",
+      "get_runtime_topology": "/cgi-bin/luci/admin/mtk/multi_ap/get_runtime_topology",
+      "trigger_multi_ap_on_boarding": "/cgi-bin/luci/admin/mtk/multi_ap/trigger_multi_ap_on_boarding",
+      "get_client_capabilities": "/cgi-bin/luci/admin/mtk/multi_ap/get_client_capabilities",
+      "trigger_uplink_ap_selection": "/cgi-bin/luci/admin/mtk/multi_ap/trigger_uplink_ap_selection",
+      "get_bh_connection_status": "/cgi-bin/luci/admin/mtk/multi_ap/get_bh_connection_status",
+      "get_sta_steering_progress": "/cgi-bin/luci/admin/mtk/multi_ap/get_sta_steering_progress",
+      "get_al_mac": "/cgi-bin/luci/admin/mtk/multi_ap/get_al_mac",
+      "apply_wifi_bh_priority": "/cgi-bin/luci/admin/mtk/multi_ap/apply_wifi_bh_priority",
+      "apply_ap_steer_rssi_th": "/cgi-bin/luci/admin/mtk/multi_ap/apply_ap_steer_rssi_th",
+      "apply_channel_utilization_th": "/cgi-bin/luci/admin/mtk/multi_ap/apply_channel_utilization_th",
+      "get_sta_bh_interface": "/cgi-bin/luci/admin/mtk/multi_ap/get_sta_bh_interface",
+      "get_ap_bh_inf_list": "/cgi-bin/luci/admin/mtk/multi_ap/get_ap_bh_inf_list",
+      "get_ap_fh_inf_list": "/cgi-bin/luci/admin/mtk/multi_ap/get_ap_fh_inf_list",
+      "easymesh_bss_cfg": "/cgi-bin/luci/admin/mtk/multi_ap/easymesh_bss_cfg",
+      "validate_add_easymesh_bss_req": "/cgi-bin/luci/admin/mtk/multi_ap/validate_add_easymesh_bss_req",
+      "remove_easymesh_bss_cfg_req": "/cgi-bin/luci/admin/mtk/multi_ap/remove_easymesh_bss_cfg_req",
+      "apply_easymesh_bss_cfg": "/cgi-bin/luci/admin/mtk/multi_ap/apply_easymesh_bss_cfg",
+      "easymesh_sta_mlo_cfg": "/cgi-bin/luci/admin/mtk/multi_ap/easymesh_sta_mlo_cfg",
+      "updata_easymesh_sta_mlo_cfg_req": "/cgi-bin/luci/admin/mtk/multi_ap/updata_easymesh_sta_mlo_cfg_req",
+      "apply_force_ch_switch": "/cgi-bin/luci/admin/mtk/multi_ap/apply_force_ch_switch",
+      "apply_user_preferred_channel": "/cgi-bin/luci/admin/mtk/multi_ap/apply_user_preferred_channel",
+      "trigger_channel_planning_r2": "/cgi-bin/luci/admin/mtk/multi_ap/trigger_channel_planning_r2",
+      "trigger_de_dump": "/cgi-bin/luci/admin/mtk/multi_ap/trigger_de_dump",
+      "get_data_element": "/cgi-bin/luci/admin/mtk/multi_ap/get_data_element",
+      "trigger_channel_scan": "/cgi-bin/luci/admin/mtk/multi_ap/trigger_channel_scan",
+      "get_channel_stats": "/cgi-bin/luci/admin/mtk/multi_ap/get_channel_stats",
+      "get_channel_planning_score": "/cgi-bin/luci/admin/mtk/multi_ap/get_channel_planning_score",
+      "get_user_preferred_channel": "/cgi-bin/luci/admin/mtk/multi_ap/get_user_preferred_channel",
+      "get_sp_rule_list": "/cgi-bin/luci/admin/mtk/multi_ap/get_sp_rule_list",
+      "del_sp_rule": "/cgi-bin/luci/admin/mtk/multi_ap/del_sp_rule",
+      "sp_rule_reorder": "/cgi-bin/luci/admin/mtk/multi_ap/sp_rule_reorder",
+      "sp_rule_move": "/cgi-bin/luci/admin/mtk/multi_ap/sp_rule_move",
+      "sp_rule_add": "/cgi-bin/luci/admin/mtk/multi_ap/add_sp_rule",
+      "sp_config_done": "/cgi-bin/luci/admin/mtk/multi_ap/sp_config_done",
+      "get_qos_rule_list": "/cgi-bin/luci/admin/mtk/multi_ap/get_qos_rule_list",
+      "qos_config_done": "/cgi-bin/luci/admin/mtk/multi_ap/qos_config_done",
+      "qos_config_change": "/cgi-bin/luci/admin/mtk/multi_ap/qos_config_change",
+      "submit_dpp_uri": "/cgi-bin/luci/admin/mtk/multi_ap/submit_dpp_uri",
+      "start_dpp_onboarding": "/cgi-bin/luci/admin/mtk/multi_ap/start_dpp_onboarding",
+      "generate_dpp_uri": "/cgi-bin/luci/admin/mtk/multi_ap/generate_dpp_uri",
+      "retrive_dpp_uri": "/cgi-bin/luci/admin/mtk/multi_ap/retrive_dpp_uri"
+    }
+  }
+}

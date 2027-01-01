@@ -215,12 +215,9 @@ class TestAdapterExecutor(unittest.TestCase):
         finally:
             host.unlink(missing_ok=True)
 
-    def test_start_process_without_qemu_fails_cleanly(self):
-        adapter = {"actions": [{"name": "start", "steps": [
-            {"kind": "start_process", "args": {"argv": ["/usr/sbin/tr069"]}}]}]}
-        result = AdapterExecutor(self.root).run(adapter)
-        self.assertEqual(result["status"], "step_failed")
-        self.assertIn("qemu-*-static missing", result["history"][0]["error"])
+    def test_start_process_without_qemu_uses_host_binfmt_chroot(self):
+        args = AdapterExecutor(self.root)._qemu_args(["/usr/sbin/tr069"])
+        self.assertEqual(args, ["chroot", str(self.root), "/usr/sbin/tr069"])
 
     def test_qemu_arch_is_auto_detected(self):
         (self.root / "qemu-mips-static").write_text("fake", encoding="utf-8")

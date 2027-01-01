@@ -1,0 +1,74 @@
+{
+  "schema": "mango-rpc-plan/1",
+  "name": "slate7pro-ui-update-langs-rpc",
+  "auth": {
+    "protocol": "gl-rpc",
+    "endpoint": "/rpc",
+    "username": "root",
+    "password_env": "MANGO_RPC_PASSWORD",
+    "shadow_salt": "slatetes",
+    "shadow_alg": 1,
+    "shadow_hash_env": "SLATE_TEST_HASH"
+  },
+  "candidates": [
+    {
+      "id": "R082",
+      "object": "ui",
+      "method": "update_langs",
+      "sources": [
+        "static candidate R082 from runs/slate7pro-20270101/luaq-scan.json",
+        "usr/bin/gl_timer_control_langs request shape",
+        "usr/share/gl-validator.d/ui.lua default string policy"
+      ],
+      "baseline": {
+        "name": "legitimate_language_timer",
+        "args": {
+          "list": [
+            "en"
+          ],
+          "enable": true,
+          "week": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "hour": "03",
+          "min": "15"
+        },
+        "marker_path": "/tmp/slate_rpc_marker_2027",
+        "wait_marker_s": 0,
+        "observe_paths": [
+          "/etc/config/gl_timer",
+          "/tmp/gl_crontabs/crontabs.d/langs"
+        ]
+      },
+      "probes": [
+        {
+          "name": "newline_hour_tab_week_crontab_injection",
+          "args": {
+            "list": [
+              "en"
+            ],
+            "enable": true,
+            "week": [
+              "touch\t/tmp/slate_rpc_marker_2027\t#"
+            ],
+            "hour": "03\n0-59 0-23 1-31",
+            "min": "15"
+          },
+          "marker_path": "/tmp/slate_rpc_marker_2027",
+          "wait_marker_s": 90,
+          "observe_paths": [
+            "/etc/config/gl_timer",
+            "/tmp/gl_crontabs/crontabs.d/langs",
+            "/tmp/gl_crontabs/root"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -8,6 +8,7 @@ keeps their evidence separate:
 * auth-logic: reviewed HMAC-prefix comparison rule over every decompiled function
 * credentials: high-signal hard-coded credential/config string candidates
 * lua-script: optional rootfs Lua sink candidates (for Lua/JNAP stacks)
+* luaq-rpc: optional LuaQ/OUI RPC plugin candidate inventory
 
 It also reports the available M60 runtime-keep dynamic scenarios for the
 profile.  Static hits remain review candidates; they are not vulnerability
@@ -16,7 +17,7 @@ verdicts.
 CLI:
     python -m mango.tools.multi_scanner --config <cfg> --binary <httpd> \
         --rootfs <rootfs> --output <multi-scan.json>
-        [--classes sink,auth,credentials,lua]
+        [--classes sink,auth,credentials,lua,luaq]
 """
 from __future__ import annotations
 
@@ -165,6 +166,22 @@ def scan(config: dict, binary, rootfs, output, *, classes=None, progress=print) 
             "path": str(lua_path),
             "note": "Lua sink candidate finder; validate JNAP/action binding and runtime schema",
         }
+    if "luaq" in classes and rootfs:
+        from mango.analysis import luaq_plugin_scan
+        luaq = luaq_plugin_scan.scan_root(rootfs)
+        luaq_path = out.parent / (out.stem + "_luaq.json")
+        luaq_path.write_text(json.dumps(luaq, ensure_ascii=False, indent=2) + "\n",
+                             encoding="utf-8")
+        result["results"]["luaq-rpc"] = {
+            "class": "luaq-rpc",
+            "files_seen": luaq.get("files_seen"),
+            "candidate_count": luaq.get("candidate_count"),
+            "high_confidence": luaq.get("high_confidence"),
+            "candidates": luaq.get("candidates") or [],
+            "path": str(luaq_path),
+            "note": "LuaQ/OUI RPC heuristic candidate inventory; "
+                    "validate method attribution, schema, auth and runtime effect",
+        }
     try:
         profile = m60_runtime_keeps.detect_profile(rootfs)
         result["dynamic_scenarios"] = {
@@ -210,7 +227,7 @@ def main(argv=None) -> int:
     parser.add_argument("--rootfs", required=True)
     parser.add_argument("--output", required=True)
     parser.add_argument("--classes", default="sink,auth,credentials",
-                        help="comma list of sink, auth, credentials, lua")
+                        help="comma list of sink, auth, credentials, lua, luaq")
     args = parser.parse_args(argv)
     config = json.loads(Path(args.config).read_text(encoding="utf-8-sig"))
     result = scan(config, args.binary, args.rootfs, args.output,

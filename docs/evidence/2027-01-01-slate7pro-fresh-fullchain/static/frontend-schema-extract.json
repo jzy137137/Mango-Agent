@@ -1,0 +1,38 @@
+{
+  "note": "Extracted from fresh rootfs frontend chunks and shell helpers; not reused from historical reports.",
+  "ui.update_langs": {
+    "frontend_chunk": "www/views/gl-sdk4-ui-home.common.js.gz",
+    "frontend_call": "call [\"sid\",\"ui\",\"update_langs\", {\"enable\":..., \"list\":..., \"hour\":..., \"min\":..., \"week\":[...]}]",
+    "helper": "usr/bin/gl_timer_control_langs sends {list:[...], enable:true, week:[...], hour:\"$3\", min:\"$4\"}",
+    "downstream": "etc/init.d/gl_timer convert_langs_to_crond writes the crontab line from gl_timer.langs.hour/min/week"
+  },
+  "firewall.add_port_forward": {
+    "frontend_chunk": "www/views/gl-sdk4-ui-firewallview.common.js.gz",
+    "form_fields": [
+      "name",
+      "proto",
+      "dest",
+      "dest_ip",
+      "dest_port",
+      "src",
+      "src_dport",
+      "enabled"
+    ],
+    "note": "UI payload has no cmd field; scanner cmd token is heuristic."
+  },
+  "vpn-client.start_random_client": {
+    "frontend_chunk": "www/views/gl-sdk4-ui-vpndashboard.common.js.gz",
+    "payload_examples": [
+      "{group_id, peer_count}",
+      "{group_id, peer_id}",
+      "{group_id, country_name, peer_count}",
+      "{group_id, server_info, match_all}"
+    ],
+    "note": "UI payload has no cmd field."
+  },
+  "vpn-client.add_tunnel": {
+    "frontend_chunk": "www/views/gl-sdk4-ui-ovpnclient.common.js.gz",
+    "payload_example": "{from:{type:\"default\"},to:{type:\"default\"},via:<route>,name:\"Primary Tunnel\",enabled:true}",
+    "note": "UI payload has no cmd/curl_cmd field."
+  }
+}

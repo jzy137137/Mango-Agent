@@ -180,7 +180,8 @@ def ensure_runtime_dirs(rootfs, *, log=print) -> list[str]:
 
 
 def ensure_device_mounts(rootfs, log=print, *,
-                         devices=("null", "zero", "urandom", "random")) -> list[str]:
+                         devices=("null", "zero", "urandom", "random",
+                                  "console")) -> list[str]:
     """Bind core host character devices into an otherwise empty rootfs /dev."""
     if not _mount_capable():
         return []
@@ -205,6 +206,27 @@ def ensure_device_mounts(rootfs, log=print, *,
         mounted.append(name)
         log(f"[runtime-env] bound /dev/{name} -> {target}")
     return mounted
+
+
+def release_device_mounts(rootfs, log=print, *,
+                          devices=("null", "zero", "urandom", "random",
+                                   "console")) -> list[str]:
+    """Lazily unmount device binds created by :func:`ensure_device_mounts`."""
+    if not _mount_capable() or not shutil.which("umount"):
+        return []
+    root = Path(rootfs)
+    released = []
+    for name in devices:
+        target = root / "dev" / name
+        try:
+            if target.exists() and os.path.ismount(target):
+                result = _run(["umount", "-l", str(target)], timeout=15)
+                if result.returncode == 0:
+                    released.append(name)
+                    log(f"[runtime-env] released /dev/{name} <- {target}")
+        except Exception:                                      # noqa: BLE001
+            continue
+    return released
 
 
 def release_proc_mounts(rootfs, log=print) -> list[str]:
