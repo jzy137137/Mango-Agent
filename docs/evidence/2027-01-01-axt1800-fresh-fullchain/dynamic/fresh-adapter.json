@@ -1,0 +1,380 @@
+{
+  "name": "axt1800-nginx-oui-rpc",
+  "goal": "Bring up the GL-AXT1800 4.8.5 nginx/OUI management plane from a fresh rootfs and accept an authenticated /rpc challenge.",
+  "probe": [
+    {
+      "name": "check_admin_panel",
+      "kind": "http_request",
+      "args": {
+        "method": "GET",
+        "path": "/",
+        "port": 80,
+        "host": "127.0.0.1",
+        "headers": {},
+        "body": "",
+        "auth": null
+      }
+    },
+    {
+      "name": "check_rpc_challenge",
+      "kind": "http_request",
+      "args": {
+        "method": "POST",
+        "path": "/rpc",
+        "port": 80,
+        "host": "127.0.0.1",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "method": "challenge",
+          "params": {
+            "username": "root"
+          }
+        },
+        "auth": null
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "prepare_runtime_layout",
+      "description": "Create OpenWrt/nginx runtime directories and resolver state for AXT1800.",
+      "preconditions": [],
+      "effect": "nginx/gl-ngx-session/crond runtime paths exist.",
+      "evidence": [
+        "etc/nginx/oui_nginx.conf",
+        "etc/nginx/conf.d/gl.conf",
+        "usr/sbin/gl-ngx-session"
+      ],
+      "steps": [
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/lock"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/run/ubus"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/lock"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/run/ubus"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/log/nginx"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/lib/nginx/body"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/run/nginx"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/tmp/gl_crontabs/crontabs.d"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/var/spool/cron"
+          }
+        },
+        {
+          "kind": "mkdir",
+          "args": {
+            "path": "/dev"
+          }
+        },
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "/tmp/resolv.conf",
+            "text": "nameserver 127.0.0.1\\n"
+          }
+        },
+        {
+          "kind": "write_text",
+          "args": {
+            "path": "/tmp/gl_crontabs/root",
+            "text": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "materialize_oui_nginx_config",
+      "description": "Run the AXT1800 firmware's 80_nginx-oui hook to install the OUI nginx configuration.",
+      "preconditions": [
+        "rootfs contains etc/uci-defaults/80_nginx-oui"
+      ],
+      "effect": "etc/nginx/nginx.conf is the OUI/GL configuration with /rpc and /cgi-bin/ locations.",
+      "evidence": [
+        "etc/uci-defaults/80_nginx-oui",
+        "etc/nginx/oui_nginx.conf"
+      ],
+      "steps": [
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/bin/sh",
+              "/etc/uci-defaults/80_nginx-oui"
+            ],
+            "stdout_to": "/tmp/uci-defaults-80_nginx-oui.log"
+          }
+        }
+      ]
+    },
+    {
+      "name": "configure_lab_admin",
+      "description": "Set an ephemeral lab-only root crypt hash for RPC login; hash is sourced from an environment variable and is not stored in the adapter or evidence.",
+      "preconditions": [
+        "AXT_TEST_HASH is provided by the caller's environment"
+      ],
+      "effect": "/etc/shadow root entry accepts the lab-only challenge password.",
+      "evidence": [
+        "usr/sbin/gl-ngx-session"
+      ],
+      "steps": [
+        {
+          "kind": "chroot_exec",
+          "args": {
+            "argv": [
+              "/bin/sh",
+              "-c",
+              "h=\"$AXT_TEST_HASH\"; [ -n \"$h\" ] && sed -i \"s|^root:[^:]*:|root:$h:|\" /etc/shadow || true"
+            ],
+            "env": {
+              "AXT_TEST_HASH": "$AXT_TEST_HASH"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "start_openwrt_control_plane",
+      "description": "Start ubus, rpcd, fcgiwrap and gl-ngx-session, then wait for their sockets.",
+      "preconditions": [
+        "runtime dirs exist",
+        "/dev/console bound by runtime_env"
+      ],
+      "effect": "ubus/rpcd/fcgiwrap/gl-ngx-session sockets exist.",
+      "evidence": [
+        "sbin/ubusd",
+        "sbin/rpcd",
+        "etc/init.d/fcgiwrap",
+        "usr/sbin/gl-ngx-session"
+      ],
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/sbin/ubusd"
+            ]
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/var/run/ubus/ubus.sock",
+            "timeout": 10
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/sbin/rpcd",
+              "-s",
+              "/var/run/ubus/ubus.sock",
+              "-t",
+              "30"
+            ]
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/bin/fcgiwrap",
+              "-c",
+              "4",
+              "-s",
+              "unix:/var/run/fcgiwrap.socket"
+            ]
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/var/run/fcgiwrap.socket",
+            "timeout": 10
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/bin/eco",
+              "/usr/sbin/gl-ngx-session"
+            ]
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/var/run/ngx-ubus-proxy.sock",
+            "timeout": 15
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/var/run/ngx-cmd-proxy.sock",
+            "timeout": 15
+          }
+        },
+        {
+          "kind": "wait_path",
+          "args": {
+            "path": "/var/run/ngx-ws-proxy.sock",
+            "timeout": 15
+          }
+        }
+      ]
+    },
+    {
+      "name": "start_web_services",
+      "description": "Start nginx on 80/443 and cron for gl_timer crontab files.",
+      "preconditions": [
+        "OUI nginx config generated",
+        "gl-ngx-session proxy sockets exist"
+      ],
+      "effect": "nginx listens on port 80 and crond watches /tmp/gl_crontabs.",
+      "evidence": [
+        "etc/nginx/conf.d/gl.conf",
+        "etc/init.d/gl_timer"
+      ],
+      "steps": [
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/nginx",
+              "-c",
+              "/etc/nginx/nginx.conf",
+              "-g",
+              "daemon off;"
+            ]
+          }
+        },
+        {
+          "kind": "wait_port",
+          "args": {
+            "port": 80,
+            "host": "127.0.0.1",
+            "timeout": 20
+          }
+        },
+        {
+          "kind": "start_process",
+          "args": {
+            "argv": [
+              "/usr/sbin/crond",
+              "-f",
+              "-c",
+              "/tmp/gl_crontabs",
+              "-l",
+              "8"
+            ],
+            "env": {
+              "SHELL": "/bin/ash"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "probe_management_api",
+      "description": "Verify the admin panel and RPC challenge are reachable.",
+      "preconditions": [
+        "nginx listening",
+        "gl-ngx-session running"
+      ],
+      "effect": "GET / returns Admin Panel and POST /rpc challenge returns alg/salt/nonce.",
+      "evidence": [
+        "usr/share/gl-ngx/oui-rpc.lua",
+        "usr/lib/lua/oui/rpc.lua"
+      ],
+      "steps": [
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "GET",
+            "path": "/",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {},
+            "body": ""
+          }
+        },
+        {
+          "kind": "http_request",
+          "args": {
+            "method": "POST",
+            "path": "/rpc",
+            "port": 80,
+            "host": "127.0.0.1",
+            "headers": {
+              "Content-Type": "application/json"
+            },
+            "body": {
+              "method": "challenge",
+              "params": {
+                "username": "root"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "acceptance": [
+    {
+      "kind": "http_body_contains",
+      "text": "Admin Panel"
+    },
+    {
+      "kind": "http_body_contains",
+      "text": "alg"
+    },
+    {
+      "kind": "http_last_status",
+      "status": 200
+    }
+  ]
+}

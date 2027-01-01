@@ -263,3 +263,5 @@ Slate 7 Pro 4.8.6 的 fresh 流程已经跑通：
 6. 期间修复了 LuaQ 扫描、AArch64 binfmt adapter、`/dev/console` 运行时、旧端口监听误判和模型 API 重试/预算/诊断缺口，并补齐回归测试。
 
 这不是“Slate 7 Pro 全部漏洞已挖完”的声明；未验证候选、静态不可达路径和全启动链服务选择缺口已在上表明确列出。
+
+第二个未挖掘固件的 fresh 扩展验证见：[GL-AXT1800 (Slate AX) 4.8.5 Fresh 全量静态与动态扩展验证](2027-01-01-AXT1800-Fresh-Fullchain-Validation.md)。
