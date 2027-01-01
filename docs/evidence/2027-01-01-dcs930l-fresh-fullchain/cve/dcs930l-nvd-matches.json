@@ -26,8 +26,8 @@
   ],
   "applicability": {
     "CVE-2025-14225": "Matches DCS-930L 1.15.04, endpoint /setSystemAdmin, argument AdminID command injection. Independently located in fresh static analysis (sub_429270 registered as /setform/setSystemAdmin; request AdminID reaches sed command via doSystem) and lab-reproduced dynamically (marker /tmp/b).",
-    "CVE-2016-11021": "Describes DCS-930L before 2.12 and SystemCommand parameter. Target is 1.15.04 (<2.12), so version range is potentially applicable; we did not independently locate or dynamically verify this SystemCommand path in this run.",
-    "CVE-2019-10999": "Describes alphapd stack overflow via WEPEncryption in DCS-930L 2.16.01 and below. Target 1.15.04 is in the stated range; this specific WEPEncryption path was not analyzed/dynamically verified in this run.",
+    "CVE-2016-11021": "Describes DCS-930L before 2.12 and the SystemCommand parameter. Byte/string scans across the full extracted rootfs found no SystemCommand or setSystemCommand marker; this specific parameter/handler is absent or not reachable by that name in 1.15.04, so it was not reproduced. This does not prove the device is unaffected by every possible equivalent path.",
+    "CVE-2019-10999": "NVD says DCS-930L 2.16.01 and below; target 1.15.04 is in range. Independently located WEPEncryption -> strcpy(&local_30, value) in FUN_00435afc (route /wireless.htm; 16-byte local buffer) and lab-reproduced crash: short value HTTP 200 with service alive, 400-byte value HTTP 200 then qemu target SIGSEGV and service death. Stock auth precondition not verified (lab nvram admin fields empty).",
     "CVE-2017-7852": "Describes wildcard crossdomain.xml in DCS cameras. Target rootfs contains etc_ro/web/crossdomain.xml; not analyzed/dynamically verified in this run.",
     "CVE-2026-108971": "Describes DCS-930L B1.08B4 emergency recovery bootloader signature verification. This target is Ax 1.15.04 and the relevant bootloader region was not analyzed; record as not applicable/unverified for this image."
   },
@@ -54,5 +54,21 @@
         "description": "TOTOLINK X6000R v9.4.0cu.1498_B20250826 contains an OS command injection vulnerability in the NTPSyncWithHost handler of the /usr/sbin/shttpd executable. The host_time parameter is retrieved via sub_40C404 and passed to a date -s shell command through CsteSystem. While the first two tokens of the input are validated, the remainder of the string is not sanitized, allowing authenticated attackers to execute arbitrary shell commands via shell metacharacters. TOTOLINK X6000R v9.4.0cu.1498_B20250826 "
       }
     ]
+  },
+  "systemcommand_scan": {
+    "searched": [
+      "SystemCommand",
+      "setSystemCommand",
+      "SetSystemCommand"
+    ],
+    "rootfs_files_with_hits": [],
+    "note": "No hits in firmware rootfs (including bin/alphapd); CVE-2016-11021 not reproduced."
+  },
+  "wep_reproduction": {
+    "cve": "CVE-2019-10999",
+    "route": "/wireless.htm?WEPEncryption=<value>",
+    "short_value": "abc -> HTTP 200, service alive",
+    "overflow_value": "A*400 -> HTTP 200, qemu SIGSEGV, service dead, follow-up refused",
+    "evidence": "dynamic/dcs-wep-evidence.json"
   }
 }

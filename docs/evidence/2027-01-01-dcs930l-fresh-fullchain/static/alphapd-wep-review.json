@@ -1,0 +1,16 @@
+{
+  "schema": "mango-dcs930l-wep-review/1",
+  "cve": "CVE-2019-10999",
+  "function": "FUN_00435afc",
+  "address": "0x435afc",
+  "request_param": "WEPEncryption",
+  "route": "/wireless.htm",
+  "sink": "strcpy(&local_30, WEPEncryption)",
+  "stack_buffer": "local_30..local_24 (16 bytes)",
+  "dynamic": {
+    "baseline": "WEPEncryption=abc -> HTTP 200, service alive",
+    "overflow": "WEPEncryption=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA -> HTTP 200, then qemu SIGSEGV/segmentation fault, service dead, follow-up connection refused"
+  },
+  "auth_note": "CVE description says remotely authenticated; lab had empty nvram admin fields and no auth challenge; stock auth precondition not verified.",
+  "cve_range": "NVD says DCS-930L 2.16.01 and below; target 1.15.04 is within range."
+}

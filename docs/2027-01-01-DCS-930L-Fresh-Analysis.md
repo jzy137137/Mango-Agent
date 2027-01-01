@@ -76,6 +76,10 @@
 
     其中第一个 `%s` 是旧 AdminID，第二个 `%s` 直接来自请求的 **AdminID**；之后还有 `cp`、`rm`、`chpasswd.sh` 等命令；
   - 请求 AdminID 可闭合单引号并注入 shell 命令；这与本地 NVD 的 **CVE-2025-14225** 描述一致（DCS-930L 1.15.04，`/setSystemAdmin`，参数 `AdminID`，命令注入）。
+- **`FUN_00435afc`（0x435afc）与 WEPEncryption**：
+  - 多个字符串引用表明 `WEPEncryption` 与 `/wireless.htm` 表单处理相关；
+  - `FUN_00435afc` 将请求变量 `WEPEncryption` 经 `strcpy(&local_30, pcVar2)` 复制到仅 16 字节的栈局部缓冲区（`local_30`..`local_24`），无长度限制；
+  - 这与本地 NVD 的 **CVE-2019-10999** 描述吻合（DCS 系列 `alphapd` 栈溢出，DCS-930L 2.16.01 及以下，`WEPEncryption` 参数，请求 `wireless.htm`）。
 - 其他模型候选：
   - `websReadEvent` 的 `system` 调用位于 `0x40c738`、`0x40c754`、`0x40c770`，参数分别为常量 `killall -q schedule`、`killall -q mail`、`killall -q ftpputimage` 等，未发现请求控制；
   - `websCgibinProcessor` 的 `system` 参数是常量 `ls -all /var &`；
@@ -90,8 +94,8 @@
 | CVE | NVD 描述摘要 | 与 1.15.04 目标的关系 |
 |---|---|---|
 | **CVE-2025-14225** | D-Link DCS-930L 1.15.04 的 `alphapd` `/setSystemAdmin`，参数 `AdminID` 命令注入，可远程利用 | **静态独立定位并动态复现**（见 §4.1） |
-| CVE-2016-11021 | DCS-930L before 2.12，`SystemCommand` 参数 OS 命令注入 | 版本范围可能覆盖 1.15.04，但本次未独立定位/动态验证该路径，保留未验证 |
-| CVE-2019-10999 | DCS 系列 `alphapd` 的 `WEPEncryption` 栈溢出，DCS-930L 2.16.01 及以下 | 版本范围可能覆盖 1.15.04，但本次未分析/动态验证该具体路径 |
+| CVE-2016-11021 | DCS-930L before 2.12，`SystemCommand` 参数 OS 命令注入 | 对完整 rootfs（含 `alphapd`）搜索 `SystemCommand`/`setSystemCommand`/`SetSystemCommand` 均无命中，未复现该参数路径；不排除改名的等价路径 |
+| **CVE-2019-10999** | DCS 系列 `alphapd` 的 `WEPEncryption` 栈溢出，DCS-930L 2.16.01 及以下 | **静态定位 `FUN_00435afc` 并在 lab 动态复现 SIGSEGV 崩溃**（见 §4.4）；stock 认证前置条件未验证 |
 | CVE-2017-7852 | DCS 系列 `crossdomain.xml` 通配符导致 Flash/CSRF 风险 | rootfs 中确实存在通配符 `allow-access-from domain="*" secure="true"`；未做 CSRF 利用验证 |
 | CVE-2026-108971 | DCS-930L B1.08B4 应急恢复 bootloader 签名校验问题 | 目标为 Ax 1.15.04，硬件/固件构建不同；本次未分析 bootloader 区域，不能据 NVD 直接声称适用 |
 
@@ -152,12 +156,32 @@ GET /?Currenttime=x%3Btouch%24%7BIFS%7D%2Ftmp%2Fc
 
 动态证据：[dcs-evidence.json](evidence/2027-01-01-dcs930l-fresh-fullchain/dynamic/dcs-evidence.json)。
 
+### 4.4 CVE-2019-10999：WEPEncryption 栈溢出（lab 动态复现）
+
+使用仅含 IP 回退补丁的 `alphapd`，请求：
+
+```text
+GET /wireless.htm?WEPEncryption=abc        -> HTTP 200，size 24372，服务仍存活
+GET /wireless.htm?WEPEncryption=<A*400>    -> HTTP 200，size 17720，随后 qemu 目标 SIGSEGV
+```
+
+长请求后 80 端口监听消失，后续 `GET /` 返回 connection refused；服务日志末尾为：
+
+```text
+qemu: uncaught target signal 11 (Segmentation fault) - core dumped
+```
+
+这与静态复核的 `WEPEncryption → strcpy(&local_30, ...)`、以及 NVD CVE-2019-10999 的 `WEPEncryption` 栈溢出描述一致。**边界**：NVD 描述为“remotely authenticated attacker”；lab 的 nvram 默认为空，未遇到认证挑战，stock 固件的认证前置条件尚未验证；本测试只确认了 lab 环境下的崩溃，没有做 PC/偏移或代码执行控制。
+
+动态证据：[dcs-wep-evidence.json](evidence/2027-01-01-dcs930l-fresh-fullchain/dynamic/dcs-wep-evidence.json)；静态复核：[alphapd-wep-review.json](evidence/2027-01-01-dcs930l-fresh-fullchain/static/alphapd-wep-review.json)、[alphapd-wep-review.txt](evidence/2027-01-01-dcs930l-fresh-fullchain/static/alphapd-wep-review.txt)。
+
 ## 5. 状态分类
 
 ### 已确认
 
 - D-Link DCS-930L Ax 1.15.04 为 MIPS32 little-endian、initramfs CPIO 架构；新解包工具可重现 222 个常规文件的提取；
 - `/setSystemAdmin` 的 `AdminID` 注入：静态独立定位 + lab 动态 marker 复现；与 **CVE-2025-14225** 匹配；
+- `/wireless.htm` 的 `WEPEncryption` 栈溢出：静态定位 `FUN_00435afc` + lab 动态 SIGSEGV 复现；与 **CVE-2019-10999** 匹配；未做代码执行控制；
 - `websKernalParameter` 的 `Currenttime` 命令拼接路径：静态定位 + lab（绕过时间门）动态 marker 复现；作为候选新命令注入记录；
 - `multi_scanner` 58 个候选和 credentials 3 个启发式命中（后者均非真实凭证）；
 - 全量测试：见 §6；新增解包工具测试通过。
@@ -165,9 +189,10 @@ GET /?Currenttime=x%3Btouch%24%7BIFS%7D%2Ftmp%2Fc
 ### 未验证 / 边界
 
 - **CVE-2025-14225 的 stock 认证前置条件与真实网络远程利用**未验证；lab 中无认证挑战来自空 nvram 默认值；
+- **CVE-2019-10999 的 stock 认证前置条件、PC/偏移和代码执行控制**未验证；lab 中只确认 SIGSEGV 崩溃；`CVE-2016-11021` 的 `SystemCommand` 字符串在 rootfs 中不存在，未能复现；
 - **Currenttime 命令注入的 stock 时间门可达性**、认证要求未验证；需要 stock nvram/sysinfo 状态或能设置 sysinfo 时间的前置操作；
 - 模型保留的 `uploadfirmware`、`websConnValidateUrl`、`websReadEvent`、`websCgibinProcessor` 未全部完成动态验证；其中 `websReadEvent`/`websCgibinProcessor` 的已见 `system` 参数是常量，`uploadfirmware`/`websConnValidateUrl` 仍有未验证的溢出/路径假设；
-- CVE-2016-11021、CVE-2019-10999、CVE-2017-7852 针对本目标的实际可利用性未验证；CVE-2026-108971 对应不同构建/硬件，未分析；
+- CVE-2016-11021 未复现（rootfs 中无 `SystemCommand` 字符串）；CVE-2017-7852 的 CSRF 影响未验证；CVE-2026-108971 对应不同构建/硬件，未分析；
 - 未声称存在默认未认证远程 RCE；未对真实设备/flash 做任何修改。
 
 ## 6. 工具修改与回归

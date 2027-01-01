@@ -1,0 +1,77 @@
+STRING WEPEncryption @ 0046fa14 = WEPEncryption
+  REF 00436b7c FUNC formDefineWireless@00436898
+  ---- DECOMP formDefineWireless ----
+
+void formDefineWireless(void)
+
+{
+  (*(code *)PTR_websParaDefine_004b913c)
+            (PTR_s_eSatStart_0046fff4_0xc_004b8fd0 + 0x35c,PTR_LAB_004b8fe0 + 0x46d4);
+  (*(code *)PTR_websParaDefine_004b913c)
+            (PTR_s_eSatStart_0046fff4_0xc_004b8fd0 + 0x1bb8,PTR_LAB_004b8fe0 + 0x4764);
+  (*(code *)PTR_websParaDefine_004b913c)
+            (PTR_s_eSatStart_0046fff4_0xc_004b8fd0 + 0x1bd0,PTR_LAB_004b8fe0 + 0x4854);
+  (*(code *)PTR_websParaDefine_004b913c)
+            (PTR_s_eSatStart_0046fff4_0xc_004b8fd0 + 0x1be0,PTR_LAB_004b8fe0 + 0x48e8);
+  (*(code *)PTR_websParaDefine_004b913c)
+            (PTR_s_eSatStart_0046fff4_0xc_004b8fd0 + 0x1bf0,PTR_LAB_004b8fe0
+---- DECOMP FUN_00435afc ----
+
+void FUN_00435afc(undefined4 param_1,int param_2,undefined4 *param_3)
+
+{
+  undefined *puVar1;
+  char *pcVar2;
+  int iVar3;
+  undefined4 uVar4;
+  undefined4 local_30;
+  undefined4 local_2c;
+  undefined4 local_28;
+  undefined4 local_24;
+
+  puVar1 = PTR_s_eSatStart_0046fff4_0xc_004b8fd0;
+  pcVar2 = (char *)(*(code *)PTR_nvram_bufget_004b9950)
+                             (0,PTR_s_eSatStart_0046fff4_0xc_004b8fd0 + -0x5ec);
+  local_30 = 0;
+  local_2c = 0;
+  local_28 = 0;
+  local_24 = 0;
+  uVar4 = *param_3;
+  if (1 < param_2) {
+    iVar3 = (*(code *)PTR_strcmp_004b9450)(uVar4,PTR_s_eSatStart_0046fff4_0xc_004b8fd0 + -0x1fd4);
+    if (iVar3 == 0) {
+      iVar3 = (*(code *)PTR_websTestVar_004b967c)(param_1,puVar1 + -0x5ec);
+      if (iVar3 == 0) {
+        uVar4 = param_3[1];
+      }
+      else {
+        pcVar2 = (char *)(*(code *)PTR_websGetVar_004b96c4)
+                                   (param_1,puVar1 + -0x5ec,
+                                    PTR_s_eSatStart_0046fff4_0xc_004b8fd0 + -0xaac);
+        uVar4 = param_3[1];
+      }
+    }
+  }
+  if ((pcVar2 != (char *)0x0) && (*pcVar2 != '\0')) {
+    iVar3 = (*(code *)PTR_strcmp_004b9450)(pcVar2,PTR_s_eSatStart_0046fff4_0xc_004b8fd0 + -0x1fcc);
+    if (iVar3 == 0) {
+      local_30 = CONCAT22(local_30._2_2_,0x32);
+    }
+    else {
+      (*(code *)PTR_strcpy_004b9ce0)(&local_30,pcVar2);
+    }
+  }
+  if ((char)local_30 != '\0') {
+    iVar3 = (*(code *)PTR_strcmp_004b9450)(&local_30,uVar4);
+    if (iVar3 == 0) {
+      (*(code *)PTR_websWriteFmt_004b92bc)
+                (param_1,PTR_s_eSatStart_0046fff4_0xc_004b8fd0 + 0x20e4,
+                 PTR_s_eSatStart_0046fff4_0xc_004b8fd0 + -0x1988);
+      return;
+    }
+  }
+  (*(code *)PTR_websWriteFmt_004b92bc)
+            (param_1,PTR_s_eSatStart_0046fff4_0xc_004b8fd0 + 0x20e4,
+             PTR_s_eSatStart_0046fff4_0xc_004b8fd0 + -0xaac);
+  return;
+}
