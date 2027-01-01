@@ -1,0 +1,57 @@
+{
+  "schema": "mango-multi-scan/1",
+  "binary": "D:\\chatgpt\\mango-agent\\runs\\dcs930l-20270101\\binary\\alphapd",
+  "binary_sha256": "ba2e47c6a9c4e44d4f6a45d31e85839e979e20ebf3ea1d786005a30ae3ecdcf4",
+  "classes": [
+    "sink",
+    "credentials"
+  ],
+  "started_at": 1798795280.319224,
+  "results": {
+    "source-sink": {
+      "class": "source-sink",
+      "candidates": 58,
+      "batch_dirs": [
+        "D:\\chatgpt\\mango-agent\\runs\\dcs930l-20270101\\multi-scan_sink\\sink\\batch-20270101-172120-73970f",
+        "D:\\chatgpt\\mango-agent\\runs\\dcs930l-20270101\\multi-scan_sink\\sink\\batch-20270101-172121-d3ddbb"
+      ],
+      "union_path": "D:\\chatgpt\\mango-agent\\runs\\dcs930l-20270101\\multi-scan_sink\\sink\\candidates_union.json",
+      "note": "collection only; run Study per candidate for verdicts"
+    },
+    "credentials": {
+      "class": "credentials",
+      "hits": [
+        {
+          "class": "credentials",
+          "file": "bin\\lanconfig",
+          "offset": 101800,
+          "match": "password: %s",
+          "context": "AdminID AdminPassword   \nnewid: %s  \nnewpassword: %s\n   sed -e 's/^%s:/%s:/' /etc/passwd > /etc/newpw   cp /etc/newpw /etc/passwd   rm -f /etc/newpw    chpasswd.sh %s %s   4   5   IPAddressMode   IPAd",
+          "confidence": "candidate-review"
+        },
+        {
+          "class": "credentials",
+          "file": "bin\\msmtp",
+          "offset": 119299,
+          "match": "password              = %s",
+          "context": " choose\n *   user                  = %s\npassword              = %s\nntlmdomain            = %s\ntls                   = %s\ntls_starttls          = %s\ntls_trust_file        = %s\ntls_crl_file          = %",
+          "confidence": "candidate-review"
+        },
+        {
+          "class": "credentials",
+          "file": "sbin\\chpasswd.sh",
+          "offset": 188,
+          "match": "passwd: no",
+          "context": "\nif [ \"$user\" == \"\" ]; then\n    echo \"chpasswd: no user name\"\n    exit 1\nfi\n\necho \"$user:$pass\" > /tmp/tmpchpw\nchpasswd < /tmp/tmpchpw\nrm -f /tmp/tmpchpw\n",
+          "confidence": "candidate-review"
+        }
+      ],
+      "note": "heuristic; validate config/source generation"
+    }
+  },
+  "dynamic_scenarios": {
+    "available": [],
+    "note": "no matching M60/M32/DIR615 profile"
+  },
+  "elapsed_s": 2.8
+}
